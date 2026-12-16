@@ -1738,18 +1738,18 @@ io:210,B11,member,material_site,sample,class:StructuralReductionPolicy,code,site
 io:211,B11,member,reconstruct_section_point,section_point,class:StructuralReductionPolicy,code,rename,yes
 io:212,B11,member,reconstruct_fiber_point,fiber_point,class:StructuralReductionPolicy,code,dangling Eigen expression at :267 must be fixed,yes
 io:213,B11,member,reconstruct_thickness_point,thickness_point,class:StructuralReductionPolicy,code,rename,yes
-io:217,B11,member,on_analysis_start,on_start,class:ConsoleProgressObserver,code,spelling of the solve::Observer protocol,yes
-io:217,B11,member,on_analysis_end,on_end,class:ConsoleProgressObserver,code,spelling of the solve::Observer protocol,yes
+io:217,B10a,member,on_analysis_start,on_start,class:ConsoleProgressObserver,code,"spelling of the solve::Observer protocol [readiness B10: moved from B11; ObserverBase (B10a) renames its virtuals, the `override` in this class breaks otherwise and CompositeObserver and make_observer_callback dispatch to every observer; same move as B11-rows.csv: apply once]",yes
+io:217,B10a,member,on_analysis_end,on_end,class:ConsoleProgressObserver,code,"spelling of the solve::Observer protocol [readiness B10: moved from B11; ObserverBase (B10a) renames its virtuals, the `override` in this class breaks otherwise and CompositeObserver and make_observer_callback dispatch to every observer; same move as B11-rows.csv: apply once]",yes
 io:218,B11w,type,VTKSnapshotObserver,fall_n::io::vtk::VTKSnapshotObserver,fall_n,code,writes .vtm snapshots plus a .pvd series,yes
 io:218,B11,type,VTKSnapshotObserver,fall_n::io::vtk::Recorder,fall_n::io::vtk,code,writes .vtm snapshots plus a .pvd series,yes
-io:220,B11,member,on_analysis_start,on_start,class:VTKSnapshotObserver,code,prints today; silent after,yes
-io:220,B11,member,on_analysis_end,on_end,class:VTKSnapshotObserver,code,prints today; silent after,yes
+io:220,B10a,member,on_analysis_start,on_start,class:VTKSnapshotObserver,code,"prints today; silent after [readiness B10: moved from B11; ObserverBase (B10a) renames its virtuals, the `override` in this class breaks otherwise and CompositeObserver and make_observer_callback dispatch to every observer; same move as B11-rows.csv: apply once]",yes
+io:220,B10a,member,on_analysis_end,on_end,class:VTKSnapshotObserver,code,"prints today; silent after [readiness B10: moved from B11; ObserverBase (B10a) renames its virtuals, the `override` in this class breaks otherwise and CompositeObserver and make_observer_callback dispatch to every observer; same move as B11-rows.csv: apply once]",yes
 io:222,B11w,type,NodeRecorder,fall_n::io::NodeRecorder,fall_n,code,leaf unchanged; interface: becomes non-template,yes
 io:225,B11,member,node_id,node,class:Channel,code,rename,yes
 io:226,B11,member,record,add,class:NodeRecorder,code,adds a channel; takes a Channel,yes
 io:227,B11,member,time_axis,times,class:NodeRecorder,code,rename,yes
-io:229,B11,member,on_analysis_start,on_start,class:NodeRecorder,code,prints today; silent after,yes
-io:229,B11,member,on_analysis_end,on_end,class:NodeRecorder,code,prints today; silent after,yes
+io:229,B10a,member,on_analysis_start,on_start,class:NodeRecorder,code,"prints today; silent after [readiness B10: moved from B11; ObserverBase (B10a) renames its virtuals, the `override` in this class breaks otherwise and CompositeObserver and make_observer_callback dispatch to every observer; same move as B11-rows.csv: apply once]",yes
+io:229,B10a,member,on_analysis_end,on_end,class:NodeRecorder,code,"prints today; silent after [readiness B10: moved from B11; ObserverBase (B10a) renames its virtuals, the `override` in this class breaks otherwise and CompositeObserver and make_observer_callback dispatch to every observer; same move as B11-rows.csv: apply once]",yes
 io:242,B11w,type,MaxResponseTracker,fall_n::io::MaxResponseTracker,fall_n,code,time envelopes of nodal displacement,yes
 io:242,B11,type,MaxResponseTracker,fall_n::io::PeakTracker,fall_n::io,code,time envelopes of nodal displacement,yes
 io:244,B11,member,PeakRecord,Peaks,class:MaxResponseTracker,code,"N20 hoist; interface: Peak{value, time} members",yes
@@ -1758,7 +1758,7 @@ io:246,B11,member,max_ux,ux,class:PeakRecord,code,"each a Peak{value, time}; uy 
 io:246,B11,member,max_uy,uy,class:PeakRecord,code,"each a Peak{value, time}; uy gains a time",yes
 io:246,B11,member,max_uz,uz,class:PeakRecord,code,"each a Peak{value, time}; uy gains a time",yes
 io:248,B11,member,peak,peaks,class:MaxResponseTracker,code,rename,yes
-io:249,B11,member,on_analysis_end,on_end,class:MaxResponseTracker,code,prints today; silent after,yes
+io:249,B10a,member,on_analysis_end,on_end,class:MaxResponseTracker,code,"prints today; silent after [readiness B10: moved from B11; ObserverBase (B10a) renames its virtuals, the `override` in this class breaks otherwise and CompositeObserver and make_observer_callback dispatch to every observer; same move as B11-rows.csv: apply once]",yes
 io:253,B11w,type,FiberHysteresisRecorder,fall_n::io::FiberHysteresisRecorder,fall_n,code,top-N fiber stress-strain histories per role,yes
 io:253,B11,type,FiberHysteresisRecorder,fall_n::io::FiberRecorder,fall_n::io,code,top-N fiber stress-strain histories per role,yes
 io:257,B11,member,element_index,element,class:FiberTrack,code,rename,yes
@@ -1768,8 +1768,8 @@ io:260,B11,member,material_class,role,class:FiberTrack,code,of type mat::FiberRo
 io:261,B11,member,peak_damage,peak,class:FiberTrack,code,"holds final criterion value, not envelope; fix",yes
 io:262,B11,member,top_fibers,top,class:FiberHysteresisRecorder,code,takes a mat::FiberRole,yes
 io:263,B11,member,all_tracks,tracks,class:FiberHysteresisRecorder,code,rename,yes
-io:265,B11,member,on_analysis_start,on_start,class:FiberHysteresisRecorder,code,prints today; silent after,yes
-io:265,B11,member,on_analysis_end,on_end,class:FiberHysteresisRecorder,code,prints today; silent after,yes
+io:265,B10a,member,on_analysis_start,on_start,class:FiberHysteresisRecorder,code,"prints today; silent after [readiness B10: moved from B11; ObserverBase (B10a) renames its virtuals, the `override` in this class breaks otherwise and CompositeObserver and make_observer_callback dispatch to every observer; same move as B11-rows.csv: apply once]",yes
+io:265,B10a,member,on_analysis_end,on_end,class:FiberHysteresisRecorder,code,"prints today; silent after [readiness B10: moved from B11; ObserverBase (B10a) renames its virtuals, the `override` in this class breaks otherwise and CompositeObserver and make_observer_callback dispatch to every observer; same move as B11-rows.csv: apply once]",yes
 kin:37,B5w,type,GPKinematics,fall_n::kin::GPKinematics,continuum,code,"point result of evaluate: B, strain, F, R, detF",yes
 kin:37,B5,type,GPKinematics,fall_n::kin::Evaluation,fall_n::kin,code,"point result of evaluate: B, strain, F, R, detF",yes
 kin:38,B5,member,N,num_components,class:GPKinematics,code,Voigt size,yes
@@ -2863,65 +2863,65 @@ rc:219,B7,member,gross_section_area_m2,gross,class:ReducedRCColumnSteelAreaSumma
 rc:220,B7,member,longitudinal_steel_ratio,ratio,class:ReducedRCColumnSteelAreaSummary,code,total over gross,yes
 rc:222,B7w,function,describe_reduced_rc_column_structural_steel_area,fall_n::rc::describe_reduced_rc_column_structural_steel_area,fall_n::validation_reboot,code,"section longitudinal steel, nothing structural",yes
 rc:222,B7,function,describe_reduced_rc_column_structural_steel_area,fall_n::rc::steel_area,fall_n::rc,code,"section longitudinal steel, nothing structural",yes
-solve-continuation:5,B10bw,type,ArcLengthResult,fall_n::solve::ArcLengthResult,fall_n,code,outcome of one arc-length step,yes
+solve-continuation:5,B10aw,type,ArcLengthResult,fall_n::solve::ArcLengthResult,fall_n,code,outcome of one arc-length step [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:5,B10b,type,ArcLengthResult,fall_n::solve::ArcReport,fall_n::solve,code,outcome of one arc-length step,yes
 solve-continuation:6,B10b,member,delta_lambda,dlambda,class:ArcLengthResult,code,load increment of the step,yes
 solve-continuation:7,B10b,member,iterations,num_iter,class:ArcLengthResult,code,count (N10),yes
-solve-continuation:9,B10bw,type,ArcLengthSolver,fall_n::solve::ArcLengthSolver,fall_n,code,"experimental load-proportional arc length, two-solve corrector",yes
+solve-continuation:9,B10aw,type,ArcLengthSolver,fall_n::solve::ArcLengthSolver,fall_n,code,"experimental load-proportional arc length, two-solve corrector [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind]",yes
 solve-continuation:9,B10b,type,ArcLengthSolver,fall_n::solve::ArcLength,fall_n::solve,code,"experimental load-proportional arc length, two-solve corrector",yes
 solve-continuation:29,B10b,member,solve_step,step,class:ArcLengthSolver,code,returns ArcReport,yes
 solve-continuation:31,B10b,member,displacement_vector,solution,class:ArcLengthSolver,code,same accessor as RegularizedNewton and EnergyMinimizer,yes
-solve-continuation:38,B10bw,enum,BorderedMixedControlNewtonStatus,fall_n::solve::bordered::BorderedMixedControlNewtonStatus,fall_n,code,two-word leaf avoids clash with solve::Status (N4),yes
+solve-continuation:38,B10aw,enum,BorderedMixedControlNewtonStatus,fall_n::solve::bordered::BorderedMixedControlNewtonStatus,fall_n,code,two-word leaf avoids clash with solve::Status (N4) [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:38,B10b,enum,BorderedMixedControlNewtonStatus,fall_n::solve::bordered::NewtonStatus,fall_n::solve::bordered,code,two-word leaf avoids clash with solve::Status (N4),yes
 solve-continuation:39,B10b,enumerator,max_iterations,max_iter,enum:BorderedMixedControlNewtonStatus,code,to_string labels stay frozen (N29),yes
 solve-continuation:39,B10b,enumerator,invalid_evaluation,invalid_input,enum:BorderedMixedControlNewtonStatus,code,to_string labels stay frozen (N29),yes
 solve-continuation:39,B10b,enumerator,singular_augmented_system,singular,enum:BorderedMixedControlNewtonStatus,code,to_string labels stay frozen (N29),yes
 solve-continuation:39,B10b,enumerator,line_search_failed,search_failed,enum:BorderedMixedControlNewtonStatus,code,to_string labels stay frozen (N29),yes
-solve-continuation:41,B10bw,type,BorderedMixedControlState,fall_n::solve::bordered::detail::BorderedMixedControlState,fall_n,code,dense test oracle; no production caller,yes
+solve-continuation:41,B10aw,type,BorderedMixedControlState,fall_n::solve::bordered::detail::BorderedMixedControlState,fall_n,code,dense test oracle; no production caller [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:41,B10b,type,BorderedMixedControlState,fall_n::solve::bordered::detail::DenseState,fall_n::solve::bordered::detail,code,dense test oracle; no production caller,yes
 solve-continuation:42,B10b,member,unknowns,u,class:BorderedMixedControlState,code,unknown vector u,yes
 solve-continuation:43,B10b,member,load_parameter,lambda,class:BorderedMixedControlState,code,continuation unknown lambda,yes
-solve-continuation:44,B10bw,type,BorderedMixedControlEvaluation,fall_n::solve::bordered::detail::BorderedMixedControlEvaluation,fall_n,code,residual and bordered Jacobian at a state,yes
+solve-continuation:44,B10aw,type,BorderedMixedControlEvaluation,fall_n::solve::bordered::detail::BorderedMixedControlEvaluation,fall_n,code,residual and bordered Jacobian at a state [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:44,B10b,type,BorderedMixedControlEvaluation,fall_n::solve::bordered::detail::DenseSystem,fall_n::solve::bordered::detail,code,residual and bordered Jacobian at a state,yes
 solve-continuation:45,B10b,member,tangent,K_T,class:BorderedMixedControlEvaluation,code,global system operator is stiffness,yes
 solve-continuation:46,B10b,member,load_column,dr_dlambda,class:BorderedMixedControlEvaluation,code,dR/dlambda,yes
 solve-continuation:47,B10b,member,constraint_gradient,dc_du,class:BorderedMixedControlEvaluation,code,dc/du,yes
 solve-continuation:48,B10b,member,constraint_load_derivative,dc_dlambda,class:BorderedMixedControlEvaluation,code,dc/dlambda,yes
-solve-continuation:59,B10bw,type,BorderedMixedControlNewtonIterationRecord,fall_n::solve::bordered::BorderedMixedControlNewtonIterationRecord,fall_n,code,one Newton iteration; shared by both kernels,yes
+solve-continuation:59,B10aw,type,BorderedMixedControlNewtonIterationRecord,fall_n::solve::bordered::BorderedMixedControlNewtonIterationRecord,fall_n,code,one Newton iteration; shared by both kernels [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:59,B10b,type,BorderedMixedControlNewtonIterationRecord,fall_n::solve::bordered::Iteration,fall_n::solve::bordered,code,one Newton iteration; shared by both kernels,yes
 solve-continuation:60,B10b,member,iteration,iter,class:BorderedMixedControlNewtonIterationRecord,code,iteration index,yes
 solve-continuation:62,B10b,member,constraint_abs,constraint,class:BorderedMixedControlNewtonIterationRecord,code,|c| before the update,yes
 solve-continuation:63,B10b,member,correction_norm,correction,class:BorderedMixedControlNewtonIterationRecord,code,"norm of (du, dlambda)",yes
 solve-continuation:64,B10b,member,load_correction_abs,dlambda,class:BorderedMixedControlNewtonIterationRecord,code,absolute lambda correction,yes
 solve-continuation:65,B10b,member,line_search_alpha,alpha,class:BorderedMixedControlNewtonIterationRecord,code,accepted step fraction,yes
-solve-continuation:66,B10bw,type,BorderedMixedControlNewtonResult,fall_n::solve::bordered::detail::BorderedMixedControlNewtonResult,fall_n,code,dense oracle result,yes
+solve-continuation:66,B10aw,type,BorderedMixedControlNewtonResult,fall_n::solve::bordered::detail::BorderedMixedControlNewtonResult,fall_n,code,dense oracle result [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:66,B10b,type,BorderedMixedControlNewtonResult,fall_n::solve::bordered::detail::DenseReport,fall_n::solve::bordered::detail,code,dense oracle result,yes
 solve-continuation:67,B10b,member,iterations,num_iter,class:BorderedMixedControlNewtonResult,code,count (N10),yes
 solve-continuation:69,B10b,member,constraint_abs,constraint,class:BorderedMixedControlNewtonResult,code,|c|,yes
 solve-continuation:70,B10b,member,correction_norm,correction,class:BorderedMixedControlNewtonResult,code,last correction norm,yes
 solve-continuation:71,B10b,member,records,history,class:BorderedMixedControlNewtonResult,code,vector of Iteration; not a written Record,yes
 solve-continuation:72,B10b,member,converged,is_converged,class:BorderedMixedControlNewtonResult,code,predicate (N9),yes
-solve-continuation:73,B10bw,function,bordered_eval_has_consistent_dimensions,fall_n::solve::bordered::detail::bordered_eval_has_consistent_dimensions,fall_n::detail,code,overload of the PETSc check,yes
+solve-continuation:73,B10aw,function,bordered_eval_has_consistent_dimensions,fall_n::solve::bordered::detail::bordered_eval_has_consistent_dimensions,fall_n::detail,code,overload of the PETSc check [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:73,B10b,function,bordered_eval_has_consistent_dimensions,fall_n::solve::bordered::detail::is_valid,fall_n::solve::bordered::detail,code,"[w9 b] accepted overload set: is_valid(dense eval, Eigen::Index) and is_valid(PETSc eval, PetscInt); backend by overload (N7). overload of the PETSc check",yes
-solve-continuation:74,B10bw,function,bordered_merit,fall_n::solve::bordered::detail::bordered_merit,fall_n::detail,code,squared residual norm plus c squared,yes
+solve-continuation:74,B10aw,function,bordered_merit,fall_n::solve::bordered::detail::bordered_merit,fall_n::detail,code,squared residual norm plus c squared [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:74,B10b,function,bordered_merit,fall_n::solve::bordered::detail::merit,fall_n::solve::bordered::detail,code,"[w9 b] accepted overload set: merit(dense eval) and merit(PETSc eval, MeritKind); backend by overload (N7). squared residual norm plus c squared",yes
-solve-continuation:75,B10bw,function,solve_bordered_mixed_control_newton,fall_n::solve::bordered::detail::solve_bordered_mixed_control_newton,fall_n,code,dense oracle; only its own test calls it,yes
+solve-continuation:75,B10aw,function,solve_bordered_mixed_control_newton,fall_n::solve::bordered::detail::solve_bordered_mixed_control_newton,fall_n,code,dense oracle; only its own test calls it [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:75,B10b,function,solve_bordered_mixed_control_newton,fall_n::solve::bordered::detail::dense_newton,fall_n::solve::bordered::detail,code,dense oracle; only its own test calls it,yes
-solve-continuation:81,B10bw,type,PetscBorderedMixedControlState,fall_n::solve::bordered::PetscBorderedMixedControlState,fall_n,code,"(u, lambda) view; the Vec is not owned",yes
+solve-continuation:81,B10aw,type,PetscBorderedMixedControlState,fall_n::solve::bordered::PetscBorderedMixedControlState,fall_n,code,"(u, lambda) view; the Vec is not owned [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind]",yes
 solve-continuation:81,B10b,type,PetscBorderedMixedControlState,fall_n::solve::bordered::State,fall_n::solve::bordered,code,"(u, lambda) view; the Vec is not owned",yes
 solve-continuation:82,B10b,member,unknowns,u,class:PetscBorderedMixedControlState,code,free-DOF unknown vector,yes
 solve-continuation:83,B10b,member,load_parameter,lambda,class:PetscBorderedMixedControlState,code,continuation unknown; drives the analysis control parameter,yes
-solve-continuation:84,B10bw,type,PetscBorderedMixedControlEvaluation,fall_n::solve::bordered::PetscBorderedMixedControlEvaluation,fall_n,code,linearized bordered system at a state,yes
+solve-continuation:84,B10aw,type,PetscBorderedMixedControlEvaluation,fall_n::solve::bordered::PetscBorderedMixedControlEvaluation,fall_n,code,linearized bordered system at a state [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:84,B10b,type,PetscBorderedMixedControlEvaluation,fall_n::solve::bordered::System,fall_n::solve::bordered,code,linearized bordered system at a state,yes
 solve-continuation:85,B10b,member,tangent,K_T,class:PetscBorderedMixedControlEvaluation,code,global system operator is stiffness,yes
 solve-continuation:86,B10b,member,load_column,dr_dlambda,class:PetscBorderedMixedControlEvaluation,code,dR/dlambda column,yes
 solve-continuation:87,B10b,member,constraint_gradient,dc_du,class:PetscBorderedMixedControlEvaluation,code,dc/du row,yes
 solve-continuation:88,B10b,member,constraint_load_derivative,dc_dlambda,class:PetscBorderedMixedControlEvaluation,code,corner entry dc/dlambda,yes
-solve-continuation:89,B10bw,enum,PetscBorderedLineSearchMeritKind,fall_n::solve::bordered::PetscBorderedLineSearchMeritKind,fall_n,code,merit used by the line search,yes
+solve-continuation:89,B10aw,enum,PetscBorderedLineSearchMeritKind,fall_n::solve::bordered::PetscBorderedLineSearchMeritKind,fall_n,code,merit used by the line search [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:89,B10b,enum,PetscBorderedLineSearchMeritKind,fall_n::solve::bordered::Merit,fall_n::solve::bordered,code,merit used by the line search,yes
 solve-continuation:90,B10b,enumerator,residual_and_constraint,full,enum:PetscBorderedLineSearchMeritKind,code,full is residual squared plus c squared,yes
 solve-continuation:90,B10b,enumerator,residual_only,residual,enum:PetscBorderedLineSearchMeritKind,code,full is residual squared plus c squared,yes
-solve-continuation:91,B10bw,type,PetscBorderedMixedControlNewtonSettings,fall_n::solve::bordered::PetscBorderedMixedControlNewtonSettings,fall_n,code,"two-word leaf (I4, N4)",yes
+solve-continuation:91,B10aw,type,PetscBorderedMixedControlNewtonSettings,fall_n::solve::bordered::PetscBorderedMixedControlNewtonSettings,fall_n,code,"two-word leaf (I4, N4) [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind]",yes
 solve-continuation:91,B10b,type,PetscBorderedMixedControlNewtonSettings,fall_n::solve::bordered::NewtonOptions,fall_n::solve::bordered,code,"two-word leaf (I4, N4)",yes
 solve-continuation:92,B10b,member,max_iterations,max_iter,class:PetscBorderedMixedControlNewtonSettings,code,vocabulary cap,yes
 solve-continuation:93,B10b,member,residual_tolerance,atol,class:PetscBorderedMixedControlNewtonSettings,code,absolute bound on residual 2-norm,yes
@@ -2938,7 +2938,7 @@ solve-continuation:112,B10b,member,regularization_mu_max_frac,cap,class:PetscBor
 solve-continuation:113,B10b,member,regularization_mu_grow,grow,class:PetscBorderedMixedControlNewtonSettings,code,factor after a failed step,yes
 solve-continuation:114,B10b,member,regularization_mu_drop,drop,class:PetscBorderedMixedControlNewtonSettings,code,factor after a full step,yes
 solve-continuation:115,B10b,member,regularization_max_escalations,max_raises,class:PetscBorderedMixedControlNewtonSettings,code,consecutive raises allowed,yes
-solve-continuation:116,B10bw,type,PetscBorderedMixedControlNewtonResult,fall_n::solve::bordered::PetscBorderedMixedControlNewtonResult,fall_n,code,one corrector solve; a step returns Report,yes
+solve-continuation:116,B10aw,type,PetscBorderedMixedControlNewtonResult,fall_n::solve::bordered::PetscBorderedMixedControlNewtonResult,fall_n,code,one corrector solve; a step returns Report [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:116,B10b,type,PetscBorderedMixedControlNewtonResult,fall_n::solve::bordered::NewtonReport,fall_n::solve::bordered,code,one corrector solve; a step returns Report,yes
 solve-continuation:117,B10b,member,unknowns,u,class:PetscBorderedMixedControlNewtonResult,code,owned final u,yes
 solve-continuation:118,B10b,member,load_parameter,lambda,class:PetscBorderedMixedControlNewtonResult,code,final lambda,yes
@@ -2949,53 +2949,53 @@ solve-continuation:125,B10b,member,correction_norm,correction,class:PetscBordere
 solve-continuation:126,B10b,member,evaluator_calls,num_evals,class:PetscBorderedMixedControlNewtonResult,code,count (N10),yes
 solve-continuation:128,B10b,member,records,history,class:PetscBorderedMixedControlNewtonResult,code,vector of Iteration; manual edit,yes
 solve-continuation:129,B10b,member,converged,is_converged,class:PetscBorderedMixedControlNewtonResult,code,predicate (N9),yes
-solve-continuation:131,B10bw,function,petsc_vec_size,fall_n::solve::bordered::detail::petsc_vec_size,fall_n::detail,code,global length; size is N8-reserved,yes
+solve-continuation:131,B10aw,function,petsc_vec_size,fall_n::solve::bordered::detail::petsc_vec_size,fall_n::detail,code,global length; size is N8-reserved [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:131,B10b,function,petsc_vec_size,fall_n::solve::bordered::detail::global_size,fall_n::solve::bordered::detail,code,global length; size is N8-reserved,yes
-solve-continuation:132,B10bw,function,petsc_vec_norm,fall_n::solve::bordered::detail::petsc_vec_norm,fall_n::detail,code,avoids std::norm name,yes
+solve-continuation:132,B10aw,function,petsc_vec_norm,fall_n::solve::bordered::detail::petsc_vec_norm,fall_n::detail,code,avoids std::norm name [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:132,B10b,function,petsc_vec_norm,fall_n::solve::bordered::detail::norm2,fall_n::solve::bordered::detail,code,avoids std::norm name,yes
-solve-continuation:133,B10bw,function,petsc_bordered_eval_has_consistent_dimensions,fall_n::solve::bordered::detail::petsc_bordered_eval_has_consistent_dimensions,fall_n::detail,code,overload; sizes and finiteness,yes
+solve-continuation:133,B10aw,function,petsc_bordered_eval_has_consistent_dimensions,fall_n::solve::bordered::detail::petsc_bordered_eval_has_consistent_dimensions,fall_n::detail,code,overload; sizes and finiteness [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:133,B10b,function,petsc_bordered_eval_has_consistent_dimensions,fall_n::solve::bordered::detail::is_valid,fall_n::solve::bordered::detail,code,"[w9 b] accepted overload set: is_valid(dense eval, Eigen::Index) and is_valid(PETSc eval, PetscInt); backend by overload (N7). overload; sizes and finiteness",yes
-solve-continuation:134,B10bw,function,petsc_bordered_merit,fall_n::solve::bordered::detail::petsc_bordered_merit,fall_n::detail,code,overload taking Merit,yes
+solve-continuation:134,B10aw,function,petsc_bordered_merit,fall_n::solve::bordered::detail::petsc_bordered_merit,fall_n::detail,code,overload taking Merit [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:134,B10b,function,petsc_bordered_merit,fall_n::solve::bordered::detail::merit,fall_n::solve::bordered::detail,code,"[w9 b] accepted overload set: merit(dense eval) and merit(PETSc eval, MeritKind); backend by overload (N7). overload taking Merit",yes
-solve-continuation:135,B10bw,function,duplicate_vec,fall_n::solve::bordered::detail::duplicate_vec,fall_n::detail,code,candidate for the petsc layer,yes
+solve-continuation:135,B10aw,function,duplicate_vec,fall_n::solve::bordered::detail::duplicate_vec,fall_n::detail,code,candidate for the petsc layer [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:135,B10b,function,duplicate_vec,fall_n::solve::bordered::detail::duplicate,fall_n::solve::bordered::detail,code,candidate for the petsc layer,yes
-solve-continuation:136,B10bw,function,clone_vec,fall_n::solve::bordered::detail::clone_vec,fall_n::detail,code,candidate for the petsc layer,yes
+solve-continuation:136,B10aw,function,clone_vec,fall_n::solve::bordered::detail::clone_vec,fall_n::detail,code,candidate for the petsc layer [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:136,B10b,function,clone_vec,fall_n::solve::bordered::detail::clone,fall_n::solve::bordered::detail,code,candidate for the petsc layer,yes
-solve-continuation:139,B10bw,function,set_last_scalar_entry,fall_n::solve::bordered::detail::set_last_scalar_entry,fall_n::detail,code,sets entry n on rank 0,yes
+solve-continuation:139,B10aw,function,set_last_scalar_entry,fall_n::solve::bordered::detail::set_last_scalar_entry,fall_n::detail,code,sets entry n on rank 0 [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:139,B10b,function,set_last_scalar_entry,fall_n::solve::bordered::detail::set_last,fall_n::solve::bordered::detail,code,sets entry n on rank 0,yes
-solve-continuation:140,B10bw,function,assemble_petsc_bordered_rhs,fall_n::solve::bordered::detail::assemble_petsc_bordered_rhs,fall_n::detail,code,"rhs is minus (R, c)",yes
+solve-continuation:140,B10aw,function,assemble_petsc_bordered_rhs,fall_n::solve::bordered::detail::assemble_petsc_bordered_rhs,fall_n::detail,code,"rhs is minus (R, c) [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind]",yes
 solve-continuation:140,B10b,function,assemble_petsc_bordered_rhs,fall_n::solve::bordered::detail::assemble_rhs,fall_n::solve::bordered::detail,code,"rhs is minus (R, c)",yes
-solve-continuation:141,B10bw,function,assemble_petsc_bordered_matrix,fall_n::solve::bordered::detail::assemble_petsc_bordered_matrix,fall_n::detail,code,explicit AIJ bordered matrix,yes
+solve-continuation:141,B10aw,function,assemble_petsc_bordered_matrix,fall_n::solve::bordered::detail::assemble_petsc_bordered_matrix,fall_n::detail,code,explicit AIJ bordered matrix [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:141,B10b,function,assemble_petsc_bordered_matrix,fall_n::solve::bordered::detail::assemble_matrix,fall_n::solve::bordered::detail,code,explicit AIJ bordered matrix,yes
-solve-continuation:142,B10bw,function,apply_augmented_step_to_unknowns,fall_n::solve::bordered::detail::apply_augmented_step_to_unknowns,fall_n::detail,code,u plus alpha times du,yes
+solve-continuation:142,B10aw,function,apply_augmented_step_to_unknowns,fall_n::solve::bordered::detail::apply_augmented_step_to_unknowns,fall_n::detail,code,u plus alpha times du [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:142,B10b,function,apply_augmented_step_to_unknowns,fall_n::solve::bordered::detail::add_step,fall_n::solve::bordered::detail,code,u plus alpha times du,yes
-solve-continuation:144,B10bw,function,make_trial_unknowns_inplace,fall_n::solve::bordered::detail::make_trial_unknowns_inplace,fall_n::detail,code,fills preallocated trial Vec,yes
+solve-continuation:144,B10aw,function,make_trial_unknowns_inplace,fall_n::solve::bordered::detail::make_trial_unknowns_inplace,fall_n::detail,code,fills preallocated trial Vec [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:144,B10b,function,make_trial_unknowns_inplace,fall_n::solve::bordered::detail::make_trial,fall_n::solve::bordered::detail,code,fills preallocated trial Vec,yes
-solve-continuation:145,B10bw,function,read_augmented_load_step,fall_n::solve::bordered::detail::read_augmented_load_step,fall_n::detail,code,"last entry of the step, all-reduced",yes
+solve-continuation:145,B10aw,function,read_augmented_load_step,fall_n::solve::bordered::detail::read_augmented_load_step,fall_n::detail,code,"last entry of the step, all-reduced [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind]",yes
 solve-continuation:145,B10b,function,read_augmented_load_step,fall_n::solve::bordered::detail::read_dlambda,fall_n::solve::bordered::detail,code,"last entry of the step, all-reduced",yes
-solve-continuation:146,B10bw,function,augmented_correction_norm,fall_n::solve::bordered::detail::augmented_correction_norm,fall_n::detail,code,drop the unused n parameter,yes
+solve-continuation:146,B10aw,function,augmented_correction_norm,fall_n::solve::bordered::detail::augmented_correction_norm,fall_n::detail,code,drop the unused n parameter [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:146,B10b,function,augmented_correction_norm,fall_n::solve::bordered::detail::step_norm,fall_n::solve::bordered::detail,code,drop the unused n parameter,yes
-solve-continuation:148,B10bw,function,solve_petsc_bordered_mixed_control_newton,fall_n::solve::bordered::solve_petsc_bordered_mixed_control_newton,fall_n,code,"Newton on bordered system for (u, lambda)",yes
+solve-continuation:148,B10aw,function,solve_petsc_bordered_mixed_control_newton,fall_n::solve::bordered::solve_petsc_bordered_mixed_control_newton,fall_n,code,"Newton on bordered system for (u, lambda) [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind]",yes
 solve-continuation:148,B10b,function,solve_petsc_bordered_mixed_control_newton,fall_n::solve::bordered::newton,fall_n::solve::bordered,code,"Newton on bordered system for (u, lambda)",yes
-solve-continuation:154,B10bw,type,PetscNonlinearAnalysisBorderedAdapterSettings,fall_n::solve::bordered::PetscNonlinearAnalysisBorderedAdapterSettings,fall_n,code,finite-difference options for dR/dlambda,yes
+solve-continuation:154,B10aw,type,PetscNonlinearAnalysisBorderedAdapterSettings,fall_n::solve::bordered::PetscNonlinearAnalysisBorderedAdapterSettings,fall_n,code,finite-difference options for dR/dlambda [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:154,B10b,type,PetscNonlinearAnalysisBorderedAdapterSettings,fall_n::solve::bordered::FdOptions,fall_n::solve::bordered,code,finite-difference options for dR/dlambda,yes
 solve-continuation:155,B10b,member,control_column_step,h,class:PetscNonlinearAnalysisBorderedAdapterSettings,code,"relative step: h times max(1, abs(lambda), h)",yes
 solve-continuation:156,B10b,member,minimum_control_column_step,min_h,class:PetscNonlinearAnalysisBorderedAdapterSettings,code,absolute floor on the step,yes
 solve-continuation:158,B10b,member,control_column_order,order,class:PetscNonlinearAnalysisBorderedAdapterSettings,code,"stencil order 1, 2 or 4",yes
-solve-continuation:159,B10bw,function,bounded_control_perturbation,fall_n::solve::bordered::detail::bounded_control_perturbation,fall_n::detail,code,returns the FD step h,yes
+solve-continuation:159,B10aw,function,bounded_control_perturbation,fall_n::solve::bordered::detail::bounded_control_perturbation,fall_n::detail,code,returns the FD step h [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:159,B10b,function,bounded_control_perturbation,fall_n::solve::bordered::detail::choose_h,fall_n::solve::bordered::detail,code,returns the FD step h,yes
-solve-continuation:160,B10bw,function,finite_difference_control_column,fall_n::solve::bordered::detail::finite_difference_control_column,fall_n::detail,code,FD estimate of dR/dlambda,yes
+solve-continuation:160,B10aw,function,finite_difference_control_column,fall_n::solve::bordered::detail::finite_difference_control_column,fall_n::detail,code,FD estimate of dR/dlambda [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:160,B10b,function,finite_difference_control_column,fall_n::solve::bordered::detail::estimate_column,fall_n::solve::bordered::detail,code,FD estimate of dR/dlambda,yes
-solve-continuation:162,B10bw,function,make_fixed_control_petsc_bordered_evaluation,fall_n::solve::bordered::make_fixed_control_petsc_bordered_evaluation,fall_n,code,overload; c = lambda minus target; interface adds Prescribed,yes
+solve-continuation:162,B10aw,function,make_fixed_control_petsc_bordered_evaluation,fall_n::solve::bordered::make_fixed_control_petsc_bordered_evaluation,fall_n,code,overload; c = lambda minus target; interface adds Prescribed [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:162,B10b,function,make_fixed_control_petsc_bordered_evaluation,fall_n::solve::bordered::linearize,fall_n::solve::bordered,code,overload; c = lambda minus target; interface adds Prescribed,yes
-solve-continuation:163,B10bw,function,make_arc_length_petsc_bordered_evaluation,fall_n::solve::bordered::make_arc_length_petsc_bordered_evaluation,fall_n,code,"overload; Crisfield sphere in (u, lambda); interface adds Arc",yes
+solve-continuation:163,B10aw,function,make_arc_length_petsc_bordered_evaluation,fall_n::solve::bordered::make_arc_length_petsc_bordered_evaluation,fall_n,code,"overload; Crisfield sphere in (u, lambda); interface adds Arc [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind]",yes
 solve-continuation:163,B10b,function,make_arc_length_petsc_bordered_evaluation,fall_n::solve::bordered::linearize,fall_n::solve::bordered,code,"overload; Crisfield sphere in (u, lambda); interface adds Arc",yes
-solve-continuation:170,B10bw,enum,MixedControlArcLengthStatus,fall_n::solve::MixedControlArcLengthStatus,fall_n,code,outcome of adapt_steps,yes
+solve-continuation:170,B10aw,enum,MixedControlArcLengthStatus,fall_n::solve::MixedControlArcLengthStatus,fall_n,code,outcome of adapt_steps [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:170,B10b,enum,MixedControlArcLengthStatus,fall_n::solve::AdaptiveStatus,fall_n::solve,code,outcome of adapt_steps,yes
 solve-continuation:171,B10b,enumerator,invalid_configuration,invalid,enum:MixedControlArcLengthStatus,code,labels frozen; interface may turn invalid into Error,yes
-solve-continuation:173,B10bw,type,MixedControlArcLengthObservation,fall_n::solve::MixedControlArcLengthObservation,fall_n,code,"control, reaction, internal values sampled by the caller",yes
+solve-continuation:173,B10aw,type,MixedControlArcLengthObservation,fall_n::solve::MixedControlArcLengthObservation,fall_n,code,"control, reaction, internal values sampled by the caller [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind]",yes
 solve-continuation:173,B10b,type,MixedControlArcLengthObservation,fall_n::solve::Observables,fall_n::solve,code,"control, reaction, internal values sampled by the caller",yes
-solve-continuation:176,B10bw,type,MixedControlArcLengthSettings,fall_n::solve::MixedControlArcLengthSettings,fall_n,code,step-control knobs,yes
+solve-continuation:176,B10aw,type,MixedControlArcLengthSettings,fall_n::solve::MixedControlArcLengthSettings,fall_n,code,step-control knobs [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:176,B10b,type,MixedControlArcLengthSettings,fall_n::solve::AdaptiveOptions,fall_n::solve,code,step-control knobs,yes
 solve-continuation:177,B10b,member,target_p,time_end,class:MixedControlArcLengthSettings,code,[R91] final pseudo-time,yes
 solve-continuation:178,B10b,member,initial_increment,dt,class:MixedControlArcLengthSettings,code,first pseudo-time step,yes
@@ -3009,7 +3009,7 @@ solve-continuation:185,B10b,member,growth_factor,grow_factor,class:MixedControlA
 solve-continuation:186,B10b,member,max_cutbacks_per_step,max_cuts,class:MixedControlArcLengthSettings,code,vocabulary cap,yes
 solve-continuation:187,B10b,member,max_total_steps,max_steps,class:MixedControlArcLengthSettings,code,vocabulary cap,yes
 solve-continuation:188,B10b,member,guard_points,breakpoints,class:MixedControlArcLengthSettings,code,times that steps must land on exactly,yes
-solve-continuation:189,B10bw,type,MixedControlArcLengthStepRecord,fall_n::solve::MixedControlArcLengthStepRecord,fall_n,code,one attempted step; drivers write it as a row,yes
+solve-continuation:189,B10aw,type,MixedControlArcLengthStepRecord,fall_n::solve::MixedControlArcLengthStepRecord,fall_n,code,one attempted step; drivers write it as a row [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:189,B10b,type,MixedControlArcLengthStepRecord,fall_n::solve::AdaptiveRecord,fall_n::solve,code,one attempted step; drivers write it as a row,yes
 solve-continuation:190,B10b,member,p_start,time_start,class:MixedControlArcLengthStepRecord,code,[R91] pseudo-time at step start,yes
 solve-continuation:191,B10b,member,p_target,time_target,class:MixedControlArcLengthStepRecord,code,[R91] requested pseudo-time,yes
@@ -3017,7 +3017,7 @@ solve-continuation:192,B10b,member,p_accepted,time_reached,class:MixedControlArc
 solve-continuation:193,B10b,member,increment,dt,class:MixedControlArcLengthStepRecord,code,pseudo-time step attempted,yes
 solve-continuation:194,B10b,member,arc_length,norm,class:MixedControlArcLengthStepRecord,code,"weighted scaled observable increment norm, not arc length",yes
 solve-continuation:198,B10b,member,cutbacks_before_acceptance,num_cuts,class:MixedControlArcLengthStepRecord,code,cuts before this attempt,yes
-solve-continuation:200,B10bw,type,MixedControlArcLengthResult,fall_n::solve::MixedControlArcLengthResult,fall_n,code,a run returns Result,yes
+solve-continuation:200,B10aw,type,MixedControlArcLengthResult,fall_n::solve::MixedControlArcLengthResult,fall_n,code,a run returns Result [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:200,B10b,type,MixedControlArcLengthResult,fall_n::solve::AdaptiveResult,fall_n::solve,code,a run returns Result,yes
 solve-continuation:201,B10b,member,accepted_steps,num_accepted,class:MixedControlArcLengthResult,code,count (N10),yes
 solve-continuation:202,B10b,member,failed_solver_attempts,num_failed,class:MixedControlArcLengthResult,code,solver did not reach target,yes
@@ -3027,35 +3027,35 @@ solve-continuation:205,B10b,member,final_p,time,class:MixedControlArcLengthResul
 solve-continuation:206,B10b,member,max_arc_length,max_norm,class:MixedControlArcLengthResult,code,largest accepted observable norm,yes
 solve-continuation:207,B10b,member,mean_arc_length,mean_norm,class:MixedControlArcLengthResult,code,mean accepted observable norm,yes
 solve-continuation:208,B10b,member,completed,is_complete,class:MixedControlArcLengthResult,code,predicate (N9),yes
-solve-continuation:209,B10bw,function,safe_positive_scale,fall_n::solve::detail::safe_positive_scale,fall_n::detail,code,returns 1 for non-positive or non-finite,yes
+solve-continuation:209,B10aw,function,safe_positive_scale,fall_n::solve::detail::safe_positive_scale,fall_n::detail,code,returns 1 for non-positive or non-finite [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:209,B10b,function,safe_positive_scale,fall_n::solve::detail::positive_or_one,fall_n::solve::detail,code,"returns 1 for non-positive or non-finite; clash checked: the only other positive_or_one is a validation helper in fall_n (ReducedRCLocalMeshScaleAudit.hh), never called from fall_n::solve, which leaves at W12",yes
-solve-continuation:210,B10bw,function,mixed_control_normalized_increment,fall_n::solve::detail::mixed_control_normalized_increment,fall_n::detail,code,sqrt(weight) times delta over scale,yes
+solve-continuation:210,B10aw,function,mixed_control_normalized_increment,fall_n::solve::detail::mixed_control_normalized_increment,fall_n::detail,code,sqrt(weight) times delta over scale [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:210,B10b,function,mixed_control_normalized_increment,fall_n::solve::detail::scaled_delta,fall_n::solve::detail,code,sqrt(weight) times delta over scale,yes
-solve-continuation:211,B10bw,function,make_mixed_control_arc_record,fall_n::solve::detail::make_mixed_control_arc_record,fall_n::detail,code,builds AdaptiveRecord from two samples,yes
+solve-continuation:211,B10aw,function,make_mixed_control_arc_record,fall_n::solve::detail::make_mixed_control_arc_record,fall_n::detail,code,builds AdaptiveRecord from two samples [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:211,B10b,function,make_mixed_control_arc_record,fall_n::solve::detail::make_record,fall_n::solve::detail,code,builds AdaptiveRecord from two samples,yes
-solve-continuation:212,B10bw,function,set_solver_increment_if_available,fall_n::solve::detail::set_solver_increment_if_available,fall_n::detail,code,sets step size when solver supports it,yes
+solve-continuation:212,B10aw,function,set_solver_increment_if_available,fall_n::solve::detail::set_solver_increment_if_available,fall_n::detail,code,sets step size when solver supports it [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:212,B10b,function,set_solver_increment_if_available,fall_n::solve::detail::try_set_step,fall_n::solve::detail,code,sets step size when solver supports it,yes
-solve-continuation:214,B10bw,function,run_mixed_control_arc_length_continuation,fall_n::solve::run_mixed_control_arc_length_continuation,fall_n,code,step control on observable norm along prescribed path,yes
+solve-continuation:214,B10aw,function,run_mixed_control_arc_length_continuation,fall_n::solve::run_mixed_control_arc_length_continuation,fall_n,code,step control on observable norm along prescribed path [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:214,B10b,function,run_mixed_control_arc_length_continuation,fall_n::solve::adapt_steps,fall_n::solve,code,step control on observable norm along prescribed path,yes
-solve-continuation:221,B10bw,concept,RegularizationPolicy,fall_n::solve::RegularizationPolicy,fall_n,code,schedules the diagonal shift across iterations,yes
+solve-continuation:221,B10aw,concept,RegularizationPolicy,fall_n::solve::RegularizationPolicy,fall_n,code,schedules the diagonal shift across iterations [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:221,B10b,concept,RegularizationPolicy,fall_n::solve::ShiftSchedule,fall_n::solve,code,schedules the diagonal shift across iterations,yes
-solve-continuation:223,B10bw,type,LevenbergMarquardt,fall_n::solve::LevenbergMarquardt,fall_n,code,multiplicative grow/drop schedule; proper name kept,yes
+solve-continuation:223,B10aw,type,LevenbergMarquardt,fall_n::solve::LevenbergMarquardt,fall_n,code,multiplicative grow/drop schedule; proper name kept [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:224,B10b,member,mu0,start,class:LevenbergMarquardt,code,initial absolute shift; mu is Lame in F,yes
 solve-continuation:225,B10b,member,mu_min,floor,class:LevenbergMarquardt,code,lower bound after a drop,yes
-solve-continuation:226,B10bw,type,PureNewton,fall_n::solve::PureNewton,fall_n,code,"zero-shift schedule, plain Newton",yes
+solve-continuation:226,B10aw,type,PureNewton,fall_n::solve::PureNewton,fall_n,code,"zero-shift schedule, plain Newton [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind]",yes
 solve-continuation:226,B10b,type,PureNewton,fall_n::solve::NoShift,fall_n::solve,code,"zero-shift schedule, plain Newton",yes
-solve-continuation:227,B10bw,concept,DeflationPolicy,fall_n::solve::DeflationPolicy,fall_n,code,repels iterates from registered roots,yes
+solve-continuation:227,B10aw,concept,DeflationPolicy,fall_n::solve::DeflationPolicy,fall_n,code,repels iterates from registered roots [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:227,B10b,concept,DeflationPolicy,fall_n::solve::Deflation,fall_n::solve,code,repels iterates from registered roots,yes
-solve-continuation:229,B10bw,type,NoDeflation,fall_n::solve::NoDeflation,fall_n,code,moves into solve,yes
+solve-continuation:229,B10aw,type,NoDeflation,fall_n::solve::NoDeflation,fall_n,code,moves into solve [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:230,B10b,member,eta,multiplier,class:NoDeflation,code,concept member; eta is a reference coordinate in F,yes
-solve-continuation:231,B10bw,type,ShermanMorrisonDeflation,fall_n::solve::ShermanMorrisonDeflation,fall_n,code,Farrell operator prod(dist^-p + offset); Sherman-Morrison is only the algebra,yes
+solve-continuation:231,B10aw,type,ShermanMorrisonDeflation,fall_n::solve::ShermanMorrisonDeflation,fall_n,code,Farrell operator prod(dist^-p + offset); Sherman-Morrison is only the algebra [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:231,B10b,type,ShermanMorrisonDeflation,fall_n::solve::PowerDeflation,fall_n::solve,code,Farrell operator prod(dist^-p + offset); Sherman-Morrison is only the algebra,yes
 solve-continuation:232,B10b,member,shift,offset,class:ShermanMorrisonDeflation,code,sigma; shift means the diagonal shift here,yes
 solve-continuation:233,B10b,member,tau_max,max_factor,class:ShermanMorrisonDeflation,code,clamp on the step scale factor,yes
 solve-continuation:234,B10b,member,eta,multiplier,class:ShermanMorrisonDeflation,code,value of the deflation operator,yes
-solve-continuation:235,B10bw,concept,ContinuationBackend,fall_n::solve::ContinuationBackend,fall_n,code,"residual, stiffness, control and commit provider",yes
+solve-continuation:235,B10aw,concept,ContinuationBackend,fall_n::solve::ContinuationBackend,fall_n,code,"residual, stiffness, control and commit provider [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind]",yes
 solve-continuation:235,B10b,concept,ContinuationBackend,fall_n::solve::Backend,fall_n::solve,code,"residual, stiffness, control and commit provider",yes
-solve-continuation:237,B10bw,type,RegularizedNewtonConfig,fall_n::solve::RegularizedNewtonConfig,fall_n,code,two-word leaf; alias RegularizedNewton::Options (I4),yes
+solve-continuation:237,B10aw,type,RegularizedNewtonConfig,fall_n::solve::RegularizedNewtonConfig,fall_n,code,two-word leaf; alias RegularizedNewton::Options (I4) [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:237,B10b,type,RegularizedNewtonConfig,fall_n::solve::RegularizedOptions,fall_n::solve,code,two-word leaf; alias RegularizedNewton::Options (I4),yes
 solve-continuation:238,B10b,member,max_newton,max_iter,class:RegularizedNewtonConfig,code,vocabulary cap,yes
 solve-continuation:239,B10b,member,tol_abs,atol,class:RegularizedNewtonConfig,code,absolute residual tolerance,yes
@@ -3068,11 +3068,11 @@ solve-continuation:245,B10b,member,secant_max_scale,secant_cap,class:Regularized
 solve-continuation:246,B10b,member,energy_linesearch,energy_search,class:RegularizedNewtonConfig,code,backtrack while incremental energy rises,yes
 solve-continuation:247,B10b,member,linesearch_max_backtracks,max_cuts,class:RegularizedNewtonConfig,code,vocabulary cap,yes
 solve-continuation:248,B10b,member,proximal_frac,proximal,class:RegularizedNewtonConfig,code,0 means off: becomes std::optional<double>,yes
-solve-continuation:249,B10bw,type,RegularizedNewtonStepResult,fall_n::solve::RegularizedNewtonStepResult,fall_n,code,shared by RegularizedNewton and EnergyMinimizer,yes
+solve-continuation:249,B10aw,type,RegularizedNewtonStepResult,fall_n::solve::RegularizedNewtonStepResult,fall_n,code,shared by RegularizedNewton and EnergyMinimizer [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:249,B10b,type,RegularizedNewtonStepResult,fall_n::solve::ContinuationReport,fall_n::solve,code,shared by RegularizedNewton and EnergyMinimizer,yes
 solve-continuation:250,B10b,member,iterations,num_iter,class:RegularizedNewtonStepResult,code,count (N10),yes
 solve-continuation:251,B10b,member,mu_final,shift,class:RegularizedNewtonStepResult,code,final shift; always 0 for EnergyMinimizer,yes
-solve-continuation:252,B10bw,type,RegularizedNewtonContinuation,fall_n::solve::RegularizedNewtonContinuation,fall_n,code,adaptive diagonal-shift Newton per step on prescribed path,yes
+solve-continuation:252,B10aw,type,RegularizedNewtonContinuation,fall_n::solve::RegularizedNewtonContinuation,fall_n,code,adaptive diagonal-shift Newton per step on prescribed path [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:252,B10b,type,RegularizedNewtonContinuation,fall_n::solve::RegularizedNewton,fall_n::solve,code,adaptive diagonal-shift Newton per step on prescribed path,yes
 solve-continuation:254,B10b,member,register_spurious_root,add_root,class:RegularizedNewtonContinuation,code,register a root to deflate,yes
 solve-continuation:255,B10b,member,clear_spurious_roots,clear_roots,class:RegularizedNewtonContinuation,code,drop registered roots,yes
@@ -3085,22 +3085,22 @@ solve-continuation:261,B10b,member,p_prev,prior_time,class:State,code,[R92] pseu
 solve-continuation:262,B10b,member,accepted,num_accepted,class:State,code,"accepted states held, capped at 2",yes
 solve-continuation:263,B10b,member,capture_state,checkpoint,class:RegularizedNewtonContinuation,code,vocabulary checkpoint; solver vectors only,yes
 solve-continuation:264,B10b,member,restore_state,restore,class:RegularizedNewtonContinuation,code,does not restore committed material history,yes
-solve-continuation:265,B10bw,type,NLAnalysisContinuationBackend,fall_n::solve::NLAnalysisContinuationBackend,fall_n,code,adapts NonlinearAnalysis to solve::Backend,yes
+solve-continuation:265,B10aw,type,NLAnalysisContinuationBackend,fall_n::solve::NLAnalysisContinuationBackend,fall_n,code,adapts NonlinearAnalysis to solve::Backend [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:265,B10b,type,NLAnalysisContinuationBackend,fall_n::solve::AnalysisAdapter,fall_n::solve,code,adapts NonlinearAnalysis to solve::Backend,yes
 solve-continuation:267,B10b,member,create_vector,make_vector,class:NLAnalysisContinuationBackend,code,"factory make_x; concept member, manual edit",yes
 solve-continuation:268,B10b,member,create_matrix,make_matrix,class:NLAnalysisContinuationBackend,code,"factory make_x; concept member, manual edit",yes
 solve-continuation:269,B10b,member,tangent,K_T,class:NLAnalysisContinuationBackend,code,global operator is stiffness; concept member,yes
 solve-continuation:270,B10b,member,accept,commit,class:NLAnalysisContinuationBackend,code,commits material state (I7); concept member,yes
-solve-continuation:274,B10bw,concept,EnergyContinuationBackend,fall_n::solve::EnergyContinuationBackend,fall_n,code,"Backend plus incremental_energy(u, u_ref)",yes
+solve-continuation:274,B10aw,concept,EnergyContinuationBackend,fall_n::solve::EnergyContinuationBackend,fall_n,code,"Backend plus incremental_energy(u, u_ref) [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind]",yes
 solve-continuation:274,B10b,concept,EnergyContinuationBackend,fall_n::solve::EnergyBackend,fall_n::solve,code,"Backend plus incremental_energy(u, u_ref)",yes
-solve-continuation:276,B10bw,type,TaoEnergyConfig,fall_n::solve::TaoEnergyConfig,fall_n,code,alias EnergyMinimizer::Options (I4),yes
+solve-continuation:276,B10aw,type,TaoEnergyConfig,fall_n::solve::TaoEnergyConfig,fall_n,code,alias EnergyMinimizer::Options (I4) [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:276,B10b,type,TaoEnergyConfig,fall_n::solve::EnergyOptions,fall_n::solve,code,alias EnergyMinimizer::Options (I4),yes
 solve-continuation:277,B10b,member,tao_type,method,class:TaoEnergyConfig,code,TAO method name; Tao is reserved (N24),yes
 solve-continuation:278,B10b,member,max_it,max_iter,class:TaoEnergyConfig,code,vocabulary cap,yes
 solve-continuation:279,B10b,member,gatol,atol,class:TaoEnergyConfig,code,absolute gradient tolerance; gradient is the residual,yes
 solve-continuation:280,B10b,member,grtol,rtol,class:TaoEnergyConfig,code,relative gradient tolerance,yes
 solve-continuation:281,B10b,member,accept_floor,accept_atol,class:TaoEnergyConfig,code,residual bound that declares convergence,yes
-solve-continuation:282,B10bw,type,TaoEnergyContinuation,fall_n::solve::TaoEnergyContinuation,fall_n,code,minimizes incremental energy per step with PETSc TAO,yes
+solve-continuation:282,B10aw,type,TaoEnergyContinuation,fall_n::solve::TaoEnergyContinuation,fall_n,code,minimizes incremental energy per step with PETSc TAO [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:282,B10b,type,TaoEnergyContinuation,fall_n::solve::EnergyMinimizer,fall_n::solve,code,minimizes incremental energy per step with PETSc TAO,yes
 solve-continuation:284,B10b,member,set_initial_guess,set_solution,class:TaoEnergyContinuation,code,same verb as RegularizedNewton,yes
 solve-continuation:285,B10b,member,last_energy,energy,class:TaoEnergyContinuation,code,"incremental energy of last advance, before commit",yes
@@ -3108,7 +3108,7 @@ solve-continuation:286,B10b,member,obj_cb,objective,class:TaoEnergyContinuation,
 solve-continuation:287,B10b,member,grad_cb,gradient,class:TaoEnergyContinuation,code,private; needs exception guard,yes
 solve-continuation:288,B10b,member,hess_cb,hessian,class:TaoEnergyContinuation,code,private; needs exception guard,yes
 solve-continuation:289,B10b,member,Ctx,Context,class:TaoEnergyContinuation,code,"private; depends on BackendType, so stays nested",yes
-solve-continuation:290,B10bw,type,NLAnalysisEnergyBackend,fall_n::solve::NLAnalysisEnergyBackend,fall_n,code,adds energy by 3-point Gauss line integral of R,yes
+solve-continuation:290,B10aw,type,NLAnalysisEnergyBackend,fall_n::solve::NLAnalysisEnergyBackend,fall_n,code,adds energy by 3-point Gauss line integral of R [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
 solve-continuation:290,B10b,type,NLAnalysisEnergyBackend,fall_n::solve::EnergyAdapter,fall_n::solve,code,adds energy by 3-point Gauss line integral of R,yes
 solve-core:37,B10a,member,get_model,model,class:LinearAnalysis,code,N9; returns ModelType& (interface),yes
 solve-core:38,B10a,member,setup_vector_sizes,create_vectors,class:LinearAnalysis,code,public today; becomes private,yes
@@ -3290,7 +3290,6 @@ solve-core:280,B10a,member,linesearch_kind,line_search,class:NonlinearSolveProfi
 solve-core:281,B10a,member,snes_type_override,snes_type,class:NonlinearSolveProfile,code,std::optional; empty-string sentinel removed,yes
 solve-core:282,B10a,member,linesearch_type_override,line_search_type,class:NonlinearSolveProfile,code,std::optional; empty-string sentinel removed,yes
 solve-core:283,B10a,member,stol,step_rtol,class:NonlinearSolveProfile,code,relative step-length tolerance (SNES stol),yes
-solve-core:284,B10a,member,required_function_norm,accept_atol,class:NonlinearSolveProfile,code,uncommitted field; rejects positive reason above this norm,yes
 solve-core:285,B10a,member,divergence_tolerance,dtol,class:NonlinearSolveProfile,code,PETSc dtol on residual growth,yes
 solve-core:286,B10a,member,max_iterations,max_iter,class:NonlinearSolveProfile,code,vocabulary cap,yes
 solve-core:287,B10a,member,max_function_evaluations,max_evals,class:NonlinearSolveProfile,code,SNES function-evaluation cap,yes
@@ -3499,8 +3498,8 @@ solve-core:454,B10a,member,fiber_index,fiber_demand,class:FirstMaterialNonlinear
 solve-core:455,B10aw,type,CallableDamageCriterion,fall_n::solve::CallableDamageCriterion,fall_n,code,parallels CustomControl,yes
 solve-core:455,B10a,type,CallableDamageCriterion,fall_n::solve::CustomCriterion,fall_n::solve,code,parallels CustomControl,yes
 solve-core:457,B11w,type,DamageTracker,fall_n::io::DamageTracker,fall_n,code,[R52] observer that prints; io layer,yes
-solve-core:459,B11,member,on_analysis_start,on_start,class:DamageTracker,code,[R52] prints through util::Log (interface),yes
-solve-core:460,B11,member,on_analysis_end,on_end,class:DamageTracker,code,[R52] prints through util::Log (interface),yes
+solve-core:459,B10a,member,on_analysis_start,on_start,class:DamageTracker,code,"[R52] prints through util::Log (interface) [readiness B10: moved from B11; ObserverBase (B10a) renames its virtuals, the `override` in this class breaks otherwise and CompositeObserver and make_observer_callback dispatch to every observer; same move as B11-rows.csv: apply once]",yes
+solve-core:460,B10a,member,on_analysis_end,on_end,class:DamageTracker,code,"[R52] prints through util::Log (interface) [readiness B10: moved from B11; ObserverBase (B10a) renames its virtuals, the `override` in this class breaks otherwise and CompositeObserver and make_observer_callback dispatch to every observer; same move as B11-rows.csv: apply once]",yes
 solve-core:461,B11,member,top_damaged_elements,top_elements,class:DamageTracker,code,[R52] indices of the top-N peak elements,yes
 util-petsc-optim:3,B1w,function,list_2_md_index,fall_n::util::list_2_md_index,utils,code,"flat offset to multi-index; column-major, first index fastest",yes
 util-petsc-optim:3,B1,function,list_2_md_index,fall_n::util::unflatten,fall_n::util,code,"flat offset to multi-index; column-major, first index fastest",yes
@@ -3774,10 +3773,10 @@ mat-core:373,B6aw,adl,to_string(FiberSectionMaterialRole),fall_n::mat::to_string
 mat-laws:359,B6aw,adl,to_string(CrackShearTransferLawKind),fall_n::mat::to_string,fall_n::fracture,code,"[adl] [w9 a] adl overload; moves with its enum (N8) fallback label becomes unknown (N0, declared)",yes
 rc:30,B7w,adl,to_string(RCSectionZoneKind),fall_n::rc::to_string,fall_n,code,[adl] [w9 a] adl overload; moves with its enum (N8) frozen schema strings unchanged | [readiness B7] mode 10: the note starts with [adl] so that apply.py leaves the uses unqualified; without it B7w rewrites 163 to_string calls of other enums to fall_n::rc::to_string (simulated on main),yes
 rc:176,B7w,adl,to_string(RebarLineInterpolation),fall_n::rc::to_string,fall_n,code,[adl] [w9 a] adl overload; moves with its enum (N8) frozen schema strings unchanged | [readiness B7] mode 10: the note starts with [adl] so that apply.py leaves the uses unqualified; without it B7w rewrites 163 to_string calls of other enums to fall_n::rc::to_string (simulated on main),yes
-solve-continuation:40,B10bw,adl,to_string(BorderedMixedControlNewtonStatus),fall_n::solve::bordered::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8) labels unchanged; fallback label is a schema decision,yes
-solve-continuation:172,B10bw,adl,to_string(MixedControlArcLengthStatus),fall_n::solve::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8) labels unchanged (N29),yes
-solve-core:317,B10aw,adl,to_string(NonlinearSolveMethodKind),fall_n::solve::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8) in the enum's namespace (N8),yes
-solve-core:318,B10aw,adl,to_string(NonlinearLineSearchKind),fall_n::solve::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8) in the enum's namespace (N8),yes
+solve-continuation:40,B10aw,adl,to_string(BorderedMixedControlNewtonStatus),fall_n::solve::bordered::to_string,fall_n,code,[adl] [w9 a] adl overload; moves with its enum (N8) labels unchanged; fallback label is a schema decision [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
+solve-continuation:172,B10aw,adl,to_string(MixedControlArcLengthStatus),fall_n::solve::to_string,fall_n,code,[adl] [w9 a] adl overload; moves with its enum (N8) labels unchanged (N29) [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
+solve-core:317,B10aw,adl,to_string(NonlinearSolveMethodKind),fall_n::solve::to_string,fall_n,code,[adl] [w9 a] adl overload; moves with its enum (N8) in the enum's namespace (N8) [readiness B10: marker added (brief item 10)],yes
+solve-core:318,B10aw,adl,to_string(NonlinearLineSearchKind),fall_n::solve::to_string,fall_n,code,[adl] [w9 a] adl overload; moves with its enum (N8) in the enum's namespace (N8) [readiness B10: marker added (brief item 10)],yes
 solve-core:319,B10aw,function,asm_type_label,fall_n::solve::detail::asm_type_label,fall_n,code,[w9 a] wrap row for the hand-renamed to_string(PCASMType); one caller NLAnalysis.hh:571; label strings unchanged,yes
 kin:162,B5w,adl,to_string(FormulationKind),fall_n::kin::to_string,continuum,code,"[w9 a] follows its enum (R47, kin:137 B5w, N8); sheet row is open; drop together with kin:137 if FormulationKind is deleted",yes
 kin:231,B5,member,geometric_stiffness,tension_stiffness,class:Corotational,code,"[w9 c] shell::Corotational declaration (:329); needs kin:230 (SmallRotation::geometric_stiffness, :108, 0 callers) deleted first",yes
@@ -4107,41 +4106,41 @@ cov:B10aw:1,B10aw,function,make_composite_observer,fall_n::solve::make_composite
 cov:B10aw:2,B10aw,type,AnalysisRouteKind,fall_n::solve::AnalysisRouteKind,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
 cov:B10aw:3,B10aw,type,AnalysisRouteSupportLevel,fall_n::solve::AnalysisRouteSupportLevel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
 cov:B10aw:4,B10aw,type,AnalysisRouteTag,fall_n::solve::AnalysisRouteTag,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B10aw:5,B10aw,function,to_string,fall_n::solve::to_string,fall_n,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status leaves, status merge, status open",yes
-cov:B10aw:6,B10aw,type,AnalysisRouteAuditScope,fall_n::solve::AnalysisRouteAuditScope,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
-cov:B10aw:7,B10aw,type,FamilyFormulationAnalysisRouteAuditScope,fall_n::solve::FamilyFormulationAnalysisRouteAuditScope,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
-cov:B10aw:8,B10aw,function,canonical_analysis_route_audit_scope,fall_n::solve::canonical_analysis_route_audit_scope,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
-cov:B10aw:9,B10aw,constant,canonical_analysis_route_audit_scope_v,fall_n::solve::canonical_analysis_route_audit_scope_v,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
-cov:B10aw:10,B10aw,function,canonical_family_formulation_analysis_route_audit_scope,fall_n::solve::canonical_family_formulation_analysis_route_audit_scope,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
-cov:B10aw:11,B10aw,constant,canonical_family_formulation_analysis_route_audit_scope_v,fall_n::solve::canonical_family_formulation_analysis_route_audit_scope_v,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
-cov:B10aw:12,B10aw,function,canonical_family_formulation_analysis_route_row,fall_n::solve::canonical_family_formulation_analysis_route_row,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
-cov:B10aw:13,B10aw,function,canonical_family_formulation_analysis_route_table,fall_n::solve::canonical_family_formulation_analysis_route_table,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
-cov:B10aw:14,B10aw,function,count_normatively_supported_analysis_routes,fall_n::solve::count_normatively_supported_analysis_routes,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
-cov:B10aw:15,B10aw,function,count_runtime_declared_analysis_routes,fall_n::solve::count_runtime_declared_analysis_routes,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
-cov:B10aw:16,B10aw,concept,AnalysisRouteTaggedSolver,fall_n::solve::AnalysisRouteTaggedSolver,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B10aw:17,B10aw,constant,solver_analysis_route_kind_v,fall_n::solve::solver_analysis_route_kind_v,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B10aw:18,B10aw,constant,solver_analysis_route_audit_scope_v,fall_n::solve::solver_analysis_route_audit_scope_v,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
-cov:B10aw:19,B10aw,function,labels,fall_n::solve::bordered::detail::labels,fall_n,code,"[adl] label table of an enum, found by argument-dependent lookup; [coverage] leaf kept; namespace from the file's rows and destinations.csv",yes
-cov:B10aw:20,B10aw,type,BorderedMixedControlNewtonSettings,fall_n::solve::bordered::detail::BorderedMixedControlNewtonSettings,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B10aw:21,B10aw,function,make_damage_criterion,fall_n::solve::make_damage_criterion,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B10aw:22,B10aw,type,DamageTracker,fall_n::solve::DamageTracker,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B10aw:23,B10aw,function,rayleigh_from_frequencies,fall_n::solve::rayleigh_from_frequencies,damping,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B10aw:24,B10aw,function,rayleigh_from_single_ratio,fall_n::solve::rayleigh_from_single_ratio,damping,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B10aw:25,B10aw,function,none,fall_n::solve::none,damping,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B10aw:26,B10aw,type,DynamicAnalysis,fall_n::solve::DynamicAnalysis,fall_n,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change, status delete",yes
-cov:B10aw:27,B10aw,function,make_control,fall_n::solve::make_control,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B10aw:28,B10aw,type,ArcLengthControl,fall_n::solve::ArcLengthControl,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B10aw:29,B10aw,type,LinearAnalysis,fall_n::solve::LinearAnalysis,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B10aw:30,B10aw,type,MixedControlArcLengthScales,fall_n::solve::MixedControlArcLengthScales,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B10aw:31,B10aw,type,MixedControlArcLengthWeights,fall_n::solve::MixedControlArcLengthWeights,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B10aw:32,B10aw,type,NonlinearAnalysis,fall_n::solve::NonlinearAnalysis,fall_n,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change, status delete",yes
-cov:B10aw:33,B10aw,function,petsc_object_comm,fall_n::solve::bordered::detail::petsc_object_comm,fall_n::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B10aw:34,B10aw,function,try_evaluate,fall_n::solve::bordered::detail::try_evaluate,fall_n::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B10aw:35,B10aw,function,create_augmented_vec,fall_n::solve::bordered::detail::create_augmented_vec,fall_n::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B10aw:36,B10aw,function,create_augmented_mat,fall_n::solve::bordered::detail::create_augmented_mat,fall_n::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B10aw:37,B10aw,function,make_trial_unknowns,fall_n::solve::bordered::detail::make_trial_unknowns,fall_n::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B10aw:38,B10aw,function,configure_bordered_ksp,fall_n::solve::bordered::detail::configure_bordered_ksp,fall_n::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B10aw:39,B10aw,function,inject_dynamic_state,fall_n::solve::inject_dynamic_state,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B10aw:5,B10aw,function,to_string,fall_n::solve::to_string,fall_n,code,"[adl] [coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status leaves, status merge, status open [readiness B10: regenerated; ids renumbered]",yes
+cov:B10aw:7,B10aw,type,AnalysisRouteAuditScope,fall_n::solve::AnalysisRouteAuditScope,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:8,B10aw,type,FamilyFormulationAnalysisRouteAuditScope,fall_n::solve::FamilyFormulationAnalysisRouteAuditScope,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:9,B10aw,function,canonical_analysis_route_audit_scope,fall_n::solve::canonical_analysis_route_audit_scope,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:10,B10aw,constant,canonical_analysis_route_audit_scope_v,fall_n::solve::canonical_analysis_route_audit_scope_v,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:11,B10aw,function,canonical_family_formulation_analysis_route_audit_scope,fall_n::solve::canonical_family_formulation_analysis_route_audit_scope,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:12,B10aw,constant,canonical_family_formulation_analysis_route_audit_scope_v,fall_n::solve::canonical_family_formulation_analysis_route_audit_scope_v,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:13,B10aw,function,canonical_family_formulation_analysis_route_row,fall_n::solve::canonical_family_formulation_analysis_route_row,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:14,B10aw,function,canonical_family_formulation_analysis_route_table,fall_n::solve::canonical_family_formulation_analysis_route_table,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:15,B10aw,function,count_normatively_supported_analysis_routes,fall_n::solve::count_normatively_supported_analysis_routes,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:16,B10aw,function,count_runtime_declared_analysis_routes,fall_n::solve::count_runtime_declared_analysis_routes,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:17,B10aw,concept,AnalysisRouteTaggedSolver,fall_n::solve::AnalysisRouteTaggedSolver,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:18,B10aw,constant,solver_analysis_route_kind_v,fall_n::solve::solver_analysis_route_kind_v,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:19,B10aw,constant,solver_analysis_route_audit_scope_v,fall_n::solve::solver_analysis_route_audit_scope_v,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:20,B10aw,function,labels,fall_n::solve::labels,fall_n,code,"[adl] [coverage] leaf kept; target fixed by readiness B10: the generated target fall_n::solve::bordered::detail sends the four labels(E) overloads away from their enums (NonlinearSolveMethodKind, NonlinearLineSearchKind, MixedControlArcLengthStatus go to fall_n::solve), so util::to_string cannot find them by ADL; the overload for BorderedMixedControlNewtonStatus is moved by hand to fall_n::solve::bordered after the wrap [readiness B10: regenerated; ids renumbered]",yes
+cov:B10aw:21,B10aw,type,BorderedMixedControlNewtonSettings,fall_n::solve::bordered::detail::BorderedMixedControlNewtonSettings,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:22,B10aw,function,make_damage_criterion,fall_n::solve::make_damage_criterion,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:23,B10aw,type,DamageTracker,fall_n::solve::DamageTracker,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:24,B10aw,function,rayleigh_from_frequencies,fall_n::solve::rayleigh_from_frequencies,damping,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:25,B10aw,function,rayleigh_from_single_ratio,fall_n::solve::rayleigh_from_single_ratio,damping,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:26,B10aw,function,none,fall_n::solve::none,damping,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:27,B10aw,type,DynamicAnalysis,fall_n::solve::DynamicAnalysis,fall_n,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change, status delete [readiness B10: regenerated; ids renumbered]",yes
+cov:B10aw:28,B10aw,function,make_control,fall_n::solve::make_control,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:29,B10aw,type,ArcLengthControl,fall_n::solve::ArcLengthControl,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:30,B10aw,type,LinearAnalysis,fall_n::solve::LinearAnalysis,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:31,B10aw,type,MixedControlArcLengthScales,fall_n::solve::MixedControlArcLengthScales,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:32,B10aw,type,MixedControlArcLengthWeights,fall_n::solve::MixedControlArcLengthWeights,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:33,B10aw,type,NonlinearAnalysis,fall_n::solve::NonlinearAnalysis,fall_n,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change, status delete [readiness B10: regenerated; ids renumbered]",yes
+cov:B10aw:34,B10aw,function,petsc_object_comm,fall_n::solve::bordered::detail::petsc_object_comm,fall_n::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:35,B10aw,function,try_evaluate,fall_n::solve::bordered::detail::try_evaluate,fall_n::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:36,B10aw,function,create_augmented_vec,fall_n::solve::bordered::detail::create_augmented_vec,fall_n::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:37,B10aw,function,create_augmented_mat,fall_n::solve::bordered::detail::create_augmented_mat,fall_n::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:38,B10aw,function,make_trial_unknowns,fall_n::solve::bordered::detail::make_trial_unknowns,fall_n::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:39,B10aw,function,configure_bordered_ksp,fall_n::solve::bordered::detail::configure_bordered_ksp,fall_n::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change [readiness B10: regenerated; ids renumbered],yes
+cov:B10aw:40,B10aw,function,inject_dynamic_state,fall_n::solve::inject_dynamic_state,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge [readiness B10: regenerated; ids renumbered],yes
 cov:B11w:1,B11w,type,FiberMaterialClass,fall_n::io::FiberMaterialClass,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B11w:2,B11w,function,labels,fall_n::io::labels,fall_n,code,"[adl] label table of an enum, found by argument-dependent lookup; [coverage] leaf kept; namespace from the file's rows and destinations.csv",yes
 cov:B11w:3,B11w,function,to_string,fall_n::io::to_string,fall_n,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status leaves, status merge, status open",yes
@@ -4942,3 +4941,64 @@ xfem:230+1,B9,member,force_mn,force,class:BridgeResponse,code,ADD (FM3). Private
 xfem:231+1,B9,member,tangent_mn_per_m,tangent,class:BridgeResponse,code,ADD (FM3). Same field as BoundedSlipBridgeResponse (xfem:231); unit suffix leaves (N30).,yes
 xfem:231+2,B9,member,equivalent_stress_mpa,stress,class:BridgeResponse,code,"ADD, optional. Name from design/namespaces/xfem.md section 7(b); keeps the private struct free of unit suffixes next to the two rows above.",yes
 xfem:261,B9,member,add_to_jacobian,add_tangent,class:ShiftedHeavisideRebarCoupling,code,"ADD, ask the author. Twin of rc PenaltyCoupling::add_to_jacobian, renamed to add_tangent in B7 (rc:142). renames-skipped.csv lists xfem:261 as an interface change (adds Vec u); this rename-only row keeps the twins aligned if that interface commit is not part of B9. Calls are concrete (no generic caller), so leaving it out does not break a build.",yes
+cov:B10aw:6,B10aw,constant,canonical_analysis_route_kinds,fall_n::solve::canonical_analysis_route_kinds,fall_n,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves [readiness B10: new coverage row, the declaration was left behind]",yes
+dec:B10a:configure_bordered_ksp,B10a,function,configure_bordered_ksp,fall_n::solve::bordered::detail::configure_linear_solver,fall_n::solve::bordered::detail,code,author decision 2026-12-14: no backend name in a function (N7) [readiness B10: regenerated by make_v8 --only B10aw; missing from the table],yes
+io:270,B10a,member,on_analysis_start,on_start,class:ElementRecorder,code,readiness B10: overrides ObserverBase::on_analysis_start (Observers.hh:371); no row in any batch; same row as B11-rows.csv (id io:270/io:271): apply once,yes
+io:270,B10a,member,on_analysis_end,on_end,class:ElementRecorder,code,readiness B10: overrides ObserverBase::on_analysis_end (Observers.hh:408); no row in any batch; same row as B11-rows.csv (id io:270/io:271): apply once,yes
+io:271,B10a,member,on_analysis_start,on_start,class:EnergyRecorder,code,readiness B10: overrides ObserverBase::on_analysis_start (Observers.hh:468); no row in any batch; same row as B11-rows.csv (id io:270/io:271): apply once,yes
+io:271,B10a,member,on_analysis_end,on_end,class:EnergyRecorder,code,readiness B10: overrides ObserverBase::on_analysis_end (Observers.hh:499); no row in any batch; same row as B11-rows.csv (id io:270/io:271): apply once,yes
+rdy-b10:446,B10a,member,evaluate_element,evaluate,class:MaxStrainDamageCriterion,code,readiness B10: overrides DamageCriterion::evaluate_element (solve-core:446); `override` breaks without it,yes
+rdy-b10:446,B10a,member,evaluate_element,evaluate,class:FirstMaterialNonlinearityCriterion,code,readiness B10: overrides DamageCriterion::evaluate_element (solve-core:446); `override` breaks without it,yes
+rdy-b10:446,B10a,member,evaluate_element,evaluate,class:CallableDamageCriterion,code,readiness B10: overrides DamageCriterion::evaluate_element (solve-core:446); `override` breaks without it,yes
+rdy-b10:341,B10a,member,accepted_by_small_residual_policy,by_residual,class:IncrementStepDiagnostics,code,"readiness B10: same value copied from the Acceptance verdict (solve-core:341/342); StepReport keeps the leaf; not blocking, removes ambiguous sites",yes
+rdy-b10:341,B10a,member,accepted_function_norm_threshold,residual_limit,class:IncrementStepDiagnostics,code,"readiness B10: same value copied from the Acceptance verdict (solve-core:341/342); StepReport keeps the leaf; not blocking, removes ambiguous sites",yes
+rdy-b10:fake,B10a,member,current_time,time,class:FakeMixedControlSolver,code,"readiness B10: test model of solve::Checkpointable (static_assert, test_mixed_control_arc_length.cpp) and of the set_increment_size probe of adapt_steps; same name as NonlinearAnalysis",yes
+rdy-b10:fake,B10a,member,current_step,num_steps,class:FakeMixedControlSolver,code,"readiness B10: test model of solve::Checkpointable (static_assert, test_mixed_control_arc_length.cpp) and of the set_increment_size probe of adapt_steps; same name as NonlinearAnalysis",yes
+rdy-b10:fake,B10a,member,capture_checkpoint,checkpoint,class:FakeMixedControlSolver,code,"readiness B10: test model of solve::Checkpointable (static_assert, test_mixed_control_arc_length.cpp) and of the set_increment_size probe of adapt_steps; same name as NonlinearAnalysis",yes
+rdy-b10:fake,B10a,member,restore_checkpoint,restore,class:FakeMixedControlSolver,code,"readiness B10: test model of solve::Checkpointable (static_assert, test_mixed_control_arc_length.cpp) and of the set_increment_size probe of adapt_steps; same name as NonlinearAnalysis",yes
+rdy-b10:fake,B10a,member,set_increment_size,set_time_step,class:FakeMixedControlSolver,code,"readiness B10: test model of solve::Checkpointable (static_assert, test_mixed_control_arc_length.cpp) and of the set_increment_size probe of adapt_steps; same name as NonlinearAnalysis",yes
+rdy-b10:fake,B10a,member,current_time,time,class:HarnessSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_affine_section_subscale_model.cpp); the loop renames macro_solver_->current_time for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,current_step,num_steps,class:HarnessSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_affine_section_subscale_model.cpp); the loop renames macro_solver_->current_step for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,capture_checkpoint,checkpoint,class:HarnessSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_affine_section_subscale_model.cpp); the loop renames macro_solver_->capture_checkpoint for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,restore_checkpoint,restore,class:HarnessSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_affine_section_subscale_model.cpp); the loop renames macro_solver_->restore_checkpoint for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,set_auto_commit,set_commit_rule,class:HarnessSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_affine_section_subscale_model.cpp); the loop renames macro_solver_->set_auto_commit for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,commit_trial_state,commit,class:HarnessSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_affine_section_subscale_model.cpp); the loop renames macro_solver_->commit_trial_state for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,num_iterations,num_iter,class:HarnessSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_affine_section_subscale_model.cpp); the loop renames macro_solver_->num_iterations for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,function_norm,residual_norm,class:HarnessSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_affine_section_subscale_model.cpp); the loop renames macro_solver_->function_norm for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,get_analysis_state,handoff,class:HarnessSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_affine_section_subscale_model.cpp); the loop renames macro_solver_->get_analysis_state for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,current_time,time,class:RuntimeSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_local_subproblem_runtime.cpp); the loop renames macro_solver_->current_time for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,current_step,num_steps,class:RuntimeSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_local_subproblem_runtime.cpp); the loop renames macro_solver_->current_step for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,capture_checkpoint,checkpoint,class:RuntimeSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_local_subproblem_runtime.cpp); the loop renames macro_solver_->capture_checkpoint for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,restore_checkpoint,restore,class:RuntimeSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_local_subproblem_runtime.cpp); the loop renames macro_solver_->restore_checkpoint for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,set_auto_commit,set_commit_rule,class:RuntimeSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_local_subproblem_runtime.cpp); the loop renames macro_solver_->set_auto_commit for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,commit_trial_state,commit,class:RuntimeSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_local_subproblem_runtime.cpp); the loop renames macro_solver_->commit_trial_state for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,num_iterations,num_iter,class:RuntimeSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_local_subproblem_runtime.cpp); the loop renames macro_solver_->num_iterations for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:fake,B10a,member,function_norm,residual_norm,class:RuntimeSolver,code,readiness B10: macro solver fake of MultiscaleAnalysis (test_local_subproblem_runtime.cpp); the loop renames macro_solver_->function_norm for NonlinearAnalysis and the same site then fails for this class,yes
+rdy-b10:backend,B10b,member,create_vector,make_vector,class:CubicBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,create_matrix,make_matrix,class:CubicBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,tangent,K_T,class:CubicBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,accept,commit,class:CubicBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,create_vector,make_vector,class:QuadraticBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,create_matrix,make_matrix,class:QuadraticBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,tangent,K_T,class:QuadraticBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,accept,commit,class:QuadraticBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,create_vector,make_vector,class:DoubleWellBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,create_matrix,make_matrix,class:DoubleWellBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,tangent,K_T,class:DoubleWellBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,accept,commit,class:DoubleWellBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,create_vector,make_vector,class:SeqOneDofBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,create_matrix,make_matrix,class:SeqOneDofBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,accept,commit,class:SeqOneDofBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,accept,commit,class:CountingCubicBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:backend,B10b,member,tangent,K_T,class:DoubleWellEnergyBackend,code,readiness B10: test model of solve::Backend (RegularizedNewton/EnergyMinimizer tests); same name as AnalysisAdapter (solve-continuation:267-270),yes
+rdy-b10:dense,B10b,member,max_iterations,max_iter,class:BorderedMixedControlNewtonSettings,code,readiness B10: dense twin of NewtonOptions (status merge); same knob as PetscBorderedMixedControlNewtonSettings; not blocking,yes
+rdy-b10:dense,B10b,member,residual_tolerance,atol,class:BorderedMixedControlNewtonSettings,code,readiness B10: dense twin of NewtonOptions (status merge); same knob as PetscBorderedMixedControlNewtonSettings; not blocking,yes
+rdy-b10:dense,B10b,member,constraint_tolerance,constraint_atol,class:BorderedMixedControlNewtonSettings,code,readiness B10: dense twin of NewtonOptions (status merge); same knob as PetscBorderedMixedControlNewtonSettings; not blocking,yes
+rdy-b10:dense,B10b,member,correction_tolerance,step_atol,class:BorderedMixedControlNewtonSettings,code,readiness B10: dense twin of NewtonOptions (status merge); same knob as PetscBorderedMixedControlNewtonSettings; not blocking,yes
+rdy-b10:dense,B10b,member,line_search_cutback_factor,cut_factor,class:BorderedMixedControlNewtonSettings,code,readiness B10: dense twin of NewtonOptions (status merge); same knob as PetscBorderedMixedControlNewtonSettings; not blocking,yes
+rdy-b10:dense,B10b,member,line_search_min_alpha,min_alpha,class:BorderedMixedControlNewtonSettings,code,readiness B10: dense twin of NewtonOptions (status merge); same knob as PetscBorderedMixedControlNewtonSettings; not blocking,yes
+rdy-b10:dense,B10b,member,merit_decrease,armijo,class:BorderedMixedControlNewtonSettings,code,readiness B10: dense twin of NewtonOptions (status merge); same knob as PetscBorderedMixedControlNewtonSettings; not blocking,yes
+rdy-b10:arc,B10b,member,commit_state,commit_materials,class:ArcLengthSolver,code,"readiness B10: same entity as NonlinearAnalysis/DynamicAnalysis (solve-core:192/193, 242); not blocking",yes
+rdy-b10:arc,B10b,member,revert_state,revert_materials,class:ArcLengthSolver,code,"readiness B10: same entity as NonlinearAnalysis/DynamicAnalysis (solve-core:192/193, 242); not blocking",yes
+rdy-b10:arc,B10b,member,U_,u_,class:ArcLengthSolver,code,"readiness B10: same entity as NonlinearAnalysis/DynamicAnalysis (solve-core:192/193, 242); not blocking",yes
+rdy-b10:arc-step,B10b,local,step,i,file:src/analysis/ArcLengthSolver.hh,code,NAME NEEDED (suggestion i): readiness B10: the loop index `for (int step ...)` at ArcLengthSolver.hh:534 hides the renamed member step() (solve-continuation:29): `auto r = solve_step();` at :535 becomes a call on an int,yes
