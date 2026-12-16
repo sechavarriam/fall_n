@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_ARC_LENGTH_SOLVER_HH
-#define FALL_N_SRC_ANALYSIS_ARC_LENGTH_SOLVER_HH
+#pragma once
 
 // =============================================================================
 //  ArcLengthSolver — SNES-based arc-length (Riks/Crisfield) solver
@@ -47,8 +46,8 @@
 #include <fall_n/Model.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/util/DomainError.hh>
-#include "AnalysisRouteAudit.hh"
-#include "IncrementalControl.hh"
+#include <fall_n/solve/Route.hh>
+#include <fall_n/solve/Control.hh>
 
 
 namespace fall_n::solve {
@@ -556,5 +555,3 @@ public:
 
 
 }  // namespace fall_n::solve
-
-#endif // FALL_N_SRC_ANALYSIS_ARC_LENGTH_SOLVER_HH

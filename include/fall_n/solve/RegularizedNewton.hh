@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_REGULARIZED_NEWTON_CONTINUATION_HH
-#define FALL_N_SRC_ANALYSIS_REGULARIZED_NEWTON_CONTINUATION_HH
+#pragma once
 // =============================================================================
 //  RegularizedNewtonContinuation
 // -----------------------------------------------------------------------------
@@ -672,5 +671,3 @@ private:
 };
 
 }  // namespace fall_n::solve
-
-#endif  // FALL_N_SRC_ANALYSIS_REGULARIZED_NEWTON_CONTINUATION_HH

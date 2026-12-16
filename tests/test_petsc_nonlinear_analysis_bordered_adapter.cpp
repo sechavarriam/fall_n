@@ -1,13 +1,13 @@
 // Tests the PETSc bordered mixed-control adapter on an elastic NonlinearAnalysis load step.
 
-#include "src/analysis/PetscNonlinearAnalysisBorderedAdapter.hh"
+#include <fall_n/solve/bordered/linearize.hh>
 
 #include <array>
 #include <cmath>
 
 #include "doctest.h"
 
-#include "src/analysis/IncrementalControl.hh"
+#include <fall_n/solve/Control.hh>
 #include <fall_n/Domain.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/mesh/Lagrange.hh>

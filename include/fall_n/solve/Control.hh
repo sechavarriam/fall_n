@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_INCREMENTAL_CONTROL_HH
-#define FALL_N_SRC_ANALYSIS_INCREMENTAL_CONTROL_HH
+#pragma once
 
 #include <cmath>
 #include <cstddef>
@@ -413,5 +412,3 @@ struct ArcLengthControl {
 
 
 }  // namespace fall_n::solve
-
-#endif // FALL_N_SRC_ANALYSIS_INCREMENTAL_CONTROL_HH

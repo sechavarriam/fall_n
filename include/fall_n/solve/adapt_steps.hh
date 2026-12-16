@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_MIXED_CONTROL_ARC_LENGTH_CONTINUATION_HH
-#define FALL_N_SRC_ANALYSIS_MIXED_CONTROL_ARC_LENGTH_CONTINUATION_HH
+#pragma once
 
 // =============================================================================
 //  MixedControlArcLengthContinuation
@@ -43,7 +42,7 @@
 #include <utility>
 #include <vector>
 
-#include "SteppableSolver.hh"
+#include <fall_n/solve/Steppable.hh>
 #include <fall_n/util/Label.hh>
 
 namespace fall_n::solve {
@@ -414,5 +413,3 @@ adapt_steps(
 }
 
 }  // namespace fall_n::solve
-
-#endif // FALL_N_SRC_ANALYSIS_MIXED_CONTROL_ARC_LENGTH_CONTINUATION_HH

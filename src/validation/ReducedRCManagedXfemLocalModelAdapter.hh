@@ -37,7 +37,7 @@
 
 #include <Eigen/Dense>
 
-#include "src/analysis/NLAnalysis.hh"
+#include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/elem/Continuum.hh>
 #include "src/elements/ElementPolicy.hh"
 #include <fall_n/mat/StressUpdate.hh>

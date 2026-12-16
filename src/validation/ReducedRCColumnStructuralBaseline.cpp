@@ -1,7 +1,7 @@
 #include "src/validation/ReducedRCColumnStructuralBaseline.hh"
 
-#include "src/analysis/IncrementalControl.hh"
-#include "src/analysis/NLAnalysis.hh"
+#include <fall_n/solve/Control.hh>
+#include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/Domain.hh>
 #include "src/elements/ElementPolicy.hh"
 #include <fall_n/elem/TimoshenkoBeam.hh>

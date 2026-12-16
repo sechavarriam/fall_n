@@ -6,7 +6,7 @@
 //   is a residual zero (R = 4u(u^2-1) = 0 there). This is what an energy-driven
 //   step gains over a residual-driven one at a softening reversal.
 
-#include "src/analysis/TaoEnergyContinuation.hh"
+#include <fall_n/solve/EnergyMinimizer.hh>
 #include "src/petsc/PetscRaii.hh"
 
 #include <petsc.h>

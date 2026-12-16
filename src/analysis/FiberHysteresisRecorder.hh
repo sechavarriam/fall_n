@@ -29,8 +29,8 @@
 #include <string_view>
 #include <vector>
 
-#include "AnalysisObserver.hh"
-#include "DamageCriterion.hh"
+#include <fall_n/solve/Observer.hh>
+#include <fall_n/solve/DemandCriterion.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/util/Label.hh>
 

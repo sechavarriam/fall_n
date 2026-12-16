@@ -1,4 +1,4 @@
-#include "../src/analysis/IncrementalControl.hh"
+#include <fall_n/solve/Control.hh>
 #include "../src/validation/TableCyclicValidationAPI.hh"
 #include "../src/validation/TableCyclicValidationFE2Setup.hh"
 

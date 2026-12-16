@@ -1,5 +1,4 @@
-#ifndef FN_DAMPING_HH
-#define FN_DAMPING_HH
+#pragma once
 
 // =============================================================================
 //  Damping.hh — Viscous damping models for structural dynamics
@@ -134,6 +133,3 @@ inline Damping none() {
 
 
 }  // namespace fall_n::solve
-
-
-#endif // FN_DAMPING_HH

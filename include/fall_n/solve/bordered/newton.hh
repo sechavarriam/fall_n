@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_PETSC_BORDERED_MIXED_CONTROL_NEWTON_HH
-#define FALL_N_SRC_ANALYSIS_PETSC_BORDERED_MIXED_CONTROL_NEWTON_HH
+#pragma once
 
 // =============================================================================
 //  PetscBorderedMixedControlNewton
@@ -42,8 +41,8 @@
 #include <mpi.h>
 #include <petscksp.h>
 
-#include "BorderedMixedControlNewton.hh"
-#include "../petsc/PetscRaii.hh"
+#include <fall_n/solve/bordered/detail/dense.hh>
+#include "src/petsc/PetscRaii.hh"
 #include <fall_n/util/DomainError.hh>
 
 namespace fall_n::solve::bordered {
@@ -780,5 +779,3 @@ newton(
 }
 
 }  // namespace fall_n::solve::bordered
-
-#endif // FALL_N_SRC_ANALYSIS_PETSC_BORDERED_MIXED_CONTROL_NEWTON_HH

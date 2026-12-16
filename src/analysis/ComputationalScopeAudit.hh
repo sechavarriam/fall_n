@@ -26,7 +26,7 @@
 
 #include <type_traits>
 
-#include "AnalysisRouteAudit.hh"
+#include <fall_n/solve/Route.hh>
 
 namespace fall_n {
 

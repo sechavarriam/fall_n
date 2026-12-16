@@ -1,6 +1,6 @@
 // Tests for the PETSc bordered mixed-control Newton kernel: displacement, load and arc-length constraints.
 
-#include "src/analysis/PetscBorderedMixedControlNewton.hh"
+#include <fall_n/solve/bordered/newton.hh>
 
 #include "doctest.h"
 

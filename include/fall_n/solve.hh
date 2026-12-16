@@ -1,5 +1,4 @@
-#ifndef FALL_N_ANALYSIS_INTERFACE
-#define FALL_N_ANALYSIS_INTERFACE
+#pragma once
 
 // =============================================================================
 //  Analysis Module — aggregator header
@@ -24,32 +23,30 @@
 #include <fall_n/Model.hh>
 
 // ── 2. Concepts and value types ─────────────────────────────────────────
-#include "AnalysisRouteAudit.hh"
-#include "BorderedMixedControlNewton.hh"
-#include "ComputationalModelSliceAudit.hh"
-#include "ComputationalScopeAudit.hh"
-#include "AnalysisObserver.hh"
-#include "IncrementalControl.hh"
-#include "MixedControlArcLengthContinuation.hh"
-#include "PetscBorderedMixedControlNewton.hh"
-#include "PetscNonlinearAnalysisBorderedAdapter.hh"
-#include "StepDirector.hh"
-#include "SteppableSolver.hh"
+#include <fall_n/solve/Route.hh>
+#include <fall_n/solve/bordered/detail/dense.hh>
+#include "src/analysis/ComputationalModelSliceAudit.hh"
+#include "src/analysis/ComputationalScopeAudit.hh"
+#include <fall_n/solve/Observer.hh>
+#include <fall_n/solve/Control.hh>
+#include <fall_n/solve/adapt_steps.hh>
+#include <fall_n/solve/bordered/newton.hh>
+#include <fall_n/solve/bordered/linearize.hh>
+#include <fall_n/solve/StepDirector.hh>
+#include <fall_n/solve/Steppable.hh>
 
 // ── 3. Damping models ───────────────────────────────────────────────────
-#include "Damping.hh"
+#include <fall_n/solve/Damping.hh>
 
 // ── 4. Solver engines ───────────────────────────────────────────────────
-#include "LinearAnalysis.hh"
-#include "NLAnalysis.hh"
-#include "DynamicAnalysis.hh"
-#include "ArcLengthSolver.hh"
+#include <fall_n/LinearAnalysis.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/DynamicAnalysis.hh>
+#include <fall_n/solve/ArcLength.hh>
 
 // ── 5. Orchestration ────────────────────────────────────────────────────
-#include "AnalysisDirector.hh"
-#include "TransitionDirector.hh"
+#include <fall_n/solve/AnalysisDirector.hh>
+#include <fall_n/solve/Trigger.hh>
 
 // ── 6. Damage criterion ─────────────────────────────────────────────────
-#include "DamageCriterion.hh"
-
-#endif // FALL_N_ANALYSIS_INTERFACE
+#include <fall_n/solve/DemandCriterion.hh>

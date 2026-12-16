@@ -22,7 +22,7 @@
 #include <cstddef>
 #include <string_view>
 
-#include "AnalysisRouteAudit.hh"
+#include <fall_n/solve/Route.hh>
 
 namespace fall_n {
 

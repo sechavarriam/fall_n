@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_STEPPABLE_SOLVER_HH
-#define FALL_N_SRC_ANALYSIS_STEPPABLE_SOLVER_HH
+#pragma once
 
 // =============================================================================
 //  SteppableSolver — concept for analysis engines with single-step control
@@ -34,7 +33,7 @@
 #include <petsc.h>
 #include <type_traits>
 
-#include "StepDirector.hh"
+#include <fall_n/solve/StepDirector.hh>
 
 namespace fall_n::solve {
 
@@ -100,5 +99,3 @@ struct Handoff {
 
 
 }  // namespace fall_n::solve
-
-#endif // FALL_N_SRC_ANALYSIS_STEPPABLE_SOLVER_HH

@@ -1,5 +1,4 @@
-#ifndef FALL_N_DAMAGE_CRITERION_HH
-#define FALL_N_DAMAGE_CRITERION_HH
+#pragma once
 
 // =============================================================================
 //  DamageCriterion — Strategy-based damage identification for structural
@@ -38,7 +37,7 @@
 
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/Element.hh>
-#include "AnalysisObserver.hh"
+#include <fall_n/solve/Observer.hh>
 
 
 namespace fall_n::solve {
@@ -490,5 +489,3 @@ private:
 
 
 }  // namespace fall_n::solve
-
-#endif // FALL_N_DAMAGE_CRITERION_HH

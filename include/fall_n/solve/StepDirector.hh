@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_STEP_DIRECTOR_HH
-#define FALL_N_SRC_ANALYSIS_STEP_DIRECTOR_HH
+#pragma once
 
 // =============================================================================
 //  StepDirector — Condition-based breakpoints for steppable solvers
@@ -48,7 +47,7 @@
 #include <initializer_list>
 #include <vector>
 
-#include "AnalysisObserver.hh"
+#include <fall_n/solve/Observer.hh>
 
 namespace fall_n::solve {
 
@@ -169,5 +168,3 @@ StepDirector<ModelT> compose(Dirs&&... dirs) {
 
 
 }  // namespace fall_n::solve
-
-#endif // FALL_N_SRC_ANALYSIS_STEP_DIRECTOR_HH

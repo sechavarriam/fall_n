@@ -215,7 +215,7 @@
 // Analysis Module
 // =================================================================================
 
-#include "src/analysis/Analysis.hh"
+#include <fall_n/solve.hh>
 #include "src/analysis/LocalSubproblemRuntime.hh"
 #include "src/analysis/Observers.hh"
 #include "src/analysis/FiberHysteresisRecorder.hh"

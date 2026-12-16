@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_BORDERED_MIXED_CONTROL_NEWTON_HH
-#define FALL_N_SRC_ANALYSIS_BORDERED_MIXED_CONTROL_NEWTON_HH
+#pragma once
 
 // =============================================================================
 //  BorderedMixedControlNewton
@@ -311,5 +310,3 @@ dense_newton(
 }
 
 }  // namespace fall_n::solve::bordered::detail
-
-#endif // FALL_N_SRC_ANALYSIS_BORDERED_MIXED_CONTROL_NEWTON_HH

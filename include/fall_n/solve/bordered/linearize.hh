@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_PETSC_NONLINEAR_ANALYSIS_BORDERED_ADAPTER_HH
-#define FALL_N_SRC_ANALYSIS_PETSC_NONLINEAR_ANALYSIS_BORDERED_ADAPTER_HH
+#pragma once
 
 // =============================================================================
 //  PetscNonlinearAnalysisBorderedAdapter
@@ -26,8 +25,8 @@
 #include <limits>
 #include <stdexcept>
 
-#include "NLAnalysis.hh"
-#include "PetscBorderedMixedControlNewton.hh"
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/solve/bordered/newton.hh>
 
 namespace fall_n::solve::bordered {
 
@@ -227,5 +226,3 @@ linearize(
 }
 
 }  // namespace fall_n::solve::bordered
-
-#endif // FALL_N_SRC_ANALYSIS_PETSC_NONLINEAR_ANALYSIS_BORDERED_ADAPTER_HH

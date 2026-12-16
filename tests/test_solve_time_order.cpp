@@ -21,7 +21,7 @@
 //   T. J. R. Hughes, The Finite Element Method, Dover (2000), sections 9.1-9.3.
 
 #include "header_files.hh"
-#include "src/analysis/DynamicAnalysis.hh"
+#include <fall_n/DynamicAnalysis.hh>
 
 #include "check.hh"
 #include "doctest.h"

@@ -2,7 +2,7 @@
 
 #include "doctest.h"
 
-#include "src/analysis/NonlinearSolvePolicy.hh"
+#include <fall_n/solve/Profile.hh>
 
 TEST_CASE("Newton L2 GMRES ASM profile declares the general AIJ scaling path") {
     const auto profile =

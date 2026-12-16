@@ -9,7 +9,7 @@
 // (genome = solver config, objective = a replay of one continuation step,
 // fitness = -|R|).
 
-#include "src/analysis/RegularizedNewtonContinuation.hh"
+#include <fall_n/solve/RegularizedNewton.hh>
 #include <fall_n/optim/BoxSpace.hh>
 #include <fall_n/optim/CulturalAlgorithm.hh>
 #include <fall_n/optim/KnowledgeSource.hh>

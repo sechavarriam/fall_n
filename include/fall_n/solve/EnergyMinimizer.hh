@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_TAO_ENERGY_CONTINUATION_HH
-#define FALL_N_SRC_ANALYSIS_TAO_ENERGY_CONTINUATION_HH
+#pragma once
 // =============================================================================
 //  TaoEnergyContinuation
 // -----------------------------------------------------------------------------
@@ -26,7 +25,7 @@
 #include <string>
 #include <utility>
 
-#include "src/analysis/RegularizedNewtonContinuation.hh"  // ContinuationBackend, StepResult
+#include <fall_n/solve/RegularizedNewton.hh>  // ContinuationBackend, StepResult
 #include <fall_n/petsc/OwnedHandle.hh>
 #include "src/petsc/PetscRaii.hh"
 #include <fall_n/petsc/check.hh>
@@ -233,5 +232,3 @@ private:
 };
 
 }  // namespace fall_n::solve
-
-#endif  // FALL_N_SRC_ANALYSIS_TAO_ENERGY_CONTINUATION_HH

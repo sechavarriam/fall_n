@@ -62,8 +62,7 @@
 //
 // =============================================================================
 
-#ifndef FALL_N_SRC_ANALYSIS_ANALYSIS_DIRECTOR_HH
-#define FALL_N_SRC_ANALYSIS_ANALYSIS_DIRECTOR_HH
+#pragma once
 
 #include <chrono>
 #include <functional>
@@ -71,7 +70,7 @@
 #include <string>
 #include <vector>
 
-#include "SteppableSolver.hh"
+#include <fall_n/solve/Steppable.hh>
 
 namespace fall_n::solve {
 
@@ -266,5 +265,3 @@ private:
 
 
 }  // namespace fall_n::solve
-
-#endif // FALL_N_SRC_ANALYSIS_ANALYSIS_DIRECTOR_HH

@@ -6,7 +6,7 @@
 
 #include "doctest.h"
 
-#include "src/analysis/BorderedMixedControlNewton.hh"
+#include <fall_n/solve/bordered/detail/dense.hh>
 
 using namespace fall_n;
 

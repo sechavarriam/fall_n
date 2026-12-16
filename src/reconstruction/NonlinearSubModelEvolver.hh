@@ -69,10 +69,10 @@
 
 #include "../analysis/MultiscaleCoordinator.hh"
 #include "../analysis/MultiscaleTypes.hh"
-#include "../analysis/NLAnalysis.hh"
+#include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/rc/BondSlip.hh>
-#include "../analysis/RegularizedNewtonContinuation.hh"
-#include "../analysis/TaoEnergyContinuation.hh"
+#include <fall_n/solve/RegularizedNewton.hh>
+#include <fall_n/solve/EnergyMinimizer.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/check.hh>
 
@@ -91,7 +91,7 @@
 #include "LocalModelVTKSnapshot.hh"
 #include "LocalVTKOutputWriter.hh"
 #include "PersistentLocalStateOps.hh"
-#include "../analysis/ArcLengthSolver.hh"
+#include <fall_n/solve/ArcLength.hh>
 
 #include <fall_n/Model.hh>
 #include <fall_n/mesh/box.hh>

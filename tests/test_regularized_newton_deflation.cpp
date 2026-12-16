@@ -6,7 +6,7 @@
 // default (NoDeflation) path and the capture_state()/restore_state() round trip are
 // checked as well.
 
-#include "src/analysis/RegularizedNewtonContinuation.hh"
+#include <fall_n/solve/RegularizedNewton.hh>
 #include "src/petsc/PetscRaii.hh"
 
 #include <petsc.h>

@@ -42,7 +42,7 @@
 #include <petsc.h>
 #include <Eigen/Dense>
 
-#include "AnalysisObserver.hh"
+#include <fall_n/solve/Observer.hh>
 #include "../post-processing/StateQuery.hh"
 #include "../post-processing/VTK/PVDWriter.hh"
 #include <fall_n/mat/SectionSnapshot.hh>

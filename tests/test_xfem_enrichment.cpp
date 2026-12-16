@@ -15,8 +15,8 @@
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
-#include "src/analysis/IncrementalControl.hh"
-#include "src/analysis/NLAnalysis.hh"
+#include <fall_n/solve/Control.hh>
+#include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/gauss/Legendre.hh>
 

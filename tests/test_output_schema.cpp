@@ -28,12 +28,12 @@
 
 #include <fall_n/util/Label.hh>
 
-#include "src/analysis/BorderedMixedControlNewton.hh"
+#include <fall_n/solve/bordered/detail/dense.hh>
 #include "src/analysis/FiberHysteresisRecorder.hh"
-#include "src/analysis/MixedControlArcLengthContinuation.hh"
+#include <fall_n/solve/adapt_steps.hh>
 #include "src/analysis/MultiscaleMaterialHistoryTransfer.hh"
 #include "src/analysis/MultiscaleTypes.hh"
-#include "src/analysis/NonlinearSolvePolicy.hh"
+#include <fall_n/solve/Profile.hh>
 #include "src/analysis/Observers.hh"
 #include <fall_n/kin/StrainMeasure.hh>
 #include <fall_n/mat/ShearRetention.hh>

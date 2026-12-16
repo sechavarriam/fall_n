@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_NLANALYSIS_HH
-#define FALL_N_SRC_ANALYSIS_NLANALYSIS_HH
+#pragma once
 
 #include <algorithm>
 #include <cmath>
@@ -13,16 +12,16 @@
 
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/Model.hh>
-#include "../petsc/PetscRaii.hh"
+#include "src/petsc/PetscRaii.hh"
 #include <fall_n/petsc/check.hh>
 #include <fall_n/util/Timer.hh>
 #include <fall_n/util/parallel_for.hh>
-#include "AnalysisRouteAudit.hh"
-#include "AnalysisObserver.hh"
-#include "IncrementalControl.hh"
-#include "NonlinearSolvePolicy.hh"
-#include "StepDirector.hh"
-#include "SteppableSolver.hh"
+#include <fall_n/solve/Route.hh>
+#include <fall_n/solve/Observer.hh>
+#include <fall_n/solve/Control.hh>
+#include <fall_n/solve/Profile.hh>
+#include <fall_n/solve/StepDirector.hh>
+#include <fall_n/solve/Steppable.hh>
 
 // =============================================================================
 //  NonlinearAnalysis — PETSc SNES-driven Newton-Raphson solver
@@ -1817,5 +1816,3 @@ public:
 
 
 } // namespace fall_n
-
-#endif // FALL_N_SRC_ANALYSIS_NLANALYSIS_HH

@@ -40,7 +40,7 @@
 #include "MicroSolveExecutor.hh"
 #include "SectionTangentAlgebra.hh"
 #include "MultiscaleModel.hh"
-#include "SteppableSolver.hh"
+#include <fall_n/solve/Steppable.hh>
 #include "../reconstruction/FieldTransfer.hh"
 #include "../reconstruction/SectionOperatorValidationNorm.hh"
 

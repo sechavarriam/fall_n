@@ -8,7 +8,7 @@
 // and with the gate off an energy-capable backend reproduces the plain backend
 // bit-exactly.
 
-#include "src/analysis/RegularizedNewtonContinuation.hh"
+#include <fall_n/solve/RegularizedNewton.hh>
 #include "src/petsc/PetscRaii.hh"
 
 #include <petsc.h>

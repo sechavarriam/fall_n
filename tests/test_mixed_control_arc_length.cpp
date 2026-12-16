@@ -1,6 +1,6 @@
 // Tests that the mixed-control arc-length continuation rejects steps whose observable jump is too large.
 
-#include "src/analysis/MixedControlArcLengthContinuation.hh"
+#include <fall_n/solve/adapt_steps.hh>
 
 #include <petsc.h>
 

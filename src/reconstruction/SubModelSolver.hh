@@ -66,7 +66,7 @@
 #include <fall_n/Element.hh>
 #include "../elements/ElementPolicy.hh"
 
-#include "../analysis/NLAnalysis.hh"
+#include <fall_n/NonlinearAnalysis.hh>
 
 #include "../post-processing/VTK/VTKModelExporter.hh"
 #include <fall_n/util/Label.hh>

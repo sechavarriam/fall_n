@@ -1,5 +1,4 @@
-#ifndef FALL_N_ANALYSIS_ROUTE_AUDIT_HH
-#define FALL_N_ANALYSIS_ROUTE_AUDIT_HH
+#pragma once
 
 // =============================================================================
 //  AnalysisRouteAudit.hh -- Audited deployment scope for solver routes
@@ -34,7 +33,7 @@
 #include <string_view>
 #include <type_traits>
 
-#include "../continuum/FormulationScopeAudit.hh"
+#include "src/continuum/FormulationScopeAudit.hh"
 
 namespace fall_n::solve {
 
@@ -657,5 +656,3 @@ inline constexpr AnalysisRouteAuditScope solver_analysis_route_audit_scope_v =
     std::remove_cvref_t<SolverT>::analysis_route_audit_scope;
 
 }  // namespace fall_n::solve
-
-#endif // FALL_N_ANALYSIS_ROUTE_AUDIT_HH

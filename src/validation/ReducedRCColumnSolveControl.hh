@@ -1,7 +1,7 @@
 #ifndef FALL_N_REDUCED_RC_COLUMN_SOLVE_CONTROL_HH
 #define FALL_N_REDUCED_RC_COLUMN_SOLVE_CONTROL_HH
 
-#include "src/analysis/NonlinearSolvePolicy.hh"
+#include <fall_n/solve/Profile.hh>
 
 #include <petscksp.h>
 #include <petscpc.h>

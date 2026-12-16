@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_NONLINEAR_SOLVE_POLICY_HH
-#define FALL_N_SRC_ANALYSIS_NONLINEAR_SOLVE_POLICY_HH
+#pragma once
 
 #include <algorithm>
 #include <array>
@@ -12,7 +11,7 @@
 
 #include <petscsnes.h>
 
-#include "../petsc/PetscRaii.hh"
+#include "src/petsc/PetscRaii.hh"
 #include <fall_n/util/Label.hh>
 
 namespace fall_n::solve {
@@ -663,5 +662,3 @@ inline void apply_nonlinear_solve_profile(SNES snes,
 }
 
 } // namespace fall_n
-
-#endif // FALL_N_SRC_ANALYSIS_NONLINEAR_SOLVE_POLICY_HH

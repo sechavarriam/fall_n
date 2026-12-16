@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_TRANSITION_DIRECTOR_HH
-#define FALL_N_SRC_ANALYSIS_TRANSITION_DIRECTOR_HH
+#pragma once
 
 // =============================================================================
 //  TransitionDirector — Condition-based phase transition for multiscale
@@ -49,8 +48,8 @@
 
 #include <petscvec.h>
 
-#include "StepDirector.hh"
-#include "DamageCriterion.hh"
+#include <fall_n/solve/StepDirector.hh>
+#include <fall_n/solve/DemandCriterion.hh>
 
 
 namespace fall_n::solve {
@@ -315,5 +314,3 @@ void inject_dynamic_state(DynamicAnalysisT& target,
 
 
 }  // namespace fall_n::solve
-
-#endif // FALL_N_SRC_ANALYSIS_TRANSITION_DIRECTOR_HH

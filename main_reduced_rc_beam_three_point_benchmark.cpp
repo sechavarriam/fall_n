@@ -14,12 +14,12 @@
 // its argv into the manifest.
 #include <fall_n/rc/ColumnSpec.hh>
 #include "src/post-processing/VTK/VTKModelExporter.hh"
-#include "src/analysis/DynamicAnalysis.hh"
-#include "src/analysis/MixedControlArcLengthContinuation.hh"
-#include "src/analysis/NLAnalysis.hh"
+#include <fall_n/DynamicAnalysis.hh>
+#include <fall_n/solve/adapt_steps.hh>
+#include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/rc/BondSlip.hh>
-#include "src/analysis/RegularizedNewtonContinuation.hh"
-#include "src/analysis/TaoEnergyContinuation.hh"
+#include <fall_n/solve/RegularizedNewton.hh>
+#include <fall_n/solve/EnergyMinimizer.hh>
 #include <fall_n/xfem/CohesiveLaw.hh>
 #include <fall_n/xfem/RebarBridge.hh>
 #include <fall_n/xfem/RebarTie.hh>

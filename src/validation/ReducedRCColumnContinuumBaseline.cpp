@@ -3,13 +3,13 @@
 #include "fall_n_build_id.hh"
 #endif
 
-#include "src/analysis/DynamicAnalysis.hh"
-#include "src/analysis/IncrementalControl.hh"
-#include "src/analysis/NLAnalysis.hh"
-#include "src/analysis/PetscBorderedMixedControlNewton.hh"
-#include "src/analysis/PetscNonlinearAnalysisBorderedAdapter.hh"
-#include "src/analysis/RegularizedNewtonContinuation.hh"
-#include "src/analysis/TaoEnergyContinuation.hh"
+#include <fall_n/DynamicAnalysis.hh>
+#include <fall_n/solve/Control.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/solve/bordered/newton.hh>
+#include <fall_n/solve/bordered/linearize.hh>
+#include <fall_n/solve/RegularizedNewton.hh>
+#include <fall_n/solve/EnergyMinimizer.hh>
 #include <fall_n/rc/BondSlip.hh>
 #include <fall_n/optim/CulturalAlgorithm.hh>
 #include <fall_n/optim/KnowledgeSource.hh>

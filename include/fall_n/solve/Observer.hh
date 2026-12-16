@@ -1,5 +1,4 @@
-#ifndef FALL_N_ANALYSIS_OBSERVER_HH
-#define FALL_N_ANALYSIS_OBSERVER_HH
+#pragma once
 
 // =============================================================================
 //  AnalysisObserver — Composable observation/recording for analysis solvers
@@ -234,5 +233,3 @@ Callbacks<ModelT> make_callbacks(Obs& obs) {
 
 
 }  // namespace fall_n::solve::detail
-
-#endif // FALL_N_ANALYSIS_OBSERVER_HH

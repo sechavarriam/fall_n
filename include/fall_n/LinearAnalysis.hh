@@ -1,15 +1,14 @@
-#ifndef FALL_N_SRC_ANALYSIS_LINEARANALYSIS_HH
-#define FALL_N_SRC_ANALYSIS_LINEARANALYSIS_HH
+#pragma once
 
 #include <cstddef>
 #include <petscksp.h>
 
 #include <fall_n/Model.hh>
 #include <fall_n/petsc/ksp.hh>
-#include "../petsc/PetscRaii.hh"
+#include "src/petsc/PetscRaii.hh"
 #include <fall_n/util/Timer.hh>
-#include "AnalysisRouteAudit.hh"
-#include "NonlinearSolvePolicy.hh"
+#include <fall_n/solve/Route.hh>
+#include <fall_n/solve/Profile.hh>
 
 // =============================================================================
 //  LinearAnalysis — PETSc KSP-driven linear static solver
@@ -206,5 +205,3 @@ public:
 };
 
 } // namespace fall_n
-
-#endif // FALL_N_SRC_ANALYSIS_LINEARANALYSIS_HH

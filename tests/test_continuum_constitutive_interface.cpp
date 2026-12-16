@@ -7,7 +7,7 @@
 
 #include "doctest.h"
 
-#include "src/analysis/AnalysisRouteAudit.hh"
+#include <fall_n/solve/Route.hh>
 #include "src/continuum/Continuum.hh"
 #include <fall_n/mat/Hyperelastic.hh>
 #include <fall_n/kin.hh>

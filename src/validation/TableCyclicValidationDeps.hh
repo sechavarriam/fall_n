@@ -6,13 +6,13 @@
 
 #include "src/analysis/BeamMacroBridge.hh"
 #include "src/analysis/CouplingStrategy.hh"
-#include "src/analysis/DamageCriterion.hh"
+#include <fall_n/solve/DemandCriterion.hh>
 #include "src/analysis/FiberHysteresisRecorder.hh"
-#include "src/analysis/IncrementalControl.hh"
+#include <fall_n/solve/Control.hh>
 #include "src/analysis/MultiscaleAnalysis.hh"
 #include "src/analysis/MultiscaleCoordinator.hh"
 #include "src/analysis/MultiscaleModel.hh"
-#include "src/analysis/NLAnalysis.hh"
+#include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/rc/BondSlip.hh>
 
 #include "src/continuum/Continuum.hh"

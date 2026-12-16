@@ -6,9 +6,9 @@
 #include "src/validation/ReducedRCMultiscaleReplayPlan.hh"
 #include "src/validation/ReducedRCMultiscaleRuntimePolicy.hh"
 #include "src/validation/ReducedRCMultiscaleValidationStartCatalog.hh"
-#include "src/analysis/MixedControlArcLengthContinuation.hh"
-#include "src/analysis/NLAnalysis.hh"
-#include "src/analysis/PetscNonlinearAnalysisBorderedAdapter.hh"
+#include <fall_n/solve/adapt_steps.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/solve/bordered/linearize.hh>
 #include <fall_n/xfem/CohesiveLaw.hh>
 #include <fall_n/xfem/RebarBridge.hh>
 #include <fall_n/xfem/RebarTie.hh>

@@ -25,11 +25,11 @@
 #include "../elements/ElementPolicy.hh"
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/Model.hh>
-#include "ArcLengthSolver.hh"
+#include <fall_n/solve/ArcLength.hh>
 #include "ComputationalModelSliceAudit.hh"
-#include "DynamicAnalysis.hh"
-#include "LinearAnalysis.hh"
-#include "NLAnalysis.hh"
+#include <fall_n/DynamicAnalysis.hh>
+#include <fall_n/LinearAnalysis.hh>
+#include <fall_n/NonlinearAnalysis.hh>
 
 namespace fall_n {
 
