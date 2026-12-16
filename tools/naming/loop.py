@@ -66,14 +66,17 @@ Usage
          [--tu-filter RE ...] [--tu-exclude RE ...] [--max-tus N] [--db-source-root DIR]
          [--compiler PATH] [--extra-flag=-DX ...] [--keep-warnings] [--timeout S]
          [--positions seed.csv] [--trust-suggestions] [--list-tus] [--requires-warn]
-         [--fast] [--first all|cover] [--pch HEADER]
+         [--fast] [--first all|cover] [--pch HEADER] [--allow-stale-db]
   py -3.12 tools/naming/loop.py --restore --root TREE --run-dir DIR
 Start from a clean tree (the parent of the batch): the loop rewrites it in place and leaves
 it in the state of the last pass. --list-tus applies once, prints the units that pass 1
 would compile and restores the tree, to size the cost first. The compile database should
 come from the `tooling` preset (no precompiled header). When it was generated for another
 checkout, --db-source-root names that checkout's root and its paths are mapped to --root
-(paths under --build are kept). Units are compiled at idle priority, one at a time by
+(paths under --build are kept). The loop stops before it writes anything when a
+CMakeLists.txt of the tree names a source file the database lacks (the database predates a
+new unit, which the loop would then never compile); configure the build again, or pass
+--allow-stale-db. Units are compiled at idle priority, one at a time by
 default. The compiler must be GCC 11 or newer (-fdiagnostics-column-unit=byte); messages
 are read in the C locale.
 Exit status: 0 when the last pass leaves no error, 1 when errors remain, 2 on failure.
@@ -677,6 +680,33 @@ def load_database(build: pathlib.Path, canon, mapper, root) -> list[TU]:
     return [tus[k] for k in sorted(tus)]
 
 
+CMAKE_SOURCE = re.compile(r"[\w./-]+\.(?:cpp|cc|cxx)\b")
+
+
+def cmake_sources(root: pathlib.Path, rels) -> set[str]:
+    """Source files of the tree that some CMakeLists.txt names, as tree-relative paths.
+
+    A name counts when it is a path from the root or from the folder of its CMakeLists.txt.
+    Folders whose name starts with "build" or "." are skipped."""
+    known = set(rels)
+    found = set()
+    for folder, dirs, names in os.walk(root):
+        dirs[:] = [d for d in dirs if not (d.startswith("build") or d.startswith("."))]
+        if "CMakeLists.txt" not in names:
+            continue
+        here = pathlib.Path(folder)
+        base = here.relative_to(root).as_posix()
+        text = (here / "CMakeLists.txt").read_text(encoding="utf-8", errors="replace")
+        text = re.sub(r"#[^\n]*", "", text)
+        for tok in CMAKE_SOURCE.findall(text):
+            for cand in (tok, tok if base == "." else f"{base}/{tok}"):
+                c = os.path.normpath(cand).replace(os.sep, "/")
+                if c in known:
+                    found.add(c)
+                    break
+    return found
+
+
 class Canon:
     """Relative paths of the tree in the spelling apply.py uses."""
 
@@ -1100,6 +1130,8 @@ def main(argv=None) -> int:
     ap.add_argument("--positions", help="seed positions (a positions.csv of an earlier run)")
     ap.add_argument("--trust-suggestions", action="store_true",
                     help="accept a site whose class owns no row when GCC suggests the new name")
+    ap.add_argument("--allow-stale-db", action="store_true",
+                    help="run even when a CMakeLists.txt names sources the database lacks")
     ap.add_argument("--list-tus", action="store_true",
                     help="apply once, list the units that would be compiled, restore, stop")
     ap.add_argument("--restore", action="store_true",
@@ -1149,6 +1181,14 @@ def main(argv=None) -> int:
     pristine = {r: f.read_bytes() for r, f in zip(rels, files)}
     canon = Canon(root, rels)
     tus = load_database(build, canon, PathMapper(args.db_source_root, root, build), root)
+    missing = sorted(cmake_sources(root, rels) - {t.rel for t in tus})
+    if missing and not args.allow_stale_db:
+        print(f"the compile database of {build} lacks {len(missing)} source files that a "
+              f"CMakeLists.txt names; configure it again (cmake -S {root} -B {build}) or pass "
+              f"--allow-stale-db. Missing:")
+        for rel in missing:
+            print(f"  {rel}")
+        return 2
     texts = {r: b.decode("utf-8", "replace") for r, b in pristine.items()}
     graph = IncludeGraph(root, canon, texts)
     classifier = Classifier(idx, canon, pristine, set(rels), args.trust_suggestions)

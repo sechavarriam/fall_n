@@ -261,6 +261,32 @@ def test_seed_positions_on_one_line():
               "a lone line-level seed stays line-level")
 
 
+def test_stale_database():
+    # A CMakeLists.txt that names a unit the compile database lacks stops the loop before it
+    # writes anything: the unit would never be compiled.
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        build = make_tree(root, "g++", units={"late.cpp": "int late() { return 0; }\n"})
+        db = json.loads((build / "compile_commands.json").read_text(encoding="utf-8"))
+        db = [e for e in db if not e["file"].endswith("late.cpp")]
+        (build / "compile_commands.json").write_text(json.dumps(db), encoding="utf-8")
+        (root / "CMakeLists.txt").write_text(
+            "add_executable(a src/use.cpp)  # src/other.cpp in a comment\n"
+            "add_subdirectory(src)\n", encoding="utf-8")
+        (root / "src" / "CMakeLists.txt").write_text("add_library(b late.cpp other.cpp)\n",
+                                                     encoding="utf-8")
+        rels = ["src/use.cpp", "src/other.cpp", "src/late.cpp", "src/shapes.hh"]
+        check(loop.cmake_sources(root, rels) == {"src/use.cpp", "src/other.cpp", "src/late.cpp"},
+              "sources named from the root and from the folder of the CMakeLists.txt")
+        before = (root / "src" / "use.cpp").read_text(encoding="utf-8")
+        rc, out = run_loop(["--root", str(root), "--build", str(build), "--batch", "B",
+                            "--run-dir", str(root / "run")])
+        check(rc == 2 and "src/late.cpp" in out and "--allow-stale-db" in out,
+              f"a stale database stops the loop (rc {rc}): {out[-300:]}")
+        check((root / "src" / "use.cpp").read_text(encoding="utf-8") == before,
+              "the tree is untouched when the loop stops on a stale database")
+
+
 def test_split_windows():
     cmd = (r'C:\msys64\ucrt64\bin\c++.exe -DFALL_N_SOURCE_DIR=\"C:/MyLibs/fall_n-pub\" '
            r'-IC:/MyLibs/fall_n-pub/build-tooling/generated -isystem C:/msys64/include '
@@ -537,7 +563,8 @@ def test_end_to_end_conflict():
 
 TESTS = [test_messages, test_class_names, test_renamed_owner, test_parse_context_and_chain,
          test_locate,
-         test_position_map, test_seed_positions_on_one_line, test_split_windows,
+         test_position_map, test_seed_positions_on_one_line, test_stale_database,
+         test_split_windows,
          test_classifier, test_end_to_end,
          test_end_to_end_fast, test_end_to_end_conflict]
 
