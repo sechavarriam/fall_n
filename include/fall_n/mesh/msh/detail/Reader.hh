@@ -3,7 +3,7 @@
 /// \file
 /// msh::detail::Reader, the reader of a Gmsh MSH 4.1 ASCII file. It loads the file, locates
 /// the section keywords and parses $MeshFormat, $PhysicalNames, $Entities, $Nodes and
-/// $Elements into msh::MeshFormatInfo, msh::detail::NameSection, msh::detail::EntitySection,
+/// $Elements into msh::detail::MeshFormatInfo, msh::detail::NameSection, msh::detail::EntitySection,
 /// msh::detail::NodeSection and msh::detail::ElementSection. It builds no Domain;
 /// msh::GmshDomainBuilder does that from its result.
 
@@ -47,7 +47,7 @@ namespace fall_n::mesh::msh::detail {
     /// $Parametrizations, $NodeData, $ElementData, $ElementNodeData and $InterpolationScheme)
     /// are located but not parsed.
     ///
-    /// Only the ASCII form of MSH 4.1 is read: msh::MeshFormatInfo throws std::runtime_error
+    /// Only the ASCII form of MSH 4.1 is read: msh::detail::MeshFormatInfo throws std::runtime_error
     /// for a binary file or another version.
     ///
     /// Known limitation: each keyword is found by a plain text search from the start of the
@@ -178,7 +178,7 @@ namespace fall_n::mesh::msh::detail {
         ///       theirs when the file has them and std::nullopt otherwise.
         /// \throws std::runtime_error when the file cannot be opened; when $MeshFormat, $Nodes
         ///         or $Elements, or its end keyword, is missing; when a section parser meets a
-        ///         malformed number (read_number); when msh::MeshFormatInfo meets a version
+        ///         malformed number (read_number); when msh::detail::MeshFormatInfo meets a version
         ///         other than 4.x with x ≥ 1 or a binary file; when msh::detail::NodeSection
         ///         meets a parametric block; and when msh::detail::NameSection meets a record
         ///         without a quoted name.

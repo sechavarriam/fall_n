@@ -1,7 +1,7 @@
 #pragma once
 
 /// \file
-/// msh::MeshFormatInfo, the parser of the $MeshFormat section of a Gmsh MSH file. The section
+/// msh::detail::MeshFormatInfo, the parser of the $MeshFormat section of a Gmsh MSH file. The section
 /// opens every MSH file and gives the format version, the file type (ASCII or binary) and
 /// the data size. msh::detail::Reader requires it and stores it in Reader::format.
 
@@ -19,7 +19,7 @@
 
 #include <fall_n/mesh/msh/detail/read_number.hh>
 
-namespace fall_n::mesh::msh {
+namespace fall_n::mesh::msh::detail {
     /// Contents of the $MeshFormat section: format version, file type and data size.
     ///
     /// Layout of the section in the MSH 4.1 format:
@@ -73,4 +73,4 @@ namespace fall_n::mesh::msh {
     };
 
 
-}  // namespace fall_n::mesh::msh
+}  // namespace fall_n::mesh::msh::detail
