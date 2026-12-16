@@ -55,7 +55,7 @@ using ModelTL = fall_n::Model<Policy, fall_n::kin::TotalLagrangian, NDOF>;
 using ModelUL = fall_n::Model<Policy, fall_n::kin::UpdatedLagrangian, NDOF>;
 using DynA   = fall_n::DynamicAnalysis<Policy>;
 using DynTL  = fall_n::DynamicAnalysis<Policy, fall_n::kin::TotalLagrangian>;
-using ArcTL  = fall_n::solve::ArcLengthSolver<Policy, fall_n::kin::TotalLagrangian>;
+using ArcTL  = fall_n::solve::ArcLength<Policy, fall_n::kin::TotalLagrangian>;
 
 using ContSmallElem = fall_n::elem::Continuum<Policy, NDOF, fall_n::kin::SmallStrain>;
 using ContTLElem    = fall_n::elem::Continuum<Policy, NDOF, fall_n::kin::TotalLagrangian>;
@@ -658,12 +658,12 @@ TEST_CASE("arc-length solver runs its residual and Jacobian hooks") {
 
     arc.set_residual_hook(
         [&](Vec, Vec, DM) { ++local_residual_calls; });
-    arc.set_global_residual_hook(
+    arc.set_global_hook(
         [&](Vec, Vec, DM) { ++global_residual_calls; });
     arc.set_jacobian_hook(
         [&](Vec, Mat, DM) { ++jacobian_calls; });
 
-    const auto result = arc.solve_step();
+    const auto result = arc.step();
     // The step converges on the elastic TL cube and advances the load parameter.
     CHECK(result.converged);
     CHECK(std::abs(result.lambda) > 0.0);

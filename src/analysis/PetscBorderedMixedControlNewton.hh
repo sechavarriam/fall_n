@@ -48,41 +48,41 @@
 
 namespace fall_n::solve::bordered {
 
-struct PetscBorderedMixedControlState {
-    Vec unknowns{nullptr};
-    double load_parameter{0.0};
+struct State {
+    Vec u{nullptr};
+    double lambda{0.0};
 };
 
-struct PetscBorderedMixedControlEvaluation {
+struct System {
     petsc::OwnedVec residual{};
-    petsc::OwnedMat tangent{};
-    petsc::OwnedVec load_column{};
-    petsc::OwnedVec constraint_gradient{};
+    petsc::OwnedMat K_T{};
+    petsc::OwnedVec dr_dlambda{};
+    petsc::OwnedVec dc_du{};
     double constraint{0.0};
-    double constraint_load_derivative{0.0};
+    double dc_dlambda{0.0};
 };
 
-enum class PetscBorderedLineSearchMeritKind {
-    residual_and_constraint,
-    residual_only
+enum class Merit {
+    full,
+    residual
 };
 
-struct PetscBorderedMixedControlNewtonSettings {
-    int max_iterations{30};
-    double residual_tolerance{1.0e-10};
-    double constraint_tolerance{1.0e-10};
-    double correction_tolerance{1.0e-12};
+struct NewtonOptions {
+    int max_iter{30};
+    double atol{1.0e-10};
+    double constraint_atol{1.0e-10};
+    double step_atol{1.0e-12};
 
     bool line_search_enabled{true};
     int max_line_search_cutbacks{10};
-    double line_search_cutback_factor{0.5};
-    double line_search_min_alpha{1.0e-4};
-    int line_search_extra_trial_count{0};
-    double merit_decrease{1.0e-4};
-    PetscBorderedLineSearchMeritKind line_search_merit{
-        PetscBorderedLineSearchMeritKind::residual_and_constraint};
+    double cut_factor{0.5};
+    double min_alpha{1.0e-4};
+    int extra_trials{0};
+    double armijo{1.0e-4};
+    Merit merit{
+        Merit::full};
     bool accept_best_line_search_trial{false};
-    double best_line_search_trial_growth_tolerance{0.0};
+    double best_growth{0.0};
 
     std::string ksp_type{KSPPREONLY};
     std::string pc_type{PCLU};
@@ -100,32 +100,32 @@ struct PetscBorderedMixedControlNewtonSettings {
     //  (x drop) after a clean full step.  This makes the bordered corrector cross
     //  a near-singular tangent (softening limit point) without over-damping the
     //  well-conditioned regions.  0 disables it (default) -> plain bordered Newton.
-    double regularization_mu_frac{0.0};
-    double regularization_mu_max_frac{1.0e-1};
-    double regularization_mu_grow{4.0};
-    double regularization_mu_drop{0.25};
-    int    regularization_max_escalations{12};
+    double start{0.0};
+    double cap{1.0e-1};
+    double grow{4.0};
+    double drop{0.25};
+    int    max_raises{12};
 };
 
-struct PetscBorderedMixedControlNewtonResult {
-    BorderedMixedControlNewtonStatus status{
-        BorderedMixedControlNewtonStatus::invalid_evaluation};
-    petsc::OwnedVec unknowns{};
-    double load_parameter{0.0};
-    int iterations{0};
+struct NewtonReport {
+    NewtonStatus status{
+        NewtonStatus::invalid_input};
+    petsc::OwnedVec u{};
+    double lambda{0.0};
+    int num_iter{0};
     int last_ksp_iterations{0};
     int total_ksp_iterations{0};
-    KSPConvergedReason last_ksp_reason{KSP_CONVERGED_ITERATING};
+    KSPConvergedReason last_reason{KSP_CONVERGED_ITERATING};
     double residual_norm{0.0};
-    double constraint_abs{0.0};
-    double correction_norm{0.0};
-    int evaluator_calls{0};
+    double constraint{0.0};
+    double correction{0.0};
+    int num_evals{0};
     int augmented_system_allocations{0};
-    std::vector<BorderedMixedControlNewtonIterationRecord> records{};
+    std::vector<Iteration> history{};
 
-    [[nodiscard]] bool converged() const noexcept
+    [[nodiscard]] bool is_converged() const noexcept
     {
-        return status == BorderedMixedControlNewtonStatus::converged;
+        return status == NewtonStatus::converged;
     }
 };
 
@@ -138,27 +138,27 @@ namespace detail {
     return comm;
 }
 
-[[nodiscard]] inline PetscInt petsc_vec_size(Vec v)
+[[nodiscard]] inline PetscInt global_size(Vec v)
 {
     PetscInt n = 0;
     FALL_N_PETSC_CHECK(VecGetSize(v, &n));
     return n;
 }
 
-[[nodiscard]] inline double petsc_vec_norm(Vec v)
+[[nodiscard]] inline double norm2(Vec v)
 {
     PetscReal n = 0.0;
     FALL_N_PETSC_CHECK(VecNorm(v, NORM_2, &n));
     return static_cast<double>(n);
 }
 
-[[nodiscard]] inline bool petsc_bordered_eval_has_consistent_dimensions(
-    const PetscBorderedMixedControlEvaluation& e,
+[[nodiscard]] inline bool is_valid(
+    const System& e,
     PetscInt n)
 {
-    if (n <= 0 || !e.residual || !e.tangent || !e.load_column ||
-        !e.constraint_gradient || !std::isfinite(e.constraint) ||
-        !std::isfinite(e.constraint_load_derivative))
+    if (n <= 0 || !e.residual || !e.K_T || !e.dr_dlambda ||
+        !e.dc_du || !std::isfinite(e.constraint) ||
+        !std::isfinite(e.dc_dlambda))
     {
         return false;
     }
@@ -169,19 +169,19 @@ namespace detail {
     PetscInt k_m = 0;
     PetscInt k_n = 0;
     FALL_N_PETSC_CHECK(VecGetSize(e.residual.get(), &r_n));
-    FALL_N_PETSC_CHECK(VecGetSize(e.load_column.get(), &load_n));
-    FALL_N_PETSC_CHECK(VecGetSize(e.constraint_gradient.get(), &grad_n));
-    FALL_N_PETSC_CHECK(MatGetSize(e.tangent.get(), &k_m, &k_n));
+    FALL_N_PETSC_CHECK(VecGetSize(e.dr_dlambda.get(), &load_n));
+    FALL_N_PETSC_CHECK(VecGetSize(e.dc_du.get(), &grad_n));
+    FALL_N_PETSC_CHECK(MatGetSize(e.K_T.get(), &k_m, &k_n));
     return r_n == n && load_n == n && grad_n == n && k_m == n && k_n == n;
 }
 
-[[nodiscard]] inline double petsc_bordered_merit(
-    const PetscBorderedMixedControlEvaluation& e,
-    PetscBorderedLineSearchMeritKind kind)
+[[nodiscard]] inline double merit(
+    const System& e,
+    Merit kind)
 {
-    const double r = petsc_vec_norm(e.residual.get());
+    const double r = norm2(e.residual.get());
     const double residual_merit = r * r;
-    if (kind == PetscBorderedLineSearchMeritKind::residual_only) {
+    if (kind == Merit::residual) {
         return residual_merit;
     }
     return residual_merit + e.constraint * e.constraint;
@@ -190,8 +190,8 @@ namespace detail {
 // Evaluates a state. A state outside a material's domain (fall_n::DomainError
 // from the residual or tangent assembly) has no evaluation.
 template <typename EvaluatorT>
-[[nodiscard]] std::optional<PetscBorderedMixedControlEvaluation>
-try_evaluate(EvaluatorT& evaluator, const PetscBorderedMixedControlState& state)
+[[nodiscard]] std::optional<System>
+try_evaluate(EvaluatorT& evaluator, const State& state)
 {
     try {
         return evaluator(state);
@@ -200,16 +200,16 @@ try_evaluate(EvaluatorT& evaluator, const PetscBorderedMixedControlState& state)
     }
 }
 
-[[nodiscard]] inline petsc::OwnedVec duplicate_vec(Vec prototype)
+[[nodiscard]] inline petsc::OwnedVec duplicate(Vec prototype)
 {
     petsc::OwnedVec out;
     FALL_N_PETSC_CHECK(VecDuplicate(prototype, out.ptr()));
     return out;
 }
 
-[[nodiscard]] inline petsc::OwnedVec clone_vec(Vec source)
+[[nodiscard]] inline petsc::OwnedVec clone(Vec source)
 {
-    auto out = duplicate_vec(source);
+    auto out = duplicate(source);
     FALL_N_PETSC_CHECK(VecCopy(source, out.get()));
     return out;
 }
@@ -244,7 +244,7 @@ try_evaluate(EvaluatorT& evaluator, const PetscBorderedMixedControlState& state)
     return out;
 }
 
-inline void set_last_scalar_entry(Vec v, PetscInt n, PetscScalar value)
+inline void set_last(Vec v, PetscInt n, PetscScalar value)
 {
     MPI_Comm comm = petsc_object_comm(reinterpret_cast<PetscObject>(v));
     int rank = 0;
@@ -254,8 +254,8 @@ inline void set_last_scalar_entry(Vec v, PetscInt n, PetscScalar value)
     }
 }
 
-inline void assemble_petsc_bordered_rhs(
-    const PetscBorderedMixedControlEvaluation& e,
+inline void assemble_rhs(
+    const System& e,
     Vec rhs)
 {
     PetscInt r0 = 0;
@@ -268,60 +268,60 @@ inline void assemble_petsc_bordered_rhs(
         FALL_N_PETSC_CHECK(VecSetValue(rhs, r, value, INSERT_VALUES));
     }
     FALL_N_PETSC_CHECK(VecRestoreArrayRead(e.residual.get(), &residual));
-    set_last_scalar_entry(rhs, petsc_vec_size(e.residual.get()), -e.constraint);
+    set_last(rhs, global_size(e.residual.get()), -e.constraint);
     FALL_N_PETSC_CHECK(VecAssemblyBegin(rhs));
     FALL_N_PETSC_CHECK(VecAssemblyEnd(rhs));
 }
 
-inline void assemble_petsc_bordered_matrix(
-    const PetscBorderedMixedControlEvaluation& e,
+inline void assemble_matrix(
+    const System& e,
     Mat augmented)
 {
-    const PetscInt n = petsc_vec_size(e.residual.get());
+    const PetscInt n = global_size(e.residual.get());
 
     PetscInt k0 = 0;
     PetscInt k1 = 0;
-    FALL_N_PETSC_CHECK(MatGetOwnershipRange(e.tangent.get(), &k0, &k1));
+    FALL_N_PETSC_CHECK(MatGetOwnershipRange(e.K_T.get(), &k0, &k1));
     for (PetscInt r = k0; r < k1; ++r) {
         PetscInt ncols = 0;
         const PetscInt* cols = nullptr;
         const PetscScalar* values = nullptr;
         FALL_N_PETSC_CHECK(MatGetRow(
-            e.tangent.get(), r, &ncols, &cols, &values));
+            e.K_T.get(), r, &ncols, &cols, &values));
         if (ncols > 0) {
             FALL_N_PETSC_CHECK(MatSetValues(
                 augmented, 1, &r, ncols, cols, values, INSERT_VALUES));
         }
         FALL_N_PETSC_CHECK(MatRestoreRow(
-            e.tangent.get(), r, &ncols, &cols, &values));
+            e.K_T.get(), r, &ncols, &cols, &values));
     }
 
     PetscInt v0 = 0;
     PetscInt v1 = 0;
-    FALL_N_PETSC_CHECK(VecGetOwnershipRange(e.load_column.get(), &v0, &v1));
+    FALL_N_PETSC_CHECK(VecGetOwnershipRange(e.dr_dlambda.get(), &v0, &v1));
     const PetscScalar* load = nullptr;
-    FALL_N_PETSC_CHECK(VecGetArrayRead(e.load_column.get(), &load));
+    FALL_N_PETSC_CHECK(VecGetArrayRead(e.dr_dlambda.get(), &load));
     for (PetscInt r = v0; r < v1; ++r) {
         const PetscScalar value = load[r - v0];
         FALL_N_PETSC_CHECK(
             MatSetValue(augmented, r, n, value, INSERT_VALUES));
     }
-    FALL_N_PETSC_CHECK(VecRestoreArrayRead(e.load_column.get(), &load));
+    FALL_N_PETSC_CHECK(VecRestoreArrayRead(e.dr_dlambda.get(), &load));
 
     PetscInt g0 = 0;
     PetscInt g1 = 0;
     FALL_N_PETSC_CHECK(
-        VecGetOwnershipRange(e.constraint_gradient.get(), &g0, &g1));
+        VecGetOwnershipRange(e.dc_du.get(), &g0, &g1));
     const PetscScalar* gradient = nullptr;
     FALL_N_PETSC_CHECK(
-        VecGetArrayRead(e.constraint_gradient.get(), &gradient));
+        VecGetArrayRead(e.dc_du.get(), &gradient));
     for (PetscInt c = g0; c < g1; ++c) {
         const PetscScalar value = gradient[c - g0];
         FALL_N_PETSC_CHECK(
             MatSetValue(augmented, n, c, value, INSERT_VALUES));
     }
     FALL_N_PETSC_CHECK(
-        VecRestoreArrayRead(e.constraint_gradient.get(), &gradient));
+        VecRestoreArrayRead(e.dc_du.get(), &gradient));
 
     MPI_Comm comm = petsc_object_comm(reinterpret_cast<PetscObject>(augmented));
     int rank = 0;
@@ -331,7 +331,7 @@ inline void assemble_petsc_bordered_matrix(
             augmented,
             n,
             n,
-            static_cast<PetscScalar>(e.constraint_load_derivative),
+            static_cast<PetscScalar>(e.dc_dlambda),
             INSERT_VALUES));
     }
 
@@ -339,7 +339,7 @@ inline void assemble_petsc_bordered_matrix(
     FALL_N_PETSC_CHECK(MatAssemblyEnd(augmented, MAT_FINAL_ASSEMBLY));
 }
 
-inline void apply_augmented_step_to_unknowns(
+inline void add_step(
     Vec unknowns,
     Vec augmented_step,
     double alpha)
@@ -377,25 +377,25 @@ inline void apply_augmented_step_to_unknowns(
     Vec augmented_step,
     double alpha)
 {
-    auto trial = clone_vec(current);
-    apply_augmented_step_to_unknowns(
+    auto trial = clone(current);
+    add_step(
         trial.get(),
         augmented_step,
         alpha);
     return trial;
 }
 
-inline void make_trial_unknowns_inplace(
+inline void make_trial(
     Vec current,
     Vec augmented_step,
     double alpha,
     Vec trial)
 {
     FALL_N_PETSC_CHECK(VecCopy(current, trial));
-    apply_augmented_step_to_unknowns(trial, augmented_step, alpha);
+    add_step(trial, augmented_step, alpha);
 }
 
-[[nodiscard]] inline double read_augmented_load_step(
+[[nodiscard]] inline double read_dlambda(
     Vec augmented_step,
     PetscInt n)
 {
@@ -414,7 +414,7 @@ inline void make_trial_unknowns_inplace(
     return dlambda;
 }
 
-[[nodiscard]] inline double augmented_correction_norm(
+[[nodiscard]] inline double step_norm(
     Vec augmented_step,
     PetscInt n)
 {
@@ -440,7 +440,7 @@ inline void make_trial_unknowns_inplace(
 inline void configure_linear_solver(
     KSP ksp,
     Mat augmented,
-    const PetscBorderedMixedControlNewtonSettings& settings)
+    const NewtonOptions& settings)
 {
     FALL_N_PETSC_CHECK(KSPSetOperators(ksp, augmented, augmented));
     FALL_N_PETSC_CHECK(KSPSetType(ksp, settings.ksp_type.c_str()));
@@ -462,87 +462,87 @@ inline void configure_linear_solver(
 } // namespace detail
 
 template <typename EvaluatorT>
-[[nodiscard]] PetscBorderedMixedControlNewtonResult
-solve_petsc_bordered_mixed_control_newton(
-    PetscBorderedMixedControlState initial_state,
+[[nodiscard]] NewtonReport
+newton(
+    State initial_state,
     EvaluatorT&& evaluator,
-    PetscBorderedMixedControlNewtonSettings settings = {})
+    NewtonOptions settings = {})
 {
-    PetscBorderedMixedControlNewtonResult result{};
-    if (!initial_state.unknowns) {
+    NewtonReport result{};
+    if (!initial_state.u) {
         return result;
     }
 
-    settings.max_iterations = std::max(settings.max_iterations, 1);
+    settings.max_iter = std::max(settings.max_iter, 1);
     settings.max_line_search_cutbacks =
         std::max(settings.max_line_search_cutbacks, 0);
-    settings.line_search_cutback_factor =
-        std::clamp(settings.line_search_cutback_factor, 0.05, 0.95);
-    settings.line_search_min_alpha =
-        std::clamp(settings.line_search_min_alpha, 1.0e-12, 1.0);
-    settings.line_search_extra_trial_count =
-        std::max(settings.line_search_extra_trial_count, 0);
-    settings.merit_decrease = std::clamp(settings.merit_decrease, 0.0, 0.5);
-    settings.best_line_search_trial_growth_tolerance = std::max(
+    settings.cut_factor =
+        std::clamp(settings.cut_factor, 0.05, 0.95);
+    settings.min_alpha =
+        std::clamp(settings.min_alpha, 1.0e-12, 1.0);
+    settings.extra_trials =
+        std::max(settings.extra_trials, 0);
+    settings.armijo = std::clamp(settings.armijo, 0.0, 0.5);
+    settings.best_growth = std::max(
         0.0,
-        settings.best_line_search_trial_growth_tolerance);
+        settings.best_growth);
     settings.ksp_max_iterations = std::max(settings.ksp_max_iterations, 1);
 
-    result.unknowns = detail::clone_vec(initial_state.unknowns);
-    result.load_parameter = initial_state.load_parameter;
-    const PetscInt n = detail::petsc_vec_size(result.unknowns.get());
+    result.u = detail::clone(initial_state.u);
+    result.lambda = initial_state.lambda;
+    const PetscInt n = detail::global_size(result.u.get());
     if (n <= 0) {
-        result.status = BorderedMixedControlNewtonStatus::invalid_evaluation;
+        result.status = NewtonStatus::invalid_input;
         return result;
     }
     MPI_Comm solve_comm = detail::petsc_object_comm(
-        reinterpret_cast<PetscObject>(result.unknowns.get()));
+        reinterpret_cast<PetscObject>(result.u.get()));
     petsc::OwnedKSP ksp;
     FALL_N_PETSC_CHECK(KSPCreate(solve_comm, ksp.ptr()));
     auto augmented = detail::create_augmented_mat(solve_comm, n);
     auto rhs = detail::create_augmented_vec(solve_comm, n);
     auto step = detail::create_augmented_vec(solve_comm, n);
-    auto trial_unknowns = detail::duplicate_vec(result.unknowns.get());
-    auto diag_vec = detail::duplicate_vec(result.unknowns.get());
+    auto trial_unknowns = detail::duplicate(result.u.get());
+    auto diag_vec = detail::duplicate(result.u.get());
     result.augmented_system_allocations = 4;
 
     // Levenberg-Marquardt regularization state (iteration-level).  mu is the
     //  CURRENT shift applied to the K block; it escalates on singular/failed
     //  steps and relaxes after clean ones.  escalations counts consecutive
     //  growths (a backstop against an unbounded escalation loop).
-    const bool reg_on = settings.regularization_mu_frac > 0.0;
+    const bool reg_on = settings.start > 0.0;
     double mu = 0.0;
     int escalations = 0;
 
-    for (int iter = 0; iter < settings.max_iterations; ++iter) {
+    for (int iter = 0; iter < settings.max_iter; ++iter) {
         // An iterate outside a material's domain cannot be evaluated: the
         //  solve stops with invalid_evaluation, a failed step for the caller.
         auto evaluated = detail::try_evaluate(
             evaluator,
-            PetscBorderedMixedControlState{
-                .unknowns = result.unknowns.get(),
-                .load_parameter = result.load_parameter});
-        ++result.evaluator_calls;
+            State{
+                .u = result.u.get(),
+                .lambda = result.lambda});
+        ++result.num_evals;
         if (!evaluated ||
-            !detail::petsc_bordered_eval_has_consistent_dimensions(*evaluated, n))
+            !detail::is_valid(*evaluated, n))
         {
             result.status =
-                BorderedMixedControlNewtonStatus::invalid_evaluation;
+                NewtonStatus::invalid_input;
             return result;
         }
         auto& eval = *evaluated;
 
         const double residual_norm =
-            detail::petsc_vec_norm(eval.residual.get());
+            detail::norm2(eval.residual.get());
         const double constraint_abs = std::abs(eval.constraint);
-        if (residual_norm <= settings.residual_tolerance &&
-            constraint_abs <= settings.constraint_tolerance)
+        if (residual_norm <= settings.atol &&
+            constraint_abs <= settings.constraint_atol)
         {
-            result.status = BorderedMixedControlNewtonStatus::converged;
-            result.iterations = iter;
+            result.status = NewtonStatus::converged;
+            result.num_iter = iter;
             result.residual_norm = residual_norm;
-            result.constraint_abs = constraint_abs;
-            result.correction_norm = 0.0;
+            result.constraint = constraint_abs;
+            result.correction = 0.0;
             return result;
         }
 
@@ -551,16 +551,16 @@ solve_petsc_bordered_mixed_control_newton(
         //  from the previous iteration's adaptation.
         double mu_max = 0.0;
         if (reg_on) {
-            FALL_N_PETSC_CHECK(MatGetDiagonal(eval.tangent.get(), diag_vec.get()));
-            const double diagn = detail::petsc_vec_norm(diag_vec.get());
-            mu_max = settings.regularization_mu_max_frac *
+            FALL_N_PETSC_CHECK(MatGetDiagonal(eval.K_T.get(), diag_vec.get()));
+            const double diagn = detail::norm2(diag_vec.get());
+            mu_max = settings.cap *
                      std::max(diagn, 1.0e-30);
             if (mu <= 0.0) {
-                mu = settings.regularization_mu_frac * std::max(diagn, 1.0e-30);
+                mu = settings.start * std::max(diagn, 1.0e-30);
             }
             mu = std::min(mu, mu_max);
             if (mu > 0.0) {
-                FALL_N_PETSC_CHECK(MatShift(eval.tangent.get(),
+                FALL_N_PETSC_CHECK(MatShift(eval.K_T.get(),
                                             static_cast<PetscScalar>(mu)));
             }
         }
@@ -568,8 +568,8 @@ solve_petsc_bordered_mixed_control_newton(
         FALL_N_PETSC_CHECK(MatZeroEntries(augmented.get()));
         FALL_N_PETSC_CHECK(VecSet(rhs.get(), 0.0));
         FALL_N_PETSC_CHECK(VecSet(step.get(), 0.0));
-        detail::assemble_petsc_bordered_matrix(eval, augmented.get());
-        detail::assemble_petsc_bordered_rhs(eval, rhs.get());
+        detail::assemble_matrix(eval, augmented.get());
+        detail::assemble_rhs(eval, rhs.get());
 
         detail::configure_linear_solver(ksp.get(), augmented.get(), settings);
         FALL_N_PETSC_CHECK(KSPSolve(ksp.get(), rhs.get(), step.get()));
@@ -577,30 +577,30 @@ solve_petsc_bordered_mixed_control_newton(
         PetscInt ksp_iterations = 0;
         FALL_N_PETSC_CHECK(KSPGetConvergedReason(ksp.get(), &ksp_reason));
         FALL_N_PETSC_CHECK(KSPGetIterationNumber(ksp.get(), &ksp_iterations));
-        result.last_ksp_reason = ksp_reason;
+        result.last_reason = ksp_reason;
         result.last_ksp_iterations = static_cast<int>(ksp_iterations);
         result.total_ksp_iterations += static_cast<int>(ksp_iterations);
         if (ksp_reason < 0) {
             // Augmented system singular: if regularizing and mu can still grow,
             //  escalate mu and retry (re-evaluates at the same state next iter).
             if (reg_on && mu < mu_max &&
-                escalations < settings.regularization_max_escalations) {
-                mu = std::min(mu * settings.regularization_mu_grow, mu_max);
+                escalations < settings.max_raises) {
+                mu = std::min(mu * settings.grow, mu_max);
                 ++escalations;
                 continue;
             }
             result.status =
-                BorderedMixedControlNewtonStatus::singular_augmented_system;
-            result.iterations = iter;
+                NewtonStatus::singular;
+            result.num_iter = iter;
             result.residual_norm = residual_norm;
-            result.constraint_abs = constraint_abs;
+            result.constraint = constraint_abs;
             return result;
         }
 
         const double dlambda =
-            detail::read_augmented_load_step(step.get(), n);
+            detail::read_dlambda(step.get(), n);
         const double correction_norm =
-            detail::augmented_correction_norm(step.get(), n);
+            detail::step_norm(step.get(), n);
 
         double alpha = 1.0;
         if (settings.line_search_enabled) {
@@ -611,22 +611,22 @@ solve_petsc_bordered_mixed_control_newton(
             // a is accepted when m(a) <= (1 - 2 merit_decrease a) m(0). Under
             // the Levenberg-Marquardt shift, -2 m(0) is the slope of the linear
             // model of the shifted system.
-            const double old_merit = detail::petsc_bordered_merit(
+            const double old_merit = detail::merit(
                 eval,
-                settings.line_search_merit);
+                settings.merit);
             bool accepted = false;
             bool best_valid = false;
             double best_alpha = alpha;
             double best_merit = std::numeric_limits<double>::infinity();
             const auto try_alpha = [&](double trial_alpha) {
                 if (!std::isfinite(trial_alpha) ||
-                    trial_alpha < settings.line_search_min_alpha ||
+                    trial_alpha < settings.min_alpha ||
                     trial_alpha > 1.0)
                 {
                     return false;
                 }
-                detail::make_trial_unknowns_inplace(
-                    result.unknowns.get(),
+                detail::make_trial(
+                    result.u.get(),
                     step.get(),
                     trial_alpha,
                     trial_unknowns.get());
@@ -634,21 +634,21 @@ solve_petsc_bordered_mixed_control_newton(
                 //  one that does not decrease the merit: the step is cut.
                 const auto trial_eval = detail::try_evaluate(
                     evaluator,
-                    PetscBorderedMixedControlState{
-                        .unknowns = trial_unknowns.get(),
-                        .load_parameter =
-                            result.load_parameter + trial_alpha * dlambda});
-                ++result.evaluator_calls;
+                    State{
+                        .u = trial_unknowns.get(),
+                        .lambda =
+                            result.lambda + trial_alpha * dlambda});
+                ++result.num_evals;
                 if (!trial_eval ||
-                    !detail::petsc_bordered_eval_has_consistent_dimensions(
+                    !detail::is_valid(
                         *trial_eval, n))
                 {
                     return false;
                 }
 
-                const double trial_merit = detail::petsc_bordered_merit(
+                const double trial_merit = detail::merit(
                     *trial_eval,
-                    settings.line_search_merit);
+                    settings.merit);
                 if (std::isfinite(trial_merit) &&
                     (!best_valid || trial_merit < best_merit))
                 {
@@ -657,7 +657,7 @@ solve_petsc_bordered_mixed_control_newton(
                     best_merit = trial_merit;
                 }
                 const double target =
-                    (1.0 - 2.0 * settings.merit_decrease * trial_alpha) *
+                    (1.0 - 2.0 * settings.armijo * trial_alpha) *
                     old_merit;
                 if (trial_merit <= target) {
                     alpha = trial_alpha;
@@ -673,13 +673,13 @@ solve_petsc_bordered_mixed_control_newton(
                     accepted = true;
                     break;
                 }
-                alpha *= settings.line_search_cutback_factor;
-                if (alpha < settings.line_search_min_alpha) {
+                alpha *= settings.cut_factor;
+                if (alpha < settings.min_alpha) {
                     break;
                 }
             }
-            if (!accepted && settings.line_search_extra_trial_count > 0) {
-                const int samples = settings.line_search_extra_trial_count;
+            if (!accepted && settings.extra_trials > 0) {
+                const int samples = settings.extra_trials;
                 for (int i = samples; i >= 1; --i) {
                     const double trial_alpha =
                         static_cast<double>(i) /
@@ -694,7 +694,7 @@ solve_petsc_bordered_mixed_control_newton(
                 best_valid)
             {
                 const double allowed =
-                    (1.0 + settings.best_line_search_trial_growth_tolerance) *
+                    (1.0 + settings.best_growth) *
                     old_merit;
                 if (best_merit <= allowed) {
                     alpha = best_alpha;
@@ -705,77 +705,77 @@ solve_petsc_bordered_mixed_control_newton(
                 // Line search could not decrease the merit: if regularizing and
                 //  mu can still grow, escalate mu and retry (no step applied).
                 if (reg_on && mu < mu_max &&
-                    escalations < settings.regularization_max_escalations) {
-                    mu = std::min(mu * settings.regularization_mu_grow, mu_max);
+                    escalations < settings.max_raises) {
+                    mu = std::min(mu * settings.grow, mu_max);
                     ++escalations;
                     continue;
                 }
                 result.status =
-                    BorderedMixedControlNewtonStatus::line_search_failed;
-                result.iterations = iter;
+                    NewtonStatus::search_failed;
+                result.num_iter = iter;
                 result.residual_norm = residual_norm;
-                result.constraint_abs = constraint_abs;
-                result.correction_norm = correction_norm;
+                result.constraint = constraint_abs;
+                result.correction = correction_norm;
                 return result;
             }
         }
 
-        detail::apply_augmented_step_to_unknowns(
-            result.unknowns.get(),
+        detail::add_step(
+            result.u.get(),
             step.get(),
             alpha);
-        result.load_parameter += alpha * dlambda;
+        result.lambda += alpha * dlambda;
         // Adapt mu after a successful step: relax on a clean full step, tighten
         //  on a damped one.  Reset the escalation backstop.
         if (reg_on) {
             if (alpha >= 0.999) {
-                mu = std::max(0.0, mu * settings.regularization_mu_drop);
+                mu = std::max(0.0, mu * settings.drop);
             } else {
-                mu = std::min(mu * settings.regularization_mu_grow, mu_max);
+                mu = std::min(mu * settings.grow, mu_max);
             }
             escalations = 0;
         }
-        result.records.push_back(
-            BorderedMixedControlNewtonIterationRecord{
-                .iteration = iter + 1,
+        result.history.push_back(
+            Iteration{
+                .iter = iter + 1,
                 .residual_norm = residual_norm,
-                .constraint_abs = constraint_abs,
-                .correction_norm = correction_norm,
-                .load_correction_abs = std::abs(dlambda),
-                .line_search_alpha = alpha});
-        result.iterations = iter + 1;
+                .constraint = constraint_abs,
+                .correction = correction_norm,
+                .dlambda = std::abs(dlambda),
+                .alpha = alpha});
+        result.num_iter = iter + 1;
         result.residual_norm = residual_norm;
-        result.constraint_abs = constraint_abs;
-        result.correction_norm = correction_norm;
+        result.constraint = constraint_abs;
+        result.correction = correction_norm;
 
-        if (correction_norm <= settings.correction_tolerance &&
-            residual_norm <= 10.0 * settings.residual_tolerance &&
-            constraint_abs <= 10.0 * settings.constraint_tolerance)
+        if (correction_norm <= settings.step_atol &&
+            residual_norm <= 10.0 * settings.atol &&
+            constraint_abs <= 10.0 * settings.constraint_atol)
         {
-            result.status = BorderedMixedControlNewtonStatus::converged;
+            result.status = NewtonStatus::converged;
             return result;
         }
     }
 
     const auto final_eval = detail::try_evaluate(
         evaluator,
-        PetscBorderedMixedControlState{
-            .unknowns = result.unknowns.get(),
-            .load_parameter = result.load_parameter});
-    ++result.evaluator_calls;
+        State{
+            .u = result.u.get(),
+            .lambda = result.lambda});
+    ++result.num_evals;
     if (final_eval &&
-        detail::petsc_bordered_eval_has_consistent_dimensions(*final_eval, n))
+        detail::is_valid(*final_eval, n))
     {
-        result.residual_norm = detail::petsc_vec_norm(final_eval->residual.get());
-        result.constraint_abs = std::abs(final_eval->constraint);
-        if (result.residual_norm <= settings.residual_tolerance &&
-            result.constraint_abs <= settings.constraint_tolerance)
+        result.residual_norm = detail::norm2(final_eval->residual.get());
+        result.constraint = std::abs(final_eval->constraint);
+        if (result.residual_norm <= settings.atol &&
+            result.constraint <= settings.constraint_atol)
         {
-            result.status = BorderedMixedControlNewtonStatus::converged;
+            result.status = NewtonStatus::converged;
             return result;
         }
     }
-    result.status = BorderedMixedControlNewtonStatus::max_iterations;
+    result.status = NewtonStatus::max_iter;
     return result;
 }
 

@@ -294,7 +294,7 @@ class BasicNonlinearSubModelEvolver {
     using LocalNL = NonlinearAnalysis<Policy, KinematicPolicy, NDOF,
                                         MultiElementPolicy>;
     using LocalEnergyEngine =
-        solve::RegularizedNewtonContinuation<solve::NLAnalysisEnergyBackend<LocalNL>>;
+        solve::RegularizedNewton<solve::EnergyAdapter<LocalNL>>;
     static_assert(!std::is_move_constructible_v<LocalNL>,
         "NonlinearAnalysis is pinned to its address; keep it behind unique_ptr");
     LocalSolveEngine local_solve_engine_{LocalSolveEngine::Snes};
@@ -431,15 +431,15 @@ class BasicNonlinearSubModelEvolver {
     //  the model state vector and the surrounding evolver ramp keeps its
     //  existing commit/revert/checkpoint discipline (identical to SNES).
 
-    [[nodiscard]] solve::RegularizedNewtonConfig make_engine_config_() const noexcept
+    [[nodiscard]] solve::RegularizedOptions make_engine_config_() const noexcept
     {
-        solve::RegularizedNewtonConfig cfg{};
-        cfg.max_newton = snes_max_it_;
-        cfg.tol_abs = snes_atol_;         // parity with the SNES tolerances
-        cfg.tol_rel = snes_rtol_;
-        cfg.accept_floor = snes_atol_;    // aligned with the evolver tolerance
-        cfg.secant_predictor = true;
-        cfg.energy_linesearch = true;
+        solve::RegularizedOptions cfg{};
+        cfg.max_iter = snes_max_it_;
+        cfg.atol = snes_atol_;         // parity with the SNES tolerances
+        cfg.rtol = snes_rtol_;
+        cfg.accept_atol = snes_atol_;    // aligned with the evolver tolerance
+        cfg.secant = true;
+        cfg.energy_search = true;
         return cfg;
     }
 
@@ -477,7 +477,7 @@ class BasicNonlinearSubModelEvolver {
             }));
 
         engine_lm_ = std::make_unique<LocalEnergyEngine>(
-            solve::NLAnalysisEnergyBackend<LocalNL>{*engine_nl_},
+            solve::EnergyAdapter<LocalNL>{*engine_nl_},
             make_engine_config_());
         engine_reseed_needed_ = true;
     }
@@ -506,7 +506,7 @@ class BasicNonlinearSubModelEvolver {
         if (local_solve_engine_ == LocalSolveEngine::EnergyLM && engine_lm_) {
             if (engine_reseed_needed_) {
                 engine_lm_->set_solution(U_);
-                engine_lm_->set_config(make_engine_config_());
+                engine_lm_->set_options(make_engine_config_());
                 engine_reseed_needed_ = false;
             }
             const auto step = engine_lm_->advance_to(t_sub);
@@ -517,7 +517,7 @@ class BasicNonlinearSubModelEvolver {
             outcome.reason = step.converged ? SNES_CONVERGED_FNORM_ABS
                            : step.domain_error ? SNES_DIVERGED_FUNCTION_DOMAIN
                                                : SNES_DIVERGED_MAX_IT;
-            outcome.iterations = static_cast<PetscInt>(step.iterations);
+            outcome.iterations = static_cast<PetscInt>(step.num_iter);
             outcome.function_norm = static_cast<PetscReal>(step.residual);
             if (!step.converged) {
                 engine_reseed_needed_ = true;

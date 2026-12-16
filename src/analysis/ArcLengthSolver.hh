@@ -58,12 +58,12 @@ namespace fall_n::solve {
 //  ArcLengthResult — output of one arc-length step
 // =============================================================================
 
-struct ArcLengthResult {
+struct ArcReport {
     bool   converged{false};
     double lambda{0.0};         ///< final load parameter
-    double delta_lambda{0.0};   ///< load increment for this step
+    double dlambda{0.0};   ///< load increment for this step
     double arc_length{0.0};     ///< actual arc distance traversed
-    int    iterations{0};       ///< Newton iterations used
+    int    num_iter{0};       ///< Newton iterations used
     double residual_norm{0.0};  ///< final residual norm
 };
 
@@ -77,7 +77,7 @@ template <typename MaterialPolicy,
           std::size_t ndofs = MaterialPolicy::dim,
           typename ElemPolicy = SingleElementPolicy<
               elem::Continuum<MaterialPolicy, ndofs, KinematicPolicy>>>
-class ArcLengthSolver {
+class ArcLength {
 public:
     using analysis_route_tag =
         AnalysisRouteTag<AnalysisRouteKind::arc_length_continuation>;
@@ -98,7 +98,7 @@ private:
     ModelT* model_{nullptr};
 
     // PETSc objects (owned)
-    Vec  U_{nullptr};           ///< global displacement (free DOFs)
+    Vec  u_{nullptr};           ///< global displacement (free DOFs)
     Vec  R_{nullptr};           ///< residual work vector
     Vec  f_ref_{nullptr};       ///< reference external force (unscaled)
     Vec  f_ext_{nullptr};       ///< current external force = λ·f_ref
@@ -145,7 +145,7 @@ private:
         petsc::DMLocalVector u_local_lease{dm};
         Vec u_local = u_local_lease;
         VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local);
+        DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local);
         VecAXPY(u_local, 1.0, model_->prescribed());
 
         petsc::DMLocalVector f_int_local_lease{dm};
@@ -176,7 +176,7 @@ private:
         petsc::DMLocalVector u_local_lease{dm};
         Vec u_local = u_local_lease;
         VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local);
+        DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local);
         VecAXPY(u_local, 1.0, model_->prescribed());
 
         for (auto& elem : model_->elements())
@@ -191,13 +191,13 @@ private:
 
     // ─── Internal: commit material state ────────────────────────────
 
-    void commit_state() {
+    void commit_materials() {
         DM dm = model_->dm();
 
         Vec u_local;
         DMGetLocalVector(dm, &u_local);
         VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local);
+        DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local);
         VecAXPY(u_local, 1.0, model_->prescribed());
 
         for (auto& elem : model_->elements())
@@ -207,7 +207,7 @@ private:
         DMRestoreLocalVector(dm, &u_local);
     }
 
-    void revert_state() {
+    void revert_materials() {
         for (auto& elem : model_->elements())
             elem.revert();
     }
@@ -218,7 +218,7 @@ private:
         auto safe_destroy = [](auto& obj, auto fn) {
             if (obj) { fn(&obj); obj = nullptr; }
         };
-        safe_destroy(U_,            VecDestroy);
+        safe_destroy(u_,            VecDestroy);
         safe_destroy(R_,            VecDestroy);
         safe_destroy(f_ref_,        VecDestroy);
         safe_destroy(f_ext_,        VecDestroy);
@@ -234,17 +234,17 @@ public:
 
     // ─── Constructor / destructor ──────────────────────────────────────
 
-    explicit ArcLengthSolver(ModelT* model) : model_{model} {}
+    explicit ArcLength(ModelT* model) : model_{model} {}
 
-    ~ArcLengthSolver() { destroy(); }
+    ~ArcLength() { destroy(); }
 
     // Non-copyable (owns PETSc objects)
-    ArcLengthSolver(const ArcLengthSolver&) = delete;
-    ArcLengthSolver& operator=(const ArcLengthSolver&) = delete;
+    ArcLength(const ArcLength&) = delete;
+    ArcLength& operator=(const ArcLength&) = delete;
 
-    ArcLengthSolver(ArcLengthSolver&& o) noexcept
+    ArcLength(ArcLength&& o) noexcept
         : model_{o.model_}
-        , U_{std::exchange(o.U_, nullptr)}
+        , u_{std::exchange(o.u_, nullptr)}
         , R_{std::exchange(o.R_, nullptr)}
         , f_ref_{std::exchange(o.f_ref_, nullptr)}
         , f_ext_{std::exchange(o.f_ext_, nullptr)}
@@ -274,7 +274,7 @@ public:
     void set_max_iterations(int n)       { max_iter_ = n; }
     void set_tolerances(double rtol, double atol) { rtol_ = rtol; atol_ = atol; }
     void set_residual_hook(ResidualHook hook) { residual_hook_ = std::move(hook); }
-    void set_global_residual_hook(GlobalResidualHook hook) {
+    void set_global_hook(GlobalResidualHook hook) {
         global_residual_hook_ = std::move(hook);
     }
     void set_jacobian_hook(JacobianHook hook) { jacobian_hook_ = std::move(hook); }
@@ -288,19 +288,19 @@ public:
 
         DM dm = model_->dm();
 
-        DMCreateGlobalVector(dm, &U_);
-        VecDuplicate(U_, &R_);
-        VecDuplicate(U_, &f_ref_);
-        VecDuplicate(U_, &f_ext_);
-        VecDuplicate(U_, &delta_u_R_);
-        VecDuplicate(U_, &delta_u_f_);
-        VecDuplicate(U_, &delta_u_step_);
-        VecDuplicate(U_, &u_trial_);
+        DMCreateGlobalVector(dm, &u_);
+        VecDuplicate(u_, &R_);
+        VecDuplicate(u_, &f_ref_);
+        VecDuplicate(u_, &f_ext_);
+        VecDuplicate(u_, &delta_u_R_);
+        VecDuplicate(u_, &delta_u_f_);
+        VecDuplicate(u_, &delta_u_step_);
+        VecDuplicate(u_, &u_trial_);
 
         DMCreateMatrix(dm, &K_);
         MatSetOption(K_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
 
-        VecSet(U_, 0.0);
+        VecSet(u_, 0.0);
 
         // Copy reference force from model's force vector
         VecSet(f_ref_, 0.0);
@@ -335,10 +335,10 @@ public:
     //  The current U_ and lambda_ are updated in-place.  Material state
     //  is committed only on convergence.
 
-    ArcLengthResult solve_step() {
+    ArcReport step() {
         setup();
 
-        ArcLengthResult result;
+        ArcReport result;
 
         // ── 1. Assemble tangent at current state ──────────────────
         VecCopy(f_ref_, f_ext_);
@@ -374,13 +374,13 @@ public:
         double delta_lambda_pred = sign * abs_dlam;
 
         // Save snapshot for rollback
-        VecCopy(U_, u_trial_);
+        VecCopy(u_, u_trial_);
         double lambda_snapshot = lambda_;
 
         // Apply predictor
         VecSet(delta_u_step_, 0.0);
         VecAXPY(delta_u_step_, delta_lambda_pred, delta_u_f_);
-        VecAXPY(U_, 1.0, delta_u_step_);
+        VecAXPY(u_, 1.0, delta_u_step_);
         delta_lambda_step_ = delta_lambda_pred;
         lambda_ += delta_lambda_pred;
 
@@ -401,19 +401,19 @@ public:
 
         // ── 5. Post-process ───────────────────────────────────────
         if (converged) {
-            commit_state();
+            commit_materials();
             delta_lambda_prev_ = delta_lambda_step_;
         } else {
             // Rollback
-            VecCopy(u_trial_, U_);
+            VecCopy(u_trial_, u_);
             lambda_ = lambda_snapshot;
             delta_lambda_step_ = 0.0;
-            revert_state();
+            revert_materials();
         }
 
         result.converged    = converged;
         result.lambda       = lambda_;
-        result.delta_lambda = delta_lambda_step_;
+        result.dlambda = delta_lambda_step_;
 
         // Compute actual arc distance
         double du_norm;
@@ -430,7 +430,7 @@ private:
     //  arc-length constraint, from the predicted state. Returns whether the
     //  residual converged. A trial state outside a material's domain throws
     //  fall_n::DomainError.
-    bool correct_(ArcLengthResult& result)
+    bool correct_(ArcReport& result)
     {
         bool converged = false;
         double R_norm0 = 0.0;
@@ -448,7 +448,7 @@ private:
             if (iter == 0) R_norm0 = R_norm;
 
             result.residual_norm = R_norm;
-            result.iterations = iter + 1;
+            result.num_iter = iter + 1;
 
             if (R_norm < atol_ || (R_norm0 > 0.0 && R_norm / R_norm0 < rtol_)) {
                 converged = true;
@@ -505,8 +505,8 @@ private:
 
             // Update displacement and load parameter
             // δu = δu_R + δλ·δu_f
-            VecAXPY(U_, 1.0, delta_u_R_);
-            VecAXPY(U_, delta_lambda_corr, delta_u_f_);
+            VecAXPY(u_, 1.0, delta_u_R_);
+            VecAXPY(u_, delta_lambda_corr, delta_u_f_);
 
             VecAXPY(delta_u_step_, 1.0, delta_u_R_);
             VecAXPY(delta_u_step_, delta_lambda_corr, delta_u_f_);
@@ -526,22 +526,22 @@ public:
 
     // ─── Solve N arc-length steps ──────────────────────────────────
 
-    std::vector<ArcLengthResult> solve_n_steps(int n_steps) {
+    std::vector<ArcReport> solve_n_steps(int n_steps) {
         setup();
-        std::vector<ArcLengthResult> results;
+        std::vector<ArcReport> results;
         results.reserve(n_steps);
 
-        for (int step = 0; step < n_steps; ++step) {
-            auto r = solve_step();
+        for (int i = 0; i < n_steps; ++i) {
+            auto r = step();
             results.push_back(r);
 
             std::println("  Arc-length step {}/{}: λ={:.6f}  Δλ={:.3e}  "
                          "iter={}  converged={}",
-                         step + 1, n_steps, r.lambda, r.delta_lambda,
+                         i + 1, n_steps, r.lambda, r.dlambda,
                          r.iterations, r.converged ? "yes" : "no");
 
             if (!r.converged) {
-                std::println("  [!] Arc-length diverged at step {} — stopping.", step + 1);
+                std::println("  [!] Arc-length diverged at step {} — stopping.", i + 1);
                 break;
             }
         }
@@ -550,7 +550,7 @@ public:
 
     // ─── Access to displacement and load parameter ─────────────────
 
-    [[nodiscard]] Vec displacement_vector() const noexcept { return U_; }
+    [[nodiscard]] Vec solution() const noexcept { return u_; }
     [[nodiscard]] Vec reference_force()     const noexcept { return f_ref_; }
 };
 

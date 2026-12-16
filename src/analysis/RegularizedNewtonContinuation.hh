@@ -48,7 +48,7 @@ namespace fall_n::solve {
 //  Schedules mu across Newton iterations.  initial() seeds it; on_accept()
 //  relaxes it after a residual decrease; on_reject() tightens it (capped).
 template <typename P>
-concept RegularizationPolicy =
+concept ShiftSchedule =
     requires(const P p, double mu, double mu_max) {
         { p.initial() } -> std::convertible_to<double>;
         { p.on_accept(mu) } -> std::convertible_to<double>;
@@ -57,13 +57,13 @@ concept RegularizationPolicy =
 
 // Classic Levenberg-Marquardt schedule.
 struct LevenbergMarquardt {
-    double mu0{1.0e-2};
+    double start{1.0e-2};
     double grow{4.0};
     double drop{0.3};
-    double mu_min{0.0};
-    [[nodiscard]] constexpr double initial() const noexcept { return mu0; }
+    double floor{0.0};
+    [[nodiscard]] constexpr double initial() const noexcept { return start; }
     [[nodiscard]] constexpr double on_accept(double mu) const noexcept {
-        return std::max(mu_min, mu * drop);
+        return std::max(floor, mu * drop);
     }
     [[nodiscard]] constexpr double on_reject(double mu,
                                              double mu_max) const noexcept {
@@ -72,7 +72,7 @@ struct LevenbergMarquardt {
 };
 
 // Pure Newton (no regularization) — for well-conditioned continuation.
-struct PureNewton {
+struct NoShift {
     [[nodiscard]] static constexpr double initial() noexcept { return 0.0; }
     [[nodiscard]] static constexpr double on_accept(double) noexcept {
         return 0.0;
@@ -82,8 +82,8 @@ struct PureNewton {
     }
 };
 
-static_assert(RegularizationPolicy<LevenbergMarquardt>);
-static_assert(RegularizationPolicy<PureNewton>);
+static_assert(ShiftSchedule<LevenbergMarquardt>);
+static_assert(ShiftSchedule<NoShift>);
 
 // ── Deflation policy (compile-time) ──────────────────────────────────────────
 //  Branch selection at load reversals.  The softening + fixed smeared crack
@@ -97,32 +97,32 @@ static_assert(RegularizationPolicy<PureNewton>);
 //  the un-deflated continuation (every deflation branch sits behind
 //  `if constexpr (Defl::enabled)`).
 template <typename D>
-concept DeflationPolicy =
+concept Deflation =
     requires(const D d, Vec u, Vec du, const std::vector<petsc::OwnedVec>& roots,
              Vec work) {
         { D::enabled } -> std::convertible_to<bool>;
         { d.factor(u, du, roots, work) } -> std::convertible_to<double>;
-        { d.eta(u, roots, work) } -> std::convertible_to<double>;
+        { d.multiplier(u, roots, work) } -> std::convertible_to<double>;
     };
 
 struct NoDeflation {
     static constexpr bool enabled = false;
     [[nodiscard]] double factor(Vec, Vec, const std::vector<petsc::OwnedVec>&,
                                 Vec) const noexcept { return 1.0; }
-    [[nodiscard]] double eta(Vec, const std::vector<petsc::OwnedVec>&,
+    [[nodiscard]] double multiplier(Vec, const std::vector<petsc::OwnedVec>&,
                              Vec) const noexcept { return 1.0; }
 };
 
-struct ShermanMorrisonDeflation {
+struct PowerDeflation {
     static constexpr bool enabled = true;
     double power{2.0};
-    double shift{1.0};
-    double tau_max{50.0};
+    double offset{1.0};
+    double max_factor{50.0};
 
     // eta(u) = prod_i ( ||u-u_i||^-power + shift ).  Compared across a step
     //  (rnew*eta(ut) vs rn*eta(u)) so LM accepts the move that escapes a spurious
     //  basin; a plain product suffices for the few roots a reversal generates.
-    [[nodiscard]] double eta(Vec u, const std::vector<petsc::OwnedVec>& roots,
+    [[nodiscard]] double multiplier(Vec u, const std::vector<petsc::OwnedVec>& roots,
                              Vec work) const {
         double e = 1.0;
         for (const auto& ri : roots) {
@@ -130,7 +130,7 @@ struct ShermanMorrisonDeflation {
             PetscReal d = 0.0;
             FALL_N_PETSC_CHECK(VecNorm(work, NORM_2, &d));
             const double dd = std::max<double>(static_cast<double>(d), 1.0e-30);
-            e *= std::pow(dd, -power) + shift;
+            e *= std::pow(dd, -power) + offset;
         }
         return e;
     }
@@ -147,7 +147,7 @@ struct ShermanMorrisonDeflation {
             FALL_N_PETSC_CHECK(VecNorm(work, NORM_2, &d));
             const double dd = static_cast<double>(d);
             if (dd < 1.0e-30) continue;                 // at the root; skip
-            const double m = std::pow(dd, -power) + shift;   // m_i
+            const double m = std::pow(dd, -power) + offset;   // m_i
             PetscScalar dot = 0.0;
             FALL_N_PETSC_CHECK(VecDot(work, du_N, &dot));     // (u-u_i).du_N
             s += (-power * std::pow(dd, -power - 2.0) *
@@ -156,36 +156,36 @@ struct ShermanMorrisonDeflation {
         double denom = 1.0 - s;
         if (std::abs(denom) < 1.0e-30) denom = (denom < 0.0 ? -1.0e-30 : 1.0e-30);
         double tau = 1.0 / denom;
-        if (std::abs(tau) > tau_max) tau = (tau < 0.0 ? -tau_max : tau_max);
+        if (std::abs(tau) > max_factor) tau = (tau < 0.0 ? -max_factor : max_factor);
         return tau;
     }
 };
 
-static_assert(DeflationPolicy<NoDeflation>);
-static_assert(DeflationPolicy<ShermanMorrisonDeflation>);
+static_assert(Deflation<NoDeflation>);
+static_assert(Deflation<PowerDeflation>);
 
 // ── Assembly backend (compile-time) ──────────────────────────────────────────
 //  Provides the physics: vector/matrix factories, control application, residual
 //  and tangent assembly, and the commit seam.  An adapter over NonlinearAnalysis
 //  (see NLAnalysisContinuationBackend below) satisfies this.
 template <typename B>
-concept ContinuationBackend =
+concept Backend =
     requires(B& b, Vec u, Vec r, Mat k, double p) {
-        { b.create_vector() } -> std::convertible_to<petsc::OwnedVec>;
-        { b.create_matrix() } -> std::convertible_to<petsc::OwnedMat>;
+        { b.make_vector() } -> std::convertible_to<petsc::OwnedVec>;
+        { b.make_matrix() } -> std::convertible_to<petsc::OwnedMat>;
         b.apply_control(p);
         b.residual(u, r);
-        b.tangent(u, k);
-        b.accept(u, p);
+        b.K_T(u, k);
+        b.commit(u, p);
     };
 
-struct RegularizedNewtonConfig {
-    int    max_newton{120};
-    double tol_abs{1.0e-6};
-    double tol_rel{1.0e-6};
-    double mu_max_frac{1.0e-1};   // mu_max = mu_max_frac * ||diag(K)||
-    int    stag_max{12};          // iters without residual improvement -> stop
-    double accept_floor{1.0e-5};  // regularized solution below this = accepted
+struct RegularizedOptions {
+    int    max_iter{120};
+    double atol{1.0e-6};
+    double rtol{1.0e-6};
+    double shift_cap{1.0e-1};   // mu_max = mu_max_frac * ||diag(K)||
+    int    max_stall{12};          // iters without residual improvement -> stop
+    double accept_atol{1.0e-5};  // regularized solution below this = accepted
     // Secant predictor: warm-start each step by extrapolating the last two
     //  accepted states along the control parameter,
     //    u_pred = u_k + s (u_k - u_{k-1}),  s = (p - p_k)/(p_k - p_{k-1}).
@@ -194,8 +194,8 @@ struct RegularizedNewtonConfig {
     //  reversal "spike").  The secant guess already points down the elastic
     //  UNLOADING branch, so LM converges there instead.  Off by default to
     //  reproduce the plain warm-start continuation; the driver enables it.
-    bool   secant_predictor{false};
-    double secant_max_scale{4.0};  // clamp |s| so a tiny dp cannot blow up u_pred
+    bool   secant{false};
+    double secant_cap{4.0};  // clamp |s| so a tiny dp cannot blow up u_pred
     // Energy line search (only effective when the Backend also models the
     //  incremental energy, e.g. NLAnalysisEnergyBackend). The LM direction
     //  with K + mu I positive definite is a DESCENT direction of the
@@ -205,8 +205,8 @@ struct RegularizedNewtonConfig {
     //  Pi that is still a residual root) the step is REJECTED so mu grows —
     //  the large-mu limit is gradient descent on Pi, which cannot stall at a
     //  maximum/saddle. Off by default: bit-identical to the plain LM.
-    bool   energy_linesearch{false};
-    int    linesearch_max_backtracks{4};
+    bool   energy_search{false};
+    int    max_cuts{4};
     // Proximal continuation (branch selection by CONTINUITY): with
     //  proximal_frac > 0 the step is solved in two phases. Phase A solves the
     //  proximal point  argmin Pi(u) + kappa/2 ||u-u_n||^2  with
@@ -218,43 +218,43 @@ struct RegularizedNewtonConfig {
     //  within its budget, the step is RESTORED and solved flat with the full
     //  budget (never worse than the original loop).
     //  0 = off (original loop untouched).
-    double proximal_frac{0.0};
+    double proximal{0.0};
 };
 
-struct RegularizedNewtonStepResult {
+struct ContinuationReport {
     bool   converged{false};
-    int    iterations{0};
+    int    num_iter{0};
     double residual{0.0};
-    double mu_final{0.0};
+    double shift{0.0};
     // The step failed because a trial state left a material's domain
     // (fall_n::DomainError from the residual or tangent assembly).
     bool   domain_error{false};
 };
 
 // ── Solver ───────────────────────────────────────────────────────────────────
-template <ContinuationBackend Backend,
-          RegularizationPolicy Reg = LevenbergMarquardt,
-          DeflationPolicy Defl = NoDeflation>
-class RegularizedNewtonContinuation {
+template <Backend Backend,
+          ShiftSchedule Reg = LevenbergMarquardt,
+          Deflation Defl = NoDeflation>
+class RegularizedNewton {
 public:
-    explicit RegularizedNewtonContinuation(Backend backend,
-                                           RegularizedNewtonConfig cfg = {},
+    explicit RegularizedNewton(Backend backend,
+                                           RegularizedOptions cfg = {},
                                            Reg reg = {},
                                            Defl defl = {})
         : backend_(std::move(backend)), cfg_(cfg), reg_(reg), defl_(defl)
     {
-        u_      = backend_.create_vector();
-        R_      = backend_.create_vector();
-        du_     = backend_.create_vector();
-        ut_     = backend_.create_vector();
-        dg_     = backend_.create_vector();
-        u_prev_ = backend_.create_vector();  // second-last accepted (secant)
-        u_hold_ = backend_.create_vector();  // step start / rejected iterate
-        pv_     = backend_.create_vector();  // proximal work vector (u - a)
-        pa_     = backend_.create_vector();  // proximal flow anchor a
-        p0_     = backend_.create_vector();  // proximal restore point (step start)
-        w_      = backend_.create_vector();  // deflation work vector
-        K_      = backend_.create_matrix();
+        u_      = backend_.make_vector();
+        R_      = backend_.make_vector();
+        du_     = backend_.make_vector();
+        ut_     = backend_.make_vector();
+        dg_     = backend_.make_vector();
+        u_prev_ = backend_.make_vector();  // second-last accepted (secant)
+        u_hold_ = backend_.make_vector();  // step start / rejected iterate
+        pv_     = backend_.make_vector();  // proximal work vector (u - a)
+        pa_     = backend_.make_vector();  // proximal flow anchor a
+        p0_     = backend_.make_vector();  // proximal restore point (step start)
+        w_      = backend_.make_vector();  // deflation work vector
+        K_      = backend_.make_matrix();
         FALL_N_PETSC_CHECK(KSPCreate(
             PetscObjectComm(reinterpret_cast<PetscObject>(u_.get())),
             ksp_.ptr()));
@@ -272,9 +272,9 @@ public:
     // caller can cut the step and retry; last_iterate() gives the rejected
     // iterate.  A trial state outside a material's domain (fall_n::DomainError
     // from the assembly) fails the step the same way, with domain_error set.
-    RegularizedNewtonStepResult advance_to(double p)
+    ContinuationReport advance_to(double p)
     {
-        RegularizedNewtonStepResult result{};
+        ContinuationReport result{};
         try {
             result = solve_step_(p);
         } catch (const util::DomainError&) {
@@ -291,7 +291,7 @@ public:
             return result;
         }
 
-        backend_.accept(u_.get(), p);
+        backend_.commit(u_.get(), p);
 
         // Shift the secant history: the state we started from (u_hold_ = u_k)
         //  becomes u_{k-1}; the just-accepted u_ is the new u_k at p.
@@ -306,7 +306,7 @@ public:
 private:
     // Solves the step to p without committing it.  The step start is kept in
     //  u_hold_ before any assembly, so a failed step can always be undone.
-    RegularizedNewtonStepResult solve_step_(double p)
+    ContinuationReport solve_step_(double p)
     {
         // Remember the state we warm-start FROM (the last accepted u_k); it
         //  becomes u_{k-1} for the NEXT secant, and lets us recover if the
@@ -320,10 +320,10 @@ private:
         //  the load-reversal spike).  Guarded by two accepted states and a
         //  bounded scale.  If the extrapolation raises the residual over the
         //  plain warm-start, fall back to u_k (never worse than no predictor).
-        if (cfg_.secant_predictor && accepted_ >= 2 &&
+        if (cfg_.secant && accepted_ >= 2 &&
             std::abs(p_curr_ - p_prev_) > 1.0e-30) {
             double s = (p - p_curr_) / (p_curr_ - p_prev_);
-            s = std::clamp(s, -cfg_.secant_max_scale, cfg_.secant_max_scale);
+            s = std::clamp(s, -cfg_.secant_cap, cfg_.secant_cap);
             FALL_N_PETSC_CHECK(
                 VecWAXPY(du_.get(), -1.0, u_prev_.get(), u_.get()));  // u_k-u_{k-1}
             backend_.residual(u_.get(), R_.get());
@@ -336,11 +336,11 @@ private:
         }
 
         // mu_max from the stiffness scale ||diag(K)|| at the warm-start.
-        backend_.tangent(u_.get(), K_.get());
+        backend_.K_T(u_.get(), K_.get());
         FALL_N_PETSC_CHECK(MatGetDiagonal(K_.get(), dg_.get()));
         PetscReal diagn = 0.0;
         FALL_N_PETSC_CHECK(VecNorm(dg_.get(), NORM_2, &diagn));
-        const double mu_max = cfg_.mu_max_frac * std::max<double>(diagn, 1.0e-30);
+        const double mu_max = cfg_.shift_cap * std::max<double>(diagn, 1.0e-30);
 
         backend_.residual(u_.get(), R_.get());
         const double r0 = std::max(norm_(R_.get()), 1.0e-30);
@@ -368,8 +368,8 @@ private:
         const double diag_rms =
             diagn / std::sqrt(static_cast<double>(std::max<PetscInt>(prox_n, 1)));
         const double kappa_full =
-            cfg_.proximal_frac > 0.0
-                ? cfg_.proximal_frac * std::max<double>(diag_rms, 1.0e-30)
+            cfg_.proximal > 0.0
+                ? cfg_.proximal * std::max<double>(diag_rms, 1.0e-30)
                 : 0.0;
         //  El ancla del flujo proximal AVANZA con cada sub-paso convergido
         //  (backward-Euler del flujo de gradiente u' = -grad Pi con paso
@@ -406,8 +406,8 @@ private:
         for (int phase = (kappa_full > 0.0 ? 0 : 1); phase < 2; ++phase) {
             const double kappa = (phase == 0) ? kappa_full : 0.0;
             const int it_cap = (phase == 0)
-                ? std::max(10, cfg_.max_newton / 2)
-                : cfg_.max_newton;
+                ? std::max(10, cfg_.max_iter / 2)
+                : cfg_.max_iter;
             if (phase == 0) {
                 eval_residual(u_.get(), R_.get(), kappa);
             } else if (kappa_full > 0.0) {
@@ -421,14 +421,14 @@ private:
             phase_conv = false;
             for (; it < it_cap; ++it) {
                 const double rn = norm_(R_.get());
-                if (rn <= cfg_.tol_abs || rn <= cfg_.tol_rel * r0) {
+                if (rn <= cfg_.atol || rn <= cfg_.rtol * r0) {
                     phase_conv = true;
                     break;
                 }
                 if (rn < r_best * 0.9999) { r_best = rn; stag = 0; }
-                else if (++stag > cfg_.stag_max) break;  // stalled: stop here
+                else if (++stag > cfg_.max_stall) break;  // stalled: stop here
 
-                backend_.tangent(u_.get(), K_.get());
+                backend_.K_T(u_.get(), K_.get());
                 mu = std::min(mu, mu_max);
                 if (mu + kappa > 0.0) {
                     FALL_N_PETSC_CHECK(
@@ -457,9 +457,9 @@ private:
                             //  step that escapes a spurious basin even if
                             //  ||F|| ticks up locally.
                             const double eu =
-                                defl_.eta(u_.get(), roots_, w_.get());
+                                defl_.multiplier(u_.get(), roots_, w_.get());
                             const double et =
-                                defl_.eta(ut_.get(), roots_, w_.get());
+                                defl_.multiplier(ut_.get(), roots_, w_.get());
                             return (rnew_ * et) < (rn * eu);
                         }
                         return rnew_ < rn;
@@ -472,7 +472,7 @@ private:
                                   { b.incremental_energy(x, y) }
                                       -> std::convertible_to<double>;
                               }) {
-                    if (cfg_.energy_linesearch && accept_step) {
+                    if (cfg_.energy_search && accept_step) {
                         double alpha = 1.0;
                         double e =
                             backend_.incremental_energy(ut_.get(), u_.get());
@@ -480,7 +480,7 @@ private:
                             e += prox_energy_delta(ut_.get(), u_.get(), kappa);
                         }
                         int bt = 0;
-                        while (e > 0.0 && bt < cfg_.linesearch_max_backtracks) {
+                        while (e > 0.0 && bt < cfg_.max_cuts) {
                             alpha *= 0.5;
                             FALL_N_PETSC_CHECK(VecWAXPY(
                                 ut_.get(), alpha, du_.get(), u_.get()));
@@ -545,7 +545,7 @@ private:
             backend_.residual(u_.get(), R_.get());
         }
         const double rfinal = norm_(R_.get());
-        if (!converged && rfinal <= cfg_.accept_floor) converged = true;
+        if (!converged && rfinal <= cfg_.accept_atol) converged = true;
         return {converged, it, rfinal, mu};
     }
 
@@ -563,13 +563,13 @@ public:
     //  Drives the driver's detect-restore-retry loop across a reversal. All of
     //  these leave the default (NoDeflation) continuation behaviour untouched:
     //  registered roots only matter inside `if constexpr (Defl::enabled)`.
-    void register_spurious_root(Vec r) {
-        petsc::OwnedVec v = backend_.create_vector();
+    void add_root(Vec r) {
+        petsc::OwnedVec v = backend_.make_vector();
         FALL_N_PETSC_CHECK(VecCopy(r, v.get()));
         roots_.push_back(std::move(v));
     }
-    void clear_spurious_roots() noexcept { roots_.clear(); }
-    [[nodiscard]] std::size_t spurious_root_count() const noexcept {
+    void clear_roots() noexcept { roots_.clear(); }
+    [[nodiscard]] std::size_t num_roots() const noexcept {
         return roots_.size();
     }
 
@@ -580,34 +580,34 @@ public:
         accepted_ = 0;
     }
 
-    void set_config(const RegularizedNewtonConfig& cfg) noexcept { cfg_ = cfg; }
-    void set_regularization(const Reg& reg) noexcept { reg_ = reg; }
+    void set_options(const RegularizedOptions& cfg) noexcept { cfg_ = cfg; }
+    void set_schedule(const Reg& reg) noexcept { reg_ = reg; }
 
     // Cheap checkpoint of the continuation state (solution + secant history) so a
     //  spurious step can be rolled back and retried.
-    struct State {
+    struct NewtonCheckpoint {
         petsc::OwnedVec u{}, u_prev{};
-        double p_curr{0.0};
-        double p_prev{0.0};
-        int    accepted{0};
+        double time{0.0};
+        double prior_time{0.0};
+        int    num_accepted{0};
     };
-    [[nodiscard]] State capture_state() {
-        State s;
-        s.u      = backend_.create_vector();
-        s.u_prev = backend_.create_vector();
+    [[nodiscard]] NewtonCheckpoint checkpoint() {
+        NewtonCheckpoint s;
+        s.u      = backend_.make_vector();
+        s.u_prev = backend_.make_vector();
         FALL_N_PETSC_CHECK(VecCopy(u_.get(),      s.u.get()));
         FALL_N_PETSC_CHECK(VecCopy(u_prev_.get(), s.u_prev.get()));
-        s.p_curr   = p_curr_;
-        s.p_prev   = p_prev_;
-        s.accepted = accepted_;
+        s.time   = p_curr_;
+        s.prior_time   = p_prev_;
+        s.num_accepted = accepted_;
         return s;
     }
-    void restore_state(const State& s) {
+    void restore(const NewtonCheckpoint& s) {
         FALL_N_PETSC_CHECK(VecCopy(s.u.get(),      u_.get()));
         FALL_N_PETSC_CHECK(VecCopy(s.u_prev.get(), u_prev_.get()));
-        p_curr_   = s.p_curr;
-        p_prev_   = s.p_prev;
-        accepted_ = s.accepted;
+        p_curr_   = s.time;
+        p_prev_   = s.prior_time;
+        accepted_ = s.num_accepted;
     }
 
 private:
@@ -619,7 +619,7 @@ private:
     }
 
     Backend backend_;
-    RegularizedNewtonConfig cfg_;
+    RegularizedOptions cfg_;
     Reg  reg_;
     Defl defl_;
     petsc::OwnedVec u_{}, R_{}, du_{}, ut_{}, dg_{}, u_prev_{}, u_hold_{}, w_{},
@@ -637,16 +637,16 @@ private:
 //  Thin, header-only bridge.  Templated on the analysis type so it composes with
 //  any NonlinearAnalysis instantiation without a virtual layer.
 template <typename AnalysisT>
-class NLAnalysisContinuationBackend {
+class AnalysisAdapter {
 public:
-    explicit NLAnalysisContinuationBackend(AnalysisT& analysis) noexcept
+    explicit AnalysisAdapter(AnalysisT& analysis) noexcept
         : analysis_(&analysis) {}
 
-    [[nodiscard]] petsc::OwnedVec create_vector() const
+    [[nodiscard]] petsc::OwnedVec make_vector() const
     {
         return analysis_->make_vector();
     }
-    [[nodiscard]] petsc::OwnedMat create_matrix() const
+    [[nodiscard]] petsc::OwnedMat make_matrix() const
     {
         return analysis_->make_K_T();
     }
@@ -658,11 +658,11 @@ public:
     {
         analysis_->assemble_residual(u, r);
     }
-    void tangent(Vec u, Mat k) const
+    void K_T(Vec u, Mat k) const
     {
         analysis_->assemble_K_T(u, k);
     }
-    void accept(Vec u, double p) const
+    void commit(Vec u, double p) const
     {
         analysis_->accept(u, p);
     }

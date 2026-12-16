@@ -1795,7 +1795,7 @@ int run_beam_trial(const Options& options)
         });
 
     bool ok = false;
-    fall_n::solve::MixedControlArcLengthResult mixed_result{};
+    fall_n::solve::AdaptiveResult mixed_result{};
     // contabilidad de la continuacion regularized-newton (para el manifiesto)
     struct RegularizedNewtonStats {
         bool completed{false};
@@ -1847,25 +1847,25 @@ int run_beam_trial(const Options& options)
         auto sample = [&]() {
             const auto& row =
                 mixed_candidate.step > 0 ? mixed_candidate : rows.back();
-            return fall_n::solve::MixedControlArcLengthObservation{
+            return fall_n::solve::Observables{
                 .control = row.deflection_mm,
                 .reaction = row.load_mn,
                 .internal = row.max_host_damage};
         };
-        mixed_result = fall_n::solve::run_mixed_control_arc_length_continuation(
+        mixed_result = fall_n::solve::adapt_steps(
             analysis,
             sample,
-            fall_n::solve::MixedControlArcLengthSettings{
-                .target_p = 1.0,
-                .initial_increment = nominal,
-                .min_increment = nominal / 2048.0,
-                .max_increment = nominal,
-                .target_arc_length = options.mixed_arc_target,
-                .reject_arc_length_factor = 1.5,
-                .max_cutbacks_per_step =
+            fall_n::solve::AdaptiveOptions{
+                .time_end = 1.0,
+                .dt = nominal,
+                .min_dt = nominal / 2048.0,
+                .max_dt = nominal,
+                .target_norm = options.mixed_arc_target,
+                .reject_ratio = 1.5,
+                .max_cuts =
                     std::max(options.max_bisections, 0),
-                .max_total_steps = std::max(steps * 4096, 1),
-                .guard_points = [&]() {
+                .max_steps = std::max(steps * 4096, 1),
+                .breakpoints = [&]() {
                     std::vector<double> points;
                     for (int i = 1; i <= steps; ++i) {
                         points.push_back(
@@ -1882,10 +1882,10 @@ int run_beam_trial(const Options& options)
                     .control = 1.0,
                     .reaction = 1.0,
                     .internal = options.mixed_arc_damage_weight}},
-            [&](const fall_n::solve::MixedControlArcLengthStepRecord&) {
+            [&](const fall_n::solve::AdaptiveRecord&) {
                 record(mixed_candidate);
             });
-        ok = mixed_result.completed();
+        ok = mixed_result.is_complete();
     } else if (continuation == "regularized-newton") {
         // ── Continuacion NEWTON REGULARIZADO (Levenberg-Marquardt) ────────
         //  (K + mu*I) du = -R con mu adaptativo sobre las costuras de
@@ -1907,27 +1907,27 @@ int run_beam_trial(const Options& options)
             std::max(options.max_bisections, 0),
             std::move(scheme));
         const fall_n::solve::LevenbergMarquardt lm_reg{
-            .mu0 = options.lm_mu0,
+            .start = options.lm_mu0,
             .grow = 4.0,
             .drop = 0.3,
-            .mu_min = 0.0};
-        const fall_n::solve::RegularizedNewtonConfig lm_cfg{
-            .max_newton = std::max(options.lm_max_newton, 1),
-            .tol_abs = options.lm_tol_abs,
-            .tol_rel = options.lm_tol_rel,
-            .mu_max_frac = options.lm_mu_max_frac,
-            .stag_max = 12,
-            .accept_floor = 1.0e-5,
-            .secant_predictor = true,
-            .secant_max_scale = 4.0,
-            .energy_linesearch = false,
-            .linesearch_max_backtracks = 4,
-            .proximal_frac = 0.0};
-        fall_n::solve::RegularizedNewtonContinuation<
-            fall_n::solve::NLAnalysisEnergyBackend<BeamAnalysis>,
+            .floor = 0.0};
+        const fall_n::solve::RegularizedOptions lm_cfg{
+            .max_iter = std::max(options.lm_max_newton, 1),
+            .atol = options.lm_tol_abs,
+            .rtol = options.lm_tol_rel,
+            .shift_cap = options.lm_mu_max_frac,
+            .max_stall = 12,
+            .accept_atol = 1.0e-5,
+            .secant = true,
+            .secant_cap = 4.0,
+            .energy_search = false,
+            .max_cuts = 4,
+            .proximal = 0.0};
+        fall_n::solve::RegularizedNewton<
+            fall_n::solve::EnergyAdapter<BeamAnalysis>,
             fall_n::solve::LevenbergMarquardt,
             fall_n::solve::NoDeflation>
-            solver{fall_n::solve::NLAnalysisEnergyBackend<BeamAnalysis>{analysis},
+            solver{fall_n::solve::EnergyAdapter<BeamAnalysis>{analysis},
                    lm_cfg,
                    lm_reg};
         double p_done = 0.0;
@@ -1941,16 +1941,16 @@ int run_beam_trial(const Options& options)
                     static_cast<double>(steps));
             const double p_try = std::min(p_done + dp, guard);
             const auto analysis_checkpoint = analysis.checkpoint();
-            const auto solver_state = solver.capture_state();
+            const auto solver_state = solver.checkpoint();
             const auto res = solver.advance_to(p_try);
-            lm_stats.total_iterations += res.iterations;
+            lm_stats.total_iterations += res.num_iter;
             if (res.converged) {
                 p_done = p_try;
                 if (p_try >= guard - 1.0e-12) {
                     ++guard_index;
                 }
                 ++lm_stats.accepted_steps;
-                lm_stats.final_mu = res.mu_final;
+                lm_stats.final_mu = res.shift;
                 // El callback ya capturo el censo del modelo comiteado
                 // (guarda contra un candidato rancio si no disparo); se
                 // completan los campos del solver que accept deja por
@@ -1959,7 +1959,7 @@ int run_beam_trial(const Options& options)
                     std::abs(lm_candidate.p - p_try) <= 1.0e-12
                         ? lm_candidate
                         : make_row(lm_stats.accepted_steps, p_try, model);
-                row.total_newton_iterations = res.iterations;
+                row.total_newton_iterations = res.num_iter;
                 row.failed_attempts = failed_since_accept;
                 row.max_bisection_level = static_cast<int>(
                     std::lround(std::log2(nominal / dp)));
@@ -1971,12 +1971,12 @@ int run_beam_trial(const Options& options)
                 continue;
             }
             analysis.restore(analysis_checkpoint);
-            solver.restore_state(solver_state);
+            solver.restore(solver_state);
             ++lm_stats.cutbacks;
             ++failed_since_accept;
             dp *= 0.5;
             std::cerr << "[lm] p=" << p_try << " NO-CONV (it="
-                      << res.iterations << " mu=" << res.mu_final
+                      << res.num_iter << " mu=" << res.shift
                       << " |R|=" << res.residual << ") -> cutback dp="
                       << dp << "\n";
             if (dp < min_increment) {

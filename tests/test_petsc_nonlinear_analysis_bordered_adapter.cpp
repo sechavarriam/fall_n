@@ -62,47 +62,47 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     analysis.begin_incremental(1, 0, fall_n::solve::LoadControl{});
 
     auto initial = analysis.copy_solution();
-    const auto result = fall_n::solve::bordered::solve_petsc_bordered_mixed_control_newton(
-        fall_n::solve::bordered::PetscBorderedMixedControlState{
-            .unknowns = initial.get(),
-            .load_parameter = 1.0},
-        [&](const fall_n::solve::bordered::PetscBorderedMixedControlState& state) {
-            return fall_n::solve::bordered::make_fixed_control_petsc_bordered_evaluation(
+    const auto result = fall_n::solve::bordered::newton(
+        fall_n::solve::bordered::State{
+            .u = initial.get(),
+            .lambda = 1.0},
+        [&](const fall_n::solve::bordered::State& state) {
+            return fall_n::solve::bordered::linearize(
                 analysis,
                 state,
                 1.0,
-                fall_n::solve::bordered::PetscNonlinearAnalysisBorderedAdapterSettings{
-                    .control_column_step = 1.0e-7});
+                fall_n::solve::bordered::FdOptions{
+                    .h = 1.0e-7});
         },
-        fall_n::solve::bordered::PetscBorderedMixedControlNewtonSettings{
-            .max_iterations = 8,
-            .residual_tolerance = 1.0e-8,
-            .constraint_tolerance = 1.0e-12,
+        fall_n::solve::bordered::NewtonOptions{
+            .max_iter = 8,
+            .atol = 1.0e-8,
+            .constraint_atol = 1.0e-12,
             .line_search_enabled = false});
 
-    REQUIRE(result.converged());
+    REQUIRE(result.is_converged());
     // The fixed-control constraint keeps the target load parameter.
-    CHECK(std::abs(result.load_parameter - 1.0) < 1.0e-12);
+    CHECK(std::abs(result.lambda - 1.0) < 1.0e-12);
 
     // The residual is small at the accepted state.
-    auto residual_check = fall_n::solve::bordered::make_fixed_control_petsc_bordered_evaluation(
+    auto residual_check = fall_n::solve::bordered::linearize(
         analysis,
-        fall_n::solve::bordered::PetscBorderedMixedControlState{
-            .unknowns = result.unknowns.get(),
-            .load_parameter = result.load_parameter},
+        fall_n::solve::bordered::State{
+            .u = result.u.get(),
+            .lambda = result.lambda},
         1.0);
     PetscReal residual_norm = 0.0;
     VecNorm(residual_check.residual.get(), NORM_2, &residual_norm);
     CHECK(residual_norm < 1.0e-8);
 
     // The accepted state synchronizes back to the model and advances the clock.
-    analysis.apply_control(result.load_parameter);
+    analysis.apply_control(result.lambda);
     analysis.accept(
-        result.unknowns.get(),
-        result.load_parameter,
+        result.u.get(),
+        result.lambda,
         fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>::
             StepReport{
-                .num_iter = result.iterations,
+                .num_iter = result.num_iter,
                 .last_function_norm = result.residual_norm,
                 .last_solver_profile_label = "bordered-fixed-control-test"});
     PetscReal model_state_norm = 0.0;

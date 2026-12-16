@@ -48,27 +48,27 @@
 
 namespace fall_n::solve {
 
-enum class MixedControlArcLengthStatus {
+enum class AdaptiveStatus {
     completed,
     stopped,
-    invalid_configuration
+    invalid
 };
 
-[[nodiscard]] constexpr std::array<fall_n::util::Label<MixedControlArcLengthStatus>, 3> labels(MixedControlArcLengthStatus) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<AdaptiveStatus>, 3> labels(AdaptiveStatus) noexcept
 {
-    using enum MixedControlArcLengthStatus;
+    using enum AdaptiveStatus;
     return {{{completed, "completed"},
              {stopped, "stopped"},
-             {invalid_configuration, "invalid_configuration"}}};
+             {invalid, "invalid_configuration"}}};
 }
-static_assert(fall_n::util::is_complete(labels(MixedControlArcLengthStatus{})));
+static_assert(fall_n::util::is_complete(labels(AdaptiveStatus{})));
 
-[[nodiscard]] constexpr std::string_view to_string(MixedControlArcLengthStatus status) noexcept
+[[nodiscard]] constexpr std::string_view to_string(AdaptiveStatus status) noexcept
 {
     return fall_n::util::to_string(status);
 }
 
-struct MixedControlArcLengthObservation {
+struct Observables {
     // Raw observable values.  Settings provide the physical scales.
     double control{0.0};
     double reaction{0.0};
@@ -87,64 +87,64 @@ struct MixedControlArcLengthWeights {
     double internal{0.0};
 };
 
-struct MixedControlArcLengthSettings {
-    double target_p{1.0};
-    double initial_increment{0.02};
-    double min_increment{1.0e-5};
-    double max_increment{0.02};
-    double target_arc_length{0.10};
-    double reject_arc_length_factor{1.50};
-    double grow_arc_length_factor{0.45};
-    double cutback_factor{0.50};
-    double growth_factor{1.25};
-    int max_cutbacks_per_step{10};
-    int max_total_steps{10000};
-    std::vector<double> guard_points{};
+struct AdaptiveOptions {
+    double time_end{1.0};
+    double dt{0.02};
+    double min_dt{1.0e-5};
+    double max_dt{0.02};
+    double target_norm{0.10};
+    double reject_ratio{1.50};
+    double grow_ratio{0.45};
+    double cut_factor{0.50};
+    double grow_factor{1.25};
+    int max_cuts{10};
+    int max_steps{10000};
+    std::vector<double> breakpoints{};
     MixedControlArcLengthScales scales{};
     MixedControlArcLengthWeights weights{};
 };
 
-struct MixedControlArcLengthStepRecord {
+struct AdaptiveRecord {
     int step{0};
-    double p_start{0.0};
-    double p_target{0.0};
-    double p_accepted{0.0};
-    double increment{0.0};
-    double arc_length{0.0};
+    double time_start{0.0};
+    double time_target{0.0};
+    double time_reached{0.0};
+    double dt{0.0};
+    double norm{0.0};
     double normalized_control_increment{0.0};
     double normalized_reaction_increment{0.0};
     double normalized_internal_increment{0.0};
-    int cutbacks_before_acceptance{0};
+    int num_cuts{0};
     bool accepted{false};
     bool rejected_by_arc_length{false};
 };
 
-struct MixedControlArcLengthResult {
-    MixedControlArcLengthStatus status{
-        MixedControlArcLengthStatus::invalid_configuration};
-    int accepted_steps{0};
-    int failed_solver_attempts{0};
-    int rejected_arc_attempts{0};
-    int total_cutbacks{0};
-    double final_p{0.0};
-    double max_arc_length{0.0};
-    double mean_arc_length{0.0};
-    std::vector<MixedControlArcLengthStepRecord> records{};
+struct AdaptiveResult {
+    AdaptiveStatus status{
+        AdaptiveStatus::invalid};
+    int num_accepted{0};
+    int num_failed{0};
+    int num_rejected{0};
+    int num_cuts{0};
+    double time{0.0};
+    double max_norm{0.0};
+    double mean_norm{0.0};
+    std::vector<AdaptiveRecord> records{};
 
-    [[nodiscard]] bool completed() const noexcept
+    [[nodiscard]] bool is_complete() const noexcept
     {
-        return status == MixedControlArcLengthStatus::completed;
+        return status == AdaptiveStatus::completed;
     }
 };
 
 namespace detail {
 
-[[nodiscard]] inline double safe_positive_scale(double value) noexcept
+[[nodiscard]] inline double positive_or_one(double value) noexcept
 {
     return std::isfinite(value) && value > 0.0 ? value : 1.0;
 }
 
-[[nodiscard]] inline double mixed_control_normalized_increment(
+[[nodiscard]] inline double scaled_delta(
     double delta,
     double scale,
     double weight) noexcept
@@ -152,33 +152,33 @@ namespace detail {
     if (!(std::isfinite(weight) && weight > 0.0)) {
         return 0.0;
     }
-    return std::sqrt(weight) * delta / safe_positive_scale(scale);
+    return std::sqrt(weight) * delta / positive_or_one(scale);
 }
 
-[[nodiscard]] inline MixedControlArcLengthStepRecord
-make_mixed_control_arc_record(
-    const MixedControlArcLengthObservation& before,
-    const MixedControlArcLengthObservation& after,
-    const MixedControlArcLengthSettings& settings)
+[[nodiscard]] inline AdaptiveRecord
+make_record(
+    const Observables& before,
+    const Observables& after,
+    const AdaptiveOptions& settings)
 {
-    MixedControlArcLengthStepRecord record{};
+    AdaptiveRecord record{};
     record.normalized_control_increment =
-        mixed_control_normalized_increment(
+        scaled_delta(
             after.control - before.control,
             settings.scales.control,
             settings.weights.control);
     record.normalized_reaction_increment =
-        mixed_control_normalized_increment(
+        scaled_delta(
             after.reaction - before.reaction,
             settings.scales.reaction,
             settings.weights.reaction);
     record.normalized_internal_increment =
-        mixed_control_normalized_increment(
+        scaled_delta(
             after.internal - before.internal,
             settings.scales.internal,
             settings.weights.internal);
 
-    record.arc_length = std::sqrt(
+    record.norm = std::sqrt(
         record.normalized_control_increment *
             record.normalized_control_increment +
         record.normalized_reaction_increment *
@@ -189,7 +189,7 @@ make_mixed_control_arc_record(
 }
 
 template <typename SolverT>
-void set_solver_increment_if_available(SolverT& solver, double increment)
+void try_set_step(SolverT& solver, double increment)
 {
     if constexpr (requires { solver.set_time_step(increment); }) {
         solver.set_time_step(increment);
@@ -200,61 +200,61 @@ void set_solver_increment_if_available(SolverT& solver, double increment)
 
 template <typename SolverT, typename SamplerT, typename AcceptedStepCallbackT>
 requires Checkpointable<SolverT>
-[[nodiscard]] MixedControlArcLengthResult
-run_mixed_control_arc_length_continuation(
+[[nodiscard]] AdaptiveResult
+adapt_steps(
     SolverT& solver,
     SamplerT&& sampler,
-    MixedControlArcLengthSettings settings,
+    AdaptiveOptions settings,
     AcceptedStepCallbackT&& on_accepted_step)
 {
-    MixedControlArcLengthResult result{};
+    AdaptiveResult result{};
 
     const auto invalid = [&]() {
-        result.status = MixedControlArcLengthStatus::invalid_configuration;
-        result.final_p = solver.time();
+        result.status = AdaptiveStatus::invalid;
+        result.time = solver.time();
         return result;
     };
 
-    if (!(std::isfinite(settings.target_p) && settings.target_p > 0.0) ||
-        !(std::isfinite(settings.target_arc_length) &&
-          settings.target_arc_length > 0.0) ||
-        !(std::isfinite(settings.min_increment) &&
-          settings.min_increment > 0.0) ||
-        !(std::isfinite(settings.max_increment) &&
-          settings.max_increment >= settings.min_increment))
+    if (!(std::isfinite(settings.time_end) && settings.time_end > 0.0) ||
+        !(std::isfinite(settings.target_norm) &&
+          settings.target_norm > 0.0) ||
+        !(std::isfinite(settings.min_dt) &&
+          settings.min_dt > 0.0) ||
+        !(std::isfinite(settings.max_dt) &&
+          settings.max_dt >= settings.min_dt))
     {
         return invalid();
     }
 
-    settings.initial_increment = std::clamp(
-        settings.initial_increment,
-        settings.min_increment,
-        settings.max_increment);
-    settings.cutback_factor = std::clamp(settings.cutback_factor, 0.05, 0.95);
-    settings.growth_factor = std::max(settings.growth_factor, 1.0);
-    settings.reject_arc_length_factor =
-        std::max(settings.reject_arc_length_factor, 1.0);
-    settings.grow_arc_length_factor =
-        std::clamp(settings.grow_arc_length_factor, 0.0, 1.0);
-    settings.max_cutbacks_per_step =
-        std::max(settings.max_cutbacks_per_step, 0);
-    settings.max_total_steps = std::max(settings.max_total_steps, 1);
+    settings.dt = std::clamp(
+        settings.dt,
+        settings.min_dt,
+        settings.max_dt);
+    settings.cut_factor = std::clamp(settings.cut_factor, 0.05, 0.95);
+    settings.grow_factor = std::max(settings.grow_factor, 1.0);
+    settings.reject_ratio =
+        std::max(settings.reject_ratio, 1.0);
+    settings.grow_ratio =
+        std::clamp(settings.grow_ratio, 0.0, 1.0);
+    settings.max_cuts =
+        std::max(settings.max_cuts, 0);
+    settings.max_steps = std::max(settings.max_steps, 1);
     constexpr double p_tol = 1.0e-14;
-    std::ranges::sort(settings.guard_points);
-    settings.guard_points.erase(
-        std::ranges::unique(settings.guard_points).begin(),
-        settings.guard_points.end());
+    std::ranges::sort(settings.breakpoints);
+    settings.breakpoints.erase(
+        std::ranges::unique(settings.breakpoints).begin(),
+        settings.breakpoints.end());
 
     auto clamp_to_next_guard_point = [&](double p_start, double p_trial) {
         const auto next_guard = std::ranges::upper_bound(
-            settings.guard_points,
+            settings.breakpoints,
             p_start + p_tol);
-        if (next_guard != settings.guard_points.end() &&
+        if (next_guard != settings.breakpoints.end() &&
             *next_guard < p_trial - p_tol)
         {
             return *next_guard;
         }
-        if (next_guard != settings.guard_points.end() &&
+        if (next_guard != settings.breakpoints.end() &&
             std::abs(*next_guard - p_trial) <= p_tol)
         {
             return *next_guard;
@@ -264,12 +264,12 @@ run_mixed_control_arc_length_continuation(
 
     auto&& sample_observation = sampler;
     auto previous = sample_observation();
-    double increment = settings.initial_increment;
+    double increment = settings.dt;
     int step = 0;
     double arc_sum = 0.0;
 
-    while (solver.time() < settings.target_p - p_tol &&
-           step < settings.max_total_steps)
+    while (solver.time() < settings.time_end - p_tol &&
+           step < settings.max_steps)
     {
         const double p_start = solver.time();
         const auto checkpoint = solver.checkpoint();
@@ -279,134 +279,134 @@ run_mixed_control_arc_length_continuation(
         while (!accepted) {
             const double trial_increment = std::min(
                 increment,
-                settings.target_p - p_start);
+                settings.time_end - p_start);
             const double p_target = clamp_to_next_guard_point(
                 p_start,
                 std::min(
                     p_start + trial_increment,
-                    settings.target_p));
+                    settings.time_end));
             const double actual_increment = p_target - p_start;
 
-            detail::set_solver_increment_if_available(
+            detail::try_set_step(
                 solver,
-                std::max(actual_increment, settings.min_increment));
+                std::max(actual_increment, settings.min_dt));
 
             const auto verdict = solver.step_to(p_target);
             if (verdict == StepVerdict::proceed &&
                 solver.time() >= p_target - p_tol)
             {
                 auto current = sample_observation();
-                auto record = detail::make_mixed_control_arc_record(
+                auto record = detail::make_record(
                     previous,
                     current,
                     settings);
                 record.step = step + 1;
-                record.p_start = p_start;
-                record.p_target = p_target;
-                record.p_accepted = solver.time();
-                record.increment = actual_increment;
-                record.cutbacks_before_acceptance = cutbacks;
+                record.time_start = p_start;
+                record.time_target = p_target;
+                record.time_reached = solver.time();
+                record.dt = actual_increment;
+                record.num_cuts = cutbacks;
 
                 const bool arc_too_large =
-                    record.arc_length >
-                        settings.target_arc_length *
-                            settings.reject_arc_length_factor &&
-                    actual_increment > settings.min_increment * (1.0 + p_tol);
+                    record.norm >
+                        settings.target_norm *
+                            settings.reject_ratio &&
+                    actual_increment > settings.min_dt * (1.0 + p_tol);
 
                 if (arc_too_large) {
                     solver.restore(checkpoint);
-                    ++result.rejected_arc_attempts;
-                    ++result.total_cutbacks;
+                    ++result.num_rejected;
+                    ++result.num_cuts;
                     ++cutbacks;
                     record.rejected_by_arc_length = true;
                     result.records.push_back(record);
-                    if (cutbacks > settings.max_cutbacks_per_step) {
-                        result.status = MixedControlArcLengthStatus::stopped;
-                        result.final_p = solver.time();
-                        result.mean_arc_length =
-                            result.accepted_steps > 0
+                    if (cutbacks > settings.max_cuts) {
+                        result.status = AdaptiveStatus::stopped;
+                        result.time = solver.time();
+                        result.mean_norm =
+                            result.num_accepted > 0
                                 ? arc_sum /
-                                      static_cast<double>(result.accepted_steps)
+                                      static_cast<double>(result.num_accepted)
                                 : 0.0;
                         return result;
                     }
                     increment = std::max(
-                        actual_increment * settings.cutback_factor,
-                        settings.min_increment);
+                        actual_increment * settings.cut_factor,
+                        settings.min_dt);
                     continue;
                 }
 
                 record.accepted = true;
                 result.records.push_back(record);
                 on_accepted_step(record);
-                ++result.accepted_steps;
+                ++result.num_accepted;
                 ++step;
-                result.max_arc_length =
-                    std::max(result.max_arc_length, record.arc_length);
-                arc_sum += record.arc_length;
+                result.max_norm =
+                    std::max(result.max_norm, record.norm);
+                arc_sum += record.norm;
                 previous = current;
 
-                if (record.arc_length <
-                    settings.target_arc_length *
-                        settings.grow_arc_length_factor)
+                if (record.norm <
+                    settings.target_norm *
+                        settings.grow_ratio)
                 {
                     increment = std::min(
-                        std::max(actual_increment, settings.min_increment) *
-                            settings.growth_factor,
-                        settings.max_increment);
+                        std::max(actual_increment, settings.min_dt) *
+                            settings.grow_factor,
+                        settings.max_dt);
                 } else {
                     increment = std::min(
-                        std::max(actual_increment, settings.min_increment),
-                        settings.max_increment);
+                        std::max(actual_increment, settings.min_dt),
+                        settings.max_dt);
                 }
                 accepted = true;
                 continue;
             }
 
             solver.restore(checkpoint);
-            ++result.failed_solver_attempts;
-            ++result.total_cutbacks;
+            ++result.num_failed;
+            ++result.num_cuts;
             ++cutbacks;
-            if (cutbacks > settings.max_cutbacks_per_step ||
-                increment <= settings.min_increment * (1.0 + p_tol))
+            if (cutbacks > settings.max_cuts ||
+                increment <= settings.min_dt * (1.0 + p_tol))
             {
-                result.status = MixedControlArcLengthStatus::stopped;
-                result.final_p = solver.time();
-                result.mean_arc_length =
-                    result.accepted_steps > 0
-                        ? arc_sum / static_cast<double>(result.accepted_steps)
+                result.status = AdaptiveStatus::stopped;
+                result.time = solver.time();
+                result.mean_norm =
+                    result.num_accepted > 0
+                        ? arc_sum / static_cast<double>(result.num_accepted)
                         : 0.0;
                 return result;
             }
 
             increment = std::max(
-                increment * settings.cutback_factor,
-                settings.min_increment);
+                increment * settings.cut_factor,
+                settings.min_dt);
         }
     }
 
-    result.final_p = solver.time();
-    result.mean_arc_length =
-        result.accepted_steps > 0
-            ? arc_sum / static_cast<double>(result.accepted_steps)
+    result.time = solver.time();
+    result.mean_norm =
+        result.num_accepted > 0
+            ? arc_sum / static_cast<double>(result.num_accepted)
             : 0.0;
     result.status =
-        result.final_p >= settings.target_p - p_tol
-            ? MixedControlArcLengthStatus::completed
-            : MixedControlArcLengthStatus::stopped;
+        result.time >= settings.time_end - p_tol
+            ? AdaptiveStatus::completed
+            : AdaptiveStatus::stopped;
     return result;
 }
 
 template <typename SolverT, typename SamplerT>
 requires Checkpointable<SolverT>
-[[nodiscard]] MixedControlArcLengthResult
-run_mixed_control_arc_length_continuation(
+[[nodiscard]] AdaptiveResult
+adapt_steps(
     SolverT& solver,
     SamplerT&& sampler,
-    MixedControlArcLengthSettings settings)
+    AdaptiveOptions settings)
 {
-    auto noop = [](const MixedControlArcLengthStepRecord&) {};
-    return run_mixed_control_arc_length_continuation(
+    auto noop = [](const AdaptiveRecord&) {};
+    return adapt_steps(
         solver,
         std::forward<SamplerT>(sampler),
         settings,

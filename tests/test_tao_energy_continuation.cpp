@@ -15,7 +15,7 @@
 
 #include <cmath>
 
-using fall_n::solve::TaoEnergyContinuation;
+using fall_n::solve::EnergyMinimizer;
 
 namespace {
 
@@ -35,13 +35,13 @@ void set1(Vec v, double val) {
 // Pi(u) = 1/2 (2 u0^2 + 3 u1^2) - (2 u0 + 3 u1);  A = diag(2,3), b = (2,3).
 struct QuadraticBackend {
     static constexpr PetscInt N = 2;
-    [[nodiscard]] fall_n::petsc::OwnedVec create_vector() const {
+    [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const {
         Vec v = nullptr;
         VecCreateSeq(PETSC_COMM_SELF, N, &v);
         VecSet(v, 0.0);
         return fall_n::petsc::OwnedVec(v);
     }
-    [[nodiscard]] fall_n::petsc::OwnedMat create_matrix() const {
+    [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const {
         Mat k = nullptr;
         MatCreateSeqDense(PETSC_COMM_SELF, N, N, nullptr, &k);
         MatZeroEntries(k);
@@ -58,7 +58,7 @@ struct QuadraticBackend {
         VecAssemblyBegin(r);
         VecAssemblyEnd(r);
     }
-    void tangent(Vec, Mat k) const {
+    void K_T(Vec, Mat k) const {
         MatSetValue(k, 0, 0, 2.0, INSERT_VALUES);
         MatSetValue(k, 1, 1, 3.0, INSERT_VALUES);
         MatSetValue(k, 0, 1, 0.0, INSERT_VALUES);
@@ -66,7 +66,7 @@ struct QuadraticBackend {
         MatAssemblyBegin(k, MAT_FINAL_ASSEMBLY);
         MatAssemblyEnd(k, MAT_FINAL_ASSEMBLY);
     }
-    void accept(Vec, double) const {}
+    void commit(Vec, double) const {}
     [[nodiscard]] double incremental_energy(Vec u, Vec uref) const {
         return pi(u) - pi(uref);
     }
@@ -81,13 +81,13 @@ struct QuadraticBackend {
 
 // Pi(u) = (u^2 - 1)^2 ;  R = 4u(u^2-1) ;  K = 12u^2 - 4.
 struct DoubleWellBackend {
-    [[nodiscard]] fall_n::petsc::OwnedVec create_vector() const {
+    [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const {
         Vec v = nullptr;
         VecCreateSeq(PETSC_COMM_SELF, 1, &v);
         VecSet(v, 0.0);
         return fall_n::petsc::OwnedVec(v);
     }
-    [[nodiscard]] fall_n::petsc::OwnedMat create_matrix() const {
+    [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const {
         Mat k = nullptr;
         MatCreateSeqDense(PETSC_COMM_SELF, 1, 1, nullptr, &k);
         MatZeroEntries(k);
@@ -98,13 +98,13 @@ struct DoubleWellBackend {
         const double x = get1(u);
         set1(r, 4.0 * x * (x * x - 1.0));
     }
-    void tangent(Vec u, Mat k) const {
+    void K_T(Vec u, Mat k) const {
         const double x = get1(u);
         MatSetValue(k, 0, 0, 12.0 * x * x - 4.0, INSERT_VALUES);
         MatAssemblyBegin(k, MAT_FINAL_ASSEMBLY);
         MatAssemblyEnd(k, MAT_FINAL_ASSEMBLY);
     }
-    void accept(Vec, double) const {}
+    void commit(Vec, double) const {}
     [[nodiscard]] double incremental_energy(Vec u, Vec uref) const {
         const double a = get1(u), b = get1(uref);
         return (a * a - 1.0) * (a * a - 1.0) - (b * b - 1.0) * (b * b - 1.0);
@@ -114,7 +114,7 @@ struct DoubleWellBackend {
 }  // namespace
 
 TEST_CASE("quadratic SPD potential is minimised at A^-1 b") {
-    fall_n::solve::TaoEnergyContinuation<QuadraticBackend> solver(QuadraticBackend{});
+    fall_n::solve::EnergyMinimizer<QuadraticBackend> solver(QuadraticBackend{});
     const auto r = solver.advance_to(0.0);
     const PetscScalar* a = nullptr;
     VecGetArrayRead(solver.solution(), &a);
@@ -129,11 +129,11 @@ TEST_CASE("quadratic SPD potential is minimised at A^-1 b") {
 }
 
 TEST_CASE("double well from 0.1 reaches a minimiser and not the maximum") {
-    fall_n::solve::TaoEnergyContinuation<DoubleWellBackend> solver(DoubleWellBackend{});
+    fall_n::solve::EnergyMinimizer<DoubleWellBackend> solver(DoubleWellBackend{});
     Vec s = nullptr;
     VecCreateSeq(PETSC_COMM_SELF, 1, &s);
     set1(s, 0.1);
-    solver.set_initial_guess(s);
+    solver.set_solution(s);
     VecDestroy(&s);
 
     const auto r = solver.advance_to(0.0);

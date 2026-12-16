@@ -97,24 +97,24 @@ TEST_CASE("mixed arc length rejects large observable jumps") {
         const double p = solver.time();
         const double snap_like_reaction =
             p < 0.48 ? p : p + 3.0 * (p - 0.48);
-        return fall_n::solve::MixedControlArcLengthObservation{
+        return fall_n::solve::Observables{
             .control = 200.0 * p,
             .reaction = snap_like_reaction,
             .internal = std::max(0.0, p - 0.48)};
     };
 
     const auto result =
-        fall_n::solve::run_mixed_control_arc_length_continuation(
+        fall_n::solve::adapt_steps(
             solver,
             sampler,
-            fall_n::solve::MixedControlArcLengthSettings{
-                .target_p = 1.0,
-                .initial_increment = 0.20,
-                .min_increment = 1.0e-4,
-                .max_increment = 0.20,
-                .target_arc_length = 0.12,
-                .reject_arc_length_factor = 1.20,
-                .max_cutbacks_per_step = 16,
+            fall_n::solve::AdaptiveOptions{
+                .time_end = 1.0,
+                .dt = 0.20,
+                .min_dt = 1.0e-4,
+                .max_dt = 0.20,
+                .target_norm = 0.12,
+                .reject_ratio = 1.20,
+                .max_cuts = 16,
                 .scales = {
                     .control = 200.0,
                     .reaction = 1.0,
@@ -123,19 +123,19 @@ TEST_CASE("mixed arc length rejects large observable jumps") {
                     .control = 1.0,
                     .reaction = 1.0,
                     .internal = 0.0}},
-            [&](const fall_n::solve::MixedControlArcLengthStepRecord& record) {
+            [&](const fall_n::solve::AdaptiveRecord& record) {
                 ++accepted_callback_count;
-                accepted_targets.push_back(record.p_accepted);
+                accepted_targets.push_back(record.time_reached);
             });
 
     // The continuation reaches the target.
-    CHECK(result.completed());
+    CHECK(result.is_complete());
     // The accepted-step callback runs only for accepted steps.
-    CHECK(result.accepted_steps == accepted_callback_count);
+    CHECK(result.num_accepted == accepted_callback_count);
     // Large observable jumps are rejected even though the solver converged.
-    CHECK(result.rejected_arc_attempts > 0);
+    CHECK(result.num_rejected > 0);
     // Accepted records respect the declared mixed arc bound.
-    CHECK(result.max_arc_length <= 0.12 * 1.20 + 1.0e-12);
+    CHECK(result.max_norm <= 0.12 * 1.20 + 1.0e-12);
     // The last accepted target is the requested final control point.
     CHECK((!accepted_targets.empty() &&
            std::abs(accepted_targets.back() - 1.0) < 1.0e-12));

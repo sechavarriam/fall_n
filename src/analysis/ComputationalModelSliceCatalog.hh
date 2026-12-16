@@ -54,7 +54,7 @@ using continuum_updated_lagrangian_newton =
 using continuum_total_lagrangian_dynamics =
     DynamicAnalysis<continuum_material_policy, kin::TotalLagrangian>;
 using continuum_total_lagrangian_arc_length =
-    solve::ArcLengthSolver<continuum_material_policy, kin::TotalLagrangian>;
+    solve::ArcLength<continuum_material_policy, kin::TotalLagrangian>;
 
 using beam_small_rotation_element =
     elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;

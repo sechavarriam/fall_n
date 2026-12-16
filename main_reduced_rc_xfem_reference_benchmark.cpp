@@ -2354,7 +2354,7 @@ void write_global_xfem_newton_manifest(
 
 void write_global_xfem_mixed_control_arc_csv(
     const std::filesystem::path& path,
-    const fall_n::solve::MixedControlArcLengthResult& result)
+    const fall_n::solve::AdaptiveResult& result)
 {
     std::ofstream out(path);
     out << std::setprecision(12)
@@ -2366,15 +2366,15 @@ void write_global_xfem_mixed_control_arc_csv(
     for (const auto& row : result.records) {
         out << record_index++ << ','
             << row.step << ','
-            << row.p_start << ','
-            << row.p_target << ','
-            << row.p_accepted << ','
-            << row.increment << ','
-            << row.arc_length << ','
+            << row.time_start << ','
+            << row.time_target << ','
+            << row.time_reached << ','
+            << row.dt << ','
+            << row.norm << ','
             << row.normalized_control_increment << ','
             << row.normalized_reaction_increment << ','
             << row.normalized_internal_increment << ','
-            << row.cutbacks_before_acceptance << ','
+            << row.num_cuts << ','
             << (row.accepted ? 1 : 0) << ','
             << (row.rejected_by_arc_length ? 1 : 0) << '\n';
     }
@@ -3013,7 +3013,7 @@ template <typename GlobalXFEMKinematicPolicy>
     summary.continuation_kind =
         normalized_material_token(options.global_xfem_continuation);
     std::vector<GlobalXFEMNewtonRow> rows;
-    fall_n::solve::MixedControlArcLengthResult mixed_control_result{};
+    fall_n::solve::AdaptiveResult mixed_control_result{};
 
     const auto tic = std::chrono::steady_clock::now();
     try {
@@ -3738,40 +3738,40 @@ template <typename GlobalXFEMKinematicPolicy>
                 }
                 ++summary.bordered_hybrid_attempted_steps;
                 const auto bordered_result =
-                    fall_n::solve::bordered::solve_petsc_bordered_mixed_control_newton(
-                        fall_n::solve::bordered::PetscBorderedMixedControlState{
-                            .unknowns = seed.get(),
-                            .load_parameter = target_p},
-                        [&](const fall_n::solve::bordered::PetscBorderedMixedControlState& state) {
-                            return fall_n::solve::bordered::make_fixed_control_petsc_bordered_evaluation(
+                    fall_n::solve::bordered::newton(
+                        fall_n::solve::bordered::State{
+                            .u = seed.get(),
+                            .lambda = target_p},
+                        [&](const fall_n::solve::bordered::State& state) {
+                            return fall_n::solve::bordered::linearize(
                                     analysis,
                                     state,
                                     target_p,
-                                    fall_n::solve::bordered::PetscNonlinearAnalysisBorderedAdapterSettings{
-                                            .control_column_step = 1.0e-6,
+                                    fall_n::solve::bordered::FdOptions{
+                                            .h = 1.0e-6,
                                             .use_central_difference = false});
                         },
-                        fall_n::solve::bordered::PetscBorderedMixedControlNewtonSettings{
-                            .max_iterations = std::max(
+                        fall_n::solve::bordered::NewtonOptions{
+                            .max_iter = std::max(
                                 options.global_xfem_solver_max_iterations,
                                 20),
-                            .residual_tolerance = 1.0e-8,
-                            .constraint_tolerance = 1.0e-12,
+                            .atol = 1.0e-8,
+                            .constraint_atol = 1.0e-12,
                             .line_search_enabled = true,
                             .max_line_search_cutbacks =
                                 std::max(
                                     options.global_xfem_max_bisections,
                                     16),
-                            .line_search_min_alpha = 1.0e-8,
-                            .line_search_extra_trial_count = 24,
-                            .line_search_merit =
-                                fall_n::solve::bordered::PetscBorderedLineSearchMeritKind::
-                                    residual_only,
+                            .min_alpha = 1.0e-8,
+                            .extra_trials = 24,
+                            .merit =
+                                fall_n::solve::bordered::Merit::
+                                    residual,
                             .accept_best_line_search_trial = false,
                             .ksp_type = KSPPREONLY,
                             .pc_type = PCLU,
                             .reuse_preconditioner = true});
-                if (!bordered_result.converged()) {
+                if (!bordered_result.is_converged()) {
                     ++summary.mixed_control_failed_solver_attempts;
                     if (use_snes_fallback) {
                         ++bordered_failure_streak;
@@ -3798,25 +3798,25 @@ template <typename GlobalXFEMKinematicPolicy>
                         << target_p
                         << ", status="
                         << fall_n::solve::bordered::to_string(bordered_result.status)
-                        << ", iterations=" << bordered_result.iterations
+                        << ", iterations=" << bordered_result.num_iter
                         << ", residual_norm="
                         << bordered_result.residual_norm
                         << ", constraint_abs="
-                        << bordered_result.constraint_abs
+                        << bordered_result.constraint
                         << ", correction_norm="
-                        << bordered_result.correction_norm;
-                    if (!bordered_result.records.empty()) {
+                        << bordered_result.correction;
+                    if (!bordered_result.history.empty()) {
                         failure
                             << ", last_alpha="
-                            << bordered_result.records.back().line_search_alpha
+                            << bordered_result.history.back().alpha
                             << ", last_load_correction_abs="
-                            << bordered_result.records.back()
-                                   .load_correction_abs;
+                            << bordered_result.history.back()
+                                   .dlambda;
                     }
                     failure
                         << ", ksp_reason="
                         << static_cast<int>(
-                               bordered_result.last_ksp_reason);
+                               bordered_result.last_reason);
                     if (use_snes_fallback) {
                         failure
                             << "; SNES fallback also failed before reaching "
@@ -3830,10 +3830,10 @@ template <typename GlobalXFEMKinematicPolicy>
                 bordered_retry_countdown = 0;
 
                 analysis.apply_control(
-                    bordered_result.load_parameter);
+                    bordered_result.lambda);
                 analysis.accept(
-                    bordered_result.unknowns.get(),
-                    bordered_result.load_parameter,
+                    bordered_result.u.get(),
+                    bordered_result.lambda,
                     typename XFEMAnalysis::StepReport{
                         .time_start = p_start,
                         .time_target = target_p,
@@ -3841,9 +3841,9 @@ template <typename GlobalXFEMKinematicPolicy>
                         .last_attempt_p_target = target_p,
                         .num_substeps = 1,
                         .num_iter =
-                            bordered_result.iterations,
+                            bordered_result.num_iter,
                         .num_attempts =
-                            bordered_result.iterations,
+                            bordered_result.num_iter,
                         .last_snes_reason =
                             static_cast<int>(SNES_CONVERGED_FNORM_ABS),
                         .last_function_norm =
@@ -3854,7 +3854,7 @@ template <typename GlobalXFEMKinematicPolicy>
                         .last_solver_pc_type = PCLU,
                         .last_solver_ksp_reason =
                             static_cast<int>(
-                                bordered_result.last_ksp_reason),
+                                bordered_result.last_reason),
                         .last_solver_ksp_iterations =
                             bordered_result.total_ksp_iterations,
                         .last_solver_factor_reuse_ordering = true,
@@ -3897,30 +3897,30 @@ template <typename GlobalXFEMKinematicPolicy>
                     mixed_control_candidate_row.step > 0
                         ? mixed_control_candidate_row
                         : rows.back();
-                return fall_n::solve::MixedControlArcLengthObservation{
+                return fall_n::solve::Observables{
                     .control = row.drift_mm,
                     .reaction = row.base_shear_mn,
                     .internal = row.max_host_damage};
             };
 
             mixed_control_result =
-                fall_n::solve::run_mixed_control_arc_length_continuation(
+                fall_n::solve::adapt_steps(
                     analysis,
                     sample_mixed_control_state,
-                    fall_n::solve::MixedControlArcLengthSettings{
-                        .target_p = 1.0,
-                        .initial_increment = max_increment,
-                        .min_increment = min_increment,
-                        .max_increment = max_increment,
-                        .target_arc_length =
+                    fall_n::solve::AdaptiveOptions{
+                        .time_end = 1.0,
+                        .dt = max_increment,
+                        .min_dt = min_increment,
+                        .max_dt = max_increment,
+                        .target_norm =
                             options.global_xfem_mixed_arc_target,
-                        .reject_arc_length_factor =
+                        .reject_ratio =
                             options.global_xfem_mixed_arc_reject_factor,
-                        .max_cutbacks_per_step =
+                        .max_cuts =
                             std::max(options.global_xfem_max_bisections, 0),
-                        .max_total_steps =
+                        .max_steps =
                             std::max(steps * 4096, 1),
-                        .guard_points = [&]() {
+                        .breakpoints = [&]() {
                             std::vector<double> points;
                             points.reserve(static_cast<std::size_t>(steps));
                             for (int i = 1; i <= steps; ++i) {
@@ -3940,25 +3940,25 @@ template <typename GlobalXFEMKinematicPolicy>
                             .reaction = 1.0,
                             .internal =
                                 options.global_xfem_mixed_arc_damage_weight}},
-                    [&](const fall_n::solve::MixedControlArcLengthStepRecord&) {
+                    [&](const fall_n::solve::AdaptiveRecord&) {
                         record_global_xfem_row(mixed_control_candidate_row);
                     });
-            ok = mixed_control_result.completed();
+            ok = mixed_control_result.is_complete();
             summary.mixed_control_status =
                 std::string{
                     fall_n::solve::to_string(mixed_control_result.status)};
             summary.mixed_control_accepted_steps =
-                mixed_control_result.accepted_steps;
+                mixed_control_result.num_accepted;
             summary.mixed_control_failed_solver_attempts =
-                mixed_control_result.failed_solver_attempts;
+                mixed_control_result.num_failed;
             summary.mixed_control_rejected_arc_attempts =
-                mixed_control_result.rejected_arc_attempts;
+                mixed_control_result.num_rejected;
             summary.mixed_control_total_cutbacks =
-                mixed_control_result.total_cutbacks;
+                mixed_control_result.num_cuts;
             summary.mixed_control_max_arc_length =
-                mixed_control_result.max_arc_length;
+                mixed_control_result.max_norm;
             summary.mixed_control_mean_arc_length =
-                mixed_control_result.mean_arc_length;
+                mixed_control_result.mean_norm;
         } else {
             throw std::invalid_argument(
                 "Unsupported global XFEM continuation kind: " +

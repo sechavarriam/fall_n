@@ -31,28 +31,28 @@
 
 namespace fall_n::solve::bordered {
 
-struct PetscNonlinearAnalysisBorderedAdapterSettings {
-    double control_column_step{1.0e-6};
-    double minimum_control_column_step{1.0e-10};
+struct FdOptions {
+    double h{1.0e-6};
+    double min_h{1.0e-10};
     bool use_central_difference{true};
     // Finite-difference order of the load column dR/dλ:
     //  1 = forward O(h); 2 = central O(h^2); 4 = 5-point central O(h^4).
     //  A higher order gives a more faithful dR/dλ -> a better bordered system
     //  and a better tangent predictor, at the cost of more residual
     //  evaluations per column.
-    int control_column_order{2};
+    int order{2};
 };
 
 namespace detail {
 
-[[nodiscard]] inline double bounded_control_perturbation(
+[[nodiscard]] inline double choose_h(
     double p,
-    PetscNonlinearAnalysisBorderedAdapterSettings settings)
+    FdOptions settings)
 {
-    const double scale = std::max({1.0, std::abs(p), settings.control_column_step});
+    const double scale = std::max({1.0, std::abs(p), settings.h});
     const double h = std::max(
-        std::abs(settings.control_column_step) * scale,
-        std::abs(settings.minimum_control_column_step));
+        std::abs(settings.h) * scale,
+        std::abs(settings.min_h));
     if (!std::isfinite(h) || h <= 0.0) {
         throw std::invalid_argument(
             "Invalid finite-difference control perturbation for bordered adapter");
@@ -61,19 +61,19 @@ namespace detail {
 }
 
 template <typename AnalysisT>
-[[nodiscard]] petsc::OwnedVec finite_difference_control_column(
+[[nodiscard]] petsc::OwnedVec estimate_column(
     AnalysisT& analysis,
     Vec unknowns,
     Vec residual_at_p,
     double p,
-    PetscNonlinearAnalysisBorderedAdapterSettings settings)
+    FdOptions settings)
 {
-    const double h = bounded_control_perturbation(p, settings);
+    const double h = choose_h(p, settings);
     auto column = analysis.make_vector();
 
     // Effective order: control_column_order wins; if left at the legacy
     //  value (2), use_central_difference is honored (false -> forward order 1).
-    int order = settings.control_column_order;
+    int order = settings.order;
     if (order != 1 && order != 2 && order != 4) order = 2;
     if (order == 2 && !settings.use_central_difference) order = 1;
 
@@ -124,34 +124,34 @@ template <typename AnalysisT>
 } // namespace detail
 
 template <typename AnalysisT>
-[[nodiscard]] PetscBorderedMixedControlEvaluation
-make_fixed_control_petsc_bordered_evaluation(
+[[nodiscard]] System
+linearize(
     AnalysisT& analysis,
-    const PetscBorderedMixedControlState& state,
+    const State& state,
     double target_control_parameter,
-    PetscNonlinearAnalysisBorderedAdapterSettings settings = {})
+    FdOptions settings = {})
 {
-    PetscBorderedMixedControlEvaluation eval;
+    System eval;
     eval.residual = analysis.make_vector();
-    eval.tangent = analysis.make_K_T();
-    eval.constraint_gradient = analysis.make_vector();
+    eval.K_T = analysis.make_K_T();
+    eval.dc_du = analysis.make_vector();
 
     analysis.revert();
-    analysis.apply_control(state.load_parameter);
-    analysis.assemble_residual(state.unknowns, eval.residual.get());
-    analysis.assemble_K_T(state.unknowns, eval.tangent.get());
-    eval.load_column = detail::finite_difference_control_column(
+    analysis.apply_control(state.lambda);
+    analysis.assemble_residual(state.u, eval.residual.get());
+    analysis.assemble_K_T(state.u, eval.K_T.get());
+    eval.dr_dlambda = detail::estimate_column(
         analysis,
-        state.unknowns,
+        state.u,
         eval.residual.get(),
-        state.load_parameter,
+        state.lambda,
         settings);
 
     // Fixed-control continuation is the minimal integration check for the
     // bordered algebra: c(lambda) = lambda - lambda_target.
-    FALL_N_PETSC_CHECK(VecSet(eval.constraint_gradient.get(), 0.0));
-    eval.constraint = state.load_parameter - target_control_parameter;
-    eval.constraint_load_derivative = 1.0;
+    FALL_N_PETSC_CHECK(VecSet(eval.dc_du.get(), 0.0));
+    eval.constraint = state.lambda - target_control_parameter;
+    eval.dc_dlambda = 1.0;
     return eval;
 }
 
@@ -167,26 +167,26 @@ make_fixed_control_petsc_bordered_evaluation(
 //     dc/dl  = 2 psi^2 (lambda - lambda0)
 //  psi (load_scaling) weights the load term; psi=0 gives cylindrical arc-length.
 template <typename AnalysisT>
-[[nodiscard]] PetscBorderedMixedControlEvaluation
-make_arc_length_petsc_bordered_evaluation(
+[[nodiscard]] System
+linearize(
     AnalysisT& analysis,
-    const PetscBorderedMixedControlState& state,
+    const State& state,
     Vec reference_unknowns,
     double reference_load,
     double arc_length,
     double load_scaling,
-    PetscNonlinearAnalysisBorderedAdapterSettings settings = {},
+    FdOptions settings = {},
     double regularization_mu_frac = 0.0)
 {
-    PetscBorderedMixedControlEvaluation eval;
+    System eval;
     eval.residual = analysis.make_vector();
-    eval.tangent = analysis.make_K_T();
-    eval.constraint_gradient = analysis.make_vector();
+    eval.K_T = analysis.make_K_T();
+    eval.dc_du = analysis.make_vector();
 
     analysis.revert();
-    analysis.apply_control(state.load_parameter);
-    analysis.assemble_residual(state.unknowns, eval.residual.get());
-    analysis.assemble_K_T(state.unknowns, eval.tangent.get());
+    analysis.apply_control(state.lambda);
+    analysis.assemble_residual(state.u, eval.residual.get());
+    analysis.assemble_K_T(state.u, eval.K_T.get());
     // Levenberg-Marquardt regularization of the K block of the bordered
     //  system:  K <- K + mu*I with mu = mu_frac*||diag(K)||.  It makes the
     //  bordered corrector solvable at the limit point (where K is
@@ -195,34 +195,34 @@ make_arc_length_petsc_bordered_evaluation(
     //  point.
     if (regularization_mu_frac > 0.0) {
         petsc::OwnedVec diag = analysis.make_vector();
-        FALL_N_PETSC_CHECK(MatGetDiagonal(eval.tangent.get(), diag.get()));
+        FALL_N_PETSC_CHECK(MatGetDiagonal(eval.K_T.get(), diag.get()));
         PetscReal dn = 0.0;
         FALL_N_PETSC_CHECK(VecNorm(diag.get(), NORM_2, &dn));
         const double mu =
             regularization_mu_frac * std::max<double>(static_cast<double>(dn),
                                                       1.0e-30);
-        FALL_N_PETSC_CHECK(MatShift(eval.tangent.get(), mu));
+        FALL_N_PETSC_CHECK(MatShift(eval.K_T.get(), mu));
     }
-    eval.load_column = detail::finite_difference_control_column(
+    eval.dr_dlambda = detail::estimate_column(
         analysis,
-        state.unknowns,
+        state.u,
         eval.residual.get(),
-        state.load_parameter,
+        state.lambda,
         settings);
 
     // du = u - u0  (stored in constraint_gradient, then scaled by 2)
     FALL_N_PETSC_CHECK(
-        VecWAXPY(eval.constraint_gradient.get(), -1.0,
-                 reference_unknowns, state.unknowns));
+        VecWAXPY(eval.dc_du.get(), -1.0,
+                 reference_unknowns, state.u));
     PetscReal du_norm = 0.0;
     FALL_N_PETSC_CHECK(
-        VecNorm(eval.constraint_gradient.get(), NORM_2, &du_norm));
-    const double dl = state.load_parameter - reference_load;
+        VecNorm(eval.dc_du.get(), NORM_2, &du_norm));
+    const double dl = state.lambda - reference_load;
     eval.constraint = static_cast<double>(du_norm) * static_cast<double>(du_norm)
                       + load_scaling * load_scaling * dl * dl
                       - arc_length * arc_length;
-    FALL_N_PETSC_CHECK(VecScale(eval.constraint_gradient.get(), 2.0));
-    eval.constraint_load_derivative = 2.0 * load_scaling * load_scaling * dl;
+    FALL_N_PETSC_CHECK(VecScale(eval.dc_du.get(), 2.0));
+    eval.dc_dlambda = 2.0 * load_scaling * load_scaling * dl;
     return eval;
 }
 
