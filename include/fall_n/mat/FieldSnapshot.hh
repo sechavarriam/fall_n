@@ -154,7 +154,7 @@ struct GaussFieldRecord {
     /// Owned copy of the plastic strain components, viewed by snapshot.plastic_strain [-].
     std::vector<double>     pstrain_storage;
     /// Internal fields of the material point.
-    FieldSnapshot   snapshot;
+    mat::FieldSnapshot snapshot;
 
     /// Empty record.
     GaussFieldRecord() = default;
