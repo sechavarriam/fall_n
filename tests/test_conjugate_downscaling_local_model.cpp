@@ -1599,7 +1599,7 @@ struct BilinearBendingModel {
     fe2::SectionKinematics kin_a{};
     fe2::SectionKinematics kin_b{};
     double moment{0.0};
-    double tangent{kD0};
+    double stiffness{kD0};
     bool auto_commit{true};
     int solves{0};     // solve counter, outside the checkpoint
 
@@ -1626,7 +1626,7 @@ struct BilinearBendingModel {
         const auto outcome = law.respond(committed, midspan_strain()[1]);
         trial = outcome.state;
         moment = outcome.moment;
-        tangent = outcome.tangent;
+        stiffness = outcome.tangent;
         if (auto_commit) {
             committed = trial;
         }
@@ -1644,7 +1644,7 @@ struct BilinearBendingModel {
     [[nodiscard]] Mat6 section_tangent(double, double, double)
     {
         Mat6 d = elastic;
-        d(1, 1) = tangent;
+        d(1, 1) = stiffness;
         return d;
     }
 
@@ -1669,7 +1669,7 @@ struct BilinearBendingModel {
 
     [[nodiscard]] checkpoint_type capture_checkpoint() const
     {
-        return {committed, trial, kin_a, kin_b, moment, tangent, auto_commit};
+        return {committed, trial, kin_a, kin_b, moment, stiffness, auto_commit};
     }
 
     void restore_checkpoint(const checkpoint_type& checkpoint)
@@ -1679,7 +1679,7 @@ struct BilinearBendingModel {
         kin_a = checkpoint.kin_a;
         kin_b = checkpoint.kin_b;
         moment = checkpoint.moment;
-        tangent = checkpoint.tangent;
+        stiffness = checkpoint.tangent;
         auto_commit = checkpoint.auto_commit;
     }
 

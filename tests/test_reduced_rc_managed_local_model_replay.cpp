@@ -15,18 +15,18 @@ struct MockManagedLocalModel {
     double last_rotation_y_rad{0.0};
     double accumulated_work{0.0};
     bool fail_on_second_solve{false};
-    fall_n::fe2::UpscalingReport response{};
+    fall_n::fe2::UpscalingReport last_response{};
 
     bool initialize_managed_local_model(
         const fall_n::fe2::ReducedRCManagedLocalPatchSpec& patch)
     {
         ++initialize_count;
-        response.strain_ref = Eigen::VectorXd::Zero(2);
-        response.tangent = Eigen::MatrixXd::Zero(2, 2);
-        response.tangent(0, 0) = 6000.0;
-        response.tangent(1, 1) = 30.0 + static_cast<double>(patch.nz);
-        response.resultants = Eigen::VectorXd::Zero(2);
-        response.converged = true;
+        last_response.strain_ref = Eigen::VectorXd::Zero(2);
+        last_response.tangent = Eigen::MatrixXd::Zero(2, 2);
+        last_response.tangent(0, 0) = 6000.0;
+        last_response.tangent(1, 1) = 30.0 + static_cast<double>(patch.nz);
+        last_response.resultants = Eigen::VectorXd::Zero(2);
+        last_response.converged = true;
         return patch.independent_domain_and_mesh &&
                patch.characteristic_length_m > 0.0;
     }
@@ -51,8 +51,8 @@ struct MockManagedLocalModel {
                 .status_label = "mock_local_failure"};
         }
         accumulated_work += std::abs(sample.macro_work_increment_mn_mm);
-        response.strain_ref(1) = sample.curvature_y;
-        response.resultants = response.tangent * response.strain_ref;
+        last_response.strain_ref(1) = sample.curvature_y;
+        last_response.resultants = last_response.tangent * last_response.strain_ref;
         return fall_n::fe2::ReducedRCManagedLocalStepResult{
             .converged = true,
             .nonlinear_iterations = 3,
@@ -67,9 +67,9 @@ struct MockManagedLocalModel {
 
     fall_n::fe2::UpscalingReport homogenized_section_response()
     {
-        response.residual_norm = 1.0e-8;
-        response.num_iter = 3;
-        return response;
+        last_response.residual_norm = 1.0e-8;
+        last_response.num_iter = 3;
+        return last_response;
     }
 };
 
