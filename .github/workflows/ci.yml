@@ -98,6 +98,10 @@ jobs:
       - name: Run the unit and integration tests
         run: ctest --preset ci-linux
 
+      # Tests that need several MPI ranks (label mpi), such as the single-rank guard of Domain.
+      - name: Run the tests on several MPI ranks
+        run: ctest --test-dir build-ci -L mpi --output-on-failure
+
       - name: Build and run the examples
         run: |
           examples="$(cmake --build build-ci --target help \
@@ -256,6 +260,13 @@ jobs:
           fi
           ctest --test-dir build-dev -L "unit|integration" -E "study|closure_matrix|mpi" \
             --output-on-failure --parallel "$(nproc)" --timeout 600
+
+      - name: Run the tests on several MPI ranks
+        run: |
+          if [ -n "${MSMPI_RUNTIME_DIR:-}" ]; then
+            export PATH="$PATH:$(cygpath -u "$MSMPI_RUNTIME_DIR")"
+          fi
+          ctest --test-dir build-dev -L mpi --output-on-failure
 
       - name: Install the package and build a project that uses it
         run: |
