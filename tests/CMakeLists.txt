@@ -45,6 +45,10 @@ fall_n_add_test(TARGET fall_n_test_petsc_guard
     NAME petsc_guard  SOURCE tests/test_petsc_guard.cpp
     LIBS CORE  LABEL unit  DOCTEST)
 
+fall_n_add_test(TARGET fall_n_petsc_session_test
+    NAME petsc_session  SOURCE tests/test_petsc_session.cpp
+    LIBS CORE  LABEL unit)
+
 fall_n_add_test(TARGET fall_n_output_schema_test
     NAME output_schema  SOURCE tests/test_output_schema.cpp
     LIBS FULL  LABEL unit  DOCTEST)
