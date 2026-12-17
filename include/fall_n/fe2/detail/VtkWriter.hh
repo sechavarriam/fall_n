@@ -1,5 +1,12 @@
 #pragma once
 
+/// \file
+/// fe2::detail::VtkWriter, the VTK output of the continuum local model of a two-scale site: at
+/// each snapshot the mesh and quadrature-point files of io::vtk::ModelExporter, the crack planes
+/// as quadrilaterals, and the reinforcing bars as lines and as tubes with their bond-slip
+/// fields, registered in four ParaView collections. File and array names are an output schema
+/// (schema id io::vtk::local_schema_id for the crack and bar files). Formats after [vtkBook].
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -26,49 +33,86 @@
 
 namespace fall_n::fe2::detail {
 
+/// VTK writer of the continuum local model of one two-scale site.
+///
+/// Files of the snapshot of step n, with P = `<output_dir>/nlsub_<site_id>_step_<n>` and n
+/// zero-padded to six digits:
+/// - `P_mesh.vtu` and, with volume fields, `P_gauss.vtu`: mesh and quadrature-point cloud of
+///   io::vtk::ModelExporter; with Placement::both also `P_current_mesh.vtu` and
+///   `P_current_gauss.vtu` in current coordinates, which no collection lists.
+/// - `P_cracks.vtu` and `P_cracks_visible.vtu`, as the CrackFilter selects, unless the
+///   OutputLevel is minimal.
+/// - `P_rebar.vtu` and `P_rebar_tubes.vtu` when the block has bars, unless the OutputLevel is
+///   minimal.
+/// Collections `<output_dir>/nlsub_<site_id>_{mesh,gauss,cracks,rebar}.pvd` list the snapshots;
+/// finalize() writes them. The bar collection registers two files at each time, and so does
+/// the crack collection with CrackFilter::both.
+/// Known limitation: the PETSc return codes are not checked.
 class VtkWriter {
+    /// Collection of the mesh files; empty in a default-constructed writer.
     std::optional<io::vtk::PvdWriter> pvd_mesh_{};
+    /// Collection of the quadrature-point files; empty in a default-constructed writer.
     std::optional<io::vtk::PvdWriter> pvd_gauss_{};
+    /// Collection of the crack-plane files; empty in a default-constructed writer.
     std::optional<io::vtk::PvdWriter> pvd_cracks_{};
+    /// Collection of the bar line and tube files; empty in a default-constructed writer.
     std::optional<io::vtk::PvdWriter> pvd_rebar_{};
+    /// Directory of every file of the writer.
     std::string output_dir_{};
+    /// Macro element that hosts the site, written in the arrays "parent_element_id".
     std::size_t parent_element_id_{0};
+    /// Id of the site in the file names and the arrays "site_id".
     std::size_t site_id_{0};
+    /// Output level: which files and arrays are written.
     io::vtk::OutputLevel profile_{io::vtk::OutputLevel::full};
+    /// Which crack-plane files are written.
     io::vtk::CrackFilter crack_filter_mode_{io::vtk::CrackFilter::both};
+    /// Quadrature-point arrays that ModelExporter writes.
     io::vtk::FieldSet gauss_field_profile_{
         io::vtk::FieldSet::full};
+    /// Configuration in which mesh and quadrature points are placed.
     io::vtk::Placement placement_frame_{io::vtk::Placement::reference};
-    // When false, the reconstructed continuum volume fields (per-Gauss stress,
-    // strain and reconstructed material fields on the mesh, plus the separate
-    // gauss-point stream) are suppressed.  The mesh geometry, the crack planes
-    // and the reinforcement bars are still written, which is the field set that
-    // supports the ParaView overlay/warp of many concurrent local sites without
-    // the disk cost of the full volume reconstruction.
+    /// Whether the continuum volume fields are written.
+    ///
+    /// False suppresses the projected material fields of the mesh and the quadrature-point
+    /// file. The mesh geometry with its displacement, the crack planes and the bars are still
+    /// written, enough to overlay and warp many sites at a fraction of the disk use.
     bool emit_volume_fields_{true};
 
-    // Volume (continuum + gauss) fields are emitted only when explicitly
-    // enabled and the profile is not the geometry-only Minimal profile.
+    /// Whether volume fields are written: enabled and the output level is not minimal.
     [[nodiscard]] bool emits_volume_fields_() const noexcept
     {
         return emit_volume_fields_ &&
                profile_ != io::vtk::OutputLevel::minimal;
     }
 
+    /// Bond-slip state of the tie of one bar node, per Cartesian component.
     struct BondSample {
+        /// True when the node has a tie.
         bool valid{false};
+        /// Gap g = u_b − Σ_a N_a u_a of the tie, global components [L].
         Eigen::Vector3d slip{Eigen::Vector3d::Zero()};
+        /// Tie force f(g) of the bond law, per component [F].
         Eigen::Vector3d force{Eigen::Vector3d::Zero()};
+        /// Tie stiffness df/dg of the bond law, per component [F/L].
         Eigen::Vector3d tangent{Eigen::Vector3d::Zero()};
     };
 
+    /// Bond-slip state of a bar segment, the mean of the valid samples of its two end nodes.
     struct RebarBondSlipSegment {
+        /// True when at least one end node has a tie.
         bool valid{false};
+        /// Mean gap [L].
         Eigen::Vector3d slip{Eigen::Vector3d::Zero()};
+        /// Mean tie force per component [F].
         Eigen::Vector3d force{Eigen::Vector3d::Zero()};
+        /// Mean tie stiffness per component [F/L].
         Eigen::Vector3d tangent{Eigen::Vector3d::Zero()};
     };
 
+    /// Path prefix `<output_dir>/nlsub_<site_id>_step_<n>` of the files of a snapshot.
+    ///
+    /// \param step_count  step number n, zero-padded to six digits [-]
     [[nodiscard]] std::string snapshot_prefix_(int step_count) const
     {
         return std::format("{}/nlsub_{}_step_{:06d}",
@@ -77,6 +121,27 @@ class VtkWriter {
                            step_count);
     }
 
+    /// Writes one quadrilateral per crack of the records, centered at the record position.
+    ///
+    /// The quad is normal to the crack, with side 0.4 min(dx, dy, dz) of the nominal grid
+    /// spacing and in-plane axes t₁ = n × e_x (n × e_y when |n_x| ≥ 0.9) and t₂ = n × t₁. Cracks
+    /// with ‖n‖² < 10⁻²⁰ are skipped. A crack is visible when max(|opening|, |largest opening|)
+    /// exceeds min_crack_opening. Cell data, one tuple per quad: "crack_strain" and
+    /// "crack_strain_max" (opening and largest opening, a crack strain [-] for a smeared record
+    /// and a normal jump [L] for an XFEM record), "crack_visible" (1 or 0), "crack_normal",
+    /// "crack_strain_vector" (opening · n), the code "crack_state" (io::vtk::CrackState),
+    /// "crack_plane_id" (the record's plane for crack 1, else 1; 2 and 3 for cracks 2 and 3),
+    /// "crack_sequence_id" (the record's sequence, else the crack index),
+    /// "crack_activation_step", "crack_activation_time", the code "crack_source"
+    /// (xfem::PlaneSource), "site_id" and "parent_element_id". Point data "displacement" holds
+    /// the record's displacement at the four corners. Field data: the legends of the two codes
+    /// and the schema id.
+    ///
+    /// \param filename           path of the .vtu file
+    /// \param sub                block, for its grid spacing
+    /// \param cracks             crack records with positions (CrackReport::collect)
+    /// \param min_crack_opening  visibility threshold, unit of the openings
+    /// \param visible_only       true to skip the cracks that are not visible
     void write_crack_planes_vtu_(const std::string& filename,
                                  const LocalDomain& sub,
                                  const std::vector<mat::CrackRecord>& cracks,
@@ -263,8 +328,8 @@ class VtkWriter {
         grid->GetPointData()->SetActiveVectors("displacement");
         io::vtk::add_legend<io::vtk::CrackState>(
             grid->GetFieldData(), "crack_state");
-        // crack_source stores the ordinal of xfem::XFEMCrackPlaneSource;
-        // records of smeared local models keep the first one, unspecified.
+        // crack_source stores the ordinal of xfem::PlaneSource; records of
+        // smeared local models keep the first one, unspecified.
         io::vtk::add_legend<xfem::PlaneSource>(
             grid->GetFieldData(), "crack_source");
         io::vtk::add_schema(grid->GetFieldData(),
@@ -272,6 +337,24 @@ class VtkWriter {
         io::vtk::write_grid(grid, filename);
     }
 
+    /// Writes the bar cells of the block as VTK line cells.
+    ///
+    /// Point data "displacement": total displacement u_free + u_imposed of each bar node [L].
+    /// Cell data, one tuple per bar cell: "axial_stress" [F/L²] and "axial_strain" [-] (first
+    /// component at the first field point of the cell, 0 when absent), "bar_area" [L²],
+    /// "tube_radius" (half the bar diameter, 0 when unknown) [L], "steel_stress_ratio" (see the
+    /// deviation below) [-] and "bar_id" [-]. Field data: the schema id. Writes nothing when the
+    /// block has no bars.
+    ///
+    /// \tparam ModelT  model with dm(), prescribed(), domain() and elements(), whose fields(Vec)
+    ///                 return stress and strain per field point
+    /// \param filename      path of the .vtu file
+    /// \param model         local model
+    /// \param displacement  global solver vector of the free displacements [L], not owned
+    /// \param sub           block with the bar cell range, areas and diameters
+    /// \pre the bar cells are stored bar by bar, sub.grid.num_cells_z cells per bar, so that
+    ///      cell k of the range belongs to bar k / num_cells_z, and rebar_areas has one entry
+    ///      per bar (not checked)
     template <typename ModelT>
     void write_rebar_vtu_(const std::string& filename,
                           ModelT& model,
@@ -317,8 +400,7 @@ class VtkWriter {
         strain_arr->SetName("axial_strain");
         strain_arr->SetNumberOfComponents(1);
 
-        // |axial stress| / 420: the reference stress is a fixed number, not
-        // the yield stress of the bar law, so the ratio is not a yield ratio.
+        // |σ| / 420, see the deviation at its computation.
         vtkNew<vtkDoubleArray> steel_stress_ratio_arr;
         steel_stress_ratio_arr->SetName("steel_stress_ratio");
         steel_stress_ratio_arr->SetNumberOfComponents(1);
@@ -383,6 +465,9 @@ class VtkWriter {
             }
             strain_arr->InsertNextValue(axial_eps);
 
+            // Deviation from the yield ratio |σ|/f_y: the writer does not receive the bar law,
+            // so it divides by a fixed 420, the nominal yield stress in MPa of Grade 420 bars.
+            // The ratio is a yield ratio only for f_y = 420 MPa with stresses in MPa.
             constexpr double fy = 420.0;
             steel_stress_ratio_arr->InsertNextValue(
                 std::abs(axial_sigma) / std::max(1.0, fy));
@@ -411,6 +496,34 @@ class VtkWriter {
         io::vtk::write_grid(grid, filename);
     }
 
+    /// Writes each bar segment as a ten-sided tube with the bar fields and the bond-slip fields.
+    ///
+    /// A segment joins two consecutive nodes of a bar cell in VTK order; its tube has radius
+    /// diameter/2 and ten quadrilateral faces, and segments with length ≤ 10⁻¹⁴ or radius ≤ 0
+    /// are skipped, so bars without a diameter do not appear. The bond state of a node is the
+    /// tie whose bar_id is the node's DMPlex point: the gap g, and per component the force and
+    /// stiffness of penalty_law at g with penalty stiffness α; a segment takes the mean of its
+    /// valid end samples (RebarBondSlipSegment). With e the unit axis of the segment, s the
+    /// mean gap, f the mean force and k the mean stiffness per component, the cell data are,
+    /// besides those of write_rebar_vtu_: "bond_slip" |s| [L], "bond_slip_axial" s·e [L],
+    /// "bond_slip_transverse" √(|s|² − (s·e)²) [L], "bond_slip_vector" s [L], "bond_force" |f|
+    /// [F], "bond_force_axial" f·e [F], "bond_force_transverse" [F], "bond_tangent_axial"
+    /// Σ_i e_i² k_i [F/L], "bond_tangent_ratio" (axial tangent / α, 0 when α ≤ 0) [-],
+    /// "bond_effective_slip_reference", "bond_residual_stiffness_ratio" and
+    /// "bond_adaptive_fraction" (the scales s, r and w of penalty_law at the axial slip,
+    /// rc::BondScales), "bond_slip_ratio" (|s| over the reference slip s₀ of the law, 0 when
+    /// s₀ ≤ 0) [-] and "bond_slip_valid" (1 or 0). Point data "displacement": the end-node
+    /// displacement at each tube corner [L]. Writes nothing when the block has no bars.
+    ///
+    /// \tparam ModelT  as write_rebar_vtu_
+    /// \param filename           path of the .vtu file
+    /// \param model              local model
+    /// \param displacement       global solver vector of the free displacements [L], not owned
+    /// \param sub                block with the bar cell range, areas and diameters
+    /// \param penalty_couplings  ties of the embedded bar nodes, not owned; nullptr for none
+    /// \param penalty_alpha      penalty stiffness α of the ties [F/L]
+    /// \param penalty_law        bond law of the ties
+    /// \pre as write_rebar_vtu_
     template <typename ModelT>
     void write_rebar_tubes_vtu_(const std::string& filename,
                                 ModelT& model,
@@ -459,6 +572,7 @@ class VtkWriter {
             }
         }
 
+        // Bond sample of the node at a DMPlex point; invalid when no tie has that bar node.
         const auto node_bond_slip_sample =
             [&](PetscInt sieve_point) -> BondSample {
             const auto it = bond_slip_samples.find(sieve_point);
@@ -468,6 +582,7 @@ class VtkWriter {
             return it->second;
         };
 
+        // Mean of the valid samples of the two end nodes of a segment.
         const auto segment_bond_slip =
             [](const BondSample& a,
                const BondSample& b) -> RebarBondSlipSegment {
@@ -517,8 +632,7 @@ class VtkWriter {
         strain_arr->SetName("axial_strain");
         strain_arr->SetNumberOfComponents(1);
 
-        // |axial stress| / 420: the reference stress is a fixed number, not
-        // the yield stress of the bar law, so the ratio is not a yield ratio.
+        // |σ| / 420, with the deviation stated in write_rebar_vtu_.
         vtkNew<vtkDoubleArray> steel_stress_ratio_arr;
         steel_stress_ratio_arr->SetName("steel_stress_ratio");
         steel_stress_ratio_arr->SetNumberOfComponents(1);
@@ -585,6 +699,7 @@ class VtkWriter {
         bond_slip_valid_arr->SetName("bond_slip_valid");
         bond_slip_valid_arr->SetNumberOfComponents(1);
 
+        // Appends the ten faces of the tube of one segment and their cell data.
         auto insert_tube_segment =
             [&](const Eigen::Vector3d& p0,
                 const Eigen::Vector3d& p1,
@@ -655,6 +770,7 @@ class VtkWriter {
                 area_arr->InsertNextValue(area);
                 tube_rad_arr->InsertNextValue(radius);
                 strain_arr->InsertNextValue(axial_eps);
+                // Fixed 420 instead of f_y of the bar law, as in write_rebar_vtu_.
                 constexpr double fy = 420.0;
                 steel_stress_ratio_arr->InsertNextValue(
                     std::abs(axial_sigma) / std::max(1.0, fy));
@@ -788,8 +904,16 @@ class VtkWriter {
     }
 
 public:
+    /// Writer without directory or collections; configure a real writer before writing.
     VtkWriter() = default;
 
+    /// Writer of one site in a directory, with its four collections.
+    ///
+    /// \param output_dir         directory of the files
+    /// \param parent_element_id  macro element that hosts the site
+    /// \param profile            output level
+    /// \param site_id            id of the site in names and arrays; the default (the largest
+    ///                           std::size_t) selects parent_element_id
     VtkWriter(std::string output_dir,
                          std::size_t parent_element_id,
                          io::vtk::OutputLevel profile =
@@ -813,87 +937,132 @@ public:
                            + std::to_string(site_id_) + "_rebar");
     }
 
+    /// Sets the output level.
     void set_profile(io::vtk::OutputLevel profile) noexcept
     {
         profile_ = profile;
     }
 
+    /// Sets which crack-plane files are written.
     void set_crack_filter(io::vtk::CrackFilter mode) noexcept
     {
         crack_filter_mode_ = mode;
     }
 
+    /// Sets the quadrature-point arrays of the cloud files.
     void set_point_fields(io::vtk::FieldSet profile) noexcept
     {
         gauss_field_profile_ = profile;
     }
 
+    /// Sets the configuration in which mesh and quadrature points are placed.
     void set_placement(io::vtk::Placement frame) noexcept
     {
         placement_frame_ = frame;
     }
 
+    /// Enables or disables the continuum volume fields (see emit_volume_fields_).
     void set_emit_volume_fields(bool value) noexcept
     {
         emit_volume_fields_ = value;
     }
 
+    /// Whether volume fields are enabled; the minimal output level suppresses them anyway.
     [[nodiscard]] bool volume_fields() const noexcept
     {
         return emit_volume_fields_;
     }
 
+    /// Output level.
     [[nodiscard]] io::vtk::OutputLevel profile() const noexcept
     {
         return profile_;
     }
 
+    /// Crack-plane files written.
     [[nodiscard]] io::vtk::CrackFilter crack_filter() const noexcept
     {
         return crack_filter_mode_;
     }
 
+    /// Quadrature-point arrays of the cloud files.
     [[nodiscard]] io::vtk::FieldSet
     point_fields() const noexcept
     {
         return gauss_field_profile_;
     }
 
+    /// Configuration of the mesh and quadrature points.
     [[nodiscard]] io::vtk::Placement placement() const noexcept
     {
         return placement_frame_;
     }
 
+    /// Path of the mesh file of a step, `<prefix>_mesh.vtu`.
+    ///
+    /// \param step_count  step number [-]
     [[nodiscard]] std::string mesh_path(int step_count) const
     {
         return snapshot_prefix_(step_count) + "_mesh.vtu";
     }
 
+    /// Path of the quadrature-point file of a step, `<prefix>_gauss.vtu`.
     [[nodiscard]] std::string gauss_path(int step_count) const
     {
         return snapshot_prefix_(step_count) + "_gauss.vtu";
     }
 
+    /// Path of the file of every crack of a step, `<prefix>_cracks.vtu`.
     [[nodiscard]] std::string cracks_path(int step_count) const
     {
         return snapshot_prefix_(step_count) + "_cracks.vtu";
     }
 
+    /// Path of the file of the visible cracks of a step, `<prefix>_cracks_visible.vtu`.
     [[nodiscard]] std::string visible_cracks_path(int step_count) const
     {
         return snapshot_prefix_(step_count) + "_cracks_visible.vtu";
     }
 
+    /// Path of the bar line file of a step, `<prefix>_rebar.vtu`.
     [[nodiscard]] std::string rebar_path(int step_count) const
     {
         return snapshot_prefix_(step_count) + "_rebar.vtu";
     }
 
+    /// Path of the bar tube file of a step, `<prefix>_rebar_tubes.vtu`.
     [[nodiscard]] std::string tubes_path(int step_count) const
     {
         return snapshot_prefix_(step_count) + "_rebar_tubes.vtu";
     }
 
+    /// Writes the files of one snapshot and registers them in the collections.
+    ///
+    /// The mesh file is always written, with "displacement", the local axes and, with volume
+    /// fields, the projected material fields; the quadrature-point file only with volume
+    /// fields, with "site_id", "parent_element_id" and "material_id" = 1, and at the padded
+    /// level with neutral damage and crack arrays where the laws lack them. Placement::both
+    /// adds the current-coordinate pair. Unless the level is minimal, the crack files follow the
+    /// crack filter and, when the block has bars, the bar line and tube files are written.
+    ///
+    /// \tparam ModelT  model accepted by io::vtk::ModelExporter and write_rebar_vtu_
+    /// \param time               time of the snapshot in the collections, pseudo-time [-] or
+    ///                           physical time [T]
+    /// \param step_count         step number in the file names [-]
+    /// \param model              local model
+    /// \param displacement       global solver vector of the free displacements [L], not owned
+    /// \param sub                block of the local model
+    /// \param local_ex           local x axis written as cell array "local_x", global
+    ///                           components [-]
+    /// \param local_ey           local y axis, cell array "local_y" [-]
+    /// \param local_ez           local z axis, cell array "local_z" [-]
+    /// \param cracks             crack records with positions (CrackReport::collect)
+    /// \param min_crack_opening  visibility threshold, unit of the openings
+    /// \param penalty_couplings  ties of the embedded bar nodes, not owned; nullptr for none
+    /// \param penalty_alpha      penalty stiffness α of the ties [F/L]
+    /// \param penalty_law        bond law of the ties
+    /// \pre the writer was built with an output directory (not checked; a default writer
+    ///      writes under `/nlsub_0_step_<n>` and registers nothing)
     template <typename ModelT>
     void write_snapshot(double time,
                         int step_count,
@@ -1013,6 +1182,10 @@ public:
         }
     }
 
+    /// Writes the four collections with every snapshot registered so far.
+    ///
+    /// Call it after the last snapshot; a later call rewrites them. The quadrature-point
+    /// collection is written even when no snapshot had volume fields.
     void finalize()
     {
         if (pvd_mesh_) {
