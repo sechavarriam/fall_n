@@ -1,8 +1,10 @@
 #pragma once
 
 /// \file
-/// io::vtk::Recorder, an observer that writes a VTK snapshot every few steps and a PVD
-/// time series, and io::make_vtk_observer, its factory.
+/// io::vtk::Recorder, an observer that writes a VTK snapshot of the model every few steps and
+/// at the end of the run, and a PVD collection that lists the snapshots by time; and
+/// io::make_vtk_observer, its factory. An exporter such as io::vtk::FrameExporter, chosen by a
+/// template argument, writes each snapshot.
 
 #include <algorithm>
 #include <array>
@@ -28,28 +30,38 @@
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/util/Label.hh>
 
-// ═════════════════════════════════════════════════════════════════════════════
-//  2. VTKSnapshotObserver
-// ═════════════════════════════════════════════════════════════════════════════
-//
-//  Writes StructuralVTMExporter snapshots + a PVD time-series file.
-//  Template parameters carry the exporter configuration to avoid type erasure.
-
 namespace fall_n::io::vtk {
 
+/// Observer that writes a VTK multiblock snapshot of the model every interval steps and a PVD
+/// collection that lists the snapshots by time.
+///
+/// Each snapshot is written by an exporter that the factory builds from the model at that
+/// step; the exporter type is a template argument, so the call involves no type erasure. The
+/// files are `<output_dir>/<base_name>_<step>.vtm`, with the step number zero-padded to six
+/// digits, `<output_dir>/<base_name>_final.vtm` at the end of the run, and the collection
+/// `<output_dir>/<base_name>.pvd`. Known limitation: the final snapshot is not listed in the
+/// collection.
+///
+/// \tparam ModelT           model type of the analysis
+/// \tparam ExporterFactory  callable with factory(const ModelT&) returning an exporter that has
+///                          write(const std::string&), such as a lambda that returns an
+///                          io::vtk::FrameExporter
 template <typename ModelT, typename ExporterFactory>
 class Recorder : public solve::Observer<ModelT> {
-    std::string output_dir_;
-    std::string base_name_;
-    int         interval_;
-    PvdWriter   pvd_;
-    ExporterFactory factory_;
+    std::string output_dir_;     ///< directory of the snapshots and of the collection
+    std::string base_name_;      ///< prefix of the snapshot files and name of the collection
+    int         interval_;       ///< writing period in steps [-]
+    PvdWriter   pvd_;            ///< collection of the written snapshots
+    ExporterFactory factory_;    ///< builds the exporter of each snapshot
 
 public:
-    /// @param output_dir   Directory for VTM files (created on start).
-    /// @param base_name    Base name for snapshot files and PVD collection.
-    /// @param interval     Write every N steps.
-    /// @param factory      Callable: factory(model) → exporter with write(filename).
+    /// Recorder that writes into output_dir every interval steps.
+    ///
+    /// \param output_dir  directory of the snapshots and of the collection; on_start creates it
+    /// \param base_name   prefix of the snapshot files and name of the collection
+    /// \param interval    writing period in steps [-]
+    /// \param factory     callable factory(model) returning an exporter with write(filename)
+    /// \pre interval > 0 (not checked): on_step takes the step number modulo interval
     Recorder(std::string output_dir,
                         std::string base_name,
                         int interval,
@@ -61,12 +73,23 @@ public:
         , factory_(std::move(factory))
     {}
 
+    /// Creates the output directory and prints a header line. The batch entry points of the
+    /// analyses call it once before the first step.
+    ///
+    /// \throws std::filesystem::filesystem_error when the directory cannot be created
     void on_start([[maybe_unused]] const ModelT& model) override {
         std::filesystem::create_directories(output_dir_);
         std::println("  ── Observer: VTKSnapshot → {} (every {} steps) ──",
                      output_dir_, interval_);
     }
 
+    /// When the step number is a multiple of interval, writes the snapshot
+    /// `<base_name>_<step>.vtm` and lists it in the collection at the time of the step. The
+    /// analyses call it after every converged step, once the model holds the converged state.
+    ///
+    /// \param ev     step number and time of the step; the time is the physical time [T] under
+    ///               DynamicAnalysis and the load parameter [-] under NonlinearAnalysis
+    /// \param model  the model at the converged state, read only
     void on_step(const solve::StepEvent& ev,
                  const ModelT& model) override
     {
@@ -81,8 +104,13 @@ public:
         pvd_.add(ev.time, filename);
     }
 
+    /// Writes the final snapshot `<base_name>_final.vtm`, which the collection does not list,
+    /// then writes the collection. The batch entry points of the analyses call it once when the
+    /// run ends.
+    ///
+    /// \param model  the model at the final state, read only
     void on_end(const ModelT& model) override {
-        // Write final snapshot + PVD
+        // Final snapshot, then the collection of the step snapshots
         auto filename = std::format("{}/{}_final.vtm",
                                     output_dir_, base_name_);
         auto exporter = factory_(model);
@@ -93,6 +121,7 @@ public:
                      pvd_.num_steps(), output_dir_, base_name_);
     }
 
+    /// The collection of the snapshots written so far.
     [[nodiscard]] const PvdWriter& pvd() const noexcept { return pvd_; }
 };
 
@@ -101,17 +130,19 @@ public:
 
 namespace fall_n::io {
 
-/// Convenience factory for creating VTKSnapshotObserver.
+/// Builds an io::vtk::Recorder, deducing the type of the factory.
 ///
-/// The ExporterFactory callable must satisfy:   factory(const ModelT&) → exporter
-/// where exporter has a void write(const std::string&) method.
+/// A factory that returns an io::vtk::FrameExporter, whose header the caller includes, is
+/// `[](const Model& m) { return fall_n::io::vtk::FrameExporter(m); }`; it may also pass the
+/// beam outline and the shell thickness samples to the exporter.
 ///
-/// Example (with StructuralVTMExporter — include the VTK header in your TU):
-///   auto vtk_obs = fall_n::make_vtk_observer<MyModel>(
-///       output_dir, "building", 100,
-///       [bp, tp](const auto& model) {
-///           return fall_n::vtk::StructuralVTMExporter(model, bp, tp);
-///       });
+/// \tparam ModelT           model type of the analysis, given explicitly
+/// \tparam ExporterFactory  deduced; see io::vtk::Recorder
+/// \param output_dir        directory of the snapshots and of the collection
+/// \param base_name         prefix of the snapshot files and name of the collection
+/// \param interval          writing period in steps [-]
+/// \param factory           callable factory(model) returning an exporter with write(filename)
+/// \return the recorder, by value
 template <typename ModelT, typename ExporterFactory>
 auto make_vtk_observer(std::string output_dir,
                        std::string base_name,

@@ -1,46 +1,8 @@
 #pragma once
 
-// =============================================================================
-//  PVDWriter — ParaView Data (.pvd) collection for time series
-// =============================================================================
-//
-//  Generates a .pvd XML file that references time-stamped .vtu snapshots,
-//  enabling ParaView to visualize dynamic simulations as animations.
-//
-//  ─── PVD format ─────────────────────────────────────────────────────────
-//
-//  A .pvd file is a lightweight XML wrapper:
-//
-//    <?xml version="1.0"?>
-//    <VTKFile type="Collection" version="0.1">
-//      <Collection>
-//        <DataSet timestep="0.000" file="snapshot_0000.vtu"/>
-//        <DataSet timestep="0.001" file="snapshot_0001.vtu"/>
-//        ...
-//      </Collection>
-//    </VTKFile>
-//
-//  ParaView reads this and lets the user scrub through time steps.
-//
-//  ─── Usage with DynamicAnalysis ─────────────────────────────────────────
-//
-//    PVDWriter pvd("output/simulation");
-//    fall_n::vtk::VTKModelExporter exporter(model);
-//
-//    analysis.set_monitor([&](PetscInt step, double t, Vec u, Vec v) {
-//        exporter.clear_fields();
-//        exporter.set_displacement();
-//        exporter.compute_material_fields();
-//
-//        std::string vtu_name = pvd.snapshot_filename(step);
-//        exporter.write_mesh(vtu_name);
-//        pvd.add_timestep(t, vtu_name);
-//    });
-//
-//    analysis.solve(t_final, dt);
-//    pvd.write();   // Writes the .pvd file referencing all snapshots
-//
-// =============================================================================
+/// \file
+/// io::vtk::PvdWriter, which writes a ParaView data collection (.pvd): the XML file that lists
+/// VTK snapshot files with their times, so that ParaView plays them as a time series.
 
 #include <cstddef>
 #include <cstdio>
@@ -58,21 +20,37 @@
 
 namespace fall_n::io::vtk {
 
+/// Writer of a ParaView data collection: snapshot files registered with their times, written
+/// in one .pvd file.
+///
+/// The file reads, for two snapshots,
+///
+///     <?xml version="1.0"?>
+///     <VTKFile type="Collection" version="0.1">
+///       <Collection>
+///         <DataSet timestep="0.00000000" file="run_000000.vtu"/>
+///         <DataSet timestep="0.00100000" file="run_000001.vtu"/>
+///       </Collection>
+///     </VTKFile>
+///
+/// A snapshot may be any VTK XML file (.vtu, .vtp, .vtm). Typical use: build a writer with a
+/// base path, write each snapshot at snapshot_filename(step) and register it with add, and
+/// call write once after the last step.
 class PvdWriter {
 public:
 
-    /// Construct with a base path (without extension).
+    /// Writer of the collection `<base_path>.pvd`.
     ///
-    /// The .pvd file will be written to base_path + ".pvd".
-    /// Snapshot .vtu files will be placed in the same directory
-    /// with names like base_path_0000.vtu.
+    /// \param base_path  path of the collection without extension; snapshot_filename names the
+    ///                   snapshots `<base_path>_<step>.vtu` in the same directory
     explicit PvdWriter(std::string base_path)
         : base_path_{std::move(base_path)} {}
 
 
-    /// Generate a snapshot filename for a given step index.
+    /// Name of the snapshot of a step.
     ///
-    /// Returns:  base_path_NNNN.vtu  where NNNN is zero-padded.
+    /// \param step  step number [-]
+    /// \return `<base_path>_<step>.vtu`, with the step zero-padded to six digits
     std::string snapshot_filename(PetscInt step) const {
         std::ostringstream oss;
         oss << base_path_ << "_"
@@ -82,16 +60,25 @@ public:
     }
 
 
-    /// Register a timestep → filename mapping.
+    /// Registers a snapshot file at a time; the order of the calls is the order of the file.
+    ///
+    /// \param time          time of the snapshot, physical time [T] or load parameter [-]
+    /// \param vtu_filename  path of the snapshot, any VTK XML file
     void add(double time, const std::string& vtu_filename) {
         entries_.push_back({time, vtu_filename});
     }
 
 
-    /// Write the .pvd collection file.
+    /// Writes `<base_path>.pvd` with every registered snapshot, in registration order.
     ///
-    /// Must be called after all snapshots have been registered.
-    /// Creates parent directories if needed.
+    /// Creates the parent directory. Each file is written relative to the directory of the
+    /// .pvd, or to the current directory when base_path has no directory part, and each time
+    /// in fixed notation with eight decimals. Call it after the last snapshot is registered; a
+    /// later call rewrites the file. Known limitation: when the file cannot be opened it
+    /// prints a message to std::cerr and returns without an error.
+    ///
+    /// \throws std::filesystem::filesystem_error when the directory cannot be created or a
+    ///         relative path cannot be formed
     void write() const {
         std::string pvd_path = base_path_ + ".pvd";
 
@@ -112,7 +99,7 @@ public:
             << "  <Collection>\n";
 
         for (const auto& [t, filename] : entries_) {
-            // Use relative path if possible
+            // Path relative to the directory of the .pvd
             auto rel = std::filesystem::relative(
                 std::filesystem::path(filename),
                 parent.empty() ? std::filesystem::current_path() : parent);
@@ -129,16 +116,16 @@ public:
     }
 
 
-    /// Number of registered timesteps.
+    /// Number of registered snapshots [-].
     std::size_t num_steps() const { return entries_.size(); }
 
-    /// Clear all registered timesteps (for reuse).
+    /// Forgets every registered snapshot, so that the writer starts a collection over.
     void clear() { entries_.clear(); }
 
 
 private:
-    std::string base_path_;
-    std::vector<std::pair<double, std::string>> entries_;
+    std::string base_path_;  ///< path of the collection without extension
+    std::vector<std::pair<double, std::string>> entries_;  ///< (time, file) in registration order
 };
 
 }  // namespace fall_n::io::vtk

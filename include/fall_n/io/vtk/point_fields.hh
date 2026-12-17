@@ -1,20 +1,10 @@
 #pragma once
 
-// =============================================================================
-//  Constitutive state per quadrature point in a .vtu of vertices
-// =============================================================================
-//
-//  Writes, per quadrature point, the full stress and strain in Voigt order,
-//  their extreme principal values, the scalar damage and the state of the
-//  first smeared crack (normal, crack strain and its largest value). Array
-//  names follow the quadrature-point cloud of VTKModelExporter (qp_ prefix)
-//  and the file carries the same schema id, fall_n.vtk.model/1.
-//
-//  The file is ASCII and does not use the VTK library. The state comes from
-//  FEM_Element::gauss_point_snapshots, so only elements that expose their
-//  material points appear. The model is not modified.
-//
-// =============================================================================
+/// \file
+/// io::vtk::write_point_fields, which writes the constitutive state of every integration point
+/// of a model (stress, strain, principal values, damage and first smeared crack) to an ASCII
+/// VTK XML unstructured grid of vertex cells [vtkBook]; and gauss_state_schema_id, the schema
+/// id of that file. The writer does not use the VTK library.
 
 #include <Eigen/Dense>
 
@@ -28,33 +18,68 @@
 
 namespace fall_n::io::vtk {
 
-// Same id as model_schema_id in VTKLabelArrays.hh; spelled here so this
-// writer stays free of the VTK library.
+/// Schema id of the file of write_point_fields. It equals model_schema_id of
+/// fall_n/io/vtk/Legend.hh because the array names follow the quadrature-point cloud of
+/// io::vtk::ModelExporter; it is spelled here so that this header does not need the VTK
+/// library.
 inline constexpr std::string_view gauss_state_schema_id{"fall_n.vtk.model/1"};
 
+/// Writes one vertex per integration point of the model, with its constitutive state, to an
+/// ASCII .vtu file.
+///
+/// The points are the elem::PointSnapshot of FEM_Element::point_snapshots(model.displacement()),
+/// element by element in the order of model.elements(); an element that exposes no material
+/// points adds none. Every vertex is its own VTK_VERTEX cell and carries the point data
+///
+/// - qp_damage: scalar damage d [-]; written only when some point reports a damage, and 0 at a
+///   point that does not;
+/// - qp_num_cracks: number of smeared cracks, 0 to 3;
+/// - qp_crack_closed_1: 1 when the first crack is closed or the law reports no closure flag;
+/// - qp_crack_strain_1 and qp_crack_strain_max_1: opening strain of the first crack and the
+///   largest one it has reached [-];
+/// - qp_stress_principal_max and qp_stress_principal_min: extreme principal stresses [F/L²];
+/// - qp_strain_principal_max and qp_strain_principal_min: extreme principal strains [-];
+/// - element_id: position of the element in model.elements();
+/// - qp_crack_normal_1: unit normal of the first crack, zero without a crack;
+/// - qp_stress_voigt: σ in the Voigt order (σ_xx, σ_yy, σ_zz, σ_yz, σ_xz, σ_xy) [F/L²];
+/// - qp_strain_voigt: ε in the same order, with engineering shear [-].
+///
+/// The field data holds the string "schema" with gauss_state_schema_id. Only the first of the
+/// three crack slots of a point is written. The model is not modified. Known limitation:
+/// point_snapshots assumes three-dimensional points.
+///
+/// \tparam ModelT  model type with elements() whose entries have point_snapshots(Vec), and
+///                 with displacement(), as fall_n::Model
+/// \param path     path of the .vtu file; its directory must exist
+/// \param model    the model, read only
+/// \return true when the file was opened and every write succeeded, false otherwise
 template <typename ModelT>
 bool write_point_fields(const std::string& path, const ModelT& model)
 {
+    /// State of one integration point, as written.
     struct Row {
-        Eigen::Vector3d position;
-        Eigen::Matrix<double, 6, 1> stress;
-        Eigen::Matrix<double, 6, 1> strain;
-        Eigen::Vector3d crack_normal;
-        double damage;
-        double crack_strain;
-        double crack_strain_max;
-        double stress_max;
-        double stress_min;
-        double strain_max;
-        double strain_min;
-        int num_cracks;
-        int crack_closed;
-        int damage_available;
-        int element_id;
+        Eigen::Vector3d position;             ///< position x of the point [L]
+        Eigen::Matrix<double, 6, 1> stress;   ///< σ in Voigt order [F/L²]
+        Eigen::Matrix<double, 6, 1> strain;   ///< ε in Voigt order, engineering shear [-]
+        Eigen::Vector3d crack_normal;         ///< unit normal of the first crack
+        double damage;                        ///< scalar damage d [-]
+        double crack_strain;                  ///< opening strain of the first crack [-]
+        double crack_strain_max;              ///< largest opening strain of the first crack [-]
+        double stress_max;                    ///< largest principal stress [F/L²]
+        double stress_min;                    ///< smallest principal stress [F/L²]
+        double strain_max;                    ///< largest principal strain [-]
+        double strain_min;                    ///< smallest principal strain [-]
+        int num_cracks;                       ///< number of smeared cracks, 0 to 3
+        int crack_closed;                     ///< 1 when the first crack is closed, else 0
+        int damage_available;                 ///< 1 when the law reports a damage, else 0
+        int element_id;                       ///< position of the element in model.elements()
     };
 
-    // Voigt order (xx, yy, zz, yz, xz, xy). The strain carries engineering
-    // shear, hence the factor 1/2 off the diagonal.
+    // Smallest and largest eigenvalue of the symmetric tensor of a Voigt vector v in the order
+    // (xx, yy, zz, yz, xz, xy):
+    //     [[v₀, f v₅, f v₄], [f v₅, v₁, f v₃], [f v₄, f v₃, v₂]]
+    // with f = 1 for the stress and f = 1/2 for the strain, whose Voigt vector carries the
+    // engineering shear γ = 2 ε_ij. Returns (min, max).
     const auto principal_range = [](const Eigen::Matrix<double, 6, 1>& v,
                                     double shear_factor) {
         Eigen::Matrix3d tensor;
@@ -101,6 +126,7 @@ bool write_point_fields(const std::string& path, const ModelT& model)
     out << std::setprecision(9);
     const std::size_t n = rows.size();
 
+    // Writes one DataArray with one value per row.
     const auto scalar = [&](const char* name, const char* type, auto getter) {
         out << "        <DataArray type=\"" << type << "\" Name=\"" << name
             << "\" format=\"ascii\">\n";
@@ -109,6 +135,7 @@ bool write_point_fields(const std::string& path, const ModelT& model)
         }
         out << "        </DataArray>\n";
     };
+    // Writes one Float64 DataArray with the given number of components per row.
     const auto vector = [&](const char* name, int components, auto getter) {
         out << "        <DataArray type=\"Float64\" Name=\"" << name
             << "\" NumberOfComponents=\"" << components
@@ -186,6 +213,7 @@ bool write_point_fields(const std::string& path, const ModelT& model)
         << "      <Points>\n";
     vector("Points", 3,
            [](const Row& r) -> const Eigen::Vector3d& { return r.position; });
+    // One VTK_VERTEX cell (type 1) per point.
     out << "      </Points>\n"
         << "      <Cells>\n"
         << "        <DataArray type=\"Int64\" Name=\"connectivity\" "

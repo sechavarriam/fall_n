@@ -1,5 +1,10 @@
 #pragma once
 
+/// \file
+/// Options of the VTK output of the local models of a two-scale analysis: OutputLevel,
+/// CrackFilter, FieldSet and Placement, with their label tables and to_string, and the
+/// parsers parse_local_vtk_* that read them from command-line option values.
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -12,40 +17,52 @@
 
 namespace fall_n::io::vtk {
 
-// Files and arrays written by the local-model VTK writer.
-//   minimal  the mesh only: no quadrature-point arrays, no crack or rebar files
-//   padded   everything, plus damage and crack arrays filled with their
-//            neutral values where a law does not provide them, so every
-//            site writes the same quadrature-point arrays
-//   full     everything a law provides, without padding
+/// Files and arrays that the local-model VTK writer produces at each snapshot.
 enum class OutputLevel {
+    /// The mesh file only: no quadrature-point arrays or file, and no crack or reinforcement
+    /// files.
     minimal,
+    /// Everything, plus the damage and crack arrays filled with neutral values where a law does
+    /// not provide them, so that every local model writes the same quadrature-point arrays.
     padded,
+    /// Everything a law provides, without padding.
     full
 };
 
+/// Crack-plane files that the local-model VTK writer produces at each snapshot, unless the
+/// OutputLevel is minimal.
 enum class CrackFilter {
+    /// Every crack record, in `<prefix>_cracks.vtu`.
     all,
+    /// The cracks whose opening exceeds the visibility threshold, in
+    /// `<prefix>_cracks_visible.vtu`.
     visible,
+    /// Both files.
     both
 };
 
-// Quadrature-point arrays written by the local-model VTK writer.
-//   damage   equivalent plastic strain, damage and crack arrays
-//   compact  the damage set plus the main stress and strain scalars
-//   full     every quadrature-point array
+/// Quadrature-point arrays (prefix qp_) that io::vtk::ModelExporter writes for a local model.
 enum class FieldSet {
+    /// Equivalent plastic strain, damage and the crack arrays.
     damage,
+    /// The damage set plus the von Mises, mean and octahedral shear stress, the normal stresses
+    /// and strains, and the equivalent and volumetric strain.
     compact,
+    /// Every quadrature-point array.
     full
 };
 
+/// Configuration in which the local-model mesh and quadrature points are placed.
 enum class Placement {
-    reference,
-    current,
+    reference,  ///< reference coordinates X
+    current,    ///< current coordinates x = X + u
+    /// Reference coordinates, plus a second set of files, named with "_current", in current
+    /// coordinates.
     both
 };
 
+/// Label table of OutputLevel: "minimal", "padded" and "full", the values accepted by
+/// parse_local_vtk_output_profile.
 [[nodiscard]] constexpr std::array<util::Label<OutputLevel>, 3> labels(OutputLevel) noexcept
 {
     using enum OutputLevel;
@@ -55,11 +72,14 @@ enum class Placement {
 }
 static_assert(util::is_complete(labels(OutputLevel{})));
 
+/// Label of an output level, as listed by labels(OutputLevel).
 [[nodiscard]] constexpr std::string_view to_string(OutputLevel profile) noexcept
 {
     return util::to_string(profile);
 }
 
+/// Label table of CrackFilter: "all", "visible" and "both", the values accepted by
+/// parse_local_vtk_crack_filter_mode.
 [[nodiscard]] constexpr std::array<util::Label<CrackFilter>, 3> labels(CrackFilter) noexcept
 {
     using enum CrackFilter;
@@ -69,11 +89,14 @@ static_assert(util::is_complete(labels(OutputLevel{})));
 }
 static_assert(util::is_complete(labels(CrackFilter{})));
 
+/// Label of a crack filter, as listed by labels(CrackFilter).
 [[nodiscard]] constexpr std::string_view to_string(CrackFilter mode) noexcept
 {
     return util::to_string(mode);
 }
 
+/// Label table of FieldSet: "damage", "compact" and "full", the values accepted by
+/// parse_local_vtk_gauss_field_profile.
 [[nodiscard]] constexpr std::array<util::Label<FieldSet>, 3> labels(FieldSet) noexcept
 {
     using enum FieldSet;
@@ -83,11 +106,14 @@ static_assert(util::is_complete(labels(CrackFilter{})));
 }
 static_assert(util::is_complete(labels(FieldSet{})));
 
+/// Label of a field set, as listed by labels(FieldSet).
 [[nodiscard]] constexpr std::string_view to_string(FieldSet profile) noexcept
 {
     return util::to_string(profile);
 }
 
+/// Label table of Placement: "reference", "current" and "both", the values accepted by
+/// parse_local_vtk_placement_frame.
 [[nodiscard]] constexpr std::array<util::Label<Placement>, 3> labels(Placement) noexcept
 {
     using enum Placement;
@@ -97,6 +123,7 @@ static_assert(util::is_complete(labels(FieldSet{})));
 }
 static_assert(util::is_complete(labels(Placement{})));
 
+/// Label of a placement, as listed by labels(Placement).
 [[nodiscard]] constexpr std::string_view to_string(Placement frame) noexcept
 {
     return util::to_string(frame);
@@ -104,7 +131,17 @@ static_assert(util::is_complete(labels(Placement{})));
 
 namespace detail {
 
-// Lower case, '-' read as '_'; then exactly one of the labels of E.
+/// Reads an option value as an enumerator of E.
+///
+/// The value is lower-cased and '-' is read as '_'; the result must then equal one of the
+/// labels of E.
+///
+/// \tparam E       enum that models util::Labelled
+/// \param raw      value of the option
+/// \param option   name of the option, for the error message; not null
+/// \return the enumerator whose label matches
+/// \throws std::invalid_argument naming the option and listing the labels of E when no label
+///         matches
 template <class E>
 [[nodiscard]] E parse_label(std::string_view raw, const char* option)
 {
@@ -129,6 +166,12 @@ template <class E>
 
 } // namespace detail
 
+/// Reads the value of the option --local-vtk-profile as an OutputLevel (see
+/// detail::parse_label).
+///
+/// \param raw  value of the option, read without regard to case and with '-' as '_'
+/// \return the OutputLevel whose label matches
+/// \throws std::invalid_argument when the value is not a label of OutputLevel
 [[nodiscard]] inline OutputLevel
 parse_local_vtk_output_profile(std::string_view raw)
 {
@@ -136,6 +179,12 @@ parse_local_vtk_output_profile(std::string_view raw)
         raw, "--local-vtk-profile");
 }
 
+/// Reads the value of the option --local-vtk-crack-filter-mode as a CrackFilter (see
+/// detail::parse_label).
+///
+/// \param raw  value of the option, read without regard to case and with '-' as '_'
+/// \return the CrackFilter whose label matches
+/// \throws std::invalid_argument when the value is not a label of CrackFilter
 [[nodiscard]] inline CrackFilter
 parse_local_vtk_crack_filter_mode(std::string_view raw)
 {
@@ -143,6 +192,12 @@ parse_local_vtk_crack_filter_mode(std::string_view raw)
         raw, "--local-vtk-crack-filter-mode");
 }
 
+/// Reads the value of the option --local-vtk-gauss-fields as a FieldSet (see
+/// detail::parse_label).
+///
+/// \param raw  value of the option, read without regard to case and with '-' as '_'
+/// \return the FieldSet whose label matches
+/// \throws std::invalid_argument when the value is not a label of FieldSet
 [[nodiscard]] inline FieldSet
 parse_local_vtk_gauss_field_profile(std::string_view raw)
 {
@@ -150,6 +205,12 @@ parse_local_vtk_gauss_field_profile(std::string_view raw)
         raw, "--local-vtk-gauss-fields");
 }
 
+/// Reads the value of the option --local-vtk-placement-frame as a Placement (see
+/// detail::parse_label).
+///
+/// \param raw  value of the option, read without regard to case and with '-' as '_'
+/// \return the Placement whose label matches
+/// \throws std::invalid_argument when the value is not a label of Placement
 [[nodiscard]] inline Placement
 parse_local_vtk_placement_frame(std::string_view raw)
 {
