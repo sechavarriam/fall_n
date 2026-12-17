@@ -113,9 +113,8 @@ is the one helper in millimetres. A metre/mm confusion is a 1000× error.
 
 ## Public surface
 
-The explicit public multiscale umbrella is `src/analysis/MultiscaleAPI.hh`
-(CMake target `fall_n::multiscale_api`). The local continuum-material factory
-boundary that supports it lives in
-`src/materials/SubmodelMaterialFactory.hh`; the Ko–Bathe/Menegotto reference
+The two-scale analysis lives in `include/fall_n/fe2/` (CMake target `fall_n::fall_n`).
+The local continuum-material factory boundary that supports it lives in
+`include/fall_n/rc/detail/LocalMaterialFactory.hh`; the Ko–Bathe/Menegotto reference
 defaults are one materials-module realization, and the seam is intended for
 future local-model variants (enriched/XFEM, DG local formulations).

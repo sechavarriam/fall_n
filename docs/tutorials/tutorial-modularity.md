@@ -509,8 +509,8 @@ one more type you can drop into the fixtures above.
 ## Complete listing
 
 Two programs, mirroring the two test binaries. Compile them like any fall_n
-executable — include paths rooted at the repository, linked against the
-`fall_n::multiscale_api` target (which brings MPI, PETSc, Eigen, and VTK).
+executable, linked against the `fall_n::fall_n` target (which brings the include
+path, MPI, PETSc, Eigen, and VTK).
 The beam program needs no PETSc runtime initialization; the cube program
 does.
 
@@ -746,6 +746,5 @@ Nothing else moves.
   concepts-over-inheritance and profile-as-data were chosen.
 - The [solvers page](../solvers.md) documents the full profile vocabulary,
   and the testing notes for
-  [analysis and solvers](../testing/analysis-solvers.md) and the
-  [audit catalogs](../testing/catalogs.md) show how every claim in this
-  tutorial is pinned by a regression test.
+  [analysis and solvers](../testing/analysis-solvers.md) show how every claim
+  in this tutorial is pinned by a regression test.

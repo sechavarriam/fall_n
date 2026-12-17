@@ -417,7 +417,7 @@ int main(int argc, char** argv) {
 }
 ```
 
-Build and link exactly as in the installation guide (repo root on the include path, MPI + PETSc + Eigen + VTK through the `fall_n::multiscale_api` target). Expected output: an elastic $\sigma_{11}$ of 0.200 GPa, a strictly positive tangent difference beyond yield, a converged two-step solve, and a clean commit/revert sweep over the mixed bar.
+Build and link exactly as in the installation guide (the `fall_n::fall_n` target provides the include path and MPI + PETSc + Eigen + VTK). Expected output: an elastic $\sigma_{11}$ of 0.200 GPa, a strictly positive tangent difference beyond yield, a converged two-step solve, and a clean commit/revert sweep over the mixed bar.
 
 ## Where to go next
 

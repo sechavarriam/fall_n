@@ -4,19 +4,17 @@ This page assumes a working build (see {doc}`installation`).
 
 ## Consuming the library
 
-`fall_n` is header-first. Add the repository root to your include path and
-link the dependency set. CMake exposes an interface target that bundles
-exactly that:
+`fall_n` is header-only. CMake exposes an interface target that carries the include
+directory and the dependency set:
 
 ```cmake
-target_link_libraries(my_app PUBLIC fall_n::multiscale_api)
+target_link_libraries(my_app PUBLIC fall_n::fall_n)
 ```
 
-Then include the umbrella for the surface you need — for example the FE²
-coupling layer:
+Then include the headers of the namespaces you use, for example the two-scale analysis:
 
 ```cpp
-#include "src/analysis/MultiscaleAPI.hh"
+#include <fall_n/fe2/Analysis.hh>
 ```
 
 :::{note}
@@ -27,16 +25,19 @@ self-contained.
 
 ## Entry points to read
 
-The repository root carries executable drivers that show complete workflows,
-from small to large. Each has a matching CMake target.
+The programs in `examples/` show complete workflows, from small to large. Each has a
+CMake target `fall_n_example_<name>` and a CTest entry `example.<name>`.
 
-| Driver | What it shows |
-|---|---|
-| `main.cpp` | minimal smoke driver |
-| `main_seismic.cpp` | linear-dynamic frame under the El Centro record |
-| `main_multiscale.cpp` | basic beam ↔ continuum FE² coupling |
-| `main_table_cyclic_validation.cpp` | progressive 5-case cyclic validation of the FE² pipeline |
-| `main_lshaped_multiscale_16storey.cpp` | 16-storey irregular building, 3-component seismic, FE² columns |
+- `cube_linear`: uniaxial tension of an elastic Hex8 block against the exact solution.
+- `cantilever_beam`: Timoshenko cantilever under a tip load against the closed-form
+  deflection.
+- `material_point`: Menegotto–Pinto, Kent–Park and Ko–Bathe 3D driven point by point,
+  with a seeded steel history.
+- `fiber_section`: moment–curvature of a reinforced-concrete fiber section under axial
+  load against hand calculations.
+- `rc_column_cyclic`: fiber-section column under axial load and cyclic drift.
+- `fe2_cantilever`: elastic two-scale cantilever, one-way and two-way, against the
+  section stiffnesses and the one-scale deflection.
 
 Reading them in that order is the fastest way to see how a model is
 assembled, constrained, solved and exported.

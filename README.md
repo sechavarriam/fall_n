@@ -115,49 +115,42 @@ an otherwise idle machine or an increased `--timeout`.
 
 ## Getting started
 
-The library is header-first: add the repository root to your include path,
-link MPI + PETSc + Eigen + VTK (the `fall_n::multiscale_api` interface
-target bundles exactly that), and include the umbrella for the surface you
-need, e.g. `src/analysis/MultiscaleAPI.hh` for the FE² coupling layer.
+The library is header-only: link the CMake target `fall_n::fall_n`, which carries
+`include/` and the MPI, PETSc, Eigen and VTK dependencies, and include the headers of the
+namespaces you use, for example `<fall_n/Model.hh>` and `<fall_n/NonlinearAnalysis.hh>`.
 
-Executable entry points at the repository root show complete workflows,
-from small to large:
+The programs in `examples/` show complete workflows, from small to large. Each one builds
+its model in code, checks its result against a reference and writes a CSV file:
 
-- `main.cpp` — minimal smoke driver.
-- `main_seismic.cpp` — linear-dynamic frame under the El Centro record.
-- `main_multiscale.cpp` — basic beam ↔ continuum FE² coupling.
-- `main_table_cyclic_validation.cpp` — progressive 5-case cyclic
-  validation suite of the FE² pipeline.
-- `main_lshaped_multiscale_16storey.cpp` — 16-storey height-irregular
-  building under a 3-component seismic record with FE² columns.
+- `cube_linear`: uniaxial tension of an elastic Hex8 block against the exact solution.
+- `cantilever_beam`: Timoshenko cantilever under a tip load against the closed-form
+  deflection.
+- `material_point`: Menegotto–Pinto, Kent–Park and Ko–Bathe 3D driven point by point,
+  with a seeded steel history.
+- `fiber_section`: moment–curvature of a reinforced-concrete fiber section under axial
+  load against hand calculations.
+- `rc_column_cyclic`: fiber-section column under axial load and cyclic drift.
+- `fe2_cantilever`: elastic two-scale cantilever, one-way and two-way, against the
+  section stiffnesses and the one-scale deflection.
 
-Each has a matching CMake target (see `CMakeLists.txt`).
+A top-level build compiles them (`FALL_N_BUILD_EXAMPLES`), and `ctest -L example` runs
+them.
 
 ## Repository layout
 
 | Directory | Content |
 |---|---|
-| `include/fall_n/util`, `include/fall_n/petsc`, `include/fall_n/optim` | utilities and timers, RAII wrappers over PETSc objects, metaheuristics (cultural algorithm, CMA-ES) |
-| `src/analysis` | linear/nonlinear/dynamic analysis, multiscale API, audit catalogs |
-| `src/continuum` | kinematic policies, continuum semantics, strain/stress carriers |
-| `src/domain`, `src/mesh` | PETSc DMPlex-backed domain and Gmsh import |
-| `src/elements` | element formulations (beam, shell, truss, continuum) |
-| `src/materials` | constitutive models and update strategies |
-| `src/numerics` | quadrature, tensors, linear-algebra adapters |
-| `src/reconstruction` | local submodel evolution and field reconstruction |
-| `src/validation` | benchmark baselines and validation campaign drivers |
-| `src/xfem` | local enrichment (cracks, cohesive laws) |
+| `include/fall_n/` | the core headers (`Domain`, `Node`, `Material`, `Element`, `Model` and the three analyses) and one directory per namespace |
+| `include/fall_n/util`, `petsc`, `optim` | utilities and timers, RAII wrappers over PETSc objects, metaheuristics (cultural algorithm, CMA-ES) |
+| `include/fall_n/math`, `gauss`, `geom`, `mesh` | tensors and bases, quadrature rules, reference cells, the PETSc DMPlex mesh and the Gmsh reader |
+| `include/fall_n/bc`, `kin`, `mat`, `rc` | loads and constraints, kinematic formulations, constitutive laws, reinforced-concrete sections |
+| `include/fall_n/elem`, `xfem` | element formulations (continuum, truss, beam, shell) and the cracked continuum |
+| `include/fall_n/solve`, `io`, `fe2` | solution controls and continuation, VTK and CSV output, two-scale analysis |
+| `examples/` | complete programs, each checked against a reference |
 | `tests/` | CTest suite |
-| `scripts/` | campaign launchers and plotting utilities |
-| `data/input` | meshes and ground-motion records used by drivers/tests |
-
-## Configuration
-
-Some validation drivers and the Ko–Bathe concrete path read `KOBATHE_*`
-environment variables that select solver policies and physical variants.
-The reference table lives in
-[docs/kobathe_env_vars.md](docs/kobathe_env_vars.md); unset variables
-always fall back to the documented defaults.
+| `perf/` | timing and allocation probes of the element assembly |
+| `tools/` | naming, lint, golden-run and metadata tools |
+| `doc/figures/validation_reboot/` | evidence files cited by the doctoral thesis |
 
 ## Documentation
 

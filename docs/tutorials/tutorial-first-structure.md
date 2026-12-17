@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
 The inner brace scope is not decorative. `Domain`, `Model` and the analysis classes own PETSc handles through RAII wrappers (`petsc::OwnedVec`, `petsc::OwnedMat`, …). Their destructors call PETSc destroy functions, so they must run **before** `PetscFinalize()`. Every in-tree test uses this same scoping pattern.
 :::
 
-The umbrella header `header_files.hh` is what the test suite includes and is the fastest way to get started. It sits at the repository root, so with the repo root on your include path (the `fall_n::multiscale_api` CMake target does this, and links MPI, PETSc, Eigen and VTK) the include line works as written. As you learn the layout you can switch to the narrower module headers it lists.
+Link the `fall_n::fall_n` CMake target, which puts `include/` on the include path and links MPI, PETSc, Eigen and VTK, and include the headers of the namespaces the program uses. The programs in `examples/` show the includes of complete programs.
 
 ## Step 1 — A Domain and its nodes
 
@@ -292,8 +292,8 @@ Each row is one template argument or one constructor argument away from the prog
 ```cpp
 // tutorial1_by_hand.cpp — one-element cantilever block + beam alternative
 //
-// Build: repo root on the include path, link MPI + PETSc + Eigen + VTK
-// (the fall_n::multiscale_api CMake target provides all of it).
+// Build: link the fall_n::fall_n CMake target, which provides the include path
+// and MPI + PETSc + Eigen + VTK.
 
 #include <array>
 #include <iostream>

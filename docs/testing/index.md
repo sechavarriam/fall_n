@@ -38,26 +38,8 @@ bordered-arclength
 domain-mesh
 multiscale-core
 multiscale-fe2
-multiscale-smokes
 seismic
 xfem
-catalogs
 postprocessing
 infrastructure
-```
-
-## Validation-campaign tests (appendix)
-
-These exercise the `src/validation/` reproducibility appendix — the reduced
-RC-column benchmarks, their audit catalogs, and the sensitivity studies behind
-the thesis results. They are mostly `integration`/`slow`, not classic unit
-tests (see {doc}`../adr/0010-validation-is-appendix`).
-
-```{toctree}
-:maxdepth: 1
-
-validation-drivers
-reduced-rc-baselines
-reduced-rc-catalogs
-reduced-rc-studies
 ```
