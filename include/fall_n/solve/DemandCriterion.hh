@@ -430,7 +430,7 @@ public:
     /// \param top_n      number of elements printed by on_end and returned by
     ///                   top_damaged_elements [-]
     explicit DamageTracker(
-        const FailureCriterion& criterion,
+        const solve::FailureCriterion& criterion,
         int interval = 1,
         std::size_t top_n = 10)
         : criterion_(criterion.clone())
@@ -448,7 +448,7 @@ public:
 
     /// At steps whose number is a multiple of interval, ranks the elements and updates the
     /// envelope.
-    void on_step(const StepEvent& ev, const ModelT& model) {
+    void on_step(const solve::StepEvent& ev, const ModelT& model) {
         if (ev.step % interval_ != 0) return;
 
         current_ranking_.clear();
@@ -480,13 +480,13 @@ public:
     }
 
     /// Elements with a positive ratio at the last evaluated step, by decreasing ratio.
-    [[nodiscard]] std::span<const ElementDemand> current_ranking() const noexcept {
+    [[nodiscard]] std::span<const solve::ElementDemand> current_ranking() const noexcept {
         return current_ranking_;
     }
 
     /// Envelope: for each element ever ranked, its evaluation with the largest ratio, by
     /// decreasing ratio.
-    [[nodiscard]] std::span<const ElementDemand> peak_ranking() const noexcept {
+    [[nodiscard]] std::span<const solve::ElementDemand> peak_ranking() const noexcept {
         return peak_ranking_;
     }
 
@@ -501,17 +501,17 @@ public:
     }
 
     /// The criterion of the tracker, for example to call evaluate_fibers on a ranked element.
-    [[nodiscard]] const FailureCriterion& criterion() const noexcept {
+    [[nodiscard]] const solve::FailureCriterion& criterion() const noexcept {
         return *criterion_;
     }
 
 private:
-    std::unique_ptr<FailureCriterion> criterion_;  ///< owned clone of the criterion
+    std::unique_ptr<solve::FailureCriterion> criterion_;  ///< owned clone of the criterion
     int                              interval_;    ///< steps between evaluations [-]
     /// Length of the printed and returned top list [-].
     std::size_t                      top_n_;
-    std::vector<ElementDemand>   current_ranking_;  ///< ranking of the last evaluated step
-    std::vector<ElementDemand>   peak_ranking_;     ///< envelope ranking over the run
+    std::vector<solve::ElementDemand>   current_ranking_;  ///< ranking of the last evaluated step
+    std::vector<solve::ElementDemand>   peak_ranking_;     ///< envelope ranking over the run
 
     /// Merges the current ranking into the envelope, keeping the larger ratio per element.
     void update_peak_ranking() {
