@@ -1,0 +1,56 @@
+#pragma once
+
+/// \file
+/// Umbrella header of fall_n::mat, constitutive spaces, laws, instances, stress updates and
+/// fiber sections. It declares nothing itself.
+
+#include <fall_n/mat/Branch.hh>
+#include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/mat/YieldCriterion.hh>
+#include <fall_n/mat/AssociatedFlow.hh>
+#include <fall_n/mat/BeamResultants.hh>
+#include <fall_n/mat/BeamStrain.hh>
+#include <fall_n/mat/ConsistencyResidual.hh>
+#include <fall_n/mat/PointProblem.hh>
+#include <fall_n/mat/ConsistencyProblem.hh>
+#include <fall_n/mat/ShellResultants.hh>
+#include <fall_n/mat/ShellStrain.hh>
+#include <fall_n/mat/VoigtVector.hh>
+#include <fall_n/mat/Strain.hh>
+#include <fall_n/mat/Stress.hh>
+#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/DeformationLaw.hh>
+#include <fall_n/mat/LinearSolver.hh>
+#include <fall_n/mat/StepControl.hh>
+#include <fall_n/mat/Newton.hh>
+#include <fall_n/mat/ContinuumProblem.hh>
+#include <fall_n/mat/CrackRecord.hh>
+#include <fall_n/mat/ShearRetention.hh>
+#include <fall_n/mat/CyclicCrackBand3D.hh>
+#include <fall_n/mat/DamageProblem.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
+#include <fall_n/mat/SectionSnapshot.hh>
+#include <fall_n/mat/FiberSection.hh>
+#include <fall_n/mat/StoredEnergy.hh>
+#include <fall_n/mat/Hyperelastic.hh>
+#include <fall_n/mat/FiniteStrainDamage.hh>
+#include <fall_n/mat/FixedCrackBand3D.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/LinearIsotropicHardening.hh>
+#include <fall_n/mat/ReturnMapping.hh>
+#include <fall_n/mat/VonMises.hh>
+#include <fall_n/mat/YieldFunction.hh>
+#include <fall_n/mat/Plasticity.hh>
+#include <fall_n/mat/StateStorage.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/KentPark.hh>
+#include <fall_n/mat/KoBatheParameters.hh>
+#include <fall_n/mat/KoBathe3D.hh>
+#include <fall_n/mat/KoBathePlaneStress.hh>
+#include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/moduli.hh>
+#include <fall_n/mat/sample_curve.hh>
+#include <fall_n/mat/serialize.hh>

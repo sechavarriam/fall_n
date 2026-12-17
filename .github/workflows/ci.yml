@@ -39,6 +39,9 @@ jobs:
           python tools/naming/test_coverage.py
           python tools/naming/test_port.py
 
+      - name: Umbrella headers list every public header
+        run: python tools/umbrellas.py --check
+
       - name: Naming rules (report)
         run: python tools/naming/check.py
 

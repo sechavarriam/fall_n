@@ -33,6 +33,9 @@
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/DynamicAnalysis.hh>
 #include <fall_n/solve/ArcLength.hh>
+#include <fall_n/solve/Profile.hh>
+#include <fall_n/solve/RegularizedNewton.hh>
+#include <fall_n/solve/EnergyMinimizer.hh>
 
 // ── 5. Chaining of analyses and its triggers ────────────────────────────
 #include <fall_n/solve/AnalysisDirector.hh>
