@@ -1,7 +1,9 @@
 #pragma once
 
 /// \file
-/// io::PeakTracker, an observer that keeps the envelope of the response.
+/// io::PeakTracker, an observer that keeps the envelope of the nodal translations over a run:
+/// the largest translation norm and the largest magnitude of each translation component, over
+/// all nodes and recorded steps, with the time of the x and z peaks.
 
 #include <algorithm>
 #include <array>
@@ -29,33 +31,52 @@
 
 namespace fall_n::io {
 
-// ═════════════════════════════════════════════════════════════════════════════
-//  6. MaxResponseTracker
-// ═════════════════════════════════════════════════════════════════════════════
-//
-//  Tracks envelope (peak) response quantities across the analysis.
-//  Useful for checking drift ratios, peak accelerations, etc.
-
+/// Observer that keeps the envelope of the nodal translations, sampled every interval steps.
+///
+/// At each recorded step it evaluates max_translation and max_component for x, y and z over
+/// every node of Model::displacement(), and keeps for each the larger of the step value and
+/// its running maximum:
+///
+///     norm = max over steps of max over nodes ‖u‖,  ux = max over steps of max over nodes |u_x|
+///
+/// and likewise for uy and uz. A step that only equals the running maximum does not move the
+/// recorded time, so the time is that of the first step that reached the peak. on_start keeps
+/// the default of solve::Observer and does nothing, so a tracker reused for a second run keeps
+/// the peaks of the first.
+///
+/// \tparam ModelT  model type of the analysis with domain().nodes(), domain().node(id) and
+///                 displacement(), as fall_n::Model (the requirements of max_component)
 template <typename ModelT>
 class PeakTracker : public solve::Observer<ModelT> {
 public:
+    /// Envelope of the nodal translations over the recorded steps; every member starts at 0.
     struct Peaks {
-        double norm{0.0};
-        double ux{0.0};
-        double uy{0.0};
-        double uz{0.0};
-        double time_of_max_ux{0.0};
-        double time_of_max_uz{0.0};
+        double norm{0.0};            ///< largest translation norm ‖u‖ over nodes and steps [L]
+        double ux{0.0};              ///< largest |u_x| over nodes and steps [L]
+        double uy{0.0};              ///< largest |u_y| over nodes and steps [L]; its time is not kept
+        double uz{0.0};              ///< largest |u_z| over nodes and steps [L]
+        double time_of_max_ux{0.0};  ///< time of the first step that reached ux, [T] or [-]
+        double time_of_max_uz{0.0};  ///< time of the first step that reached uz, [T] or [-]
     };
 
 private:
-    Peaks peak_;
-    int interval_;
+    Peaks peak_;    ///< envelope recorded so far
+    int interval_;  ///< sampling period in steps [-]
 
 public:
+    /// Tracker sampled every interval steps.
+    ///
+    /// \param interval  sampling period in steps [-]
+    /// \pre interval > 0 (not checked): on_step takes the step number modulo interval
     explicit PeakTracker(int interval = 1) noexcept
         : interval_{interval} {}
 
+    /// Updates the envelope when the step number is a multiple of interval. The analyses call
+    /// it after every converged step, once the model holds the converged state.
+    ///
+    /// \param ev     step number and time of the step; the time is the physical time [T] under
+    ///               DynamicAnalysis and the load parameter [-] under NonlinearAnalysis
+    /// \param model  the model at the converged state, read only
     void on_step(const solve::StepEvent& ev,
                  const ModelT& model) override
     {
@@ -83,6 +104,8 @@ public:
         }
     }
 
+    /// Prints the peaks of norm, ux and uz, with the times of the last two; uy is not printed.
+    /// The batch entry points of the analyses call it once when the run ends.
     void on_end([[maybe_unused]] const ModelT& model) override {
         std::println("  ── MaxResponseTracker ──");
         std::println("    Peak |u|  = {:.6e} m", peak_.norm);
@@ -92,6 +115,7 @@ public:
                      peak_.uz, peak_.time_of_max_uz);
     }
 
+    /// The envelope recorded so far.
     [[nodiscard]] const Peaks& peaks() const noexcept { return peak_; }
 };
 
