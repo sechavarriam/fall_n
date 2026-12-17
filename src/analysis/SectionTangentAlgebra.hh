@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include <Eigen/Dense>
 
@@ -51,7 +52,9 @@ using StrainScale = Eigen::Vector<double, 6>;
 /// T̃ = D^-1/2 T D^-1/2 (D = diag(scale)) limited below, and its skew part
 /// kept. With s = max(|λ̃|max, ‖T̃‖/6, 1), negative eigenvalues below
 /// −negative_ratio·s are raised to it and non-negative eigenvalues below
-/// positive_ratio·s are raised to it; the result is D^1/2 T̃' D^1/2. With
+/// positive_ratio·s are raised to it; the result is D^1/2 T̃' D^1/2. An eigenvalue within
+/// 64 ε s of zero counts as zero whatever the sign the eigensolver rounds it to, so a
+/// singular symmetric part is raised to the positive floor on every platform. With
 /// `scale` the stiffnesses of the components at the start of the coupling,
 /// the floor keeps every scaled eigenvalue above a fraction of that start.
 /// Returns T unchanged if the eigensolver fails.
@@ -73,10 +76,11 @@ using StrainScale = Eigen::Vector<double, 6>;
     const double s = std::max({values.cwiseAbs().maxCoeff(), Ts.norm() / 6.0, 1.0});
     const double negative_floor = -std::max(0.0, negative_ratio) * s;
     const double positive_floor = std::max(0.0, positive_ratio) * s;
+    const double zero_tol = 64.0 * std::numeric_limits<double>::epsilon() * s;
     for (int k = 0; k < values.size(); ++k) {
         if (values[k] < negative_floor)
             values[k] = negative_floor;
-        else if (values[k] >= 0.0 && values[k] < positive_floor)
+        else if (values[k] >= -zero_tol && values[k] < positive_floor)
             values[k] = positive_floor;
     }
     const SectionTangent floored_sym =

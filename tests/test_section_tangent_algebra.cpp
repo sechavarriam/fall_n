@@ -69,6 +69,22 @@ TEST_CASE("floor_spectrum limits the symmetric eigenvalues and keeps the skew pa
     CHECK((0.5 * (F - F.transpose()) - skew).norm() <= 1.0e-12 * skew.norm());
 }
 
+TEST_CASE("floor_spectrum raises a numerically zero eigenvalue of either sign")
+{
+    // An exact zero of the symmetric part comes out of the eigensolver as ±O(ε s); both signs
+    // must reach the positive floor, or a singular tangent survives on some platforms.
+    const Eigen::Matrix<double, 6, 6> Q =
+        Eigen::HouseholderQR<SectionTangent>(sample_tangent()).householderQ();
+    for (const double tiny : {-1.0e-15, 1.0e-15}) {
+        const Eigen::Vector<double, 6> eigenvalues{tiny * 100.0, 5.0, 10.0, 20.0, 50.0, 100.0};
+        const SectionTangent T = Q * eigenvalues.asDiagonal() * Q.transpose();
+        const SectionTangent F =
+            fall_n::floor_spectrum(T, fall_n::StrainScale::Ones(), 0.1, 0.02);
+        const Eigen::SelfAdjointEigenSolver<SectionTangent> after(fall_n::symmetric_part(F));
+        CHECK(after.eigenvalues().minCoeff() >= 0.02 * 100.0 - 1.0e-10 * 100.0);
+    }
+}
+
 TEST_CASE("floor_spectrum leaves a tangent above both floors unchanged")
 {
     SectionTangent T = sample_tangent();
