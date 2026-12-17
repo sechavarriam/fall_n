@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_RECONSTRUCTION_LOCAL_MODEL_KIND_HH
-#define FALL_N_SRC_RECONSTRUCTION_LOCAL_MODEL_KIND_HH
+#pragma once
 
 // Runtime LocalModelKind enum.
 //
@@ -62,5 +61,3 @@ is_enrichable(LocalKind k) noexcept
 }
 
 }  // namespace fall_n::fe2
-
-#endif  // FALL_N_SRC_RECONSTRUCTION_LOCAL_MODEL_KIND_HH

@@ -27,8 +27,8 @@
 #include <string>
 #include <vector>
 
-#include "SubModelSolver.hh"
-#include "../analysis/MultiscaleCoordinator.hh"
+#include <fall_n/fe2/SolveReport.hh>
+#include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
 
 

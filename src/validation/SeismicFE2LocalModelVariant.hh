@@ -10,7 +10,7 @@
 #include <variant>
 #include <vector>
 
-#include "src/reconstruction/NonlinearSubModelEvolver.hh"
+#include <fall_n/fe2/ContinuumLocal.hh>
 #include "src/validation/ManagedXfemSubscaleEvolver.hh"
 
 namespace fall_n {

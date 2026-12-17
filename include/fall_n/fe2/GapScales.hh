@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_RECONSTRUCTION_SECTION_OPERATOR_VALIDATION_NORM_HH
-#define FALL_N_SRC_RECONSTRUCTION_SECTION_OPERATOR_VALIDATION_NORM_HH
+#pragma once
 
 #include <algorithm>
 #include <array>
@@ -8,7 +7,7 @@
 
 #include <Eigen/Dense>
 
-#include "../analysis/MultiscaleTypes.hh"
+#include <fall_n/fe2/SectionResponse.hh>
 
 namespace fall_n::fe2 {
 
@@ -270,5 +269,3 @@ measure_gap(
 }
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_RECONSTRUCTION_SECTION_OPERATOR_VALIDATION_NORM_HH

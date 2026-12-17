@@ -4,14 +4,14 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
-#include "src/analysis/BeamMacroBridge.hh"
-#include "src/analysis/CouplingStrategy.hh"
+#include <fall_n/fe2/BeamBridge.hh>
+#include <fall_n/fe2/Relaxation.hh>
 #include <fall_n/solve/DemandCriterion.hh>
 #include <fall_n/io/FiberRecorder.hh>
 #include <fall_n/solve/Control.hh>
-#include "src/analysis/MultiscaleAnalysis.hh"
-#include "src/analysis/MultiscaleCoordinator.hh"
-#include "src/analysis/MultiscaleModel.hh"
+#include <fall_n/fe2/Analysis.hh>
+#include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/CoupledModel.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/rc/BondSlip.hh>
 
@@ -46,8 +46,8 @@
 #include <fall_n/io/vtk/FrameExporter.hh>
 #include <fall_n/io/vtk/ModelExporter.hh>
 
-#include "src/reconstruction/FieldTransfer.hh"
-#include "src/reconstruction/NonlinearSubModelEvolver.hh"
+#include <fall_n/fe2/SectionKinematics.hh>
+#include <fall_n/fe2/ContinuumLocal.hh>
 #include <fall_n/io/vtk/Outline.hh>
 
 #endif // FALL_N_SRC_VALIDATION_TABLE_CYCLIC_VALIDATION_DEPS_HH

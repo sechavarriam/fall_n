@@ -1,12 +1,11 @@
-#ifndef FALL_N_SRC_RECONSTRUCTION_AFFINE_SECTION_SUBSCALE_MODEL_HH
-#define FALL_N_SRC_RECONSTRUCTION_AFFINE_SECTION_SUBSCALE_MODEL_HH
+#pragma once
 
 #include <cstddef>
 
 #include <Eigen/Dense>
 
-#include "LocalModelAdapter.hh"
-#include "../analysis/MicroSolveExecutor.hh"
+#include <fall_n/fe2/LocalModel.hh>
+#include <fall_n/fe2/Executor.hh>
 
 namespace fall_n::fe2 {
 
@@ -257,5 +256,3 @@ static_assert(
     "contract");
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_RECONSTRUCTION_AFFINE_SECTION_SUBSCALE_MODEL_HH

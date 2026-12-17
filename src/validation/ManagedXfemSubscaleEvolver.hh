@@ -25,13 +25,13 @@
 #include <utility>
 #include <vector>
 
-#include "src/analysis/HomogenizedTangentFiniteDifference.hh"
-#include "src/analysis/MultiscaleTypes.hh"
+#include <fall_n/fe2/TangentOptions.hh>
+#include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
-#include "src/reconstruction/FieldTransfer.hh"
-#include "src/reconstruction/LocalModelAdapter.hh"
+#include <fall_n/fe2/SectionKinematics.hh>
+#include <fall_n/fe2/LocalModel.hh>
 #include <fall_n/mat/CrackRecord.hh>
-#include "src/reconstruction/SubModelSolver.hh"
+#include <fall_n/fe2/SolveReport.hh>
 #include "src/validation/ReducedRCManagedXfemLocalModelAdapter.hh"
 
 namespace fall_n::fe2 {

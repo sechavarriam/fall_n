@@ -32,8 +32,8 @@
 
 #include <Eigen/Dense>
 
-#include "src/analysis/MultiscaleMaterialHistoryTransfer.hh"
-#include "src/analysis/MultiscaleTypes.hh"
+#include <fall_n/fe2/history/Sample.hh>
+#include <fall_n/fe2/SectionResponse.hh>
 #include "src/validation/ReducedRCMultiscaleReplayPlan.hh"
 
 namespace fall_n {

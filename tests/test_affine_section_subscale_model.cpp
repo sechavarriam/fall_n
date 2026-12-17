@@ -12,9 +12,9 @@
 
 #include "doctest.h"
 
-#include "src/analysis/MultiscaleAnalysis.hh"
-#include "src/analysis/MultiscaleCoordinator.hh"
-#include "src/reconstruction/AffineSectionSubscaleModel.hh"
+#include <fall_n/fe2/Analysis.hh>
+#include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/AffineLocal.hh>
 
 namespace {
 

@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_RECONSTRUCTION_SUB_MODEL_SOLVER_HH
-#define FALL_N_SRC_RECONSTRUCTION_SUB_MODEL_SOLVER_HH
+#pragma once
 
 // =============================================================================
 //  SubModelSolver — Nonlinear continuum solve for a prismatic sub-model
@@ -50,13 +49,13 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
-#include "../analysis/MultiscaleCoordinator.hh"       // MultiscaleSubModel
+#include <fall_n/fe2/Coordinator.hh>       // MultiscaleSubModel
 #include <fall_n/rc/BondSlip.hh>
 
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/Material.hh>
-#include "../materials/SubmodelMaterialFactory.hh"
-#include "../materials/SubmodelMaterialFactoryDefaults.hh"
+#include "src/materials/SubmodelMaterialFactory.hh"
+#include "src/materials/SubmodelMaterialFactoryDefaults.hh"
 
 #include <fall_n/Model.hh>
 #include <fall_n/rc/reinforced_box.hh>   // RebarElementRange
@@ -64,7 +63,7 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/Element.hh>
-#include "../elements/ElementPolicy.hh"
+#include "src/elements/ElementPolicy.hh"
 
 #include <fall_n/NonlinearAnalysis.hh>
 
@@ -633,5 +632,3 @@ public:
 
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_RECONSTRUCTION_SUB_MODEL_SOLVER_HH

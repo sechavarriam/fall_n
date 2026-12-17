@@ -1,11 +1,10 @@
-#ifndef FALL_N_SRC_ANALYSIS_COUPLING_STRATEGY_HH
-#define FALL_N_SRC_ANALYSIS_COUPLING_STRATEGY_HH
+#pragma once
 
 #include <algorithm>
 #include <memory>
 #include <string_view>
 
-#include "MultiscaleTypes.hh"
+#include <fall_n/fe2/SectionResponse.hh>
 
 namespace fall_n::fe2 {
 
@@ -279,5 +278,3 @@ struct AdaptiveRelaxation {
 };
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_ANALYSIS_COUPLING_STRATEGY_HH

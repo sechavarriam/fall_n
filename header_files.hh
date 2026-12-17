@@ -196,12 +196,12 @@
 
 #include <fall_n/io/vtk/Outline.hh>
 #include <fall_n/io/vtk/Recovery.hh>
-#include "src/reconstruction/FieldTransfer.hh"
-#include "src/reconstruction/SubModelSolver.hh"
+#include <fall_n/fe2/SectionKinematics.hh>
+#include <fall_n/fe2/SolveReport.hh>
 #include "src/reconstruction/SubModelEvolver.hh"
-#include "src/reconstruction/NonlinearSubModelEvolver.hh"
-#include "src/reconstruction/HomogenizedSection.hh"
-#include "src/reconstruction/LocalModelAdapter.hh"
+#include <fall_n/fe2/ContinuumLocal.hh>
+#include <fall_n/fe2/detail/average.hh>
+#include <fall_n/fe2/LocalModel.hh>
 #include "src/reconstruction/MaterialFactory.hh"
 
 // =================================================================================
@@ -216,7 +216,7 @@
 // =================================================================================
 
 #include <fall_n/solve.hh>
-#include "src/analysis/LocalSubproblemRuntime.hh"
+#include <fall_n/fe2/RuntimeOptions.hh>
 #include <fall_n/io/Progress.hh>
 #include <fall_n/io/vtk/Recorder.hh>
 #include <fall_n/io/NodeRecorder.hh>
@@ -226,13 +226,13 @@
 #include <fall_n/io/FiberRecorder.hh>
 
 // --- Multiscale coordinator (Phase 5) ---
-#include "src/analysis/MultiscaleCoordinator.hh"
-#include "src/analysis/MultiscaleTypes.hh"
-#include "src/analysis/MicroSolveExecutor.hh"
-#include "src/analysis/BeamMacroBridge.hh"
-#include "src/analysis/CouplingStrategy.hh"
-#include "src/analysis/MultiscaleModel.hh"
-#include "src/analysis/MultiscaleAnalysis.hh"
+#include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/SectionResponse.hh>
+#include <fall_n/fe2/Executor.hh>
+#include <fall_n/fe2/BeamBridge.hh>
+#include <fall_n/fe2/Relaxation.hh>
+#include <fall_n/fe2/CoupledModel.hh>
+#include <fall_n/fe2/Analysis.hh>
 
 // =================================================================================
 // Mesh Module

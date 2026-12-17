@@ -10,8 +10,8 @@
 
 #include "doctest.h"
 
-#include "src/analysis/MultiscaleCoordinator.hh"
-#include "src/reconstruction/LocalModelAdapter.hh"
+#include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/LocalModel.hh>
 #include "src/validation/SeismicFE2LocalModelVariant.hh"
 
 using namespace fall_n;

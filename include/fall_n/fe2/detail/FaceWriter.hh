@@ -1,11 +1,10 @@
-#ifndef FALL_N_SRC_RECONSTRUCTION_LOCAL_BOUNDARY_CONDITION_APPLICATOR_HH
-#define FALL_N_SRC_RECONSTRUCTION_LOCAL_BOUNDARY_CONDITION_APPLICATOR_HH
+#pragma once
 
 #include <stdexcept>
 
 #include <petsc.h>
 
-#include "FieldTransfer.hh"
+#include <fall_n/fe2/SectionKinematics.hh>
 
 namespace fall_n::fe2::detail {
 
@@ -118,5 +117,3 @@ public:
 };
 
 }  // namespace fall_n::fe2::detail
-
-#endif // FALL_N_SRC_RECONSTRUCTION_LOCAL_BOUNDARY_CONDITION_APPLICATOR_HH

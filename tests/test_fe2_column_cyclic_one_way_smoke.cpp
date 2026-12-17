@@ -15,7 +15,7 @@
 #include <Eigen/Dense>
 
 #include "src/analysis/FirstInelasticFiberCriterion.hh"
-#include "src/analysis/MultiscaleTypes.hh"
+#include <fall_n/fe2/SectionResponse.hh>
 #include "src/validation/ReducedRCFE2ColumnValidation.hh"
 #include "src/validation/ReducedRCMultiscaleReplayPlan.hh"
 

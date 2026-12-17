@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_RECONSTRUCTION_PERSISTENT_LOCAL_STATE_OPS_HH
-#define FALL_N_SRC_RECONSTRUCTION_PERSISTENT_LOCAL_STATE_OPS_HH
+#pragma once
 
 #include <utility>
 
@@ -70,5 +69,3 @@ public:
 };
 
 }  // namespace fall_n::fe2::detail
-
-#endif // FALL_N_SRC_RECONSTRUCTION_PERSISTENT_LOCAL_STATE_OPS_HH

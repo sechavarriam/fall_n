@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_SECTION_TANGENT_ALGEBRA_HH
-#define FALL_N_SRC_ANALYSIS_SECTION_TANGENT_ALGEBRA_HH
+#pragma once
 
 // Operations on the 6 x 6 section tangent that the two-scale coupling hands to
 // the macro beam: symmetric part and spectral floor of the symmetric part.
@@ -90,5 +89,3 @@ using StrainScale = Eigen::Vector<double, 6>;
 }
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_ANALYSIS_SECTION_TANGENT_ALGEBRA_HH

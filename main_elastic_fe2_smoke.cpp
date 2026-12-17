@@ -35,7 +35,7 @@
 #include <string>
 #include <string_view>
 
-#include "src/analysis/MultiscaleTypes.hh"
+#include <fall_n/fe2/SectionResponse.hh>
 #include "src/validation/MultiscaleReplayDriverHelpers.hh"
 #include "src/validation/ReducedRCMultiscaleReplayPlan.hh"
 

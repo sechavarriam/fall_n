@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_MULTISCALE_MATERIAL_HISTORY_TRANSFER_HH
-#define FALL_N_SRC_ANALYSIS_MULTISCALE_MATERIAL_HISTORY_TRANSFER_HH
+#pragma once
 
 // =============================================================================
 //  MultiscaleMaterialHistoryTransfer.hh
@@ -41,7 +40,7 @@
 #include <Eigen/Dense>
 
 #include <fall_n/mat/serialize.hh>
-#include "MultiscaleTypes.hh"
+#include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/util/Label.hh>
 
 namespace fall_n::fe2::history {
@@ -452,5 +451,3 @@ requires mat::Serializable<StateT>
 }
 
 }  // namespace fall_n::fe2::history
-
-#endif // FALL_N_SRC_ANALYSIS_MULTISCALE_MATERIAL_HISTORY_TRANSFER_HH

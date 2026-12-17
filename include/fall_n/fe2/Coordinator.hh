@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_MULTISCALE_COORDINATOR_HH
-#define FALL_N_SRC_ANALYSIS_MULTISCALE_COORDINATOR_HH
+#pragma once
 
 // =============================================================================
 //  MultiscaleCoordinator — Global-to-local downscaling orchestrator
@@ -49,7 +48,7 @@
 #  include <omp.h>
 #endif
 
-#include "../reconstruction/FieldTransfer.hh"
+#include <fall_n/fe2/SectionKinematics.hh>
 
 
 namespace fall_n::fe2 {
@@ -325,5 +324,3 @@ public:
 
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_ANALYSIS_MULTISCALE_COORDINATOR_HH

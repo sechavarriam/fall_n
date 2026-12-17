@@ -20,7 +20,7 @@
 #include <cstddef>
 #include <string_view>
 
-#include "../analysis/LocalSubproblemRuntime.hh"
+#include <fall_n/fe2/RuntimeOptions.hh>
 #include "ReducedRCMultiscaleReplayPlan.hh"
 
 namespace fall_n {

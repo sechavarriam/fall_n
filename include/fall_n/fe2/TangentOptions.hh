@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_HOMOGENIZED_TANGENT_FINITE_DIFFERENCE_HH
-#define FALL_N_SRC_ANALYSIS_HOMOGENIZED_TANGENT_FINITE_DIFFERENCE_HH
+#pragma once
 
 // =============================================================================
 //  HomogenizedTangentFiniteDifference
@@ -19,7 +18,7 @@
 
 #include <Eigen/Dense>
 
-#include "MultiscaleTypes.hh"
+#include <fall_n/fe2/SectionResponse.hh>
 
 namespace fall_n::fe2 {
 
@@ -125,5 +124,3 @@ inline void check_tangent(
 }
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_ANALYSIS_HOMOGENIZED_TANGENT_FINITE_DIFFERENCE_HH

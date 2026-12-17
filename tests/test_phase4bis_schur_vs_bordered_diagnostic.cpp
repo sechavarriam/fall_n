@@ -24,7 +24,7 @@
 
 #include "doctest.h"
 
-#include "src/analysis/MultiscaleTypes.hh"
+#include <fall_n/fe2/SectionResponse.hh>
 
 using fall_n::fe2::CondensationStatus;
 using fall_n::fe2::ResponseStatus;

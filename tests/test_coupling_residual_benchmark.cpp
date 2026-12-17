@@ -13,7 +13,7 @@
 
 #include "doctest.h"
 
-#include "src/reconstruction/SectionOperatorValidationNorm.hh"
+#include <fall_n/fe2/GapScales.hh>
 
 using namespace fall_n;
 

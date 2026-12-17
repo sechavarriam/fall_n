@@ -23,7 +23,7 @@
 //
 // =============================================================================
 
-#include "src/reconstruction/ConjugateDownscalingLocalModel.hh"
+#include <fall_n/fe2/ConjugateLocal.hh>
 
 #include <array>
 #include <cmath>
@@ -41,9 +41,9 @@
 
 #include <Eigen/Dense>
 
-#include "src/analysis/MultiscaleAnalysis.hh"
-#include "src/analysis/MultiscaleCoordinator.hh"
-#include "src/reconstruction/AffineSectionSubscaleModel.hh"
+#include <fall_n/fe2/Analysis.hh>
+#include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/AffineLocal.hh>
 
 namespace {
 

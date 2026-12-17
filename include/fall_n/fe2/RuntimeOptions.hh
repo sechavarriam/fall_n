@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_LOCAL_SUBPROBLEM_RUNTIME_HH
-#define FALL_N_SRC_ANALYSIS_LOCAL_SUBPROBLEM_RUNTIME_HH
+#pragma once
 
 // =============================================================================
 //  LocalSubproblemRuntime
@@ -34,7 +33,7 @@
 
 #include <Eigen/Dense>
 
-#include "MultiscaleTypes.hh"
+#include <fall_n/fe2/SectionResponse.hh>
 
 namespace fall_n::fe2 {
 
@@ -575,5 +574,3 @@ public:
 };
 
 }  // namespace fall_n::fe2::detail
-
-#endif // FALL_N_SRC_ANALYSIS_LOCAL_SUBPROBLEM_RUNTIME_HH

@@ -5,7 +5,7 @@
 
 #include "doctest.h"
 
-#include "src/analysis/MicroSolveExecutor.hh"
+#include <fall_n/fe2/Executor.hh>
 
 namespace {
 

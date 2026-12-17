@@ -20,7 +20,7 @@
 
 #include "header_files.hh"
 
-#include "src/reconstruction/ConjugateDownscalingLocalModel.hh"
+#include <fall_n/fe2/ConjugateLocal.hh>
 
 #include <cmath>
 #include <cstdlib>

@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_MULTISCALE_TYPES_HH
-#define FALL_N_SRC_ANALYSIS_MULTISCALE_TYPES_HH
+#pragma once
 
 #include <array>
 #include <cstddef>
@@ -803,5 +802,3 @@ struct UpscalingReport {
 };
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_ANALYSIS_MULTISCALE_TYPES_HH

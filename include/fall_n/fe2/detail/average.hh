@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_RECONSTRUCTION_HOMOGENIZED_SECTION_HH
-#define FALL_N_SRC_RECONSTRUCTION_HOMOGENIZED_SECTION_HH
+#pragma once
 
 // =============================================================================
 //  HomogenizedSection — Section-level homogenization from sub-model results
@@ -40,7 +39,7 @@
 
 #include <Eigen/Dense>
 
-#include "SubModelSolver.hh"     // SubModelSolverResult
+#include <fall_n/fe2/SolveReport.hh>     // SubModelSolverResult
 
 
 namespace fall_n::fe2::detail {
@@ -182,5 +181,3 @@ inline HomogenizedSection average_section(
 
 
 }  // namespace fall_n::fe2::detail
-
-#endif // FALL_N_SRC_RECONSTRUCTION_HOMOGENIZED_SECTION_HH

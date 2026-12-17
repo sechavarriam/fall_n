@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_RECONSTRUCTION_BOUNDARY_REACTION_HOMOGENIZER_HH
-#define FALL_N_SRC_RECONSTRUCTION_BOUNDARY_REACTION_HOMOGENIZER_HH
+#pragma once
 
 #include <algorithm>
 #include <array>
@@ -14,14 +13,14 @@
 #include <Eigen/SparseLU>
 #include <petsc.h>
 
-#include "../analysis/SectionTangentAlgebra.hh"
+#include <fall_n/fe2/tangent_floor.hh>
 #include <fall_n/rc/BondSlip.hh>
-#include "../analysis/MultiscaleTypes.hh"
+#include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/math/SchurWorkspace.hh>
 #include <fall_n/petsc/check.hh>
-#include "LocalBoundaryConditionApplicator.hh"
-#include "PersistentLocalStateOps.hh"
-#include "SectionOperatorValidationNorm.hh"
+#include <fall_n/fe2/detail/FaceWriter.hh>
+#include <fall_n/fe2/detail/StateOps.hh>
+#include <fall_n/fe2/GapScales.hh>
 
 namespace fall_n::fe2::detail {
 
@@ -1192,5 +1191,3 @@ public:
 };
 
 }  // namespace fall_n::fe2::detail
-
-#endif // FALL_N_SRC_RECONSTRUCTION_BOUNDARY_REACTION_HOMOGENIZER_HH

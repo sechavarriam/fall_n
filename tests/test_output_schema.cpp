@@ -31,8 +31,8 @@
 #include <fall_n/solve/bordered/detail/dense.hh>
 #include <fall_n/io/FiberRecorder.hh>
 #include <fall_n/solve/adapt_steps.hh>
-#include "src/analysis/MultiscaleMaterialHistoryTransfer.hh"
-#include "src/analysis/MultiscaleTypes.hh"
+#include <fall_n/fe2/history/Sample.hh>
+#include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/solve/Profile.hh>
 #include <fall_n/io/NodeRecorder.hh>
 #include <fall_n/kin/StrainMeasure.hh>
@@ -45,9 +45,9 @@
 #include <fall_n/io/vtk/CurveWriter.hh>
 #include <fall_n/io/vtk/Legend.hh>
 #include <fall_n/io/vtk/ModelExporter.hh>
-#include "src/reconstruction/LocalModelKind.hh"
+#include <fall_n/fe2/LocalKind.hh>
 #include <fall_n/io/vtk/OutputOptions.hh>
-#include "src/reconstruction/SubModelSolver.hh"
+#include <fall_n/fe2/SolveReport.hh>
 #include <fall_n/xfem/Surface.hh>
 #include <fall_n/xfem/Continuum.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>

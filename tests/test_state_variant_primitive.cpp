@@ -9,7 +9,7 @@
 #include "doctest.h"
 
 #include <fall_n/mat/serialize.hh>
-#include "src/reconstruction/LocalModelKind.hh"
+#include <fall_n/fe2/LocalKind.hh>
 
 namespace {
 

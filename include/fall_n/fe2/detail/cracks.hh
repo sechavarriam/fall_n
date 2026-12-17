@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_RECONSTRUCTION_LOCAL_CRACK_DIAGNOSTICS_HH
-#define FALL_N_SRC_RECONSTRUCTION_LOCAL_CRACK_DIAGNOSTICS_HH
+#pragma once
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +7,7 @@
 
 #include <petsc.h>
 
-#include "../analysis/MultiscaleCoordinator.hh"
+#include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/mat/CrackRecord.hh>
 
 namespace fall_n::fe2 {
@@ -128,5 +127,3 @@ public:
 };
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_RECONSTRUCTION_LOCAL_CRACK_DIAGNOSTICS_HH

@@ -1,6 +1,6 @@
 #include "src/validation/TableCyclicValidationSubmodelFactories.hh"
 
-#include "src/analysis/MultiscaleCoordinator.hh"
+#include <fall_n/fe2/Coordinator.hh>
 #include "src/materials/SubmodelMaterialFactoryDefaults.hh"
 #include "src/validation/KoBathe3DEnvironmentOptions.hh"
 #include "src/validation/TableCyclicValidationSupport.hh"

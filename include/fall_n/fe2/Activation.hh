@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_RECONSTRUCTION_ENRICHMENT_ACTIVATION_POLICY_HH
-#define FALL_N_SRC_RECONSTRUCTION_ENRICHMENT_ACTIVATION_POLICY_HH
+#pragma once
 
 // Adaptive enrichment activation policy.
 //
@@ -22,7 +21,7 @@
 
 #include <string_view>
 
-#include "src/reconstruction/LocalModelKind.hh"
+#include <fall_n/fe2/LocalKind.hh>
 
 namespace fall_n::fe2 {
 
@@ -112,5 +111,3 @@ to_string(Activation r) noexcept
 }
 
 }  // namespace fall_n::fe2
-
-#endif  // FALL_N_SRC_RECONSTRUCTION_ENRICHMENT_ACTIVATION_POLICY_HH

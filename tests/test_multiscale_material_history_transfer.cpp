@@ -5,7 +5,7 @@
 
 #include "doctest.h"
 
-#include "src/analysis/MultiscaleMaterialHistoryTransfer.hh"
+#include <fall_n/fe2/history/Sample.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 
 using namespace fall_n;

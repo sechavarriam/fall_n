@@ -1,12 +1,11 @@
-#ifndef FALL_N_SRC_ANALYSIS_MULTISCALE_MODEL_HH
-#define FALL_N_SRC_ANALYSIS_MULTISCALE_MODEL_HH
+#pragma once
 
 #include <cstddef>
 #include <utility>
 #include <vector>
 
-#include "MultiscaleTypes.hh"
-#include "../reconstruction/LocalModelAdapter.hh"
+#include <fall_n/fe2/SectionResponse.hh>
+#include <fall_n/fe2/LocalModel.hh>
 
 namespace fall_n::fe2 {
 
@@ -56,5 +55,3 @@ public:
 };
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_ANALYSIS_MULTISCALE_MODEL_HH

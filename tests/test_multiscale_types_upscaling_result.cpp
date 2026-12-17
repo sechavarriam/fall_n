@@ -2,7 +2,7 @@
 
 #include "doctest.h"
 
-#include "src/analysis/MultiscaleTypes.hh"
+#include <fall_n/fe2/SectionResponse.hh>
 
 namespace {
 

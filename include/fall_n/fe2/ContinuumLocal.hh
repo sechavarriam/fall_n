@@ -67,8 +67,8 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
-#include "../analysis/MultiscaleCoordinator.hh"
-#include "../analysis/MultiscaleTypes.hh"
+#include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/rc/BondSlip.hh>
 #include <fall_n/solve/RegularizedNewton.hh>
@@ -79,18 +79,18 @@
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
-#include "../materials/SubmodelMaterialFactory.hh"
-#include "../materials/SubmodelMaterialFactoryDefaults.hh"
+#include "src/materials/SubmodelMaterialFactory.hh"
+#include "src/materials/SubmodelMaterialFactoryDefaults.hh"
 
-#include "BoundaryReactionHomogenizer.hh"
-#include "HomogenizedSection.hh"
-#include "LocalBoundaryConditionApplicator.hh"
+#include <fall_n/fe2/detail/ReactionHomogenizer.hh>
+#include <fall_n/fe2/detail/average.hh>
+#include <fall_n/fe2/detail/FaceWriter.hh>
 #include <fall_n/mat/CrackRecord.hh>
-#include "LocalCrackDiagnostics.hh"
-#include "LocalModelAdapter.hh"
-#include "LocalModelVTKSnapshot.hh"
-#include "LocalVTKOutputWriter.hh"
-#include "PersistentLocalStateOps.hh"
+#include <fall_n/fe2/detail/cracks.hh>
+#include <fall_n/fe2/LocalModel.hh>
+#include "src/reconstruction/LocalModelVTKSnapshot.hh"
+#include <fall_n/fe2/detail/VtkWriter.hh>
+#include <fall_n/fe2/detail/StateOps.hh>
 #include <fall_n/solve/ArcLength.hh>
 
 #include <fall_n/Model.hh>
@@ -99,7 +99,7 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/Element.hh>
-#include "../elements/ElementPolicy.hh"
+#include "src/elements/ElementPolicy.hh"
 
 #include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>

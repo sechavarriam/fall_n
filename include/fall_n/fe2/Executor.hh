@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_MICRO_SOLVE_EXECUTOR_HH
-#define FALL_N_SRC_ANALYSIS_MICRO_SOLVE_EXECUTOR_HH
+#pragma once
 
 #include <cstddef>
 
@@ -61,5 +60,3 @@ public:
 };
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_ANALYSIS_MICRO_SOLVE_EXECUTOR_HH

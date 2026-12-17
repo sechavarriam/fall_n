@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_BEAM_MACRO_BRIDGE_HH
-#define FALL_N_SRC_ANALYSIS_BEAM_MACRO_BRIDGE_HH
+#pragma once
 
 // =============================================================================
 //  BeamMacroBridge — FE² macro ↔ section coupling bridge
@@ -28,9 +27,9 @@
 #include <stdexcept>
 #include <vector>
 
-#include "MultiscaleCoordinator.hh"
-#include "MultiscaleTypes.hh"
-#include "../reconstruction/FieldTransfer.hh"
+#include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/SectionResponse.hh>
+#include <fall_n/fe2/SectionKinematics.hh>
 
 namespace fall_n::fe2 {
 
@@ -149,5 +148,3 @@ public:
 };
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_ANALYSIS_BEAM_MACRO_BRIDGE_HH

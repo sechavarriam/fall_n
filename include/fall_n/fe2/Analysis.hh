@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_MULTISCALE_ANALYSIS_HH
-#define FALL_N_SRC_ANALYSIS_MULTISCALE_ANALYSIS_HH
+#pragma once
 
 // =============================================================================
 //  MultiscaleAnalysis — FE² coupling driver between a macro solver and a
@@ -34,15 +33,15 @@
 #include <utility>
 #include <vector>
 
-#include "CouplingStrategy.hh"
-#include "HomogenizedTangentFiniteDifference.hh"
-#include "LocalSubproblemRuntime.hh"
-#include "MicroSolveExecutor.hh"
-#include "SectionTangentAlgebra.hh"
-#include "MultiscaleModel.hh"
+#include <fall_n/fe2/Relaxation.hh>
+#include <fall_n/fe2/TangentOptions.hh>
+#include <fall_n/fe2/RuntimeOptions.hh>
+#include <fall_n/fe2/Executor.hh>
+#include <fall_n/fe2/tangent_floor.hh>
+#include <fall_n/fe2/CoupledModel.hh>
 #include <fall_n/solve/Steppable.hh>
-#include "../reconstruction/FieldTransfer.hh"
-#include "../reconstruction/SectionOperatorValidationNorm.hh"
+#include <fall_n/fe2/SectionKinematics.hh>
+#include <fall_n/fe2/GapScales.hh>
 
 namespace fall_n::fe2 {
 
@@ -2346,5 +2345,3 @@ public:
 };
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_ANALYSIS_MULTISCALE_ANALYSIS_HH

@@ -2,7 +2,7 @@
 
 #include "doctest.h"
 
-#include "src/reconstruction/EnrichmentActivationPolicy.hh"
+#include <fall_n/fe2/Activation.hh>
 
 using namespace fall_n;
 

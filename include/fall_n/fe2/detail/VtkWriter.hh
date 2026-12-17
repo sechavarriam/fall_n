@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_RECONSTRUCTION_LOCAL_VTK_OUTPUT_WRITER_HH
-#define FALL_N_SRC_RECONSTRUCTION_LOCAL_VTK_OUTPUT_WRITER_HH
+#pragma once
 
 #include <algorithm>
 #include <array>
@@ -15,7 +14,7 @@
 
 #include <petsc.h>
 
-#include "../analysis/MultiscaleCoordinator.hh"
+#include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/rc/BondSlip.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/io/vtk/cells.hh>
@@ -1032,5 +1031,3 @@ public:
 };
 
 }  // namespace fall_n::fe2::detail
-
-#endif // FALL_N_SRC_RECONSTRUCTION_LOCAL_VTK_OUTPUT_WRITER_HH

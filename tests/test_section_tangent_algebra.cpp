@@ -12,7 +12,7 @@
 
 #include <Eigen/Dense>
 
-#include "src/analysis/SectionTangentAlgebra.hh"
+#include <fall_n/fe2/tangent_floor.hh>
 
 namespace {
 

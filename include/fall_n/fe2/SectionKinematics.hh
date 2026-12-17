@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_RECONSTRUCTION_FIELD_TRANSFER_HH
-#define FALL_N_SRC_RECONSTRUCTION_FIELD_TRANSFER_HH
+#pragma once
 
 // =============================================================================
 //  FieldTransfer — Structural beam → Continuum sub-model field transfer
@@ -536,5 +535,3 @@ SubModelResult build_beam_submodel(
 
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_RECONSTRUCTION_FIELD_TRANSFER_HH
