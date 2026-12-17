@@ -482,7 +482,7 @@ public:
         }, model_);
     }
 
-    void set_vtk_crack_filter_mode(LocalVTKCrackFilterMode mode) noexcept
+    void set_vtk_crack_filter_mode(io::vtk::LocalVTKCrackFilterMode mode) noexcept
     {
         std::visit([&](auto& model) {
             if constexpr (requires { model.set_vtk_crack_filter_mode(mode); }) {
@@ -492,7 +492,7 @@ public:
     }
 
     void set_vtk_gauss_field_profile(
-        LocalVTKGaussFieldProfile profile) noexcept
+        io::vtk::LocalVTKGaussFieldProfile profile) noexcept
     {
         std::visit([&](auto& model) {
             if constexpr (requires {
@@ -503,7 +503,7 @@ public:
         }, model_);
     }
 
-    void set_vtk_placement_frame(LocalVTKPlacementFrame frame) noexcept
+    void set_vtk_placement_frame(io::vtk::LocalVTKPlacementFrame frame) noexcept
     {
         std::visit([&](auto& model) {
             if constexpr (requires { model.set_vtk_placement_frame(frame); }) {

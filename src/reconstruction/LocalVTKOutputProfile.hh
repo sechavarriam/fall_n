@@ -11,7 +11,7 @@
 
 #include <fall_n/util/Label.hh>
 
-namespace fall_n {
+namespace fall_n::io::vtk {
 
 // Files and arrays written by the local-model VTK writer.
 //   minimal  the mesh only: no quadrature-point arrays, no crack or rebar files
@@ -158,6 +158,6 @@ parse_local_vtk_placement_frame(std::string_view raw)
         raw, "--local-vtk-placement-frame");
 }
 
-} // namespace fall_n
+}  // namespace fall_n::io::vtk
 
 #endif // FALL_N_SRC_RECONSTRUCTION_LOCAL_VTK_OUTPUT_PROFILE_HH

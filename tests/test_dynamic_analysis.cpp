@@ -535,7 +535,7 @@ TEST_CASE("PVD writer") {
     auto tmp = std::filesystem::temp_directory_path() / "fall_n_test_dynamics";
     auto base = (tmp / "simulation").string();
 
-    PVDWriter pvd(base);
+    fall_n::io::vtk::PVDWriter pvd(base);
 
     auto snap0  = (tmp / "simulation_000000.vtu").string();
     auto snap42 = (tmp / "simulation_000042.vtu").string();

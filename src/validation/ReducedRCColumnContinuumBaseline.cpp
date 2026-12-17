@@ -977,7 +977,7 @@ template <typename ModelT>
 
     double sum = 0.0;
     for (const auto node_id : nodes) {
-        sum += query::nodal_dof_value(model, model.displacement(), node_id, dof);
+        sum += io::nodal_dof_value(model, model.displacement(), node_id, dof);
     }
     return sum / static_cast<double>(nodes.size());
 }
@@ -999,7 +999,7 @@ template <typename ModelT>
         .range = 0.0};
     for (const auto node_id : nodes) {
         const double value =
-            query::nodal_dof_value(model, model.displacement(), node_id, dof);
+            io::nodal_dof_value(model, model.displacement(), node_id, dof);
         stats.average += value;
         stats.min = std::min(stats.min, value);
         stats.max = std::max(stats.max, value);
@@ -1024,7 +1024,7 @@ template <typename ModelT>
         const auto& vertex = model.domain().vertex(node_id);
         const Eigen::Vector3d row{1.0, vertex.coord(0), vertex.coord(1)};
         const double uz =
-            query::nodal_dof_value(model, model.displacement(), node_id, 2);
+            io::nodal_dof_value(model, model.displacement(), node_id, 2);
         lhs += row * row.transpose();
         rhs += row * uz;
     }
@@ -1042,7 +1042,7 @@ template <typename ModelT>
     for (const auto node_id : top_face_nodes) {
         const auto& vertex = model.domain().vertex(node_id);
         const double uz =
-            query::nodal_dof_value(model, model.displacement(), node_id, 2);
+            io::nodal_dof_value(model, model.displacement(), node_id, 2);
         const double uz_fit =
             coeff(0) + coeff(1) * vertex.coord(0) +
             coeff(2) * vertex.coord(1);
@@ -1190,7 +1190,7 @@ template <typename ModelT>
     for (const auto& [host_node_id, weight] : weights) {
         for (std::size_t d = 0; d < 3; ++d) {
             u_host[static_cast<Eigen::Index>(d)] +=
-                weight * query::nodal_dof_value(
+                weight * io::nodal_dof_value(
                              model, model.displacement(), host_node_id, d);
         }
     }
@@ -1205,7 +1205,7 @@ template <typename ModelT>
     Eigen::Vector3d u_rebar = Eigen::Vector3d::Zero();
     for (std::size_t d = 0; d < 3; ++d) {
         u_rebar[static_cast<Eigen::Index>(d)] =
-            query::nodal_dof_value(model, model.displacement(), rebar_node_id, d);
+            io::nodal_dof_value(model, model.displacement(), rebar_node_id, d);
     }
     return u_rebar;
 }
@@ -1458,7 +1458,7 @@ template <typename ModelT, typename GeometryT>
         const double N = geom.shape(node, xi);
         for (std::size_t d = 0; d < 3; ++d) {
             displacement[static_cast<Eigen::Index>(d)] +=
-                N * query::nodal_dof_value(
+                N * io::nodal_dof_value(
                         model, model.displacement(), node_id, d);
         }
     }
@@ -1614,7 +1614,7 @@ void write_crack_planes_snapshot(
     crack_grid->GetCellData()->AddArray(crack_family_arr);
     crack_grid->GetCellData()->AddArray(element_arr);
     crack_grid->GetCellData()->AddArray(gauss_arr);
-    fall_n::vtk::write_vtu(crack_grid, filename);
+    io::vtk::write_vtu(crack_grid, filename);
 }
 
 template <typename ModelT>
@@ -1693,7 +1693,7 @@ void write_rebar_tubes_snapshot(
         tube_grid->GetCellData()->AddArray(axial_stress_arr);
         tube_grid->GetCellData()->AddArray(yield_ratio_arr);
         tube_grid->GetCellData()->AddArray(slip_arr);
-        fall_n::vtk::write_vtu(tube_grid, filename);
+        io::vtk::write_vtu(tube_grid, filename);
         return;
     }
 
@@ -1887,7 +1887,7 @@ void write_rebar_tubes_snapshot(
     tube_grid->GetCellData()->AddArray(bond_slip_axial_arr);
     tube_grid->GetCellData()->AddArray(bond_slip_transverse_arr);
     tube_grid->GetCellData()->AddArray(bond_slip_vector_arr);
-    fall_n::vtk::write_vtu(tube_grid, filename);
+    io::vtk::write_vtu(tube_grid, filename);
 }
 
 void write_hysteresis_csv(
@@ -3449,11 +3449,11 @@ run_reduced_rc_column_continuum_case_result_impl(
         });
     }
 
-    std::optional<PVDWriter> pvd_mesh{};
-    std::optional<PVDWriter> pvd_gauss{};
-    std::optional<PVDWriter> pvd_cracks{};
-    std::optional<PVDWriter> pvd_cracks_visible{};
-    std::optional<PVDWriter> pvd_rebar_tubes{};
+    std::optional<io::vtk::PVDWriter> pvd_mesh{};
+    std::optional<io::vtk::PVDWriter> pvd_gauss{};
+    std::optional<io::vtk::PVDWriter> pvd_cracks{};
+    std::optional<io::vtk::PVDWriter> pvd_cracks_visible{};
+    std::optional<io::vtk::PVDWriter> pvd_rebar_tubes{};
     const auto vtk_dir = std::filesystem::path(out_dir) / "vtk";
     if (spec.write_vtk) {
         std::filesystem::create_directories(vtk_dir);
@@ -3705,7 +3705,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                 return;
             }
 
-            fall_n::vtk::VTKModelExporter exporter{active_model};
+            io::vtk::VTKModelExporter exporter{active_model};
             exporter.set_displacement();
             exporter.compute_material_fields();
 

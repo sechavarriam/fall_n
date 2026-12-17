@@ -218,12 +218,12 @@ void write_element_vtk(const fall_n::mesh::Cell<3>& geom,
     mesh->SetPoints(points);
 
     vtkIdType ids[64];
-    const auto nn = fall_n::vtk::ordered_node_ids(geom, ids);
-    const auto ct = fall_n::vtk::cell_type_from(
+    const auto nn = fall_n::io::vtk::ordered_node_ids(geom, ids);
+    const auto ct = fall_n::io::vtk::cell_type_from(
         geom.tdim(), geom.num_nodes());
     mesh->InsertNextCell(ct, static_cast<vtkIdType>(nn), ids);
     attach_scalar_field(mesh, "nodal_sum_coords", nodal_scalar);
-    fall_n::vtk::write_vtu(
+    fall_n::io::vtk::write_vtu(
         mesh, (out_base / (prefix + "_mesh.vtu")).string());
 
     vtkNew<vtkPoints> gauss_points;
@@ -243,7 +243,7 @@ void write_element_vtk(const fall_n::mesh::Cell<3>& geom,
         gauss_grid->InsertNextCell(VTK_VERTEX, 1, &point_id);
     }
     attach_scalar_field(gauss_grid, "gauss_sum_coords", gauss_scalar);
-    fall_n::vtk::write_vtu(
+    fall_n::io::vtk::write_vtu(
         gauss_grid, (out_base / (prefix + "_gauss.vtu")).string());
 }
 
@@ -396,7 +396,7 @@ TEST_CASE("Tet10 geometry integrates the unit tetrahedron") {
 }
 
 TEST_CASE("VTK cell types of the serendipity elements") {
-    using namespace fall_n::vtk;
+    using namespace fall_n::io::vtk;
     CHECK(cell_type_from(2, 8) == VTK_QUADRATIC_QUAD);
     CHECK(cell_type_from(3, 20) == VTK_QUADRATIC_HEXAHEDRON);
     CHECK(cell_type_from(3, 10) == VTK_QUADRATIC_TETRA);

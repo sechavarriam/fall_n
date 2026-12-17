@@ -49,7 +49,7 @@
 #include <fall_n/util/Label.hh>
 
 
-namespace fall_n {
+namespace fall_n::io {
 
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -77,8 +77,8 @@ public:
     {
         if (ev.step % interval_ != 0) return;
 
-        const double max_ux = query::max_component_abs(model, 0);
-        const double max_uz = query::max_component_abs(model, 2);
+        const double max_ux = max_component_abs(model, 0);
+        const double max_uz = max_component_abs(model, 2);
 
         std::println("  [step {:4d}]  t = {:8.4f} s   max|ux| = {:10.4e} m   max|uz| = {:10.4e} m",
                      static_cast<int>(ev.step), ev.time, max_ux, max_uz);
@@ -96,6 +96,10 @@ public:
 //
 //  Writes StructuralVTMExporter snapshots + a PVD time-series file.
 //  Template parameters carry the exporter configuration to avoid type erasure.
+
+}  // namespace fall_n::io
+
+namespace fall_n::io::vtk {
 
 template <typename ModelT, typename ExporterFactory>
 class VTKSnapshotObserver : public solve::Observer<ModelT> {
@@ -157,6 +161,10 @@ public:
 };
 
 
+}  // namespace fall_n::io::vtk
+
+namespace fall_n::io {
+
 /// Convenience factory for creating VTKSnapshotObserver.
 ///
 /// The ExporterFactory callable must satisfy:   factory(const ModelT&) → exporter
@@ -173,7 +181,7 @@ auto make_vtk_observer(std::string output_dir,
                        std::string base_name,
                        int interval,
                        ExporterFactory factory) {
-    return VTKSnapshotObserver<ModelT, ExporterFactory>(
+    return vtk::VTKSnapshotObserver<ModelT, ExporterFactory>(
         std::move(output_dir),
         std::move(base_name),
         interval,
@@ -549,10 +557,10 @@ public:
     {
         if (ev.step % interval_ != 0) return;
 
-        const double u_norm = query::max_translation_norm(model);
-        const double ux = query::max_component_abs(model, 0);
-        const double uy = query::max_component_abs(model, 1);
-        const double uz = query::max_component_abs(model, 2);
+        const double u_norm = max_translation_norm(model);
+        const double ux = max_component_abs(model, 0);
+        const double uy = max_component_abs(model, 1);
+        const double uz = max_component_abs(model, 2);
 
         if (u_norm > peak_.max_displacement_norm)
             peak_.max_displacement_norm = u_norm;
@@ -584,6 +592,6 @@ public:
 };
 
 
-} // namespace fall_n
+}  // namespace fall_n::io
 
 #endif // FALL_N_ANALYSIS_OBSERVERS_HH

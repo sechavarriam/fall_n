@@ -28,18 +28,18 @@
 namespace fall_n {
 
 class LocalVTKOutputWriter {
-    std::optional<PVDWriter> pvd_mesh_{};
-    std::optional<PVDWriter> pvd_gauss_{};
-    std::optional<PVDWriter> pvd_cracks_{};
-    std::optional<PVDWriter> pvd_rebar_{};
+    std::optional<io::vtk::PVDWriter> pvd_mesh_{};
+    std::optional<io::vtk::PVDWriter> pvd_gauss_{};
+    std::optional<io::vtk::PVDWriter> pvd_cracks_{};
+    std::optional<io::vtk::PVDWriter> pvd_rebar_{};
     std::string output_dir_{};
     std::size_t parent_element_id_{0};
     std::size_t site_id_{0};
-    LocalVTKOutputProfile profile_{LocalVTKOutputProfile::Debug};
-    LocalVTKCrackFilterMode crack_filter_mode_{LocalVTKCrackFilterMode::Both};
-    LocalVTKGaussFieldProfile gauss_field_profile_{
-        LocalVTKGaussFieldProfile::Full};
-    LocalVTKPlacementFrame placement_frame_{LocalVTKPlacementFrame::Reference};
+    io::vtk::LocalVTKOutputProfile profile_{io::vtk::LocalVTKOutputProfile::Debug};
+    io::vtk::LocalVTKCrackFilterMode crack_filter_mode_{io::vtk::LocalVTKCrackFilterMode::Both};
+    io::vtk::LocalVTKGaussFieldProfile gauss_field_profile_{
+        io::vtk::LocalVTKGaussFieldProfile::Full};
+    io::vtk::LocalVTKPlacementFrame placement_frame_{io::vtk::LocalVTKPlacementFrame::Reference};
     // When false, the reconstructed continuum volume fields (per-Gauss stress,
     // strain and reconstructed material fields on the mesh, plus the separate
     // gauss-point stream) are suppressed.  The mesh geometry, the crack planes
@@ -53,7 +53,7 @@ class LocalVTKOutputWriter {
     [[nodiscard]] bool emits_volume_fields_() const noexcept
     {
         return emit_volume_fields_ &&
-               profile_ != LocalVTKOutputProfile::Minimal;
+               profile_ != io::vtk::LocalVTKOutputProfile::Minimal;
     }
 
     struct RebarBondSlipSample {
@@ -111,7 +111,7 @@ class LocalVTKOutputWriter {
         opening_vec_arr->SetName("crack_strain_vector");
         opening_vec_arr->SetNumberOfComponents(3);
 
-        auto state_arr = fall_n::vtk::make_code_array("crack_state");
+        auto state_arr = io::vtk::make_code_array("crack_state");
 
         vtkNew<vtkDoubleArray> plane_id_arr;
         plane_id_arr->SetName("crack_plane_id");
@@ -129,7 +129,7 @@ class LocalVTKOutputWriter {
         activation_time_arr->SetName("crack_activation_time");
         activation_time_arr->SetNumberOfComponents(1);
 
-        auto source_arr = fall_n::vtk::make_code_array("crack_source");
+        auto source_arr = io::vtk::make_code_array("crack_source");
 
         vtkNew<vtkDoubleArray> site_arr;
         site_arr->SetName("site_id");
@@ -196,9 +196,9 @@ class LocalVTKOutputWriter {
                 const Eigen::Vector3d opening_vec = opening * n_vec;
                 opening_vec_arr->InsertNextTuple3(
                     opening_vec[0], opening_vec[1], opening_vec[2]);
-                fall_n::vtk::push_code(state_arr.GetPointer(),
-                                       closed ? fall_n::vtk::CrackState::closed
-                                              : fall_n::vtk::CrackState::open);
+                io::vtk::push_code(state_arr.GetPointer(),
+                                       closed ? io::vtk::CrackState::closed
+                                              : io::vtk::CrackState::open);
                 plane_id_arr->InsertNextValue(static_cast<double>(plane_id));
                 sequence_id_arr->InsertNextValue(
                     static_cast<double>(sequence_id));
@@ -262,15 +262,15 @@ class LocalVTKOutputWriter {
         grid->GetCellData()->AddArray(parent_arr);
         grid->GetPointData()->AddArray(disp_arr);
         grid->GetPointData()->SetActiveVectors("displacement");
-        fall_n::vtk::add_legend<fall_n::vtk::CrackState>(
+        io::vtk::add_legend<io::vtk::CrackState>(
             grid->GetFieldData(), "crack_state");
         // crack_source stores the ordinal of xfem::XFEMCrackPlaneSource;
         // records of smeared local models keep the first one, unspecified.
-        fall_n::vtk::add_legend<xfem::PlaneSource>(
+        io::vtk::add_legend<xfem::PlaneSource>(
             grid->GetFieldData(), "crack_source");
-        fall_n::vtk::add_schema(grid->GetFieldData(),
-                                fall_n::vtk::local_schema_id);
-        fall_n::vtk::write_vtu(grid, filename);
+        io::vtk::add_schema(grid->GetFieldData(),
+                                io::vtk::local_schema_id);
+        io::vtk::write_vtu(grid, filename);
     }
 
     template <typename ModelT>
@@ -341,7 +341,7 @@ class LocalVTKOutputWriter {
 
             std::vector<vtkIdType> local_perm(nn);
             const std::size_t vtk_nn =
-                fall_n::vtk::node_ordering_into(1, nn, local_perm.data());
+                io::vtk::node_ordering_into(1, nn, local_perm.data());
             std::vector<vtkIdType> ids(vtk_nn);
             for (std::size_t vtk_k = 0; vtk_k < vtk_nn; ++vtk_k) {
                 auto& nd = domain.node(
@@ -357,7 +357,7 @@ class LocalVTKOutputWriter {
             }
 
             grid->InsertNextCell(
-                fall_n::vtk::cell_type_from(1, vtk_nn),
+                io::vtk::cell_type_from(1, vtk_nn),
                 static_cast<vtkIdType>(vtk_nn),
                 ids.data());
             area_arr->InsertNextValue(area);
@@ -407,9 +407,9 @@ class LocalVTKOutputWriter {
             grid->GetCellData()->AddArray(steel_stress_ratio_arr);
             grid->GetCellData()->AddArray(bar_id_arr);
         }
-        fall_n::vtk::add_schema(grid->GetFieldData(),
-                                fall_n::vtk::local_schema_id);
-        fall_n::vtk::write_vtu(grid, filename);
+        io::vtk::add_schema(grid->GetFieldData(),
+                                io::vtk::local_schema_id);
+        io::vtk::write_vtu(grid, filename);
     }
 
     template <typename ModelT>
@@ -703,7 +703,7 @@ class LocalVTKOutputWriter {
 
             std::vector<vtkIdType> local_perm(nn);
             const std::size_t vtk_nn =
-                fall_n::vtk::node_ordering_into(1, nn, local_perm.data());
+                io::vtk::node_ordering_into(1, nn, local_perm.data());
             std::vector<Eigen::Vector3d> coords(vtk_nn);
             std::vector<Eigen::Vector3d> disps(vtk_nn);
             std::vector<RebarBondSlipSample> bond_slips(vtk_nn);
@@ -783,9 +783,9 @@ class LocalVTKOutputWriter {
             grid->GetCellData()->AddArray(bond_slip_ratio_arr);
             grid->GetCellData()->AddArray(bond_slip_valid_arr);
         }
-        fall_n::vtk::add_schema(grid->GetFieldData(),
-                                fall_n::vtk::local_schema_id);
-        fall_n::vtk::write_vtu(grid, filename);
+        io::vtk::add_schema(grid->GetFieldData(),
+                                io::vtk::local_schema_id);
+        io::vtk::write_vtu(grid, filename);
     }
 
 public:
@@ -793,8 +793,8 @@ public:
 
     LocalVTKOutputWriter(std::string output_dir,
                          std::size_t parent_element_id,
-                         LocalVTKOutputProfile profile =
-                             LocalVTKOutputProfile::Debug,
+                         io::vtk::LocalVTKOutputProfile profile =
+                             io::vtk::LocalVTKOutputProfile::Debug,
                          std::size_t site_id =
                              std::numeric_limits<std::size_t>::max())
         : output_dir_{std::move(output_dir)}
@@ -814,22 +814,22 @@ public:
                            + std::to_string(site_id_) + "_rebar");
     }
 
-    void set_profile(LocalVTKOutputProfile profile) noexcept
+    void set_profile(io::vtk::LocalVTKOutputProfile profile) noexcept
     {
         profile_ = profile;
     }
 
-    void set_crack_filter_mode(LocalVTKCrackFilterMode mode) noexcept
+    void set_crack_filter_mode(io::vtk::LocalVTKCrackFilterMode mode) noexcept
     {
         crack_filter_mode_ = mode;
     }
 
-    void set_gauss_field_profile(LocalVTKGaussFieldProfile profile) noexcept
+    void set_gauss_field_profile(io::vtk::LocalVTKGaussFieldProfile profile) noexcept
     {
         gauss_field_profile_ = profile;
     }
 
-    void set_placement_frame(LocalVTKPlacementFrame frame) noexcept
+    void set_placement_frame(io::vtk::LocalVTKPlacementFrame frame) noexcept
     {
         placement_frame_ = frame;
     }
@@ -844,23 +844,23 @@ public:
         return emit_volume_fields_;
     }
 
-    [[nodiscard]] LocalVTKOutputProfile profile() const noexcept
+    [[nodiscard]] io::vtk::LocalVTKOutputProfile profile() const noexcept
     {
         return profile_;
     }
 
-    [[nodiscard]] LocalVTKCrackFilterMode crack_filter_mode() const noexcept
+    [[nodiscard]] io::vtk::LocalVTKCrackFilterMode crack_filter_mode() const noexcept
     {
         return crack_filter_mode_;
     }
 
-    [[nodiscard]] LocalVTKGaussFieldProfile
+    [[nodiscard]] io::vtk::LocalVTKGaussFieldProfile
     gauss_field_profile() const noexcept
     {
         return gauss_field_profile_;
     }
 
-    [[nodiscard]] LocalVTKPlacementFrame placement_frame() const noexcept
+    [[nodiscard]] io::vtk::LocalVTKPlacementFrame placement_frame() const noexcept
     {
         return placement_frame_;
     }
@@ -914,14 +914,14 @@ public:
     {
         const auto prefix = snapshot_prefix_(step_count);
 
-        fall_n::vtk::VTKModelExporter exporter{model};
+        io::vtk::VTKModelExporter exporter{model};
         exporter.set_gauss_field_profile(gauss_field_profile_);
         exporter.set_current_point_coordinates(
-            placement_frame_ == LocalVTKPlacementFrame::Current);
+            placement_frame_ == io::vtk::LocalVTKPlacementFrame::Current);
         exporter.set_displacement();
         if (emits_volume_fields_()) {
             exporter.compute_material_fields();
-            if (profile_ == LocalVTKOutputProfile::Publication) {
+            if (profile_ == io::vtk::LocalVTKOutputProfile::Publication) {
                 exporter.ensure_gauss_damage_crack_diagnostics();
             }
         }
@@ -935,14 +935,14 @@ public:
             exporter.write_gauss_points(prefix + "_gauss.vtu");
         }
 
-        if (placement_frame_ == LocalVTKPlacementFrame::Both) {
-            fall_n::vtk::VTKModelExporter current_exporter{model};
+        if (placement_frame_ == io::vtk::LocalVTKPlacementFrame::Both) {
+            io::vtk::VTKModelExporter current_exporter{model};
             current_exporter.set_gauss_field_profile(gauss_field_profile_);
             current_exporter.set_current_point_coordinates(true);
             current_exporter.set_displacement();
             if (emits_volume_fields_()) {
                 current_exporter.compute_material_fields();
-                if (profile_ == LocalVTKOutputProfile::Publication) {
+                if (profile_ == io::vtk::LocalVTKOutputProfile::Publication) {
                     current_exporter.ensure_gauss_damage_crack_diagnostics();
                 }
             }
@@ -965,13 +965,13 @@ public:
             pvd_gauss_->add_timestep(time, prefix + "_gauss.vtu");
         }
 
-        if (profile_ != LocalVTKOutputProfile::Minimal) {
+        if (profile_ != io::vtk::LocalVTKOutputProfile::Minimal) {
             const bool write_raw =
-                crack_filter_mode_ == LocalVTKCrackFilterMode::All ||
-                crack_filter_mode_ == LocalVTKCrackFilterMode::Both;
+                crack_filter_mode_ == io::vtk::LocalVTKCrackFilterMode::All ||
+                crack_filter_mode_ == io::vtk::LocalVTKCrackFilterMode::Both;
             const bool write_visible =
-                crack_filter_mode_ == LocalVTKCrackFilterMode::Visible ||
-                crack_filter_mode_ == LocalVTKCrackFilterMode::Both;
+                crack_filter_mode_ == io::vtk::LocalVTKCrackFilterMode::Visible ||
+                crack_filter_mode_ == io::vtk::LocalVTKCrackFilterMode::Both;
             if (write_raw) {
                 write_crack_planes_vtu_(prefix + "_cracks.vtu",
                                         sub,
@@ -997,7 +997,7 @@ public:
             }
         }
 
-        if (profile_ != LocalVTKOutputProfile::Minimal && sub.has_rebar()) {
+        if (profile_ != io::vtk::LocalVTKOutputProfile::Minimal && sub.has_rebar()) {
             write_rebar_vtu_(prefix + "_rebar.vtu", model, displacement, sub);
             write_rebar_tubes_vtu_(
                 prefix + "_rebar_tubes.vtu",

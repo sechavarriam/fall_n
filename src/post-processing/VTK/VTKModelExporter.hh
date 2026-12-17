@@ -97,7 +97,7 @@
 #include "src/reconstruction/LocalVTKOutputProfile.hh"
 #include <fall_n/util/Label.hh>
 
-namespace fall_n::vtk {
+namespace fall_n::io::vtk::detail {
 
 // ── Helper: strip InformationKey metadata from VTK arrays ────────────────
 //  vtkXMLWriter serialises internal InformationKeys (e.g. L2_NORM_RANGE)
@@ -116,10 +116,14 @@ inline void strip_array_information(vtkDataSetAttributes* dsa) {
     }
 }
 
+}  // namespace fall_n::io::vtk::detail
+
+namespace fall_n::io::vtk {
+
 // ── Helper: write a vtkUnstructuredGrid to .vtu file ─────────────────────
 inline void write_vtu(vtkUnstructuredGrid* grid, const std::string& filename) {
-    strip_array_information(grid->GetPointData());
-    strip_array_information(grid->GetCellData());
+    detail::strip_array_information(grid->GetPointData());
+    detail::strip_array_information(grid->GetCellData());
     vtkNew<vtkXMLUnstructuredGridWriter> writer;
     writer->SetFileName(filename.c_str());
     writer->SetInputData(grid);
@@ -168,6 +172,10 @@ std::size_t lumped_projection_weights_into(const GeometryLike& geom, double* out
     return nn;
 }
 
+}  // namespace fall_n::io::vtk
+
+namespace fall_n::io::vtk::detail {
+
 template <typename GeometryLike>
 bool has_strictly_positive_lumped_projection_weights(
     const GeometryLike& geom,
@@ -206,6 +214,10 @@ constexpr int patch_basis_size(int degree) noexcept {
         return degree == 1 ? 4 : 10;
     }
 }
+
+}  // namespace fall_n::io::vtk::detail
+
+namespace fall_n::io::vtk {
 
 template <std::size_t dim>
 void fill_patch_basis(const std::array<double, dim>& x,
@@ -254,7 +266,7 @@ void fill_patch_basis(const std::array<double, dim>& x,
 
 template <std::size_t dim>
 bool polynomial_patch_recover_to_point(
-    std::span<const PatchRecoveryObservation<dim>> observations,
+    std::span<const detail::PatchRecoveryObservation<dim>> observations,
     std::span<const double> flat_values,
     int num_components,
     const std::array<double, dim>& eval_coord,
@@ -302,7 +314,7 @@ bool polynomial_patch_recover_to_point(
         return weighted_average();
     }
 
-    constexpr int max_terms = patch_basis_size<dim>(2);
+    constexpr int max_terms = detail::patch_basis_size<dim>(2);
     constexpr int max_components = 6;
     if (num_components > max_components) {
         return weighted_average();
@@ -314,7 +326,7 @@ bool polynomial_patch_recover_to_point(
     using RHSMatrix = Eigen::Matrix<double, max_terms, max_components>;
 
     for (int degree = 2; degree >= 1; --degree) {
-        const int terms = patch_basis_size<dim>(degree);
+        const int terms = detail::patch_basis_size<dim>(degree);
         if (observations.size() < static_cast<std::size_t>(terms)) {
             continue;
         }
@@ -575,8 +587,8 @@ private:
         vtkIdType ordered_ids[MAX_VTK_NODES];
 
         for (auto& elem : domain.cells()) {
-            auto nn = fall_n::vtk::ordered_node_ids(elem, ordered_ids);
-            auto ct = fall_n::vtk::cell_type_from(
+            auto nn = ordered_node_ids(elem, ordered_ids);
+            auto ct = cell_type_from(
                 elem.tdim(), elem.num_nodes());
             mesh_grid_->InsertNextCell(
                 ct, static_cast<vtkIdType>(nn), ordered_ids);
@@ -909,7 +921,7 @@ private:
                                                std::string_view prefix,
                                                const std::vector<double>& data)
     {
-        constexpr auto suffixes = fall_n::vtk::detail::voigt_component_suffixes<dim>();
+        constexpr auto suffixes = detail::voigt_component_suffixes<dim>();
         constexpr std::size_t ncomp = suffixes.size();
         const auto num_tuples = data.size() / ncomp;
 
@@ -938,7 +950,7 @@ private:
                                           const std::vector<double>& data)
     {
         constexpr std::size_t ncomp =
-            fall_n::vtk::detail::voigt_components<dim>();
+            detail::voigt_components<dim>();
         const auto num_tuples = data.size() / ncomp;
 
         append_tensor_component_fields(storage, prefix, data);
@@ -954,7 +966,7 @@ private:
 
         for (std::size_t tuple = 0; tuple < num_tuples; ++tuple) {
             const auto scalars =
-                fall_n::vtk::detail::derive_stress_field_scalars<dim>(
+                detail::derive_stress_field_scalars<dim>(
                     data.data() + tuple * ncomp);
 
             trace[tuple] = scalars.trace;
@@ -996,7 +1008,7 @@ private:
                                           const std::vector<double>& data)
     {
         constexpr std::size_t ncomp =
-            fall_n::vtk::detail::voigt_components<dim>();
+            detail::voigt_components<dim>();
         const auto num_tuples = data.size() / ncomp;
 
         append_tensor_component_fields(storage, prefix, data);
@@ -1008,7 +1020,7 @@ private:
 
         for (std::size_t tuple = 0; tuple < num_tuples; ++tuple) {
             const auto scalars =
-                fall_n::vtk::detail::derive_strain_field_scalars<dim>(
+                detail::derive_strain_field_scalars<dim>(
                     data.data() + tuple * ncomp);
 
             trace[tuple] = scalars.trace;
@@ -1280,7 +1292,7 @@ private:
             }
         }
 
-        std::vector<std::vector<PatchRecoveryObservation<dim>>> patches(num_nodes);
+        std::vector<std::vector<detail::PatchRecoveryObservation<dim>>> patches(num_nodes);
         for (std::size_t node = 0; node < num_nodes; ++node) {
             patches[node].reserve(patch_sizes[node]);
         }
@@ -1297,7 +1309,7 @@ private:
                 const double sample_weight =
                     std::abs(geom->weight(g) * geom->measure_density(xi));
 
-                PatchRecoveryObservation<dim> observation{
+                detail::PatchRecoveryObservation<dim> observation{
                     .coord = x,
                     .weight = sample_weight,
                     .value_index = gp_offset + g,
@@ -1319,7 +1331,7 @@ private:
         for (std::size_t node = 0; node < num_nodes; ++node) {
             recovered.fill(0.0);
             const auto& eval_coord = domain.vertex(node).coord();
-            const std::span<const PatchRecoveryObservation<dim>> patch{
+            const std::span<const detail::PatchRecoveryObservation<dim>> patch{
                 patches[node].data(), patches[node].size()};
 
             if (!polynomial_patch_recover_to_point<dim>(
@@ -1353,7 +1365,7 @@ private:
                 if (geom == nullptr) {
                     return MaterialFieldProjection::VolumeWeightedAveraging;
                 }
-                if (!has_strictly_positive_lumped_projection_weights(*geom)) {
+                if (!detail::has_strictly_positive_lumped_projection_weights(*geom)) {
                     return MaterialFieldProjection::PolynomialPatchRecovery;
                 }
             }
@@ -2301,7 +2313,7 @@ public:
 
         set_active_mesh_point_fields(mesh_grid_);
         add_schema(mesh_grid_->GetFieldData(), model_schema_id);
-        fall_n::vtk::write_vtu(mesh_grid_, filename);
+        write_vtu(mesh_grid_, filename);
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -2378,7 +2390,7 @@ public:
 
         set_active_gauss_point_fields(gauss_grid_);
         add_schema(gauss_grid_->GetFieldData(), model_schema_id);
-        fall_n::vtk::write_vtu(gauss_grid_, filename);
+        write_vtu(gauss_grid_, filename);
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -2399,6 +2411,6 @@ public:
     }
 };
 
-} // namespace fall_n::vtk
+}  // namespace fall_n::io::vtk
 
 #endif // FALL_N_VTK_MODEL_EXPORTER_HH

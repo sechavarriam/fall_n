@@ -40,8 +40,8 @@ class SubModelEvolver {
     MultiscaleSubModel* sub_;      // non-owning — lives in MultiscaleCoordinator
     double              fc_;       // f'c [MPa]
 
-    PVDWriter           pvd_mesh_;
-    PVDWriter           pvd_gauss_;
+    io::vtk::PVDWriter           pvd_mesh_;
+    io::vtk::PVDWriter           pvd_gauss_;
     std::string         output_dir_;
     int                 vtk_interval_;
     int                 step_count_{0};

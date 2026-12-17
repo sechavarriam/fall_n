@@ -1231,13 +1231,13 @@ void append_runtime_observables(
     const double actual_tip_lateral_displacement =
         model.prescribed_value(top_node, 0);
     const double actual_tip_lateral_total_state_displacement =
-        query::nodal_dof_value(model, model.displacement(), top_node, 0);
+        io::nodal_dof_value(model, model.displacement(), top_node, 0);
     const double prescribed_top_bending_rotation =
         model.prescribed_value(top_node, 4);
     const double actual_top_bending_rotation =
-        query::nodal_dof_value(model, model.displacement(), top_node, 4);
+        io::nodal_dof_value(model, model.displacement(), top_node, 4);
     const double top_axial_displacement =
-        query::nodal_dof_value(model, model.displacement(), top_node, 2);
+        io::nodal_dof_value(model, model.displacement(), top_node, 2);
     const double base_shear =
         extract_support_resultant_component(model, base_nodes, 0);
     const double base_axial_reaction =
@@ -1489,20 +1489,20 @@ run_reduced_rc_column_small_strain_beam_case_impl(
         reference_spec.steel_E_mpa > 0.0
             ? reference_spec.steel_fy_mpa / reference_spec.steel_E_mpa
             : 0.0;
-    auto vtk_beam_profile = fall_n::reconstruction::RectangularSectionProfile<2>{
+    auto vtk_beam_profile = io::vtk::RectangularSectionProfile<2>{
         reference_spec.section_b_m, reference_spec.section_h_m};
-    auto vtk_shell_profile = fall_n::reconstruction::ShellThicknessProfile<3>{};
-    std::unique_ptr<PVDWriter> vtk_pvd;
+    auto vtk_shell_profile = io::vtk::ShellThicknessProfile<3>{};
+    std::unique_ptr<io::vtk::PVDWriter> vtk_pvd;
     if (vtk_enabled) {
         std::filesystem::create_directories(
             spec.vtk_output_directory + "/vtk");
-        vtk_pvd = std::make_unique<PVDWriter>(
+        vtk_pvd = std::make_unique<io::vtk::PVDWriter>(
             spec.vtk_output_directory + "/vtk/column");
     }
     const auto write_vtk_snapshot = [&](const BeamModel& m,
                                         int runtime_step,
                                         double runtime_p) {
-        fall_n::vtk::StructuralVTMExporter vtm{
+        io::vtk::StructuralVTMExporter vtm{
             const_cast<BeamModel&>(m), vtk_beam_profile, vtk_shell_profile};
         vtm.set_displacement(m.displacement());
         vtm.set_yield_strain(vtk_yield_strain);
@@ -1620,13 +1620,13 @@ run_reduced_rc_column_small_strain_beam_case_impl(
         const double target_drift = target_drift_at(cfg, logical_p);
         const double actual_tip_lateral_displacement = m.prescribed_value(top_node, 0);
         const double actual_tip_lateral_total_state_displacement =
-            query::nodal_dof_value(m, m.displacement(), top_node, 0);
+            io::nodal_dof_value(m, m.displacement(), top_node, 0);
         const double prescribed_top_bending_rotation =
             m.prescribed_value(top_node, 4);
         const double actual_top_bending_rotation =
-            query::nodal_dof_value(m, m.displacement(), top_node, 4);
+            io::nodal_dof_value(m, m.displacement(), top_node, 4);
         const double top_axial_displacement =
-            query::nodal_dof_value(m, m.displacement(), top_node, 2);
+            io::nodal_dof_value(m, m.displacement(), top_node, 2);
         const double base_shear =
             extract_support_resultant_component(m, base_nodes, 0);
         const double base_axial_reaction =

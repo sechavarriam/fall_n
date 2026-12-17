@@ -407,6 +407,10 @@ auto make_damage_criterion(std::string name, Fn&& fn) {
 }
 
 
+}  // namespace fall_n::solve
+
+namespace fall_n::io {
+
 /// Observer that evaluates a criterion on every element during a run and ranks the elements.
 ///
 /// Every interval steps it evaluates the criterion on all elements and keeps the elements with
@@ -530,4 +534,4 @@ private:
 };
 
 
-}  // namespace fall_n::solve
+}  // namespace fall_n::io

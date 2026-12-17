@@ -25,7 +25,7 @@
 #include <fall_n/mat/sample_curve.hh>
 #include "VTKLabelArrays.hh"
 
-namespace fall_n::vtk {
+namespace fall_n::io::vtk {
 
 // Schema id of the CSV files of the curve writer (series tables and index).
 inline constexpr std::string_view curve_csv_schema_id{"fall_n.csv.curve/1"};
@@ -400,6 +400,6 @@ public:
     }
 };
 
-} // namespace fall_n::vtk
+}  // namespace fall_n::io::vtk
 
 #endif // FALL_N_VTK_CONSTITUTIVE_CURVE_WRITER_HH

@@ -1625,7 +1625,7 @@ int run_beam_trial(const Options& options)
         std::filesystem::create_directories(vtk_dir);
         std::ostringstream tag;
         tag << "beam_" << std::setw(5) << std::setfill('0') << frame_index;
-        fall_n::vtk::VTKModelExporter exporter{model};
+        fall_n::io::vtk::VTKModelExporter exporter{model};
         exporter.set_displacement();
         exporter.compute_material_fields();
         const std::string mesh_name = tag.str() + "_mesh.vtu";

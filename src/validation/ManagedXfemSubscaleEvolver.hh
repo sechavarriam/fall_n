@@ -295,7 +295,7 @@ public:
         return last_transition_control_;
     }
 
-    void set_vtk_output_profile(LocalVTKOutputProfile profile) noexcept
+    void set_vtk_output_profile(io::vtk::LocalVTKOutputProfile profile) noexcept
     {
         vtk_output_profile_ = profile;
         if (adapter_) {
@@ -303,7 +303,7 @@ public:
         }
     }
 
-    void set_vtk_crack_filter_mode(LocalVTKCrackFilterMode mode) noexcept
+    void set_vtk_crack_filter_mode(io::vtk::LocalVTKCrackFilterMode mode) noexcept
     {
         vtk_crack_filter_mode_ = mode;
         if (adapter_) {
@@ -312,7 +312,7 @@ public:
     }
 
     void set_vtk_gauss_field_profile(
-        LocalVTKGaussFieldProfile profile) noexcept
+        io::vtk::LocalVTKGaussFieldProfile profile) noexcept
     {
         vtk_gauss_field_profile_ = profile;
         if (adapter_) {
@@ -320,7 +320,7 @@ public:
         }
     }
 
-    void set_vtk_placement_frame(LocalVTKPlacementFrame frame) noexcept
+    void set_vtk_placement_frame(io::vtk::LocalVTKPlacementFrame frame) noexcept
     {
         vtk_placement_frame_ = frame;
         if (adapter_) {
@@ -336,18 +336,18 @@ public:
         }
     }
 
-    [[nodiscard]] LocalVTKOutputProfile vtk_output_profile() const noexcept
+    [[nodiscard]] io::vtk::LocalVTKOutputProfile vtk_output_profile() const noexcept
     {
         return vtk_output_profile_;
     }
 
-    [[nodiscard]] LocalVTKGaussFieldProfile
+    [[nodiscard]] io::vtk::LocalVTKGaussFieldProfile
     vtk_gauss_field_profile() const noexcept
     {
         return vtk_gauss_field_profile_;
     }
 
-    [[nodiscard]] LocalVTKPlacementFrame vtk_placement_frame() const noexcept
+    [[nodiscard]] io::vtk::LocalVTKPlacementFrame vtk_placement_frame() const noexcept
     {
         return vtk_placement_frame_;
     }
@@ -1275,19 +1275,19 @@ private:
     int step_count_{0};
     bool has_committed_control_{false};
     bool vtk_output_configured_{false};
-    LocalVTKOutputProfile vtk_output_profile_{LocalVTKOutputProfile::Debug};
-    LocalVTKCrackFilterMode vtk_crack_filter_mode_{
-        LocalVTKCrackFilterMode::Both};
-    LocalVTKGaussFieldProfile vtk_gauss_field_profile_{
-        LocalVTKGaussFieldProfile::Full};
-    LocalVTKPlacementFrame vtk_placement_frame_{
-        LocalVTKPlacementFrame::Reference};
+    io::vtk::LocalVTKOutputProfile vtk_output_profile_{io::vtk::LocalVTKOutputProfile::Debug};
+    io::vtk::LocalVTKCrackFilterMode vtk_crack_filter_mode_{
+        io::vtk::LocalVTKCrackFilterMode::Both};
+    io::vtk::LocalVTKGaussFieldProfile vtk_gauss_field_profile_{
+        io::vtk::LocalVTKGaussFieldProfile::Full};
+    io::vtk::LocalVTKPlacementFrame vtk_placement_frame_{
+        io::vtk::LocalVTKPlacementFrame::Reference};
     bool vtk_emit_volume_fields_{true};
     std::filesystem::path vtk_output_dir_{};
-    std::optional<PVDWriter> pvd_mesh_{};
-    std::optional<PVDWriter> pvd_gauss_{};
-    std::optional<PVDWriter> pvd_cracks_{};
-    std::optional<PVDWriter> pvd_rebar_{};
+    std::optional<io::vtk::PVDWriter> pvd_mesh_{};
+    std::optional<io::vtk::PVDWriter> pvd_gauss_{};
+    std::optional<io::vtk::PVDWriter> pvd_cracks_{};
+    std::optional<io::vtk::PVDWriter> pvd_rebar_{};
 };
 
 static_assert(LocalModelAdapter<ManagedXfemSubscaleEvolver>);

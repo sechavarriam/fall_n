@@ -325,10 +325,10 @@ static void run_seismic(Formulation formulation) {
 
     // VTK factory
     auto vtk_factory = [](const StructuralModel& m) {
-        return fall_n::vtk::StructuralVTMExporter(
+        return fall_n::io::vtk::StructuralVTMExporter(
             m,
-            fall_n::reconstruction::RectangularSectionProfile<2>{BEAM_B, BEAM_H},
-            fall_n::reconstruction::ShellThicknessProfile<5>{});
+            fall_n::io::vtk::RectangularSectionProfile<2>{BEAM_B, BEAM_H},
+            fall_n::io::vtk::ShellThicknessProfile<5>{});
     };
 
     // ── Damage criterion (injection point) ──────────────────────
@@ -342,29 +342,29 @@ static void run_seismic(Formulation formulation) {
     //  Heuristic: fibers with area < 0.001 m² are rebar (steel);
     //  larger patches are concrete.  Users can inject a more precise
     //  classifier based on element/section knowledge.
-    fall_n::FiberClassifier fiber_classifier =
+    fall_n::io::FiberClassifier fiber_classifier =
         [](std::size_t /*elem*/, std::size_t /*gp*/, std::size_t /*fi*/,
-           double /*y*/, double /*z*/, double area) -> fall_n::FiberMaterialClass
+           double /*y*/, double /*z*/, double area) -> fall_n::io::FiberMaterialClass
         {
             return (area < 0.001)
-                ? fall_n::FiberMaterialClass::Steel
-                : fall_n::FiberMaterialClass::Concrete;
+                ? fall_n::io::FiberMaterialClass::Steel
+                : fall_n::io::FiberMaterialClass::Concrete;
         };
 
     // ── Compose observers ───────────────────────────────────────
     auto observers = fall_n::solve::make_composite_observer<StructuralModel>(
-        fall_n::ConsoleProgressObserver<StructuralModel>{20},
-        fall_n::make_vtk_observer<StructuralModel>(
+        fall_n::io::ConsoleProgressObserver<StructuralModel>{20},
+        fall_n::io::make_vtk_observer<StructuralModel>(
             OUT, "seismic_building", VTK_INTERVAL, vtk_factory),
-        fall_n::NodeRecorder<StructuralModel>{
+        fall_n::io::NodeRecorder<StructuralModel>{
             {{static_cast<std::size_t>(roof_node), 0},    // ux (seismic dir)
              {static_cast<std::size_t>(roof_node), 1},    // uy
              {static_cast<std::size_t>(roof_node), 2}},   // uz
             1  // every step
         },
-        fall_n::MaxResponseTracker<StructuralModel>{1},
-        fall_n::solve::DamageTracker<StructuralModel>{damage_criterion, DAMAGE_INTERVAL, 10},
-        fall_n::FiberHysteresisRecorder<StructuralModel>{
+        fall_n::io::MaxResponseTracker<StructuralModel>{1},
+        fall_n::io::DamageTracker<StructuralModel>{damage_criterion, DAMAGE_INTERVAL, 10},
+        fall_n::io::FiberHysteresisRecorder<StructuralModel>{
             damage_criterion, fiber_classifier, {}, 5, 1}
     );
 
@@ -406,12 +406,12 @@ static void run_seismic(Formulation formulation) {
     // ─────────────────────────────────────────────────────────────────────
     //  11. Final report
     // ─────────────────────────────────────────────────────────────────────
-    const auto roof_corner = fall_n::query::nodal_translation(
+    const auto roof_corner = fall_n::io::nodal_translation(
         model,
         grid.node_id(NUM_AXES_X - 1, NUM_AXES_Y - 1, NUM_STORIES));
 
-    const double max_u  = fall_n::query::max_translation_norm(model);
-    const double max_ux = fall_n::query::max_component_abs(model, 0);
+    const double max_u  = fall_n::io::max_translation_norm(model);
+    const double max_ux = fall_n::io::max_component_abs(model, 0);
     const double roof_drift_ratio = roof_corner[0] / grid.z_levels.back();
 
     std::println("\n════════════════════════════════════════════════════════════════");

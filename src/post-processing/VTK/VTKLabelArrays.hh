@@ -28,7 +28,7 @@
 
 #include <fall_n/util/Label.hh>
 
-namespace fall_n::vtk {
+namespace fall_n::io::vtk {
 
 // ── Schema ids ───────────────────────────────────────────────────────────────
 
@@ -150,6 +150,6 @@ inline void add_schema(vtkFieldData* field_data, std::string_view id)
     field_data->AddArray(schema);
 }
 
-} // namespace fall_n::vtk
+}  // namespace fall_n::io::vtk
 
 #endif // FALL_N_SRC_POST_PROCESSING_VTK_VTK_LABEL_ARRAYS_HH

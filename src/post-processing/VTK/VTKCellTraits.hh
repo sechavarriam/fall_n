@@ -19,7 +19,7 @@
 #include <vtkCellType.h>
 #include <vtkType.h>
 
-namespace fall_n::vtk {
+namespace fall_n::io::vtk {
 
 // ── Cell type lookup: (topological_dim, num_nodes) → VTK enum ───────────
 
@@ -170,6 +170,6 @@ std::size_t ordered_node_ids(const ElementLike& elem, vtkIdType* out) {
     return nn;
 }
 
-} // namespace fall_n::vtk
+}  // namespace fall_n::io::vtk
 
 #endif // FALL_N_VTK_CELL_TRAITS_HH

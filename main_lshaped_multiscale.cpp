@@ -342,23 +342,23 @@ int main(int argc, char* argv[]) {
     solve::MaxStrain damage_crit{EPS_YIELD};
 
     // Damage tracker: keep top-10 elements
-    solve::DamageTracker<StructModel> damage_tracker{damage_crit, 1, 10};
+    io::DamageTracker<StructModel> damage_tracker{damage_crit, 1, 10};
 
     // Fiber hysteresis recorder: top-5 per material class
     // Classifier: steel fibers have area < 0.001 m² (typical bar ~300 mm²)
     auto fiber_classifier = [](std::size_t, std::size_t, std::size_t,
-                               double, double, double area) -> FiberMaterialClass {
-        return (area < 0.001) ? FiberMaterialClass::Steel
-                              : FiberMaterialClass::Concrete;
+                               double, double, double area) -> io::FiberMaterialClass {
+        return (area < 0.001) ? io::FiberMaterialClass::Steel
+                              : io::FiberMaterialClass::Concrete;
     };
-    FiberHysteresisRecorder<StructModel> hysteresis_rec{
+    io::FiberHysteresisRecorder<StructModel> hysteresis_rec{
         damage_crit, fiber_classifier, {}, 5, 1};
 
     // Node recorder: roof displacement at top corner nodes
     //  The top level = NUM_STORIES, so z = NUM_STORIES * STORY_HEIGHT
     //  We track DOFs 0 (X), 1 (Y) at a few top nodes
     const int top_level = NUM_STORIES;
-    std::vector<NodeRecorder<StructModel>::Channel> disp_channels;
+    std::vector<io::NodeRecorder<StructModel>::Channel> disp_channels;
     for (int ix = 0; ix < static_cast<int>(X_GRID.size()); ++ix) {
         for (int iy = 0; iy < static_cast<int>(Y_GRID.size()); ++iy) {
             if (!grid.is_node_active(ix, iy, top_level)) continue;
@@ -368,7 +368,7 @@ int main(int argc, char* argv[]) {
             disp_channels.push_back({nid, 2});  // Z
         }
     }
-    NodeRecorder<StructModel> node_rec{disp_channels, 1};
+    io::NodeRecorder<StructModel> node_rec{disp_channels, 1};
 
     // Composite observer
     auto composite = solve::make_composite_observer<StructModel>(
@@ -501,10 +501,10 @@ int main(int argc, char* argv[]) {
     std::filesystem::create_directories(OUT + "recorders/");
 
     {
-        fall_n::vtk::StructuralVTMExporter vtm{
+        io::vtk::StructuralVTMExporter vtm{
             model,
-            fall_n::reconstruction::RectangularSectionProfile<2>{COL_B, COL_H},
-            fall_n::reconstruction::ShellThicknessProfile<5>{}
+            io::vtk::RectangularSectionProfile<2>{COL_B, COL_H},
+            io::vtk::ShellThicknessProfile<5>{}
         };
         vtm.set_displacement(model.displacement());
         vtm.set_yield_strain(EPS_YIELD);
@@ -647,10 +647,10 @@ int main(int argc, char* argv[]) {
                  analysis.model().num_local_models());
 
     const std::string evol_frame_dir = OUT + "evolution";
-    PVDWriter pvd_global(evol_frame_dir + "/frame");
+    io::vtk::PVDWriter pvd_global(evol_frame_dir + "/frame");
 
-    auto beam_profile  = fall_n::reconstruction::RectangularSectionProfile<2>{COL_B, COL_H};
-    auto shell_profile = fall_n::reconstruction::ShellThicknessProfile<5>{};
+    auto beam_profile  = io::vtk::RectangularSectionProfile<2>{COL_B, COL_H};
+    auto shell_profile = io::vtk::ShellThicknessProfile<5>{};
 
     int    evol_step       = 0;
     double evol_max_damage = peak_damage_global;
@@ -742,7 +742,7 @@ int main(int argc, char* argv[]) {
         if (evol_step % EVOL_VTK_INTERVAL == 0) {
             const auto vtm_file = std::format("{}/frame_{:06d}.vtm",
                                               evol_frame_dir, evol_step);
-            fall_n::vtk::StructuralVTMExporter vtm{model, beam_profile, shell_profile};
+            io::vtk::StructuralVTMExporter vtm{model, beam_profile, shell_profile};
             vtm.set_displacement(model.displacement());
             vtm.set_yield_strain(EPS_YIELD);
             vtm.write(vtm_file);

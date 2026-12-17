@@ -134,7 +134,7 @@ template <typename ModelT>
     return max_damage;
 }
 
-[[nodiscard]] inline FiberMaterialClass classify_table_fiber(
+[[nodiscard]] inline io::FiberMaterialClass classify_table_fiber(
     std::size_t,
     std::size_t,
     std::size_t,
@@ -143,8 +143,8 @@ template <typename ModelT>
     double area)
 {
     return (area < 0.001)
-         ? FiberMaterialClass::Steel
-         : FiberMaterialClass::Concrete;
+         ? io::FiberMaterialClass::Steel
+         : io::FiberMaterialClass::Concrete;
 }
 
 template <typename ModelT>

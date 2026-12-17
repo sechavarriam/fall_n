@@ -355,24 +355,24 @@ int main(int argc, char* argv[]) {
     std::println("\n[7] Setting up observers...");
 
     solve::MaxStrain damage_crit{EPS_YIELD};
-    solve::DamageTracker<StructModel> damage_tracker{damage_crit, 1, 4};
+    io::DamageTracker<StructModel> damage_tracker{damage_crit, 1, 4};
 
     auto fiber_classifier = [](std::size_t, std::size_t, std::size_t,
-                               double, double, double area) -> FiberMaterialClass {
-        return (area < 0.001) ? FiberMaterialClass::Steel
-                              : FiberMaterialClass::Concrete;
+                               double, double, double area) -> io::FiberMaterialClass {
+        return (area < 0.001) ? io::FiberMaterialClass::Steel
+                              : io::FiberMaterialClass::Concrete;
     };
-    FiberHysteresisRecorder<StructModel> hysteresis_rec{
+    io::FiberHysteresisRecorder<StructModel> hysteresis_rec{
         damage_crit, fiber_classifier, {}, 4, 1};
 
     // Record 4 slab corners (roof nodes): 4, 7, 16, 19
-    std::vector<NodeRecorder<StructModel>::Channel> disp_channels;
+    std::vector<io::NodeRecorder<StructModel>::Channel> disp_channels;
     for (PetscInt nid : {4, 7, 16, 19}) {
         disp_channels.push_back({static_cast<std::size_t>(nid), 0});
         disp_channels.push_back({static_cast<std::size_t>(nid), 1});
         disp_channels.push_back({static_cast<std::size_t>(nid), 2});
     }
-    NodeRecorder<StructModel> node_rec{disp_channels, 1};
+    io::NodeRecorder<StructModel> node_rec{disp_channels, 1};
 
     auto composite = solve::make_composite_observer<StructModel>(
         std::move(damage_tracker), std::move(hysteresis_rec), std::move(node_rec));
@@ -478,10 +478,10 @@ int main(int argc, char* argv[]) {
 
         // Still export VTK of the deformed frame
         {
-            fall_n::vtk::StructuralVTMExporter vtm{
+            io::vtk::StructuralVTMExporter vtm{
                 model,
-                fall_n::reconstruction::RectangularSectionProfile<2>{COL_B, COL_H},
-                fall_n::reconstruction::ShellThicknessProfile<3>{}};
+                io::vtk::RectangularSectionProfile<2>{COL_B, COL_H},
+                io::vtk::ShellThicknessProfile<3>{}};
             vtm.set_displacement(model.displacement());
             vtm.set_yield_strain(EPS_YIELD);
             vtm.write(OUT + "elastic_final.vtm");
@@ -540,10 +540,10 @@ int main(int argc, char* argv[]) {
     std::println("\n[11] Exporting global frame VTK at first yield...");
 
     {
-        fall_n::vtk::StructuralVTMExporter vtm{
+        io::vtk::StructuralVTMExporter vtm{
             model,
-            fall_n::reconstruction::RectangularSectionProfile<2>{COL_B, COL_H},
-            fall_n::reconstruction::ShellThicknessProfile<3>{}};
+            io::vtk::RectangularSectionProfile<2>{COL_B, COL_H},
+            io::vtk::ShellThicknessProfile<3>{}};
         vtm.set_displacement(model.displacement());
         vtm.set_yield_strain(EPS_YIELD);
         vtm.write(OUT + "yield_state.vtm");
@@ -703,10 +703,10 @@ int main(int argc, char* argv[]) {
                  analysis.model().num_local_models());
 
     const std::string evol_frame_dir = OUT + "evolution";
-    PVDWriter pvd_global(evol_frame_dir + "/frame");
+    io::vtk::PVDWriter pvd_global(evol_frame_dir + "/frame");
 
-    auto beam_profile  = fall_n::reconstruction::RectangularSectionProfile<2>{COL_B, COL_H};
-    auto shell_profile = fall_n::reconstruction::ShellThicknessProfile<3>{};
+    auto beam_profile  = io::vtk::RectangularSectionProfile<2>{COL_B, COL_H};
+    auto shell_profile = io::vtk::ShellThicknessProfile<3>{};
 
     int    evol_step       = 0;
     double evol_max_damage = peak_damage_global;
@@ -838,7 +838,7 @@ int main(int argc, char* argv[]) {
         if (evol_step % FRAME_VTK_INTERVAL == 0) {
             const auto vtm_file = std::format("{}/frame_{:06d}.vtm",
                                               evol_frame_dir, evol_step);
-            fall_n::vtk::StructuralVTMExporter vtm{model, beam_profile, shell_profile};
+            io::vtk::StructuralVTMExporter vtm{model, beam_profile, shell_profile};
             vtm.set_displacement(model.displacement());
             vtm.set_yield_strain(EPS_YIELD);
             vtm.write(vtm_file);
@@ -877,7 +877,7 @@ int main(int argc, char* argv[]) {
         PetscReal t_end;
         TSGetTime(solver.ts(), &t_end);
         const auto vtm_file = std::format("{}/frame_final.vtm", evol_frame_dir);
-        fall_n::vtk::StructuralVTMExporter vtm{model, beam_profile, shell_profile};
+        io::vtk::StructuralVTMExporter vtm{model, beam_profile, shell_profile};
         vtm.set_displacement(model.displacement());
         vtm.set_yield_strain(EPS_YIELD);
         vtm.write(vtm_file);

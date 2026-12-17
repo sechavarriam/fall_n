@@ -413,7 +413,7 @@ int main(int argc, char* argv[]) {
     std::println("\n[6] Setting up observers and transition director...");
 
     solve::MaxStrain damage_crit{EPS_YIELD};
-    solve::DamageTracker<StructModel> damage_tracker{damage_crit, 1, 10};
+    io::DamageTracker<StructModel> damage_tracker{damage_crit, 1, 10};
 
     auto [director, transition_report] =
         solve::pause_on_damage<StructModel>(damage_crit, 0.80);
@@ -426,7 +426,7 @@ int main(int argc, char* argv[]) {
     // Node (3,2) might be inactive above cutout — check and use (2,2) instead
     const auto roof_n22 = grid.node_id(2, 2, NUM_STORIES);
 
-    NodeRecorder<StructModel> recorder({
+    io::NodeRecorder<StructModel> recorder({
         {static_cast<std::size_t>(roof_n00), 0},  // ux at (0,0,roof)
         {static_cast<std::size_t>(roof_n00), 1},  // uy at (0,0,roof)
         {static_cast<std::size_t>(roof_n30), 0},  // ux at (3,0,roof)
@@ -575,10 +575,10 @@ int main(int argc, char* argv[]) {
     std::filesystem::create_directories(OUT + "sub_models/");
 
     {
-        fall_n::vtk::StructuralVTMExporter vtm{
+        io::vtk::StructuralVTMExporter vtm{
             model,
-            fall_n::reconstruction::RectangularSectionProfile<2>{COL_B, COL_H},
-            fall_n::reconstruction::ShellThicknessProfile<5>{}
+            io::vtk::RectangularSectionProfile<2>{COL_B, COL_H},
+            io::vtk::ShellThicknessProfile<5>{}
         };
         vtm.set_displacement(model.displacement());
         vtm.set_yield_strain(EPS_YIELD);
@@ -702,10 +702,10 @@ int main(int argc, char* argv[]) {
 
     const std::string evol_frame_dir = OUT + "evolution";
     std::filesystem::create_directories(evol_frame_dir);
-    PVDWriter pvd_global(evol_frame_dir + "/frame");
+    io::vtk::PVDWriter pvd_global(evol_frame_dir + "/frame");
 
-    auto beam_profile  = fall_n::reconstruction::RectangularSectionProfile<2>{COL_B, COL_H};
-    auto shell_profile = fall_n::reconstruction::ShellThicknessProfile<5>{};
+    auto beam_profile  = io::vtk::RectangularSectionProfile<2>{COL_B, COL_H};
+    auto shell_profile = io::vtk::ShellThicknessProfile<5>{};
 
     int    evol_step       = 0;
     double evol_max_damage = peak_damage_global;
@@ -755,7 +755,7 @@ int main(int argc, char* argv[]) {
         if (evol_step % EVOL_VTK_INTERVAL == 0) {
             const auto vtm_file = std::format("{}/frame_{:06d}.vtm",
                                               evol_frame_dir, evol_step);
-            fall_n::vtk::StructuralVTMExporter vtm_exp{
+            io::vtk::StructuralVTMExporter vtm_exp{
                 model, beam_profile, shell_profile};
             vtm_exp.set_displacement(model.displacement());
             vtm_exp.set_yield_strain(EPS_YIELD);

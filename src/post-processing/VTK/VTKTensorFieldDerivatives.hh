@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <string_view>
 
-namespace fall_n::vtk::detail {
+namespace fall_n::io::vtk::detail {
 
 template <std::size_t dim>
 consteval std::size_t voigt_components() noexcept {
@@ -154,6 +154,6 @@ inline auto derive_strain_field_scalars(const double* voigt) noexcept
     return result;
 }
 
-} // namespace fall_n::vtk::detail
+}  // namespace fall_n::io::vtk::detail
 
 #endif // FALL_N_VTK_TENSOR_FIELD_DERIVATIVES_HH

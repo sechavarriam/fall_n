@@ -481,8 +481,8 @@ static std::vector<StepRecord> run_v2_continuum_impl(
     }
 
     std::filesystem::create_directories(out_dir + "/vtk");
-    PVDWriter pvd_mesh{out_dir + "/vtk/mesh"};
-    PVDWriter pvd_gauss{out_dir + "/vtk/gauss"};
+    io::vtk::PVDWriter pvd_mesh{out_dir + "/vtk/mesh"};
+    io::vtk::PVDWriter pvd_gauss{out_dir + "/vtk/gauss"};
 
     nl.set_step_callback([&](int step, double p, const MixedModel& m) {
         const double d = cfg.displacement(p);
@@ -490,7 +490,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
         records.push_back({step, p, d, shear});
 
         if (step % 5 == 0 || step == cfg.total_steps()) {
-            fall_n::vtk::VTKModelExporter exporter{const_cast<MixedModel&>(m)};
+            io::vtk::VTKModelExporter exporter{const_cast<MixedModel&>(m)};
             exporter.set_displacement();
             exporter.compute_material_fields();
 

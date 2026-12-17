@@ -378,15 +378,15 @@ static std::vector<StepRecord> run_case2_impl(
     }
 
     std::filesystem::create_directories(out_dir + "/vtk");
-    PVDWriter pvd_mesh{out_dir + "/vtk/mesh"};
-    PVDWriter pvd_gauss{out_dir + "/vtk/gauss"};
+    io::vtk::PVDWriter pvd_mesh{out_dir + "/vtk/mesh"};
+    io::vtk::PVDWriter pvd_gauss{out_dir + "/vtk/gauss"};
 
     nl.set_step_callback([&](int step, double p, const MixedModel& m) {
         const double d = cfg.displacement(p);
         const double shear = extract_base_shear_x(m, base_nodes);
         records.push_back({step, p, d, shear});
 
-        fall_n::vtk::VTKModelExporter exporter{const_cast<MixedModel&>(m)};
+        io::vtk::VTKModelExporter exporter{const_cast<MixedModel&>(m)};
         exporter.set_displacement();
         exporter.compute_material_fields();
 
@@ -556,7 +556,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
         nl{&model};
     std::filesystem::create_directories(out_dir + "/recorders");
     solve::MaxStrain damage_crit{EPS_YIELD};
-    FiberHysteresisRecorder<StructModel> hysteresis_rec{
+    io::FiberHysteresisRecorder<StructModel> hysteresis_rec{
         damage_crit, classify_table_fiber, {}, 5, 1};
     nl.set_observer(hysteresis_rec);
     std::ofstream global_csv(out_dir + "/recorders/global_history.csv");
@@ -569,12 +569,12 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
     const std::vector<std::size_t> base_nodes = {0, 1, 2, 3};
 
     std::filesystem::create_directories(out_dir + "/vtk");
-    PVDWriter pvd_table{out_dir + "/vtk/table"};
+    io::vtk::PVDWriter pvd_table{out_dir + "/vtk/table"};
 
     auto beam_profile =
-        fall_n::reconstruction::RectangularSectionProfile<2>{COL_B, COL_H};
+        io::vtk::RectangularSectionProfile<2>{COL_B, COL_H};
     auto shell_profile =
-        fall_n::reconstruction::ShellThicknessProfile<3>{};
+        io::vtk::ShellThicknessProfile<3>{};
 
     nl.set_step_callback([&](int step, double p, const StructModel& m) {
         const double d = cfg.displacement(p);
@@ -584,7 +584,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
         global_csv << step << "," << p << "," << d << "," << shear << ","
                    << peak_damage << "\n";
 
-        fall_n::vtk::StructuralVTMExporter vtm{const_cast<StructModel&>(m),
+        io::vtk::StructuralVTMExporter vtm{const_cast<StructModel&>(m),
                                                beam_profile, shell_profile};
         vtm.set_displacement(m.displacement());
         vtm.set_yield_strain(EPS_YIELD);

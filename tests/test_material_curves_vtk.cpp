@@ -146,7 +146,7 @@ TEST_CASE("VTK curve writer round trip") {
         output_dir / "material_hysteresis_curves_paraview_chart.py";
     const auto geometric_bundle_path = output_dir / "material_hysteresis_curves.vtm";
 
-    std::vector<fall_n::vtk::ConstitutiveCurveSeries> curves;
+    std::vector<fall_n::io::vtk::ConstitutiveCurveSeries> curves;
     curves.push_back({
         .name = "menegotto_cyclic",
         .abscissa_name = "strain",
@@ -178,7 +178,7 @@ TEST_CASE("VTK curve writer round trip") {
     std::filesystem::remove(index_path);
     std::filesystem::remove(chart_script_path);
 
-    fall_n::vtk::VTKConstitutiveCurveWriter writer;
+    fall_n::io::vtk::VTKConstitutiveCurveWriter writer;
     writer.write_table_bundle(curves, prefix.string());
 
     CHECK(std::filesystem::exists(index_path));

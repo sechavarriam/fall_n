@@ -109,7 +109,7 @@ struct ReducedRCManagedXfemLocalModelAdapterOptions {
 
 //  The snapshot value type now lives in reconstruction/ (the core evolver
 //  returns it too); this alias preserves the historical validation name.
-using ReducedRCManagedXfemLocalVTKSnapshot = LocalModelVTKSnapshot;
+using ReducedRCManagedXfemLocalVTKSnapshot = fe2::LocalModelVTKSnapshot;
 
 [[nodiscard]] constexpr std::string_view to_string(
     ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode mode) noexcept
@@ -296,23 +296,23 @@ public:
         options_.local_max_bisections = std::max(0, max_bisections);
     }
 
-    void set_vtk_output_profile(LocalVTKOutputProfile profile) noexcept
+    void set_vtk_output_profile(io::vtk::LocalVTKOutputProfile profile) noexcept
     {
         vtk_output_profile_ = profile;
     }
 
-    void set_vtk_crack_filter_mode(LocalVTKCrackFilterMode mode) noexcept
+    void set_vtk_crack_filter_mode(io::vtk::LocalVTKCrackFilterMode mode) noexcept
     {
         vtk_crack_filter_mode_ = mode;
     }
 
     void set_vtk_gauss_field_profile(
-        LocalVTKGaussFieldProfile profile) noexcept
+        io::vtk::LocalVTKGaussFieldProfile profile) noexcept
     {
         vtk_gauss_field_profile_ = profile;
     }
 
-    void set_vtk_placement_frame(LocalVTKPlacementFrame frame) noexcept
+    void set_vtk_placement_frame(io::vtk::LocalVTKPlacementFrame frame) noexcept
     {
         vtk_placement_frame_ = frame;
     }
@@ -334,18 +334,18 @@ public:
         maybe_activate_automatic_crack_plane_after_accepted_step_(sample);
     }
 
-    [[nodiscard]] LocalVTKOutputProfile vtk_output_profile() const noexcept
+    [[nodiscard]] io::vtk::LocalVTKOutputProfile vtk_output_profile() const noexcept
     {
         return vtk_output_profile_;
     }
 
-    [[nodiscard]] LocalVTKGaussFieldProfile
+    [[nodiscard]] io::vtk::LocalVTKGaussFieldProfile
     vtk_gauss_field_profile() const noexcept
     {
         return vtk_gauss_field_profile_;
     }
 
-    [[nodiscard]] LocalVTKPlacementFrame vtk_placement_frame() const noexcept
+    [[nodiscard]] io::vtk::LocalVTKPlacementFrame vtk_placement_frame() const noexcept
     {
         return vtk_placement_frame_;
     }
@@ -872,10 +872,10 @@ public:
             snapshot.current_rebar_tubes_path =
                 prefix.string() + "_current_rebar_tubes.vtu";
 
-            fall_n::vtk::VTKModelExporter exporter{*model_};
+            io::vtk::VTKModelExporter exporter{*model_};
             exporter.set_gauss_field_profile(vtk_gauss_field_profile_);
             exporter.set_current_point_coordinates(
-                vtk_placement_frame_ == LocalVTKPlacementFrame::Current);
+                vtk_placement_frame_ == io::vtk::LocalVTKPlacementFrame::Current);
             if (patch_.vtk_global_placement) {
                 Eigen::Matrix3d basis = Eigen::Matrix3d::Identity();
                 for (int r = 0; r < 3; ++r) {
@@ -894,10 +894,10 @@ public:
                                     patch_.vtk_displacement_offset[2]});
             }
             exporter.set_displacement();
-            if (vtk_output_profile_ != LocalVTKOutputProfile::Minimal &&
+            if (vtk_output_profile_ != io::vtk::LocalVTKOutputProfile::Minimal &&
                 vtk_emit_volume_fields_) {
                 exporter.compute_material_fields();
-                if (vtk_output_profile_ == LocalVTKOutputProfile::Publication) {
+                if (vtk_output_profile_ == io::vtk::LocalVTKOutputProfile::Publication) {
                     exporter.ensure_gauss_damage_crack_diagnostics();
                 }
             }
@@ -908,15 +908,15 @@ public:
                     : patch_.site_index,
                 1.0);
             exporter.write_mesh(snapshot.mesh_path);
-            if (vtk_output_profile_ != LocalVTKOutputProfile::Minimal &&
+            if (vtk_output_profile_ != io::vtk::LocalVTKOutputProfile::Minimal &&
                 vtk_emit_volume_fields_) {
                 exporter.write_gauss_points(snapshot.gauss_path);
             } else {
                 snapshot.gauss_path.clear();
             }
 
-            if (vtk_placement_frame_ == LocalVTKPlacementFrame::Both) {
-                fall_n::vtk::VTKModelExporter current_exporter{*model_};
+            if (vtk_placement_frame_ == io::vtk::LocalVTKPlacementFrame::Both) {
+                io::vtk::VTKModelExporter current_exporter{*model_};
                 current_exporter.set_gauss_field_profile(
                     vtk_gauss_field_profile_);
                 current_exporter.set_current_point_coordinates(true);
@@ -942,11 +942,11 @@ public:
                             patch_.vtk_displacement_offset[2]});
                 }
                 current_exporter.set_displacement();
-                if (vtk_output_profile_ != LocalVTKOutputProfile::Minimal &&
+                if (vtk_output_profile_ != io::vtk::LocalVTKOutputProfile::Minimal &&
                     vtk_emit_volume_fields_) {
                     current_exporter.compute_material_fields();
                     if (vtk_output_profile_ ==
-                        LocalVTKOutputProfile::Publication)
+                        io::vtk::LocalVTKOutputProfile::Publication)
                     {
                         current_exporter
                             .ensure_gauss_damage_crack_diagnostics();
@@ -960,7 +960,7 @@ public:
                     1.0);
                 current_exporter.write_mesh(
                     prefix.string() + "_current_mesh.vtu");
-                if (vtk_output_profile_ != LocalVTKOutputProfile::Minimal &&
+                if (vtk_output_profile_ != io::vtk::LocalVTKOutputProfile::Minimal &&
                     vtk_emit_volume_fields_) {
                     current_exporter.write_gauss_points(
                         prefix.string() + "_current_gauss.vtu");
@@ -972,13 +972,13 @@ public:
 
             write_observation_rebar_vtu_(
                 snapshot.rebar_path,
-                vtk_placement_frame_ == LocalVTKPlacementFrame::Current,
+                vtk_placement_frame_ == io::vtk::LocalVTKPlacementFrame::Current,
                 false);
             write_observation_rebar_vtu_(
                 snapshot.rebar_tubes_path,
-                vtk_placement_frame_ == LocalVTKPlacementFrame::Current,
+                vtk_placement_frame_ == io::vtk::LocalVTKPlacementFrame::Current,
                 true);
-            if (vtk_placement_frame_ == LocalVTKPlacementFrame::Both) {
+            if (vtk_placement_frame_ == io::vtk::LocalVTKPlacementFrame::Both) {
                 write_observation_rebar_vtu_(
                     snapshot.current_rebar_path,
                     true,
@@ -994,17 +994,17 @@ public:
             snapshot.active_crack_plane_count = active_crack_plane_count();
             snapshot.last_active_crack_plane_id =
                 last_active_crack_plane_id();
-            if (vtk_output_profile_ != LocalVTKOutputProfile::Minimal) {
+            if (vtk_output_profile_ != io::vtk::LocalVTKOutputProfile::Minimal) {
                 const auto parent_element_id = patch_.vtk_global_placement
                     ? patch_.vtk_parent_element_id
                     : patch_.site_index;
                 const bool write_raw =
-                    vtk_crack_filter_mode_ == LocalVTKCrackFilterMode::All ||
-                    vtk_crack_filter_mode_ == LocalVTKCrackFilterMode::Both;
+                    vtk_crack_filter_mode_ == io::vtk::LocalVTKCrackFilterMode::All ||
+                    vtk_crack_filter_mode_ == io::vtk::LocalVTKCrackFilterMode::Both;
                 const bool write_visible =
                     vtk_crack_filter_mode_ ==
-                        LocalVTKCrackFilterMode::Visible ||
-                    vtk_crack_filter_mode_ == LocalVTKCrackFilterMode::Both;
+                        io::vtk::LocalVTKCrackFilterMode::Visible ||
+                    vtk_crack_filter_mode_ == io::vtk::LocalVTKCrackFilterMode::Both;
                 if (write_raw) {
                     write_crack_records_vtu_(
                         snapshot.cracks_path,
@@ -1280,7 +1280,7 @@ private:
             tube_grid->SetPoints(pts);
             tube_grid->GetPointData()->AddArray(disp_arr);
             tube_grid->GetPointData()->SetActiveVectors("displacement");
-            fall_n::vtk::write_vtu(tube_grid, filename);
+            io::vtk::write_vtu(tube_grid, filename);
             return;
         }
 
@@ -1540,7 +1540,7 @@ private:
         tube_grid->GetCellData()->AddArray(site_arr);
         tube_grid->GetCellData()->AddArray(parent_arr);
         VecRestoreArrayRead(model_->displacement(), &u_arr);
-        fall_n::vtk::write_vtu(tube_grid, filename);
+        io::vtk::write_vtu(tube_grid, filename);
     }
 
     static void write_crack_records_vtu_(
@@ -1789,7 +1789,7 @@ private:
         crack_grid->GetCellData()->AddArray(traction_arr);
         crack_grid->GetPointData()->AddArray(disp_arr);
         crack_grid->GetPointData()->SetActiveVectors("displacement");
-        fall_n::vtk::write_vtu(crack_grid, filename);
+        io::vtk::write_vtu(crack_grid, filename);
     }
 
     [[nodiscard]] bool automatic_multiplane_enabled_() const noexcept
@@ -2441,13 +2441,13 @@ private:
 
     ReducedRCManagedXfemLocalModelAdapterOptions options_{};
     ReducedRCManagedLocalPatchSpec patch_{};
-    LocalVTKOutputProfile vtk_output_profile_{LocalVTKOutputProfile::Debug};
-    LocalVTKCrackFilterMode vtk_crack_filter_mode_{
-        LocalVTKCrackFilterMode::Both};
-    LocalVTKGaussFieldProfile vtk_gauss_field_profile_{
-        LocalVTKGaussFieldProfile::Full};
-    LocalVTKPlacementFrame vtk_placement_frame_{
-        LocalVTKPlacementFrame::Reference};
+    io::vtk::LocalVTKOutputProfile vtk_output_profile_{io::vtk::LocalVTKOutputProfile::Debug};
+    io::vtk::LocalVTKCrackFilterMode vtk_crack_filter_mode_{
+        io::vtk::LocalVTKCrackFilterMode::Both};
+    io::vtk::LocalVTKGaussFieldProfile vtk_gauss_field_profile_{
+        io::vtk::LocalVTKGaussFieldProfile::Full};
+    io::vtk::LocalVTKPlacementFrame vtk_placement_frame_{
+        io::vtk::LocalVTKPlacementFrame::Reference};
     bool vtk_emit_volume_fields_{true};
     std::unique_ptr<Domain<3>> domain_{};
     std::optional<mesh::BoxGrid> grid_{};

@@ -57,6 +57,8 @@
 #include <iomanip>
 #include <iostream>
 
+namespace fall_n::io::vtk {
+
 class PVDWriter {
 public:
 
@@ -139,6 +141,8 @@ private:
     std::string base_path_;
     std::vector<std::pair<double, std::string>> entries_;
 };
+
+}  // namespace fall_n::io::vtk
 
 
 #endif // FN_PVD_WRITER_HH

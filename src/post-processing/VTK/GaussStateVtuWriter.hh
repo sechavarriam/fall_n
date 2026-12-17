@@ -27,7 +27,7 @@
 #include <string_view>
 #include <vector>
 
-namespace fall_n::vtk {
+namespace fall_n::io::vtk {
 
 // Same id as model_schema_id in VTKLabelArrays.hh; spelled here so this
 // writer stays free of the VTK library.
@@ -214,6 +214,6 @@ bool write_gauss_state_vtu(const std::string& path, const ModelT& model)
     return static_cast<bool>(out);
 }
 
-} // namespace fall_n::vtk
+}  // namespace fall_n::io::vtk
 
 #endif // FALL_N_VTK_GAUSS_STATE_VTU_WRITER_HH

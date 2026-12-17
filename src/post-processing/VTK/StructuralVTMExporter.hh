@@ -40,7 +40,7 @@
 #include <fall_n/Element.hh>
 #include "VTKLabelArrays.hh"
 
-namespace fall_n::vtk {
+namespace fall_n::io::vtk {
 
 namespace detail {
 
@@ -142,7 +142,7 @@ inline vtkSmartPointer<vtkPolyData> make_empty_block() {
 template <typename BeamProfileT>
 BeamProfileT profile_from_snapshot(const mat::SectionSnapshot& snapshot,
                                    const BeamProfileT& fallback) {
-    if constexpr (reconstruction::is_rectangular_section_profile_v<BeamProfileT>) {
+    if constexpr (is_rectangular_section_profile_v<BeamProfileT>) {
         if (snapshot.has_beam()) {
             const auto& sec = *snapshot.beam;
             if (sec.area > 0.0 && sec.inertia_y > 0.0 && sec.inertia_z > 0.0) {
@@ -273,7 +273,7 @@ inline void write_multiblock_index(
 }
 
 template <typename BeamElementT, typename LocalStateT>
-reconstruction::BeamFieldPoint3D reconstruct_beam_point(
+BeamFieldPoint3D reconstruct_beam_point(
     const BeamElementT& element,
     const LocalStateT& u_loc,
     double xi,
@@ -282,7 +282,7 @@ reconstruction::BeamFieldPoint3D reconstruct_beam_point(
     const mat::SectionSnapshot& snapshot,
     Vec u_petsc = nullptr)
 {
-    reconstruction::BeamFieldPoint3D out;
+    BeamFieldPoint3D out;
     const auto& geom = element.geometry();
     const auto& R = element.rotation();
 
@@ -332,7 +332,7 @@ template <typename ModelT,
           typename ThicknessProfileT>
 class StructuralVTMExporterImpl {
     using ElementT = typename ModelT::element_type;
-    using ReductionPolicy = reconstruction::StructuralReductionPolicy<ElementT>;
+    using ReductionPolicy = StructuralReductionPolicy<ElementT>;
 
     static constexpr bool is_beam_model = is_beam_element<ElementT>::value;
     static constexpr bool is_shell_model = is_shell_element<ElementT>::value;
@@ -345,9 +345,9 @@ class StructuralVTMExporterImpl {
 
     static_assert(is_beam_model || is_shell_model,
                   "StructuralVTMExporter supports 3D beam and shell elements only.");
-    static_assert(reconstruction::BeamSectionProfileLike<BeamProfileT>,
+    static_assert(BeamSectionProfileLike<BeamProfileT>,
                   "BeamProfileT must satisfy BeamSectionProfileLike.");
-    static_assert(reconstruction::ShellThicknessProfileLike<ThicknessProfileT>,
+    static_assert(ShellThicknessProfileLike<ThicknessProfileT>,
                   "ThicknessProfileT must satisfy ShellThicknessProfileLike.");
 
 public:
@@ -384,7 +384,7 @@ public:
             {"material_sites", build_material_sites_block(accessor)},
             {"fibers", build_fibers_block(accessor)}
         }};
-        detail::write_multiblock_index(filename, blocks);
+        write_multiblock_index(filename, blocks);
     }
 
 protected:
@@ -501,12 +501,12 @@ protected:
                     push_scalar(shear_force_z, s[4]);
                     push_scalar(torque, s[5]);
                 } else {
-                    push_scalar(axial_force, reconstruction::nan_value());
-                    push_scalar(moment_y, reconstruction::nan_value());
-                    push_scalar(moment_z, reconstruction::nan_value());
-                    push_scalar(shear_force_y, reconstruction::nan_value());
-                    push_scalar(shear_force_z, reconstruction::nan_value());
-                    push_scalar(torque, reconstruction::nan_value());
+                    push_scalar(axial_force, nan_value());
+                    push_scalar(moment_y, nan_value());
+                    push_scalar(moment_z, nan_value());
+                    push_scalar(shear_force_y, nan_value());
+                    push_scalar(shear_force_z, nan_value());
+                    push_scalar(torque, nan_value());
                 }
                 push_code(station_role, role);
             };
@@ -1170,8 +1170,8 @@ void dispatch_supported_structural(const elem::StructuralElement& element, F&& v
 } // namespace detail
 
 template <typename ModelT,
-          typename BeamProfileT = reconstruction::RectangularSectionProfile<1>,
-          typename ThicknessProfileT = reconstruction::ShellThicknessProfile<3>>
+          typename BeamProfileT = RectangularSectionProfile<1>,
+          typename ThicknessProfileT = ShellThicknessProfile<3>>
 class StructuralVTMExporter
     : public detail::StructuralVTMExporterImpl<ModelT, BeamProfileT, ThicknessProfileT> {
     using Base = detail::StructuralVTMExporterImpl<ModelT, BeamProfileT, ThicknessProfileT>;
@@ -1290,12 +1290,12 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                             detail::push_scalar(shear_force_z, s[4]);
                             detail::push_scalar(torque, s[5]);
                         } else {
-                            detail::push_scalar(axial_force, reconstruction::nan_value());
-                            detail::push_scalar(moment_y, reconstruction::nan_value());
-                            detail::push_scalar(moment_z, reconstruction::nan_value());
-                            detail::push_scalar(shear_force_y, reconstruction::nan_value());
-                            detail::push_scalar(shear_force_z, reconstruction::nan_value());
-                            detail::push_scalar(torque, reconstruction::nan_value());
+                            detail::push_scalar(axial_force, detail::nan_value());
+                            detail::push_scalar(moment_y, detail::nan_value());
+                            detail::push_scalar(moment_z, detail::nan_value());
+                            detail::push_scalar(shear_force_y, detail::nan_value());
+                            detail::push_scalar(shear_force_z, detail::nan_value());
+                            detail::push_scalar(torque, detail::nan_value());
                         }
                         push_code(station_role, role);
                     };
@@ -1334,18 +1334,18 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         ids[i] = points->InsertNextPoint(x[0], x[1], x[2]);
                         detail::push_vec3(displacement, u);
                         push_code(structural_family, StructuralFamily::shell);
-                        detail::push_scalar(axial_strain, reconstruction::nan_value());
-                        detail::push_scalar(curvature_y, reconstruction::nan_value());
-                        detail::push_scalar(curvature_z, reconstruction::nan_value());
-                        detail::push_scalar(shear_y, reconstruction::nan_value());
-                        detail::push_scalar(shear_z, reconstruction::nan_value());
-                        detail::push_scalar(twist_rate, reconstruction::nan_value());
-                        detail::push_scalar(axial_force, reconstruction::nan_value());
-                        detail::push_scalar(moment_y, reconstruction::nan_value());
-                        detail::push_scalar(moment_z, reconstruction::nan_value());
-                        detail::push_scalar(shear_force_y, reconstruction::nan_value());
-                        detail::push_scalar(shear_force_z, reconstruction::nan_value());
-                        detail::push_scalar(torque, reconstruction::nan_value());
+                        detail::push_scalar(axial_strain, detail::nan_value());
+                        detail::push_scalar(curvature_y, detail::nan_value());
+                        detail::push_scalar(curvature_z, detail::nan_value());
+                        detail::push_scalar(shear_y, detail::nan_value());
+                        detail::push_scalar(shear_z, detail::nan_value());
+                        detail::push_scalar(twist_rate, detail::nan_value());
+                        detail::push_scalar(axial_force, detail::nan_value());
+                        detail::push_scalar(moment_y, detail::nan_value());
+                        detail::push_scalar(moment_z, detail::nan_value());
+                        detail::push_scalar(shear_force_y, detail::nan_value());
+                        detail::push_scalar(shear_force_z, detail::nan_value());
+                        detail::push_scalar(torque, detail::nan_value());
                         push_code(station_role, StationRole::none);
                     }
                     for (const auto& edge : grid.edges) {
@@ -1446,13 +1446,13 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                             push_code(structural_family, StructuralFamily::beam);
                             detail::push_scalar(section_y, field.section_y);
                             detail::push_scalar(section_z, field.section_z);
-                            detail::push_scalar(thickness_offset, reconstruction::nan_value());
+                            detail::push_scalar(thickness_offset, detail::nan_value());
                             detail::push_scalar(strain_xx, field.strain_xx);
-                            detail::push_scalar(strain_yy, reconstruction::nan_value());
+                            detail::push_scalar(strain_yy, detail::nan_value());
                             detail::push_scalar(gamma_xy, field.shear_xy);
                             detail::push_scalar(gamma_xz, field.shear_xz);
                             detail::push_scalar(stress_xx, field.stress_xx);
-                            detail::push_scalar(stress_yy, reconstruction::nan_value());
+                            detail::push_scalar(stress_yy, detail::nan_value());
                             detail::push_scalar(stress_xy, field.stress_xy);
                             detail::push_scalar(stress_xz, field.stress_xz);
                         }
@@ -1477,7 +1477,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         std::vector<vtkIdType> ids(grid.points.size());
                         for (std::size_t i = 0; i < grid.points.size(); ++i) {
                             auto field =
-                                reconstruction::StructuralReductionPolicy<ElementT>
+                                StructuralReductionPolicy<ElementT>
                                     ::reconstruct_thickness_point(element, u_loc, grid.points[i], zeta);
 
                             // Override displacement with total global for correct WarpByVector
@@ -1497,17 +1497,17 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                 field.reference_position[2]);
                             detail::push_vec3(displacement, field.displacement);
                             push_code(structural_family, StructuralFamily::shell);
-                            detail::push_scalar(section_y, reconstruction::nan_value());
-                            detail::push_scalar(section_z, reconstruction::nan_value());
+                            detail::push_scalar(section_y, detail::nan_value());
+                            detail::push_scalar(section_z, detail::nan_value());
                             detail::push_scalar(thickness_offset, field.thickness_offset);
                             detail::push_scalar(strain_xx, field.strain_xx);
                             detail::push_scalar(strain_yy, field.strain_yy);
                             detail::push_scalar(gamma_xy, field.strain_xy);
-                            detail::push_scalar(gamma_xz, reconstruction::nan_value());
+                            detail::push_scalar(gamma_xz, detail::nan_value());
                             detail::push_scalar(stress_xx, field.stress_xx);
                             detail::push_scalar(stress_yy, field.stress_yy);
                             detail::push_scalar(stress_xy, field.stress_xy);
-                            detail::push_scalar(stress_xz, reconstruction::nan_value());
+                            detail::push_scalar(stress_xz, detail::nan_value());
                         }
 
                         for (const auto& quad : grid.sub_quads) {
@@ -1594,7 +1594,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                             push_code(section_role, role);
                             detail::push_scalar(section_y, field.section_y);
                             detail::push_scalar(section_z, field.section_z);
-                            detail::push_scalar(thickness_offset, reconstruction::nan_value());
+                            detail::push_scalar(thickness_offset, detail::nan_value());
                             detail::push_scalar(strain_xx, field.strain_xx);
                             detail::push_scalar(stress_xx, field.stress_xx);
                         }
@@ -1615,12 +1615,12 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         std::vector<vtkIdType> ids;
                         ids.reserve(ThicknessProfileT::num_offsets());
                         const auto site =
-                            reconstruction::StructuralReductionPolicy<ElementT>::material_site(
+                            StructuralReductionPolicy<ElementT>::material_site(
                                 element, u_loc, gp);
 
                         for (std::size_t k = 0; k < ThicknessProfileT::num_offsets(); ++k) {
                             const auto field =
-                                reconstruction::StructuralReductionPolicy<ElementT>
+                                StructuralReductionPolicy<ElementT>
                                     ::reconstruct_thickness_point_at_material_site(
                                         element, u_loc, site, thickness_profile_.offset(k));
                             const vtkIdType id = points->InsertNextPoint(
@@ -1631,8 +1631,8 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                             detail::push_vec3(displacement, field.displacement);
                             push_code(structural_family, StructuralFamily::shell);
                             push_code(section_role, SectionRole::integration_point);
-                            detail::push_scalar(section_y, reconstruction::nan_value());
-                            detail::push_scalar(section_z, reconstruction::nan_value());
+                            detail::push_scalar(section_y, detail::nan_value());
+                            detail::push_scalar(section_z, detail::nan_value());
                             detail::push_scalar(thickness_offset, field.thickness_offset);
                             detail::push_scalar(strain_xx, field.strain_xx);
                             detail::push_scalar(stress_xx, field.stress_xx);
@@ -1708,7 +1708,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
 
                 for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                     const auto sample =
-                        reconstruction::StructuralReductionPolicy<ElementT>::material_site(
+                        StructuralReductionPolicy<ElementT>::material_site(
                             element, u_loc, gp);
                     const vtkIdType id = points->InsertNextPoint(
                         sample.reference_position[0],
@@ -1732,14 +1732,14 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         detail::push_scalar(shear_force_y, sample.generalized_resultant[3]);
                         detail::push_scalar(shear_force_z, sample.generalized_resultant[4]);
                         detail::push_scalar(torque, sample.generalized_resultant[5]);
-                        detail::push_scalar(membrane_11, reconstruction::nan_value());
-                        detail::push_scalar(membrane_22, reconstruction::nan_value());
-                        detail::push_scalar(membrane_12, reconstruction::nan_value());
-                        detail::push_scalar(curvature_11, reconstruction::nan_value());
-                        detail::push_scalar(curvature_22, reconstruction::nan_value());
-                        detail::push_scalar(curvature_12, reconstruction::nan_value());
-                        detail::push_scalar(shear_13, reconstruction::nan_value());
-                        detail::push_scalar(shear_23, reconstruction::nan_value());
+                        detail::push_scalar(membrane_11, detail::nan_value());
+                        detail::push_scalar(membrane_22, detail::nan_value());
+                        detail::push_scalar(membrane_12, detail::nan_value());
+                        detail::push_scalar(curvature_11, detail::nan_value());
+                        detail::push_scalar(curvature_22, detail::nan_value());
+                        detail::push_scalar(curvature_12, detail::nan_value());
+                        detail::push_scalar(shear_13, detail::nan_value());
+                        detail::push_scalar(shear_23, detail::nan_value());
 
                         if (has_yield && sample.section_snapshot.has_fibers()) {
                             double max_eps = -1e30, min_eps = 1e30;
@@ -1762,18 +1762,18 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         }
                     } else {
                         push_code(structural_family, StructuralFamily::shell);
-                        detail::push_scalar(axial_strain, reconstruction::nan_value());
-                        detail::push_scalar(curvature_y, reconstruction::nan_value());
-                        detail::push_scalar(curvature_z, reconstruction::nan_value());
-                        detail::push_scalar(shear_y, reconstruction::nan_value());
-                        detail::push_scalar(shear_z, reconstruction::nan_value());
-                        detail::push_scalar(twist_rate, reconstruction::nan_value());
-                        detail::push_scalar(axial_force, reconstruction::nan_value());
-                        detail::push_scalar(moment_y, reconstruction::nan_value());
-                        detail::push_scalar(moment_z, reconstruction::nan_value());
-                        detail::push_scalar(shear_force_y, reconstruction::nan_value());
-                        detail::push_scalar(shear_force_z, reconstruction::nan_value());
-                        detail::push_scalar(torque, reconstruction::nan_value());
+                        detail::push_scalar(axial_strain, detail::nan_value());
+                        detail::push_scalar(curvature_y, detail::nan_value());
+                        detail::push_scalar(curvature_z, detail::nan_value());
+                        detail::push_scalar(shear_y, detail::nan_value());
+                        detail::push_scalar(shear_z, detail::nan_value());
+                        detail::push_scalar(twist_rate, detail::nan_value());
+                        detail::push_scalar(axial_force, detail::nan_value());
+                        detail::push_scalar(moment_y, detail::nan_value());
+                        detail::push_scalar(moment_z, detail::nan_value());
+                        detail::push_scalar(shear_force_y, detail::nan_value());
+                        detail::push_scalar(shear_force_z, detail::nan_value());
+                        detail::push_scalar(torque, detail::nan_value());
                         detail::push_scalar(membrane_11, sample.generalized_strain[0]);
                         detail::push_scalar(membrane_22, sample.generalized_strain[1]);
                         detail::push_scalar(membrane_12, sample.generalized_strain[2]);
@@ -1862,7 +1862,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                     const auto u_loc = accessor(element);
                     for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                         const auto site =
-                            reconstruction::StructuralReductionPolicy<ElementT>::material_site(
+                            StructuralReductionPolicy<ElementT>::material_site(
                                 element, u_loc, gp);
                         if (!site.section_snapshot.has_fibers()) continue;
 
@@ -1959,7 +1959,7 @@ public:
         const auto accessor = [&](const auto& concrete_element) {
             using ConcreteElementT = std::remove_cvref_t<decltype(concrete_element)>;
             using ReductionPolicy =
-                reconstruction::StructuralReductionPolicy<ConcreteElementT>;
+                StructuralReductionPolicy<ConcreteElementT>;
             return ReductionPolicy::local_state(concrete_element, displacement_);
         };
         write_with_local_states(filename, accessor);
@@ -2003,6 +2003,6 @@ public:
     }
 };
 
-} // namespace fall_n::vtk
+}  // namespace fall_n::io::vtk
 
 #endif // FALL_N_STRUCTURAL_VTM_EXPORTER_HH

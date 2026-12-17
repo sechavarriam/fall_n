@@ -34,7 +34,7 @@
 #include <fall_n/Element.hh>
 #include <fall_n/util/Label.hh>
 
-namespace fall_n {
+namespace fall_n::io {
 
 
 // =============================================================================
@@ -337,6 +337,6 @@ private:
 };
 
 
-} // namespace fall_n
+}  // namespace fall_n::io
 
 #endif // FALL_N_FIBER_HYSTERESIS_RECORDER_HH

@@ -118,10 +118,10 @@ TEST_CASE("structural multiblock writer emits the axis, surface, section and mat
     std::filesystem::create_directories(output_dir);
     const auto output_path = output_dir / "test_structural_mixed.vtm";
 
-    fall_n::vtk::StructuralVTMExporter exporter(
+    fall_n::io::vtk::StructuralVTMExporter exporter(
         model,
-        fall_n::reconstruction::RectangularSectionProfile<2>{0.4, 0.8},
-        fall_n::reconstruction::ShellThicknessProfile<5>{});
+        fall_n::io::vtk::RectangularSectionProfile<2>{0.4, 0.8},
+        fall_n::io::vtk::ShellThicknessProfile<5>{});
 
     exporter.write_with_local_states(output_path.string(), [&](const auto& element) {
         using ElementT = std::remove_cvref_t<decltype(element)>;
@@ -133,7 +133,7 @@ TEST_CASE("structural multiblock writer emits the axis, surface, section and mat
             return Eigen::Vector<double, 18>::Zero();
         } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeam<4>>) {
             return Eigen::Vector<double, 24>::Zero();
-        } else if constexpr (fall_n::vtk::detail::is_beam_element<ElementT>::value) {
+        } else if constexpr (fall_n::io::vtk::detail::is_beam_element<ElementT>::value) {
             return Eigen::Vector<double, 12>::Zero();
         } else {
             // Generic shell branch: use correct DOF count for each element type

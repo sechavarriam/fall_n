@@ -685,13 +685,13 @@ int main(int argc, char* argv[])
         }
 
         fall_n::ReducedRCManagedXfemLocalModelAdapter adapter{options};
-        adapter.set_vtk_output_profile(fall_n::LocalVTKOutputProfile::
+        adapter.set_vtk_output_profile(fall_n::io::vtk::LocalVTKOutputProfile::
                                            Publication);
-        adapter.set_vtk_crack_filter_mode(fall_n::LocalVTKCrackFilterMode::
+        adapter.set_vtk_crack_filter_mode(fall_n::io::vtk::LocalVTKCrackFilterMode::
                                               Both);
-        adapter.set_vtk_gauss_field_profile(fall_n::LocalVTKGaussFieldProfile::
+        adapter.set_vtk_gauss_field_profile(fall_n::io::vtk::LocalVTKGaussFieldProfile::
                                                 Minimal);
-        adapter.set_vtk_placement_frame(fall_n::LocalVTKPlacementFrame::Both);
+        adapter.set_vtk_placement_frame(fall_n::io::vtk::LocalVTKPlacementFrame::Both);
         adapter.set_local_transition_controls(args.transition_steps,
                                               args.max_bisections);
 

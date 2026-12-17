@@ -18,13 +18,13 @@
 
 TEST_CASE("Voigt component suffixes") {
     constexpr auto suffixes3 =
-        fall_n::vtk::detail::voigt_component_suffixes<3>();
+        fall_n::io::vtk::detail::voigt_component_suffixes<3>();
     static_assert(suffixes3.size() == 6);
     static_assert(suffixes3[0] == "xx");
     static_assert(suffixes3[5] == "xy");
 
     constexpr auto suffixes2 =
-        fall_n::vtk::detail::voigt_component_suffixes<2>();
+        fall_n::io::vtk::detail::voigt_component_suffixes<2>();
     static_assert(suffixes2.size() == 3);
     static_assert(suffixes2[2] == "xy");
 }
@@ -32,7 +32,7 @@ TEST_CASE("Voigt component suffixes") {
 TEST_CASE("stress scalars for uniaxial stress") {
     const double sigma[6] = {100.0, 0.0, 0.0, 0.0, 0.0, 0.0};
     const auto scalars =
-        fall_n::vtk::detail::derive_stress_field_scalars<3>(sigma);
+        fall_n::io::vtk::detail::derive_stress_field_scalars<3>(sigma);
 
     CHECK_WITHIN(scalars.trace, 100.0);
     CHECK_WITHIN(scalars.mean_stress, 100.0 / 3.0);
@@ -46,7 +46,7 @@ TEST_CASE("stress scalars for uniaxial stress") {
 TEST_CASE("stress scalars for hydrostatic stress") {
     const double sigma[6] = {80.0, 80.0, 80.0, 0.0, 0.0, 0.0};
     const auto scalars =
-        fall_n::vtk::detail::derive_stress_field_scalars<3>(sigma);
+        fall_n::io::vtk::detail::derive_stress_field_scalars<3>(sigma);
 
     CHECK_WITHIN(scalars.von_mises, 0.0);
     CHECK_WITHIN(scalars.triaxiality, 0.0);
@@ -56,7 +56,7 @@ TEST_CASE("stress scalars for hydrostatic stress") {
 TEST_CASE("strain scalars use engineering Voigt notation") {
     const double strain[6] = {0.06, 0.00, 0.00, 0.00, 0.00, 0.00};
     const auto scalars =
-        fall_n::vtk::detail::derive_strain_field_scalars<3>(strain);
+        fall_n::io::vtk::detail::derive_strain_field_scalars<3>(strain);
 
     CHECK_WITHIN(scalars.trace, 0.06);
     CHECK_WITHIN(scalars.volumetric_strain, 0.06);
@@ -68,7 +68,7 @@ TEST_CASE("strain scalars use engineering Voigt notation") {
 TEST_CASE("strain scalars for pure hydrostatic strain") {
     const double strain[6] = {0.02, 0.02, 0.02, 0.0, 0.0, 0.0};
     const auto scalars =
-        fall_n::vtk::detail::derive_strain_field_scalars<3>(strain);
+        fall_n::io::vtk::detail::derive_strain_field_scalars<3>(strain);
 
     CHECK_WITHIN(scalars.trace, 0.06);
     CHECK_WITHIN(scalars.deviatoric_norm, 0.0);

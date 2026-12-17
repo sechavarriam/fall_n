@@ -16,11 +16,15 @@
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 
-namespace fall_n::reconstruction {
+namespace fall_n::io::vtk::detail {
 
 inline constexpr double nan_value() noexcept {
     return std::numeric_limits<double>::quiet_NaN();
 }
+
+}  // namespace fall_n::io::vtk::detail
+
+namespace fall_n::io::vtk {
 
 template <typename StateT, typename ResultantT>
 struct StructuralMaterialSiteSample3D {
@@ -39,12 +43,12 @@ struct BeamFieldPoint3D {
     Eigen::Vector3d displacement       = Eigen::Vector3d::Zero();
     double          section_y{0.0};
     double          section_z{0.0};
-    double          strain_xx{nan_value()};
-    double          shear_xy{nan_value()};
-    double          shear_xz{nan_value()};
-    double          stress_xx{nan_value()};
-    double          stress_xy{nan_value()};
-    double          stress_xz{nan_value()};
+    double          strain_xx{detail::nan_value()};
+    double          shear_xy{detail::nan_value()};
+    double          shear_xz{detail::nan_value()};
+    double          stress_xx{detail::nan_value()};
+    double          stress_xy{detail::nan_value()};
+    double          stress_xz{detail::nan_value()};
 };
 
 struct FiberFieldPoint3D {
@@ -53,24 +57,24 @@ struct FiberFieldPoint3D {
     double          section_y{0.0};
     double          section_z{0.0};
     double          area{0.0};
-    double          strain_xx{nan_value()};
-    double          stress_xx{nan_value()};
+    double          strain_xx{detail::nan_value()};
+    double          stress_xx{detail::nan_value()};
 };
 
 struct ShellFieldPoint3D {
     Eigen::Vector3d reference_position = Eigen::Vector3d::Zero();
     Eigen::Vector3d displacement       = Eigen::Vector3d::Zero();
     double          thickness_offset{0.0};
-    double          strain_xx{nan_value()};
-    double          strain_yy{nan_value()};
-    double          strain_xy{nan_value()};
-    double          strain_xz{nan_value()};
-    double          strain_yz{nan_value()};
-    double          stress_xx{nan_value()};
-    double          stress_yy{nan_value()};
-    double          stress_xy{nan_value()};
-    double          stress_xz{nan_value()};
-    double          stress_yz{nan_value()};
+    double          strain_xx{detail::nan_value()};
+    double          strain_yy{detail::nan_value()};
+    double          strain_xy{detail::nan_value()};
+    double          strain_xz{detail::nan_value()};
+    double          strain_yz{detail::nan_value()};
+    double          stress_xx{detail::nan_value()};
+    double          stress_yy{detail::nan_value()};
+    double          stress_xy{detail::nan_value()};
+    double          stress_xz{detail::nan_value()};
+    double          stress_yz{detail::nan_value()};
 };
 
 template <typename ElementT>
@@ -494,6 +498,6 @@ struct StructuralReductionPolicy<
     }
 };
 
-} // namespace fall_n::reconstruction
+}  // namespace fall_n::io::vtk
 
 #endif // FALL_N_STRUCTURAL_FIELD_RECONSTRUCTION_HH

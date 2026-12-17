@@ -825,7 +825,8 @@ TEST_CASE("tet4 integrates a matrix-valued function") {
 // =========================================================================
 
 TEST_CASE("VTK cell type dispatch") {
-    using namespace fall_n::vtk;
+    using namespace fall_n::io::vtk;
+    using namespace fall_n::io::vtk::detail;
 
     CHECK(cell_type_from(2, 3)  == VTK_TRIANGLE);
     CHECK(cell_type_from(2, 6)  == VTK_QUADRATIC_TRIANGLE);
@@ -838,7 +839,8 @@ TEST_CASE("VTK cell type dispatch") {
 }
 
 TEST_CASE("hex27 node ordering matches the VTK triquadratic hexahedron") {
-    using namespace fall_n::vtk;
+    using namespace fall_n::io::vtk;
+    using namespace fall_n::io::vtk::detail;
 
     vtkIdType perm[27];
     node_ordering_into(3, 27, perm);
@@ -864,7 +866,8 @@ TEST_CASE("tet10 lumped weights are signed even with positive quadrature weights
     using Tet10 = fall_n::mesh::Simplex<3, 3, 2>;
     using HMS4 = fall_n::gauss::SimplexRule<3, 2>;
     using Stroud27 = fall_n::gauss::ConicalProduct<3, 3>;
-    using namespace fall_n::vtk;
+    using namespace fall_n::io::vtk;
+    using namespace fall_n::io::vtk::detail;
 
     constexpr auto ref_nodes = fall_n::geom::SimplexCell<3, 2>::reference_nodes;
 
@@ -927,7 +930,8 @@ TEST_CASE("tet10 lumped weights are signed even with positive quadrature weights
 TEST_CASE("hex27 lumped projection weights are positive") {
     using Hex27 = fall_n::mesh::Lagrange<3, 3, 3, 3>;
     using Integrator = fall_n::gauss::Legendre<3, 3, 3>;
-    using namespace fall_n::vtk;
+    using namespace fall_n::io::vtk;
+    using namespace fall_n::io::vtk::detail;
 
     constexpr auto ref_nodes = fall_n::geom::LagrangeCell<3, 3, 3>::reference_nodes;
 
@@ -959,8 +963,9 @@ TEST_CASE("hex27 lumped projection weights are positive") {
 TEST_CASE("tet10 patch recovery reproduces a linear field on one element") {
     using Tet10 = fall_n::mesh::Simplex<3, 3, 2>;
     using Integrator = fall_n::gauss::SimplexRule<3, 2>;
-    using Observation = fall_n::vtk::PatchRecoveryObservation<3>;
-    using namespace fall_n::vtk;
+    using Observation = fall_n::io::vtk::detail::PatchRecoveryObservation<3>;
+    using namespace fall_n::io::vtk;
+    using namespace fall_n::io::vtk::detail;
 
     constexpr auto ref_nodes = fall_n::geom::SimplexCell<3, 2>::reference_nodes;
 
@@ -1029,8 +1034,9 @@ TEST_CASE("tet10 patch recovery reproduces a linear field on one element") {
 TEST_CASE("tet10 patch recovery reproduces a quadratic field on a patch") {
     using Tet10 = fall_n::mesh::Simplex<3, 3, 2>;
     using Integrator = fall_n::gauss::SimplexRule<3, 2>;
-    using Observation = fall_n::vtk::PatchRecoveryObservation<3>;
-    using namespace fall_n::vtk;
+    using Observation = fall_n::io::vtk::detail::PatchRecoveryObservation<3>;
+    using namespace fall_n::io::vtk;
+    using namespace fall_n::io::vtk::detail;
 
     constexpr auto ref_nodes = fall_n::geom::SimplexCell<3, 2>::reference_nodes;
 

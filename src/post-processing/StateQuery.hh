@@ -23,7 +23,7 @@
 #include <Eigen/Dense>
 
 
-namespace fall_n::query {
+namespace fall_n::io {
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -87,6 +87,6 @@ double max_component_abs(const ModelT& model, std::size_t comp) {
 }
 
 
-} // namespace fall_n::query
+}  // namespace fall_n::io
 
 #endif // FALL_N_POST_PROCESSING_STATE_QUERY_HH

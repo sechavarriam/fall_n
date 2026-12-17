@@ -1,0 +1,6 @@
+path,line,column,old,new,class,pass
+src/post-processing/VTK/VTKModelExporter.hh,269,21,PatchRecoveryObservation,detail::PatchRecoveryObservation,,seed
+src/post-processing/VTK/VTKModelExporter.hh,1295,33,PatchRecoveryObservation,detail::PatchRecoveryObservation,,seed
+src/post-processing/VTK/VTKModelExporter.hh,1312,17,PatchRecoveryObservation,detail::PatchRecoveryObservation,,seed
+src/post-processing/VTK/VTKModelExporter.hh,1334,35,PatchRecoveryObservation,detail::PatchRecoveryObservation,,seed
+src/reconstruction/SectionProfile.hh,97,5,is_rectangular_section_profile,detail::is_rectangular_section_profile,,seed

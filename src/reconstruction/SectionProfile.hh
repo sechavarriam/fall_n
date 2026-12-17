@@ -6,7 +6,7 @@
 #include <numbers>
 #include <type_traits>
 
-namespace fall_n::reconstruction {
+namespace fall_n::io::vtk {
 
 template <typename P>
 concept BeamSectionProfileLike = requires(const P& p, std::size_t i) {
@@ -77,6 +77,10 @@ public:
     }
 };
 
+}  // namespace fall_n::io::vtk
+
+namespace fall_n::io::vtk::detail {
+
 template <typename T>
 struct is_rectangular_section_profile : std::false_type {};
 
@@ -84,9 +88,13 @@ template <std::size_t SamplesPerEdge>
 struct is_rectangular_section_profile<RectangularSectionProfile<SamplesPerEdge>>
     : std::true_type {};
 
+}  // namespace fall_n::io::vtk::detail
+
+namespace fall_n::io::vtk {
+
 template <typename T>
 inline constexpr bool is_rectangular_section_profile_v =
-    is_rectangular_section_profile<T>::value;
+    detail::is_rectangular_section_profile<T>::value;
 
 template <std::size_t Segments = 24>
 class CircularSectionProfile {
@@ -148,6 +156,6 @@ public:
     }
 };
 
-} // namespace fall_n::reconstruction
+}  // namespace fall_n::io::vtk
 
 #endif // FALL_N_SECTION_PROFILE_HH

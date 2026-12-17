@@ -127,7 +127,7 @@ TEST_CASE("displacement control on a single dof") {
         const double expected = p * target_disp;
         const double imposed = model.prescribed_value(1, 0);
         const double total_state =
-            fall_n::query::nodal_dof_value(model, model.displacement(), 1, 0);
+            fall_n::io::nodal_dof_value(model, model.displacement(), 1, 0);
         imposed_vs_total_state_mismatch.push_back(std::abs(imposed - total_state));
         CHECK(std::abs(imposed - expected) < 1e-10);
         CHECK(std::abs(total_state - expected) < 1e-10);
@@ -154,7 +154,7 @@ TEST_CASE("displacement control on a single dof") {
 
     // The committed total state matches the imposed displacement.
     const double total_state_x =
-        fall_n::query::nodal_dof_value(M, M.displacement(), 1, 0);
+        fall_n::io::nodal_dof_value(M, M.displacement(), 1, 0);
     CHECK(std::abs(total_state_x - target_disp) < 1e-10);
     // The step callback ran, and every converged step kept the imposed and
     // total constrained state aligned.
@@ -247,9 +247,9 @@ TEST_CASE("batched imposed-value edits are visible after one finalization") {
     M.flush_prescribed();
 
     const auto imposed_1 =
-        fall_n::query::nodal_dof_value(M, M.prescribed(), 1, 0);
+        fall_n::io::nodal_dof_value(M, M.prescribed(), 1, 0);
     const auto imposed_3 =
-        fall_n::query::nodal_dof_value(M, M.prescribed(), 3, 0);
+        fall_n::io::nodal_dof_value(M, M.prescribed(), 3, 0);
 
     CHECK(std::abs(imposed_1 - 0.0015) < 1e-12);
     CHECK(std::abs(imposed_3 - 0.0025) < 1e-12);

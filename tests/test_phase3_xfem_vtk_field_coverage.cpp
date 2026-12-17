@@ -145,20 +145,20 @@ int main() {
     assert(has_rebar_tube_radius);
     assert(has_rebar_yield_ratio);
     assert(has_rebar_bar_id);
-    assert(parse_local_vtk_output_profile("padded") ==
-           LocalVTKOutputProfile::Publication);
-    assert(parse_local_vtk_output_profile("full") ==
-           LocalVTKOutputProfile::Debug);
-    assert(to_string(LocalVTKOutputProfile::Publication) ==
+    assert(io::vtk::parse_local_vtk_output_profile("padded") ==
+           io::vtk::LocalVTKOutputProfile::Publication);
+    assert(io::vtk::parse_local_vtk_output_profile("full") ==
+           io::vtk::LocalVTKOutputProfile::Debug);
+    assert(to_string(io::vtk::LocalVTKOutputProfile::Publication) ==
            std::string_view{"padded"});
-    assert(to_string(LocalVTKOutputProfile::Minimal) ==
+    assert(to_string(io::vtk::LocalVTKOutputProfile::Minimal) ==
            std::string_view{"minimal"});
-    assert(parse_local_vtk_crack_filter_mode("all") ==
-           LocalVTKCrackFilterMode::All);
-    assert(parse_local_vtk_crack_filter_mode("visible") ==
-           LocalVTKCrackFilterMode::Visible);
-    assert(parse_local_vtk_crack_filter_mode("both") ==
-           LocalVTKCrackFilterMode::Both);
+    assert(io::vtk::parse_local_vtk_crack_filter_mode("all") ==
+           io::vtk::LocalVTKCrackFilterMode::All);
+    assert(io::vtk::parse_local_vtk_crack_filter_mode("visible") ==
+           io::vtk::LocalVTKCrackFilterMode::Visible);
+    assert(io::vtk::parse_local_vtk_crack_filter_mode("both") ==
+           io::vtk::LocalVTKCrackFilterMode::Both);
     assert(xfem_field_count >= 3);
     assert(replay_required_count >=
            canonical_reduced_rc_required_replay_vtk_field_count_v);

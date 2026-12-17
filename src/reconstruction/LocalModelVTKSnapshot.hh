@@ -16,7 +16,7 @@
 #include <cstddef>
 #include <string>
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 struct LocalModelVTKSnapshot {
     bool written{false};
@@ -35,6 +35,6 @@ struct LocalModelVTKSnapshot {
     std::string status_label{"not_written"};
 };
 
-} // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_RECONSTRUCTION_LOCAL_MODEL_VTK_SNAPSHOT_HH
