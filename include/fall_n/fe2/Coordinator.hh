@@ -119,9 +119,9 @@ struct LocalDomain {
 
 /// Counts and boundary-displacement statistics of the domains of a Coordinator.
 ///
-/// Coordinator::report fills it; read the notes there on num_critical and num_elements.
+/// Coordinator::report fills it.
 struct BuildReport {
-    /// Number of registered critical beams [-]. Coordinator::report leaves it at 0.
+    /// Number of registered critical beams [-].
     std::size_t num_critical{0};
     std::size_t num_domains{0};   ///< number of domains built [-]
     /// Grid positions of all host boxes [-] (mesh::BoxGrid::num_nodes: the unused hex20
@@ -306,13 +306,11 @@ public:
 
     /// Counts and boundary-displacement statistics of the domains held.
     ///
-    /// num_domains is the number of domains, num_nodes and num_elements add up the grid
-    /// positions and the host cells of every box, and the displacement statistics run over every
-    /// node of bc_a and bc_b. The count of registered beams is written into num_elements, which
-    /// then also accumulates the host cells: num_critical stays 0, and num_elements equals
-    /// num_critical() plus the host cells of all boxes.
+    /// num_critical is the number of registered critical beams, num_domains the number of
+    /// domains, num_nodes and num_elements add up the grid positions and the host cells of every
+    /// box, and the displacement statistics run over every node of bc_a and bc_b.
     ///
-    /// \return the report; all zero without domains, except num_elements = num_critical()
+    /// \return the report; all zero without domains, except num_critical
     [[nodiscard]] BuildReport report() const {
         BuildReport r;
         r.num_critical   = critical_elements_.size();
