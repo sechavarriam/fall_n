@@ -812,7 +812,7 @@ private:
         if constexpr (requires(MacroSolverT& solver, double dp) {
                           { solver.time_step() }
                               -> std::convertible_to<double>;
-                          solver.set_time_step(dp); solver.snes();
+                          solver.set_time_step(dp);
                       }) {
             return true;
         } else {
@@ -825,7 +825,7 @@ private:
         if constexpr (requires(MacroSolverT& solver, double dt) {
                           { solver.time_step() }
                               -> std::convertible_to<double>;
-                          solver.set_time_step(dt); solver.ts();
+                          solver.set_time_step(dt);
                       }) {
             return true;
         } else {
@@ -837,12 +837,12 @@ private:
     {
         if constexpr (requires(MacroSolverT& solver) {
                           { solver.time_step() }
-                              -> std::convertible_to<double>; solver.ts();
+                              -> std::convertible_to<double>;
                       }) {
             return macro_solver_->time_step();
         } else if constexpr (requires(MacroSolverT& solver) {
                                  { solver.time_step() }
-                                     -> std::convertible_to<double>; solver.snes();
+                                     -> std::convertible_to<double>;
                              }) {
             return macro_solver_->time_step();
         } else {
@@ -856,11 +856,11 @@ private:
             return;
         }
         if constexpr (requires(MacroSolverT& solver, double dt) {
-                          solver.set_time_step(dt); solver.ts();
+                          solver.set_time_step(dt);
                       }) {
             macro_solver_->set_time_step(increment);
         } else if constexpr (requires(MacroSolverT& solver, double dp) {
-                                 solver.set_time_step(dp); solver.snes();
+                                 solver.set_time_step(dp);
                              }) {
             macro_solver_->set_time_step(increment);
         }
@@ -1283,7 +1283,7 @@ private:
         bool macro_trial_increment_available = false;
         if constexpr (requires(MacroSolverT& solver) {
                           { solver.time_step() }
-                              -> std::convertible_to<double>; solver.snes();
+                              -> std::convertible_to<double>;
                       }) {
             macro_trial_increment = macro_solver_->time_step();
             macro_trial_increment_available = macro_trial_increment > 0.0;
@@ -1330,7 +1330,7 @@ private:
                                       double requested_increment) -> bool {
                 macro_solver_->restore(macro_checkpoint);
                 if constexpr (requires(MacroSolverT& solver, double dp) {
-                                  solver.set_time_step(dp); solver.snes();
+                                  solver.set_time_step(dp);
                               }) {
                     if (requested_increment > 0.0) {
                         macro_solver_->set_time_step(requested_increment);
@@ -1342,7 +1342,7 @@ private:
                 if constexpr (requires(MacroSolverT& solver, double dp) {
                                   { solver.time_step() }
                                       -> std::convertible_to<double>;
-                                  solver.set_time_step(dp); solver.snes();
+                                  solver.set_time_step(dp);
                               }) {
                     if (requested_increment > 0.0
                         && macro_step_target_time > macro_step_start_time)
@@ -1804,7 +1804,7 @@ private:
                 if constexpr (requires(MacroSolverT& solver, double dp) {
                                   { solver.time_step() }
                                       -> std::convertible_to<double>;
-                                  solver.set_time_step(dp); solver.snes();
+                                  solver.set_time_step(dp);
                               }) {
                     if (macro_trial_increment > 0.0) {
                         macro_solver_->set_time_step(
