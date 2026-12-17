@@ -1,8 +1,10 @@
 #pragma once
 
 /// \file
-/// io::NodeRecorder, an observer that records the time history of chosen nodal degrees
-/// of freedom, with the NodalComponent labels and the schema id of its CSV.
+/// io::NodeRecorder, an observer that records the history of chosen nodal degrees of freedom
+/// and writes it as CSV; NodalComponent, the names of the six degrees of freedom of a node;
+/// node_recorder_column, the CSV column name of a channel; and recorder_schema, the version id
+/// of the CSV layout.
 
 #include <algorithm>
 #include <array>
@@ -30,13 +32,19 @@
 
 namespace fall_n::io {
 
-// Schema id of the NodeRecorder CSV file.
+/// Version id of the layout of the CSV that NodeRecorder::write_csv writes: the column "time",
+/// then one column per channel named by node_recorder_column. The number after the slash grows
+/// when a column name or meaning changes. The CSV does not carry the id; tests/data/schema.txt
+/// lists it with the columns.
 inline constexpr std::string_view recorder_schema{"fall_n.csv.recorder/1"};
 
-// Name of a nodal DOF in the NodeRecorder header: translations, then
-// rotations, in the local DOF order of a node.
+/// Name of a nodal degree of freedom, in the local order of the degrees of freedom of a node;
+/// the underlying value is that local index. ux, uy and uz are the translations u_x, u_y, u_z
+/// along the global axes [L]; rx, ry and rz are the rotations θ_x, θ_y, θ_z about them [rad].
 enum class NodalComponent : std::uint8_t { ux, uy, uz, rx, ry, rz };
 
+/// Label table of NodalComponent: "ux", "uy", "uz", "rx", "ry" and "rz", the suffixes of the
+/// NodeRecorder columns. Found by argument-dependent lookup (util::Labelled).
 [[nodiscard]] constexpr std::array<util::Label<NodalComponent>, 6> labels(NodalComponent) noexcept
 {
     using enum NodalComponent;
@@ -49,8 +57,12 @@ enum class NodalComponent : std::uint8_t { ux, uy, uz, rx, ry, rz };
 }
 static_assert(util::is_complete(labels(NodalComponent{})));
 
-// Column name of one NodeRecorder channel: node_<node>_<component>. A DOF
-// past the six translations and rotations keeps its index: node_<node>_dof_<d>.
+/// Column name of one NodeRecorder channel in the CSV.
+///
+/// \param node_id  user id of the node, the key of Domain::node(id)
+/// \param dof      local index of the degree of freedom in the node
+/// \return `node_<node_id>_<label>` with the label of NodalComponent when dof < 6, for example
+///         `node_42_ux`; `node_<node_id>_dof_<dof>` for a higher index
 [[nodiscard]] inline std::string node_recorder_column(std::size_t node_id,
                                                       std::size_t dof)
 {
@@ -61,50 +73,72 @@ static_assert(util::is_complete(labels(NodalComponent{})));
     return std::format("node_{}_dof_{}", node_id, dof);
 }
 
-// ═════════════════════════════════════════════════════════════════════════════
-//  3. NodeRecorder
-// ═════════════════════════════════════════════════════════════════════════════
-//
-//  Records time-history of selected DOFs at specified nodes.
-//  Data is stored in columnar layout for efficient post-processing.
-//
-//  Usage:
-//    NodeRecorder<MyModel> rec({{42, 0}, {42, 2}, {99, 0}}, 1);
-//    → records ux at node 42, uz at node 42, ux at node 99 every step.
-
+/// Observer that records the value of chosen nodal degrees of freedom every interval steps.
+///
+/// A channel names a node and one of its local degrees of freedom. At each recorded step the
+/// recorder appends the time of the step and, for every channel, the entry of
+/// Model::displacement() at that degree of freedom: a translation [L] or a rotation [rad], or
+/// 0 when the node has no degree of freedom with that index. The samples stay in memory, one
+/// vector per channel, until write_csv writes them. The time is the physical time [T] under
+/// DynamicAnalysis and the load parameter [-] under NonlinearAnalysis. For example, the
+/// channels `{{42, 0}, {42, 2}, {99, 0}}` with interval 1 record u_x and u_z of node 42 and
+/// u_x of node 99 at every step.
+///
+/// \tparam ModelT  model type of the analysis with domain().node(id) and displacement(), as
+///                 fall_n::Model
 template <typename ModelT>
 class NodeRecorder : public solve::Observer<ModelT> {
 public:
+    /// One recorded quantity: a degree of freedom of a node.
     struct Channel {
-        std::size_t node;
-        std::size_t dof;       // local DOF index (0=ux, 1=uy, 2=uz, 3=rx, …)
+        std::size_t node;  ///< user id of the node, the key of Domain::node(id)
+        std::size_t dof;   ///< local index of the degree of freedom, numbered as NodalComponent
     };
 
 private:
-    std::vector<Channel>              channels_;
-    std::vector<std::vector<double>>  data_;     // data_[channel_idx][sample]
-    std::vector<double>               times_;
-    int                               interval_;
+    std::vector<Channel>              channels_;  ///< the channels, in column order
+    std::vector<std::vector<double>>  data_;      ///< data_[c][s], channel c at sample s, [L] or [rad]
+    std::vector<double>               times_;     ///< time of each sample, [T] or [-]
+    int                               interval_;  ///< recording period in steps [-]
 
 public:
-    /// Construct with a list of (node_id, dof) channels and recording interval.
+    /// Recorder of the given channels, sampled every interval steps.
+    ///
+    /// \param channels  the channels, in column order
+    /// \param interval  recording period in steps [-]
+    /// \pre interval > 0 (not checked): on_step takes the step number modulo interval
     explicit NodeRecorder(std::vector<Channel> channels, int interval = 1)
         : channels_(std::move(channels))
         , data_(channels_.size())
         , interval_{interval}
     {}
 
-    /// Add a recording channel after construction.
+    /// Appends a channel after construction.
+    ///
+    /// \param node  user id of the node, the key of Domain::node(id)
+    /// \param dof   local index of the degree of freedom in the node
+    /// \pre no sample has been recorded yet (not checked): the history of the added channel
+    ///      starts empty, so it would be shorter than times() and write_csv would read past its
+    ///      end
     void add(std::size_t node, std::size_t dof) {
         channels_.push_back({node, dof});
         data_.emplace_back();
     }
 
+    /// Prints a header line with the number of channels and the interval; earlier samples are
+    /// kept. The batch entry points of the analyses call it once before the first step.
     void on_start([[maybe_unused]] const ModelT& model) override {
         std::println("  ── Observer: NodeRecorder ({} channels, every {} steps) ──",
                      channels_.size(), interval_);
     }
 
+    /// Records the time and the value of every channel when the step number is a multiple of
+    /// interval. The analyses call it after every converged step, once the model holds the
+    /// converged state.
+    ///
+    /// \param ev     step number and time of the step
+    /// \param model  the model at the converged state, read only
+    /// \pre the node of every channel exists in the domain (not checked)
     void on_step(const solve::StepEvent& ev,
                  const ModelT& model) override
     {
@@ -133,6 +167,8 @@ public:
         VecRestoreArrayRead(model.displacement(), &u_arr);
     }
 
+    /// Prints the number of samples and channels. The batch entry points of the analyses call
+    /// it once when the run ends.
     void on_end([[maybe_unused]] const ModelT& model) override {
         std::println("  ── NodeRecorder: {} samples × {} channels ──",
                      times_.size(), channels_.size());
@@ -140,24 +176,40 @@ public:
 
     // ── Accessors ────────────────────────────────────────────────────
 
+    /// Time of each sample: physical time [T] under DynamicAnalysis, load parameter [-] under
+    /// NonlinearAnalysis.
     [[nodiscard]] std::span<const double> times() const noexcept {
         return times_;
     }
 
+    /// Samples of one channel, in the order of times(), [L] or [rad].
+    ///
+    /// \param channel  position of the channel in channels()
+    /// \throws std::out_of_range when channel ≥ channels().size()
     [[nodiscard]] std::span<const double> history(std::size_t channel) const {
         return data_.at(channel);
     }
 
+    /// The channels, in column order.
     [[nodiscard]] const std::vector<Channel>& channels() const noexcept {
         return channels_;
     }
 
+    /// Number of recorded samples [-], the length of times().
     [[nodiscard]] std::size_t num_samples() const noexcept {
         return times_.size();
     }
 
     // ── CSV export ───────────────────────────────────────────────────
 
+    /// Writes the samples as CSV in the layout recorder_schema.
+    ///
+    /// The header is `time` followed by node_recorder_column of every channel; each row holds
+    /// the time and the channel values of one sample, in the format {:.8e}. Known limitation:
+    /// when the file cannot be opened the function returns without writing and without an
+    /// error.
+    ///
+    /// \param filename  path of the file; its directory must exist
     void write_csv(const std::string& filename) const {
         std::ofstream ofs(filename);
         if (!ofs) return;

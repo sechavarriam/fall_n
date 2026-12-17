@@ -1,7 +1,9 @@
 #pragma once
 
 /// \file
-/// io::EnergyRecorder, an observer that records the kinetic energy and the external work.
+/// io::EnergyRecorder, an observer that records the kinetic energy ½ u̇ᵀ M u̇ of a dynamic
+/// analysis every few steps and writes it as CSV. Known limitation: the external work it
+/// writes is always zero, and it records no strain energy.
 
 #include <algorithm>
 #include <array>
@@ -30,42 +32,65 @@
 
 namespace fall_n::io {
 
-// ═════════════════════════════════════════════════════════════════════════════
-//  5. EnergyRecorder
-// ═════════════════════════════════════════════════════════════════════════════
-//
-//  Records kinetic energy  Ek = ½ v^T M v
-//  and external work increment at each step.
-//  Strain energy requires element-level integration (future extension).
-
+/// Observer that records the kinetic energy of a dynamic analysis every interval steps.
+///
+/// At each recorded step, when a mass matrix has been set and the event carries a velocity,
+/// it computes
+///
+///     T = ½ u̇ᵀ M u̇
+///
+/// with u̇ the global velocity StepEvent::velocity of DynamicAnalysis and M the matrix given to
+/// set_mass_matrix; otherwise the kinetic energy of the sample is 0, as under a static
+/// analysis, whose events carry no velocity.
+///
+/// Known limitation: external_work is always 0, because nothing adds to the accumulated work
+/// f_extᵀ Δu that it is meant to hold, and no strain energy is recorded.
+///
+/// \tparam ModelT  model type of the analysis; the recorder does not read the model
 template <typename ModelT>
 class EnergyRecorder : public solve::Observer<ModelT> {
 public:
+    /// Energies of one recorded step.
     struct EnergySample {
-        double time;
-        double kinetic;          // ½ v^T M v
-        double external_work;    // cumulative: Σ f_ext^T Δu
+        double time;             ///< time of the step [T]; the load parameter [-] when static
+        double kinetic;          ///< kinetic energy ½ u̇ᵀ M u̇ [F·L]; 0 without mass matrix or velocity
+        double external_work;    ///< always 0 (known limitation), meant as Σ f_extᵀ Δu [F·L]
     };
 
 private:
-    std::vector<EnergySample> samples_;
-    int    interval_;
-    Mat    M_{nullptr};         // cached mass matrix (set on start)
-    double cumulative_work_{0.0};
-    petsc::OwnedVec u_prev_{};  // previous displacement for ΔW = f^T Δu
+    std::vector<EnergySample> samples_;  ///< the samples, in step order
+    int    interval_;  ///< recording period in steps [-]
+    Mat    M_{nullptr};         ///< mass matrix M, borrowed; null until set_mass_matrix
+    double cumulative_work_{0.0};  ///< accumulated external work [F·L]; nothing adds to it
+    petsc::OwnedVec u_prev_{};  ///< displacement of the previous sample, meant for Δu; never filled
 
 public:
+    /// Recorder sampled every interval steps.
+    ///
+    /// \param interval  recording period in steps [-]
+    /// \pre interval > 0 (not checked): on_step takes the step number modulo interval
     explicit EnergyRecorder(int interval = 1) noexcept
         : interval_{interval} {}
 
+    /// Prints a header line with the interval. The batch entry points of the analyses call it
+    /// once before the first step.
     void on_start([[maybe_unused]] const ModelT& model) override {
         std::println("  ── Observer: EnergyRecorder (every {} steps) ──",
                      interval_);
     }
 
-    /// Must be called after solver.setup() to cache mass matrix.
+    /// Sets the mass matrix of the kinetic energy.
+    ///
+    /// \param M  mass matrix M of the analysis, such as DynamicAnalysis::mass_matrix() after
+    ///           setup(); borrowed, not owned
+    /// \pre M has the layout of StepEvent::velocity and outlives the run (not checked)
     void set_mass_matrix(Mat M) noexcept { M_ = M; }
 
+    /// Records the time and the kinetic energy when the step number is a multiple of interval.
+    /// The analyses call it after every converged step.
+    ///
+    /// \param ev     step number, time and borrowed velocity of the step
+    /// \param model  the model at the converged state; not read
     void on_step(const solve::StepEvent& ev,
                  [[maybe_unused]] const ModelT& model) override
     {
@@ -74,7 +99,7 @@ public:
         EnergySample sample{};
         sample.time = ev.time;
 
-        // Kinetic energy: ½ v^T M v
+        // Kinetic energy T = ½ u̇ᵀ M u̇, with a work vector M u̇ freed at the end of the block.
         if (M_ && ev.velocity) {
             petsc::OwnedVec Mv;
             VecDuplicate(ev.velocity, Mv.ptr());
@@ -85,10 +110,12 @@ public:
             sample.kinetic = 0.5 * static_cast<double>(dot);
         }
 
-        sample.external_work = cumulative_work_;  // placeholder
+        sample.external_work = cumulative_work_;  // always 0, see the class comment
         samples_.push_back(sample);
     }
 
+    /// Prints the number of samples and the kinetic energy of the last one. The batch entry
+    /// points of the analyses call it once when the run ends.
     void on_end([[maybe_unused]] const ModelT& model) override {
         std::println("  ── EnergyRecorder: {} samples ──", samples_.size());
         if (!samples_.empty()) {
@@ -96,8 +123,14 @@ public:
         }
     }
 
+    /// The recorded samples, in step order.
     [[nodiscard]] std::span<const EnergySample> samples() const noexcept { return samples_; }
 
+    /// Writes the samples as CSV with the header `time,kinetic_energy,external_work` and one
+    /// row per sample in the format {:.8e}. Known limitation: when the file cannot be opened
+    /// the function returns without writing and without an error.
+    ///
+    /// \param filename  path of the file; its directory must exist
     void write_csv(const std::string& filename) const {
         std::ofstream ofs(filename);
         if (!ofs) return;
