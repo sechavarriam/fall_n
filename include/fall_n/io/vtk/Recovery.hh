@@ -356,9 +356,8 @@ struct Reduction<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> {
     /// Fields at the point (y, z) of the cross-section of the station of site, as
     /// Reduction<elem::Beam>::section_point.
     ///
-    /// Known limitation: the body names members that SectionSample does not declare, so an
-    /// instantiation does not compile. No caller instantiates it; FrameExporter recovers these
-    /// points with detail::reconstruct_beam_point.
+    /// No caller uses it today; FrameExporter recovers these points with
+    /// detail::reconstruct_beam_point.
     ///
     /// \param y  coordinate of the point on the local y axis of the section [L]
     /// \param z  coordinate of the point on the local z axis of the section [L]
@@ -371,7 +370,7 @@ struct Reduction<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> {
     {
         BeamPoint out;
         const auto& R = element.rotation();
-        const auto xi = element.geometry().xi(site.site_index);
+        const auto xi = element.geometry().xi(site.point_id);
         const Eigen::Vector3d offset_local{0.0, y, z};
         const auto theta = element.local_rotation(xi[0], u_loc);
         const Eigen::Vector3d u_local =
@@ -383,13 +382,13 @@ struct Reduction<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> {
         out.y = y;
         out.z = z;
 
-        const auto& e = site.generalized_strain;
+        const auto& e = site.strain;
         out.strain_xx = e[0] - z * e[1] + y * e[2];
         out.gamma_xy = e[3];
         out.gamma_xz = e[4];
 
-        if (site.section_snapshot.has_beam()) {
-            const auto& sec = *site.section_snapshot.beam;
+        if (site.section.has_beam()) {
+            const auto& sec = *site.section.beam;
             out.stress_xx = sec.young_modulus * out.strain_xx;
 
             if (sec.shear_modulus > 0.0) {
@@ -424,7 +423,7 @@ struct Reduction<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> {
     {
         FiberPoint out;
         const auto& R = element.rotation();
-        const auto xi = element.geometry().xi(site.site_index);
+        const auto xi = element.geometry().xi(site.point_id);
         const Eigen::Vector3d offset_local{0.0, fiber.y, fiber.z};
         const auto theta = element.local_rotation(xi[0], u_loc);
         const Eigen::Vector3d u_local =
@@ -437,7 +436,7 @@ struct Reduction<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> {
         out.z = fiber.z;
         out.area = fiber.area;
 
-        const auto& e = site.generalized_strain;
+        const auto& e = site.strain;
         out.strain_xx = e[0] - fiber.z * e[1] + fiber.y * e[2];
         return out;
     }

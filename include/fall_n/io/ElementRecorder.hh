@@ -42,9 +42,6 @@ namespace fall_n::io {
 /// Known limitation: it records section properties, which do not follow the state of the
 /// section (for a fiber section E is the area-weighted mean of the initial fiber moduli),
 /// and not the section resultants N, V_y, V_z, M_x, M_y, M_z; the recorded history is flat.
-/// Known limitation: on_step reads the members moment_y and moment_z of mat::BeamSnapshot,
-/// which declares inertia_y and inertia_z instead, so the class does not compile once it is
-/// instantiated.
 ///
 /// \tparam ModelT  model type of the analysis whose elements() have section_snapshots(), such
 ///                 as a model of elem::StructuralElement
@@ -116,8 +113,8 @@ public:
                     rec.E    = sec.young_modulus;
                     rec.G    = sec.shear_modulus;
                     rec.area = sec.area;
-                    rec.Iy   = sec.moment_y;
-                    rec.Iz   = sec.moment_z;
+                    rec.Iy   = sec.inertia_y;
+                    rec.Iz   = sec.inertia_z;
                     rec.J    = sec.torsion_constant;
                 }
             }
