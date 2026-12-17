@@ -6,8 +6,18 @@
 
 #include "doctest.h"
 
-// Narrow validation umbrella for the beam slice.
-#include "src/validation/BeamValidationSupport.hh"
+// Headers of the beam elements, their cells, sections and quadrature rules.
+#include <fall_n/elem/Beam.hh>
+#include <fall_n/Node.hh>
+#include <fall_n/elem/TimoshenkoBeam.hh>
+#include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/geom/Vertex.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/gauss/Family.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/gauss/Lobatto.hh>
+#include <fall_n/gauss/Radau.hh>
 
 // Passes when |a - b| <= tol.
 #define CHECK_WITHIN(a, b, tol)                                                   \

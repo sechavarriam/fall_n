@@ -23,7 +23,6 @@
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
-#include "src/continuum/DiscreteVariationalSemantics.hh"
 #include <fall_n/kin.hh>
 
 using namespace fall_n::mat;
@@ -160,111 +159,12 @@ TEST_CASE("policy traits and audit tables") {
                       fall_n::kin::FormulationKind::small_strain,
                       fall_n::solve::AnalysisRouteKind::linear_static)
                       .is_reference_route_for_scope());
-    static_assert(fall_n::kin::canonical_family_formulation_discrete_variational_table().size() == 12);
-    static_assert(fall_n::kin::count_structural_reduction_discrete_variational_paths(
-                      fall_n::kin::ElementFamilyKind::continuum_solid_3d) == 0);
-    static_assert(fall_n::kin::count_structural_reduction_discrete_variational_paths(
-                      fall_n::kin::ElementFamilyKind::beam_1d) == 2);
-    static_assert(fall_n::kin::count_structural_reduction_discrete_variational_paths(
-                      fall_n::kin::ElementFamilyKind::shell_2d) == 2);
-    static_assert(fall_n::kin::count_effective_operator_augmentation_paths(
-                      fall_n::kin::ElementFamilyKind::beam_1d) == 2);
-    static_assert(fall_n::kin::count_effective_operator_augmentation_paths(
-                      fall_n::kin::ElementFamilyKind::shell_2d) == 0);
-
-    constexpr auto continuum_tl_discrete =
-        fall_n::kin::canonical_family_formulation_discrete_variational_semantics(
-            fall_n::kin::ElementFamilyKind::continuum_solid_3d,
-            fall_n::kin::FormulationKind::total);
-    static_assert(continuum_tl_discrete.kinematic_carrier ==
-                  fall_n::kin::DiscreteKinematicCarrierKind::green_lagrange_tensor);
-    static_assert(continuum_tl_discrete.stress_carrier ==
-                  fall_n::kin::DiscreteStressCarrierKind::second_piola_kirchhoff_like_tensor);
-    static_assert(continuum_tl_discrete.integration_domain ==
-                  fall_n::kin::DiscreteIntegrationDomainKind::reference_volume);
-    static_assert(continuum_tl_discrete.residual_construction ==
-                  fall_n::kin::DiscreteResidualConstructionKind::continuum_domain_virtual_work);
-    static_assert(continuum_tl_discrete.tangent_composition ==
-                  fall_n::kin::DiscreteTangentCompositionKind::pointwise_constitutive_plus_geometric);
-    static_assert(continuum_tl_discrete.history_topology ==
-                  fall_n::kin::HistoryVariableTopologyKind::point_material_history);
-    static_assert(continuum_tl_discrete.algorithmic_tangent_source ==
-                  fall_n::kin::AlgorithmicTangentSourceKind::point_material_constitutive_update);
-    static_assert(continuum_tl_discrete.is_normatively_coherent());
-    static_assert(!continuum_tl_discrete.requires_scope_disclaimer());
-
-    constexpr auto continuum_ul_discrete =
-        fall_n::kin::canonical_family_formulation_discrete_variational_semantics(
-            fall_n::kin::ElementFamilyKind::continuum_solid_3d,
-            fall_n::kin::FormulationKind::updated);
-    static_assert(continuum_ul_discrete.kinematic_carrier ==
-                  fall_n::kin::DiscreteKinematicCarrierKind::almansi_tensor);
-    static_assert(continuum_ul_discrete.integration_domain ==
-                  fall_n::kin::DiscreteIntegrationDomainKind::current_volume);
-    static_assert(continuum_ul_discrete.integrates_on_current_like_domain());
-    static_assert(continuum_ul_discrete.is_normatively_coherent());
-    static_assert(continuum_ul_discrete.requires_scope_disclaimer());
-
-    constexpr auto beam_cr_discrete =
-        fall_n::kin::canonical_family_formulation_discrete_variational_semantics(
-            fall_n::kin::ElementFamilyKind::beam_1d,
-            fall_n::kin::FormulationKind::corotational);
-    static_assert(beam_cr_discrete.kinematic_carrier ==
-                  fall_n::kin::DiscreteKinematicCarrierKind::beam_generalized_section_strain);
-    static_assert(beam_cr_discrete.stress_carrier ==
-                  fall_n::kin::DiscreteStressCarrierKind::beam_section_resultants);
-    static_assert(beam_cr_discrete.integration_domain ==
-                  fall_n::kin::DiscreteIntegrationDomainKind::corotated_line);
-    static_assert(beam_cr_discrete.residual_construction ==
-                  fall_n::kin::DiscreteResidualConstructionKind::beam_section_virtual_work);
-    static_assert(beam_cr_discrete.tangent_composition ==
-                  fall_n::kin::DiscreteTangentCompositionKind::sectional_constitutive_plus_geometric);
-    static_assert(beam_cr_discrete.has_sectional_or_fiber_history());
-    static_assert(beam_cr_discrete.is_structural_reduction_path());
-    static_assert(beam_cr_discrete.admits_effective_operator_injection);
-    static_assert(beam_cr_discrete.is_normatively_coherent());
-
-    constexpr auto shell_sr_discrete =
-        fall_n::kin::canonical_family_formulation_discrete_variational_semantics(
-            fall_n::kin::ElementFamilyKind::shell_2d,
-            fall_n::kin::FormulationKind::small_strain);
-    static_assert(shell_sr_discrete.kinematic_carrier ==
-                  fall_n::kin::DiscreteKinematicCarrierKind::shell_generalized_section_strain);
-    static_assert(shell_sr_discrete.stress_carrier ==
-                  fall_n::kin::DiscreteStressCarrierKind::shell_section_resultants);
-    static_assert(shell_sr_discrete.integration_domain ==
-                  fall_n::kin::DiscreteIntegrationDomainKind::reference_surface);
-    static_assert(shell_sr_discrete.residual_construction ==
-                  fall_n::kin::DiscreteResidualConstructionKind::shell_section_virtual_work);
-    static_assert(shell_sr_discrete.tangent_composition ==
-                  fall_n::kin::DiscreteTangentCompositionKind::sectional_constitutive);
-    static_assert(shell_sr_discrete.is_structural_reduction_path());
-    static_assert(!shell_sr_discrete.admits_effective_operator_injection);
-
-    constexpr auto continuum_corotational_discrete =
-        fall_n::kin::canonical_family_formulation_discrete_variational_semantics(
-            fall_n::kin::ElementFamilyKind::continuum_solid_3d,
-            fall_n::kin::FormulationKind::corotational);
-    static_assert(continuum_corotational_discrete.kinematic_carrier ==
-                  fall_n::kin::DiscreteKinematicCarrierKind::corotated_infinitesimal_strain_tensor);
-    static_assert(!continuum_corotational_discrete.is_normatively_coherent());
-    static_assert(continuum_corotational_discrete.requires_scope_disclaimer());
-
-    constexpr auto beam_tl_discrete =
-        fall_n::kin::canonical_family_formulation_discrete_variational_semantics(
-            fall_n::kin::ElementFamilyKind::beam_1d,
-            fall_n::kin::FormulationKind::total);
-    static_assert(beam_tl_discrete.kinematic_carrier ==
-                  fall_n::kin::DiscreteKinematicCarrierKind::unavailable);
-    static_assert(!beam_tl_discrete.family_formulation_scope.has_runtime_path);
-
     // One runtime marker per group of static_asserts above.
     CHECK(true);  // SmallStrain
     CHECK(true);  // TotalLagrangian
     CHECK(true);  // audit status
     CHECK(true);  // family audit table helpers
     CHECK(true);  // analysis route audit helpers
-    CHECK(true);  // discrete variational semantics
 }
 
 

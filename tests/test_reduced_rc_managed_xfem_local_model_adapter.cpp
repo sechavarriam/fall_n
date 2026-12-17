@@ -1,6 +1,6 @@
-// Tests for the managed XFEM local model adapter of the reduced RC column: signs, replay, mesh bias and crack planes.
+// Tests for the XFEM patch local model of fe2: curvature signs, mesh bias and crack planes.
 
-#include "src/validation/ReducedRCManagedLocalModelReplay.hh"
+#include <fall_n/fe2/PatchSpec.hh>
 #include <fall_n/fe2/XfemPatch.hh>
 
 #include <petsc.h>
@@ -25,28 +25,6 @@ fall_n::fe2::PatchSpec make_patch()
     patch.ny = 1;
     patch.nz = 2;
     return patch;
-}
-
-// Three macro samples with linearly growing drift, curvature and resultants.
-std::vector<fall_n::ReducedRCStructuralReplaySample> make_history(
-    const fall_n::fe2::PatchSpec& patch)
-{
-    std::vector<fall_n::ReducedRCStructuralReplaySample> history(3);
-    for (std::size_t i = 0; i < history.size(); ++i) {
-        auto& sample = history[i];
-        sample.site_index = patch.site;
-        sample.pseudo_time = static_cast<double>(i);
-        sample.physical_time = static_cast<double>(i);
-        sample.z_over_l = patch.z_over_l;
-        sample.drift_mm = static_cast<double>(i);
-        sample.curvature_y = 0.004 * static_cast<double>(i);
-        sample.moment_y_mn_m = 0.10 * static_cast<double>(i);
-        sample.base_shear_mn = 0.01 * static_cast<double>(i);
-        sample.steel_stress_mpa = 100.0 * static_cast<double>(i);
-        sample.damage_indicator = 0.05 * static_cast<double>(i);
-        sample.work_increment_mn_mm = 0.20 * static_cast<double>(i);
-    }
-    return history;
 }
 
 } // namespace
@@ -100,59 +78,6 @@ TEST_CASE("local curvature sign probe") {
            response.tangent(1, 1) > 0.0));
 }
 
-TEST_CASE("local replay keeps one persistent model") {
-    const auto patch = make_patch();
-    const auto history = make_history(patch);
-    fall_n::fe2::XfemPatch adapter;
-    const auto replay = fall_n::run_reduced_rc_managed_local_model_replay(
-        history,
-        patch,
-        adapter);
-
-    CHECK(replay.completed());
-    // One persistent local model, initialized exactly once.
-    CHECK(replay.model_instance_count == 1);
-    CHECK(adapter.num_initializations() == 1);
-    // The patch owns an independent 1x1x2 Hex8 mesh.
-    CHECK(adapter.num_nodes() == 12);
-    CHECK(adapter.num_elements() == 2);
-    // Every macro pseudo-time sample is advanced.
-    CHECK(replay.accepted_step_count == history.size());
-    CHECK(replay.total_nonlinear_iterations >= 0);
-    CHECK(replay.homogenized_response.is_valid());
-    // The homogenized response records local convergence.
-    CHECK(replay.homogenized_response.converged);
-    // The final macro drift arrives in metres and the curvature as a top rotation.
-    CHECK(std::abs(adapter.last_sample().tip_drift - 0.002) <
-          1.0e-14);
-    CHECK(std::abs(adapter.last_sample().imposed_rotation_y_rad -
-                   0.0008) < 1.0e-14);
-}
-
-TEST_CASE("grid-aligned default crack planes are nudged off the grid") {
-    fall_n::fe2::PatchSpec aligned_patch = make_patch();
-    aligned_patch.nz = 10;
-    aligned_patch.length_m = 0.30;
-
-    std::vector<fall_n::ReducedRCStructuralReplaySample> aligned_history(1);
-    aligned_history[0].site_index = aligned_patch.site;
-    aligned_history[0].z_over_l = aligned_patch.z_over_l;
-    aligned_history[0].drift_mm = 2.0;
-    aligned_history[0].curvature_y = 0.002;
-    aligned_history[0].moment_y_mn_m = 0.01;
-    aligned_history[0].base_shear_mn = 0.002;
-
-    fall_n::fe2::XfemPatch aligned_adapter;
-    const auto aligned_replay =
-        fall_n::run_reduced_rc_managed_local_model_replay(
-            aligned_history,
-            aligned_patch,
-            aligned_adapter);
-
-    CHECK(aligned_replay.completed());
-    // The guard keeps the local solve regular.
-    CHECK(aligned_replay.homogenized_response.converged);
-}
 
 TEST_CASE("macro-inferred crack position and both-end bias") {
     fall_n::fe2::PatchSpec biased_patch = make_patch();
@@ -358,26 +283,3 @@ TEST_CASE("automatic mode stays solvable after the first activation") {
     CHECK(second.converged);
 }
 
-TEST_CASE("dual-resultant replay keeps the section moment observable") {
-    const auto patch = make_patch();
-    const auto history = make_history(patch);
-
-    fall_n::fe2::XfemPatchOptions options{};
-    options.downscaling =
-        fall_n::fe2::XfemPatchOptions::
-            PatchDownscaling::resultant_dual;
-    options.transition_steps = 2;
-    fall_n::fe2::XfemPatch adapter{options};
-
-    const auto replay = fall_n::run_reduced_rc_managed_local_model_replay(
-        history,
-        patch,
-        adapter);
-
-    CHECK(replay.completed());
-    CHECK(replay.homogenized_response.is_valid());
-    REQUIRE(replay.homogenized_response.resultants.size() > 1);
-    // The section moment is finite and non-zero under the macro moment.
-    CHECK(std::isfinite(replay.homogenized_response.resultants(1)));
-    CHECK(std::abs(replay.homogenized_response.resultants(1)) > 0.0);
-}

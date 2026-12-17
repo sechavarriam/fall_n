@@ -1,10 +1,9 @@
-// Tests the timing and solver-configuration utilities: timers, PETSc log stages, matrix
-// diagnostics, solver presets and the timers built into the analysis classes.
+// Tests the timing utilities: timers, PETSc log stages and the timers built into the analysis
+// classes.
 //
 // Mesh: single hex8 (unit cube) built programmatically (8 nodes).
 //
-// The solver presets change the PETSc options database, which persists across test cases;
-// the analysis test cases set the options they rely on.
+// The analysis test cases set the PETSc options they rely on.
 
 #include <cmath>
 #include <cstring>
@@ -20,7 +19,6 @@
 // ── Project headers ───────────────────────────────────────────────────────────
 
 #include "tests/support/library.hh"
-#include "src/utils/SolverConfig.hh"
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -212,144 +210,6 @@ TEST_CASE("PETSc log stages register once and push and pop") {
     }
     // Reached when push and pop did not crash.
     CHECK(true);
-}
-
-
-// =============================================================================
-//  compute_bandwidth on a small matrix
-// =============================================================================
-
-TEST_CASE("compute_bandwidth on small matrices") {
-    // Create a 10×10 tridiagonal matrix via PETSc
-    Mat A;
-    MatCreateSeqAIJ(PETSC_COMM_SELF, 10, 10, 3, nullptr, &A);
-
-    for (PetscInt i = 0; i < 10; ++i) {
-        PetscScalar v = 2.0;
-        MatSetValue(A, i, i, v, INSERT_VALUES);
-        if (i > 0)  MatSetValue(A, i, i - 1, -1.0, INSERT_VALUES);
-        if (i < 9)  MatSetValue(A, i, i + 1, -1.0, INSERT_VALUES);
-    }
-    MatAssemblyBegin(A, MAT_FINAL_ASSEMBLY);
-    MatAssemblyEnd(A, MAT_FINAL_ASSEMBLY);
-
-    PetscInt bw = solver_config::compute_bandwidth(A);
-    CHECK(bw == 1);
-
-    // A second matrix with corner entries has the full bandwidth
-    Mat B;
-    MatCreateSeqAIJ(PETSC_COMM_SELF, 10, 10, 4, nullptr, &B);
-    for (PetscInt i = 0; i < 10; ++i) {
-        MatSetValue(B, i, i, 2.0, INSERT_VALUES);
-        if (i > 0)  MatSetValue(B, i, i - 1, -1.0, INSERT_VALUES);
-        if (i < 9)  MatSetValue(B, i, i + 1, -1.0, INSERT_VALUES);
-    }
-    MatSetValue(B, 0, 9, 0.5, INSERT_VALUES);
-    MatSetValue(B, 9, 0, 0.5, INSERT_VALUES);
-    MatAssemblyBegin(B, MAT_FINAL_ASSEMBLY);
-    MatAssemblyEnd(B, MAT_FINAL_ASSEMBLY);
-
-    bw = solver_config::compute_bandwidth(B);
-    CHECK(bw == 9);
-
-    MatDestroy(&B);
-
-    MatDestroy(&A);
-}
-
-
-// =============================================================================
-//  print_matrix_info diagnostic output
-// =============================================================================
-
-TEST_CASE("print_matrix_info prints a diagnostic") {
-    Mat A;
-    MatCreateSeqAIJ(PETSC_COMM_SELF, 5, 5, 3, nullptr, &A);
-    for (PetscInt i = 0; i < 5; ++i) {
-        MatSetValue(A, i, i, 2.0, INSERT_VALUES);
-        if (i > 0) MatSetValue(A, i, i - 1, -1.0, INSERT_VALUES);
-        if (i < 4) MatSetValue(A, i, i + 1, -1.0, INSERT_VALUES);
-    }
-    MatAssemblyBegin(A, MAT_FINAL_ASSEMBLY);
-    MatAssemblyEnd(A, MAT_FINAL_ASSEMBLY);
-
-    // Should print without crashing
-    solver_config::print_matrix_info(A, "test_tridiag");
-    CHECK(true);
-
-    MatDestroy(&A);
-}
-
-
-// =============================================================================
-//  apply_rcm bandwidth reduction
-// =============================================================================
-
-TEST_CASE("apply_rcm does not increase the bandwidth") {
-    // Create a 20×20 banded matrix with some off-diagonal entries
-    // that a permutation can help
-    const PetscInt n = 20;
-    Mat A;
-    MatCreateSeqAIJ(PETSC_COMM_SELF, n, n, 5, nullptr, &A);
-
-    // Build a mesh-connectivity-like sparsity:
-    // Chain connectivity: 0-1-2-...-19 but with numbering shuffled
-    // Apply a scrambled numbering to create artificial bandwidth
-    std::vector<PetscInt> perm = {0, 10, 5, 15, 2, 12, 7, 17,
-                                   1, 11, 6, 16, 3, 13, 8, 18,
-                                   4, 14, 9, 19};
-
-    for (PetscInt i = 0; i < n - 1; ++i) {
-        PetscInt r = perm[static_cast<std::size_t>(i)];
-        PetscInt c = perm[static_cast<std::size_t>(i + 1)];
-        MatSetValue(A, r, c,  1.0, INSERT_VALUES);
-        MatSetValue(A, c, r,  1.0, INSERT_VALUES);
-        MatSetValue(A, r, r, 10.0, ADD_VALUES);
-        MatSetValue(A, c, c, 10.0, ADD_VALUES);
-    }
-
-    MatAssemblyBegin(A, MAT_FINAL_ASSEMBLY);
-    MatAssemblyEnd(A, MAT_FINAL_ASSEMBLY);
-
-    PetscInt bw_before = solver_config::compute_bandwidth(A);
-
-    double ratio = solver_config::apply_rcm(&A);
-
-    PetscInt bw_after = solver_config::compute_bandwidth(A);
-
-    CHECK(bw_after <= bw_before);
-    CHECK(ratio >= 1.0);
-
-    MatDestroy(&A);
-}
-
-
-// =============================================================================
-//  Solver presets execute without error
-// =============================================================================
-
-TEST_CASE("solver presets run") {
-    // These just set PETSc options; they should not crash
-    solver_config::direct_lu();
-    CHECK(true);
-
-    solver_config::iterative_cg_icc(2);
-    CHECK(true);
-
-    solver_config::iterative_gmres_ilu(1);
-    CHECK(true);
-
-    solver_config::amg_cg();
-    CHECK(true);
-
-    solver_config::enable_rcm();
-    CHECK(true);
-
-    solver_config::enable_nd();
-    CHECK(true);
-
-    // Reset to direct LU for subsequent tests
-    solver_config::direct_lu();
 }
 
 

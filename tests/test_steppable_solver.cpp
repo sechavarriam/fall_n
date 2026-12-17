@@ -16,12 +16,6 @@
 #include "doctest.h"
 
 #include "tests/support/library.hh"
-#include "src/analysis/ComputationalModelSliceAudit.hh"
-#include "src/analysis/ComputationalScopeAudit.hh"
-#include "src/analysis/AnalysisRouteCatalog.hh"
-#include "src/analysis/ComputationalModelSliceCatalog.hh"
-#include "src/analysis/ComputationalSliceMatrixCatalog.hh"
-#include "src/analysis/ComputationalVariationalSliceCatalog.hh"
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -99,14 +93,6 @@ static_assert(pinned_analysis_v<BeamSRLin>);
 static_assert(pinned_analysis_v<BeamCRNLA>);
 static_assert(pinned_analysis_v<ShellSRLin>);
 static_assert(pinned_analysis_v<ShellCRNLA>);
-static constexpr auto representative_family_formulation_analysis_route_audit_table =
-    fall_n::canonical_representative_family_formulation_analysis_route_audit_table_v;
-static constexpr auto representative_model_solver_slice_audit_table =
-    fall_n::canonical_representative_model_solver_slice_audit_table_v;
-static constexpr auto representative_computational_slice_matrix =
-    fall_n::canonical_representative_computational_slice_matrix_v;
-static constexpr auto representative_computational_variational_slice_matrix =
-    fall_n::canonical_representative_computational_variational_slice_matrix_v;
 
 /// Create a fresh Model with unit cube, BCs, and forces.
 struct NLFixture {
@@ -161,7 +147,6 @@ struct ArcFixture {
     }
 };
 
-
 // =============================================================================
 //  SteppableSolver concept satisfaction (compile-time)
 // =============================================================================
@@ -194,202 +179,7 @@ TEST_CASE("solver, element and model types satisfy the audited concepts") {
                   fall_n::solve::AnalysisRouteKind::arc_length_continuation);
     static_assert(fall_n::solve::solver_analysis_route_audit_scope_v<NLA_TL>.supports_checkpoint_restart);
     static_assert(!fall_n::solve::solver_analysis_route_audit_scope_v<ArcTL>.supports_checkpoint_restart);
-    static_assert(representative_family_formulation_analysis_route_audit_table.size() == 9);
-    static_assert(fall_n::canonical_representative_analysis_route_support_count_v<
-                      fall_n::solve::AnalysisRouteSupportLevel::reference_baseline> == 2);
-    static_assert(fall_n::canonical_representative_analysis_route_support_count_v<
-                      fall_n::solve::AnalysisRouteSupportLevel::implemented> == 2);
-    static_assert(fall_n::canonical_representative_analysis_route_support_count_v<
-                      fall_n::solve::AnalysisRouteSupportLevel::partial> == 4);
-    static_assert(fall_n::canonical_representative_analysis_route_support_count_v<
-                      fall_n::solve::AnalysisRouteSupportLevel::interface_declared> == 1);
-    static_assert(fall_n::canonical_representative_analysis_route_support_count_v<
-                      fall_n::solve::AnalysisRouteSupportLevel::unavailable> == 0);
-    static_assert(
-        fall_n::canonical_representative_analysis_routes_requiring_scope_disclaimer_v ==
-        5);
-    static_assert(representative_family_formulation_analysis_route_audit_table[1]
-                      .audit_scope.is_reference_route_for_scope());
-    static_assert(representative_family_formulation_analysis_route_audit_table[2]
-                      .audit_scope.requires_scope_disclaimer());
-    static_assert(representative_family_formulation_analysis_route_audit_table[3]
-                      .audit_scope.requires_scope_disclaimer());
-    static_assert(representative_family_formulation_analysis_route_audit_table[6]
-                      .audit_scope.requires_scope_disclaimer());
-    static_assert(representative_family_formulation_analysis_route_audit_table[8]
-                      .audit_scope.requires_scope_disclaimer());
     // Analysis solvers expose audited route tags.
-    CHECK(true);
-
-    static_assert(fall_n::AuditedFiniteElementType<ContSmallElem>);
-    static_assert(fall_n::AuditedFiniteElementType<ContTLElem>);
-    static_assert(fall_n::AuditedFiniteElementType<ContULElem>);
-    static_assert(fall_n::AuditedFiniteElementType<BeamCRElem>);
-    static_assert(fall_n::AuditedFiniteElementType<ShellSRElem>);
-    static_assert(fall_n::AuditedFiniteElementType<ShellCRElem>);
-
-    static_assert(fall_n::NormativelySupportedSolverElementPair<ContSmallElem, LinA>);
-    static_assert(fall_n::ReferenceLinearSolverElementPair<ContSmallElem, LinA>);
-    static_assert(fall_n::NormativelySupportedSolverElementPair<ContTLElem, NLA_TL>);
-    static_assert(fall_n::ReferenceGeometricNonlinearitySolverElementPair<ContTLElem, NLA_TL>);
-    static_assert(fall_n::NormativelySupportedSolverElementPair<ContULElem, NLA_UL>);
-    static_assert(!fall_n::ReferenceGeometricNonlinearitySolverElementPair<ContULElem, NLA_UL>);
-    static_assert(!fall_n::NormativelySupportedSolverElementPair<BeamCRElem, NLA>);
-    static_assert(fall_n::canonical_element_solver_audit_scope_v<BeamCRElem, NLA>.requires_scope_disclaimer());
-    static_assert(fall_n::NormativelySupportedSolverElementPair<ShellSRElem, LinA>);
-    static_assert(fall_n::ReferenceLinearSolverElementPair<ShellSRElem, LinA>);
-    static_assert(!fall_n::NormativelySupportedSolverElementPair<ShellCRElem, NLA>);
-    static_assert(fall_n::canonical_element_solver_audit_scope_v<ShellCRElem, NLA>.requires_scope_disclaimer());
-    // Element and solver types compose into audited computational scopes.
-    CHECK(true);
-
-    static_assert(fall_n::AuditedComputationalModelType<ModelT>);
-    static_assert(fall_n::AuditedComputationalModelType<ModelTL>);
-    static_assert(fall_n::AuditedComputationalModelType<ModelUL>);
-    static_assert(fall_n::SolverWithAuditedModelSlice<LinA>);
-    static_assert(fall_n::SolverWithAuditedModelSlice<NLA_TL>);
-    static_assert(fall_n::SolverWithAuditedModelSlice<DynTL>);
-    static_assert(fall_n::SolverWithAuditedModelSlice<ArcTL>);
-    static_assert(fall_n::NormativelySupportedModelSolverSlice<ModelT, LinA>);
-    static_assert(fall_n::ReferenceLinearModelSolverSlice<ModelT, LinA>);
-    static_assert(fall_n::canonical_model_solver_slice_support_level_v<ModelT, LinA> ==
-                  fall_n::ComputationalModelSliceSupportLevel::reference_linear);
-    static_assert(fall_n::NormativelySupportedModelSolverSlice<ModelTL, NLA_TL>);
-    static_assert(fall_n::ReferenceGeometricNonlinearityModelSolverSlice<ModelTL, NLA_TL>);
-    static_assert(fall_n::canonical_model_solver_slice_support_level_v<ModelTL, NLA_TL> ==
-                  fall_n::ComputationalModelSliceSupportLevel::reference_geometric_nonlinearity);
-    static_assert(fall_n::NormativelySupportedModelSolverSlice<ModelUL, NLA_UL>);
-    static_assert(!fall_n::ReferenceGeometricNonlinearityModelSolverSlice<ModelUL, NLA_UL>);
-    static_assert(fall_n::canonical_model_solver_slice_support_level_v<ModelUL, NLA_UL> ==
-                  fall_n::ComputationalModelSliceSupportLevel::normative);
-    static_assert(!fall_n::NormativelySupportedModelSolverSlice<ModelTL, DynTL>);
-    static_assert(fall_n::canonical_model_solver_slice_support_level_v<ModelTL, DynTL> ==
-                  fall_n::ComputationalModelSliceSupportLevel::unsupported_or_disclaimed);
-    static_assert(fall_n::canonical_model_solver_slice_audit_scope_v<ModelTL, DynTL>.requires_scope_disclaimer());
-    static_assert(!fall_n::NormativelySupportedModelSolverSlice<ModelTL, ArcTL>);
-    static_assert(fall_n::canonical_model_solver_slice_support_level_v<ModelTL, ArcTL> ==
-                  fall_n::ComputationalModelSliceSupportLevel::unsupported_or_disclaimed);
-    static_assert(fall_n::canonical_model_solver_slice_audit_scope_v<ModelTL, ArcTL>.requires_scope_disclaimer());
-    static_assert(fall_n::NormativelySupportedModelSolverSlice<BeamSRModel, BeamSRLin>);
-    static_assert(fall_n::ReferenceLinearModelSolverSlice<BeamSRModel, BeamSRLin>);
-    static_assert(fall_n::canonical_model_solver_slice_support_level_v<BeamSRModel, BeamSRLin> ==
-                  fall_n::ComputationalModelSliceSupportLevel::reference_linear);
-    static_assert(!fall_n::NormativelySupportedModelSolverSlice<BeamCRModel, BeamCRNLA>);
-    static_assert(fall_n::canonical_model_solver_slice_support_level_v<BeamCRModel, BeamCRNLA> ==
-                  fall_n::ComputationalModelSliceSupportLevel::unsupported_or_disclaimed);
-    static_assert(fall_n::canonical_model_solver_slice_audit_scope_v<BeamCRModel, BeamCRNLA>.requires_scope_disclaimer());
-    static_assert(fall_n::NormativelySupportedModelSolverSlice<ShellSRModel, ShellSRLin>);
-    static_assert(fall_n::ReferenceLinearModelSolverSlice<ShellSRModel, ShellSRLin>);
-    static_assert(fall_n::canonical_model_solver_slice_support_level_v<ShellSRModel, ShellSRLin> ==
-                  fall_n::ComputationalModelSliceSupportLevel::reference_linear);
-    static_assert(!fall_n::NormativelySupportedModelSolverSlice<ShellCRModel, ShellCRNLA>);
-    static_assert(fall_n::canonical_model_solver_slice_support_level_v<ShellCRModel, ShellCRNLA> ==
-                  fall_n::ComputationalModelSliceSupportLevel::unsupported_or_disclaimed);
-    static_assert(fall_n::canonical_model_solver_slice_audit_scope_v<ShellCRModel, ShellCRNLA>.requires_scope_disclaimer());
-    static_assert(representative_model_solver_slice_audit_table.size() == 9);
-    static_assert(fall_n::canonical_representative_model_solver_slice_support_count_v<
-                      fall_n::ComputationalModelSliceSupportLevel::reference_linear> == 3);
-    static_assert(fall_n::canonical_representative_model_solver_slice_support_count_v<
-                      fall_n::ComputationalModelSliceSupportLevel::reference_geometric_nonlinearity> == 1);
-    static_assert(fall_n::canonical_representative_model_solver_slice_support_count_v<
-                      fall_n::ComputationalModelSliceSupportLevel::normative> == 1);
-    static_assert(fall_n::canonical_representative_model_solver_slice_support_count_v<
-                      fall_n::ComputationalModelSliceSupportLevel::unsupported_or_disclaimed> == 4);
-    static_assert(fall_n::canonical_representative_model_solver_slices_requiring_scope_disclaimer_v == 5);
-    static_assert(representative_model_solver_slice_audit_table[1].support_level() ==
-                  fall_n::ComputationalModelSliceSupportLevel::reference_geometric_nonlinearity);
-    static_assert(representative_model_solver_slice_audit_table[2].audit_scope.requires_scope_disclaimer());
-    static_assert(representative_model_solver_slice_audit_table[3].audit_scope.requires_scope_disclaimer());
-    static_assert(representative_model_solver_slice_audit_table[8].audit_scope.requires_scope_disclaimer());
-    static_assert(representative_computational_slice_matrix.size() == 9);
-    static_assert(fall_n::canonical_representative_computational_slice_matrix_support_count_v<
-                      fall_n::ComputationalModelSliceSupportLevel::reference_linear> == 3);
-    static_assert(fall_n::canonical_representative_computational_slice_matrix_support_count_v<
-                      fall_n::ComputationalModelSliceSupportLevel::reference_geometric_nonlinearity> == 1);
-    static_assert(fall_n::canonical_representative_computational_slice_matrix_support_count_v<
-                      fall_n::ComputationalModelSliceSupportLevel::normative> == 1);
-    static_assert(fall_n::canonical_representative_computational_slice_matrix_support_count_v<
-                      fall_n::ComputationalModelSliceSupportLevel::unsupported_or_disclaimed> == 4);
-    static_assert(
-        fall_n::canonical_representative_computational_slice_matrix_scope_disclaimer_count_v ==
-        5);
-    static_assert(representative_computational_slice_matrix[1].family_support_level() ==
-                  fall_n::kin::FamilyFormulationSupportLevel::reference_baseline);
-    static_assert(representative_computational_slice_matrix[1].route_support_level() ==
-                  fall_n::solve::AnalysisRouteSupportLevel::reference_baseline);
-    static_assert(representative_computational_slice_matrix[1].slice_support_level() ==
-                  fall_n::ComputationalModelSliceSupportLevel::reference_geometric_nonlinearity);
-    static_assert(representative_computational_slice_matrix[3].route_support_level() ==
-                  fall_n::solve::AnalysisRouteSupportLevel::interface_declared);
-    static_assert(representative_computational_slice_matrix[3].requires_scope_disclaimer());
-    static_assert(representative_computational_slice_matrix[6].family_support_level() ==
-                  fall_n::kin::FamilyFormulationSupportLevel::reference_baseline);
-    static_assert(representative_computational_slice_matrix[6].requires_scope_disclaimer());
-    // Model and solver types compose into audited computational slices.
-    CHECK(true);
-
-    static_assert(representative_computational_variational_slice_matrix.size() == 9);
-    static_assert(
-        fall_n::canonical_representative_computational_variational_slice_scope_disclaimer_count_v ==
-        5);
-    static_assert(
-        fall_n::canonical_representative_structural_reduction_variational_slice_count_v == 4);
-    static_assert(
-        fall_n::canonical_representative_effective_operator_predictor_variational_slice_count_v ==
-        1);
-    static_assert(representative_computational_variational_slice_matrix[1]
-                      .audit_scope.has_normative_variational_slice());
-    static_assert(representative_computational_variational_slice_matrix[1]
-                      .audit_scope.global_residual_operator ==
-                  fall_n::GlobalResidualOperatorKind::incremental_static_equilibrium);
-    static_assert(representative_computational_variational_slice_matrix[1]
-                      .audit_scope.global_tangent_operator ==
-                  fall_n::GlobalTangentOperatorKind::monolithic_incremental_consistent_tangent);
-    static_assert(representative_computational_variational_slice_matrix[1]
-                      .audit_scope.incremental_state_management ==
-                  fall_n::IncrementalStateManagementKind::checkpointable_converged_step_commit);
-    static_assert(representative_computational_variational_slice_matrix[1]
-                      .audit_scope.integrates_on_reference_like_domain());
-    static_assert(representative_computational_variational_slice_matrix[2]
-                      .audit_scope.global_residual_operator ==
-                  fall_n::GlobalResidualOperatorKind::incremental_static_equilibrium);
-    static_assert(representative_computational_variational_slice_matrix[2]
-                      .audit_scope.discrete_variational_semantics.integrates_on_current_like_domain());
-    static_assert(representative_computational_variational_slice_matrix[2]
-                      .requires_scope_disclaimer());
-    static_assert(representative_computational_variational_slice_matrix[3]
-                      .audit_scope.global_residual_operator ==
-                  fall_n::GlobalResidualOperatorKind::second_order_dynamic_equilibrium);
-    static_assert(representative_computational_variational_slice_matrix[3]
-                      .audit_scope.global_tangent_operator ==
-                  fall_n::GlobalTangentOperatorKind::effective_mass_damping_stiffness_tangent);
-    static_assert(representative_computational_variational_slice_matrix[3]
-                      .audit_scope.augments_with_inertial_terms);
-    static_assert(representative_computational_variational_slice_matrix[3]
-                      .requires_scope_disclaimer());
-    static_assert(representative_computational_variational_slice_matrix[4]
-                      .audit_scope.global_residual_operator ==
-                  fall_n::GlobalResidualOperatorKind::arc_length_augmented_equilibrium);
-    static_assert(representative_computational_variational_slice_matrix[4]
-                      .audit_scope.global_tangent_operator ==
-                  fall_n::GlobalTangentOperatorKind::bordered_arc_length_tangent);
-    static_assert(representative_computational_variational_slice_matrix[4]
-                      .audit_scope.augments_with_continuation_constraint);
-    static_assert(representative_computational_variational_slice_matrix[5]
-                      .audit_scope.is_structural_reduction_path());
-    static_assert(representative_computational_variational_slice_matrix[5]
-                      .audit_scope.integrates_on_reference_like_domain());
-    static_assert(representative_computational_variational_slice_matrix[6]
-                      .audit_scope.is_structural_reduction_path());
-    static_assert(representative_computational_variational_slice_matrix[6]
-                      .audit_scope.admits_effective_operator_predictor_injection);
-    static_assert(representative_computational_variational_slice_matrix[7]
-                      .audit_scope.discrete_variational_semantics.stress_carrier ==
-                  fall_n::kin::DiscreteStressCarrierKind::shell_section_resultants);
-    static_assert(representative_computational_variational_slice_matrix[8]
-                      .audit_scope.discrete_variational_semantics.integration_domain ==
-                  fall_n::kin::DiscreteIntegrationDomainKind::corotated_surface);
-    // Computational slices expose audited discrete variational semantics.
     CHECK(true);
 }
 

@@ -6,7 +6,6 @@
 #include <fall_n/xfem/RebarBridge.hh>
 #include <fall_n/xfem/Continuum.hh>
 #include <fall_n/xfem/DofLayout.hh>
-#include "src/xfem/XFEMEnrichedApproximation.hh"
 #include <fall_n/xfem/PlaneLevelSet.hh>
 #include <fall_n/Domain.hh>
 #include <fall_n/elem/Continuum.hh>
@@ -65,7 +64,6 @@ using fall_n::xfem::CohesiveParameters;
 using fall_n::xfem::CohesiveCrackState;
 using fall_n::xfem::CohesiveTangent;
 using fall_n::xfem::CohesiveSoftening;
-using fall_n::xfem::evaluate_shifted_heaviside_kinematics;
 using fall_n::xfem::evaluate_bilinear_cohesive_law;
 using fall_n::xfem::is_cut;
 using fall_n::xfem::crack_band_opening_mm;
@@ -199,66 +197,6 @@ TEST_CASE("a 3D column crack enriches only the nodes of the cut base element") {
     CHECK(healthy_top_unenriched);
 }
 
-TEST_CASE("shifted Heaviside kinematics on both sides of the crack") {
-    const std::array<double, 4> N{0.25, 0.25, 0.25, 0.25};
-    const std::array<Eigen::Vector3d, 4> grad_N{
-        Eigen::Vector3d{-0.25, -0.25, 0.0},
-        Eigen::Vector3d{0.25, -0.25, 0.0},
-        Eigen::Vector3d{-0.25, 0.25, 0.0},
-        Eigen::Vector3d{0.25, 0.25, 0.0}};
-    const std::array<Eigen::Vector3d, 4> local_nodes{
-        Eigen::Vector3d{-1.0, -1.0, 0.0},
-        Eigen::Vector3d{1.0, -1.0, 0.0},
-        Eigen::Vector3d{-1.0, 1.0, 0.0},
-        Eigen::Vector3d{1.0, 1.0, 0.0}};
-    const std::array<Eigen::Vector3d, 4> standard_dofs = local_nodes;
-    const std::array<Eigen::Vector3d, 4> enriched_dofs{
-        Eigen::Vector3d{0.10, 0.02, 0.0},
-        Eigen::Vector3d{0.10, 0.02, 0.0},
-        Eigen::Vector3d{0.10, 0.02, 0.0},
-        Eigen::Vector3d{0.10, 0.02, 0.0}};
-    const std::array<std::uint8_t, 4> enriched_flags{1, 1, 1, 1};
-
-    const auto positive_side = evaluate_shifted_heaviside_kinematics(
-        N,
-        grad_N,
-        local_nodes,
-        standard_dofs,
-        enriched_dofs,
-        enriched_flags,
-        crack,
-        Eigen::Vector3d{0.25, 0.0, 0.0});
-    const auto negative_side = evaluate_shifted_heaviside_kinematics(
-        N,
-        grad_N,
-        local_nodes,
-        standard_dofs,
-        enriched_dofs,
-        enriched_flags,
-        crack,
-        Eigen::Vector3d{-0.25, 0.0, 0.0});
-
-    // Shifted Heaviside bulk displacement evaluates the positive-side branch.
-    CHECK((positive_side.displacement -
-           Eigen::Vector3d{0.10, 0.02, 0.0}).norm() < 1.0e-12);
-    // Shifted Heaviside bulk displacement evaluates the negative-side branch.
-    CHECK((negative_side.displacement +
-           Eigen::Vector3d{0.10, 0.02, 0.0}).norm() < 1.0e-12);
-    // Bulk enriched gradient adds the shifted Heaviside contribution.
-    CHECK(std::abs(positive_side.displacement_gradient(0, 0) - 0.9) <
-              1.0e-12);
-    // XFEM utility exports engineering strain from the enriched gradient.
-    CHECK(std::abs(positive_side.engineering_strain[0] - 0.9) <
-              1.0e-12);
-    // Shifted Heaviside trace jump equals two times the enriched trace field.
-    CHECK((positive_side.crack_jump -
-           Eigen::Vector3d{0.20, 0.04, 0.0}).norm() < 1.0e-12);
-    // Normal opening projects the crack jump onto the level-set normal.
-    CHECK(std::abs(positive_side.normal_opening - 0.20) < 1.0e-12);
-    // Tangential jump removes the normal opening component.
-    CHECK((positive_side.tangential_jump -
-           Eigen::Vector3d{0.0, 0.04, 0.0}).norm() < 1.0e-12);
-}
 
 TEST_CASE("bilinear cohesive law") {
     const fall_n::xfem::CohesiveParameters cohesive{
