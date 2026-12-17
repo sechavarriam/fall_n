@@ -1,2 +1,3 @@
 fall_n_example(cube_linear)
 fall_n_example(cantilever_beam)
+fall_n_example(material_point)
