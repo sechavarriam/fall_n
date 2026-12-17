@@ -26,6 +26,12 @@
 #include <fall_n/io/PeakTracker.hh>
 #include <fall_n/io/Progress.hh>
 #include <fall_n/io/vtk/Recovery.hh>
+#include <fall_n/fe2/AffineLocal.hh>
+#include <fall_n/fe2/Analysis.hh>
+#include <fall_n/fe2/BeamBridge.hh>
+#include <fall_n/fe2/ConjugateLocal.hh>
+#include <fall_n/fe2/ContinuumLocal.hh>
+#include <fall_n/fe2/Executor.hh>
 
 namespace fall_n::elem {
 
@@ -82,6 +88,20 @@ template class fall_n::io::PeakTracker<FrameModelT>;
 template class fall_n::io::FiberRecorder<FrameModelT>;
 template class fall_n::io::DamageTracker<FrameModelT>;
 template struct fall_n::io::vtk::Reduction<fall_n::elem::TimoshenkoBeam<2>>;
+
+// FE² local models, the beam bridge and the two-scale analysis on a frame model. Members of
+// the conjugate local model forward to the protocol of the wrapped model, and nothing else
+// instantiates them.
+using FrameBeamT = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
+using FrameSolverT = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, 6,
+                                               SingleElementPolicy<fall_n::elem::StructuralElement>>;
+using ContinuumLocalT = fall_n::fe2::ContinuumLocal<fall_n::kin::SmallStrain>;
+template class fall_n::fe2::ContinuumLocal<fall_n::kin::SmallStrain>;
+template class fall_n::fe2::ConjugateLocal<fall_n::fe2::AffineLocal>;
+template class fall_n::fe2::ConjugateLocal<ContinuumLocalT>;
+template class fall_n::fe2::BeamBridge<FrameModelT, FrameBeamT>;
+template class fall_n::fe2::Analysis<FrameSolverT, fall_n::fe2::BeamBridge<FrameModelT, FrameBeamT>,
+                                     ContinuumLocalT, fall_n::fe2::SerialExecutor>;
 
 namespace {
 
