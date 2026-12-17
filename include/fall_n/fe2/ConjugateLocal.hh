@@ -1304,11 +1304,10 @@ public:
 
     // ── Commit / rollback ────────────────────────────────────────────────
 
-    /// Commits the wrapped model through its commit_state() member and promotes the secants of
-    /// the last solve (Downscaling::dual).
+    /// Commits the wrapped model and promotes the secants of the last solve (Downscaling::dual).
     void commit()
     {
-        inner_.commit_state();
+        inner_.commit();
         promote_secant_();
     }
 
@@ -1367,11 +1366,10 @@ public:
 
     // ── Observation ──────────────────────────────────────────────────────
 
-    /// Macro element that the wrapped model belongs to, read through the wrapped model's
-    /// parent_element_id() member.
+    /// Macro element that the wrapped model belongs to, as the wrapped model reports it.
     [[nodiscard]] std::size_t element_id() const
     {
-        return inner_.parent_element_id();
+        return inner_.element_id();
     }
 
     /// Forwards the end of the run to the wrapped model. Present only if the wrapped model has
