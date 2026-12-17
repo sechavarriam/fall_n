@@ -6,6 +6,8 @@
 if(IS_DIRECTORY "${PROJECT_SOURCE_DIR}/include")
   include_directories("${PROJECT_SOURCE_DIR}/include")
 endif()
+# The root of the generated public headers (fall_n/version.hh).
+include_directories("${PROJECT_BINARY_DIR}/include")
 
 # Precompiled headers of the heavy targets. CMAKE_DISABLE_PRECOMPILE_HEADERS=ON turns
 # every one of them off (the tooling preset does).

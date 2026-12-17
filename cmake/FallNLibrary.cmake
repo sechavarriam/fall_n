@@ -4,16 +4,19 @@ add_library(fall_n::fall_n ALIAS fall_n_library)
 set_target_properties(fall_n_library PROPERTIES EXPORT_NAME fall_n)
 target_compile_features(fall_n_library INTERFACE cxx_std_23)
 
-# include/ is the root of the published headers (#include <fall_n/...>). Its header set is
-# the one installed and the one CMAKE_VERIFY_INTERFACE_HEADER_SETS compiles one by one.
-# The glob below re-runs CMake when include/ gains a directory.
+# include/ is the root of the published headers (#include <fall_n/...>). The build tree
+# adds a second root with the generated fall_n/version.hh. The header set is the one
+# installed and the one CMAKE_VERIFY_INTERFACE_HEADER_SETS compiles one by one. The glob
+# below re-runs CMake when include/ gains a directory.
+configure_file("${PROJECT_SOURCE_DIR}/cmake/version.hh.in"
+               "${PROJECT_BINARY_DIR}/include/fall_n/version.hh" @ONLY)
 file(GLOB _fall_n_include_roots CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/*")
-if(IS_DIRECTORY "${PROJECT_SOURCE_DIR}/include/fall_n")
-  file(GLOB_RECURSE _fall_n_headers CONFIGURE_DEPENDS
-       "${PROJECT_SOURCE_DIR}/include/fall_n/*.hh")
-  target_sources(fall_n_library INTERFACE
-    FILE_SET HEADERS BASE_DIRS "${PROJECT_SOURCE_DIR}/include" FILES ${_fall_n_headers})
-endif()
+file(GLOB_RECURSE _fall_n_headers CONFIGURE_DEPENDS
+     "${PROJECT_SOURCE_DIR}/include/fall_n/*.hh")
+target_sources(fall_n_library INTERFACE
+  FILE_SET HEADERS
+  BASE_DIRS "${PROJECT_SOURCE_DIR}/include" "${PROJECT_BINARY_DIR}/include"
+  FILES ${_fall_n_headers} "${PROJECT_BINARY_DIR}/include/fall_n/version.hh")
 
 target_link_libraries(fall_n_library INTERFACE
   MPI::MPI_CXX

@@ -8,4 +8,6 @@ find_package(fall_n 0.1 REQUIRED)
 
 add_executable(consumer main.cpp)
 target_link_libraries(consumer PRIVATE fall_n::fall_n)
+# The version that find_package found, to check against the installed fall_n/version.hh.
+target_compile_definitions(consumer PRIVATE FALL_N_FOUND_VERSION="${fall_n_VERSION}")
 vtk_module_autoinit(TARGETS consumer MODULES ${VTK_LIBRARIES})

@@ -1,0 +1,28 @@
+#pragma once
+
+/// \file
+/// The version of fall_n, as macros for the preprocessor and as `fall_n::version()` for
+/// programs. CMake generates this header from cmake/version.hh.in with the version of the
+/// project() call; it carries no information about the source tree or the build.
+
+#include <string_view>
+
+/// Major version: a change of the public interface after 1.0.
+#define FALL_N_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+/// Minor version: within 0.y, a release that may change the public interface.
+#define FALL_N_VERSION_MINOR @PROJECT_VERSION_MINOR@
+/// Patch version: a release that fixes defects without changing the interface.
+#define FALL_N_VERSION_PATCH @PROJECT_VERSION_PATCH@
+/// The version as one integer, 10000 major + 100 minor + patch, for comparisons in `#if`.
+#define FALL_N_VERSION                                                                     \
+    (FALL_N_VERSION_MAJOR * 10000 + FALL_N_VERSION_MINOR * 100 + FALL_N_VERSION_PATCH)
+
+namespace fall_n {
+
+/// The version of the library as "major.minor.patch", for example "0.1.0".
+[[nodiscard]] constexpr std::string_view version() noexcept
+{
+    return "@PROJECT_VERSION_MAJOR@.@PROJECT_VERSION_MINOR@.@PROJECT_VERSION_PATCH@";
+}
+
+} // namespace fall_n
