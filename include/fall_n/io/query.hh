@@ -1,17 +1,10 @@
 #pragma once
 
-// =============================================================================
-//  StateQuery — Lightweight accessors for nodal / element response quantities
-// =============================================================================
-//
-//  Pure function templates that extract response quantities from a Model.
-//  Used by observers, recorders, and post-processing code.
-//
-//  Design: header-only, no state, no allocation (returns small Eigen types
-//  or scalars).  All functions take a const model reference so they are safe
-//  to call from observers.
-//
-// =============================================================================
+/// \file
+/// Free functions that read nodal values from the state of a model: translation, the
+/// translation of one node; nodal_dof_value, one degree of freedom of a node in a vector; and
+/// the envelopes over all nodes max_translation and max_component. The observers of fall_n::io
+/// and post-processing code call them; they hold no state and change nothing in the model.
 
 #include <algorithm>
 #include <cmath>
@@ -26,10 +19,21 @@ namespace fall_n::io {
 
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Nodal displacement extraction
+//  Values at one node
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Extract the translational displacement at a node (first 3 DOFs).
+/// Translation u = (u_x, u_y, u_z) of a node in the current state of the model [L].
+///
+/// Reads the first three degrees of freedom of the node in Model::displacement(), the local
+/// vector of the DM, so the local indices of the node apply whatever the layout of the global
+/// vector. A node with fewer than three degrees of freedom has zeros in the missing components.
+///
+/// \tparam ModelT   model type with domain().node(id) and displacement(), as fall_n::Model
+/// \param model     the model, read only
+/// \param node_id   user id of the node, the key of Domain::node(id)
+/// \return the translation of the node [L]
+/// \pre the node exists and displacement() is not null, that is, the model is set up
+///      (not checked)
 template <typename ModelT>
 Eigen::Vector3d translation(const ModelT& model, std::size_t node_id) {
     const auto& node = model.domain().node(node_id);
@@ -46,7 +50,21 @@ Eigen::Vector3d translation(const ModelT& model, std::size_t node_id) {
     return u;
 }
 
-/// Extract a single DOF value at a node from a PETSc Vec (typically u or v).
+/// Value of one degree of freedom of a node in a vector laid out as the local vector of the DM.
+///
+/// Reads the entry with VecGetValues at the local index of the degree of freedom.
+///
+/// \tparam ModelT   model type with domain().node(id), as fall_n::Model
+/// \param model     the model, read only; only its domain is used
+/// \param vec       vector indexed by the local indices of the DM, such as
+///                  Model::displacement(); borrowed
+/// \param node_id   user id of the node, the key of Domain::node(id)
+/// \param dof       local index of the degree of freedom in the node, numbered as NodalComponent
+/// \return the entry: [L] or [rad] for a displacement vector; 0 when the node has no degree of
+///         freedom with index dof
+/// \pre the node exists, and vec has the layout of the local vector of the DM with the entry
+///      held by this process (not checked); a global vector of an analysis, such as
+///      StepEvent::velocity, has another layout
 template <typename ModelT>
 double nodal_dof_value(const ModelT& model, Vec vec, std::size_t node_id, std::size_t dof) {
     const auto& node = model.domain().node(node_id);
@@ -64,7 +82,15 @@ double nodal_dof_value(const ModelT& model, Vec vec, std::size_t node_id, std::s
 //  Envelope queries (max over all nodes)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Maximum Euclidean norm of the translational displacement over all nodes.
+/// Largest translation norm over all nodes of the model, in the current state [L].
+///
+///     max over nodes n of ‖u_n‖,  u_n = translation(model, n)
+///
+/// \tparam ModelT  model type with domain().nodes(), domain().node(id) and displacement(), as
+///                 fall_n::Model
+/// \param model    the model, read only
+/// \return the largest norm, ≥ 0; 0 for a model without nodes
+/// \pre the model is set up (not checked)
 template <typename ModelT>
 double max_translation(const ModelT& model) {
     double max_u = 0.0;
@@ -73,7 +99,17 @@ double max_translation(const ModelT& model) {
     return max_u;
 }
 
-/// Maximum absolute value of a single displacement component over all nodes.
+/// Largest magnitude of one translation component over all nodes of the model, in the current
+/// state [L].
+///
+///     max over nodes n of |u_n[comp]|,  u_n = translation(model, n)
+///
+/// \tparam ModelT  model type with domain().nodes(), domain().node(id) and displacement(), as
+///                 fall_n::Model
+/// \param model    the model, read only
+/// \param comp     component: 0 for x, 1 for y, 2 for z
+/// \return the largest magnitude, ≥ 0; 0 for a model without nodes
+/// \pre comp < 3 and the model is set up (not checked)
 template <typename ModelT>
 double max_component(const ModelT& model, std::size_t comp) {
     double max_u = 0.0;
