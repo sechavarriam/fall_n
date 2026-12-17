@@ -278,7 +278,11 @@ utils/index.hh,util/index.hh,util,public
 utils/parallel_for.hh,util/parallel_for.hh,util,public
 utils/small_math.hh,-,-,delete
 utils/tuple.hh,-,-,delete
+validation/ManagedXfemSubscaleEvolver.hh,fe2/XfemLocal.hh,fe2,open
 validation/ReducedRCColumnReferenceSpec.hh,rc/ColumnSpec.hh,rc,merge
+validation/ReducedRCManagedLocalModelReplay.hh,fe2/PatchSpec.hh,fe2,open
+validation/ReducedRCManagedXfemLocalModelAdapter.hh,fe2/XfemPatch.hh,fe2,open
+validation/SeismicFE2LocalModelVariant.hh,fe2/LocalVariant.hh,fe2,open
 xfem/CohesiveCrackLaw.hh,xfem/CohesiveLaw.hh,xfem,public
 xfem/CrackKinematics.hh,xfem/jump.hh,xfem,public
 xfem/ShiftedHeavisideCohesiveKinematics.hh,xfem/Surface.hh,xfem,public
