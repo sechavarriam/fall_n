@@ -1,0 +1,27 @@
+# Package configuration of fall_n, read by find_package(fall_n). It finds the dependencies
+# that the imported target fall_n::fall_n names in its usage requirements, the same way the
+# fall_n build found them, and then defines the target.
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+find_dependency(MPI)
+
+# PETSc through pkg-config, as in the fall_n build. PETSC_DIR and PETSC_ARCH, when set,
+# point pkg-config at that installation.
+if(NOT TARGET PkgConfig::PETSC)
+  if(DEFINED ENV{PETSC_DIR} AND NOT "$ENV{PETSC_DIR}" STREQUAL "")
+    set(ENV{PKG_CONFIG_PATH} "$ENV{PETSC_DIR}/$ENV{PETSC_ARCH}/lib/pkgconfig")
+  endif()
+  find_dependency(PkgConfig)
+  pkg_search_module(PETSC REQUIRED IMPORTED_TARGET PETSc petsc petsc-dmo petsc-dso)
+endif()
+
+find_dependency(Eigen3)
+find_dependency(VTK COMPONENTS @FALL_N_VTK_COMPONENTS@)
+if(@FALL_N_WITH_OPENMP@)
+  find_dependency(OpenMP)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/fall_nTargets.cmake")
+check_required_components(fall_n)

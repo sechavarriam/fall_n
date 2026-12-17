@@ -29,7 +29,8 @@ endif()
 
 find_package(Eigen3 REQUIRED)
 
-find_package(VTK COMPONENTS
+# The VTK modules of the writers. fall_nConfig.cmake asks a consuming project for the same.
+set(FALL_N_VTK_COMPONENT_LIST
   CommonCore
   CommonDataModel
   CommonExecutionModel
@@ -38,8 +39,8 @@ find_package(VTK COMPONENTS
   IOXMLParser
   IOLegacy
   FiltersCore
-  FiltersGeneral
-)
+  FiltersGeneral)
+find_package(VTK COMPONENTS ${FALL_N_VTK_COMPONENT_LIST})
 if(NOT VTK_FOUND)
   message(FATAL_ERROR "fall_n: VTK was not found")
 endif()

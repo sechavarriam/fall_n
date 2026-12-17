@@ -109,6 +109,11 @@ jobs:
           cmake --build build-ci --parallel 4 --target $examples
           ctest --test-dir build-ci -L example --output-on-failure
 
+      # tests/consumer is a project outside the tree: it installs fall_n into the build tree
+      # and uses it through find_package(fall_n 0.1).
+      - name: Install the package and build a project that uses it
+        run: ctest --test-dir build-ci -L consumer --output-on-failure
+
       # VERIFY_INTERFACE_HEADER_SETS compiles every header of fall_n::fall_n on its own,
       # without the precompiled header. The header set exists once include/fall_n/ does.
       - name: Compile every published header on its own
@@ -251,6 +256,13 @@ jobs:
           fi
           ctest --test-dir build-dev -L "unit|integration" -E "study|closure_matrix|mpi" \
             --output-on-failure --parallel "$(nproc)" --timeout 600
+
+      - name: Install the package and build a project that uses it
+        run: |
+          if [ -n "${MSMPI_RUNTIME_DIR:-}" ]; then
+            export PATH="$PATH:$(cygpath -u "$MSMPI_RUNTIME_DIR")"
+          fi
+          ctest --test-dir build-dev -L consumer --output-on-failure
 
       - name: Upload the CTest log
         if: always()

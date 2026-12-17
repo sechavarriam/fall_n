@@ -624,3 +624,26 @@ set_tests_properties(
     serendipity_family  dynamic_analysis  nonlinear_validation
     phase5_dynamic_verification  vertical_slice_gate  boundary_conditions
     PROPERTIES TIMEOUT 600)
+
+# ── Consumer project ────────────────────────────────────────────────────────
+# A project outside this tree finds the installed package with find_package(fall_n 0.1),
+# builds and runs (tests/consumer). consumer.install installs into the build tree and
+# consumer.build configures, builds and runs the project against that installation.
+set(_fall_n_consumer_prefix "${PROJECT_BINARY_DIR}/consumer-prefix")
+add_test(NAME consumer.install
+         COMMAND ${CMAKE_COMMAND} --install ${PROJECT_BINARY_DIR}
+                 --prefix ${_fall_n_consumer_prefix})
+add_test(NAME consumer.build
+         COMMAND ${CMAKE_CTEST_COMMAND}
+                 --build-and-test ${CMAKE_CURRENT_SOURCE_DIR}/consumer
+                                  ${CMAKE_CURRENT_BINARY_DIR}/consumer
+                 --build-generator ${CMAKE_GENERATOR}
+                 --build-options -DCMAKE_PREFIX_PATH=${_fall_n_consumer_prefix}
+                                 -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
+                                 -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+                                 -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+                 --test-command consumer)
+set_tests_properties(consumer.install PROPERTIES
+    FIXTURES_SETUP fall_n_install LABELS consumer)
+set_tests_properties(consumer.build PROPERTIES
+    FIXTURES_REQUIRED fall_n_install LABELS consumer TIMEOUT 900)

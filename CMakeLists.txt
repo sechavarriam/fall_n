@@ -19,6 +19,8 @@ include(FallNBuildId)
 include(FallNDependencies)
 # fall_n::fall_n, the header-only library.
 include(FallNLibrary)
+# Installation of the headers, the exported target and the package files.
+include(FallNInstall)
 # Library tiers and helpers of the targets that do not link fall_n::fall_n yet.
 include(FallNLegacy)
 # fall_n_example() and fall_n_bench().
