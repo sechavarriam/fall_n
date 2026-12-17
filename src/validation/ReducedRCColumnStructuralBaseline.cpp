@@ -7,10 +7,10 @@
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/Model.hh>
-#include "src/post-processing/StateQuery.hh"
-#include "src/post-processing/VTK/PVDWriter.hh"
-#include "src/post-processing/VTK/StructuralVTMExporter.hh"
-#include "src/reconstruction/SectionProfile.hh"
+#include <fall_n/io/query.hh>
+#include <fall_n/io/vtk/PvdWriter.hh>
+#include <fall_n/io/vtk/FrameExporter.hh>
+#include <fall_n/io/vtk/Outline.hh>
 #include <fall_n/util/Timer.hh>
 
 #include <algorithm>

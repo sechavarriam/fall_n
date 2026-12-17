@@ -1,5 +1,4 @@
-#ifndef FALL_N_VTK_CONSTITUTIVE_CURVE_WRITER_HH
-#define FALL_N_VTK_CONSTITUTIVE_CURVE_WRITER_HH
+#pragma once
 
 #include <cstddef>
 #include <filesystem>
@@ -23,7 +22,7 @@
 #include <vtkXMLTableWriter.h>
 
 #include <fall_n/mat/sample_curve.hh>
-#include "VTKLabelArrays.hh"
+#include <fall_n/io/vtk/Legend.hh>
 
 namespace fall_n::io::vtk {
 
@@ -401,5 +400,3 @@ public:
 };
 
 }  // namespace fall_n::io::vtk
-
-#endif // FALL_N_VTK_CONSTITUTIVE_CURVE_WRITER_HH

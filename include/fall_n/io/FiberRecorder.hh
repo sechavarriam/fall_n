@@ -1,5 +1,4 @@
-#ifndef FALL_N_FIBER_HYSTERESIS_RECORDER_HH
-#define FALL_N_FIBER_HYSTERESIS_RECORDER_HH
+#pragma once
 
 // =============================================================================
 //  FiberHysteresisRecorder — Records stress–strain histories for extreme fibers
@@ -338,5 +337,3 @@ private:
 
 
 }  // namespace fall_n::io
-
-#endif // FALL_N_FIBER_HYSTERESIS_RECORDER_HH

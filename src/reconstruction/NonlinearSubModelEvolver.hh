@@ -101,8 +101,8 @@
 #include <fall_n/Element.hh>
 #include "../elements/ElementPolicy.hh"
 
-#include "../post-processing/VTK/VTKModelExporter.hh"
-#include "../post-processing/VTK/PVDWriter.hh"
+#include <fall_n/io/vtk/ModelExporter.hh>
+#include <fall_n/io/vtk/PvdWriter.hh>
 
 
 namespace fall_n {

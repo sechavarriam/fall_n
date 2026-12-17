@@ -1,5 +1,4 @@
-#ifndef FALL_N_VTK_MODEL_EXPORTER_HH
-#define FALL_N_VTK_MODEL_EXPORTER_HH
+#pragma once
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  VTKModelExporter<ModelT> — solver-independent, material-aware VTK export
@@ -78,7 +77,7 @@
 #include <petsc.h>
 #include <Eigen/Dense>
 
-#include "VTKCellTraits.hh"
+#include <fall_n/io/vtk/cells.hh>
 
 #include <vtkNew.h>
 #include <vtkSmartPointer.h>
@@ -92,9 +91,9 @@
 
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/Branch.hh>
-#include "VTKLabelArrays.hh"
-#include "VTKTensorFieldDerivatives.hh"
-#include "src/reconstruction/LocalVTKOutputProfile.hh"
+#include <fall_n/io/vtk/Legend.hh>
+#include <fall_n/io/vtk/detail/invariants.hh>
+#include <fall_n/io/vtk/OutputOptions.hh>
 #include <fall_n/util/Label.hh>
 
 namespace fall_n::io::vtk::detail {
@@ -2412,5 +2411,3 @@ public:
 };
 
 }  // namespace fall_n::io::vtk
-
-#endif // FALL_N_VTK_MODEL_EXPORTER_HH

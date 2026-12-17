@@ -194,8 +194,8 @@
 // Reconstruction Module
 // =================================================================================
 
-#include "src/reconstruction/SectionProfile.hh"
-#include "src/reconstruction/StructuralFieldReconstruction.hh"
+#include <fall_n/io/vtk/Outline.hh>
+#include <fall_n/io/vtk/Recovery.hh>
 #include "src/reconstruction/FieldTransfer.hh"
 #include "src/reconstruction/SubModelSolver.hh"
 #include "src/reconstruction/SubModelEvolver.hh"
@@ -217,13 +217,13 @@
 
 #include <fall_n/solve.hh>
 #include "src/analysis/LocalSubproblemRuntime.hh"
-#include "src/analysis/Progress.hh"
-#include "src/analysis/VtkRecorder.hh"
-#include "src/analysis/NodeRecorder.hh"
-#include "src/analysis/ElementRecorder.hh"
-#include "src/analysis/EnergyRecorder.hh"
-#include "src/analysis/PeakTracker.hh"
-#include "src/analysis/FiberHysteresisRecorder.hh"
+#include <fall_n/io/Progress.hh>
+#include <fall_n/io/vtk/Recorder.hh>
+#include <fall_n/io/NodeRecorder.hh>
+#include <fall_n/io/ElementRecorder.hh>
+#include <fall_n/io/EnergyRecorder.hh>
+#include <fall_n/io/PeakTracker.hh>
+#include <fall_n/io/FiberRecorder.hh>
 
 // --- Multiscale coordinator (Phase 5) ---
 #include "src/analysis/MultiscaleCoordinator.hh"
@@ -246,8 +246,8 @@
 // Post-processing Module
 // =================================================================================
 
-#include "src/post-processing/VTK/VTKModelExporter.hh"
-#include "src/post-processing/VTK/VTKConstitutiveCurveWriter.hh"
-#include "src/post-processing/VTK/StructuralVTMExporter.hh"
-#include "src/post-processing/VTK/PVDWriter.hh"
-#include "src/post-processing/StateQuery.hh"
+#include <fall_n/io/vtk/ModelExporter.hh>
+#include <fall_n/io/vtk/CurveWriter.hh>
+#include <fall_n/io/vtk/FrameExporter.hh>
+#include <fall_n/io/vtk/PvdWriter.hh>
+#include <fall_n/io/query.hh>

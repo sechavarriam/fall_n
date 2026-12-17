@@ -1,5 +1,4 @@
-#ifndef FALL_N_VTK_CELL_TRAITS_HH
-#define FALL_N_VTK_CELL_TRAITS_HH
+#pragma once
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  VTKCellTraits — Maps fall_n element topology → VTK cell types & ordering
@@ -171,5 +170,3 @@ std::size_t ordered_node_ids(const ElementLike& elem, vtkIdType* out) {
 }
 
 }  // namespace fall_n::io::vtk
-
-#endif // FALL_N_VTK_CELL_TRAITS_HH

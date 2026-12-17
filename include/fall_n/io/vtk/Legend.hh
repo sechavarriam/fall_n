@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_POST_PROCESSING_VTK_VTK_LABEL_ARRAYS_HH
-#define FALL_N_SRC_POST_PROCESSING_VTK_VTK_LABEL_ARRAYS_HH
+#pragma once
 
 // =============================================================================
 //  Integer code arrays, their legends and the schema id of VTK files
@@ -151,5 +150,3 @@ inline void add_schema(vtkFieldData* field_data, std::string_view id)
 }
 
 }  // namespace fall_n::io::vtk
-
-#endif // FALL_N_SRC_POST_PROCESSING_VTK_VTK_LABEL_ARRAYS_HH

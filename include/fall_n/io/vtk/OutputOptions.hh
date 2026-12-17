@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_RECONSTRUCTION_LOCAL_VTK_OUTPUT_PROFILE_HH
-#define FALL_N_SRC_RECONSTRUCTION_LOCAL_VTK_OUTPUT_PROFILE_HH
+#pragma once
 
 #include <algorithm>
 #include <array>
@@ -159,5 +158,3 @@ parse_local_vtk_placement_frame(std::string_view raw)
 }
 
 }  // namespace fall_n::io::vtk
-
-#endif // FALL_N_SRC_RECONSTRUCTION_LOCAL_VTK_OUTPUT_PROFILE_HH

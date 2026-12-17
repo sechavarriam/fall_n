@@ -36,7 +36,7 @@
 #include <Eigen/Dense>
 
 #include <fall_n/mat/CrackRecord.hh>
-#include "src/reconstruction/LocalVTKOutputProfile.hh"
+#include <fall_n/io/vtk/OutputOptions.hh>
 #include "src/validation/ReducedRCManagedLocalModelReplay.hh"
 #include "src/validation/ReducedRCManagedXfemLocalModelAdapter.hh"
 

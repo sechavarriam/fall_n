@@ -1,5 +1,4 @@
-#ifndef FALL_N_STRUCTURAL_FIELD_RECONSTRUCTION_HH
-#define FALL_N_STRUCTURAL_FIELD_RECONSTRUCTION_HH
+#pragma once
 
 #include <array>
 #include <cstddef>
@@ -12,7 +11,7 @@
 
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
-#include "../elements/ShellElement.hh"
+#include "src/elements/ShellElement.hh"
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 
@@ -499,5 +498,3 @@ struct Reduction<
 };
 
 }  // namespace fall_n::io::vtk
-
-#endif // FALL_N_STRUCTURAL_FIELD_RECONSTRUCTION_HH

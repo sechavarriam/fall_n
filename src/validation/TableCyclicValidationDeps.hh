@@ -7,7 +7,7 @@
 #include "src/analysis/BeamMacroBridge.hh"
 #include "src/analysis/CouplingStrategy.hh"
 #include <fall_n/solve/DemandCriterion.hh>
-#include "src/analysis/FiberHysteresisRecorder.hh"
+#include <fall_n/io/FiberRecorder.hh>
 #include <fall_n/solve/Control.hh>
 #include "src/analysis/MultiscaleAnalysis.hh"
 #include "src/analysis/MultiscaleCoordinator.hh"
@@ -42,12 +42,12 @@
 
 #include <fall_n/gauss/Legendre.hh>
 
-#include "src/post-processing/VTK/PVDWriter.hh"
-#include "src/post-processing/VTK/StructuralVTMExporter.hh"
-#include "src/post-processing/VTK/VTKModelExporter.hh"
+#include <fall_n/io/vtk/PvdWriter.hh>
+#include <fall_n/io/vtk/FrameExporter.hh>
+#include <fall_n/io/vtk/ModelExporter.hh>
 
 #include "src/reconstruction/FieldTransfer.hh"
 #include "src/reconstruction/NonlinearSubModelEvolver.hh"
-#include "src/reconstruction/SectionProfile.hh"
+#include <fall_n/io/vtk/Outline.hh>
 
 #endif // FALL_N_SRC_VALIDATION_TABLE_CYCLIC_VALIDATION_DEPS_HH

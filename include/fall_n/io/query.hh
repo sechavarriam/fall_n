@@ -1,5 +1,4 @@
-#ifndef FALL_N_POST_PROCESSING_STATE_QUERY_HH
-#define FALL_N_POST_PROCESSING_STATE_QUERY_HH
+#pragma once
 
 // =============================================================================
 //  StateQuery — Lightweight accessors for nodal / element response quantities
@@ -88,5 +87,3 @@ double max_component(const ModelT& model, std::size_t comp) {
 
 
 }  // namespace fall_n::io
-
-#endif // FALL_N_POST_PROCESSING_STATE_QUERY_HH

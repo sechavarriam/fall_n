@@ -46,10 +46,10 @@
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/mesh/box.hh>
-#include "src/post-processing/VTK/VTKModelExporter.hh"
+#include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/mat/CrackRecord.hh>
 #include "src/reconstruction/LocalModelVTKSnapshot.hh"
-#include "src/reconstruction/LocalVTKOutputProfile.hh"
+#include <fall_n/io/vtk/OutputOptions.hh>
 #include "src/validation/ReducedRCManagedLocalModelReplay.hh"
 #include <fall_n/xfem/CohesiveLaw.hh>
 #include <fall_n/xfem/jump.hh>

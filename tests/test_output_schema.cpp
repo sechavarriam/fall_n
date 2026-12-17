@@ -29,12 +29,12 @@
 #include <fall_n/util/Label.hh>
 
 #include <fall_n/solve/bordered/detail/dense.hh>
-#include "src/analysis/FiberHysteresisRecorder.hh"
+#include <fall_n/io/FiberRecorder.hh>
 #include <fall_n/solve/adapt_steps.hh>
 #include "src/analysis/MultiscaleMaterialHistoryTransfer.hh"
 #include "src/analysis/MultiscaleTypes.hh"
 #include <fall_n/solve/Profile.hh>
-#include "src/analysis/NodeRecorder.hh"
+#include <fall_n/io/NodeRecorder.hh>
 #include <fall_n/kin/StrainMeasure.hh>
 #include <fall_n/mat/ShearRetention.hh>
 #include <fall_n/mat/Branch.hh>
@@ -42,11 +42,11 @@
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/rc/reinforced_box.hh>
 #include <fall_n/gauss/Family.hh>
-#include "src/post-processing/VTK/VTKConstitutiveCurveWriter.hh"
-#include "src/post-processing/VTK/VTKLabelArrays.hh"
-#include "src/post-processing/VTK/VTKModelExporter.hh"
+#include <fall_n/io/vtk/CurveWriter.hh>
+#include <fall_n/io/vtk/Legend.hh>
+#include <fall_n/io/vtk/ModelExporter.hh>
 #include "src/reconstruction/LocalModelKind.hh"
-#include "src/reconstruction/LocalVTKOutputProfile.hh"
+#include <fall_n/io/vtk/OutputOptions.hh>
 #include "src/reconstruction/SubModelSolver.hh"
 #include <fall_n/xfem/Surface.hh>
 #include <fall_n/xfem/Continuum.hh>

@@ -13,7 +13,7 @@
 // beam_hysteresis.csv and beam_manifest.json into --output-dir, and echoes
 // its argv into the manifest.
 #include <fall_n/rc/ColumnSpec.hh>
-#include "src/post-processing/VTK/VTKModelExporter.hh"
+#include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/DynamicAnalysis.hh>
 #include <fall_n/solve/adapt_steps.hh>
 #include <fall_n/NonlinearAnalysis.hh>

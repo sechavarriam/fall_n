@@ -68,7 +68,7 @@
 
 #include <fall_n/NonlinearAnalysis.hh>
 
-#include "../post-processing/VTK/VTKModelExporter.hh"
+#include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/util/Label.hh>
 
 

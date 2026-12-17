@@ -1,5 +1,4 @@
-#ifndef FALL_N_STRUCTURAL_VTM_EXPORTER_HH
-#define FALL_N_STRUCTURAL_VTM_EXPORTER_HH
+#pragma once
 
 #include <array>
 #include <cstddef>
@@ -35,10 +34,10 @@
 #include <vtkSmartPointer.h>
 #include <vtkXMLPolyDataWriter.h>
 
-#include "../../reconstruction/SectionProfile.hh"
-#include "../../reconstruction/StructuralFieldReconstruction.hh"
+#include <fall_n/io/vtk/Outline.hh>
+#include <fall_n/io/vtk/Recovery.hh>
 #include <fall_n/Element.hh>
-#include "VTKLabelArrays.hh"
+#include <fall_n/io/vtk/Legend.hh>
 
 namespace fall_n::io::vtk {
 
@@ -2004,5 +2003,3 @@ public:
 };
 
 }  // namespace fall_n::io::vtk
-
-#endif // FALL_N_STRUCTURAL_VTM_EXPORTER_HH

@@ -1,5 +1,4 @@
-#ifndef FALL_N_SECTION_PROFILE_HH
-#define FALL_N_SECTION_PROFILE_HH
+#pragma once
 
 #include <array>
 #include <cstddef>
@@ -157,5 +156,3 @@ public:
 };
 
 }  // namespace fall_n::io::vtk
-
-#endif // FALL_N_SECTION_PROFILE_HH

@@ -1,5 +1,4 @@
-#ifndef FALL_N_VTK_GAUSS_STATE_VTU_WRITER_HH
-#define FALL_N_VTK_GAUSS_STATE_VTU_WRITER_HH
+#pragma once
 
 // =============================================================================
 //  Constitutive state per quadrature point in a .vtu of vertices
@@ -215,5 +214,3 @@ bool write_point_fields(const std::string& path, const ModelT& model)
 }
 
 }  // namespace fall_n::io::vtk
-
-#endif // FALL_N_VTK_GAUSS_STATE_VTU_WRITER_HH

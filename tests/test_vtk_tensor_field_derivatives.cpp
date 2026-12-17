@@ -4,7 +4,7 @@
 
 #include "doctest.h"
 
-#include "src/post-processing/VTK/VTKTensorFieldDerivatives.hh"
+#include <fall_n/io/vtk/detail/invariants.hh>
 
 // Passes when |a - b| <= tol (default 1e-12).
 #define CHECK_WITHIN_TOL(a, b, tol)                                               \

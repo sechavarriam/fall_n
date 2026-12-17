@@ -11,7 +11,7 @@
 #include "doctest.h"
 
 #include "header_files.hh"
-#include "src/post-processing/StateQuery.hh"
+#include <fall_n/io/query.hh>
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 

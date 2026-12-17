@@ -1,5 +1,4 @@
-#ifndef FN_PVD_WRITER_HH
-#define FN_PVD_WRITER_HH
+#pragma once
 
 // =============================================================================
 //  PVDWriter — ParaView Data (.pvd) collection for time series
@@ -143,6 +142,3 @@ private:
 };
 
 }  // namespace fall_n::io::vtk
-
-
-#endif // FN_PVD_WRITER_HH

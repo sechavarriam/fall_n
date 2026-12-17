@@ -27,7 +27,7 @@
 
 #include "src/analysis/HomogenizedTangentFiniteDifference.hh"
 #include "src/analysis/MultiscaleTypes.hh"
-#include "src/post-processing/VTK/PVDWriter.hh"
+#include <fall_n/io/vtk/PvdWriter.hh>
 #include "src/reconstruction/FieldTransfer.hh"
 #include "src/reconstruction/LocalModelAdapter.hh"
 #include <fall_n/mat/CrackRecord.hh>

@@ -23,9 +23,9 @@
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/Model.hh>
-#include "src/post-processing/VTK/PVDWriter.hh"
-#include "src/post-processing/VTK/VTKModelExporter.hh"
-#include "src/post-processing/StateQuery.hh"
+#include <fall_n/io/vtk/PvdWriter.hh>
+#include <fall_n/io/vtk/ModelExporter.hh>
+#include <fall_n/io/query.hh>
 #include <fall_n/util/Timer.hh>
 #include "src/validation/KoBathe3DEnvironmentOptions.hh"
 

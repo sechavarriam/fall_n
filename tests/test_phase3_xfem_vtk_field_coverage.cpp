@@ -12,7 +12,7 @@
 #include <string_view>
 
 #include "src/validation/ReducedRCMultiscaleValidationStartCatalog.hh"
-#include "src/reconstruction/LocalVTKOutputProfile.hh"
+#include <fall_n/io/vtk/OutputOptions.hh>
 
 int main() {
     using namespace fall_n;

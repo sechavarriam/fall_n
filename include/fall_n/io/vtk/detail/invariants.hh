@@ -1,5 +1,4 @@
-#ifndef FALL_N_VTK_TENSOR_FIELD_DERIVATIVES_HH
-#define FALL_N_VTK_TENSOR_FIELD_DERIVATIVES_HH
+#pragma once
 
 #include <array>
 #include <cmath>
@@ -155,5 +154,3 @@ inline auto strain_scalars(const double* voigt) noexcept
 }
 
 }  // namespace fall_n::io::vtk::detail
-
-#endif // FALL_N_VTK_TENSOR_FIELD_DERIVATIVES_HH

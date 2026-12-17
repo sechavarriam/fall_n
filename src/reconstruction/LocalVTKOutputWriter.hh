@@ -17,13 +17,13 @@
 
 #include "../analysis/MultiscaleCoordinator.hh"
 #include <fall_n/rc/BondSlip.hh>
-#include "../post-processing/VTK/PVDWriter.hh"
-#include "../post-processing/VTK/VTKCellTraits.hh"
-#include "../post-processing/VTK/VTKLabelArrays.hh"
-#include "../post-processing/VTK/VTKModelExporter.hh"
+#include <fall_n/io/vtk/PvdWriter.hh>
+#include <fall_n/io/vtk/cells.hh>
+#include <fall_n/io/vtk/Legend.hh>
+#include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 #include <fall_n/mat/CrackRecord.hh>
-#include "LocalVTKOutputProfile.hh"
+#include <fall_n/io/vtk/OutputOptions.hh>
 
 namespace fall_n {
 

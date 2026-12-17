@@ -29,7 +29,7 @@
 
 #include "SubModelSolver.hh"
 #include "../analysis/MultiscaleCoordinator.hh"
-#include "../post-processing/VTK/PVDWriter.hh"
+#include <fall_n/io/vtk/PvdWriter.hh>
 
 
 namespace fall_n {

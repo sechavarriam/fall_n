@@ -22,8 +22,8 @@
 #include <Eigen/Dense>
 
 #include <fall_n/solve/Observer.hh>
-#include "../post-processing/StateQuery.hh"
-#include "../post-processing/VTK/PVDWriter.hh"
+#include <fall_n/io/query.hh>
+#include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/util/Label.hh>
 
