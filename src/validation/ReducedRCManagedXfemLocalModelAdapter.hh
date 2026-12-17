@@ -50,7 +50,7 @@
 #include <fall_n/mat/CrackRecord.hh>
 #include "src/reconstruction/LocalModelVTKSnapshot.hh"
 #include <fall_n/io/vtk/OutputOptions.hh>
-#include "src/validation/ReducedRCManagedLocalModelReplay.hh"
+#include <fall_n/fe2/PatchSpec.hh>
 #include <fall_n/xfem/CohesiveLaw.hh>
 #include <fall_n/xfem/jump.hh>
 #include <fall_n/xfem/Continuum.hh>

@@ -31,6 +31,7 @@
 
 #include "ReducedRCLocalMeshScaleAudit.hh"
 #include "ReducedRCMultiscaleValidationStartCatalog.hh"
+#include <fall_n/fe2/PatchSpec.hh>
 
 namespace fall_n {
 
@@ -57,21 +58,6 @@ enum class ReducedRCReplaySiteActivationKind {
     return "unknown_replay_site_activation";
 }
 
-struct ReducedRCStructuralReplaySample {
-    std::size_t site_index{0};
-    double pseudo_time{0.0};
-    double physical_time{0.0};
-    double z_over_l{0.0};
-    double drift_mm{0.0};
-    double curvature_y{0.0};
-    double curvature_z{0.0};
-    double moment_y_mn_m{0.0};
-    double moment_z_mn_m{0.0};
-    double base_shear_mn{0.0};
-    double steel_stress_mpa{0.0};
-    double damage_indicator{0.0};
-    double work_increment_mn_mm{0.0};
-};
 
 struct ReducedRCMultiscaleReplayPlanSettings {
     std::size_t max_replay_sites{3};
