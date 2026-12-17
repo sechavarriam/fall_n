@@ -1,15 +1,11 @@
 #pragma once
 
-// ═══════════════════════════════════════════════════════════════════════════
-//  VTKCellTraits — Maps fall_n element topology → VTK cell types & ordering
-//
-//  This is the ONLY header that includes VTK cell-type constants.
-//  The element/geometry classes (Cell.hh, LagrangeElement.hh,
-//  ElementGeometry.hh) are completely VTK-free.
-//
-//  The dispatch is on (topological_dim, num_nodes), which for tensor-product
-//  Lagrangian cells uniquely identifies the VTK cell type.
-// ═══════════════════════════════════════════════════════════════════════════
+/// \file
+/// Map from fall_n cells to VTK cells: cell_type gives the VTK cell type from the topological
+/// dimension and the node count, node_ordering_into the permutation from the VTK node order to
+/// the local node order of fall_n, and ordered_node_ids the node ids of a cell in VTK order
+/// [vtkBook]. It is the only header that includes the VTK cell-type constants; the cell and
+/// element classes do not depend on VTK.
 
 #include <array>
 #include <cstddef>
@@ -20,8 +16,24 @@
 
 namespace fall_n::io::vtk {
 
-// ── Cell type lookup: (topological_dim, num_nodes) → VTK enum ───────────
-
+/// VTK cell type of a cell with topological dimension top_dim and num_nodes nodes.
+///
+/// The pair identifies the cells that fall_n builds with equal node counts on every axis:
+///   - top_dim 1: 2 VTK_LINE, 3 VTK_QUADRATIC_EDGE, any other count VTK_LAGRANGE_CURVE;
+///   - top_dim 2: 3 VTK_TRIANGLE, 4 VTK_QUAD, 6 VTK_QUADRATIC_TRIANGLE, 8 VTK_QUADRATIC_QUAD,
+///     9 VTK_BIQUADRATIC_QUAD, any other count VTK_LAGRANGE_QUADRILATERAL;
+///   - top_dim 3: 4 VTK_TETRA, 8 VTK_HEXAHEDRON, 10 VTK_QUADRATIC_TETRA,
+///     20 VTK_QUADRATIC_HEXAHEDRON, 27 VTK_TRIQUADRATIC_HEXAHEDRON, any other count
+///     VTK_LAGRANGE_HEXAHEDRON;
+///   - any other top_dim: VTK_EMPTY_CELL.
+///
+/// Known limitation: cells with the same pair are not told apart, so a Lagrange cell with
+/// different node counts per axis (2 × 3 nodes reads as a quadratic triangle) or a simplex of
+/// degree 3 or more gets a wrong type.
+///
+/// \param top_dim    topological dimension of the cell: 1 line, 2 surface, 3 volume [-]
+/// \param num_nodes  number of nodes of the cell [-]
+/// \return the VTK cell type id, a VTKCellType value
 inline constexpr unsigned int cell_type(std::size_t top_dim, std::size_t num_nodes) {
     if (top_dim == 1) {
         if (num_nodes == 2) return VTK_LINE;
@@ -47,20 +59,39 @@ inline constexpr unsigned int cell_type(std::size_t top_dim, std::size_t num_nod
     return VTK_EMPTY_CELL;
 }
 
-// ── Node-ordering permutation ───────────────────────────────────────────
-//
-//  VTK uses a different node numbering convention than column-major
-//  tensor-product ordering.  These permutations map our internal
-//  index → VTK index for the supported cell types.
-//
-//  For unsupported/higher-order cells the identity permutation is returned.
-//
-//  Returns the number of entries written to `out`.
-
+/// Writes the permutation from VTK node order to fall_n local node order into `out`.
+///
+/// Entry v of `out` is the fall_n local index of the node that VTK expects at position v, so
+/// the VTK connectivity of a cell is node_id(out[v]) for v = 0, …, num_nodes − 1. The local
+/// orders it assumes are those of fall_n: Lagrange cells on [−1, 1]^d with the first axis
+/// fastest, flat = i₀ + n i₁ + n² i₂; simplices with the vertices first and then the edge
+/// midpoints of the pairs (0, 1), (0, 2), …, in lexicographic order; serendipity cells of
+/// degree 2 with the corners counterclockwise, then the edge midpoints, which is already the
+/// VTK order. Tabulated cases:
+///   - line of 2 (identity) and 3 nodes (end nodes first, then the midpoint);
+///   - triangle of 3 (identity) and 6 nodes (midpoints reordered to 0–1, 1–2, 2–0);
+///   - quadrilateral of 4 and 9 nodes (tensor order to the counterclockwise corners, then for
+///     9 nodes the mid-edges and the center) and of 8 nodes (identity);
+///   - tetrahedron of 4 (identity) and 10 nodes (midpoints reordered to 0–1, 1–2, 0–2, 0–3,
+///     1–3, 2–3);
+///   - hexahedron of 8 and 27 nodes (tensor order to the VTK corners, mid-edges, face centers
+///     and body center) and of 20 nodes (identity).
+/// Any other pair gets the identity.
+///
+/// Known limitations: the identity is not the VTK order of VTK_LAGRANGE_CURVE,
+/// VTK_LAGRANGE_QUADRILATERAL and VTK_LAGRANGE_HEXAHEDRON, which list the vertices first and
+/// then the edge, face and interior nodes, so a Lagrange cell of degree 3 or more is written
+/// with a wrong connectivity; and the 4- and 8-node maps assume tensor order, which a degree-1
+/// serendipity cell (corners counterclockwise) does not use.
+///
+/// \param top_dim    topological dimension of the cell, 1 to 3 [-]
+/// \param num_nodes  number of nodes of the cell [-]
+/// \param out        buffer of at least num_nodes entries (not owned; not checked)
+/// \return the number of entries written, num_nodes
 inline std::size_t node_ordering_into(std::size_t top_dim, std::size_t num_nodes,
                                       vtkIdType* out)
 {
-    // Write a fall_n→VTK node-index permutation into `out`, returning its length.
+    // Copies one tabulated permutation into `out` and returns its length.
     auto emit = [out](std::initializer_list<vtkIdType> perm) -> std::size_t {
         std::size_t n = 0;
         for (vtkIdType v : perm) out[n++] = v;
@@ -87,7 +118,7 @@ inline std::size_t node_ordering_into(std::size_t top_dim, std::size_t num_nodes
         if (num_nodes == 9) {
             // VTK_BIQUADRATIC_QUAD
             //
-            // fall_n column-major: flat = i0 + 3*i1
+            // fall_n, first axis fastest: flat = i0 + 3*i1
             //   0=(−1,−1) 1=(0,−1) 2=(+1,−1)
             //   3=(−1, 0) 4=(0, 0) 5=(+1, 0)
             //   6=(−1,+1) 7=(0,+1) 8=(+1,+1)
@@ -107,7 +138,7 @@ inline std::size_t node_ordering_into(std::size_t top_dim, std::size_t num_nodes
         if (num_nodes == 27) {
             // VTK_TRIQUADRATIC_HEXAHEDRON
             //
-            // fall_n column-major: flat = i0 + 3*i1 + 9*i2  on [−1,+1]³
+            // fall_n, first axis fastest: flat = i0 + 3*i1 + 9*i2  on [−1,+1]³
             //   Face centers in fall_n:  4(z=−1), 10(y=−1), 12(x=−1),
             //                           14(x=+1), 16(y=+1), 22(z=+1)
             //
@@ -119,7 +150,7 @@ inline std::size_t node_ordering_into(std::size_t top_dim, std::size_t num_nodes
             //   24: face(0,1,2,3) z=−1 → fall_n  4
             //   25: face(4,5,6,7) z=+1 → fall_n 22
             //
-            // Verified against vtkTriQuadraticHexahedron::GetParametricCoords().
+            // Checked against vtkTriQuadraticHexahedron::GetParametricCoords().
             return emit({
                 0, 2, 8, 6, 18, 20, 26, 24,   // corners
                 1, 5, 7, 3, 19, 23, 25, 21,   // mid-edge (bottom + top faces)
@@ -135,7 +166,7 @@ inline std::size_t node_ordering_into(std::size_t top_dim, std::size_t num_nodes
             return emit({0, 1, 2, 3, 4, 7, 5, 6, 8, 9});
         }
         if (num_nodes == 20) {
-            // VTK_QUADRATIC_HEXAHEDRON
+            // VTK_QUADRATIC_HEXAHEDRON: the serendipity order is the VTK order.
             return emit({
                 0, 1, 2, 3, 4, 5, 6, 7,
                 8, 9, 10, 11, 12, 13, 14, 15,
@@ -144,19 +175,25 @@ inline std::size_t node_ordering_into(std::size_t top_dim, std::size_t num_nodes
         }
     }
 
-    // Fallback: identity permutation
+    // Any other pair: identity permutation.
     for (std::size_t i = 0; i < num_nodes; ++i) out[i] = static_cast<vtkIdType>(i);
     return num_nodes;
 }
 
-// ── Convenience: build VTK-ordered node IDs from element's nodes ────────
-//  Reads `elem.node(ordering[i])` for each i, writes vtkIdType to `out`.
-//
-//  `NodeAccessor` is anything with `.node(i) → PetscInt` and
-//  `.num_nodes() → size_t` and `.topological_dimension() → size_t`.
-//
+/// Writes the node ids of `elem` in VTK order into `out` and returns the node count.
+///
+/// out[v] = elem.node_id(p[v]), with p the permutation that node_ordering_into gives for
+/// (elem.tdim(), elem.num_nodes()).
+///
+/// \tparam ElementLike  a cell with num_nodes() → std::size_t, tdim() → std::size_t and
+///                      node_id(i) → PetscInt, as mesh::Cell provides
+/// \param  elem         cell whose node ids are read
+/// \param  out          buffer of at least elem.num_nodes() entries (not owned; not checked)
+/// \return elem.num_nodes()
+/// \pre elem.num_nodes() ≤ 64, the size of the internal permutation buffer (not checked)
 template <typename ElementLike>
 std::size_t ordered_node_ids(const ElementLike& elem, vtkIdType* out) {
+    // Capacity of the permutation buffer: the 64 nodes of a cubic Lagrange hexahedron.
     constexpr std::size_t MAX = 64;
     vtkIdType perm[MAX];
     const auto nn = elem.num_nodes();
