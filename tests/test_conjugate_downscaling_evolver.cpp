@@ -55,13 +55,13 @@ constexpr double kWidth = 0.20;
 constexpr double kHeight = 0.20;
 constexpr double kCurvature = 1.0e-4;
 
-using WrappedEvolver = ConjugateDownscalingLocalModel<NonlinearSubModelEvolver>;
+using WrappedEvolver = fe2::ConjugateDownscalingLocalModel<fe2::NonlinearSubModelEvolver>;
 
 // Pure bending about y with face A clamped: face B rotates by kappa L and
 // moves down by kappa L^2 / 2 in z, so there is no distortion.
-[[nodiscard]] ElementKinematics make_ek(double curvature)
+[[nodiscard]] fe2::ElementKinematics make_ek(double curvature)
 {
-    ElementKinematics ek;
+    fe2::ElementKinematics ek;
     ek.element_id = 0;
     ek.endpoint_A = {0.0, 0.0, 0.0};
     ek.endpoint_B = {kLength, 0.0, 0.0};
@@ -84,7 +84,7 @@ using WrappedEvolver = ConjugateDownscalingLocalModel<NonlinearSubModelEvolver>;
 
 struct LocalRun {
     bool converged{false};
-    SectionHomogenizedResponse response{};
+    fe2::SectionHomogenizedResponse response{};
     double applied_curvature{0.0};
     double secant_before_commit{0.0};
     double secant_after_commit{0.0};
@@ -94,15 +94,15 @@ struct LocalRun {
 // One solve through the wrapper with the sequence of MultiscaleAnalysis:
 // checkpoint, kinematics, macro state, solve, homogenization, commit and
 // restore.
-[[nodiscard]] LocalRun run_local(ConjugateDownscalingSettings settings,
+[[nodiscard]] LocalRun run_local(fe2::ConjugateDownscalingSettings settings,
                                  double macro_moment)
 {
-    MultiscaleCoordinator coord;
+    fe2::MultiscaleCoordinator coord;
     coord.add_critical_element(make_ek(kCurvature));
-    coord.build_sub_models(SubModelSpec{kWidth, kHeight, 2, 2, 4});
+    coord.build_sub_models(fe2::SubModelSpec{kWidth, kHeight, 2, 2, 4});
 
-    NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
     // Tight local tolerances. With the default ones (rtol 1e-2) the residual
     // shear of pure bending sits at the level of the admitted imbalance, near
     // 1 % of M_y / L, and hides what the test wants to read.
@@ -110,7 +110,7 @@ struct LocalRun {
     WrappedEvolver model{std::move(ev), settings};
 
     const auto ek = make_ek(kCurvature);
-    MacroSectionState state;
+    fe2::MacroSectionState state;
     state.strain[1] = kCurvature;
     state.forces[1] = macro_moment;
 
@@ -118,7 +118,7 @@ struct LocalRun {
     model.set_auto_commit(false);
     const auto checkpoint = model.capture_checkpoint();
     model.set_tangent_computation_mode(
-        TangentComputationMode::PreferLinearizedCondensation);
+        fe2::TangentComputationMode::PreferLinearizedCondensation);
     model.update_kinematics(ek.kin_A, ek.kin_B);
     model.update_macro_section_state(state);
     const auto solve = model.solve_step(0.0);
@@ -143,7 +143,7 @@ void test_dual_on_real_evolver()
     std::cout << std::setprecision(8);
 
     // 1. Kinematic.
-    const auto kinematic = run_local(ConjugateDownscalingSettings{}, 0.0);
+    const auto kinematic = run_local(fe2::ConjugateDownscalingSettings{}, 0.0);
     check(kinematic.converged, "kinematic: the local model converges");
     if (!kinematic.converged) {
         return;
@@ -161,8 +161,8 @@ void test_dual_on_real_evolver()
           "kinematic: the applied curvature is the chord curvature");
 
     // 2. Consistent dual.
-    ConjugateDownscalingSettings settings;
-    settings.mode = DownscalingOperator::Dual;
+    fe2::ConjugateDownscalingSettings settings;
+    settings.mode = fe2::DownscalingOperator::Dual;
     settings.elastic_flexural_stiffness = secant;
     settings.section_width = kWidth;
     settings.section_height = kHeight;

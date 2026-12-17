@@ -44,7 +44,7 @@
 #include "MultiscaleTypes.hh"
 #include <fall_n/util/Label.hh>
 
-namespace fall_n {
+namespace fall_n::fe2::history {
 
 enum class MaterialHistoryTransferDirection {
     MacroToLocal,
@@ -451,6 +451,6 @@ requires mat::Serializable<StateT>
     return audit;
 }
 
-} // namespace fall_n
+}  // namespace fall_n::fe2::history
 
 #endif // FALL_N_SRC_ANALYSIS_MULTISCALE_MATERIAL_HISTORY_TRANSFER_HH

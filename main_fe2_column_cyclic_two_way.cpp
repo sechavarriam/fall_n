@@ -163,11 +163,11 @@ make_run_spec(const Options& o)
     return spec;
 }
 
-[[nodiscard]] fall_n::ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode
+[[nodiscard]] fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode
 parse_local_downscaling(std::string value)
 {
     std::ranges::replace(value, '-', '_');
-    using Mode = fall_n::ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode;
+    using Mode = fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode;
     if (value == "tip_drift" || value == "tip_drift_top_face") {
         return Mode::tip_drift_top_face;
     }
@@ -290,7 +290,7 @@ run_real_xfem_staggered(
     const std::vector<fall_n::ReducedRCStructuralReplaySample>& activated_history,
     const Options& o)
 {
-    fall_n::ReducedRCManagedLocalPatchSpec patch{};
+    fall_n::fe2::ReducedRCManagedLocalPatchSpec patch{};
     patch.site_index = site.site_index;
     patch.z_over_l = site.z_over_l;
     patch.characteristic_length_m =
@@ -301,12 +301,12 @@ run_real_xfem_staggered(
     patch.ny = std::max<std::size_t>(1, o.local_ny);
     patch.nz = std::max<std::size_t>(1, o.local_nz);
 
-    fall_n::ReducedRCManagedXfemLocalModelAdapterOptions adapter_options{};
+    fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions adapter_options{};
     adapter_options.downscaling_mode = parse_local_downscaling(o.local_downscaling);
     adapter_options.local_transition_steps = std::max(1, o.local_transition_steps);
     adapter_options.local_max_bisections = std::max(0, o.local_max_bisections);
 
-    fall_n::ReducedRCManagedXfemLocalModelAdapter adapter{adapter_options};
+    fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter adapter{adapter_options};
     const auto replay = fall_n::run_reduced_rc_managed_local_model_replay(
         activated_history, patch, adapter);
 
@@ -371,12 +371,12 @@ trigger_sample_for_site(
         }
     }
 
-    fall_n::ReducedRCManagedLocalPatchSpec patch{};
+    fall_n::fe2::ReducedRCManagedLocalPatchSpec patch{};
     patch.site_index = site.site_index;
     patch.z_over_l = site.z_over_l;
     const auto packet = fall_n::make_reduced_rc_managed_section_history_packet(
         per_site, patch);
-    return fall_n::accumulated_material_history_work(packet.samples);
+    return fall_n::fe2::history::accumulated_material_history_work(packet.samples);
 }
 
 void emit_json(const std::filesystem::path& path,

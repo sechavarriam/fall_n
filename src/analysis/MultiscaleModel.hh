@@ -8,7 +8,7 @@
 #include "MultiscaleTypes.hh"
 #include "../reconstruction/LocalModelAdapter.hh"
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 template <typename MacroBridgeT, LocalModelAdapter LocalModelT>
 class MultiscaleModel {
@@ -55,6 +55,6 @@ public:
     }
 };
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_ANALYSIS_MULTISCALE_MODEL_HH

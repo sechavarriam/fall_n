@@ -12,7 +12,7 @@
 
 #include <fall_n/util/Label.hh>
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 enum class CouplingMode {
     OneWayDownscaling,
@@ -394,6 +394,10 @@ struct CouplingIterationReport {
     std::vector<CouplingSiteIterationRecord> site_iteration_records{};
 };
 
+}  // namespace fall_n::fe2
+
+namespace fall_n::fe2::detail {
+
 inline void append_site_iteration_record(
     CouplingIterationReport& report,
     int iteration,
@@ -465,6 +469,10 @@ inline void append_site_iteration_record(
         .response_strain_ref = response.strain_ref,
         .response_forces = response.forces});
 }
+
+}  // namespace fall_n::fe2::detail
+
+namespace fall_n::fe2 {
 
 inline void refresh_section_operator_diagnostics(
     SectionHomogenizedResponse& response)
@@ -794,6 +802,6 @@ struct UpscalingResult {
     }
 };
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_ANALYSIS_MULTISCALE_TYPES_HH

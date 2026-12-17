@@ -84,7 +84,7 @@ int main() {
 
     // ── Fase 4C synthetic elastic UpscalingResult ────────────────────
     const auto& site = plan.sites.front();
-    UpscalingResult elastic{};
+    fe2::UpscalingResult elastic{};
     elastic.eps_ref = Eigen::VectorXd::Zero(2);
     elastic.eps_ref(1) = site.peak_abs_curvature_y;
     elastic.D_hom = Eigen::MatrixXd::Zero(2, 2);
@@ -94,23 +94,23 @@ int main() {
     elastic.frobenius_residual = 0.0;
     elastic.snes_iters = 1;
     elastic.converged = true;
-    elastic.status = ResponseStatus::Ok;
-    elastic.tangent_scheme = TangentLinearizationScheme::LinearizedCondensation;
-    elastic.condensed_status = CondensedTangentStatus::Success;
+    elastic.status = fe2::ResponseStatus::Ok;
+    elastic.tangent_scheme = fe2::TangentLinearizationScheme::LinearizedCondensation;
+    elastic.condensed_status = fe2::CondensedTangentStatus::Success;
     assert(elastic.passes_guarded_smoke_gate(0.03, 6));
 
     // ── Fase 4D enrichment-activation probe + guarded UpscalingResult ──
-    const EnrichmentActivationProbe probe{
-        .site_kind = LocalModelKind::xfem_shifted_heaviside,
+    const fe2::EnrichmentActivationProbe probe{
+        .site_kind = fe2::LocalModelKind::xfem_shifted_heaviside,
         .damage_index = site.max_damage_indicator,
         .principal_strain_magnitude =
             site.peak_abs_curvature_y * 0.5 * 0.100,
         .macro_load_step = 20,
     };
-    const auto reason = classify_enrichment_activation(probe, {});
-    assert(reason == EnrichmentActivationReason::activated);
+    const auto reason = fe2::classify_enrichment_activation(probe, {});
+    assert(reason == fe2::EnrichmentActivationReason::activated);
 
-    UpscalingResult guarded = elastic;
+    fe2::UpscalingResult guarded = elastic;
     const double s = std::clamp(1.0 - site.max_damage_indicator, 0.05, 1.0);
     guarded.D_hom(0, 0) = s * 6.0e3;
     guarded.D_hom(1, 1) = s * 30.0;

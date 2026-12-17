@@ -34,7 +34,7 @@
 #include "src/reconstruction/SubModelSolver.hh"
 #include "src/validation/ReducedRCManagedXfemLocalModelAdapter.hh"
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 struct ManagedXfemAdaptiveTransitionPolicy {
     bool enabled{false};
@@ -63,6 +63,10 @@ struct ManagedXfemTransitionControl {
     std::string reason{"fixed"};
 };
 
+}  // namespace fall_n::fe2
+
+namespace fall_n::fe2::detail {
+
 inline void impose_macro_relative_top_translation(
     ReducedRCManagedLocalBoundarySample& boundary,
     const Eigen::Vector3d& relative_top_translation) noexcept
@@ -75,6 +79,10 @@ inline void impose_macro_relative_top_translation(
     boundary.imposed_top_translation_m.y() = relative_top_translation.y();
     boundary.imposed_top_translation_m.z() = relative_top_translation.z();
 }
+
+}  // namespace fall_n::fe2::detail
+
+namespace fall_n::fe2 {
 
 [[nodiscard]] inline double managed_xfem_control_increment_severity(
     const Eigen::Vector<double, 6>& delta,
@@ -203,8 +211,8 @@ public:
         ReducedRCManagedLocalStepResult last_step{};
         SubModelSolverResult last_result{};
         mat::CrackReport last_crack_summary{};
-        MaterialHistoryTransferPacket trial_material_history{};
-        MaterialHistoryTransferPacket committed_material_history{};
+        history::MaterialHistoryTransferPacket trial_material_history{};
+        history::MaterialHistoryTransferPacket committed_material_history{};
         std::optional<
             ReducedRCManagedXfemLocalModelAdapter::checkpoint_type>
             adapter_checkpoint{};
@@ -758,13 +766,13 @@ public:
         return patch_;
     }
 
-    [[nodiscard]] const MaterialHistoryTransferPacket&
+    [[nodiscard]] const history::MaterialHistoryTransferPacket&
     trial_material_history_packet() const noexcept
     {
         return trial_material_history_;
     }
 
-    [[nodiscard]] const MaterialHistoryTransferPacket&
+    [[nodiscard]] const history::MaterialHistoryTransferPacket&
     committed_material_history_packet() const noexcept
     {
         return committed_material_history_;
@@ -970,7 +978,7 @@ private:
         auto boundary = make_reduced_rc_managed_local_boundary_sample(
             sample, patch_, static_cast<std::size_t>(step_count_),
             axial_strain);
-        impose_macro_relative_top_translation(boundary,
+        detail::impose_macro_relative_top_translation(boundary,
                                               relative_top_translation);
         return boundary;
     }
@@ -1167,24 +1175,24 @@ private:
         return response;
     }
 
-    [[nodiscard]] MaterialHistoryTransferPacket
+    [[nodiscard]] history::MaterialHistoryTransferPacket
     make_section_material_history_packet_(
         const ReducedRCManagedLocalBoundarySample& sample,
         const SectionHomogenizedResponse& response) const
     {
-        MaterialHistoryTransferPacket packet = committed_material_history_;
+        history::MaterialHistoryTransferPacket packet = committed_material_history_;
         if (packet.samples.empty()) {
-            packet.direction = MaterialHistoryTransferDirection::MacroToLocal;
+            packet.direction = history::MaterialHistoryTransferDirection::MacroToLocal;
             packet.seed_policy =
-                MaterialHistorySeedPolicy::SeedThenReplayIncrement;
+                history::MaterialHistorySeedPolicy::SeedThenReplayIncrement;
             packet.source_label = "macro_structural_section_state";
             packet.target_label = "managed_xfem_local_section_state";
         }
 
-        MaterialHistorySiteKey key{};
+        history::MaterialHistorySiteKey key{};
         key.site.macro_element_id = parent_element_id_;
         key.site.section_gp = response.site.section_gp;
-        key.role = MaterialHistorySiteRole::SectionResultant;
+        key.role = history::MaterialHistorySiteRole::SectionResultant;
         key.local_site_index = patch_.site_index;
         key.xi = sample.z_over_l;
         key.y = 0.0;
@@ -1202,7 +1210,7 @@ private:
             q[i] = response.forces[i];
         }
         packet.samples.push_back(
-            make_section_generalized_material_history_sample(
+            history::make_section_generalized_material_history_sample(
                 key,
                 std::move(eta),
                 std::move(q),
@@ -1268,8 +1276,8 @@ private:
     SectionHomogenizedResponse cached_fd_response_{};
     int cached_fd_step_count_{-1};
     bool has_cached_fd_response_{false};
-    MaterialHistoryTransferPacket trial_material_history_{};
-    MaterialHistoryTransferPacket committed_material_history_{};
+    history::MaterialHistoryTransferPacket trial_material_history_{};
+    history::MaterialHistoryTransferPacket committed_material_history_{};
     ManagedXfemAdaptiveTransitionPolicy adaptive_transition_policy_{};
     ManagedXfemTransitionControl last_transition_control_{};
     int step_count_{0};
@@ -1292,6 +1300,6 @@ private:
 
 static_assert(LocalModelAdapter<ManagedXfemSubscaleEvolver>);
 
-} // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_MANAGED_XFEM_SUBSCALE_EVOLVER_HH

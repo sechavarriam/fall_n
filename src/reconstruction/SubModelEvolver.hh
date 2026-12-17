@@ -37,7 +37,7 @@ namespace fall_n {
 
 class SubModelEvolver {
 
-    MultiscaleSubModel* sub_;      // non-owning — lives in MultiscaleCoordinator
+    fe2::MultiscaleSubModel* sub_;      // non-owning — lives in MultiscaleCoordinator
     double              fc_;       // f'c [MPa]
 
     io::vtk::PvdWriter           pvd_mesh_;
@@ -48,7 +48,7 @@ class SubModelEvolver {
 
     // ── Optional rebar configuration ─────────────────────────────────
     bool                       reinforced_{false};
-    RebarSteelConfig           steel_{};
+    fe2::RebarSteelConfig           steel_{};
     rc::ElementRange          rebar_range_{0, 0};
     std::vector<double>        rebar_areas_;
     int                        nz_{0};
@@ -59,7 +59,7 @@ public:
     /// @param fc_MPa        Concrete compressive strength f'c [MPa].
     /// @param output_dir    Directory for VTK output files.
     /// @param vtk_interval  Write VTK every N steps (1 = every step).
-    SubModelEvolver(MultiscaleSubModel& sub, double fc_MPa,
+    SubModelEvolver(fe2::MultiscaleSubModel& sub, double fc_MPa,
                     std::string output_dir, int vtk_interval = 1)
         : sub_{&sub}
         , fc_{fc_MPa}
@@ -76,7 +76,7 @@ public:
 
     /// Configure embedded rebar for reinforced sub-model solves.
     /// After calling this, solve_step() uses solve_reinforced() internally.
-    void set_rebar(const RebarSteelConfig& steel,
+    void set_rebar(const fe2::RebarSteelConfig& steel,
                    const rc::ElementRange& range,
                    const std::vector<double>& areas,
                    int nz)
@@ -92,8 +92,8 @@ public:
     // ── BC update ────────────────────────────────────────────────────────
 
     /// Recompute boundary displacements from new beam kinematics.
-    void update_kinematics(const SectionKinematics& kin_A,
-                           const SectionKinematics& kin_B)
+    void update_kinematics(const fe2::SectionKinematics& kin_A,
+                           const fe2::SectionKinematics& kin_B)
     {
         sub_->kin_A = kin_A;
         sub_->kin_B = kin_B;
@@ -101,9 +101,9 @@ public:
         auto face_A = sub_->grid.face_nodes(mesh::BoxFace::z_min);
         auto face_B = sub_->grid.face_nodes(mesh::BoxFace::z_max);
 
-        sub_->bc_min_z = compute_boundary_displacements(
+        sub_->bc_min_z = fe2::compute_boundary_displacements(
             kin_A, sub_->domain, face_A);
-        sub_->bc_max_z = compute_boundary_displacements(
+        sub_->bc_max_z = fe2::compute_boundary_displacements(
             kin_B, sub_->domain, face_B);
     }
 
@@ -111,8 +111,8 @@ public:
     // ── Solve ────────────────────────────────────────────────────────────
 
     /// Solve the sub-model with current BCs and optionally write VTK.
-    SubModelSolverResult solve_step(double time) {
-        SubModelSolver solver(fc_);
+    fe2::SubModelSolverResult solve_step(double time) {
+        fe2::SubModelSolver solver(fc_);
 
         std::string vtk_prefix;
         if (step_count_ % vtk_interval_ == 0) {
@@ -154,11 +154,11 @@ public:
 
     [[nodiscard]] int step_count() const noexcept { return step_count_; }
 
-    [[nodiscard]] const MultiscaleSubModel& sub_model() const noexcept {
+    [[nodiscard]] const fe2::MultiscaleSubModel& sub_model() const noexcept {
         return *sub_;
     }
 
-    [[nodiscard]] MultiscaleSubModel& sub_model() noexcept {
+    [[nodiscard]] fe2::MultiscaleSubModel& sub_model() noexcept {
         return *sub_;
     }
 };

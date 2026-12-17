@@ -260,10 +260,10 @@ infer_reduced_rc_xfem_bias_location(
     return clamp_ratio(policy.fallback_fixed_end_crack_z_over_l);
 }
 
-[[nodiscard]] inline ReducedRCManagedLocalPatchSpec
+[[nodiscard]] inline fe2::ReducedRCManagedLocalPatchSpec
 make_reduced_rc_macro_inferred_xfem_patch(
     const ReducedRCMultiscaleReplaySitePlan& site,
-    ReducedRCManagedLocalPatchSpec base_patch = {},
+    fe2::ReducedRCManagedLocalPatchSpec base_patch = {},
     ReducedRCMacroEndpointDemand endpoint_demand = {},
     const ReducedRCMacroInferredXfemSitePolicy& policy = {}) noexcept
 {
@@ -325,7 +325,7 @@ adjust_reduced_rc_macro_inferred_crack_z_over_l(
     return std::clamp(ratio, 0.0, 1.0);
 }
 
-[[nodiscard]] inline ReducedRCManagedLocalCrackPlaneSpec
+[[nodiscard]] inline fe2::ReducedRCManagedLocalCrackPlaneSpec
 make_reduced_rc_macro_inferred_crack_plane(
     const ReducedRCMacroInferredCrackPlaneDemand& demand) noexcept
 {
@@ -371,7 +371,7 @@ make_reduced_rc_macro_inferred_crack_plane(
 
     const double z_ratio = adjust_reduced_rc_macro_inferred_crack_z_over_l(
         demand.crack_z_over_l, demand.nz);
-    ReducedRCManagedLocalCrackPlaneSpec plane{};
+    fe2::ReducedRCManagedLocalCrackPlaneSpec plane{};
     plane.point = {0.0,
                    0.0,
                    z_ratio * std::max(0.0, demand.characteristic_length_m)};

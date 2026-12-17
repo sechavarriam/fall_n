@@ -55,7 +55,7 @@
 #include <fall_n/xfem/jump.hh>
 #include <fall_n/xfem/Continuum.hh>
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 struct ReducedRCManagedXfemLocalModelAdapterOptions {
     enum class HomogenizationMode {
@@ -107,9 +107,17 @@ struct ReducedRCManagedXfemLocalModelAdapterOptions {
     double observation_rebar_yield_strength_mpa{420.0};
 };
 
+}  // namespace fall_n::fe2
+
+namespace fall_n {
+
 //  The snapshot value type now lives in reconstruction/ (the core evolver
 //  returns it too); this alias preserves the historical validation name.
 using ReducedRCManagedXfemLocalVTKSnapshot = fe2::VtkReport;
+
+}  // namespace fall_n
+
+namespace fall_n::fe2 {
 
 [[nodiscard]] constexpr std::string_view to_string(
     ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode mode) noexcept
@@ -2480,6 +2488,6 @@ private:
 static_assert(ReducedRCManagedLocalModelAdapter<
               ReducedRCManagedXfemLocalModelAdapter>);
 
-} // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_REDUCED_RC_MANAGED_XFEM_LOCAL_MODEL_ADAPTER_HH

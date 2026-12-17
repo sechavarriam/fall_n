@@ -25,7 +25,7 @@
 #include <fall_n/mat/CrackRecord.hh>
 #include <fall_n/io/vtk/OutputOptions.hh>
 
-namespace fall_n {
+namespace fall_n::fe2::detail {
 
 class LocalVTKOutputWriter {
     std::optional<io::vtk::PvdWriter> pvd_mesh_{};
@@ -1031,6 +1031,6 @@ public:
     }
 };
 
-} // namespace fall_n
+}  // namespace fall_n::fe2::detail
 
 #endif // FALL_N_SRC_RECONSTRUCTION_LOCAL_VTK_OUTPUT_WRITER_HH

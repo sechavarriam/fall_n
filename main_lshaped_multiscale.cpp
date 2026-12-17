@@ -517,17 +517,17 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[11] Extracting kinematics and building Hex27 (RC) sub-models...");
 
-    auto extract_beam_kinematics = [&](std::size_t e_idx) -> ElementKinematics {
+    auto extract_beam_kinematics = [&](std::size_t e_idx) -> fe2::ElementKinematics {
         const auto& se = model.elements()[e_idx];
         const auto* beam = se.as<BeamElemT>();
         const auto u_e = se.gather(model.displacement());
 
-        auto kin_A = extract_section_kinematics(*beam, u_e, -1.0);
-        auto kin_B = extract_section_kinematics(*beam, u_e, +1.0);
+        auto kin_A = fe2::extract_section_kinematics(*beam, u_e, -1.0);
+        auto kin_B = fe2::extract_section_kinematics(*beam, u_e, +1.0);
         kin_A.E = EC_COL; kin_A.G = GC_COL; kin_A.nu = NU_RC;
         kin_B.E = EC_COL; kin_B.G = GC_COL; kin_B.nu = NU_RC;
 
-        ElementKinematics ek;
+        fe2::ElementKinematics ek;
         ek.element_id  = e_idx;
         ek.kin_A       = kin_A;
         ek.kin_B       = kin_B;
@@ -537,13 +537,13 @@ int main(int argc, char* argv[]) {
         return ek;
     };
 
-    MultiscaleCoordinator coordinator;
+    fe2::MultiscaleCoordinator coordinator;
     for (auto e_idx : crit_elem_ids) {
         if (!model.elements()[e_idx].as<BeamElemT>()) continue;
         coordinator.add_critical_element(extract_beam_kinematics(e_idx));
     }
 
-    coordinator.build_sub_models(SubModelSpec{
+    coordinator.build_sub_models(fe2::SubModelSpec{
         .section_width  = COL_B,
         .section_height = COL_H,
         .nx = SUB_NX,
@@ -566,7 +566,7 @@ int main(int argc, char* argv[]) {
 
     const std::string evol_sub_dir = OUT + "evolution/sub_models";
 
-    std::vector<NonlinearSubModelEvolver> nl_evolvers;
+    std::vector<fe2::NonlinearSubModelEvolver> nl_evolvers;
     {
         auto& subs = coordinator.sub_models();
         for (auto& sub : subs) {
@@ -576,7 +576,7 @@ int main(int argc, char* argv[]) {
                 sub, COL_FPC,
                 make_default_submodel_concrete_factory(
                     COL_FPC,
-                    NonlinearSubModelEvolver::default_local_length_scale_mm(sub),
+                    fe2::NonlinearSubModelEvolver::default_local_length_scale_mm(sub),
                     false,
                     kobathe3d_options_from_environment()),
                 make_default_submodel_rebar_factory(),
@@ -593,8 +593,8 @@ int main(int argc, char* argv[]) {
                  EVOL_VTK_INTERVAL, EVOL_VTK_INTERVAL * DT);
 
     // ── Assemble MultiscaleModel + MultiscaleAnalysis orchestrator ───────
-    using MacroBridge = BeamMacroBridge<StructModel, BeamElemT>;
-    MultiscaleModel<MacroBridge, NonlinearSubModelEvolver> ms_model{
+    using MacroBridge = fe2::BeamMacroBridge<StructModel, BeamElemT>;
+    fe2::MultiscaleModel<MacroBridge, fe2::NonlinearSubModelEvolver> ms_model{
         MacroBridge{model}};
 
     for (auto& ev : nl_evolvers) {
@@ -604,18 +604,18 @@ int main(int argc, char* argv[]) {
             std::move(ev));
     }
 
-    MultiscaleAnalysis<
+    fe2::MultiscaleAnalysis<
         DynSolver,
         MacroBridge,
-        NonlinearSubModelEvolver,
-        SerialExecutor> analysis(
+        fe2::NonlinearSubModelEvolver,
+        fe2::SerialExecutor> analysis(
         solver,
         std::move(ms_model),
-        std::make_unique<IteratedTwoWayFE2>(MAX_STAGGERED_ITER),
-        std::make_unique<ForceAndTangentConvergence>(
+        std::make_unique<fe2::IteratedTwoWayFE2>(MAX_STAGGERED_ITER),
+        std::make_unique<fe2::ForceAndTangentConvergence>(
             STAGGERED_TOL, STAGGERED_TOL),
-        std::make_unique<ConstantRelaxation>(STAGGERED_RELAX),
-        SerialExecutor{});
+        std::make_unique<fe2::ConstantRelaxation>(STAGGERED_RELAX),
+        fe2::SerialExecutor{});
     analysis.set_coupling_start_step(COUPLING_START_STEP);
     analysis.set_section_dimensions(COL_B, COL_H);
 

@@ -5,7 +5,7 @@
 
 #include <petsc.h>
 
-namespace fall_n {
+namespace fall_n::fe2::detail {
 
 template <typename ModelT>
 class PersistentLocalStateOps {
@@ -69,6 +69,6 @@ public:
     }
 };
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2::detail
 
 #endif // FALL_N_SRC_RECONSTRUCTION_PERSISTENT_LOCAL_STATE_OPS_HH

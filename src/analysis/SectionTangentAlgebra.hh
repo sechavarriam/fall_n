@@ -24,7 +24,7 @@
 
 #include <Eigen/Dense>
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 using SectionTangent = Eigen::Matrix<double, 6, 6>;
 using StrainScale = Eigen::Vector<double, 6>;
@@ -89,6 +89,6 @@ using StrainScale = Eigen::Vector<double, 6>;
     return floored;
 }
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_ANALYSIS_SECTION_TANGENT_ALGEBRA_HH

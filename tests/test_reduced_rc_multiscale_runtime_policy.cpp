@@ -99,7 +99,7 @@ bool explicit_cache_budget_override_is_respected()
         make_two_hot_site_history(),
         settings);
 
-    fall_n::LocalSubproblemRuntimeSettings runtime;
+    fall_n::fe2::LocalSubproblemRuntimeSettings runtime;
     runtime.max_cached_seed_states = 1;
     const auto policy =
         fall_n::make_reduced_rc_multiscale_runtime_policy(plan, runtime);

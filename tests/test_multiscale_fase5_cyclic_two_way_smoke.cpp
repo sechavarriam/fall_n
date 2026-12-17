@@ -97,15 +97,15 @@ struct CyclePeakResult {
     for (const auto& site : plan.sites) {
         if (!site.selected_for_replay) continue;
         out.max_damage = std::max(out.max_damage, site.max_damage_indicator);
-        const EnrichmentActivationProbe probe{
-            .site_kind = LocalModelKind::xfem_shifted_heaviside,
+        const fe2::EnrichmentActivationProbe probe{
+            .site_kind = fe2::LocalModelKind::xfem_shifted_heaviside,
             .damage_index = site.max_damage_indicator,
             .principal_strain_magnitude =
                 site.peak_abs_curvature_y * 0.5 * 0.100,
             .macro_load_step = 20,
         };
-        if (classify_enrichment_activation(probe, {}) ==
-            EnrichmentActivationReason::activated) {
+        if (fe2::classify_enrichment_activation(probe, {}) ==
+            fe2::EnrichmentActivationReason::activated) {
             ++out.activated_sites;
         }
         const double frob = 0.005 + 0.020 * site.max_damage_indicator;

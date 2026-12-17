@@ -97,13 +97,13 @@ void print_usage(const char* a0) {
     return true;
 }
 
-[[nodiscard]] fall_n::UpscalingResult
+[[nodiscard]] fall_n::fe2::UpscalingResult
 synthesise_elastic_upscaling_result(
     const fall_n::ReducedRCMultiscaleReplaySitePlan& site,
     const Options& o)
 {
     using namespace fall_n;
-    UpscalingResult R{};
+    fe2::UpscalingResult R{};
     // Beam-section generalised strain order: [eps_axial, kappa_y].
     // Reference strain at the linearisation point: site peak curvature only
     // (axial small for cyclic flexural protocol).
@@ -119,15 +119,15 @@ synthesise_elastic_upscaling_result(
     R.frobenius_residual = 0.0;
     R.snes_iters = 1;
     R.converged = true;
-    R.status = ResponseStatus::Ok;
-    R.tangent_scheme = TangentLinearizationScheme::LinearizedCondensation;
-    R.condensed_status = CondensedTangentStatus::Success;
+    R.status = fe2::ResponseStatus::Ok;
+    R.tangent_scheme = fe2::TangentLinearizationScheme::LinearizedCondensation;
+    R.condensed_status = fe2::CondensedTangentStatus::Success;
     return R;
 }
 
 void emit_smoke_json(const std::filesystem::path& path,
                      const fall_n::ReducedRCMultiscaleReplayPlan& plan,
-                     const std::vector<fall_n::UpscalingResult>& results,
+                     const std::vector<fall_n::fe2::UpscalingResult>& results,
                      const Options& o,
                      bool overall_pass)
 {
@@ -207,7 +207,7 @@ int main(int argc, char** argv) {
     settings.max_replay_sites = std::max<std::size_t>(3, o.num_sites);
     const auto plan = fall_n::make_reduced_rc_multiscale_replay_plan(samples, settings);
 
-    std::vector<fall_n::UpscalingResult> results;
+    std::vector<fall_n::fe2::UpscalingResult> results;
     results.reserve(plan.selected_site_count);
     bool overall = plan.selected_site_count > 0;
     for (const auto& site : plan.sites) {

@@ -10,18 +10,18 @@ namespace fall_n::table_cyclic_validation {
 
 using ValidationNlAnalysis = NonlinearAnalysis<
     mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using ValidationMacroBridge = BeamMacroBridge<StructModel, BeamElemT2>;
-using ValidationMicroExecutor = SerialExecutor;
-using ValidationAnalysis = MultiscaleAnalysis<
+using ValidationMacroBridge = fe2::BeamMacroBridge<StructModel, BeamElemT2>;
+using ValidationMicroExecutor = fe2::SerialExecutor;
+using ValidationAnalysis = fe2::MultiscaleAnalysis<
     ValidationNlAnalysis,
     ValidationMacroBridge,
-    NonlinearSubModelEvolver,
+    fe2::NonlinearSubModelEvolver,
     ValidationMicroExecutor>;
 
 struct FE2CaseContext {
     std::unique_ptr<Domain<3>> domain{};
     std::unique_ptr<StructModel> model{};
-    std::unique_ptr<MultiscaleCoordinator> coordinator{};
+    std::unique_ptr<fe2::MultiscaleCoordinator> coordinator{};
     std::unique_ptr<ValidationNlAnalysis> nl{};
     std::unique_ptr<ValidationAnalysis> analysis{};
     std::vector<std::size_t> base_nodes{};

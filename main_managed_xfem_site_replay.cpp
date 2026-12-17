@@ -82,9 +82,9 @@ struct Args {
     double cohesive_fracture_energy_scale{1.0};
     double cohesive_residual_shear_fraction{
         std::numeric_limits<double>::quiet_NaN()};
-    fall_n::ReducedRCManagedLocalMultiplaneMode xfem_multiplane_mode{
-        fall_n::ReducedRCManagedLocalMultiplaneMode::single_horizontal};
-    std::vector<fall_n::ReducedRCManagedLocalCrackPlaneSpec>
+    fall_n::fe2::ReducedRCManagedLocalMultiplaneMode xfem_multiplane_mode{
+        fall_n::fe2::ReducedRCManagedLocalMultiplaneMode::single_horizontal};
+    std::vector<fall_n::fe2::ReducedRCManagedLocalCrackPlaneSpec>
         xfem_crack_planes{};
     int xfem_auto_plane_max_count{3};
     double xfem_auto_plane_onset_multiplier{1.0};
@@ -98,7 +98,7 @@ struct ReplayStepRecord {
     std::string phase{};
     std::size_t sample_index{0};
     double dt{0.0};
-    fall_n::ReducedRCManagedLocalBoundarySample sample{};
+    fall_n::fe2::ReducedRCManagedLocalBoundarySample sample{};
 };
 
 [[nodiscard]] std::vector<std::string> split_csv_line(std::string_view line)
@@ -227,21 +227,21 @@ parse_bias_location(const std::string& value)
     return fall_n::ReducedRCLocalLongitudinalBiasLocation::fixed_end;
 }
 
-[[nodiscard]] fall_n::ReducedRCManagedLocalMultiplaneMode
+[[nodiscard]] fall_n::fe2::ReducedRCManagedLocalMultiplaneMode
 parse_multiplane_mode(std::string value)
 {
     std::ranges::replace(value, '-', '_');
     if (value == "single_horizontal" || value == "single") {
-        return fall_n::ReducedRCManagedLocalMultiplaneMode::single_horizontal;
+        return fall_n::fe2::ReducedRCManagedLocalMultiplaneMode::single_horizontal;
     }
     if (value == "prescribed") {
-        return fall_n::ReducedRCManagedLocalMultiplaneMode::prescribed;
+        return fall_n::fe2::ReducedRCManagedLocalMultiplaneMode::prescribed;
     }
     if (value == "auto" || value == "automatic") {
-        return fall_n::ReducedRCManagedLocalMultiplaneMode::automatic;
+        return fall_n::fe2::ReducedRCManagedLocalMultiplaneMode::automatic;
     }
     if (value == "hybrid") {
-        return fall_n::ReducedRCManagedLocalMultiplaneMode::hybrid;
+        return fall_n::fe2::ReducedRCManagedLocalMultiplaneMode::hybrid;
     }
     throw std::runtime_error(
         "unknown --xfem-multiplane-mode: " + value);
@@ -273,7 +273,7 @@ parse_multiplane_mode(std::string value)
     return {std::stod(parts[0]), std::stod(parts[1]), std::stod(parts[2])};
 }
 
-[[nodiscard]] fall_n::ReducedRCManagedLocalCrackPlaneSpec
+[[nodiscard]] fall_n::fe2::ReducedRCManagedLocalCrackPlaneSpec
 parse_crack_plane_spec(std::string_view text)
 {
     const auto fields = split_char(text, ':');
@@ -281,7 +281,7 @@ parse_crack_plane_spec(std::string_view text)
         throw std::runtime_error(
             "--xfem-crack-plane expects plane_id:sequence_id:px,py,pz:nx,ny,nz");
     }
-    fall_n::ReducedRCManagedLocalCrackPlaneSpec spec{};
+    fall_n::fe2::ReducedRCManagedLocalCrackPlaneSpec spec{};
     spec.plane_id = std::stoi(fields[0]);
     spec.sequence_id = std::stoi(fields[1]);
     spec.point = parse_vector3(fields[2]);
@@ -297,7 +297,7 @@ parse_crack_plane_spec(std::string_view text)
     return spec;
 }
 
-[[nodiscard]] fall_n::ReducedRCManagedLocalPatchSpec
+[[nodiscard]] fall_n::fe2::ReducedRCManagedLocalPatchSpec
 make_patch(const CsvRow& site_row,
            const CsvRow* transform_row,
            const Args& args)
@@ -308,7 +308,7 @@ make_patch(const CsvRow& site_row,
     const std::size_t range =
         std::min<std::size_t>(get_size(site_row, "range", 0), 2);
 
-    fall_n::ReducedRCManagedLocalPatchSpec patch{};
+    fall_n::fe2::ReducedRCManagedLocalPatchSpec patch{};
     patch.site_index = args.site_index;
     patch.z_over_l = get_double(site_row, "crack_z_over_l", 0.05);
     patch.characteristic_length_m = args.characteristic_length_m;
@@ -369,10 +369,10 @@ make_patch(const CsvRow& site_row,
     return patch;
 }
 
-[[nodiscard]] fall_n::ReducedRCManagedLocalBoundarySample
+[[nodiscard]] fall_n::fe2::ReducedRCManagedLocalBoundarySample
 make_sample(const CsvRow& row, std::size_t sample_index)
 {
-    fall_n::ReducedRCManagedLocalBoundarySample sample{};
+    fall_n::fe2::ReducedRCManagedLocalBoundarySample sample{};
     sample.site_index = get_size(row, "site_index", 0);
     sample.sample_index = sample_index;
     sample.pseudo_time = get_double(row, "time", 0.0);
@@ -507,10 +507,10 @@ make_replay_steps(const std::vector<CsvRow>& rows,
             args.xfem_crack_planes.push_back(
                 parse_crack_plane_spec(require_value(key)));
             if (args.xfem_multiplane_mode ==
-                fall_n::ReducedRCManagedLocalMultiplaneMode::
+                fall_n::fe2::ReducedRCManagedLocalMultiplaneMode::
                     single_horizontal) {
                 args.xfem_multiplane_mode =
-                    fall_n::ReducedRCManagedLocalMultiplaneMode::prescribed;
+                    fall_n::fe2::ReducedRCManagedLocalMultiplaneMode::prescribed;
             }
         } else if (key == "--xfem-auto-plane-max-count") {
             args.xfem_auto_plane_max_count =
@@ -551,14 +551,14 @@ make_replay_steps(const std::vector<CsvRow>& rows,
 
 void write_summary(const std::filesystem::path& path,
                    const Args& args,
-                   const fall_n::ReducedRCManagedLocalPatchSpec& patch,
+                   const fall_n::fe2::ReducedRCManagedLocalPatchSpec& patch,
                    std::size_t input_steps,
                    std::size_t attempted_steps,
                    std::size_t accepted_steps,
                    bool completed,
                    const std::string& status,
                    double last_time,
-                   const fall_n::ReducedRCManagedLocalStepResult& last_step,
+                   const fall_n::fe2::ReducedRCManagedLocalStepResult& last_step,
                    const fall_n::mat::CrackReport& crack_summary,
                    const fall_n::ReducedRCManagedXfemLocalVTKSnapshot& vtk,
                    std::size_t sequence_record_count)
@@ -589,7 +589,7 @@ void write_summary(const std::filesystem::path& path,
         << ",\n";
     out << "  \"total_cracks\": " << crack_summary.num_cracks << ",\n";
     out << "  \"xfem_multiplane_mode\": \""
-        << fall_n::to_string(patch.xfem_multiplane_mode) << "\",\n";
+        << fall_n::fe2::to_string(patch.xfem_multiplane_mode) << "\",\n";
     out << "  \"active_crack_plane_count\": "
         << vtk.num_planes << ",\n";
     out << "  \"last_active_crack_plane_id\": "
@@ -661,9 +661,9 @@ int main(int argc, char* argv[])
                                      std::to_string(args.site_index));
         }
 
-        fall_n::ReducedRCManagedXfemLocalModelAdapterOptions options{};
+        fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions options{};
         options.downscaling_mode =
-            fall_n::ReducedRCManagedXfemLocalModelAdapterOptions::
+            fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions::
                 DownscalingMode::tip_drift_top_face;
         options.local_transition_steps = std::max(1, args.transition_steps);
         options.local_max_bisections = std::max(0, args.max_bisections);
@@ -684,7 +684,7 @@ int main(int argc, char* argv[])
                 args.cohesive_residual_shear_fraction;
         }
 
-        fall_n::ReducedRCManagedXfemLocalModelAdapter adapter{options};
+        fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter adapter{options};
         adapter.set_vtk_output_profile(fall_n::io::vtk::OutputLevel::
                                            padded);
         adapter.set_vtk_crack_filter_mode(fall_n::io::vtk::CrackFilter::
@@ -712,7 +712,7 @@ int main(int argc, char* argv[])
         bool completed = true;
         std::string status = "completed";
         double last_time = 0.0;
-        fall_n::ReducedRCManagedLocalStepResult last_step{};
+        fall_n::fe2::ReducedRCManagedLocalStepResult last_step{};
         fall_n::mat::CrackReport last_cracks{};
 
         for (const auto& record : steps) {
@@ -723,7 +723,7 @@ int main(int argc, char* argv[])
                 adapter.apply_macro_boundary_sample(record.sample);
             auto step = boundary_ok
                 ? adapter.solve_current_pseudo_time_step(record.sample)
-                : fall_n::ReducedRCManagedLocalStepResult{
+                : fall_n::fe2::ReducedRCManagedLocalStepResult{
                       .converged = false,
                       .hard_failure = true,
                       .status_label = "boundary_application_failed"};

@@ -29,21 +29,21 @@ static_assert(fall_n::mat::HasSerializationTag<DummyMenegottoState>);
 }  // namespace
 
 TEST_CASE("local model kind labels and enrichment predicate") {
-    using fall_n::LocalModelKind;
-    using fall_n::local_model_kind_label;
-    using fall_n::local_model_kind_supports_enrichment_activation;
+    using fall_n::fe2::LocalModelKind;
+    using fall_n::fe2::local_model_kind_label;
+    using fall_n::fe2::local_model_kind_supports_enrichment_activation;
 
-    CHECK(local_model_kind_label(LocalModelKind::xfem_shifted_heaviside) ==
+    CHECK(fall_n::fe2::local_model_kind_label(fall_n::fe2::LocalModelKind::xfem_shifted_heaviside) ==
           "xfem_shifted_heaviside");
-    CHECK(local_model_kind_label(LocalModelKind::continuum_smeared) ==
+    CHECK(fall_n::fe2::local_model_kind_label(fall_n::fe2::LocalModelKind::continuum_smeared) ==
           "continuum_smeared");
 
-    CHECK(local_model_kind_supports_enrichment_activation(
-              LocalModelKind::xfem_shifted_heaviside));
-    CHECK(!local_model_kind_supports_enrichment_activation(
-              LocalModelKind::continuum_smeared));
-    CHECK(!local_model_kind_supports_enrichment_activation(
-              LocalModelKind::external_solver_control));
+    CHECK(fall_n::fe2::local_model_kind_supports_enrichment_activation(
+              fall_n::fe2::LocalModelKind::xfem_shifted_heaviside));
+    CHECK(!fall_n::fe2::local_model_kind_supports_enrichment_activation(
+              fall_n::fe2::LocalModelKind::continuum_smeared));
+    CHECK(!fall_n::fe2::local_model_kind_supports_enrichment_activation(
+              fall_n::fe2::LocalModelKind::external_solver_control));
 }
 
 TEST_CASE("trivially serializable state round trip") {

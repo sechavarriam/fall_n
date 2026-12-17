@@ -84,7 +84,7 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     rc::LongitudinalBars no_rebar;  // empty bar list
     auto unr_rd = rc::make_reinforced_box(spec, no_rebar);
 
-    MultiscaleSubModel unr_sub;
+    fe2::MultiscaleSubModel unr_sub;
     unr_sub.domain = std::move(unr_rd.domain);
     unr_sub.grid   = std::move(unr_rd.grid);
 
@@ -98,8 +98,8 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
         unr_sub.bc_max_z.emplace_back(static_cast<std::size_t>(nid),
             Eigen::Vector3d{0.0, 0.0, imposed_disp});
 
-    SubModelSolver solver(30.0);  // f'c = 30 MPa
-    RebarSteelConfig steel{200000.0, 420.0, 0.01};
+    fe2::SubModelSolver solver(30.0);  // f'c = 30 MPa
+    fe2::RebarSteelConfig steel{200000.0, 420.0, 0.01};
 
     auto unr_result = solver.solve_reinforced(
         unr_sub, steel, unr_rd.bar_range, {}, spec.num_cells_z);
@@ -115,7 +115,7 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
 
     auto reinforced = rc::make_reinforced_box(spec, rebar);
 
-    MultiscaleSubModel rc_sub;
+    fe2::MultiscaleSubModel rc_sub;
     rc_sub.domain = std::move(reinforced.domain);
     rc_sub.grid   = std::move(reinforced.grid);
     rc_sub.rebar_range      = reinforced.bar_range;
@@ -165,9 +165,9 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     CHECK(unr_result.E_eff < 50000.0);
     CHECK(rc_result.E_eff < unr_result.E_eff * 2.0);
 
-    SubModelSolver explicit_alpha_solver(30.0);
-    EmbeddedLinePenaltyCouplingConfig explicit_alpha_cfg;
-    explicit_alpha_cfg.mode = EmbeddedLinePenaltyMode::ExplicitAlpha;
+    fe2::SubModelSolver explicit_alpha_solver(30.0);
+    fe2::EmbeddedLinePenaltyCouplingConfig explicit_alpha_cfg;
+    explicit_alpha_cfg.mode = fe2::EmbeddedLinePenaltyMode::ExplicitAlpha;
     explicit_alpha_cfg.alpha_penalty = 1.0e4 * 4700.0 * std::sqrt(30.0);
     explicit_alpha_solver.set_embedded_line_coupling_config(explicit_alpha_cfg);
 
@@ -199,7 +199,7 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
 
     auto rd = rc::make_reinforced_box(spec, rebar);
 
-    MultiscaleSubModel sub;
+    fe2::MultiscaleSubModel sub;
     sub.domain = std::move(rd.domain);
     sub.grid   = std::move(rd.grid);
     sub.rebar_range      = rd.bar_range;
@@ -251,8 +251,8 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
             Eigen::Vector3d(0.0, 0.0, dz));
     }
 
-    SubModelSolver solver(30.0);
-    RebarSteelConfig steel{200000.0, 420.0, 0.01};
+    fe2::SubModelSolver solver(30.0);
+    fe2::RebarSteelConfig steel{200000.0, 420.0, 0.01};
     std::vector<double> rebar_areas = {0.0002};
     sub.rebar_areas = rebar_areas;
 

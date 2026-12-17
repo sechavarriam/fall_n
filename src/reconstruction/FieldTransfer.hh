@@ -54,7 +54,7 @@
 #include <fall_n/mat/Strain.hh>
 
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 
 // =============================================================================
@@ -535,6 +535,6 @@ SubModelResult build_beam_submodel(
 }
 
 
-} // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_RECONSTRUCTION_FIELD_TRANSFER_HH

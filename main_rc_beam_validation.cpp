@@ -484,7 +484,7 @@ int main(int argc, char** argv)
         Material<mat::Solid3D> concrete_mat{
             concrete_inst, mat::InelasticUpdate{}};
 
-        RebarSteelConfig steel_cfg{cfg.E_s, cfg.fy, cfg.b_s,
+        fe2::RebarSteelConfig steel_cfg{cfg.E_s, cfg.fy, cfg.b_s,
                                    cfg.R0, cfg.cR1, cfg.cR2};
         mat::InelasticMaterial<mat::MenegottoPinto> steel_inst{
             steel_cfg.E_s, steel_cfg.fy, steel_cfg.b,

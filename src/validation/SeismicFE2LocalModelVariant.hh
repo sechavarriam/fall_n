@@ -74,6 +74,10 @@ enum class SeismicFE2ContinuumKinematics {
     return "UnknownKinematics";
 }
 
+}  // namespace fall_n
+
+namespace fall_n::fe2 {
+
 class SeismicFE2LocalModel {
 public:
     using ManagedCheckpoint = ManagedXfemSubscaleEvolver::checkpoint_type;
@@ -539,6 +543,6 @@ public:
     }
 };
 
-} // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_VALIDATION_SEISMIC_FE2_LOCAL_MODEL_VARIANT_HH

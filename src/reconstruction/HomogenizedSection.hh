@@ -43,7 +43,7 @@
 #include "SubModelSolver.hh"     // SubModelSolverResult
 
 
-namespace fall_n {
+namespace fall_n::fe2::detail {
 
 
 // =============================================================================
@@ -181,6 +181,6 @@ inline HomogenizedBeamSection homogenize(
 }
 
 
-} // namespace fall_n
+}  // namespace fall_n::fe2::detail
 
 #endif // FALL_N_SRC_RECONSTRUCTION_HOMOGENIZED_SECTION_HH

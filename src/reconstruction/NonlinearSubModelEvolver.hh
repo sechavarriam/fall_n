@@ -105,7 +105,7 @@
 #include <fall_n/io/vtk/PvdWriter.hh>
 
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 
 // =============================================================================
@@ -147,11 +147,11 @@ class BasicNonlinearSubModelEvolver {
     static constexpr std::size_t NDOF = 3;
     using ContElem   = elem::Continuum<Policy, NDOF, KinematicPolicy>;
     using MixedModel = Model<Policy, KinematicPolicy, NDOF, MultiElementPolicy>;
-    using StateOps = PersistentLocalStateOps<MixedModel>;
+    using StateOps = detail::PersistentLocalStateOps<MixedModel>;
     using BoundaryConditionApplicator =
-        LocalBoundaryConditionApplicator<MixedModel, MultiscaleSubModel>;
+        detail::LocalBoundaryConditionApplicator<MixedModel, MultiscaleSubModel>;
     using LocalHomogenizer =
-        BoundaryReactionHomogenizer<MixedModel, MultiscaleSubModel>;
+        detail::BoundaryReactionHomogenizer<MixedModel, MultiscaleSubModel>;
     using CondensationWorkspace =
         math::SchurWorkspace<Eigen::SparseMatrix<double>>;
     using ModelCheckpointT = typename MixedModel::checkpoint_type;
@@ -206,7 +206,7 @@ class BasicNonlinearSubModelEvolver {
     Vec  imp_checkpoint_{nullptr};
 
     //  VTK output 
-    LocalVTKOutputWriter output_writer_{};
+    detail::LocalVTKOutputWriter output_writer_{};
     int          vtk_interval_;
     int          step_count_{0};
     bool         auto_commit_{true};
@@ -1877,7 +1877,7 @@ public:
         if (!model_ready_) return Eigen::Vector<double, 6>::Zero();
 
         SubModelSolverResult result = extract_results(true);
-        HomogenizedBeamSection hs = homogenize(result, *sub_, width, height);
+        detail::HomogenizedBeamSection hs = detail::homogenize(result, *sub_, width, height);
 
         Eigen::Vector<double, 6> f_hom;
         f_hom << hs.N, hs.My, hs.Mz, hs.Vy, hs.Vz, 0.0;
@@ -2707,6 +2707,6 @@ static_assert(!std::is_copy_constructible_v<NonlinearSubModelEvolver>,
     "NonlinearSubModelEvolver owns PETSc objects and must not be copied");
 
 
-} // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_RECONSTRUCTION_NONLINEAR_SUB_MODEL_EVOLVER_HH

@@ -176,9 +176,9 @@ using BeamElemT    = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using ShellElemT   = elem::MITC16<>;
 using MacroSolver  = NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain,
                                        NDOF, StructPolicy>;
-using MacroBridge  = BeamMacroBridge<StructModel, BeamElemT>;
-using ColumnFE2Analysis = MultiscaleAnalysis<
-    MacroSolver, MacroBridge, NonlinearSubModelEvolver, SerialExecutor>;
+using MacroBridge  = fe2::BeamMacroBridge<StructModel, BeamElemT>;
+using ColumnFE2Analysis = fe2::MultiscaleAnalysis<
+    MacroSolver, MacroBridge, fe2::NonlinearSubModelEvolver, fe2::SerialExecutor>;
 
 // ── Local concrete law of the RVE ────────────────────────────────────────────
 //  kobathe : stabilized Ko-Bathe (historical default of this driver);
@@ -277,8 +277,8 @@ struct CliOptions {
     //  tangent regularisation mirrors the L-shaped 16-storey campaign
     //  (cutback_retry_blend_spectral) with the framework default ratios
     //  (blend_alpha 0.35, eigen floors 0.25/0.02).
-    TwoWayTangentRegularizationMode tangent_reg{
-        TwoWayTangentRegularizationMode::BlendSpectral};
+    fe2::TwoWayTangentRegularizationMode tangent_reg{
+        fe2::TwoWayTangentRegularizationMode::BlendSpectral};
     int    macro_cutback_attempts{3};
     double macro_cutback_factor{0.5};
     //  Local (RVE) SNES tolerances for the per-step solves.  The historical
@@ -328,33 +328,33 @@ struct CliOptions {
     //  B1: macro-guided interior kinematics of the RVE (element-layer planes)
     bool interior_kinematics{false};
     //  D: local nonlinear engine for the RVE ramp sub-increments
-    LocalSolveEngine local_engine{LocalSolveEngine::Snes};
+    fe2::LocalSolveEngine local_engine{fe2::LocalSolveEngine::Snes};
     //  PEER specimen protocol (digitized displacement history)
     std::string protocol_csv{};
     std::string protocol_units{"mm"};
     int protocol_stride{1};
 };
 
-[[nodiscard]] TwoWayTangentRegularizationMode
+[[nodiscard]] fe2::TwoWayTangentRegularizationMode
 parse_tangent_regularization_mode(std::string_view raw)
 {
     std::string value{raw};
     std::ranges::replace(value, '-', '_');
     if (value == "none" || value == "off") {
-        return TwoWayTangentRegularizationMode::None;
+        return fe2::TwoWayTangentRegularizationMode::None;
     }
     if (value == "blend") {
-        return TwoWayTangentRegularizationMode::Blend;
+        return fe2::TwoWayTangentRegularizationMode::Blend;
     }
     if (value == "spectral_floor" || value == "spectral") {
-        return TwoWayTangentRegularizationMode::SpectralFloor;
+        return fe2::TwoWayTangentRegularizationMode::SpectralFloor;
     }
     if (value == "blend_spectral" || value == "blend_spectral_floor") {
-        return TwoWayTangentRegularizationMode::BlendSpectral;
+        return fe2::TwoWayTangentRegularizationMode::BlendSpectral;
     }
     if (value == "secant_column_floor" || value == "secant_columns" ||
         value == "column_floor") {
-        return TwoWayTangentRegularizationMode::SecantColumnFloor;
+        return fe2::TwoWayTangentRegularizationMode::SecantColumnFloor;
     }
     throw std::invalid_argument(
         "unknown --tangent-reg: use none, blend, spectral-floor, "
@@ -451,9 +451,9 @@ void print_usage(const char* prog)
         } else if (arg == "--local-engine") {
             const auto value = next();
             if (value == "snes") {
-                opts.local_engine = LocalSolveEngine::Snes;
+                opts.local_engine = fe2::LocalSolveEngine::Snes;
             } else if (value == "energy-lm") {
-                opts.local_engine = LocalSolveEngine::EnergyLM;
+                opts.local_engine = fe2::LocalSolveEngine::EnergyLM;
             } else {
                 throw std::invalid_argument(
                     "unknown --local-engine: " + value
@@ -693,23 +693,23 @@ static int run_column_fe2(const CliOptions& opts)
     // ─────────────────────────────────────────────────────────────────────
     //  3. Sub-model at the base (hinge) element — skipped for macro-only
     // ─────────────────────────────────────────────────────────────────────
-    MultiscaleCoordinator coordinator;
-    std::vector<NonlinearSubModelEvolver> nl_evolvers;
+    fe2::MultiscaleCoordinator coordinator;
+    std::vector<fe2::NonlinearSubModelEvolver> nl_evolvers;
     const bool local_solve_trace = local_solve_trace_from_environment();
 
     if (opts.coupling != CouplingChoice::MacroOnly) {
         auto extract_beam_kinematics =
-            [&](std::size_t e_idx) -> ElementKinematics {
+            [&](std::size_t e_idx) -> fe2::ElementKinematics {
             const auto& se = model.elements()[e_idx];
             const auto* beam = se.as<BeamElemT>();
             const auto u_e = se.gather(model.displacement());
 
-            auto kin_A = extract_section_kinematics(*beam, u_e, -1.0);
-            auto kin_B = extract_section_kinematics(*beam, u_e, +1.0);
+            auto kin_A = fe2::extract_section_kinematics(*beam, u_e, -1.0);
+            auto kin_B = fe2::extract_section_kinematics(*beam, u_e, +1.0);
             kin_A.E = EC_COL; kin_A.G = GC_COL; kin_A.nu = NU_RC;
             kin_B.E = EC_COL; kin_B.G = GC_COL; kin_B.nu = NU_RC;
 
-            ElementKinematics ek;
+            fe2::ElementKinematics ek;
             ek.element_id   = e_idx;
             ek.kin_A        = kin_A;
             ek.kin_B        = kin_B;
@@ -734,13 +734,13 @@ static int run_column_fe2(const CliOptions& opts)
         const auto bar_positions = rc::place_bars(
             rc::to_rc_column_section_spec(REFERENCE_SPEC));
 
-        std::vector<SubModelSpec::RebarBar> bars;
+        std::vector<fe2::SubModelSpec::RebarBar> bars;
         bars.reserve(bar_positions.size());
         for (const auto& [by, bz] : bar_positions) {
             bars.push_back({by, bz, bar_a, COL_BAR});
         }
 
-        coordinator.build_sub_models(SubModelSpec{
+        coordinator.build_sub_models(fe2::SubModelSpec{
             .section_width  = COL_B,
             .section_height = COL_H,
             .nx = SUB_NX,
@@ -817,7 +817,7 @@ static int run_column_fe2(const CliOptions& opts)
                 opts.local_snes_rtol);
             if (opts.homog == HomogChoice::Volume) {
                 nl_evolvers.back().set_homogenization_operator(
-                    HomogenizationOperator::VolumeAverage);
+                    fe2::HomogenizationOperator::VolumeAverage);
             }
             //  B1: macro-guided interior section planes (layers mode).
             nl_evolvers.back().set_interior_kinematics(
@@ -828,7 +828,7 @@ static int run_column_fe2(const CliOptions& opts)
 
         std::println("  RVE:   kin_transfer={}  local_engine={}",
                      opts.interior_kinematics ? "layers" : "faces",
-                     opts.local_engine == LocalSolveEngine::EnergyLM
+                     opts.local_engine == fe2::LocalSolveEngine::EnergyLM
                          ? "energy-lm" : "snes");
         std::println("  RVE:   local SNES max_it={} atol={:.2e} rtol={:.2e}",
                      opts.local_snes_max_it, opts.local_snes_atol,
@@ -879,7 +879,7 @@ static int run_column_fe2(const CliOptions& opts)
     // ─────────────────────────────────────────────────────────────────────
     //  4. MultiscaleModel + MultiscaleAnalysis
     // ─────────────────────────────────────────────────────────────────────
-    MultiscaleModel<MacroBridge, NonlinearSubModelEvolver> ms_model{
+    fe2::MultiscaleModel<MacroBridge, fe2::NonlinearSubModelEvolver> ms_model{
         MacroBridge{model}};
 
     for (auto& ev : nl_evolvers) {
@@ -889,12 +889,12 @@ static int run_column_fe2(const CliOptions& opts)
             std::move(ev));
     }
 
-    std::unique_ptr<CouplingAlgorithm> algorithm =
+    std::unique_ptr<fe2::CouplingAlgorithm> algorithm =
         (opts.coupling == CouplingChoice::TwoWay)
-            ? std::unique_ptr<CouplingAlgorithm>(
-                  std::make_unique<IteratedTwoWayFE2>(opts.max_staggered_iter))
-            : std::unique_ptr<CouplingAlgorithm>(
-                  std::make_unique<OneWayDownscaling>());
+            ? std::unique_ptr<fe2::CouplingAlgorithm>(
+                  std::make_unique<fe2::IteratedTwoWayFE2>(opts.max_staggered_iter))
+            : std::unique_ptr<fe2::CouplingAlgorithm>(
+                  std::make_unique<fe2::OneWayDownscaling>());
 
     MacroSolver nl{&model};
 
@@ -930,14 +930,14 @@ static int run_column_fe2(const CliOptions& opts)
         nl,
         std::move(ms_model),
         std::move(algorithm),
-        std::make_unique<ForceAndTangentConvergence>(
+        std::make_unique<fe2::ForceAndTangentConvergence>(
             opts.staggered_tol, opts.staggered_tol),
         opts.aitken_relaxation
-            ? std::unique_ptr<RelaxationPolicy>(
-                  std::make_unique<AitkenRelaxation>(opts.staggered_relax))
-            : std::unique_ptr<RelaxationPolicy>(
-                  std::make_unique<ConstantRelaxation>(opts.staggered_relax)),
-        SerialExecutor{});
+            ? std::unique_ptr<fe2::detail::RelaxationPolicy>(
+                  std::make_unique<fe2::AitkenRelaxation>(opts.staggered_relax))
+            : std::unique_ptr<fe2::detail::RelaxationPolicy>(
+                  std::make_unique<fe2::ConstantRelaxation>(opts.staggered_relax)),
+        fe2::SerialExecutor{});
     analysis.set_coupling_start_step(opts.coupling_start_step);
     analysis.set_section_dimensions(COL_B, COL_H);
 
@@ -946,8 +946,8 @@ static int run_column_fe2(const CliOptions& opts)
     //  driver probes), advance the step with the last converged homogenised
     //  feedback instead of aborting the whole protocol.
     if (opts.coupling == CouplingChoice::TwoWay) {
-        TwoWayFailureRecoveryPolicy recovery{};
-        recovery.mode = TwoWayFailureRecoveryMode::HybridObservationWindow;
+        fe2::TwoWayFailureRecoveryPolicy recovery{};
+        recovery.mode = fe2::TwoWayFailureRecoveryMode::HybridObservationWindow;
         recovery.max_hybrid_steps = 0;   // unlimited observation window
         //  Without this the RVE freezes at the last strict step while the
         //  macro cycles on: every hybrid step then imposes a growing
@@ -966,15 +966,15 @@ static int run_column_fe2(const CliOptions& opts)
         //  Stabilisers for the injected cracked-RVE operator, so a macro
         //  divergence at a reversal retries with a regularised tangent and
         //  bounded feedback jumps instead of aborting the protocol.
-        TwoWayTangentRegularizationSettings tangent_reg{};
+        fe2::TwoWayTangentRegularizationSettings tangent_reg{};
         tangent_reg.mode = opts.tangent_reg;
         analysis.set_two_way_tangent_regularization(tangent_reg);
 
-        TwoWayFeedbackLimiterSettings feedback_limiter{};
+        fe2::TwoWayFeedbackLimiterSettings feedback_limiter{};
         feedback_limiter.enabled = true;   // work_gap_limit 0.05, min_alpha 0.01
         analysis.set_two_way_feedback_limiter(feedback_limiter);
 
-        TwoWayForceFeedbackLimiterSettings force_limiter{};
+        fe2::TwoWayForceFeedbackLimiterSettings force_limiter{};
         force_limiter.enabled = true;
         //  El clamp del gap de fuerzas fija la amplitud del "diente" que un
         //  paso híbrido no convergido puede comitear: apretarlo suaviza el
@@ -1073,10 +1073,10 @@ static int run_column_fe2(const CliOptions& opts)
         //  historia local completa y consistente.
         if (opts.coupling == CouplingChoice::TwoWay &&
             opts.two_way_warmup_steps > 0) {
-            TwoWayFailureRecoveryPolicy staged{};
+            fe2::TwoWayFailureRecoveryPolicy staged{};
             staged.mode = step <= opts.two_way_warmup_steps
-                ? TwoWayFailureRecoveryMode::OneWayOnly
-                : TwoWayFailureRecoveryMode::HybridObservationWindow;
+                ? fe2::TwoWayFailureRecoveryMode::OneWayOnly
+                : fe2::TwoWayFailureRecoveryMode::HybridObservationWindow;
             staged.max_hybrid_steps = 0;
             staged.evolve_locals_in_hybrid = true;
             staged.clear_feedback_on_hybrid_macro_failure = true;
@@ -1112,9 +1112,9 @@ static int run_column_fe2(const CliOptions& opts)
             ++nonconverged_rows;
         }
         switch (report.coupling_regime) {
-            case CouplingRegime::StrictTwoWay:            ++strict_two_way_steps; break;
-            case CouplingRegime::HybridObservationWindow: ++hybrid_window_steps;  break;
-            case CouplingRegime::OneWayOnly:              ++one_way_steps;        break;
+            case fe2::CouplingRegime::StrictTwoWay:            ++strict_two_way_steps; break;
+            case fe2::CouplingRegime::HybridObservationWindow: ++hybrid_window_steps;  break;
+            case fe2::CouplingRegime::OneWayOnly:              ++one_way_steps;        break;
         }
         abs_shear_max = std::max(abs_shear_max, std::abs(shear));
 

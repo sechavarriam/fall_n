@@ -110,13 +110,13 @@ const double Vy_expected = P_lat;                      //  +60 kN
 //  Helper: fill ElementKinematics from beam-theory values
 // =============================================================================
 
-static ElementKinematics make_element_kinematics(
+static fe2::ElementKinematics make_element_kinematics(
     std::size_t id,
     double xA, double xB,
     Eigen::Vector3d u_A, Eigen::Vector3d th_A, double kap_zA,
     Eigen::Vector3d u_B, Eigen::Vector3d th_B, double kap_zB)
 {
-    ElementKinematics ek;
+    fe2::ElementKinematics ek;
     ek.element_id   = id;
     ek.endpoint_A   = {xA, 0.0, 0.0};
     ek.endpoint_B   = {xB, 0.0, 0.0};
@@ -158,8 +158,8 @@ static void hline(char c = '-', int w = 65) {
 
 static void print_submodel_results(
     const std::string& label,
-    const SubModelSolverResult& r,
-    const HomogenizedBeamSection& hs)
+    const fe2::SubModelSolverResult& r,
+    const fe2::detail::HomogenizedBeamSection& hs)
 {
     constexpr double to_MPa = 1.0e-6;
     constexpr double to_GPa = 1.0e-9;
@@ -248,20 +248,20 @@ static void part_a_single_element() {
     std::cout << "    κ_z at root = " << kap_A << " rad/m,  at mid = " << kap_mid << " rad/m\n\n";
 
     // ── 2. Build sub-model (prismatic mesh + boundary conditions) ────────────
-    MultiscaleCoordinator coord;
+    fe2::MultiscaleCoordinator coord;
     coord.add_critical_element(ek0);
 
-    const SubModelSpec spec{b, h, /*nx=*/3, /*ny=*/3, /*nz=*/6};
+    const fe2::SubModelSpec spec{b, h, /*nx=*/3, /*ny=*/3, /*nz=*/6};
     coord.build_sub_models(spec);
 
-    const MultiscaleReport rpt = coord.report();
+    const fe2::MultiscaleReport rpt = coord.report();
     std::cout << "  Sub-model mesh  : " << rpt.total_nodes    << " nodes, "
                                         << rpt.total_elements << " elements\n";
     std::cout << "  Section grid    : " << spec.nx << "×" << spec.ny << " divs, "
               << spec.nz << " elements along axis\n\n";
 
     // ── 3. Solve continuum sub-model ─────────────────────────────────────────
-    SubModelSolver solver(30.0,  // f'c = 30 MPa
+    fe2::SubModelSolver solver(30.0,  // f'c = 30 MPa
                           make_default_submodel_concrete_factory(
                               30.0, 100.0, false,
                               kobathe3d_options_from_environment()));
@@ -269,7 +269,7 @@ static void part_a_single_element() {
     auto  result = solver.solve(sub);
 
     // ── 4. Homogenize → section resultants ───────────────────────────────────
-    auto hs = homogenize(result, sub, b, h);
+    auto hs = fe2::detail::homogenize(result, sub, b, h);
 
     // ── 5. Print ─────────────────────────────────────────────────────────────
     print_submodel_results("Element 0 — root segment [x = 0 → 1.5 m]", result, hs);
@@ -318,14 +318,14 @@ static void part_b_two_elements() {
     std::cout << "  OpenMP not found — two-phase build runs sequentially\n\n";
 #endif
 
-    MultiscaleCoordinator coord;
+    fe2::MultiscaleCoordinator coord;
     coord.add_critical_element(ek0);
     coord.add_critical_element(ek1);
 
-    const SubModelSpec spec{b, h, 3, 3, 6};
+    const fe2::SubModelSpec spec{b, h, 3, 3, 6};
     coord.build_sub_models(spec);
 
-    const MultiscaleReport rpt = coord.report();
+    const fe2::MultiscaleReport rpt = coord.report();
     std::cout << "  " << rpt.num_sub_models << " sub-models built:\n";
     for (std::size_t i = 0; i < coord.sub_models().size(); ++i) {
         const auto& s = coord.sub_models()[i];
@@ -336,7 +336,7 @@ static void part_b_two_elements() {
     std::cout << "\n";
 
     // ── Solve and homogenize each sub-model ───────────────────────────────────
-    SubModelSolver solver(30.0,  // f'c = 30 MPa
+    fe2::SubModelSolver solver(30.0,  // f'c = 30 MPa
                           make_default_submodel_concrete_factory(
                               30.0, 100.0, false,
                               kobathe3d_options_from_environment()));
@@ -344,7 +344,7 @@ static void part_b_two_elements() {
     for (std::size_t i = 0; i < coord.sub_models().size(); ++i) {
         auto& sub    = coord.sub_models()[i];
         auto  result = solver.solve(sub);
-        auto  hs     = homogenize(result, sub, b, h);
+        auto  hs     = fe2::detail::homogenize(result, sub, b, h);
 
         const std::string lbl =
             (i == 0) ? "Element 0 — root [x = 0.0 → 1.5 m]"

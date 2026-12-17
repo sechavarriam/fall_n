@@ -172,8 +172,8 @@ static void sep(char c = '=', int n = 72) {
 }
 
 static void print_sub_model_result(std::size_t idx,
-                                   const SubModelSolverResult& res,
-                                   const HomogenizedBeamSection& hs)
+                                   const fe2::SubModelSolverResult& res,
+                                   const fe2::detail::HomogenizedBeamSection& hs)
 {
     sep('-', 60);
     std::cout << "Sub-model " << idx << "\n";
@@ -192,10 +192,10 @@ static void print_sub_model_result(std::size_t idx,
 //  Build reinforced sub-models manually (bypasses MultiscaleCoordinator's
 //  hex-only build to use make_reinforced_prismatic_domain)
 // =============================================================================
-static std::vector<MultiscaleSubModel> build_reinforced_sub_models(
-    const std::vector<ElementKinematics>& critical_elements)
+static std::vector<fe2::MultiscaleSubModel> build_reinforced_sub_models(
+    const std::vector<fe2::ElementKinematics>& critical_elements)
 {
-    std::vector<MultiscaleSubModel> subs;
+    std::vector<fe2::MultiscaleSubModel> subs;
     subs.reserve(critical_elements.size());
 
     // RebarSpec: 8 bars in a 4×4 grid
@@ -222,7 +222,7 @@ static std::vector<MultiscaleSubModel> build_reinforced_sub_models(
         auto rd =
             rc::make_reinforced_box(pspec, rebar_spec);
 
-        MultiscaleSubModel sub;
+        fe2::MultiscaleSubModel sub;
         sub.parent_element_id = ek.element_id;
         sub.domain = std::move(rd.domain);
         sub.grid   = std::move(rd.grid);
@@ -242,9 +242,9 @@ static std::vector<MultiscaleSubModel> build_reinforced_sub_models(
         auto face_A = sub.grid.face_nodes(mesh::BoxFace::z_min);
         auto face_B = sub.grid.face_nodes(mesh::BoxFace::z_max);
 
-        sub.bc_min_z = compute_boundary_displacements(
+        sub.bc_min_z = fe2::compute_boundary_displacements(
             ek.kin_A, sub.domain, face_A);
-        sub.bc_max_z = compute_boundary_displacements(
+        sub.bc_max_z = fe2::compute_boundary_displacements(
             ek.kin_B, sub.domain, face_B);
     }
 
@@ -591,18 +591,18 @@ int main(int argc, char* argv[]) {
     // =====================================================================
     std::println("\n[10] Extracting beam element kinematics...");
 
-    auto extract_beam_kinematics = [&](std::size_t e_idx) -> ElementKinematics {
+    auto extract_beam_kinematics = [&](std::size_t e_idx) -> fe2::ElementKinematics {
         const auto& se       = model.elements()[e_idx];
         const auto* beam_ptr = se.as<BeamElemT>();
 
         const auto u_e  = se.gather(model.displacement());
-        auto kin_A = extract_section_kinematics(*beam_ptr, u_e, -1.0);
-        auto kin_B = extract_section_kinematics(*beam_ptr, u_e, +1.0);
+        auto kin_A = fe2::extract_section_kinematics(*beam_ptr, u_e, -1.0);
+        auto kin_B = fe2::extract_section_kinematics(*beam_ptr, u_e, +1.0);
 
         kin_A.E = EC_COL; kin_A.G = GC_COL; kin_A.nu = NU_RC;
         kin_B.E = EC_COL; kin_B.G = GC_COL; kin_B.nu = NU_RC;
 
-        ElementKinematics ek;
+        fe2::ElementKinematics ek;
         ek.element_id   = e_idx;
         ek.kin_A        = kin_A;
         ek.kin_B        = kin_B;
@@ -614,7 +614,7 @@ int main(int argc, char* argv[]) {
         return ek;
     };
 
-    std::vector<ElementKinematics> crit_kinematics;
+    std::vector<fe2::ElementKinematics> crit_kinematics;
     for (auto e_idx : crit_elem_ids) {
         if (!model.elements()[e_idx].as<BeamElemT>()) continue;
         auto ek = extract_beam_kinematics(e_idx);
@@ -662,7 +662,7 @@ int main(int argc, char* argv[]) {
     const std::size_t n_rebar_total = 8 * n_rebar_per_bar;
     rc::ElementRange rebar_range{n_hex, n_hex + n_rebar_total};
 
-    RebarSteelConfig steel{
+    fe2::RebarSteelConfig steel{
         .E_s = STEEL_E,
         .fy  = STEEL_FY,
         .b   = STEEL_B,
@@ -689,7 +689,7 @@ int main(int argc, char* argv[]) {
 
     for (auto& ev : evolvers) {
         auto result = ev.solve_step(transition_report->time);
-        auto hs = homogenize(result, ev.sub_model(), COL_B, COL_H);
+        auto hs = fe2::detail::homogenize(result, ev.sub_model(), COL_B, COL_H);
         print_sub_model_result(ev.parent_element_id(), result, hs);
     }
 

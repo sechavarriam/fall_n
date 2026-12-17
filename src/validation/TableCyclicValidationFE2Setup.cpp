@@ -13,7 +13,7 @@ FE2CaseContext build_fe2_case_context(
 {
     FE2CaseContext ctx;
     ctx.domain = std::make_unique<Domain<3>>();
-    ctx.coordinator = std::make_unique<MultiscaleCoordinator>();
+    ctx.coordinator = std::make_unique<fe2::MultiscaleCoordinator>();
     auto& domain = *ctx.domain;
     auto& coordinator = *ctx.coordinator;
 
@@ -90,13 +90,13 @@ FE2CaseContext build_fe2_case_context(
     std::println("  Nodes: {}  Elements: {}", domain.num_nodes(),
                  model.elements().size());
 
-    auto extract_beam_kinematics = [&model](std::size_t e_idx) -> ElementKinematics {
+    auto extract_beam_kinematics = [&model](std::size_t e_idx) -> fe2::ElementKinematics {
         const auto& se = model.elements()[e_idx];
         const auto* beam = se.as<BeamElemT2>();
         const auto u_e = se.gather(model.displacement());
 
-        auto kin_A = extract_section_kinematics(*beam, u_e, -1.0);
-        auto kin_B = extract_section_kinematics(*beam, u_e, +1.0);
+        auto kin_A = fe2::extract_section_kinematics(*beam, u_e, -1.0);
+        auto kin_B = fe2::extract_section_kinematics(*beam, u_e, +1.0);
         kin_A.E = EC_COL;
         kin_A.G = GC_COL;
         kin_A.nu = NU_RC;
@@ -104,7 +104,7 @@ FE2CaseContext build_fe2_case_context(
         kin_B.G = GC_COL;
         kin_B.nu = NU_RC;
 
-        ElementKinematics ek;
+        fe2::ElementKinematics ek;
         ek.element_id = e_idx;
         ek.kin_A = kin_A;
         ek.kin_B = kin_B;
@@ -126,14 +126,14 @@ FE2CaseContext build_fe2_case_context(
     const double z0 = -COL_H / 2.0 + cvr + bar_d / 2.0;
     const double z1 =  COL_H / 2.0 - cvr - bar_d / 2.0;
 
-    std::vector<SubModelSpec::RebarBar> bars = {
+    std::vector<fe2::SubModelSpec::RebarBar> bars = {
         {y0, z0, bar_a, bar_d}, {y1, z0, bar_a, bar_d},
         {y0, z1, bar_a, bar_d}, {y1, z1, bar_a, bar_d},
         {0.0, z0, bar_a, bar_d}, {0.0, z1, bar_a, bar_d},
         {y0, 0.0, bar_a, bar_d}, {y1, 0.0, bar_a, bar_d},
     };
 
-    coordinator.build_sub_models(SubModelSpec{
+    coordinator.build_sub_models(fe2::SubModelSpec{
         .section_width = COL_B,
         .section_height = COL_H,
         .nx = SUB_NX,
@@ -155,7 +155,7 @@ FE2CaseContext build_fe2_case_context(
     const std::string evol_dir = out_dir + "/sub_models";
     std::filesystem::create_directories(evol_dir);
 
-    std::vector<NonlinearSubModelEvolver> nl_evolvers;
+    std::vector<fe2::NonlinearSubModelEvolver> nl_evolvers;
     for (auto& sub : coordinator.sub_models()) {
         nl_evolvers.emplace_back(
             sub,
@@ -187,7 +187,7 @@ FE2CaseContext build_fe2_case_context(
         nl_evolvers.back().set_min_crack_opening(cfg.min_crack_opening);
     }
 
-    MultiscaleModel<ValidationMacroBridge, NonlinearSubModelEvolver> ms_model{
+    fe2::MultiscaleModel<ValidationMacroBridge, fe2::NonlinearSubModelEvolver> ms_model{
         ValidationMacroBridge{model}};
 
     for (auto& ev : nl_evolvers) {
@@ -197,12 +197,12 @@ FE2CaseContext build_fe2_case_context(
             std::move(ev));
     }
 
-    std::unique_ptr<CouplingAlgorithm> algorithm = two_way
-        ? std::unique_ptr<CouplingAlgorithm>(
-            std::make_unique<IteratedTwoWayFE2>(
+    std::unique_ptr<fe2::CouplingAlgorithm> algorithm = two_way
+        ? std::unique_ptr<fe2::CouplingAlgorithm>(
+            std::make_unique<fe2::IteratedTwoWayFE2>(
                 cfg.max_staggered_iterations))
-        : std::unique_ptr<CouplingAlgorithm>(
-            std::make_unique<OneWayDownscaling>());
+        : std::unique_ptr<fe2::CouplingAlgorithm>(
+            std::make_unique<fe2::OneWayDownscaling>());
 
     std::println("  Sub-models will ramp at first coupling step...");
 
@@ -216,9 +216,9 @@ FE2CaseContext build_fe2_case_context(
         *ctx.nl,
         std::move(ms_model),
         std::move(algorithm),
-        std::make_unique<ForceAndTangentConvergence>(
+        std::make_unique<fe2::ForceAndTangentConvergence>(
             cfg.staggered_tol, cfg.staggered_tol),
-        std::make_unique<ConstantRelaxation>(cfg.staggered_relaxation),
+        std::make_unique<fe2::ConstantRelaxation>(cfg.staggered_relaxation),
         ValidationMicroExecutor{});
     ctx.analysis->set_coupling_start_step(COUPLING_START_STEP);
     ctx.analysis->set_section_dimensions(COL_B, COL_H);

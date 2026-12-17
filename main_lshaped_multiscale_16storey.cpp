@@ -168,21 +168,21 @@ struct LocalSiteTransformRecord {
 }
 
 [[nodiscard]] Eigen::Vector3d macro_relative_top_translation_local(
-    const ElementKinematics& ek,
+    const fe2::ElementKinematics& ek,
     const Eigen::Matrix3d& local_to_global)
 {
     const Eigen::Vector3d endpoint_A = as_vec3(ek.endpoint_A);
     const Eigen::Vector3d endpoint_B = as_vec3(ek.endpoint_B);
     const Eigen::Vector3d u_A =
-        displacement_at_global_point(ek.kin_A, endpoint_A);
+        fe2::displacement_at_global_point(ek.kin_A, endpoint_A);
     const Eigen::Vector3d u_B =
-        displacement_at_global_point(ek.kin_B, endpoint_B);
+        fe2::displacement_at_global_point(ek.kin_B, endpoint_B);
     return local_to_global.transpose() * (u_B - u_A);
 }
 
 [[nodiscard]] LocalSiteTransformRecord make_local_site_transform(
-    const ElementKinematics& ek,
-    const CouplingSite& site,
+    const fe2::ElementKinematics& ek,
+    const fe2::CouplingSite& site,
     std::size_t local_site_index,
     std::string local_family,
     bool global_placement_applied,
@@ -228,7 +228,7 @@ struct LocalSiteTransformRecord {
     basis.col(2) = e_z;
 
     const Eigen::Vector3d origin_displacement =
-        displacement_at_global_point(ek.kin_A, origin);
+        fe2::displacement_at_global_point(ek.kin_A, origin);
     const Eigen::Vector3d origin_current = origin + origin_displacement;
 
     return LocalSiteTransformRecord{
@@ -332,45 +332,45 @@ void write_csv_vector6(std::ostream& out, const Eigen::Vector<double, 6>& v)
     }
 }
 
-[[nodiscard]] TwoWayFailureRecoveryMode
+[[nodiscard]] fe2::TwoWayFailureRecoveryMode
 parse_two_way_failure_recovery_mode(std::string_view raw)
 {
     std::string value{raw};
     std::ranges::replace(value, '-', '_');
     if (value == "strict_two_way" || value == "strict") {
-        return TwoWayFailureRecoveryMode::StrictTwoWay;
+        return fe2::TwoWayFailureRecoveryMode::StrictTwoWay;
     }
     if (value == "hybrid_observation_window" || value == "hybrid") {
-        return TwoWayFailureRecoveryMode::HybridObservationWindow;
+        return fe2::TwoWayFailureRecoveryMode::HybridObservationWindow;
     }
     if (value == "one_way_only" || value == "one_way") {
-        return TwoWayFailureRecoveryMode::OneWayOnly;
+        return fe2::TwoWayFailureRecoveryMode::OneWayOnly;
     }
     throw std::invalid_argument(
         "Unknown --fe2-recovery-policy. Use strict_two_way, "
         "hybrid_observation_window, or one_way_only.");
 }
 
-[[nodiscard]] TwoWayTangentRegularizationMode
+[[nodiscard]] fe2::TwoWayTangentRegularizationMode
 parse_two_way_tangent_regularization_mode(std::string_view raw)
 {
     std::string value{raw};
     std::ranges::replace(value, '-', '_');
     if (value == "none" || value == "off") {
-        return TwoWayTangentRegularizationMode::None;
+        return fe2::TwoWayTangentRegularizationMode::None;
     }
     if (value == "blend") {
-        return TwoWayTangentRegularizationMode::Blend;
+        return fe2::TwoWayTangentRegularizationMode::Blend;
     }
     if (value == "spectral_floor" || value == "spectral") {
-        return TwoWayTangentRegularizationMode::SpectralFloor;
+        return fe2::TwoWayTangentRegularizationMode::SpectralFloor;
     }
     if (value == "blend_spectral" || value == "blend_spectral_floor") {
-        return TwoWayTangentRegularizationMode::BlendSpectral;
+        return fe2::TwoWayTangentRegularizationMode::BlendSpectral;
     }
     if (value == "secant_column_floor" || value == "secant_columns" ||
         value == "column_floor") {
-        return TwoWayTangentRegularizationMode::SecantColumnFloor;
+        return fe2::TwoWayTangentRegularizationMode::SecantColumnFloor;
     }
     throw std::invalid_argument(
         "Unknown --fe2-two-way-tangent-regularization. Use none, blend, "
@@ -410,23 +410,23 @@ enum class XfemLocalSiteMode {
         "Unknown --xfem-local-site-mode. Use whole_element or independent_probes.");
 }
 
-[[nodiscard]] ReducedRCManagedLocalMultiplaneMode
+[[nodiscard]] fe2::ReducedRCManagedLocalMultiplaneMode
 parse_xfem_multiplane_mode(std::string_view raw)
 {
     std::string value{raw};
     std::ranges::replace(value, '-', '_');
     if (value == "single_horizontal" || value == "single" ||
         value == "legacy") {
-        return ReducedRCManagedLocalMultiplaneMode::single_horizontal;
+        return fe2::ReducedRCManagedLocalMultiplaneMode::single_horizontal;
     }
     if (value == "prescribed") {
-        return ReducedRCManagedLocalMultiplaneMode::prescribed;
+        return fe2::ReducedRCManagedLocalMultiplaneMode::prescribed;
     }
     if (value == "auto" || value == "automatic") {
-        return ReducedRCManagedLocalMultiplaneMode::automatic;
+        return fe2::ReducedRCManagedLocalMultiplaneMode::automatic;
     }
     if (value == "hybrid") {
-        return ReducedRCManagedLocalMultiplaneMode::hybrid;
+        return fe2::ReducedRCManagedLocalMultiplaneMode::hybrid;
     }
     throw std::invalid_argument(
         "Unknown --xfem-multiplane-mode. Use single-horizontal, "
@@ -462,7 +462,7 @@ split_text(std::string_view text, char delimiter)
             std::stod(std::string(parts[2]))};
 }
 
-[[nodiscard]] ReducedRCManagedLocalCrackPlaneSpec
+[[nodiscard]] fe2::ReducedRCManagedLocalCrackPlaneSpec
 parse_xfem_crack_plane_spec(std::string_view raw)
 {
     const auto parts = split_text(raw, ':');
@@ -471,7 +471,7 @@ parse_xfem_crack_plane_spec(std::string_view raw)
             "--xfem-crack-plane expects plane_id:sequence_id:px,py,pz:nx,ny,nz");
     }
 
-    ReducedRCManagedLocalCrackPlaneSpec spec{};
+    fe2::ReducedRCManagedLocalCrackPlaneSpec spec{};
     spec.plane_id = std::stoi(std::string(parts[0]));
     spec.sequence_id = std::stoi(std::string(parts[1]));
     spec.point = parse_vector3(parts[2]);
@@ -1831,9 +1831,9 @@ int main(int argc, char* argv[]) {
     bool fe2_include_column_probe_sites = false;
     bool fe2_include_center_probe_site = false;
     XfemLocalSiteMode xfem_local_site_mode = XfemLocalSiteMode::WholeElement;
-    ReducedRCManagedLocalMultiplaneMode xfem_multiplane_mode =
-        ReducedRCManagedLocalMultiplaneMode::single_horizontal;
-    std::vector<ReducedRCManagedLocalCrackPlaneSpec> xfem_crack_planes;
+    fe2::ReducedRCManagedLocalMultiplaneMode xfem_multiplane_mode =
+        fe2::ReducedRCManagedLocalMultiplaneMode::single_horizontal;
+    std::vector<fe2::ReducedRCManagedLocalCrackPlaneSpec> xfem_crack_planes;
     int xfem_auto_plane_max_count = 3;
     double xfem_auto_plane_onset_multiplier = 1.0;
     double xfem_auto_plane_min_angle_deg = 10.0;
@@ -1847,7 +1847,7 @@ int main(int argc, char* argv[]) {
     io::vtk::Placement local_vtk_placement_frame =
         io::vtk::Placement::reference;
     bool local_vtk_emit_volume_fields = true;
-    TwoWayFailureRecoveryPolicy fe2_recovery_policy{};
+    fe2::TwoWayFailureRecoveryPolicy fe2_recovery_policy{};
     std::string local_family = "managed-xfem";
     SeismicFE2ContinuumKinematics kobathe_kinematics =
         SeismicFE2ContinuumKinematics::small_strain;
@@ -1929,9 +1929,9 @@ int main(int argc, char* argv[]) {
     double fe2_site_relax_growth_limit = 1.25;
     double fe2_site_relax_factor = 0.5;
     double fe2_site_relax_min_alpha = 0.05;
-    TwoWayTangentRegularizationSettings fe2_two_way_tangent_regularization{};
-    TwoWayFeedbackLimiterSettings fe2_two_way_feedback_limiter{};
-    TwoWayForceFeedbackLimiterSettings fe2_two_way_force_feedback_limiter{};
+    fe2::TwoWayTangentRegularizationSettings fe2_two_way_tangent_regularization{};
+    fe2::TwoWayFeedbackLimiterSettings fe2_two_way_feedback_limiter{};
+    fe2::TwoWayForceFeedbackLimiterSettings fe2_two_way_force_feedback_limiter{};
     double fe2_predictor_min_symmetric_eigenvalue = 0.0;
     int fe2_predictor_backtrack_attempts = 0;
     double fe2_predictor_backtrack_factor = 0.5;
@@ -2336,9 +2336,9 @@ int main(int argc, char* argv[]) {
             xfem_crack_planes.push_back(
                 parse_xfem_crack_plane_spec(argv[++i]));
             if (xfem_multiplane_mode ==
-                ReducedRCManagedLocalMultiplaneMode::single_horizontal) {
+                fe2::ReducedRCManagedLocalMultiplaneMode::single_horizontal) {
                 xfem_multiplane_mode =
-                    ReducedRCManagedLocalMultiplaneMode::prescribed;
+                    fe2::ReducedRCManagedLocalMultiplaneMode::prescribed;
             }
         } else if (arg == "--xfem-auto-plane-max-count" && i + 1 < argc) {
             xfem_auto_plane_max_count =
@@ -4380,19 +4380,19 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[12] Extracting kinematics and building FE2 local sites...");
 
-    auto extract_beam_kinematics = [&](std::size_t e_idx) -> ElementKinematics {
+    auto extract_beam_kinematics = [&](std::size_t e_idx) -> fe2::ElementKinematics {
         const auto& se = model.elements()[e_idx];
         const auto* beam = se.as<BeamElemT>();
         const auto u_e = se.gather(model.displacement());
 
         int r = elem_to_range.count(e_idx) ? elem_to_range.at(e_idx) : 0;
 
-        auto kin_A = extract_section_kinematics(*beam, u_e, -1.0);
-        auto kin_B = extract_section_kinematics(*beam, u_e, +1.0);
+        auto kin_A = fe2::extract_section_kinematics(*beam, u_e, -1.0);
+        auto kin_B = fe2::extract_section_kinematics(*beam, u_e, +1.0);
         kin_A.E = EC_RANGE[r]; kin_A.G = GC_RANGE[r]; kin_A.nu = NU_RC;
         kin_B.E = EC_RANGE[r]; kin_B.G = GC_RANGE[r]; kin_B.nu = NU_RC;
 
-        ElementKinematics ek;
+        fe2::ElementKinematics ek;
         ek.element_id   = e_idx;
         ek.kin_A        = kin_A;
         ek.kin_B        = kin_B;
@@ -4413,7 +4413,7 @@ int main(int argc, char* argv[]) {
         return ek;
     };
 
-    std::vector<ElementKinematics> critical_kinematics;
+    std::vector<fe2::ElementKinematics> critical_kinematics;
     critical_kinematics.reserve(crit_elem_ids.size());
     for (auto eid : crit_elem_ids) {
         critical_kinematics.push_back(extract_beam_kinematics(eid));
@@ -4450,13 +4450,13 @@ int main(int argc, char* argv[]) {
                   << "macro_N,macro_My,macro_Mz,macro_Vy,macro_Vz,macro_T,"
                   << "completed,iterations,elapsed_seconds,nodes,elements\n";
 
-    std::vector<SeismicFE2LocalModel> local_evolvers;
-    std::vector<CouplingSite> local_sites;
+    std::vector<fe2::SeismicFE2LocalModel> local_evolvers;
+    std::vector<fe2::CouplingSite> local_sites;
     std::vector<int> local_ranges;
-    std::vector<MultiscaleCoordinator> continuum_coordinators;
+    std::vector<fe2::MultiscaleCoordinator> continuum_coordinators;
     struct ContinuumLocalSitePlan {
-      ElementKinematics kinematics;
-      CouplingSite site;
+      fe2::ElementKinematics kinematics;
+      fe2::CouplingSite site;
       int range{0};
       std::size_t local_site_index{0};
       double z_over_l{0.0};
@@ -4487,7 +4487,7 @@ int main(int argc, char* argv[]) {
     int one_way_total_iterations = 0;
     double one_way_total_elapsed_seconds = 0.0;
 
-    ManagedXfemAdaptiveTransitionPolicy local_transition_policy{};
+    fe2::ManagedXfemAdaptiveTransitionPolicy local_transition_policy{};
     local_transition_policy.enabled = adaptive_managed_local_transition;
     local_transition_policy.min_transition_steps =
         managed_local_min_transition_steps;
@@ -4504,7 +4504,7 @@ int main(int argc, char* argv[]) {
     local_transition_policy.failure_rescue_step_factor =
         managed_local_failure_rescue_step_factor;
 
-    auto endpoint_score = [](const SectionKinematics &kin) {
+    auto endpoint_score = [](const fe2::SectionKinematics &kin) {
       constexpr double curvature_scale = 0.010;
       return std::max(std::abs(kin.kappa_y), std::abs(kin.kappa_z)) /
              curvature_scale;
@@ -4555,7 +4555,7 @@ int main(int argc, char* argv[]) {
         site.activation_score = candidate.score;
         site.selected_for_replay = true;
 
-        ReducedRCManagedLocalPatchSpec base_patch{};
+        fe2::ReducedRCManagedLocalPatchSpec base_patch{};
         base_patch.site_index = local_site_index;
         const Eigen::Vector3d endpoint_A{ek.endpoint_A[0], ek.endpoint_A[1],
                                          ek.endpoint_A[2]};
@@ -4609,9 +4609,9 @@ int main(int argc, char* argv[]) {
             lerp(ek.kin_A.kappa_z, ek.kin_B.kappa_z);
         if (patch.crack_planes.empty() &&
             (patch.xfem_multiplane_mode ==
-                 ReducedRCManagedLocalMultiplaneMode::prescribed ||
+                 fe2::ReducedRCManagedLocalMultiplaneMode::prescribed ||
              patch.xfem_multiplane_mode ==
-                 ReducedRCManagedLocalMultiplaneMode::hybrid))
+                 fe2::ReducedRCManagedLocalMultiplaneMode::hybrid))
         {
             patch.crack_planes.push_back(
                 make_reduced_rc_macro_inferred_crack_plane(
@@ -4632,7 +4632,7 @@ int main(int argc, char* argv[]) {
                         .activation_time =
                             transition_report->time}));
         }
-        const ReducedRCManagedLocalCrackPlaneSpec* macro_plane = nullptr;
+        const fe2::ReducedRCManagedLocalCrackPlaneSpec* macro_plane = nullptr;
         for (const auto& plane : patch.crack_planes) {
             if (plane.source ==
                 ReducedRCManagedLocalCrackPlaneSource::macro_inferred) {
@@ -4665,7 +4665,7 @@ int main(int argc, char* argv[]) {
             use_whole_element_local_site ? 1.0
                                          : 2.0 * patch.crack_z_over_l - 1.0;
         const auto site_for_patch =
-            BeamMacroBridge<StructModel, BeamElemT>{model}.default_site(
+            fe2::BeamMacroBridge<StructModel, BeamElemT>{model}.default_site(
                 eid, injection_station);
         const auto transform_for_patch = make_local_site_transform(
             ek, site_for_patch, local_site_index, local_family,
@@ -4687,16 +4687,16 @@ int main(int argc, char* argv[]) {
                 ek, transform_for_patch.basis);
         sample.drift_mm = 1000.0 * relative_top_translation.x();
         const auto macro_state_for_patch =
-            BeamMacroBridge<StructModel, BeamElemT>{model}
+            fe2::BeamMacroBridge<StructModel, BeamElemT>{model}
                 .extract_section_state(site_for_patch);
         sample.moment_y_mn_m = macro_state_for_patch.forces[1];
         sample.moment_z_mn_m = macro_state_for_patch.forces[2];
         sample.base_shear_mn = std::hypot(macro_state_for_patch.forces[3],
                                           macro_state_for_patch.forces[4]);
 
-        ReducedRCManagedXfemLocalModelAdapterOptions options{};
+        fe2::ReducedRCManagedXfemLocalModelAdapterOptions options{};
         options.downscaling_mode =
-            ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode::
+            fe2::ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode::
                 tip_drift_top_face;
         options.local_transition_steps = managed_local_transition_steps;
         options.local_max_bisections = managed_local_max_bisections;
@@ -4708,7 +4708,7 @@ int main(int argc, char* argv[]) {
         std::size_t adapter_elements = 0;
 
         if (use_managed_xfem) {
-          ReducedRCManagedXfemLocalModelAdapter adapter{options};
+          fe2::ReducedRCManagedXfemLocalModelAdapter adapter{options};
           ReducedRCManagedLocalReplaySettings replay_settings{};
           replay_settings.default_axial_strain = axial_strain;
           const auto replay = run_reduced_rc_managed_local_model_replay(
@@ -4788,7 +4788,7 @@ int main(int argc, char* argv[]) {
                      replay_iterations);
 
         if (use_continuum_kobathe) {
-          ElementKinematics site_ek = ek;
+          fe2::ElementKinematics site_ek = ek;
           site_ek.local_site_index = local_site_index;
           site_ek.site_z_over_l = patch.crack_z_over_l;
           continuum_site_plans.push_back(
@@ -4816,7 +4816,7 @@ int main(int argc, char* argv[]) {
 
         if (use_managed_xfem) {
           local_site_transforms.push_back(transform_for_patch);
-          ManagedXfemSubscaleEvolver ev{eid, patch, options};
+          fe2::ManagedXfemSubscaleEvolver ev{eid, patch, options};
           ev.set_vtk_output_profile(local_vtk_profile);
           ev.set_vtk_crack_filter_mode(local_vtk_crack_filter_mode);
           ev.set_vtk_gauss_field_profile(local_vtk_gauss_field_profile);
@@ -4843,7 +4843,7 @@ int main(int argc, char* argv[]) {
             const double y1 =  sec_b / 2.0 - cvr - bar_d / 2.0;
             const double z0 = -sec_h / 2.0 + cvr + bar_d / 2.0;
             const double z1 =  sec_h / 2.0 - cvr - bar_d / 2.0;
-            return std::vector<SubModelSpec::RebarBar>{
+            return std::vector<fe2::SubModelSpec::RebarBar>{
                 {y0, z0, bar_a, bar_d}, {y1, z0, bar_a, bar_d},
                 {y0, z1, bar_a, bar_d}, {y1, z1, bar_a, bar_d},
                 {0.0, z0, bar_a, bar_d}, {0.0, z1, bar_a, bar_d},
@@ -4883,7 +4883,7 @@ int main(int argc, char* argv[]) {
         continuum_coordinators.emplace_back();
         auto &coordinator = continuum_coordinators.back();
         coordinator.add_critical_element(plan.kinematics);
-        coordinator.build_sub_models(SubModelSpec{
+        coordinator.build_sub_models(fe2::SubModelSpec{
             .section_width = plan.section_b,
             .section_height = plan.section_h,
             .nx = SUB_NX,
@@ -4917,7 +4917,7 @@ int main(int argc, char* argv[]) {
           auto make_kobathe_concrete_factory_for_sub = [&]() {
             return std::make_unique<KoBatheConcreteMaterialFactory>(
                 plan.fpc,
-                NonlinearSubModelEvolver::default_local_length_scale_mm(sub),
+                fe2::NonlinearSubModelEvolver::default_local_length_scale_mm(sub),
                 0.06,
                 0.0,
                 make_kobathe_crack_stabilization(),
@@ -4986,27 +4986,27 @@ int main(int argc, char* argv[]) {
 
           switch (kobathe_kinematics) {
             case SeismicFE2ContinuumKinematics::small_strain:
-              configure_and_store_evolver(NonlinearSubModelEvolver{
+              configure_and_store_evolver(fe2::NonlinearSubModelEvolver{
                   sub, plan.fpc, make_kobathe_concrete_factory_for_sub(),
                   make_kobathe_rebar_factory(), continuum_dir, 0});
               break;
             case SeismicFE2ContinuumKinematics::total_lagrangian:
               configure_and_store_evolver(
-                  TotalLagrangianNonlinearSubModelEvolver{
+                  fe2::TotalLagrangianNonlinearSubModelEvolver{
                       sub, plan.fpc,
                       make_kobathe_concrete_factory_for_sub(),
                       make_kobathe_rebar_factory(), continuum_dir, 0});
               break;
             case SeismicFE2ContinuumKinematics::updated_lagrangian:
               configure_and_store_evolver(
-                  UpdatedLagrangianNonlinearSubModelEvolver{
+                  fe2::UpdatedLagrangianNonlinearSubModelEvolver{
                       sub, plan.fpc,
                       make_kobathe_concrete_factory_for_sub(),
                       make_kobathe_rebar_factory(), continuum_dir, 0});
               break;
             case SeismicFE2ContinuumKinematics::corotational:
               configure_and_store_evolver(
-                  CorotationalNonlinearSubModelEvolver{
+                  fe2::CorotationalNonlinearSubModelEvolver{
                       sub, plan.fpc,
                       make_kobathe_concrete_factory_for_sub(),
                       make_kobathe_rebar_factory(), continuum_dir, 0});
@@ -5192,8 +5192,8 @@ int main(int argc, char* argv[]) {
     }
 
     // ── Assemble MultiscaleModel + MultiscaleAnalysis ────────────────────
-    using MacroBridge = BeamMacroBridge<StructModel, BeamElemT>;
-    MultiscaleModel<MacroBridge, SeismicFE2LocalModel> ms_model{
+    using MacroBridge = fe2::BeamMacroBridge<StructModel, BeamElemT>;
+    fe2::MultiscaleModel<MacroBridge, fe2::SeismicFE2LocalModel> ms_model{
         MacroBridge{model}};
 
     for (std::size_t i = 0; i < local_evolvers.size(); ++i) {
@@ -5206,30 +5206,30 @@ int main(int argc, char* argv[]) {
         ? local_ranges.front()
         : crit_by_range.begin()->first;
 
-    MultiscaleAnalysis<
+    fe2::MultiscaleAnalysis<
         DynSolver,
         MacroBridge,
-        SeismicFE2LocalModel,
-        SerialExecutor> analysis(
+        fe2::SeismicFE2LocalModel,
+        fe2::SerialExecutor> analysis(
         solver,
         std::move(ms_model),
         fe2_one_way_only
-            ? std::unique_ptr<CouplingAlgorithm>{
-                  std::make_unique<OneWayDownscaling>()}
-            : std::unique_ptr<CouplingAlgorithm>{
-                  std::make_unique<IteratedTwoWayFE2>(
+            ? std::unique_ptr<fe2::CouplingAlgorithm>{
+                  std::make_unique<fe2::OneWayDownscaling>()}
+            : std::unique_ptr<fe2::CouplingAlgorithm>{
+                  std::make_unique<fe2::IteratedTwoWayFE2>(
                       fe2_max_staggered_iter)},
-        std::make_unique<ForceAndTangentConvergence>(
+        std::make_unique<fe2::ForceAndTangentConvergence>(
             fe2_force_tol,
             fe2_tangent_tol,
             fe2_force_component_tol,
             fe2_tangent_column_tol),
         fe2_use_aitken_relaxation
-            ? std::unique_ptr<RelaxationPolicy>{
-                  std::make_unique<AitkenRelaxation>(fe2_relaxation)}
-            : std::unique_ptr<RelaxationPolicy>{
-                  std::make_unique<ConstantRelaxation>(fe2_relaxation)},
-        SerialExecutor{});
+            ? std::unique_ptr<fe2::detail::RelaxationPolicy>{
+                  std::make_unique<fe2::AitkenRelaxation>(fe2_relaxation)}
+            : std::unique_ptr<fe2::detail::RelaxationPolicy>{
+                  std::make_unique<fe2::ConstantRelaxation>(fe2_relaxation)},
+        fe2::SerialExecutor{});
     analysis.set_coupling_start_step(
         fe2_one_way_only ? 1 : COUPLING_START_STEP);
     analysis.set_section_dimensions(COL_B[first_range], COL_H[first_range]);
@@ -5242,7 +5242,7 @@ int main(int argc, char* argv[]) {
     analysis.set_macro_failure_backtracking(
         fe2_macro_backtrack_attempts, fe2_macro_backtrack_factor);
     analysis.set_two_way_failure_recovery_policy(fe2_recovery_policy);
-    fall_n::SiteAdaptiveRelaxationSettings fe2_site_relax_settings{};
+    fe2::SiteAdaptiveRelaxationSettings fe2_site_relax_settings{};
     fe2_site_relax_settings.enabled = fe2_adaptive_site_relaxation;
     fe2_site_relax_settings.residual_growth_limit =
         fe2_site_relax_growth_limit;
@@ -5261,10 +5261,10 @@ int main(int argc, char* argv[]) {
         fe2_predictor_min_symmetric_eigenvalue,
         fe2_predictor_backtrack_attempts,
         fe2_predictor_backtrack_factor);
-    fall_n::HomogenizedTangentFiniteDifferenceSettings fe2_fd_settings{};
+    fe2::HomogenizedTangentFiniteDifferenceSettings fe2_fd_settings{};
     fe2_fd_settings.scheme = fe2_central_fd_tangent
-        ? fall_n::HomogenizedFiniteDifferenceScheme::Central
-        : fall_n::HomogenizedFiniteDifferenceScheme::Forward;
+        ? fe2::HomogenizedFiniteDifferenceScheme::Central
+        : fe2::HomogenizedFiniteDifferenceScheme::Forward;
     fe2_fd_settings.relative_perturbation = 5.0e-5;
     fe2_fd_settings.absolute_perturbation_floor = 1.0e-7;
     fe2_fd_settings.validation_relative_tolerance = 5.0e-2;
@@ -5272,10 +5272,10 @@ int main(int argc, char* argv[]) {
     analysis.set_local_finite_difference_tangent_settings(fe2_fd_settings);
     if (fe2_force_fd_tangent) {
         analysis.set_local_tangent_computation_mode(
-            fall_n::TangentComputationMode::ForceAdaptiveFiniteDifference);
+            fe2::TangentComputationMode::ForceAdaptiveFiniteDifference);
     } else if (fe2_validate_fd_tangent) {
         analysis.set_local_tangent_computation_mode(
-            fall_n::TangentComputationMode::
+            fe2::TangentComputationMode::
                 ValidateCondensationAgainstAdaptiveFiniteDifference);
     }
 
@@ -5343,7 +5343,7 @@ int main(int argc, char* argv[]) {
                  fe2_site_relax_min_alpha);
     std::println("  Two-way tangent reg: {} (blend_alpha={:.3g}, "
                  "neg_floor={:.3e}, pos_floor={:.3e})",
-                 fall_n::to_string(fe2_two_way_tangent_regularization.mode),
+                 fall_n::fe2::to_string(fe2_two_way_tangent_regularization.mode),
                  fe2_two_way_tangent_regularization.blend_alpha,
                  fe2_two_way_tangent_regularization
                      .negative_eigen_floor_ratio,
@@ -5805,7 +5805,7 @@ int main(int argc, char* argv[]) {
             const auto site = analysis.model().site(i);
             const auto macro_state =
                 analysis.model().macro_bridge().extract_section_state(site);
-            SectionHomogenizedResponse response{};
+            fe2::SectionHomogenizedResponse response{};
             response.site = site;
             if (i < responses.size()) {
                 response = responses[i];
@@ -6034,7 +6034,7 @@ int main(int argc, char* argv[]) {
             const bool retry_two_way_convergence =
                 !fe2_one_way_only &&
                 report.termination_reason ==
-                    fall_n::CouplingTerminationReason::MaxIterationsReached &&
+                    fe2::CouplingTerminationReason::MaxIterationsReached &&
                 report.failed_submodels == 0 &&
                 two_way_cutbacks_this_step <
                     fe2_two_way_convergence_cutback_attempts;

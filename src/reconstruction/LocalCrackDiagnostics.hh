@@ -11,7 +11,7 @@
 #include "../analysis/MultiscaleCoordinator.hh"
 #include <fall_n/mat/CrackRecord.hh>
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 template <typename ModelT>
 class LocalCrackDiagnostics {
@@ -127,6 +127,6 @@ public:
     }
 };
 
-} // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_RECONSTRUCTION_LOCAL_CRACK_DIAGNOSTICS_HH

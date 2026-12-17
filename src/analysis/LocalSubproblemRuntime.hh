@@ -36,7 +36,7 @@
 
 #include "MultiscaleTypes.hh"
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 enum class LocalSubproblemInactiveResponseKind {
     zero_operator,
@@ -132,6 +132,10 @@ namespace detail {
 
 } // namespace detail
 
+}  // namespace fall_n::fe2
+
+namespace fall_n::fe2::detail {
+
 template <typename LocalModelT>
 class LocalSubproblemRuntimeManager {
 public:
@@ -174,14 +178,14 @@ private:
         if (settings_.activation_generalized_strain_norm > 0.0) {
             metric = std::max(
                 metric,
-                detail::safe_norm(macro_state.strain) /
+                safe_norm(macro_state.strain) /
                     settings_.activation_generalized_strain_norm);
         }
 
         if (settings_.activation_generalized_force_norm > 0.0) {
             metric = std::max(
                 metric,
-                detail::safe_norm(macro_state.forces) /
+                safe_norm(macro_state.forces) /
                     settings_.activation_generalized_force_norm);
         }
 
@@ -190,10 +194,10 @@ private:
         {
             const double denom = std::max(
                 1.0,
-                detail::safe_norm(site.accepted_strain));
+                safe_norm(site.accepted_strain));
             metric = std::max(
                 metric,
-                detail::safe_norm(macro_state.strain - site.accepted_strain) /
+                safe_norm(macro_state.strain - site.accepted_strain) /
                     (settings_.activation_strain_increment_norm * denom));
         }
 
@@ -202,7 +206,7 @@ private:
         {
             metric = std::max(
                 metric,
-                detail::operator_degradation_metric(site.accepted_response) /
+                operator_degradation_metric(site.accepted_response) /
                     settings_.activation_operator_degradation);
         }
 
@@ -570,6 +574,6 @@ public:
     }
 };
 
-} // namespace fall_n
+}  // namespace fall_n::fe2::detail
 
 #endif // FALL_N_SRC_ANALYSIS_LOCAL_SUBPROBLEM_RUNTIME_HH

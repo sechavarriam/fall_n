@@ -261,7 +261,7 @@ enum class SectionGeneralizedComponent : int {
 }
 
 struct BiaxialSectionHistorySample {
-    CouplingSite site{};
+    fe2::CouplingSite site{};
     double pseudo_time{0.0};
     double physical_time{0.0};
     Eigen::Vector<double, 6> generalized_strain{
@@ -275,7 +275,7 @@ struct BiaxialSectionHistorySample {
 
 [[nodiscard]] inline BiaxialSectionHistorySample
 make_biaxial_section_history_sample(
-    CouplingSite site,
+    fe2::CouplingSite site,
     double axial_strain,
     double curvature_y,
     double curvature_z,
@@ -304,15 +304,15 @@ make_biaxial_section_history_sample(
     return sample;
 }
 
-[[nodiscard]] inline MaterialHistorySample
+[[nodiscard]] inline fe2::history::MaterialHistorySample
 make_biaxial_section_material_history_sample(
     const BiaxialSectionHistorySample& row,
-    MaterialHistorySiteRole role = MaterialHistorySiteRole::SectionResultant)
+    fe2::history::MaterialHistorySiteRole role = fe2::history::MaterialHistorySiteRole::SectionResultant)
 {
-    MaterialHistorySiteKey key{};
+    fe2::history::MaterialHistorySiteKey key{};
     key.site = row.site;
     key.role = role;
-    auto sample = make_section_generalized_material_history_sample(
+    auto sample = fe2::history::make_section_generalized_material_history_sample(
         key,
         Eigen::VectorXd(row.generalized_strain),
         Eigen::VectorXd(row.generalized_force),

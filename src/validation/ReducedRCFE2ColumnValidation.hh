@@ -190,7 +190,7 @@ struct ReducedRCFE2ColumnSiteResult {
     double max_damage_indicator{0.0};
     double accumulated_abs_work_mn_mm{0.0};
 
-    UpscalingResult upscaling{};
+    fe2::UpscalingResult upscaling{};
     double synthetic_moment_y_mn_m{0.0};
     double relative_moment_envelope_error{0.0};
     bool moment_envelope_available{false};
@@ -252,11 +252,11 @@ history_for_fe2_site(const std::vector<ReducedRCStructuralReplaySample>& history
     return out;
 }
 
-[[nodiscard]] inline UpscalingResult make_reduced_rc_fe2_surrogate_one_way_response(
+[[nodiscard]] inline fe2::UpscalingResult make_reduced_rc_fe2_surrogate_one_way_response(
     const ReducedRCMultiscaleReplaySitePlan& site,
     const ReducedRCFE2ColumnRunSpec& spec)
 {
-    UpscalingResult response{};
+    fe2::UpscalingResult response{};
     response.eps_ref = Eigen::VectorXd::Zero(2);
     response.eps_ref(1) = site.peak_abs_curvature_y;
 
@@ -270,10 +270,10 @@ history_for_fe2_site(const std::vector<ReducedRCStructuralReplaySample>& history
         0.005 + 0.020 * std::clamp(site.max_damage_indicator, 0.0, 1.0);
     response.snes_iters = 3;
     response.converged = true;
-    response.status = ResponseStatus::Ok;
+    response.status = fe2::ResponseStatus::Ok;
     response.tangent_scheme =
-        TangentLinearizationScheme::LinearizedCondensation;
-    response.condensed_status = CondensedTangentStatus::Success;
+        fe2::TangentLinearizationScheme::LinearizedCondensation;
+    response.condensed_status = fe2::CondensedTangentStatus::Success;
     return response;
 }
 
@@ -324,7 +324,7 @@ make_reduced_rc_fe2_site_result(
     const ReducedRCMultiscaleReplaySitePlan& site,
     const std::vector<ReducedRCStructuralReplaySample>& per_site_history,
     const ReducedRCFE2ActivationCriterion& activation,
-    UpscalingResult upscaling,
+    fe2::UpscalingResult upscaling,
     const ReducedRCFE2ColumnRunSpec& spec)
 {
     ReducedRCFE2ColumnSiteResult result{};

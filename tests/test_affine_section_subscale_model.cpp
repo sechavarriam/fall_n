@@ -147,10 +147,10 @@ generalized_vector(double scale)
         6.0 * scale).finished();
 }
 
-[[nodiscard]] SectionKinematics
+[[nodiscard]] fe2::SectionKinematics
 make_section_kinematics(const Eigen::Vector<double, 6>& e)
 {
-    SectionKinematics kin;
+    fe2::SectionKinematics kin;
     kin.eps_0 = e[0];
     kin.kappa_y = e[1];
     kin.kappa_z = e[2];
@@ -165,7 +165,7 @@ struct AffineBridge {
     Eigen::Matrix<double, 6, 6> tangent{
         Eigen::Matrix<double, 6, 6>::Identity()};
     Eigen::Vector<double, 6> bias{Eigen::Vector<double, 6>::Zero()};
-    std::vector<std::optional<SectionHomogenizedResponse>> injected{};
+    std::vector<std::optional<fe2::SectionHomogenizedResponse>> injected{};
 
     explicit AffineBridge(
         HarnessSolver* solver_in = nullptr,
@@ -180,10 +180,10 @@ struct AffineBridge {
         , injected(num_sites)
     {}
 
-    [[nodiscard]] ElementKinematics
+    [[nodiscard]] fe2::ElementKinematics
     extract_element_kinematics(std::size_t element_id) const
     {
-        ElementKinematics ek;
+        fe2::ElementKinematics ek;
         ek.element_id = element_id;
         const auto average = generalized_vector(solver->time());
         ek.kin_A = make_section_kinematics(0.5 * average);
@@ -191,22 +191,22 @@ struct AffineBridge {
         return ek;
     }
 
-    [[nodiscard]] MacroSectionState
-    extract_section_state(const CouplingSite& site) const
+    [[nodiscard]] fe2::MacroSectionState
+    extract_section_state(const fe2::CouplingSite& site) const
     {
-        MacroSectionState state;
+        fe2::MacroSectionState state;
         state.site = site;
         state.strain = generalized_vector(solver->time());
         state.forces = bias + tangent * state.strain;
         return state;
     }
 
-    void inject_response(const SectionHomogenizedResponse& response)
+    void inject_response(const fe2::SectionHomogenizedResponse& response)
     {
         injected.at(response.site.section_gp) = response;
     }
 
-    void clear_response(const CouplingSite& site)
+    void clear_response(const fe2::CouplingSite& site)
     {
         injected.at(site.section_gp).reset();
     }
@@ -232,16 +232,16 @@ TEST_CASE("affine subscale model exposes the requested operator contract")
         (Eigen::Vector<double, 6>() << 1.0, -2.0, 3.0, -4.0, 5.0, -6.0)
             .finished();
 
-    AffineSectionSubscaleModel model{7, tangent, bias};
+    fe2::AffineSectionSubscaleModel model{7, tangent, bias};
 
-    SectionSubproblemDrivingState driving;
+    fe2::SectionSubproblemDrivingState driving;
     driving.face_a = make_section_kinematics(generalized_vector(0.5));
     driving.face_b = make_section_kinematics(generalized_vector(1.5));
-    apply_driving_state(model, driving);
+    fall_n::fe2::apply_driving_state(model, driving);
 
     const auto solve = model.solve_step(0.0);
-    const auto response = effective_operator(
-        model, SectionEffectiveOperatorRequest{.width = 0.30, .height = 0.40});
+    const auto response = fall_n::fe2::effective_operator(
+        model, fe2::SectionEffectiveOperatorRequest{.width = 0.30, .height = 0.40});
 
     const auto expected_strain = generalized_vector(1.0);
     const auto expected_forces = bias + tangent * expected_strain;
@@ -252,7 +252,7 @@ TEST_CASE("affine subscale model exposes the requested operator contract")
     // the forces are the requested effective operator
     CHECK(approx_equal(response.forces, expected_forces));
     // the affine surrogate reports a non-boundary homogenization path
-    CHECK(response.operator_used == HomogenizationOperator::VolumeAverage);
+    CHECK(response.operator_used == fe2::HomogenizationOperator::VolumeAverage);
 }
 
 TEST_CASE("affine subscale model checkpoint restores the response state")
@@ -261,20 +261,20 @@ TEST_CASE("affine subscale model checkpoint restores the response state")
         (Eigen::Vector<double, 6>() << 11.0, 12.0, 13.0, 14.0, 15.0, 16.0)
             .finished()
             .asDiagonal();
-    AffineSectionSubscaleModel model{3, tangent};
+    fe2::AffineSectionSubscaleModel model{3, tangent};
 
-    SectionSubproblemDrivingState first;
+    fe2::SectionSubproblemDrivingState first;
     first.face_a = make_section_kinematics(generalized_vector(1.0));
     first.face_b = make_section_kinematics(generalized_vector(3.0));
-    apply_driving_state(model, first);
+    fall_n::fe2::apply_driving_state(model, first);
     [[maybe_unused]] const auto first_solve = model.solve_step(0.0);
     const auto checkpoint = model.capture_checkpoint();
     const auto first_response = model.section_response(0.3, 0.3, 1.0e-6);
 
-    SectionSubproblemDrivingState second;
+    fe2::SectionSubproblemDrivingState second;
     second.face_a = make_section_kinematics(generalized_vector(2.0));
     second.face_b = make_section_kinematics(generalized_vector(6.0));
-    apply_driving_state(model, second);
+    fall_n::fe2::apply_driving_state(model, second);
     [[maybe_unused]] const auto second_solve = model.solve_step(0.1);
     const auto second_response = model.section_response(0.3, 0.3, 1.0e-6);
 
@@ -290,9 +290,9 @@ TEST_CASE("affine subscale model checkpoint restores the response state")
 TEST_CASE("multiscale analysis runs with the affine operator subscale model")
 {
     using BridgeT = AffineBridge;
-    using ModelT = MultiscaleModel<BridgeT, AffineSectionSubscaleModel>;
+    using ModelT = fe2::MultiscaleModel<BridgeT, fe2::AffineSectionSubscaleModel>;
     using AnalysisT =
-        MultiscaleAnalysis<HarnessSolver, BridgeT, AffineSectionSubscaleModel>;
+        fe2::MultiscaleAnalysis<HarnessSolver, BridgeT, fe2::AffineSectionSubscaleModel>;
 
     HarnessSolver solver;
     const Eigen::Matrix<double, 6, 6> tangent =
@@ -305,15 +305,15 @@ TEST_CASE("multiscale analysis runs with the affine operator subscale model")
 
     ModelT model{BridgeT{&solver, tangent, bias, 1}};
     model.register_local_model(
-        CouplingSite{.macro_element_id = 0, .section_gp = 0, .xi = 0.0},
-        AffineSectionSubscaleModel{0, tangent, bias});
+        fe2::CouplingSite{.macro_element_id = 0, .section_gp = 0, .xi = 0.0},
+        fe2::AffineSectionSubscaleModel{0, tangent, bias});
 
     AnalysisT analysis(
         solver,
         std::move(model),
-        std::make_unique<LaggedFeedbackCoupling>(),
-        std::make_unique<ForceAndTangentConvergence>(1.0e-12, 1.0e-12),
-        std::make_unique<NoRelaxation>());
+        std::make_unique<fe2::LaggedFeedbackCoupling>(),
+        std::make_unique<fe2::ForceAndTangentConvergence>(1.0e-12, 1.0e-12),
+        std::make_unique<fe2::NoRelaxation>());
     analysis.set_coupling_start_step(1);
 
     const bool ok = analysis.step();
@@ -338,7 +338,7 @@ TEST_CASE("multiscale analysis runs with the affine operator subscale model")
 // neither the arithmetic of a site nor which site a response lands on.
 TEST_CASE("OpenMP executor reproduces the serial coupled steps on thread-safe local models")
 {
-    static_assert(thread_safe_local<AffineSectionSubscaleModel>);
+    static_assert(fe2::thread_safe_local<fe2::AffineSectionSubscaleModel>);
     constexpr std::size_t num_sites = 8;
     constexpr int num_steps = 3;
     const Eigen::Matrix<double, 6, 6> macro_tangent =
@@ -358,23 +358,23 @@ TEST_CASE("OpenMP executor reproduces the serial coupled steps on thread-safe lo
     };
 
     const auto run = [&]<typename Executor>(Executor executor) {
-        using ModelT = MultiscaleModel<AffineBridge, AffineSectionSubscaleModel>;
-        using AnalysisT = MultiscaleAnalysis<HarnessSolver, AffineBridge,
-                                             AffineSectionSubscaleModel, Executor>;
+        using ModelT = fe2::MultiscaleModel<AffineBridge, fe2::AffineSectionSubscaleModel>;
+        using AnalysisT = fe2::MultiscaleAnalysis<HarnessSolver, AffineBridge,
+                                             fe2::AffineSectionSubscaleModel, Executor>;
         HarnessSolver solver;
         ModelT model{AffineBridge{&solver, macro_tangent, bias, num_sites}};
         for (std::size_t s = 0; s < num_sites; ++s) {
             model.register_local_model(
-                CouplingSite{.macro_element_id = 0, .section_gp = s,
+                fe2::CouplingSite{.macro_element_id = 0, .section_gp = s,
                              .xi = -1.0 + 2.0 * static_cast<double>(s) / (num_sites - 1)},
-                AffineSectionSubscaleModel{0, local_tangent(s), bias});
+                fe2::AffineSectionSubscaleModel{0, local_tangent(s), bias});
         }
         AnalysisT analysis(
             solver,
             std::move(model),
-            std::make_unique<LaggedFeedbackCoupling>(),
-            std::make_unique<ForceAndTangentConvergence>(1.0e-12, 1.0e-12),
-            std::make_unique<NoRelaxation>(),
+            std::make_unique<fe2::LaggedFeedbackCoupling>(),
+            std::make_unique<fe2::ForceAndTangentConvergence>(1.0e-12, 1.0e-12),
+            std::make_unique<fe2::NoRelaxation>(),
             std::move(executor));
         analysis.set_coupling_start_step(1);
 
@@ -392,8 +392,8 @@ TEST_CASE("OpenMP executor reproduces the serial coupled steps on thread-safe lo
         return std::pair{forces, tangents};
     };
 
-    const auto [serial_forces, serial_tangents] = run(SerialExecutor{});
-    const auto [parallel_forces, parallel_tangents] = run(OpenMPExecutor{4});
+    const auto [serial_forces, serial_tangents] = run(fe2::SerialExecutor{});
+    const auto [parallel_forces, parallel_tangents] = run(fe2::OpenMPExecutor{4});
     REQUIRE(serial_forces.size() == num_sites * num_steps);
     REQUIRE(parallel_forces.size() == serial_forces.size());
     std::size_t differ = 0;

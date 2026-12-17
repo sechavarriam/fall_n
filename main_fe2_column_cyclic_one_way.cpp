@@ -172,11 +172,11 @@ make_run_spec(const Options& o)
     return spec;
 }
 
-[[nodiscard]] fall_n::ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode
+[[nodiscard]] fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode
 parse_local_downscaling(std::string value)
 {
     std::ranges::replace(value, '-', '_');
-    using Mode = fall_n::ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode;
+    using Mode = fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode;
     if (value == "tip_drift" || value == "tip_drift_top_face") {
         return Mode::tip_drift_top_face;
     }
@@ -234,13 +234,13 @@ make_criterion(const Options& o) {
 // One-way synthetic homogenised response (damage-degraded diagonal section
 // tangent). Identical scaling to the Fase 4D smoke driver to keep the gate
 // comparable across phases.
-[[nodiscard]] fall_n::UpscalingResult
+[[nodiscard]] fall_n::fe2::UpscalingResult
 synthesise_one_way_response(
     const fall_n::ReducedRCMultiscaleReplaySitePlan& site,
     const Options& o)
 {
     using namespace fall_n;
-    UpscalingResult R{};
+    fe2::UpscalingResult R{};
     R.eps_ref = Eigen::VectorXd::Zero(2);
     R.eps_ref(1) = site.peak_abs_curvature_y;
     const double s = std::clamp(1.0 - site.max_damage_indicator, 0.05, 1.0);
@@ -251,9 +251,9 @@ synthesise_one_way_response(
     R.frobenius_residual = 0.005 + 0.020 * site.max_damage_indicator;
     R.snes_iters = 3;
     R.converged  = true;
-    R.status     = ResponseStatus::Ok;
-    R.tangent_scheme   = TangentLinearizationScheme::LinearizedCondensation;
-    R.condensed_status = CondensedTangentStatus::Success;
+    R.status     = fe2::ResponseStatus::Ok;
+    R.tangent_scheme   = fe2::TangentLinearizationScheme::LinearizedCondensation;
+    R.condensed_status = fe2::CondensedTangentStatus::Success;
     return R;
 }
 
@@ -288,18 +288,18 @@ trigger_sample_for_site(
         }
     }
 
-    fall_n::ReducedRCManagedLocalPatchSpec patch{};
+    fall_n::fe2::ReducedRCManagedLocalPatchSpec patch{};
     patch.site_index = site.site_index;
     patch.z_over_l = site.z_over_l;
     const auto packet = fall_n::make_reduced_rc_managed_section_history_packet(
         per_site, patch);
-    return fall_n::accumulated_material_history_work(packet.samples);
+    return fall_n::fe2::history::accumulated_material_history_work(packet.samples);
 }
 
 void emit_json(const std::filesystem::path& path,
                const std::vector<fall_n::ReducedRCStructuralReplaySample>& hist,
                const fall_n::ReducedRCMultiscaleReplayPlan& plan,
-               const std::vector<fall_n::UpscalingResult>& results,
+               const std::vector<fall_n::fe2::UpscalingResult>& results,
                const std::vector<fall_n::FirstInelasticFiberCriterion::Reason>& reasons,
                const std::vector<std::size_t>& trigger_indices,
                const Options& o,
@@ -382,7 +382,7 @@ void emit_csv_artifacts(
     const std::filesystem::path& output_dir,
     const std::vector<fall_n::ReducedRCStructuralReplaySample>& hist,
     const fall_n::ReducedRCMultiscaleReplayPlan& plan,
-    const std::vector<fall_n::UpscalingResult>& results,
+    const std::vector<fall_n::fe2::UpscalingResult>& results,
     const std::vector<fall_n::FirstInelasticFiberCriterion::Reason>& reasons,
     const std::vector<std::size_t>& trigger_indices)
 {
@@ -466,7 +466,7 @@ void emit_csv_artifacts(
 {
     const auto crit = make_criterion(o);
 
-    std::vector<fall_n::UpscalingResult> results;
+    std::vector<fall_n::fe2::UpscalingResult> results;
     std::vector<fall_n::FirstInelasticFiberCriterion::Reason> reasons;
     std::vector<std::size_t> trigger_indices;
     results.reserve(plan.selected_site_count);
@@ -498,7 +498,7 @@ void emit_csv_artifacts(
             per_site.begin() + static_cast<std::ptrdiff_t>(trigger_index),
             per_site.end());
 
-        fall_n::ReducedRCManagedLocalPatchSpec patch{};
+        fall_n::fe2::ReducedRCManagedLocalPatchSpec patch{};
         patch.site_index = site.site_index;
         patch.z_over_l = site.z_over_l;
         patch.characteristic_length_m =
@@ -509,7 +509,7 @@ void emit_csv_artifacts(
         patch.ny = std::max<std::size_t>(1, o.local_ny);
         patch.nz = std::max<std::size_t>(1, o.local_nz);
 
-        fall_n::ReducedRCManagedXfemLocalModelAdapterOptions adapter_options{};
+        fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions adapter_options{};
         adapter_options.downscaling_mode =
             parse_local_downscaling(o.local_downscaling);
         adapter_options.local_transition_steps =
@@ -524,7 +524,7 @@ void emit_csv_artifacts(
             throw std::invalid_argument(
                 "Unsupported --response-report value (peak-envelope|last-sample).");
         }
-        fall_n::ReducedRCManagedXfemLocalModelAdapter adapter{
+        fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter adapter{
             adapter_options};
 
         fall_n::ReducedRCManagedLocalReplaySettings replay_settings{};
@@ -541,9 +541,9 @@ void emit_csv_artifacts(
             replay_settings.on_accepted_step =
                 [&trace, &activated_history](
                     std::size_t i,
-                    const fall_n::ReducedRCManagedLocalBoundarySample& b,
-                    const fall_n::ReducedRCManagedLocalStepResult& st,
-                    const fall_n::UpscalingResult& r) {
+                    const fall_n::fe2::ReducedRCManagedLocalBoundarySample& b,
+                    const fall_n::fe2::ReducedRCManagedLocalStepResult& st,
+                    const fall_n::fe2::UpscalingResult& r) {
                     const double drift_mm =
                         i < activated_history.size()
                             ? activated_history[i].drift_mm
@@ -570,11 +570,11 @@ void emit_csv_artifacts(
         const bool response_ok =
             replay.completed() && R.is_well_formed() && R.converged;
         if (!response_ok) {
-            R = fall_n::UpscalingResult{};
+            R = fall_n::fe2::UpscalingResult{};
             R.eps_ref = Eigen::VectorXd::Zero(2);
             R.f_hom = Eigen::VectorXd::Zero(2);
             R.D_hom = Eigen::MatrixXd::Zero(2, 2);
-            R.status = fall_n::ResponseStatus::SolveFailed;
+            R.status = fall_n::fe2::ResponseStatus::SolveFailed;
         }
 
         results.push_back(R);
@@ -662,7 +662,7 @@ int main(int argc, char** argv) {
 
     const auto crit = make_criterion(o);
 
-    std::vector<fall_n::UpscalingResult> results;
+    std::vector<fall_n::fe2::UpscalingResult> results;
     std::vector<fall_n::FirstInelasticFiberCriterion::Reason> reasons;
     std::vector<std::size_t> trigger_indices;
     results.reserve(plan.selected_site_count);

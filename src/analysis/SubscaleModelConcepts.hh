@@ -39,7 +39,7 @@
 
 #include "LocalModelTaxonomy.hh"
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 template <typename T>
 concept StepSolvableSubscaleModel = requires(T& t, double pseudo_time)
@@ -155,6 +155,6 @@ concept RequestedSubscaleModel =
     DrivenSubscaleModel<T, DrivingStateT> &&
     RequestedEffectiveOperatorProvider<T, RequestT, EffectiveOperatorT>;
 
-} // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_ANALYSIS_SUBSCALE_MODEL_CONCEPTS_HH

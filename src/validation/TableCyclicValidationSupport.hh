@@ -180,7 +180,7 @@ double extract_base_shear_x_struct_model(
     const std::vector<std::size_t>& base_nodes);
 
 [[nodiscard]] inline std::string
-summarize_failed_sites(const std::vector<CouplingSite>& failed_sites)
+summarize_failed_sites(const std::vector<fe2::CouplingSite>& failed_sites)
 {
     if (failed_sites.empty()) {
         return "none";

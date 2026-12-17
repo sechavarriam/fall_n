@@ -28,7 +28,7 @@
 
 #include <fall_n/util/Label.hh>
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 enum class LocalModelKind {
     unspecified = 0,
@@ -61,6 +61,6 @@ local_model_kind_supports_enrichment_activation(LocalModelKind k) noexcept
     return k == LocalModelKind::xfem_shifted_heaviside;
 }
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif  // FALL_N_SRC_RECONSTRUCTION_LOCAL_MODEL_KIND_HH

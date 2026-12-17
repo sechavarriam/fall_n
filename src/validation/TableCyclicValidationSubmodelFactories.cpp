@@ -10,7 +10,7 @@
 namespace fall_n::table_cyclic_validation {
 
 std::unique_ptr<ConcreteMaterialFactory>
-make_table_submodel_concrete_factory(const MultiscaleSubModel& sub,
+make_table_submodel_concrete_factory(const fe2::MultiscaleSubModel& sub,
                                      const CyclicValidationRunConfig& cfg)
 {
     const double lb_mm =

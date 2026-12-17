@@ -14,7 +14,7 @@ int main()
     fixed_site.activation_score = 3.0;
     fixed_site.selected_for_replay = true;
 
-    ReducedRCManagedLocalPatchSpec base{};
+    fe2::ReducedRCManagedLocalPatchSpec base{};
     base.characteristic_length_m = 0.24;
     base.nx = 3;
     base.ny = 3;

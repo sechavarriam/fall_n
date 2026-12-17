@@ -58,7 +58,7 @@ int main()
     assert(mesh7.nx == 7 && mesh7.ny == 7 && mesh7.nz == 25);
     assert(kb.kobathe_reference && !kb.xfem_enriched);
 
-    CouplingSite site{};
+    fe2::CouplingSite site{};
     site.macro_element_id = 42;
     site.section_gp = 3;
     site.xi = -1.0;
@@ -79,7 +79,7 @@ int main()
     const auto packet_sample =
         make_biaxial_section_material_history_sample(history[1]);
     assert(packet_sample.measure_kind ==
-           MaterialHistoryMeasureKind::SectionGeneralized);
+           fe2::history::MaterialHistoryMeasureKind::SectionGeneralized);
     assert(packet_sample.kinematic.size() == 6);
     assert(packet_sample.conjugate.size() == 6);
     assert(std::abs(packet_sample.kinematic[1] - 0.018) < 1.0e-14);

@@ -7,7 +7,7 @@
 
 #include "MultiscaleTypes.hh"
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 struct CouplingAlgorithm {
     virtual ~CouplingAlgorithm() = default;
@@ -84,6 +84,10 @@ public:
     }
 };
 
+}  // namespace fall_n::fe2
+
+namespace fall_n::fe2::detail {
+
 struct RelaxationPolicy {
     virtual ~RelaxationPolicy() = default;
     virtual void relax(SectionHomogenizedResponse& current,
@@ -142,7 +146,11 @@ inline void blend_section_response(
     refresh_section_operator_diagnostics(current);
 }
 
-class ConstantRelaxation final : public RelaxationPolicy {
+}  // namespace fall_n::fe2::detail
+
+namespace fall_n::fe2 {
+
+class ConstantRelaxation final : public detail::RelaxationPolicy {
     double omega_;
 public:
     explicit ConstantRelaxation(double omega = 0.7) : omega_{omega} {}
@@ -151,10 +159,10 @@ public:
                const SectionHomogenizedResponse& previous,
                [[maybe_unused]] int iteration) override
     {
-        blend_section_response(current, previous, omega_);
+        detail::blend_section_response(current, previous, omega_);
     }
 
-    [[nodiscard]] std::unique_ptr<RelaxationPolicy> clone() const override
+    [[nodiscard]] std::unique_ptr<detail::RelaxationPolicy> clone() const override
     {
         return std::make_unique<ConstantRelaxation>(omega_);
     }
@@ -169,14 +177,14 @@ public:
     }
 };
 
-class NoRelaxation final : public RelaxationPolicy {
+class NoRelaxation final : public detail::RelaxationPolicy {
 public:
     void relax(SectionHomogenizedResponse&,
                const SectionHomogenizedResponse&,
                [[maybe_unused]] int iteration) override
     {}
 
-    [[nodiscard]] std::unique_ptr<RelaxationPolicy> clone() const override
+    [[nodiscard]] std::unique_ptr<detail::RelaxationPolicy> clone() const override
     {
         return std::make_unique<NoRelaxation>();
     }
@@ -202,7 +210,7 @@ public:
 //  STATE: it holds ONE scalar/vector history, so each coupling site needs its
 //  own instance.  MultiscaleAnalysis clones this prototype once per site (see
 //  site_relaxations_), which is what makes it correct on multi-site buildings.
-class AitkenRelaxation final : public RelaxationPolicy {
+class AitkenRelaxation final : public detail::RelaxationPolicy {
     double omega_init_;
     double omega_min_;
     double omega_max_;
@@ -225,7 +233,7 @@ public:
     {
         const auto ref = current.strain_ref;
         const Eigen::Vector<double, 6> delta =
-            affine_force_at(current, ref) - affine_force_at(previous, ref);
+            detail::affine_force_at(current, ref) - detail::affine_force_at(previous, ref);
 
         if (iteration <= 1 || !has_prev_) {
             omega_ = omega_init_;
@@ -240,12 +248,12 @@ public:
         prev_delta_ = delta;
         has_prev_ = true;
 
-        blend_section_response(current, previous, omega_);
+        detail::blend_section_response(current, previous, omega_);
     }
 
     //  Clones carry the parameters and start with empty history, which is what
     //  makes one instance per coupling site correct.
-    [[nodiscard]] std::unique_ptr<RelaxationPolicy> clone() const override
+    [[nodiscard]] std::unique_ptr<detail::RelaxationPolicy> clone() const override
     {
         return std::make_unique<AitkenRelaxation>(
             omega_init_, omega_min_, omega_max_);
@@ -270,6 +278,6 @@ struct SiteAdaptiveRelaxationSettings {
     double min_alpha{0.05};
 };
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_ANALYSIS_COUPLING_STRATEGY_HH

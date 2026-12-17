@@ -19,12 +19,12 @@ using namespace fall_n;
 
 namespace {
 
-[[nodiscard]] ElementKinematics make_ek(
+[[nodiscard]] fe2::ElementKinematics make_ek(
     std::size_t id,
     const Eigen::Vector3d& u_B,
     const Eigen::Vector3d& theta_B)
 {
-    ElementKinematics ek;
+    fe2::ElementKinematics ek;
     ek.element_id = id;
     ek.endpoint_A = {0.0, 0.0, 0.0};
     ek.endpoint_B = {1.0, 0.0, 0.0};
@@ -101,13 +101,13 @@ reference_generalized_state(const BenchmarkCase& load_case)
                                        double force_tol,
                                        double tangent_tol)
 {
-    MultiscaleCoordinator coord;
+    fe2::MultiscaleCoordinator coord;
     coord.add_critical_element(make_ek(
         0, load_case.u_B, load_case.theta_B));
-    coord.build_sub_models(SubModelSpec{width, height, 2, 2, 4});
+    coord.build_sub_models(fe2::SubModelSpec{width, height, 2, 2, 4});
 
-    NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
 
     const auto solve = ev.solve_step(0.0);
     if (!solve.converged) {
@@ -115,47 +115,47 @@ reference_generalized_state(const BenchmarkCase& load_case)
     }
 
     ev.set_tangent_computation_mode(
-        TangentComputationMode::PreferLinearizedCondensation);
+        fe2::TangentComputationMode::PreferLinearizedCondensation);
     const auto current = ev.section_response(width, height, 1.0e-6);
 
     ev.set_tangent_computation_mode(
-        TangentComputationMode::ForceAdaptiveFiniteDifference);
+        fe2::TangentComputationMode::ForceAdaptiveFiniteDifference);
     const auto previous = ev.section_response(width, height, 1.0e-6);
 
     const auto e_ref = reference_generalized_state(load_case);
-    const auto scales_f = make_section_operator_validation_scales(
-        TangentValidationNormKind::RelativeFrobenius,
+    const auto scales_f = fe2::make_section_operator_validation_scales(
+        fe2::TangentValidationNormKind::RelativeFrobenius,
         width,
         height,
         e_ref);
-    const auto scales_sw = make_section_operator_validation_scales(
-        TangentValidationNormKind::StateWeightedFrobenius,
+    const auto scales_sw = fe2::make_section_operator_validation_scales(
+        fe2::TangentValidationNormKind::StateWeightedFrobenius,
         width,
         height,
         e_ref,
         current.forces);
-    const auto scales_de = make_section_operator_validation_scales(
-        TangentValidationNormKind::DualEnergyScaled,
+    const auto scales_de = fe2::make_section_operator_validation_scales(
+        fe2::TangentValidationNormKind::DualEnergyScaled,
         width,
         height,
         e_ref,
         current.forces);
 
-    const auto force_metrics_f = compute_section_vector_validation_metrics(
+    const auto force_metrics_f = fe2::compute_section_vector_validation_metrics(
         current.forces, previous.forces, scales_f);
-    const auto force_metrics_sw = compute_section_vector_validation_metrics(
+    const auto force_metrics_sw = fe2::compute_section_vector_validation_metrics(
         current.forces, previous.forces, scales_sw);
-    const auto force_metrics_de = compute_section_vector_validation_metrics(
+    const auto force_metrics_de = fe2::compute_section_vector_validation_metrics(
         current.forces, previous.forces, scales_de);
-    const auto tangent_metrics_f = compute_section_operator_validation_metrics(
+    const auto tangent_metrics_f = fe2::compute_section_operator_validation_metrics(
         current.tangent, previous.tangent, scales_f);
-    const auto tangent_metrics_sw = compute_section_operator_validation_metrics(
+    const auto tangent_metrics_sw = fe2::compute_section_operator_validation_metrics(
         current.tangent, previous.tangent, scales_sw);
-    const auto tangent_metrics_de = compute_section_operator_validation_metrics(
+    const auto tangent_metrics_de = fe2::compute_section_operator_validation_metrics(
         current.tangent, previous.tangent, scales_de);
 
     ev.set_tangent_computation_mode(
-        TangentComputationMode::PreferLinearizedCondensation);
+        fe2::TangentComputationMode::PreferLinearizedCondensation);
     const double iteration_cost = best_of_seconds(3, [&]() {
         const auto response = ev.section_response(width, height, 1.0e-6);
         (void)response;

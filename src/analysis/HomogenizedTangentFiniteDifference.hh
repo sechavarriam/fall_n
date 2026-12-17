@@ -21,7 +21,7 @@
 
 #include "MultiscaleTypes.hh"
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 enum class HomogenizedFiniteDifferenceScheme {
     Forward,
@@ -124,6 +124,6 @@ inline void populate_tangent_validation_diagnostics(
     }
 }
 
-} // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_ANALYSIS_HOMOGENIZED_TANGENT_FINITE_DIFFERENCE_HH

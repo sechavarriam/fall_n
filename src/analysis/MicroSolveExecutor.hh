@@ -5,7 +5,7 @@
 
 #include <mpi.h>
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 struct CouplingCommunicators {
     MPI_Comm macro_comm{MPI_COMM_WORLD};
@@ -60,6 +60,6 @@ public:
     }
 };
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_ANALYSIS_MICRO_SOLVE_EXECUTOR_HH

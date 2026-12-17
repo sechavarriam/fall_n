@@ -20,13 +20,13 @@ static constexpr double tol = 1e-10;
 
 // ── Helper: make ElementKinematics for an axis-aligned beam ──────────────────
 
-static fall_n::ElementKinematics make_beam_kinematics(
+static fall_n::fe2::ElementKinematics make_beam_kinematics(
     std::size_t id,
     double x_A, double x_B,
     const Eigen::Vector3d& u_A, const Eigen::Vector3d& theta_A,
     const Eigen::Vector3d& u_B, const Eigen::Vector3d& theta_B)
 {
-    fall_n::ElementKinematics ek;
+    fall_n::fe2::ElementKinematics ek;
     ek.element_id = id;
 
     ek.endpoint_A = {x_A, 0.0, 0.0};
@@ -57,7 +57,7 @@ static fall_n::ElementKinematics make_beam_kinematics(
 // =============================================================================
 
 TEST_CASE("single-element downscaling") {
-    fall_n::MultiscaleCoordinator coord;
+    fall_n::fe2::MultiscaleCoordinator coord;
 
     auto ek = make_beam_kinematics(
         42,
@@ -69,7 +69,7 @@ TEST_CASE("single-element downscaling") {
     CHECK(coord.num_critical() == 1);
     CHECK(!coord.is_built());
 
-    fall_n::SubModelSpec spec{0.3, 0.5, 2, 2, 4};
+    fall_n::fe2::SubModelSpec spec{0.3, 0.5, 2, 2, 4};
     coord.build_sub_models(spec);
 
     CHECK(coord.is_built());
@@ -89,7 +89,7 @@ TEST_CASE("single-element downscaling") {
 // =============================================================================
 
 TEST_CASE("multi-element downscaling") {
-    fall_n::MultiscaleCoordinator coord;
+    fall_n::fe2::MultiscaleCoordinator coord;
 
     // Element 0: beam from x=0 to x=3
     coord.add_critical_element(make_beam_kinematics(
@@ -105,7 +105,7 @@ TEST_CASE("multi-element downscaling") {
 
     CHECK(coord.num_critical() == 2);
 
-    fall_n::SubModelSpec spec{0.4, 0.4, 3, 3, 6};
+    fall_n::fe2::SubModelSpec spec{0.4, 0.4, 3, 3, 6};
     coord.build_sub_models(spec);
 
     REQUIRE(coord.sub_models().size() == 2);
@@ -123,14 +123,14 @@ TEST_CASE("multi-element downscaling") {
 // =============================================================================
 
 TEST_CASE("report statistics") {
-    fall_n::MultiscaleCoordinator coord;
+    fall_n::fe2::MultiscaleCoordinator coord;
 
     coord.add_critical_element(make_beam_kinematics(
         10, 0.0, 1.0,
         Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero(),
         Eigen::Vector3d(0.0, 0.005, 0.0), Eigen::Vector3d::Zero()));
 
-    fall_n::SubModelSpec spec{0.2, 0.2, 2, 2, 2};
+    fall_n::fe2::SubModelSpec spec{0.2, 0.2, 2, 2, 2};
     coord.build_sub_models(spec);
 
     auto r = coord.report();
@@ -149,14 +149,14 @@ TEST_CASE("report statistics") {
 // =============================================================================
 
 TEST_CASE("clear and rebuild") {
-    fall_n::MultiscaleCoordinator coord;
+    fall_n::fe2::MultiscaleCoordinator coord;
 
     coord.add_critical_element(make_beam_kinematics(
         0, 0.0, 1.0,
         Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero(),
         Eigen::Vector3d(0.001, 0.0, 0.0), Eigen::Vector3d::Zero()));
 
-    fall_n::SubModelSpec spec{0.2, 0.2, 2, 2, 2};
+    fall_n::fe2::SubModelSpec spec{0.2, 0.2, 2, 2, 2};
     coord.build_sub_models(spec);
     CHECK(coord.sub_models().size() == 1);
 
@@ -187,7 +187,7 @@ TEST_CASE("clear and rebuild") {
 // =============================================================================
 
 TEST_CASE("zero-displacement element gives zero boundary displacements") {
-    fall_n::MultiscaleCoordinator coord;
+    fall_n::fe2::MultiscaleCoordinator coord;
 
     // Both ends zero displacement / rotation
     coord.add_critical_element(make_beam_kinematics(
@@ -195,7 +195,7 @@ TEST_CASE("zero-displacement element gives zero boundary displacements") {
         Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero(),
         Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero()));
 
-    fall_n::SubModelSpec spec{0.3, 0.3, 2, 2, 3};
+    fall_n::fe2::SubModelSpec spec{0.3, 0.3, 2, 2, 3};
     coord.build_sub_models(spec);
 
     const auto& sub = coord.sub_models()[0];
@@ -219,7 +219,7 @@ TEST_CASE("zero-displacement element gives zero boundary displacements") {
 // =============================================================================
 
 TEST_CASE("mixed deformed and undeformed elements") {
-    fall_n::MultiscaleCoordinator coord;
+    fall_n::fe2::MultiscaleCoordinator coord;
 
     // Element 0: undeformed
     coord.add_critical_element(make_beam_kinematics(
@@ -233,7 +233,7 @@ TEST_CASE("mixed deformed and undeformed elements") {
         Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero(),
         Eigen::Vector3d(0.0, 0.01, 0.0), Eigen::Vector3d(0.0, 0.0, 0.005)));
 
-    fall_n::SubModelSpec spec{0.3, 0.5, 2, 2, 3};
+    fall_n::fe2::SubModelSpec spec{0.3, 0.5, 2, 2, 3};
     coord.build_sub_models(spec);
 
     // Sub-model 0 BCs: all zero
@@ -263,10 +263,10 @@ TEST_CASE("mixed deformed and undeformed elements") {
 // =============================================================================
 
 TEST_CASE("rotated beam element") {
-    fall_n::MultiscaleCoordinator coord;
+    fall_n::fe2::MultiscaleCoordinator coord;
 
     // Beam along global Y (from (0,0,0) to (0,3,0)), up = global Z
-    fall_n::ElementKinematics ek;
+    fall_n::fe2::ElementKinematics ek;
     ek.element_id = 99;
     ek.endpoint_A = {0.0, 0.0, 0.0};
     ek.endpoint_B = {0.0, 3.0, 0.0};
@@ -298,7 +298,7 @@ TEST_CASE("rotated beam element") {
 
     coord.add_critical_element(std::move(ek));
 
-    fall_n::SubModelSpec spec{0.3, 0.3, 2, 2, 4};
+    fall_n::fe2::SubModelSpec spec{0.3, 0.3, 2, 2, 4};
     coord.build_sub_models(spec);
 
     REQUIRE(coord.sub_models().size() == 1);
@@ -330,7 +330,7 @@ TEST_CASE("rotated beam element") {
 // =============================================================================
 
 TEST_CASE("repeated parent elements keep distinct local site ids") {
-    fall_n::MultiscaleCoordinator coord;
+    fall_n::fe2::MultiscaleCoordinator coord;
 
     auto fixed_site = make_beam_kinematics(
         42, 0.0, 2.0,
@@ -348,7 +348,7 @@ TEST_CASE("repeated parent elements keep distinct local site ids") {
     loaded_site.site_z_over_l = 0.95;
     coord.add_critical_element(std::move(loaded_site));
 
-    fall_n::SubModelSpec spec{0.3, 0.3, 1, 1, 2};
+    fall_n::fe2::SubModelSpec spec{0.3, 0.3, 1, 1, 2};
     coord.build_sub_models(spec);
 
     // two sub-models for one parent element, each with its own site id and z/L
@@ -367,14 +367,14 @@ TEST_CASE("repeated parent elements keep distinct local site ids") {
 // =============================================================================
 
 TEST_CASE("longitudinal bias reaches the prismatic mesh") {
-    fall_n::MultiscaleCoordinator coord;
+    fall_n::fe2::MultiscaleCoordinator coord;
     auto ek = make_beam_kinematics(
         24, 0.0, 2.0,
         Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero(),
         Eigen::Vector3d(0.0, 0.002, 0.0), Eigen::Vector3d::Zero());
     coord.add_critical_element(std::move(ek));
 
-    fall_n::SubModelSpec spec{0.3, 0.3, 1, 1, 4};
+    fall_n::fe2::SubModelSpec spec{0.3, 0.3, 1, 1, 4};
     spec.longitudinal_bias_power = 2.0;
     spec.longitudinal_bias_location =
         fall_n::mesh::BiasEnd::both;

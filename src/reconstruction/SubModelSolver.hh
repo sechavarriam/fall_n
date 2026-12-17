@@ -72,7 +72,7 @@
 #include <fall_n/util/Label.hh>
 
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 
 // =============================================================================
@@ -632,6 +632,6 @@ public:
 };
 
 
-} // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_RECONSTRUCTION_SUB_MODEL_SOLVER_HH

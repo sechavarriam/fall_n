@@ -33,7 +33,7 @@
 #include "FieldTransfer.hh"   // SectionKinematics
 
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 
 // =============================================================================
@@ -237,6 +237,6 @@ public:
 };
 
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_RECONSTRUCTION_LOCAL_MODEL_ADAPTER_HH

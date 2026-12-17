@@ -111,9 +111,9 @@ struct SectionProperties {
     return t;
 }
 
-[[nodiscard]] SectionKinematics fixed_face()
+[[nodiscard]] fe2::SectionKinematics fixed_face()
 {
-    SectionKinematics kin;
+    fe2::SectionKinematics kin;
     kin.centroid = Eigen::Vector3d::Zero();
     kin.R = Eigen::Matrix3d::Identity();
     return kin;
@@ -121,10 +121,10 @@ struct SectionProperties {
 
 // Face B of a prism along the global x axis whose face A is held fixed, moved as
 // the end section of a two-node beam with constant section strains.
-[[nodiscard]] SectionKinematics moving_face(double length, const Vector6& strain)
+[[nodiscard]] fe2::SectionKinematics moving_face(double length, const Vector6& strain)
 {
     const Vector6 q = length * chord_map(length) * strain;
-    SectionKinematics kin;
+    fe2::SectionKinematics kin;
     kin.centroid = Eigen::Vector3d{length, 0.0, 0.0};
     kin.R = Eigen::Matrix3d::Identity();
     kin.u_local = Eigen::Vector3d{q[0], q[3], q[4]};
@@ -132,9 +132,9 @@ struct SectionProperties {
     return kin;
 }
 
-[[nodiscard]] ElementKinematics prism_kinematics(double length, const Vector6& strain)
+[[nodiscard]] fe2::ElementKinematics prism_kinematics(double length, const Vector6& strain)
 {
-    ElementKinematics ek;
+    fe2::ElementKinematics ek;
     ek.element_id = 0;
     ek.endpoint_A = {0.0, 0.0, 0.0};
     ek.endpoint_B = {length, 0.0, 0.0};
@@ -144,9 +144,9 @@ struct SectionProperties {
     return ek;
 }
 
-[[nodiscard]] SubModelSpec prism_spec()
+[[nodiscard]] fe2::SubModelSpec prism_spec()
 {
-    return SubModelSpec{
+    return fe2::SubModelSpec{
         .section_width = kWidth,
         .section_height = kHeight,
         .nx = 2,
@@ -178,9 +178,9 @@ public:
 
 // Local model with the elastic material, one load increment, tight local
 // tolerances, no tangent regularization and the condensed tangent.
-[[nodiscard]] NonlinearSubModelEvolver make_elastic_evolver(MultiscaleSubModel& sub)
+[[nodiscard]] fe2::NonlinearSubModelEvolver make_elastic_evolver(fe2::MultiscaleSubModel& sub)
 {
-    NonlinearSubModelEvolver evolver{
+    fe2::NonlinearSubModelEvolver evolver{
         sub,
         30.0,
         std::make_unique<ElasticContinuumFactory>(kYoung, kPoisson),
@@ -189,20 +189,20 @@ public:
         0};
     evolver.set_incremental_params(1, 0);
     evolver.set_snes_params(20, 1.0e-12, 1.0e-12);
-    evolver.set_regularization_policy(RegularizationPolicyKind::None, 0.0);
+    evolver.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
     evolver.set_tangent_computation_mode(
-        TangentComputationMode::PreferLinearizedCondensation);
+        fe2::TangentComputationMode::PreferLinearizedCondensation);
     return evolver;
 }
 
 struct PrismSolve {
     bool converged{false};
-    SectionHomogenizedResponse response{};
+    fe2::SectionHomogenizedResponse response{};
 };
 
 [[nodiscard]] PrismSolve solve_prism(double length, const Vector6& strain)
 {
-    MultiscaleCoordinator coordinator;
+    fe2::MultiscaleCoordinator coordinator;
     coordinator.add_critical_element(prism_kinematics(length, strain));
     coordinator.build_sub_models(prism_spec());
     auto evolver = make_elastic_evolver(coordinator.sub_models()[0]);
@@ -287,9 +287,9 @@ using MacroSolver = NonlinearAnalysis<mat::Timoshenko3D,
                                               kin::SmallStrain,
                                               kBeamDofs,
                                               StructPolicy>;
-using MacroBridge = BeamMacroBridge<StructModel, BeamElemT>;
+using MacroBridge = fe2::BeamMacroBridge<StructModel, BeamElemT>;
 using TwoScaleAnalysis =
-    MultiscaleAnalysis<MacroSolver, MacroBridge, NonlinearSubModelEvolver, SerialExecutor>;
+    fe2::MultiscaleAnalysis<MacroSolver, MacroBridge, fe2::NonlinearSubModelEvolver, fe2::SerialExecutor>;
 
 // Cantilever along the global x axis: two-node beams with one-point integration,
 // which give the exact nodal solution under end moments and axial force.
@@ -383,9 +383,9 @@ TEST_CASE("an elastic local prism returns EA, EI_y and EI_z as its section stiff
     const auto& response = solve.response;
 
     // the tangent is the condensed local stiffness, not regularized
-    CHECK(response.status == ResponseStatus::Ok);
-    CHECK(response.tangent_scheme == TangentLinearizationScheme::LinearizedCondensation);
-    CHECK(response.condensed_tangent_status == CondensedTangentStatus::Success);
+    CHECK(response.status == fe2::ResponseStatus::Ok);
+    CHECK(response.tangent_scheme == fe2::TangentLinearizationScheme::LinearizedCondensation);
+    CHECK(response.condensed_tangent_status == fe2::CondensedTangentStatus::Success);
     CHECK_FALSE(response.tangent_regularized);
     const Matrix6 tangent = response.tangent;
     CHECK(response.tangent_symmetry_error <= kTolerance * tangent.norm());
@@ -515,12 +515,12 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
     StructModel model{domain, elastic_beam_elements(domain)};
     clamp_and_load(model, tip_load);
 
-    MultiscaleCoordinator coordinator;
+    fe2::MultiscaleCoordinator coordinator;
     coordinator.add_critical_element(
         MacroBridge{model}.extract_element_kinematics(kCoupledElement));
     coordinator.build_sub_models(prism_spec());
 
-    MultiscaleModel<MacroBridge, NonlinearSubModelEvolver> two_scale_model{
+    fe2::MultiscaleModel<MacroBridge, fe2::NonlinearSubModelEvolver> two_scale_model{
         MacroBridge{model}};
     two_scale_model.register_local_model(
         two_scale_model.macro_bridge().default_site(kCoupledElement),
@@ -531,10 +531,10 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
     TwoScaleAnalysis analysis(
         solver,
         std::move(two_scale_model),
-        std::make_unique<IteratedTwoWayFE2>(8),
-        std::make_unique<ForceAndTangentConvergence>(1.0e-10, 1.0e-10),
-        std::make_unique<NoRelaxation>(),
-        SerialExecutor{});
+        std::make_unique<fe2::IteratedTwoWayFE2>(8),
+        std::make_unique<fe2::ForceAndTangentConvergence>(1.0e-10, 1.0e-10),
+        std::make_unique<fe2::NoRelaxation>(),
+        fe2::SerialExecutor{});
     analysis.set_coupling_start_step(1);
     analysis.set_section_dimensions(kWidth, kHeight);
 
@@ -545,7 +545,7 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
         REQUIRE(analysis.step());
         CHECK(analysis.last_converged());
         CHECK(analysis.last_report().termination_reason
-              == CouplingTerminationReason::Converged);
+              == fe2::CouplingTerminationReason::Converged);
         MESSAGE("load step " << step << ": "
                 << analysis.last_staggered_iterations() << " staggered iterations");
     }
@@ -591,7 +591,7 @@ TEST_CASE("the section forces of an elastic local prism satisfy the Hill-Mandel 
     Vector6 third;
     third << 8.0e-4, 3.0e-3, -3.5e-3, 0.0, 0.0, 2.0e-3;
 
-    MultiscaleCoordinator coordinator;
+    fe2::MultiscaleCoordinator coordinator;
     coordinator.add_critical_element(prism_kinematics(length, first));
     coordinator.build_sub_models(prism_spec());
     auto& sub = coordinator.sub_models()[0];

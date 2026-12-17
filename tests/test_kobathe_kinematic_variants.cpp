@@ -18,9 +18,9 @@ using namespace fall_n;
 
 namespace {
 
-[[nodiscard]] ElementKinematics make_kinematics()
+[[nodiscard]] fe2::ElementKinematics make_kinematics()
 {
-    ElementKinematics ek;
+    fe2::ElementKinematics ek;
     ek.element_id = 6;
     ek.endpoint_A = {0.0, 0.0, 0.0};
     ek.endpoint_B = {3.2, 0.0, 0.0};
@@ -45,11 +45,11 @@ namespace {
     return ek;
 }
 
-[[nodiscard]] MultiscaleCoordinator make_single_site_coordinator()
+[[nodiscard]] fe2::MultiscaleCoordinator make_single_site_coordinator()
 {
-    MultiscaleCoordinator coordinator;
+    fe2::MultiscaleCoordinator coordinator;
     coordinator.add_critical_element(make_kinematics());
-    coordinator.build_sub_models(SubModelSpec{
+    coordinator.build_sub_models(fe2::SubModelSpec{
         .section_width = 0.50,
         .section_height = 0.50,
         .nx = 1,
@@ -65,7 +65,7 @@ template <typename EvolverT,
           SeismicFE2ContinuumKinematics ExpectedKinematics>
 void check_variant(std::string_view label)
 {
-    static_assert(LocalModelAdapter<EvolverT>);
+    static_assert(fe2::LocalModelAdapter<EvolverT>);
 
     INFO(label);
     auto coordinator = make_single_site_coordinator();
@@ -74,7 +74,7 @@ void check_variant(std::string_view label)
         30.0,
         ".",
         9999};
-    SeismicFE2LocalModel local{
+    fe2::SeismicFE2LocalModel local{
         std::move(evolver),
         SeismicFE2LocalFamily::continuum_kobathe_hex27};
 
@@ -97,25 +97,25 @@ TEST_CASE("continuum kinematics command-line labels") {
 }
 
 TEST_CASE("small-strain variant") {
-    check_variant<NonlinearSubModelEvolver,
+    check_variant<fe2::NonlinearSubModelEvolver,
                   SeismicFE2ContinuumKinematics::small_strain>(
         "SmallStrain");
 }
 
 TEST_CASE("total Lagrangian variant") {
-    check_variant<TotalLagrangianNonlinearSubModelEvolver,
+    check_variant<fe2::TotalLagrangianNonlinearSubModelEvolver,
                   SeismicFE2ContinuumKinematics::total_lagrangian>(
         "TotalLagrangian");
 }
 
 TEST_CASE("updated Lagrangian variant") {
-    check_variant<UpdatedLagrangianNonlinearSubModelEvolver,
+    check_variant<fe2::UpdatedLagrangianNonlinearSubModelEvolver,
                   SeismicFE2ContinuumKinematics::updated_lagrangian>(
         "UpdatedLagrangian");
 }
 
 TEST_CASE("corotational variant") {
-    check_variant<CorotationalNonlinearSubModelEvolver,
+    check_variant<fe2::CorotationalNonlinearSubModelEvolver,
                   SeismicFE2ContinuumKinematics::corotational>(
         "Corotational");
 }

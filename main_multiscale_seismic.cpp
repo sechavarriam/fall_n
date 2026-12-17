@@ -159,8 +159,8 @@ static void sep(char c = '=', int n = 64) {
 //  Helper: print sub-model results
 // =============================================================================
 static void print_sub_model_result(std::size_t idx,
-                                   const SubModelSolverResult& res,
-                                   const HomogenizedBeamSection& hs)
+                                   const fe2::SubModelSolverResult& res,
+                                   const fe2::detail::HomogenizedBeamSection& hs)
 {
     sep('-');
     std::cout << "Sub-model " << idx << "\n";
@@ -518,13 +518,13 @@ int main(int argc, char* argv[]) {
     // Helper: extract beam kinematics for a single element from current
     // model state.  Captures model + material constants by reference so
     // it always uses the latest converged displacement field.
-    auto extract_beam_kinematics = [&](std::size_t e_idx) -> ElementKinematics {
+    auto extract_beam_kinematics = [&](std::size_t e_idx) -> fe2::ElementKinematics {
         const auto& se       = model.elements()[e_idx];
         const auto* beam_ptr = se.as<BeamElemT>();
 
         const auto u_e  = se.gather(model.displacement());
-        auto kin_A = extract_section_kinematics(*beam_ptr, u_e, -1.0);
-        auto kin_B = extract_section_kinematics(*beam_ptr, u_e, +1.0);
+        auto kin_A = fe2::extract_section_kinematics(*beam_ptr, u_e, -1.0);
+        auto kin_B = fe2::extract_section_kinematics(*beam_ptr, u_e, +1.0);
 
         kin_A.E = EC_COL; kin_A.G = GC_COL; kin_A.nu = NU_RC;
         kin_B.E = EC_COL; kin_B.G = GC_COL; kin_B.nu = NU_RC;
@@ -532,7 +532,7 @@ int main(int argc, char* argv[]) {
         const std::array<double,1> xi_end_A{-1.0};
         const std::array<double,1> xi_end_B{+1.0};
 
-        ElementKinematics ek;
+        fe2::ElementKinematics ek;
         ek.element_id   = e_idx;
         ek.kin_A        = kin_A;
         ek.kin_B        = kin_B;
@@ -542,7 +542,7 @@ int main(int argc, char* argv[]) {
         return ek;
     };
 
-    MultiscaleCoordinator coordinator;
+    fe2::MultiscaleCoordinator coordinator;
 
     for (const auto e_idx : crit_elem_ids) {
         if (!model.elements()[e_idx].as<BeamElemT>()) {
@@ -567,7 +567,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[11] Phase 2: Building prismatic continuum sub-models...");
 
-    coordinator.build_sub_models(SubModelSpec{
+    coordinator.build_sub_models(fe2::SubModelSpec{
         .section_width  = COL_B,
         .section_height = COL_H,
         .nx = SUB_NX,
@@ -609,7 +609,7 @@ int main(int argc, char* argv[]) {
 
     for (auto& ev : evolvers) {
         auto result = ev.solve_step(transition_report->time);
-        auto hs = homogenize(result, ev.sub_model(), COL_B, COL_H);
+        auto hs = fe2::detail::homogenize(result, ev.sub_model(), COL_B, COL_H);
         print_sub_model_result(ev.parent_element_id(), result, hs);
     }
 

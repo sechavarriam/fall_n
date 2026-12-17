@@ -23,7 +23,7 @@
 #include "PersistentLocalStateOps.hh"
 #include "SectionOperatorValidationNorm.hh"
 
-namespace fall_n {
+namespace fall_n::fe2::detail {
 
 template <typename ModelT, typename SubModelT>
 class BoundaryReactionHomogenizer {
@@ -1191,6 +1191,6 @@ public:
     }
 };
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2::detail
 
 #endif // FALL_N_SRC_RECONSTRUCTION_BOUNDARY_REACTION_HOMOGENIZER_HH

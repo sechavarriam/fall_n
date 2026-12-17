@@ -661,7 +661,7 @@ std::vector<StepRecord> run_v2_fe2(
         {0.0, z0, bar_a, bar_d}, {0.0, z1, bar_a, bar_d},
     };
 
-    SubModelSpec sub_spec;
+    fe2::SubModelSpec sub_spec;
     sub_spec.section_width  = v2::COL_BX;
     sub_spec.section_height = v2::COL_BY;
     sub_spec.nx = 4;
@@ -700,14 +700,14 @@ std::vector<StepRecord> run_v2_fe2(
         auto& beam = model.elements()[0];
         auto u_zero = beam.local_dofs(model.displacement());
 
-        auto kin_A_init = extract_section_kinematics(beam, u_zero, -1.0);
-        auto kin_B_init = extract_section_kinematics(beam, u_zero, +1.0);
+        auto kin_A_init = fe2::extract_section_kinematics(beam, u_zero, -1.0);
+        auto kin_B_init = fe2::extract_section_kinematics(beam, u_zero, +1.0);
         kin_A_init.E  = v2::EC_COL;  kin_A_init.G = v2::GC_COL;
         kin_A_init.nu = v2::NU_RC;
         kin_B_init.E  = v2::EC_COL;  kin_B_init.G = v2::GC_COL;
         kin_B_init.nu = v2::NU_RC;
 
-        ElementKinematics ek;
+        fe2::ElementKinematics ek;
         ek.element_id = 0;
         ek.kin_A = kin_A_init;
         ek.kin_B = kin_B_init;
@@ -715,7 +715,7 @@ std::vector<StepRecord> run_v2_fe2(
         ek.endpoint_B = beam.geometry().position(std::array{+1.0});
         ek.up_direction = {1.0, 0.0, 0.0};
 
-        MultiscaleCoordinator coordinator;
+        fe2::MultiscaleCoordinator coordinator;
         coordinator.add_critical_element(ek);
         coordinator.build_sub_models(sub_spec);
 
@@ -731,7 +731,7 @@ std::vector<StepRecord> run_v2_fe2(
         const std::string evol_dir = out_dir + "/sub_models";
         std::filesystem::create_directories(evol_dir);
 
-        NonlinearSubModelEvolver evolver(
+        fe2::NonlinearSubModelEvolver evolver(
             sub, v2::COL_FPC,
             make_table_submodel_concrete_factory(sub, cfg),
             make_table_submodel_rebar_factory(),
@@ -793,8 +793,8 @@ std::vector<StepRecord> run_v2_fe2(
 
             // --- Downscale: push macro kinematics into 3D sub-model ---
             auto u_loc = beam.local_dofs(model.displacement());
-            auto kin_A = extract_section_kinematics(beam, u_loc, -1.0);
-            auto kin_B = extract_section_kinematics(beam, u_loc, +1.0);
+            auto kin_A = fe2::extract_section_kinematics(beam, u_loc, -1.0);
+            auto kin_B = fe2::extract_section_kinematics(beam, u_loc, +1.0);
             kin_A.E  = v2::EC_COL;  kin_A.G = v2::GC_COL;
             kin_A.nu = v2::NU_RC;
             kin_B.E  = v2::EC_COL;  kin_B.G = v2::GC_COL;

@@ -24,7 +24,7 @@
 
 #include "src/reconstruction/LocalModelKind.hh"
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 struct EnrichmentActivationThresholds {
     /// Scalar damage index in [0, 1]; site activates above this.
@@ -111,6 +111,6 @@ enrichment_activation_reason_label(EnrichmentActivationReason r) noexcept
     return "unknown";
 }
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif  // FALL_N_SRC_RECONSTRUCTION_ENRICHMENT_ACTIVATION_POLICY_HH

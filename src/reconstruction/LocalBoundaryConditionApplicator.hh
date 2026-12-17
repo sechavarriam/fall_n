@@ -7,7 +7,7 @@
 
 #include "FieldTransfer.hh"
 
-namespace fall_n {
+namespace fall_n::fe2::detail {
 
 template <typename ModelT, typename SubModelT>
 class LocalBoundaryConditionApplicator {
@@ -117,6 +117,6 @@ public:
     }
 };
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2::detail
 
 #endif // FALL_N_SRC_RECONSTRUCTION_LOCAL_BOUNDARY_CONDITION_APPLICATOR_HH

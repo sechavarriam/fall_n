@@ -32,7 +32,7 @@
 #include "MultiscaleTypes.hh"
 #include "../reconstruction/FieldTransfer.hh"
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 template <typename MacroModelT, typename BeamElementT>
 class BeamMacroBridge {
@@ -148,6 +148,6 @@ public:
     }
 };
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_ANALYSIS_BEAM_MACRO_BRIDGE_HH

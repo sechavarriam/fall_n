@@ -137,7 +137,7 @@
 #include "FieldTransfer.hh"
 #include "LocalModelAdapter.hh"
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 enum class DownscalingOperator {
     Kinematic,   ///< impose the macro section planes (historical behaviour)
@@ -1167,6 +1167,6 @@ public:
     }
 };
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_RECONSTRUCTION_CONJUGATE_DOWNSCALING_LOCAL_MODEL_HH

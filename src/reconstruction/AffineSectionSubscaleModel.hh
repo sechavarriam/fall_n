@@ -8,7 +8,7 @@
 #include "LocalModelAdapter.hh"
 #include "../analysis/MicroSolveExecutor.hh"
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 struct AffineSectionSubscaleSolveResult {
     bool converged{true};
@@ -256,6 +256,6 @@ static_assert(
     "AffineSectionSubscaleModel must satisfy the current FE2 section-local "
     "contract");
 
-} // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_RECONSTRUCTION_AFFINE_SECTION_SUBSCALE_MODEL_HH

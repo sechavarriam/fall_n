@@ -39,12 +39,12 @@ public:
     }
 };
 
-[[nodiscard]] ElementKinematics make_ek(
+[[nodiscard]] fe2::ElementKinematics make_ek(
     std::size_t id,
     const Eigen::Vector3d& u_B,
     const Eigen::Vector3d& theta_B)
 {
-    ElementKinematics ek;
+    fe2::ElementKinematics ek;
     ek.element_id = id;
     ek.endpoint_A = {0.0, 0.0, 0.0};
     ek.endpoint_B = {1.0, 0.0, 0.0};
@@ -101,14 +101,14 @@ template <typename Fn>
 }
 
 [[nodiscard]] bool accepted_condensed_response(
-    const SectionHomogenizedResponse& response)
+    const fe2::SectionHomogenizedResponse& response)
 {
     return response.tangent_scheme
-               == TangentLinearizationScheme::LinearizedCondensation
+               == fe2::TangentLinearizationScheme::LinearizedCondensation
         && response.condensed_tangent_status
-               == CondensedTangentStatus::Success
+               == fe2::CondensedTangentStatus::Success
         && response.tangent_validation_status
-               == TangentValidationStatus::Accepted;
+               == fe2::TangentValidationStatus::Accepted;
 }
 
 // A case whose local solve does not converge returns the default result: no norm accepts
@@ -118,13 +118,13 @@ template <typename Fn>
                                        double height,
                                        double tolerance)
 {
-    MultiscaleCoordinator coord;
+    fe2::MultiscaleCoordinator coord;
     coord.add_critical_element(make_ek(
         0, load_case.u_B, load_case.theta_B));
-    coord.build_sub_models(SubModelSpec{width, height, 2, 2, 4});
+    coord.build_sub_models(fe2::SubModelSpec{width, height, 2, 2, 4});
 
-    NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
 
     const auto solve = ev.solve_step(0.0);
     if (!solve.converged) {
@@ -132,34 +132,34 @@ template <typename Fn>
     }
 
     ev.set_tangent_computation_mode(
-        TangentComputationMode::PreferLinearizedCondensation);
+        fe2::TangentComputationMode::PreferLinearizedCondensation);
     const double condensed_time = best_of_seconds(3, [&]() {
         const auto response = ev.section_response(width, height, 1.0e-6);
         (void)response;
     });
 
     ev.set_tangent_computation_mode(
-        TangentComputationMode::ForceAdaptiveFiniteDifference);
+        fe2::TangentComputationMode::ForceAdaptiveFiniteDifference);
     const double fd_time = best_of_seconds(2, [&]() {
         const auto response = ev.section_response(width, height, 1.0e-6);
         (void)response;
     });
 
     ev.set_tangent_computation_mode(
-        TangentComputationMode::
+        fe2::TangentComputationMode::
             ValidateCondensationAgainstAdaptiveFiniteDifference);
     ev.set_tangent_validation_relative_tolerance(tolerance);
 
     ev.set_tangent_validation_norm(
-        TangentValidationNormKind::RelativeFrobenius);
+        fe2::TangentValidationNormKind::RelativeFrobenius);
     const auto frobenius = ev.section_response(width, height, 1.0e-6);
 
     ev.set_tangent_validation_norm(
-        TangentValidationNormKind::StateWeightedFrobenius);
+        fe2::TangentValidationNormKind::StateWeightedFrobenius);
     const auto state_weighted = ev.section_response(width, height, 1.0e-6);
 
     ev.set_tangent_validation_norm(
-        TangentValidationNormKind::DualEnergyScaled);
+        fe2::TangentValidationNormKind::DualEnergyScaled);
     ev.set_tangent_validation_max_column_tolerance(0.75);
     const auto dual_energy = ev.section_response(width, height, 1.0e-6);
 
@@ -194,10 +194,10 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
 {
     constexpr double width = 0.30;
     constexpr double height = 0.30;
-    MultiscaleCoordinator coord;
+    fe2::MultiscaleCoordinator coord;
     coord.add_critical_element(make_ek(
         0, Eigen::Vector3d{-2.0e-4, 0.0, 0.0}, Eigen::Vector3d{0.0, 0.0, 1.0e-3}));
-    SubModelSpec spec{width, height, 2, 2, 4};
+    fe2::SubModelSpec spec{width, height, 2, 2, 4};
     for (const double y : {-0.10, 0.10}) {
         for (const double z : {-0.10, 0.10}) {
             spec.rebar_bars.push_back({.y = y, .z = z, .area = 2.0e-4, .diameter = 0.016});
@@ -208,19 +208,19 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
     // A penalty of the order of the bar stiffness, and a slip reference far below
     // the coupling gaps, so every coupling sits on the softened branch, where the
     // tangent of the law is zero.
-    auto tangent = [&](bool bond_slip, TangentComputationMode mode) {
-        NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0,
+    auto tangent = [&](bool bond_slip, fe2::TangentComputationMode mode) {
+        fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0,
                                     std::make_unique<ElasticConcreteFactory>(25742.96, 0.2),
                                     make_default_submodel_rebar_factory(), ".", 9999);
-        ev.set_regularization_policy(RegularizationPolicyKind::None, 0.0);
+        ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
         ev.set_penalty_alpha(1.0e3);
         ev.set_penalty_bond_slip_regularization(bond_slip, 1.0e-12, 0.0);
         REQUIRE(ev.solve_step(0.0).converged);
         ev.set_tangent_computation_mode(mode);
         return Eigen::MatrixXd(ev.section_response(width, height, 1.0e-6).tangent);
     };
-    const auto condensed = TangentComputationMode::PreferLinearizedCondensation;
-    const auto fd = TangentComputationMode::ForceAdaptiveFiniteDifference;
+    const auto condensed = fe2::TangentComputationMode::PreferLinearizedCondensation;
+    const auto fd = fe2::TangentComputationMode::ForceAdaptiveFiniteDifference;
     const Eigen::MatrixXd K_fd = tangent(false, fd);
     const Eigen::MatrixXd d_fd = tangent(true, fd) - K_fd;
     const Eigen::MatrixXd d_cond = tangent(true, condensed) - tangent(false, condensed);

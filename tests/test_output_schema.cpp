@@ -68,38 +68,38 @@ void for_each_table(Visit&& visit)
 {
     // analysis
     visit.template operator()<fall_n::solve::bordered::NewtonStatus>("fall_n::BorderedMixedControlNewtonStatus");
-    visit.template operator()<fall_n::CondensedTangentStatus>("fall_n::CondensedTangentStatus");
-    visit.template operator()<fall_n::CouplingFeedbackSource>("fall_n::CouplingFeedbackSource");
-    visit.template operator()<fall_n::CouplingMode>("fall_n::CouplingMode");
-    visit.template operator()<fall_n::CouplingRegime>("fall_n::CouplingRegime");
-    visit.template operator()<fall_n::CouplingTerminationReason>("fall_n::CouplingTerminationReason");
+    visit.template operator()<fall_n::fe2::CondensedTangentStatus>("fall_n::CondensedTangentStatus");
+    visit.template operator()<fall_n::fe2::CouplingFeedbackSource>("fall_n::CouplingFeedbackSource");
+    visit.template operator()<fall_n::fe2::CouplingMode>("fall_n::CouplingMode");
+    visit.template operator()<fall_n::fe2::CouplingRegime>("fall_n::CouplingRegime");
+    visit.template operator()<fall_n::fe2::CouplingTerminationReason>("fall_n::CouplingTerminationReason");
     visit.template operator()<fall_n::io::FiberMaterialClass>("fall_n::FiberMaterialClass");
-    visit.template operator()<fall_n::HomogenizationOperator>("fall_n::HomogenizationOperator");
-    visit.template operator()<fall_n::MaterialHistoryMeasureKind>("fall_n::MaterialHistoryMeasureKind");
-    visit.template operator()<fall_n::MaterialHistorySeedPolicy>("fall_n::MaterialHistorySeedPolicy");
-    visit.template operator()<fall_n::MaterialHistorySiteRole>("fall_n::MaterialHistorySiteRole");
-    visit.template operator()<fall_n::MaterialHistoryTransferDirection>("fall_n::MaterialHistoryTransferDirection");
+    visit.template operator()<fall_n::fe2::HomogenizationOperator>("fall_n::HomogenizationOperator");
+    visit.template operator()<fall_n::fe2::history::MaterialHistoryMeasureKind>("fall_n::MaterialHistoryMeasureKind");
+    visit.template operator()<fall_n::fe2::history::MaterialHistorySeedPolicy>("fall_n::MaterialHistorySeedPolicy");
+    visit.template operator()<fall_n::fe2::history::MaterialHistorySiteRole>("fall_n::MaterialHistorySiteRole");
+    visit.template operator()<fall_n::fe2::history::MaterialHistoryTransferDirection>("fall_n::MaterialHistoryTransferDirection");
     visit.template operator()<fall_n::solve::AdaptiveStatus>("fall_n::MixedControlArcLengthStatus");
     visit.template operator()<fall_n::io::NodalComponent>("fall_n::NodalComponent");
     visit.template operator()<fall_n::solve::LineSearch>("fall_n::NonlinearLineSearchKind");
     visit.template operator()<fall_n::solve::Method>("fall_n::NonlinearSolveMethodKind");
-    visit.template operator()<fall_n::RegularizationPolicyKind>("fall_n::RegularizationPolicyKind");
-    visit.template operator()<fall_n::ResponseStatus>("fall_n::ResponseStatus");
-    visit.template operator()<fall_n::TangentComputationMode>("fall_n::TangentComputationMode");
-    visit.template operator()<fall_n::TangentLinearizationScheme>("fall_n::TangentLinearizationScheme");
-    visit.template operator()<fall_n::TangentValidationNormKind>("fall_n::TangentValidationNormKind");
-    visit.template operator()<fall_n::TangentValidationStatus>("fall_n::TangentValidationStatus");
-    visit.template operator()<fall_n::TwoWayFailureRecoveryMode>("fall_n::TwoWayFailureRecoveryMode");
-    visit.template operator()<fall_n::TwoWayTangentRegularizationMode>("fall_n::TwoWayTangentRegularizationMode");
+    visit.template operator()<fall_n::fe2::RegularizationPolicyKind>("fall_n::RegularizationPolicyKind");
+    visit.template operator()<fall_n::fe2::ResponseStatus>("fall_n::ResponseStatus");
+    visit.template operator()<fall_n::fe2::TangentComputationMode>("fall_n::TangentComputationMode");
+    visit.template operator()<fall_n::fe2::TangentLinearizationScheme>("fall_n::TangentLinearizationScheme");
+    visit.template operator()<fall_n::fe2::TangentValidationNormKind>("fall_n::TangentValidationNormKind");
+    visit.template operator()<fall_n::fe2::TangentValidationStatus>("fall_n::TangentValidationStatus");
+    visit.template operator()<fall_n::fe2::TwoWayFailureRecoveryMode>("fall_n::TwoWayFailureRecoveryMode");
+    visit.template operator()<fall_n::fe2::TwoWayTangentRegularizationMode>("fall_n::TwoWayTangentRegularizationMode");
 
     // local models
-    visit.template operator()<fall_n::LocalModelKind>("fall_n::LocalModelKind");
+    visit.template operator()<fall_n::fe2::LocalModelKind>("fall_n::LocalModelKind");
     visit.template operator()<fall_n::io::vtk::CrackFilter>("fall_n::LocalVTKCrackFilterMode");
     visit.template operator()<fall_n::io::vtk::FieldSet>("fall_n::LocalVTKGaussFieldProfile");
     visit.template operator()<fall_n::io::vtk::OutputLevel>("fall_n::LocalVTKOutputProfile");
     visit.template operator()<fall_n::io::vtk::Placement>("fall_n::LocalVTKPlacementFrame");
-    visit.template operator()<fall_n::SubModelFailureCause>("fall_n::SubModelFailureCause");
-    visit.template operator()<fall_n::SubModelSolveStage>("fall_n::SubModelSolveStage");
+    visit.template operator()<fall_n::fe2::SubModelFailureCause>("fall_n::SubModelFailureCause");
+    visit.template operator()<fall_n::fe2::SubModelSolveStage>("fall_n::SubModelSolveStage");
 
     // model, sections and materials
     visit.template operator()<fall_n::mesh::BiasEnd>("fall_n::LongitudinalBiasLocation");
@@ -251,8 +251,8 @@ TEST_CASE("every label table converts both ways without aliases")
     });
 
     // The single fallback for a value outside a table.
-    CHECK(util::to_string(static_cast<fall_n::CouplingTerminationReason>(99)) == "unknown");
-    CHECK(util::code_of(static_cast<fall_n::CouplingTerminationReason>(99)) == -1);
+    CHECK(util::to_string(static_cast<fall_n::fe2::CouplingTerminationReason>(99)) == "unknown");
+    CHECK(util::code_of(static_cast<fall_n::fe2::CouplingTerminationReason>(99)) == -1);
     // Parsers accept the labels and nothing else.
     CHECK(fall_n::io::vtk::parse_local_vtk_output_profile("padded") ==
           fall_n::io::vtk::OutputLevel::padded);

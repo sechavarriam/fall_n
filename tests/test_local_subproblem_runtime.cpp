@@ -121,7 +121,7 @@ struct RuntimeSolver {
 struct RuntimeBridge {
     RuntimeSolver* solver{nullptr};
     std::vector<Eigen::Vector<double, 6>> strains{};
-    std::vector<std::optional<SectionHomogenizedResponse>> injected{};
+    std::vector<std::optional<fe2::SectionHomogenizedResponse>> injected{};
 
     explicit RuntimeBridge(RuntimeSolver* solver_in, std::size_t sites)
         : solver{solver_in}
@@ -129,32 +129,32 @@ struct RuntimeBridge {
         , injected(sites)
     {}
 
-    [[nodiscard]] ElementKinematics
+    [[nodiscard]] fe2::ElementKinematics
     extract_element_kinematics(std::size_t element_id) const
     {
-        ElementKinematics ek;
+        fe2::ElementKinematics ek;
         ek.element_id = element_id;
         ek.kin_A.eps_0 = 0.25 * solver->time();
         ek.kin_B.eps_0 = 0.75 * solver->time();
         return ek;
     }
 
-    [[nodiscard]] MacroSectionState
-    extract_section_state(const CouplingSite& site) const
+    [[nodiscard]] fe2::MacroSectionState
+    extract_section_state(const fe2::CouplingSite& site) const
     {
-        MacroSectionState state;
+        fe2::MacroSectionState state;
         state.site = site;
         state.strain = strains.at(site.section_gp);
         state.forces = 10.0 * state.strain;
         return state;
     }
 
-    void inject_response(const SectionHomogenizedResponse& response)
+    void inject_response(const fe2::SectionHomogenizedResponse& response)
     {
         injected.at(response.site.section_gp) = response;
     }
 
-    void clear_response(const CouplingSite& site)
+    void clear_response(const fe2::CouplingSite& site)
     {
         injected.at(site.section_gp).reset();
     }
@@ -180,12 +180,12 @@ struct RuntimeLocalModel {
     int end_calls{0};
     bool auto_commit{true};
     bool solve_converged{true};
-    SectionKinematics kin_a{};
-    SectionKinematics kin_b{};
+    fe2::SectionKinematics kin_a{};
+    fe2::SectionKinematics kin_b{};
 
     void update_kinematics(
-        const SectionKinematics& a,
-        const SectionKinematics& b)
+        const fe2::SectionKinematics& a,
+        const fe2::SectionKinematics& b)
     {
         kin_a = a;
         kin_b = b;
@@ -197,18 +197,18 @@ struct RuntimeLocalModel {
         return {.converged = solve_converged};
     }
 
-    [[nodiscard]] SectionHomogenizedResponse
+    [[nodiscard]] fe2::SectionHomogenizedResponse
     section_response(double, double, double) const
     {
-        SectionHomogenizedResponse response;
+        fe2::SectionHomogenizedResponse response;
         response.status =
-            solve_converged ? ResponseStatus::Ok : ResponseStatus::SolveFailed;
+            solve_converged ? fe2::ResponseStatus::Ok : fe2::ResponseStatus::SolveFailed;
         response.forces =
             Eigen::Vector<double, 6>::Constant(static_cast<double>(solve_calls));
         response.tangent =
             (1.0 + static_cast<double>(parent_id)) *
             Eigen::Matrix<double, 6, 6>::Identity();
-        refresh_section_operator_diagnostics(response);
+        fe2::refresh_section_operator_diagnostics(response);
         return response;
     }
 
@@ -249,9 +249,9 @@ struct RuntimeLocalModel {
     }
 };
 
-using RuntimeModel = MultiscaleModel<RuntimeBridge, RuntimeLocalModel>;
+using RuntimeModel = fe2::MultiscaleModel<RuntimeBridge, RuntimeLocalModel>;
 using RuntimeAnalysis =
-    MultiscaleAnalysis<RuntimeSolver, RuntimeBridge, RuntimeLocalModel>;
+    fe2::MultiscaleAnalysis<RuntimeSolver, RuntimeBridge, RuntimeLocalModel>;
 
 [[nodiscard]] RuntimeModel make_runtime_model(
     RuntimeSolver& solver,
@@ -260,7 +260,7 @@ using RuntimeAnalysis =
     RuntimeModel model{RuntimeBridge{&solver, site_count}};
     for (std::size_t i = 0; i < site_count; ++i) {
         model.register_local_model(
-            CouplingSite{
+            fe2::CouplingSite{
                 .macro_element_id = i,
                 .section_gp = i,
                 .xi = 0.0},
@@ -283,12 +283,12 @@ TEST_CASE("adaptive activation skips low-demand sites")
     RuntimeAnalysis analysis(
         solver,
         std::move(model),
-        std::make_unique<LaggedFeedbackCoupling>(),
-        std::make_unique<ForceAndTangentConvergence>(),
-        std::make_unique<NoRelaxation>());
+        std::make_unique<fe2::LaggedFeedbackCoupling>(),
+        std::make_unique<fe2::ForceAndTangentConvergence>(),
+        std::make_unique<fe2::NoRelaxation>());
     analysis.set_coupling_start_step(1);
     analysis.set_local_subproblem_runtime_settings(
-        LocalSubproblemRuntimeSettings{
+        fe2::LocalSubproblemRuntimeSettings{
             .adaptive_activation_enabled = true,
             .activation_generalized_strain_norm = 0.50});
 
@@ -306,7 +306,7 @@ TEST_CASE("adaptive activation skips low-demand sites")
     REQUIRE(analysis.model().macro_bridge().injected[0].has_value());
     CHECK(
         analysis.model().macro_bridge().injected[0]->status ==
-            ResponseStatus::Degraded);
+            fe2::ResponseStatus::Degraded);
 }
 
 TEST_CASE("seed reuse restores the last accepted local checkpoint")
@@ -319,12 +319,12 @@ TEST_CASE("seed reuse restores the last accepted local checkpoint")
     RuntimeAnalysis analysis(
         solver,
         std::move(model),
-        std::make_unique<LaggedFeedbackCoupling>(),
-        std::make_unique<ForceAndTangentConvergence>(),
-        std::make_unique<NoRelaxation>());
+        std::make_unique<fe2::LaggedFeedbackCoupling>(),
+        std::make_unique<fe2::ForceAndTangentConvergence>(),
+        std::make_unique<fe2::NoRelaxation>());
     analysis.set_coupling_start_step(1);
     analysis.set_local_subproblem_runtime_settings(
-        LocalSubproblemRuntimeSettings{
+        fe2::LocalSubproblemRuntimeSettings{
             .seed_state_reuse_enabled = true,
             .restore_seed_before_solve = true});
 
@@ -342,10 +342,10 @@ TEST_CASE("seed reuse restores the last accepted local checkpoint")
 
 TEST_CASE("seed cache budget evicts the oldest inactive seed")
 {
-    LocalSubproblemRuntimeManager<RuntimeLocalModel> runtime;
+    fe2::detail::LocalSubproblemRuntimeManager<RuntimeLocalModel> runtime;
     runtime.resize(3);
     runtime.set_settings(
-        LocalSubproblemRuntimeSettings{
+        fe2::LocalSubproblemRuntimeSettings{
             .seed_state_reuse_enabled = true,
             .restore_seed_before_solve = true,
             .max_cached_seed_states = 2});
@@ -354,19 +354,19 @@ TEST_CASE("seed cache budget evicts the oldest inactive seed")
     for (std::size_t i = 0; i < locals.size(); ++i) {
         locals[i].solve_calls = static_cast<int>(10 + i);
 
-        MacroSectionState macro_state;
+        fe2::MacroSectionState macro_state;
         macro_state.site.section_gp = i;
         macro_state.strain =
             Eigen::Vector<double, 6>::Constant(static_cast<double>(i + 1));
 
-        SectionHomogenizedResponse response;
+        fe2::SectionHomogenizedResponse response;
         response.site = macro_state.site;
-        response.status = ResponseStatus::Ok;
+        response.status = fe2::ResponseStatus::Ok;
         response.forces =
             Eigen::Vector<double, 6>::Constant(static_cast<double>(i + 1));
         response.tangent =
             Eigen::Matrix<double, 6, 6>::Identity();
-        refresh_section_operator_diagnostics(response);
+        fall_n::fe2::refresh_section_operator_diagnostics(response);
 
         runtime.save_accepted_state(i, locals[i], response, macro_state);
     }
@@ -388,17 +388,17 @@ TEST_CASE("seed cache budget evicts the oldest inactive seed")
 
 TEST_CASE("adaptive activation uses deactivation hysteresis")
 {
-    LocalSubproblemRuntimeManager<RuntimeLocalModel> runtime;
+    fe2::detail::LocalSubproblemRuntimeManager<RuntimeLocalModel> runtime;
     runtime.resize(1);
     runtime.set_settings(
-        LocalSubproblemRuntimeSettings{
+        fe2::LocalSubproblemRuntimeSettings{
             .adaptive_activation_enabled = true,
             .keep_active_once_triggered = false,
             .deactivation_metric_threshold = 0.40,
             .activation_generalized_strain_norm = 1.0});
 
     // Activates above the upper gate.
-    MacroSectionState macro_state;
+    fe2::MacroSectionState macro_state;
     macro_state.strain.setZero();
     macro_state.strain[0] = 1.20;
     CHECK(runtime.should_solve(0, macro_state));
@@ -414,9 +414,9 @@ TEST_CASE("adaptive activation uses deactivation hysteresis")
 
 TEST_CASE("runtime summary reports accumulated site costs")
 {
-    LocalSubproblemRuntimeManager<RuntimeLocalModel> runtime;
+    fe2::detail::LocalSubproblemRuntimeManager<RuntimeLocalModel> runtime;
     runtime.resize(3);
-    runtime.set_settings(LocalSubproblemRuntimeSettings{
+    runtime.set_settings(fe2::LocalSubproblemRuntimeSettings{
         .profiling_enabled = true});
 
     runtime.record_solve_attempt(0, 1.0, true);

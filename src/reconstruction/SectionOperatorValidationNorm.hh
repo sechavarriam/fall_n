@@ -10,7 +10,7 @@
 
 #include "../analysis/MultiscaleTypes.hh"
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 struct SectionOperatorValidationScales {
     TangentValidationNormKind norm{
@@ -269,6 +269,6 @@ compute_section_vector_validation_metrics(
     return metrics;
 }
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_RECONSTRUCTION_SECTION_OPERATOR_VALIDATION_NORM_HH

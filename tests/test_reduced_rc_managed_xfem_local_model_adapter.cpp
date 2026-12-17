@@ -13,9 +13,9 @@
 
 namespace {
 
-fall_n::ReducedRCManagedLocalPatchSpec make_patch()
+fall_n::fe2::ReducedRCManagedLocalPatchSpec make_patch()
 {
-    fall_n::ReducedRCManagedLocalPatchSpec patch{};
+    fall_n::fe2::ReducedRCManagedLocalPatchSpec patch{};
     patch.site_index = 2;
     patch.z_over_l = 0.12;
     patch.characteristic_length_m = 0.10;
@@ -29,7 +29,7 @@ fall_n::ReducedRCManagedLocalPatchSpec make_patch()
 
 // Three macro samples with linearly growing drift, curvature and resultants.
 std::vector<fall_n::ReducedRCStructuralReplaySample> make_history(
-    const fall_n::ReducedRCManagedLocalPatchSpec& patch)
+    const fall_n::fe2::ReducedRCManagedLocalPatchSpec& patch)
 {
     std::vector<fall_n::ReducedRCStructuralReplaySample> history(3);
     for (std::size_t i = 0; i < history.size(); ++i) {
@@ -53,18 +53,18 @@ std::vector<fall_n::ReducedRCStructuralReplaySample> make_history(
 
 TEST_CASE("prism axes preserve the beam-section curvature signs") {
     const double eps =
-        fall_n::ReducedRCManagedXfemLocalModelAdapter::
+        fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter::
             prism_section_axial_strain_from_beam_generalized(
                 0.001, 0.010, -0.004, 0.25, -0.10);
     CHECK(std::abs(eps - 0.0039) < 1.0e-14);
 
     // A positive beam kappa_y extends the positive prism-x fibres.
     const double u_plus =
-        fall_n::ReducedRCManagedXfemLocalModelAdapter::
+        fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter::
             prism_top_axial_displacement_from_beam_generalized(
                 0.002, 3.0, 0.010, 0.0, 0.25, 0.0);
     const double u_minus =
-        fall_n::ReducedRCManagedXfemLocalModelAdapter::
+        fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter::
             prism_top_axial_displacement_from_beam_generalized(
                 0.002, 3.0, 0.010, 0.0, -0.25, 0.0);
     CHECK(u_plus > u_minus);
@@ -72,9 +72,9 @@ TEST_CASE("prism axes preserve the beam-section curvature signs") {
 
 TEST_CASE("local curvature sign probe") {
     const auto patch = make_patch();
-    fall_n::ReducedRCManagedXfemLocalModelAdapter adapter;
+    fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter adapter;
     const bool initialized = adapter.initialize_managed_local_model(patch);
-    fall_n::ReducedRCManagedLocalBoundarySample sample{};
+    fall_n::fe2::ReducedRCManagedLocalBoundarySample sample{};
     sample.site_index = patch.site_index;
     sample.sample_index = 1;
     sample.pseudo_time = 0.01;
@@ -88,7 +88,7 @@ TEST_CASE("local curvature sign probe") {
         initialized && adapter.apply_macro_boundary_sample(sample);
     const auto step = boundary_ok
         ? adapter.solve_current_pseudo_time_step(sample)
-        : fall_n::ReducedRCManagedLocalStepResult{};
+        : fall_n::fe2::ReducedRCManagedLocalStepResult{};
     const auto response = adapter.homogenized_section_response();
 
     // The probe converges and exports a moment response.
@@ -103,7 +103,7 @@ TEST_CASE("local curvature sign probe") {
 TEST_CASE("local replay keeps one persistent model") {
     const auto patch = make_patch();
     const auto history = make_history(patch);
-    fall_n::ReducedRCManagedXfemLocalModelAdapter adapter;
+    fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter adapter;
     const auto replay = fall_n::run_reduced_rc_managed_local_model_replay(
         history,
         patch,
@@ -130,7 +130,7 @@ TEST_CASE("local replay keeps one persistent model") {
 }
 
 TEST_CASE("grid-aligned default crack planes are nudged off the grid") {
-    fall_n::ReducedRCManagedLocalPatchSpec aligned_patch = make_patch();
+    fall_n::fe2::ReducedRCManagedLocalPatchSpec aligned_patch = make_patch();
     aligned_patch.nz = 10;
     aligned_patch.characteristic_length_m = 0.30;
 
@@ -142,7 +142,7 @@ TEST_CASE("grid-aligned default crack planes are nudged off the grid") {
     aligned_history[0].moment_y_mn_m = 0.01;
     aligned_history[0].base_shear_mn = 0.002;
 
-    fall_n::ReducedRCManagedXfemLocalModelAdapter aligned_adapter;
+    fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter aligned_adapter;
     const auto aligned_replay =
         fall_n::run_reduced_rc_managed_local_model_replay(
             aligned_history,
@@ -155,7 +155,7 @@ TEST_CASE("grid-aligned default crack planes are nudged off the grid") {
 }
 
 TEST_CASE("macro-inferred crack position and both-end bias") {
-    fall_n::ReducedRCManagedLocalPatchSpec biased_patch = make_patch();
+    fall_n::fe2::ReducedRCManagedLocalPatchSpec biased_patch = make_patch();
     biased_patch.nz = 6;
     biased_patch.characteristic_length_m = 0.60;
     biased_patch.crack_z_over_l = 0.18;
@@ -163,7 +163,7 @@ TEST_CASE("macro-inferred crack position and both-end bias") {
     biased_patch.longitudinal_bias_location =
         fall_n::ReducedRCLocalLongitudinalBiasLocation::both_ends;
 
-    fall_n::ReducedRCManagedXfemLocalModelAdapter adapter;
+    fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter adapter;
     const bool ok = adapter.initialize_managed_local_model(biased_patch);
 
     CHECK(ok);
@@ -190,7 +190,7 @@ TEST_CASE("macro-inferred crack position and both-end bias") {
 }
 
 TEST_CASE("mesh refinement bias independent of the crack site") {
-    fall_n::ReducedRCManagedLocalPatchSpec refined_patch = make_patch();
+    fall_n::fe2::ReducedRCManagedLocalPatchSpec refined_patch = make_patch();
     refined_patch.nz = 6;
     refined_patch.characteristic_length_m = 0.60;
     refined_patch.crack_z_over_l = 0.10;
@@ -200,7 +200,7 @@ TEST_CASE("mesh refinement bias independent of the crack site") {
         fall_n::ReducedRCLocalLongitudinalBiasLocation::both_ends;
     refined_patch.mesh_refinement_location_explicit = true;
 
-    fall_n::ReducedRCManagedXfemLocalModelAdapter adapter;
+    fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter adapter;
     const bool ok = adapter.initialize_managed_local_model(refined_patch);
 
     CHECK(ok);
@@ -223,13 +223,13 @@ TEST_CASE("mesh refinement bias independent of the crack site") {
 }
 
 TEST_CASE("prescribed arbitrary crack planes") {
-    fall_n::ReducedRCManagedLocalPatchSpec prescribed_patch = make_patch();
+    fall_n::fe2::ReducedRCManagedLocalPatchSpec prescribed_patch = make_patch();
     prescribed_patch.nz = 3;
     prescribed_patch.characteristic_length_m = 0.30;
     prescribed_patch.xfem_multiplane_mode =
-        fall_n::ReducedRCManagedLocalMultiplaneMode::prescribed;
+        fall_n::fe2::ReducedRCManagedLocalMultiplaneMode::prescribed;
     prescribed_patch.crack_planes.push_back(
-        fall_n::ReducedRCManagedLocalCrackPlaneSpec{
+        fall_n::fe2::ReducedRCManagedLocalCrackPlaneSpec{
             .point = {0.0, 0.0, 0.11},
             .normal = {0.20, 0.35, 1.0},
             .plane_id = 10,
@@ -241,7 +241,7 @@ TEST_CASE("prescribed arbitrary crack planes") {
             .criterion_value = 0.0,
             .active = true});
 
-    fall_n::ReducedRCManagedXfemLocalModelAdapter adapter;
+    fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter adapter;
     const bool ok =
         adapter.initialize_managed_local_model(prescribed_patch);
 
@@ -258,17 +258,17 @@ TEST_CASE("prescribed arbitrary crack planes") {
 }
 
 TEST_CASE("hybrid mode activates an automatic plane after an accepted step") {
-    fall_n::ReducedRCManagedLocalPatchSpec hybrid_patch = make_patch();
+    fall_n::fe2::ReducedRCManagedLocalPatchSpec hybrid_patch = make_patch();
     hybrid_patch.nz = 3;
     hybrid_patch.characteristic_length_m = 0.30;
     hybrid_patch.xfem_multiplane_mode =
-        fall_n::ReducedRCManagedLocalMultiplaneMode::hybrid;
+        fall_n::fe2::ReducedRCManagedLocalMultiplaneMode::hybrid;
     hybrid_patch.xfem_auto_plane_max_count = 1;
     hybrid_patch.xfem_auto_plane_onset_multiplier = 0.0;
     hybrid_patch.xfem_auto_plane_min_angle_deg = 5.0;
     hybrid_patch.xfem_auto_plane_min_spacing_factor = 0.0;
     hybrid_patch.crack_planes.push_back(
-        fall_n::ReducedRCManagedLocalCrackPlaneSpec{
+        fall_n::fe2::ReducedRCManagedLocalCrackPlaneSpec{
             .point = {0.0, 0.0, 0.08},
             .normal = {1.0, 0.0, 0.0},
             .plane_id = 10,
@@ -277,10 +277,10 @@ TEST_CASE("hybrid mode activates an automatic plane after an accepted step") {
                 fall_n::ReducedRCManagedLocalCrackPlaneSource::prescribed,
             .active = true});
 
-    fall_n::ReducedRCManagedXfemLocalModelAdapter adapter;
+    fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter adapter;
     const bool initialized =
         adapter.initialize_managed_local_model(hybrid_patch);
-    fall_n::ReducedRCManagedLocalBoundarySample sample{};
+    fall_n::fe2::ReducedRCManagedLocalBoundarySample sample{};
     sample.site_index = hybrid_patch.site_index;
     sample.sample_index = 12;
     sample.pseudo_time = 0.20;
@@ -293,7 +293,7 @@ TEST_CASE("hybrid mode activates an automatic plane after an accepted step") {
         initialized && adapter.apply_macro_boundary_sample(sample);
     const auto step = boundary_ok
         ? adapter.solve_current_pseudo_time_step(sample)
-        : fall_n::ReducedRCManagedLocalStepResult{};
+        : fall_n::fe2::ReducedRCManagedLocalStepResult{};
 
     bool saw_auto_plane = false;
     for (const auto& record : adapter.crack_plane_sequence_records()) {
@@ -318,22 +318,22 @@ TEST_CASE("automatic mode stays solvable after the first activation") {
     // per-node enriched DOF count is sized from the total plane count. Unless the
     // rebuild accounts for this, every enriched node owns a 3-DOF block that no
     // element assembles, leaving identically zero rows in the Jacobian.
-    fall_n::ReducedRCManagedLocalPatchSpec auto_patch = make_patch();
+    fall_n::fe2::ReducedRCManagedLocalPatchSpec auto_patch = make_patch();
     auto_patch.nz = 3;
     auto_patch.characteristic_length_m = 0.30;
     auto_patch.xfem_multiplane_mode =
-        fall_n::ReducedRCManagedLocalMultiplaneMode::automatic;
+        fall_n::fe2::ReducedRCManagedLocalMultiplaneMode::automatic;
     auto_patch.xfem_auto_plane_max_count = 1;
     auto_patch.xfem_auto_plane_onset_multiplier = 0.0;
     auto_patch.xfem_auto_plane_min_angle_deg = 5.0;
     auto_patch.xfem_auto_plane_min_spacing_factor = 0.0;
 
-    fall_n::ReducedRCManagedXfemLocalModelAdapter adapter;
+    fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter adapter;
     const bool initialized =
         adapter.initialize_managed_local_model(auto_patch);
 
     const auto step_at = [&](int index, double time, double uz) {
-        fall_n::ReducedRCManagedLocalBoundarySample sample{};
+        fall_n::fe2::ReducedRCManagedLocalBoundarySample sample{};
         sample.site_index = auto_patch.site_index;
         sample.sample_index = index;
         sample.pseudo_time = time;
@@ -341,14 +341,14 @@ TEST_CASE("automatic mode stays solvable after the first activation") {
         sample.z_over_l = auto_patch.crack_z_over_l;
         sample.imposed_top_translation_m = Eigen::Vector3d{0.0, 0.0, uz};
         if (!adapter.apply_macro_boundary_sample(sample)) {
-            return fall_n::ReducedRCManagedLocalStepResult{};
+            return fall_n::fe2::ReducedRCManagedLocalStepResult{};
         }
         return adapter.solve_current_pseudo_time_step(sample);
     };
 
     const auto first = initialized
         ? step_at(12, 0.20, 1.0e-4)
-        : fall_n::ReducedRCManagedLocalStepResult{};
+        : fall_n::fe2::ReducedRCManagedLocalStepResult{};
     // The first step converges and activates a plane.
     CHECK((initialized && first.converged));
     CHECK(adapter.active_crack_plane_count() >= 1);
@@ -362,12 +362,12 @@ TEST_CASE("dual-resultant replay keeps the section moment observable") {
     const auto patch = make_patch();
     const auto history = make_history(patch);
 
-    fall_n::ReducedRCManagedXfemLocalModelAdapterOptions options{};
+    fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions options{};
     options.downscaling_mode =
-        fall_n::ReducedRCManagedXfemLocalModelAdapterOptions::
+        fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions::
             DownscalingMode::macro_resultant_compliance;
     options.local_transition_steps = 2;
-    fall_n::ReducedRCManagedXfemLocalModelAdapter adapter{options};
+    fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter adapter{options};
 
     const auto replay = fall_n::run_reduced_rc_managed_local_model_replay(
         history,

@@ -44,7 +44,7 @@
 #include "../reconstruction/FieldTransfer.hh"
 #include "../reconstruction/SectionOperatorValidationNorm.hh"
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 template <solve::Checkpointable MacroSolverT,
           typename MacroBridgeT,
@@ -78,13 +78,13 @@ private:
 
     std::unique_ptr<CouplingAlgorithm>   algorithm_;
     std::unique_ptr<CouplingConvergence> convergence_;
-    std::unique_ptr<RelaxationPolicy>    relaxation_;
+    std::unique_ptr<detail::RelaxationPolicy>    relaxation_;
     //  One relaxation instance per coupling site.  Stateless policies behave
     //  exactly as before; stateful ones (Aitken) need the separation so the
     //  history of one site never overwrites the history of another.
-    mutable std::vector<std::unique_ptr<RelaxationPolicy>> site_relaxations_{};
+    mutable std::vector<std::unique_ptr<detail::RelaxationPolicy>> site_relaxations_{};
 
-    [[nodiscard]] RelaxationPolicy& site_relaxation_(std::size_t site) const
+    [[nodiscard]] detail::RelaxationPolicy& site_relaxation_(std::size_t site) const
     {
         if (site_relaxations_.size() <= site) {
             site_relaxations_.resize(site + 1);
@@ -135,7 +135,7 @@ private:
     // the tangent floors independent of the unit system. Kept across
     // checkpoint restores of the same analysis object.
     std::vector<std::optional<StrainScale>> tangent_scales_{};
-    LocalSubproblemRuntimeManager<LocalModelT> local_runtime_{};
+    detail::LocalSubproblemRuntimeManager<LocalModelT> local_runtime_{};
 
     [[nodiscard]] static double force_gap_(
         const SectionHomogenizedResponse& a,
@@ -327,7 +327,7 @@ private:
             return;
         }
 
-        blend_section_response(response, *accepted_reference, alpha);
+        detail::blend_section_response(response, *accepted_reference, alpha);
         response.regularization =
             RegularizationPolicyKind::TwoWayFeedbackWorkGapLimiter;
         response.forces_consistent_with_tangent = false;
@@ -647,7 +647,7 @@ private:
                 predictor_admissibility_backtrack_factor_, attempt);
             filtered = predictor;
             for (std::size_t i = 0; i < filtered.size(); ++i) {
-                blend_section_response(filtered[i], baseline[i], alpha);
+                detail::blend_section_response(filtered[i], baseline[i], alpha);
             }
             last_report_.predictor_admissibility_attempts = attempt;
             last_report_.predictor_admissibility_last_alpha = alpha;
@@ -1436,7 +1436,7 @@ private:
                         std::pow(macro_failure_backtrack_factor_, attempt);
                     active_predictor = predictor;
                     for (std::size_t i = 0; i < active_predictor.size(); ++i) {
-                        blend_section_response(
+                        detail::blend_section_response(
                             active_predictor[i],
                             macro_backtrack_baseline[i],
                             last_report_.macro_backtracking_last_alpha);
@@ -1652,7 +1652,7 @@ private:
                             attempt);
                         alpha = std::max(
                             site_adaptive_relaxation_.min_alpha, alpha);
-                        blend_section_response(
+                        detail::blend_section_response(
                             trial, active_predictor[i], alpha);
                         const double trial_force_residual =
                             force_residual_metric_(macro_state, trial);
@@ -1728,7 +1728,7 @@ private:
                     std::max(last_report_.max_tangent_column_residual_rel,
                              last_report_.tangent_column_residuals_rel[i]);
 
-                append_site_iteration_record(
+                detail::append_site_iteration_record(
                     last_report_,
                     iter + 1,
                     i,
@@ -2061,7 +2061,7 @@ public:
         std::unique_ptr<CouplingAlgorithm> algorithm,
         std::unique_ptr<CouplingConvergence> convergence =
             std::make_unique<ForceAndTangentConvergence>(),
-        std::unique_ptr<RelaxationPolicy> relaxation =
+        std::unique_ptr<detail::RelaxationPolicy> relaxation =
             std::make_unique<NoRelaxation>(),
         ExecutorT executor = {})
         : model_{std::move(model)}
@@ -2228,13 +2228,13 @@ public:
         return analysis_steps_;
     }
 
-    [[nodiscard]] const LocalSubproblemRuntimeManager<LocalModelT>&
+    [[nodiscard]] const detail::LocalSubproblemRuntimeManager<LocalModelT>&
     local_subproblem_runtime() const noexcept
     {
         return local_runtime_;
     }
 
-    [[nodiscard]] LocalSubproblemRuntimeManager<LocalModelT>&
+    [[nodiscard]] detail::LocalSubproblemRuntimeManager<LocalModelT>&
     local_subproblem_runtime() noexcept
     {
         return local_runtime_;
@@ -2345,6 +2345,6 @@ public:
     }
 };
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_ANALYSIS_MULTISCALE_ANALYSIS_HH

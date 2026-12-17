@@ -8,7 +8,7 @@
 
 #include <petsc.h>
 
-using fall_n::CouplingTerminationReason;
+using fall_n::fe2::CouplingTerminationReason;
 using fall_n::table_cyclic_validation::CyclicValidationRunConfig;
 using fall_n::table_cyclic_validation::ValidationProtocolPreset;
 using fall_n::table_cyclic_validation::extract_base_shear_x_struct_model;
@@ -80,7 +80,7 @@ int main()
             extract_base_shear_x_struct_model(model, ctx.base_nodes);
 
         std::cout << "[INFO] case5_frontier_probe step_ok=" << ok
-                  << " termination=" << fall_n::to_string(report.termination_reason)
+                  << " termination=" << fall_n::fe2::to_string(report.termination_reason)
                   << " failed_submodels=" << report.failed_submodels
                   << " rollback=" << report.rollback_performed
                   << " iterations=" << report.iterations
@@ -144,7 +144,7 @@ int main()
                       << " (frontier observed, not asserted)\n";
         }
         if (report.termination_reason ==
-                CouplingTerminationReason::MicroSolveFailed) {
+                fall_n::fe2::CouplingTerminationReason::MicroSolveFailed) {
             std::cout << "  [probe] termination_reason=MicroSolveFailed"
                       << " (frontier observed, not asserted)\n";
         }

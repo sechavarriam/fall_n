@@ -24,7 +24,7 @@ namespace {
          : std::numeric_limits<double>::quiet_NaN();
 }
 
-[[nodiscard]] bool has_attempted_local_state(const SubModelSolverResult& solve)
+[[nodiscard]] bool has_attempted_local_state(const fe2::SubModelSolverResult& solve)
 {
     return solve.converged || solve.achieved_fraction > 0.0;
 }

@@ -12,9 +12,9 @@
 
 namespace {
 
-fall_n::ReducedRCManagedLocalPatchSpec make_patch()
+fall_n::fe2::ReducedRCManagedLocalPatchSpec make_patch()
 {
-    fall_n::ReducedRCManagedLocalPatchSpec patch{};
+    fall_n::fe2::ReducedRCManagedLocalPatchSpec patch{};
     patch.site_index = 4;
     patch.characteristic_length_m = 0.12;
     patch.section_width_m = 0.20;
@@ -31,11 +31,11 @@ fall_n::ReducedRCManagedLocalPatchSpec make_patch()
     return patch;
 }
 
-fall_n::ReducedRCManagedXfemLocalModelAdapterOptions make_options()
+fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions make_options()
 {
-    fall_n::ReducedRCManagedXfemLocalModelAdapterOptions options{};
+    fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions options{};
     options.downscaling_mode =
-        fall_n::ReducedRCManagedXfemLocalModelAdapterOptions::
+        fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions::
             DownscalingMode::section_kinematics_only;
     options.local_transition_steps = 1;
     return options;
@@ -43,8 +43,8 @@ fall_n::ReducedRCManagedXfemLocalModelAdapterOptions make_options()
 
 } // namespace
 
-static_assert(fall_n::LocalModelAdapter<
-              fall_n::ManagedXfemSubscaleEvolver>);
+static_assert(fall_n::fe2::LocalModelAdapter<
+              fall_n::fe2::ManagedXfemSubscaleEvolver>);
 
 TEST_CASE("VTK output directories are named by site and parent element")
 {
@@ -57,7 +57,7 @@ TEST_CASE("VTK output directories are named by site and parent element")
         "fall_n_managed_xfem_site_id_test";
     std::filesystem::remove_all(vtk_root);
 
-    fall_n::ManagedXfemSubscaleEvolver indexed{42, patch, options};
+    fall_n::fe2::ManagedXfemSubscaleEvolver indexed{42, patch, options};
     indexed.configure_vtk_output(vtk_root);
     CHECK(std::filesystem::exists(
         vtk_root / "site_00004_element_00042"));
@@ -66,7 +66,7 @@ TEST_CASE("VTK output directories are named by site and parent element")
     auto zero_site_patch = patch;
     zero_site_patch.site_index = 0;
     zero_site_patch.crack_position_inferred_from_macro = true;
-    fall_n::ManagedXfemSubscaleEvolver zero_site{
+    fall_n::fe2::ManagedXfemSubscaleEvolver zero_site{
         42, zero_site_patch, options};
     zero_site.configure_vtk_output(vtk_root);
     CHECK(std::filesystem::exists(
@@ -77,7 +77,7 @@ TEST_CASE("VTK output directories are named by site and parent element")
 
 TEST_CASE("adaptive transition control picks steps and bisections from the demand")
 {
-    fall_n::ManagedXfemAdaptiveTransitionPolicy policy{};
+    fall_n::fe2::ManagedXfemAdaptiveTransitionPolicy policy{};
     policy.enabled = true;
     policy.min_transition_steps = 1;
     policy.base_transition_steps = 2;
@@ -90,7 +90,7 @@ TEST_CASE("adaptive transition control picks steps and bisections from the deman
     // A small control increment takes the fast path.
     Eigen::Vector<double, 6> delta = Eigen::Vector<double, 6>::Zero();
     const auto fast =
-        fall_n::select_managed_xfem_transition_control(
+        fall_n::fe2::select_managed_xfem_transition_control(
             policy, 2, 5, delta, 2, false);
     CHECK(fast.adaptive);
     CHECK(fast.transition_steps == 1);
@@ -100,7 +100,7 @@ TEST_CASE("adaptive transition control picks steps and bisections from the deman
     // A large curvature increment takes the maximum.
     delta[1] = 2.0 * policy.curvature_scale;
     const auto critical =
-        fall_n::select_managed_xfem_transition_control(
+        fall_n::fe2::select_managed_xfem_transition_control(
             policy, 2, 5, delta, 2, false);
     CHECK(critical.transition_steps == 8);
     CHECK(critical.max_bisections == 10);
@@ -109,7 +109,7 @@ TEST_CASE("adaptive transition control picks steps and bisections from the deman
     // Many iterations in the previous solve also take the maximum.
     delta.setZero();
     const auto pressure =
-        fall_n::select_managed_xfem_transition_control(
+        fall_n::fe2::select_managed_xfem_transition_control(
             policy, 2, 5, delta, 7, false);
     CHECK(pressure.transition_steps == 8);
     CHECK(pressure.max_bisections == 10);
@@ -118,10 +118,10 @@ TEST_CASE("adaptive transition control picks steps and bisections from the deman
 
 TEST_CASE("macro relative top translation replaces the imposed translation")
 {
-    fall_n::ReducedRCManagedLocalBoundarySample boundary{};
+    fall_n::fe2::ReducedRCManagedLocalBoundarySample boundary{};
     boundary.imposed_top_translation_m =
         Eigen::Vector3d{0.0, 0.0, 99.0};
-    fall_n::impose_macro_relative_top_translation(
+    fall_n::fe2::detail::impose_macro_relative_top_translation(
         boundary, Eigen::Vector3d{1.2e-6, -4.0e-7, 7.0e-7});
     CHECK(std::abs(boundary.tip_drift_m - 1.2e-6) < 1.0e-14);
     CHECK(std::abs(boundary.imposed_top_translation_m.x() - 1.2e-6) <
@@ -137,10 +137,10 @@ TEST_CASE("evolver solves, reports a section response and restores checkpoints")
     const auto patch = make_patch();
     const auto options = make_options();
 
-    fall_n::ManagedXfemSubscaleEvolver evolver{4, patch, options};
+    fall_n::fe2::ManagedXfemSubscaleEvolver evolver{4, patch, options};
 
-    fall_n::SectionKinematics kin_a{};
-    fall_n::SectionKinematics kin_b{};
+    fall_n::fe2::SectionKinematics kin_a{};
+    fall_n::fe2::SectionKinematics kin_b{};
     kin_a.E = kin_b.E = options.concrete_elastic_modulus_mpa;
     kin_a.nu = kin_b.nu = options.concrete_poisson_ratio;
     kin_a.G = kin_b.G =
@@ -158,7 +158,7 @@ TEST_CASE("evolver solves, reports a section response and restores checkpoints")
 
     const auto response = evolver.section_response(
         patch.section_width_m, patch.section_depth_m);
-    CHECK(response.status == fall_n::ResponseStatus::Ok);
+    CHECK(response.status == fall_n::fe2::ResponseStatus::Ok);
     CHECK(response.tangent(0, 0) > 0.0);
     CHECK(std::isfinite(response.tangent(1, 1)));
     CHECK(std::abs(response.tangent(1, 1)) > 0.0);
@@ -166,27 +166,27 @@ TEST_CASE("evolver solves, reports a section response and restores checkpoints")
     CHECK(std::abs(response.tangent(2, 2)) > 0.0);
 
     // A forced finite-difference tangent fills the axial and bending columns only.
-    fall_n::HomogenizedTangentFiniteDifferenceSettings fd_settings{};
+    fall_n::fe2::HomogenizedTangentFiniteDifferenceSettings fd_settings{};
     fd_settings.scheme =
-        fall_n::HomogenizedFiniteDifferenceScheme::Forward;
+        fall_n::fe2::HomogenizedFiniteDifferenceScheme::Forward;
     fd_settings.relative_perturbation = 5.0e-5;
     fd_settings.absolute_perturbation_floor = 1.0e-7;
     evolver.set_finite_difference_tangent_settings(fd_settings);
     evolver.set_tangent_computation_mode(
-        fall_n::TangentComputationMode::ForceAdaptiveFiniteDifference);
+        fall_n::fe2::TangentComputationMode::ForceAdaptiveFiniteDifference);
     const auto fd_response = evolver.section_response(
         patch.section_width_m, patch.section_depth_m, 1.0e-7);
     CHECK(fd_response.tangent_scheme ==
-          fall_n::TangentLinearizationScheme::AdaptiveFiniteDifference);
+          fall_n::fe2::TangentLinearizationScheme::AdaptiveFiniteDifference);
     CHECK(fd_response.condensed_tangent_status ==
-          fall_n::CondensedTangentStatus::ForcedAdaptiveFiniteDifference);
+          fall_n::fe2::CondensedTangentStatus::ForcedAdaptiveFiniteDifference);
     CHECK(fd_response.tangent_column_valid[0]);
     CHECK(fd_response.tangent_column_valid[1]);
     CHECK(fd_response.tangent_column_valid[2]);
     CHECK(!fd_response.tangent_column_valid[3]);
     CHECK(fd_response.perturbation_sizes[0] > 0.0);
     evolver.set_tangent_computation_mode(
-        fall_n::TangentComputationMode::PreferLinearizedCondensation);
+        fall_n::fe2::TangentComputationMode::PreferLinearizedCondensation);
 
     // Restoring a checkpoint rewinds the step count and keeps the initialization count.
     const auto checkpoint = evolver.capture_checkpoint();
@@ -212,7 +212,7 @@ TEST_CASE("evolver solves, reports a section response and restores checkpoints")
               .last_committed_sample() != nullptr);
 
     const auto taxonomy =
-        fall_n::ManagedXfemSubscaleEvolver::local_model_taxonomy();
+        fall_n::fe2::ManagedXfemSubscaleEvolver::local_model_taxonomy();
     CHECK(taxonomy.discretization_kind ==
           fall_n::LocalModelDiscretizationKind::xfem_enriched_continuum);
     CHECK(taxonomy.suitable_for_future_multiscale_local_model);

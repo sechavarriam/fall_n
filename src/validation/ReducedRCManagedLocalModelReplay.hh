@@ -57,6 +57,10 @@ enum class ReducedRCManagedLocalCrackPlaneSource {
     macro_inferred = 3
 };
 
+}  // namespace fall_n
+
+namespace fall_n::fe2 {
+
 enum class ReducedRCManagedLocalMultiplaneMode {
     single_horizontal,
     prescribed,
@@ -91,6 +95,10 @@ struct ReducedRCManagedLocalCrackPlaneSequenceRecord {
     double criterion_value{0.0};
     std::string_view status{"unknown"};
 };
+
+}  // namespace fall_n::fe2
+
+namespace fall_n {
 
 [[nodiscard]] constexpr std::string_view to_string(
     ReducedRCManagedLocalBoundaryMode mode) noexcept
@@ -136,6 +144,10 @@ struct ReducedRCManagedLocalCrackPlaneSequenceRecord {
     return "unknown_reduced_rc_managed_local_crack_plane_source";
 }
 
+}  // namespace fall_n
+
+namespace fall_n::fe2 {
+
 [[nodiscard]] constexpr std::string_view to_string(
     ReducedRCManagedLocalMultiplaneMode mode) noexcept
 {
@@ -151,6 +163,10 @@ struct ReducedRCManagedLocalCrackPlaneSequenceRecord {
     }
     return "unknown_reduced_rc_managed_local_multiplane_mode";
 }
+
+}  // namespace fall_n::fe2
+
+namespace fall_n {
 
 enum class ReducedRCManagedLocalReplayStatus {
     not_run,
@@ -177,6 +193,10 @@ enum class ReducedRCManagedLocalReplayStatus {
     }
     return "unknown_reduced_rc_managed_local_replay_status";
 }
+
+}  // namespace fall_n
+
+namespace fall_n::fe2 {
 
 struct ReducedRCManagedLocalPatchSpec {
     std::size_t site_index{0};
@@ -254,20 +274,24 @@ struct ReducedRCManagedLocalStepResult {
     std::string_view status_label{"converged"};
 };
 
+}  // namespace fall_n::fe2
+
+namespace fall_n {
+
 struct ReducedRCManagedLocalReplaySettings {
     bool stop_on_first_failure{true};
     double default_axial_strain{0.0};
-    MaterialHistorySeedPolicy material_history_seed_policy{
-        MaterialHistorySeedPolicy::SeedThenReplayIncrement};
+    fe2::history::MaterialHistorySeedPolicy material_history_seed_policy{
+        fe2::history::MaterialHistorySeedPolicy::SeedThenReplayIncrement};
     bool build_macro_material_history_packet{true};
     //  Optional observer invoked after every accepted local step with the
     //  sample index, the boundary sample that was imposed, the step result and
     //  the per-sample (unfiltered) upscaled response.  Used by downscaling
     //  audits to trace the return-moment trajectory; empty by default.
     std::function<void(std::size_t,
-                       const ReducedRCManagedLocalBoundarySample&,
-                       const ReducedRCManagedLocalStepResult&,
-                       const UpscalingResult&)> on_accepted_step{};
+                       const fe2::ReducedRCManagedLocalBoundarySample&,
+                       const fe2::ReducedRCManagedLocalStepResult&,
+                       const fe2::UpscalingResult&)> on_accepted_step{};
 };
 
 struct ReducedRCManagedLocalReplayResult {
@@ -283,8 +307,8 @@ struct ReducedRCManagedLocalReplayResult {
     double accumulated_abs_work_mn_mm{0.0};
     double max_damage_indicator{0.0};
     double peak_abs_steel_stress_mpa{0.0};
-    MaterialHistoryTransferPacket macro_material_history{};
-    UpscalingResult homogenized_response{};
+    fe2::history::MaterialHistoryTransferPacket macro_material_history{};
+    fe2::UpscalingResult homogenized_response{};
     std::string_view failure_reason{};
 
     [[nodiscard]] bool completed() const noexcept
@@ -296,26 +320,26 @@ struct ReducedRCManagedLocalReplayResult {
 template <typename Adapter>
 concept ReducedRCManagedLocalModelAdapter =
     requires(Adapter adapter,
-             const ReducedRCManagedLocalPatchSpec& patch,
-             const ReducedRCManagedLocalBoundarySample& sample) {
+             const fe2::ReducedRCManagedLocalPatchSpec& patch,
+             const fe2::ReducedRCManagedLocalBoundarySample& sample) {
         { adapter.initialize_managed_local_model(patch) } ->
             std::convertible_to<bool>;
         { adapter.apply_macro_boundary_sample(sample) } ->
             std::convertible_to<bool>;
         { adapter.solve_current_pseudo_time_step(sample) } ->
-            std::same_as<ReducedRCManagedLocalStepResult>;
+            std::same_as<fe2::ReducedRCManagedLocalStepResult>;
         { adapter.homogenized_section_response() } ->
-            std::same_as<UpscalingResult>;
+            std::same_as<fe2::UpscalingResult>;
     };
 
-[[nodiscard]] inline ReducedRCManagedLocalBoundarySample
+[[nodiscard]] inline fe2::ReducedRCManagedLocalBoundarySample
 make_reduced_rc_managed_local_boundary_sample(
     const ReducedRCStructuralReplaySample& sample,
-    const ReducedRCManagedLocalPatchSpec& patch,
+    const fe2::ReducedRCManagedLocalPatchSpec& patch,
     std::size_t sample_index,
     double axial_strain = 0.0)
 {
-    ReducedRCManagedLocalBoundarySample out{};
+    fe2::ReducedRCManagedLocalBoundarySample out{};
     out.site_index = sample.site_index;
     out.sample_index = sample_index;
     out.pseudo_time = sample.pseudo_time;
@@ -349,15 +373,15 @@ make_reduced_rc_managed_local_boundary_sample(
     return out;
 }
 
-[[nodiscard]] inline MaterialHistorySiteKey
+[[nodiscard]] inline fe2::history::MaterialHistorySiteKey
 make_reduced_rc_managed_section_history_key(
     const ReducedRCStructuralReplaySample& sample,
-    const ReducedRCManagedLocalPatchSpec& patch) noexcept
+    const fe2::ReducedRCManagedLocalPatchSpec& patch) noexcept
 {
-    MaterialHistorySiteKey key{};
+    fe2::history::MaterialHistorySiteKey key{};
     key.site.macro_element_id = sample.site_index;
     key.site.section_gp = 0;
-    key.role = MaterialHistorySiteRole::SectionResultant;
+    key.role = fe2::history::MaterialHistorySiteRole::SectionResultant;
     key.local_site_index = patch.site_index;
     key.xi = sample.z_over_l;
     key.y = 0.0;
@@ -365,16 +389,16 @@ make_reduced_rc_managed_section_history_key(
     return key;
 }
 
-[[nodiscard]] inline MaterialHistoryTransferPacket
+[[nodiscard]] inline fe2::history::MaterialHistoryTransferPacket
 make_reduced_rc_managed_section_history_packet(
     const std::vector<ReducedRCStructuralReplaySample>& site_history,
-    const ReducedRCManagedLocalPatchSpec& patch,
-    MaterialHistorySeedPolicy seed_policy =
-        MaterialHistorySeedPolicy::SeedThenReplayIncrement,
+    const fe2::ReducedRCManagedLocalPatchSpec& patch,
+    fe2::history::MaterialHistorySeedPolicy seed_policy =
+        fe2::history::MaterialHistorySeedPolicy::SeedThenReplayIncrement,
     double axial_strain = 0.0)
 {
-    MaterialHistoryTransferPacket packet{};
-    packet.direction = MaterialHistoryTransferDirection::MacroToLocal;
+    fe2::history::MaterialHistoryTransferPacket packet{};
+    packet.direction = fe2::history::MaterialHistoryTransferDirection::MacroToLocal;
     packet.seed_policy = seed_policy;
     packet.source_label = "macro_structural_section_history";
     packet.target_label = "managed_local_section_boundary_history";
@@ -386,7 +410,7 @@ make_reduced_rc_managed_section_history_packet(
         eta << axial_strain, sample.curvature_y, sample.curvature_z;
         Eigen::VectorXd q(3);
         q << 0.0, sample.moment_y_mn_m, sample.moment_z_mn_m;
-        packet.samples.push_back(make_section_generalized_material_history_sample(
+        packet.samples.push_back(fe2::history::make_section_generalized_material_history_sample(
             key, std::move(eta), std::move(q),
             sample.pseudo_time, sample.physical_time));
     }
@@ -397,7 +421,7 @@ template <ReducedRCManagedLocalModelAdapter Adapter>
 [[nodiscard]] ReducedRCManagedLocalReplayResult
 run_reduced_rc_managed_local_model_replay(
     const std::vector<ReducedRCStructuralReplaySample>& site_history,
-    const ReducedRCManagedLocalPatchSpec& patch,
+    const fe2::ReducedRCManagedLocalPatchSpec& patch,
     Adapter& adapter,
     ReducedRCManagedLocalReplaySettings settings = {})
 {

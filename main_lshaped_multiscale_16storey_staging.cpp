@@ -302,16 +302,16 @@ int main(int argc, char** argv)
             const auto& site = plan.sites.front();
             sr.max_damage = site.max_damage_indicator;
             sr.guarded_frob = 0.005 + 0.020 * site.max_damage_indicator;
-            const fall_n::EnrichmentActivationProbe probe{
-                .site_kind = fall_n::LocalModelKind::xfem_shifted_heaviside,
+            const fall_n::fe2::EnrichmentActivationProbe probe{
+                .site_kind = fall_n::fe2::LocalModelKind::xfem_shifted_heaviside,
                 .damage_index = site.max_damage_indicator,
                 .principal_strain_magnitude =
                     site.peak_abs_curvature_y * 0.5 * 0.100,
                 .macro_load_step = 20,
             };
             sr.activated =
-                fall_n::classify_enrichment_activation(probe, {}) ==
-                fall_n::EnrichmentActivationReason::activated;
+                fall_n::fe2::classify_enrichment_activation(probe, {}) ==
+                fall_n::fe2::EnrichmentActivationReason::activated;
             sr.passes_gate = sr.guarded_frob < 0.030 && sr.snes_iters < 6;
         }
         per_storey.push_back(sr);

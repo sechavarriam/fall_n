@@ -52,7 +52,7 @@
 #include "../reconstruction/FieldTransfer.hh"
 
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 
 // =============================================================================
@@ -324,6 +324,6 @@ public:
 };
 
 
-} // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_ANALYSIS_MULTISCALE_COORDINATOR_HH

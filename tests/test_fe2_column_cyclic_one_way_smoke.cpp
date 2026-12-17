@@ -81,7 +81,7 @@ int main() {
     // --- Synthetic one-way response.
     constexpr double EA_MN    = 6.0e3;
     constexpr double EI_MN_m2 = 30.0;
-    UpscalingResult R{};
+    fe2::UpscalingResult R{};
     R.eps_ref = Eigen::VectorXd::Zero(2);
     R.eps_ref(1) = site.peak_abs_curvature_y;
     const double s = std::clamp(1.0 - site.max_damage_indicator, 0.05, 1.0);
@@ -92,9 +92,9 @@ int main() {
     R.frobenius_residual = 0.005 + 0.020 * site.max_damage_indicator;
     R.snes_iters = 3;
     R.converged = true;
-    R.status = ResponseStatus::Ok;
-    R.tangent_scheme = TangentLinearizationScheme::LinearizedCondensation;
-    R.condensed_status = CondensedTangentStatus::Success;
+    R.status = fe2::ResponseStatus::Ok;
+    R.tangent_scheme = fe2::TangentLinearizationScheme::LinearizedCondensation;
+    R.condensed_status = fe2::CondensedTangentStatus::Success;
     assert(R.passes_guarded_smoke_gate(0.03, 6));
 
     // --- Envelope gate.

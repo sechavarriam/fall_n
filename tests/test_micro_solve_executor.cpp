@@ -33,7 +33,7 @@ std::vector<int> visit_counts_with(const ExecutorT& executor, std::size_t n)
 } // namespace
 
 TEST_CASE("serial executor visits each index once") {
-    const auto counts = visit_counts_with(SerialExecutor{}, 32);
+    const auto counts = visit_counts_with(fe2::SerialExecutor{}, 32);
     bool all_once = true;
     for (const int count : counts) {
         all_once = all_once && (count == 1);
@@ -43,16 +43,16 @@ TEST_CASE("serial executor visits each index once") {
 }
 
 TEST_CASE("OpenMP executor matches the serial schedule") {
-    const auto serial_counts = visit_counts_with(SerialExecutor{}, 128);
-    const auto omp_counts = visit_counts_with(OpenMPExecutor{4}, 128);
+    const auto serial_counts = visit_counts_with(fe2::SerialExecutor{}, 128);
+    const auto omp_counts = visit_counts_with(fe2::OpenMPExecutor{4}, 128);
 
     CHECK(omp_counts == serial_counts);
     // The configured thread count is kept.
-    CHECK(OpenMPExecutor{4}.num_threads() == 4);
+    CHECK(fe2::OpenMPExecutor{4}.num_threads() == 4);
 }
 
 TEST_CASE("coupling communicators have explicit defaults") {
-    CouplingCommunicators comms;
+    fe2::CouplingCommunicators comms;
     CHECK(comms.macro_comm == MPI_COMM_WORLD);
     CHECK(comms.micro_comm == MPI_COMM_WORLD);
     CHECK(comms.shared_memory_execution);
