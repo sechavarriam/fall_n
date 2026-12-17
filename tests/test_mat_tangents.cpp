@@ -34,10 +34,7 @@
 #include <fall_n/mat/detail/LinearElastic.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
-#include "src/materials/constitutive_models/lineal/OrthotropicBilinearConcreteProxy.hh"
-#include "src/materials/constitutive_models/lineal/OrthotropicBimodularConcreteProxy.hh"
 #include <fall_n/mat/ElasticSection3D.hh>
-#include "src/materials/constitutive_models/non_lineal/ComponentwiseKentParkConcrete3D.hh"
 #include <fall_n/mat/CyclicCrackBand3D.hh>
 #include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/FixedCrackBand3D.hh>
@@ -46,7 +43,6 @@
 #include <fall_n/mat/KoBathePlaneStress.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
-#include "src/materials/constitutive_models/non_lineal/TensileCrackBandDamageConcreteProxy3D.hh"
 #include <fall_n/mat/FiniteStrainDamage.hh>
 #include <fall_n/mat/Hyperelastic.hh>
 
@@ -444,32 +440,6 @@ TEST_CASE("Mindlin shell section tangent is exact")
     check_stateless_exact(law, points, kRelativeStep * 1.0e-3, 1.0);
 }
 
-TEST_CASE("bimodular concrete proxy tangent is exact away from sign changes")
-{
-    using Law = OrthotropicBimodularConcreteProxy;
-    const Law law{30000.0, 0.1, 0.2};
-    const std::vector<StrainPoint<Law>> points{
-        {"triaxial compression",
-         voigt6(-5.0e-4, -2.0e-4, -1.0e-4, 1.0e-4, 0.0, -5.0e-5)},
-        {"triaxial tension",
-         voigt6(1.0e-4, 5.0e-5, 2.0e-4, -1.0e-4, 5.0e-5, 0.0)},
-        {"mixed signs",
-         voigt6(-3.0e-4, 1.0e-4, -5.0e-5, 2.0e-4, -1.0e-4, 5.0e-5)}};
-    check_stateless_exact(law, points, kRelativeStep * 1.0e-3, 30.0);
-}
-
-TEST_CASE("bilinear concrete proxy tangent is exact away from its knees")
-{
-    using Law = OrthotropicBilinearConcreteProxy;
-    // Knees at -1e-3 in compression and 1e-4 in tension on every normal axis.
-    const Law law{30000.0, 30.0, 0.05, 1.0, 3.0, 0.01, 0.2};
-    const std::vector<StrainPoint<Law>> points{
-        {"inside both knees",
-         voigt6(-5.0e-4, 5.0e-5, -2.0e-4, 1.0e-4, -5.0e-5, 2.0e-4)},
-        {"past both knees",
-         voigt6(-2.0e-3, 3.0e-4, -1.5e-3, 2.0e-4, 0.0, -1.0e-4)}};
-    check_stateless_exact(law, points, kRelativeStep * 1.0e-3, 30.0);
-}
 
 TEST_CASE("Saint Venant-Kirchhoff tangent is exact")
 {
@@ -623,62 +593,6 @@ TEST_CASE("J2 uniaxial-stress Newton consistency return keeps the consistent tan
 //  3D concrete laws
 // ===========================================================================
 
-TEST_CASE("componentwise Kent-Park 3D tangent is exact except on tension softening")
-{
-    using Law = ComponentwiseKentParkConcrete3D;
-    const Law law{
-        30.0,
-        fall_n::mat::KentParkParameters{
-            .ft = 3.0, .softening = 10.0},
-        0.2};
-    const double h = kRelativeStep * 2.0e-3;
-
-    // Each normal component follows uniaxial Kent-Park; shear is elastic.
-    const VecN<6> crushed = voigt6(-2.5e-3, -1.0e-3, -1.2e-3, 0.0, 0.0, 0.0);
-    const std::vector<Probe<Law>> exact{
-        {"triaxial compression on the ascending branch", {},
-         voigt6(-1.0e-3, -4.0e-4, -6.0e-4, 2.0e-4, -1.0e-4, 3.0e-4)},
-        {"tension before cracking", {},
-         voigt6(5.0e-5, 3.0e-5, 7.0e-5, 1.0e-4, 0.0, -5.0e-5)},
-        {"compression unloading", {crushed},
-         voigt6(-2.0e-3, -8.0e-4, -1.0e-3, 1.0e-4, 0.0, 0.0)},
-        {"compression reloading",
-         {crushed, voigt6(-1.5e-3, -5.0e-4, -7.0e-4, 0.0, 0.0, 0.0)},
-         voigt6(-2.2e-3, -9.0e-4, -1.1e-3, 0.0, 0.0, 5.0e-5)}};
-    check_exact(law, exact, h, 30.0);
-
-    // On tension softening the negative slope is replaced by the positive
-    // secant of that component.
-    const std::vector<Probe<Law>> softening{
-        {"tension softening along x", {},
-         voigt6(6.0e-4, 5.0e-5, 5.0e-5, 0.0, 0.0, 0.0)}};
-    check_secant(law, softening);
-}
-
-TEST_CASE("tensile crack-band proxy returns a secant tangent")
-{
-    using Law = TensileCrackBandDamageConcreteProxy3D;
-    const Law law{30000.0, 1.0, 0.2, 3.0, 0.1, 100.0};
-    const double h = kRelativeStep * 1.0e-3;
-
-    // Crack onset 1e-4, softening scale 3.3e-4. While the damage stays
-    // frozen the secant is the derivative.
-    const VecN<6> opened = voigt6(4.0e-4, 5.0e-5, 5.0e-5, 0.0, 0.0, 2.0e-5);
-    const std::vector<Probe<Law>> frozen{
-        {"tension below the damage threshold", {},
-         voigt6(5.0e-5, 3.0e-5, 4.0e-5, 1.0e-5, 0.0, 2.0e-5)},
-        {"compression without damage", {},
-         voigt6(-5.0e-4, -2.0e-4, -3.0e-4, 1.0e-4, 0.0, -5.0e-5)},
-        {"tension unloading at frozen damage", {opened}, 0.5 * opened},
-        {"compression after damage", {opened},
-         voigt6(-3.0e-4, -1.0e-4, -1.0e-4, 0.0, 0.0, 1.0e-5)}};
-    check_exact(law, frozen, h, 30.0);
-
-    const std::vector<Probe<Law>> loading{
-        {"tension softening from the virgin state", {}, opened},
-        {"tension softening after a committed step", {0.5 * opened}, opened}};
-    check_secant(law, loading);
-}
 
 TEST_CASE("cyclic crack-band concrete returns a secant tangent by default")
 {

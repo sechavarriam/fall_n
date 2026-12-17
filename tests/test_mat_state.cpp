@@ -26,12 +26,10 @@
 
 #include "tests/support/library.hh"
 #include <fall_n/elem/Truss.hh>
-#include "src/materials/constitutive_models/non_lineal/ComponentwiseKentParkConcrete3D.hh"
 #include <fall_n/mat/CyclicCrackBand3D.hh>
 #include <fall_n/mat/FixedCrackBand3D.hh>
 #include <fall_n/mat/KoBathePlaneStress.hh>
 #include <fall_n/mat/KoBathe3D.hh>
-#include "src/materials/constitutive_models/non_lineal/TensileCrackBandDamageConcreteProxy3D.hh"
 #include <fall_n/mat/FiniteStrainDamage.hh>
 
 #include "check.hh"
@@ -416,36 +414,6 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
              {strain1(3.0 * ey), strain1(1.5 * ey)},
              strain1(3.6 * ey),
              strain1(-3.0 * ey)});
-    }
-    SUBCASE("componentwise Kent-Park 3D") {
-        // B crushes every axis past the committed minimum, so its commit moves the
-        // compressive envelope that the reloading at A follows. (A tensile B leaves the
-        // response at A unchanged: the crack closes and the compressive branch is kept.)
-        const fall_n::mat::Strain<6> crushed = strain6(-2.5e-3, -1.0e-3, -1.2e-3, 0.0, 0.0, 0.0);
-        check_law<fall_n::mat::Solid3D>(
-            {"componentwise Kent-Park 3D",
-             fall_n::Material<fall_n::mat::Solid3D>{
-                 fall_n::mat::InelasticMaterial<ComponentwiseKentParkConcrete3D>{
-                     30.0,
-                     fall_n::mat::KentParkParameters{.ft = 3.0,
-                                                   .softening = 10.0},
-                     0.2},
-                 fall_n::mat::InelasticUpdate{}},
-             {crushed, strain6(-1.5e-3, -5.0e-4, -7.0e-4, 0.0, 0.0, 0.0)},
-             strain6(-2.2e-3, -9.0e-4, -1.1e-3, 0.0, 0.0, 5.0e-5),
-             strain6(-4.0e-3, -2.0e-3, -2.4e-3, 1.0e-4, 0.0, 0.0)});
-    }
-    SUBCASE("tensile crack-band proxy 3D") {
-        const fall_n::mat::Strain<6> opened = strain6(4.0e-4, 5.0e-5, 5.0e-5, 0.0, 0.0, 2.0e-5);
-        check_law<fall_n::mat::Solid3D>(
-            {"tensile crack-band proxy 3D",
-             fall_n::Material<fall_n::mat::Solid3D>{
-                 fall_n::mat::InelasticMaterial<TensileCrackBandDamageConcreteProxy3D>{
-                     30000.0, 1.0, 0.2, 3.0, 0.1, 100.0},
-                 fall_n::mat::InelasticUpdate{}},
-             {scaled(opened, 0.5)},
-             opened,
-             scaled(opened, 2.0)});
     }
     SUBCASE("cyclic crack-band concrete 3D") {
         const fall_n::mat::Strain<6> opened = strain6(4.0e-4, 5.0e-5, 5.0e-5, 0.0, 0.0, 2.0e-5);

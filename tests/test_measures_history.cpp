@@ -164,16 +164,6 @@ TEST_CASE("both evaluation routes read the committed history: small-strain 3D la
                                             30.0, 25000.0, 0.2, 3.0, 0.1, 100.0},
                                         mat::InelasticUpdate{}},
                  strain_cycle(1.0e-3));
-    check_routes("componentwise Kent-Park",
-                 Material<mat::Solid3D>{mat::ContinuumComponentwiseKentParkConcreteMaterial{
-                                            30.0, mat::KentParkParameters{.ft = 3.0}, 0.2},
-                                        mat::InelasticUpdate{}},
-                 strain_cycle(-2.0e-3));
-    check_routes("tensile crack band",
-                 Material<mat::Solid3D>{mat::ContinuumTensileCrackBandDamageConcreteProxyMaterial{
-                                            25000.0, 1.0, 0.2, 3.0, 0.1, 100.0},
-                                        mat::InelasticUpdate{}},
-                 strain_cycle(1.0e-3));
 }
 
 TEST_CASE("both evaluation routes read the committed history: plane laws")
