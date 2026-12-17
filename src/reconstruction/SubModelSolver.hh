@@ -302,7 +302,7 @@ public:
     ///
     /// If vtk_prefix is non-empty, the deformed mesh and Gauss-point stress
     /// cloud are written to {vtk_prefix}_mesh.vtu and {vtk_prefix}_gauss.vtu.
-    SubModelSolverResult solve(MultiscaleSubModel& sub,
+    SubModelSolverResult solve(LocalDomain& sub,
                                const std::string& vtk_prefix = "") {
 
         using Policy  = mat::Solid3D;
@@ -315,10 +315,10 @@ public:
         Model<Policy, kin::SmallStrain, NDOF> M{sub.domain, mat};
 
         // ── 3. Apply Dirichlet BCs from beam kinematics (both end faces)
-        for (const auto& [nid, u] : sub.bc_min_z)
+        for (const auto& [nid, u] : sub.bc_a)
             M.prescribe(nid, {u[0], u[1], u[2]});
 
-        for (const auto& [nid, u] : sub.bc_max_z)
+        for (const auto& [nid, u] : sub.bc_b)
             M.prescribe(nid, {u[0], u[1], u[2]});
 
         M.setup();
@@ -447,7 +447,7 @@ public:
     ///               RebarSpec, each bar generating nz line elements).
     /// nz:           number of elements along z-axis (line elems per bar).
     SubModelSolverResult solve_reinforced(
-            MultiscaleSubModel& sub,
+            LocalDomain& sub,
             const RebarSteelConfig& steel,
             const rc::ElementRange& rebar_range,
             const std::vector<double>& rebar_areas,
@@ -488,10 +488,10 @@ public:
             M{sub.domain, std::move(all_elements)};
 
         // ── 4. Apply Dirichlet BCs ─────────────────────────────────
-        for (const auto& [nid, u] : sub.bc_min_z)
+        for (const auto& [nid, u] : sub.bc_a)
             M.prescribe(nid, {u[0], u[1], u[2]});
 
-        for (const auto& [nid, u] : sub.bc_max_z)
+        for (const auto& [nid, u] : sub.bc_b)
             M.prescribe(nid, {u[0], u[1], u[2]});
 
         M.setup();
@@ -568,7 +568,7 @@ public:
 
         // Sum reactions at MaxZ face (positive end of beam axis)
         Eigen::Vector3d reaction = Eigen::Vector3d::Zero();
-        for (const auto& [nid, u] : sub.bc_max_z) {
+        for (const auto& [nid, u] : sub.bc_b) {
             auto& node = sub.domain.node(nid);
             auto  dofs = node.dofs();
             PetscScalar vals[3];
@@ -593,10 +593,10 @@ public:
         // prescribed strain.  The average of all prescribed max-z
         // displacements gives the applied kinematics.
         Eigen::Vector3d avg_bc_disp = Eigen::Vector3d::Zero();
-        for (const auto& [nid, u] : sub.bc_max_z)
+        for (const auto& [nid, u] : sub.bc_b)
             avg_bc_disp += Eigen::Vector3d{u[0], u[1], u[2]};
-        if (!sub.bc_max_z.empty())
-            avg_bc_disp /= static_cast<double>(sub.bc_max_z.size());
+        if (!sub.bc_b.empty())
+            avg_bc_disp /= static_cast<double>(sub.bc_b.size());
 
         // Store in result (simplified: axial = z-component, shear = x-component)
         double cross_area = sub.grid.width * sub.grid.height;

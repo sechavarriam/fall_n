@@ -125,15 +125,15 @@ static void test_fe2_setup_keeps_submodels_alive_after_context_return()
 
         assert(ctx.coordinator);
         assert(ctx.analysis);
-        assert(ctx.analysis->model().num_local_models() == 4);
-        assert(ctx.coordinator->sub_models().size()
-               == ctx.analysis->model().num_local_models());
+        assert(ctx.analysis->model().num_sites() == 4);
+        assert(ctx.coordinator->domains().size()
+               == ctx.analysis->model().num_sites());
 
-        const auto& locals = ctx.analysis->model().local_models();
+        const auto& locals = ctx.analysis->model().locals();
         for (std::size_t i = 0; i < locals.size(); ++i) {
-            assert(&locals[i].sub_model() == &ctx.coordinator->sub_models()[i]);
-            assert(!locals[i].sub_model().face_min_z_ids.empty());
-            assert(!locals[i].sub_model().face_max_z_ids.empty());
+            assert(&locals[i].sub_model() == &ctx.coordinator->domains()[i]);
+            assert(!locals[i].sub_model().nodes_a.empty());
+            assert(!locals[i].sub_model().nodes_b.empty());
         }
     }
 

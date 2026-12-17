@@ -13,8 +13,8 @@
 namespace fall_n::fe2 {
 
 struct SectionOperatorValidationScales {
-    TangentValidationNormKind norm{
-        TangentValidationNormKind::StateWeightedFrobenius};
+    Norm norm{
+        Norm::state_weighted};
     double width{0.0};
     double height{0.0};
     double area{0.0};
@@ -28,8 +28,8 @@ struct SectionOperatorValidationScales {
 };
 
 struct SectionOperatorValidationMetrics {
-    TangentValidationNormKind norm{
-        TangentValidationNormKind::StateWeightedFrobenius};
+    Norm norm{
+        Norm::state_weighted};
     double relative_gap{0.0};
     double max_column_gap{0.0};
     std::array<double, 6> column_gaps{};
@@ -38,8 +38,8 @@ struct SectionOperatorValidationMetrics {
 };
 
 struct SectionVectorValidationMetrics {
-    TangentValidationNormKind norm{
-        TangentValidationNormKind::StateWeightedFrobenius};
+    Norm norm{
+        Norm::state_weighted};
     double relative_gap{0.0};
     double max_component_gap{0.0};
     std::array<double, 6> component_gaps{};
@@ -49,7 +49,7 @@ struct SectionVectorValidationMetrics {
 };
 
 [[nodiscard]] inline SectionOperatorValidationScales
-make_section_operator_validation_scales(TangentValidationNormKind norm,
+make_section_operator_validation_scales(Norm norm,
                                         double width,
                                         double height,
                                         const Eigen::Vector<double, 6>&
@@ -74,7 +74,7 @@ make_section_operator_validation_scales(TangentValidationNormKind norm,
     scales.area = width * height;
     scales.valid_geometry = true;
 
-    if (norm == TangentValidationNormKind::RelativeFrobenius) {
+    if (norm == Norm::relative) {
         return scales;
     }
 
@@ -122,7 +122,7 @@ make_section_operator_validation_scales(TangentValidationNormKind norm,
         scales.vector[i] = scales.row[i] * scales.column[i];
     }
 
-    if (norm == TangentValidationNormKind::StateWeightedFrobenius) {
+    if (norm == Norm::state_weighted) {
         scales.row = {{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
         for (std::size_t i = 0; i < scales.vector.size(); ++i) {
             scales.vector[i] = scales.column[i];
@@ -130,7 +130,7 @@ make_section_operator_validation_scales(TangentValidationNormKind norm,
         return scales;
     }
 
-    if (norm == TangentValidationNormKind::DualEnergyScaled) {
+    if (norm == Norm::dual_energy) {
         const std::array<double, 6> force_state{{
             std::abs(reference_generalized_force[0]),
             std::abs(reference_generalized_force[1]),

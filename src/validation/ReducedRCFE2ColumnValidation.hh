@@ -190,7 +190,7 @@ struct ReducedRCFE2ColumnSiteResult {
     double max_damage_indicator{0.0};
     double accumulated_abs_work_mn_mm{0.0};
 
-    fe2::UpscalingResult upscaling{};
+    fe2::UpscalingReport upscaling{};
     double synthetic_moment_y_mn_m{0.0};
     double relative_moment_envelope_error{0.0};
     bool moment_envelope_available{false};
@@ -252,28 +252,28 @@ history_for_fe2_site(const std::vector<ReducedRCStructuralReplaySample>& history
     return out;
 }
 
-[[nodiscard]] inline fe2::UpscalingResult make_reduced_rc_fe2_surrogate_one_way_response(
+[[nodiscard]] inline fe2::UpscalingReport make_reduced_rc_fe2_surrogate_one_way_response(
     const ReducedRCMultiscaleReplaySitePlan& site,
     const ReducedRCFE2ColumnRunSpec& spec)
 {
-    fe2::UpscalingResult response{};
-    response.eps_ref = Eigen::VectorXd::Zero(2);
-    response.eps_ref(1) = site.peak_abs_curvature_y;
+    fe2::UpscalingReport response{};
+    response.strain_ref = Eigen::VectorXd::Zero(2);
+    response.strain_ref(1) = site.peak_abs_curvature_y;
 
     const double degradation =
         std::clamp(1.0 - site.max_damage_indicator, 0.05, 1.0);
-    response.D_hom = Eigen::MatrixXd::Zero(2, 2);
-    response.D_hom(0, 0) = degradation * spec.EA_MN;
-    response.D_hom(1, 1) = degradation * spec.EI_MN_m2;
-    response.f_hom = response.D_hom * response.eps_ref;
-    response.frobenius_residual =
+    response.tangent = Eigen::MatrixXd::Zero(2, 2);
+    response.tangent(0, 0) = degradation * spec.EA_MN;
+    response.tangent(1, 1) = degradation * spec.EI_MN_m2;
+    response.resultants = response.tangent * response.strain_ref;
+    response.residual_norm =
         0.005 + 0.020 * std::clamp(site.max_damage_indicator, 0.0, 1.0);
-    response.snes_iters = 3;
+    response.num_iter = 3;
     response.converged = true;
-    response.status = fe2::ResponseStatus::Ok;
-    response.tangent_scheme =
-        fe2::TangentLinearizationScheme::LinearizedCondensation;
-    response.condensed_status = fe2::CondensedTangentStatus::Success;
+    response.status = fe2::ResponseStatus::ok;
+    response.scheme =
+        fe2::TangentScheme::condensed;
+    response.condensation = fe2::CondensationStatus::success;
     return response;
 }
 
@@ -324,7 +324,7 @@ make_reduced_rc_fe2_site_result(
     const ReducedRCMultiscaleReplaySitePlan& site,
     const std::vector<ReducedRCStructuralReplaySample>& per_site_history,
     const ReducedRCFE2ActivationCriterion& activation,
-    fe2::UpscalingResult upscaling,
+    fe2::UpscalingReport upscaling,
     const ReducedRCFE2ColumnRunSpec& spec)
 {
     ReducedRCFE2ColumnSiteResult result{};
@@ -349,8 +349,8 @@ make_reduced_rc_fe2_site_result(
     result.activated =
         result.trigger_reason != FirstInelasticFiberCriterion::Reason::not_triggered;
 
-    if (result.upscaling.is_well_formed() && result.upscaling.f_hom.size() > 1) {
-        result.synthetic_moment_y_mn_m = std::abs(result.upscaling.f_hom(1));
+    if (result.upscaling.is_valid() && result.upscaling.resultants.size() > 1) {
+        result.synthetic_moment_y_mn_m = std::abs(result.upscaling.resultants(1));
     }
     result.moment_envelope_available = site.peak_abs_moment_y_mn_m > 1.0e-6;
     if (result.moment_envelope_available) {
@@ -360,7 +360,7 @@ make_reduced_rc_fe2_site_result(
             site.peak_abs_moment_y_mn_m;
     }
 
-    const bool response_ok = result.upscaling.passes_guarded_smoke_gate(
+    const bool response_ok = result.upscaling.is_acceptable(
         spec.tolerances.max_frobenius_residual,
         spec.tolerances.max_snes_iterations);
     const bool envelope_ok =

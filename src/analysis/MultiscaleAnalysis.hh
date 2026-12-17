@@ -50,24 +50,24 @@ template <solve::Checkpointable MacroSolverT,
           typename MacroBridgeT,
           LocalModelAdapter LocalModelT,
           typename ExecutorT = SerialExecutor>
-class MultiscaleAnalysis {
+class Analysis {
     static_assert(!std::is_same_v<std::remove_cvref_t<ExecutorT>, OpenMPExecutor>
                       || thread_safe_local<std::remove_cvref_t<LocalModelT>>,
                   "OpenMPExecutor runs local models concurrently and PETSc is not thread "
                   "safe: use SerialExecutor, or set thread_safe_local<L> = true for a local "
                   "model that makes no PETSc calls");
 
-    using ModelT = MultiscaleModel<MacroBridgeT, LocalModelT>;
+    using ModelT = CoupledModel<MacroBridgeT, LocalModelT>;
     using MacroCheckpointT = typename std::remove_cvref_t<MacroSolverT>::checkpoint_type;
     using LocalCheckpointT = typename std::remove_cvref_t<LocalModelT>::checkpoint_type;
 
 public:
-    struct RestartBundle {
-        MacroCheckpointT macro_checkpoint{};
-        std::vector<LocalCheckpointT> local_checkpoints{};
-        std::vector<SectionHomogenizedResponse> last_responses{};
-        std::vector<SectionHomogenizedResponse> last_converged_responses{};
-        std::size_t analysis_steps{0};
+    struct Checkpoint {
+        MacroCheckpointT macro{};
+        std::vector<LocalCheckpointT> locals{};
+        std::vector<SectionResponse> responses{};
+        std::vector<SectionResponse> accepted{};
+        std::size_t num_steps{0};
         bool valid{false};
     };
 
@@ -78,13 +78,13 @@ private:
 
     std::unique_ptr<CouplingAlgorithm>   algorithm_;
     std::unique_ptr<CouplingConvergence> convergence_;
-    std::unique_ptr<detail::RelaxationPolicy>    relaxation_;
+    std::unique_ptr<detail::Relaxer>    relaxation_;
     //  One relaxation instance per coupling site.  Stateless policies behave
     //  exactly as before; stateful ones (Aitken) need the separation so the
     //  history of one site never overwrites the history of another.
-    mutable std::vector<std::unique_ptr<detail::RelaxationPolicy>> site_relaxations_{};
+    mutable std::vector<std::unique_ptr<detail::Relaxer>> site_relaxations_{};
 
-    [[nodiscard]] detail::RelaxationPolicy& site_relaxation_(std::size_t site) const
+    [[nodiscard]] detail::Relaxer& site_relaxation_(std::size_t site) const
     {
         if (site_relaxations_.size() <= site) {
             site_relaxations_.resize(site + 1);
@@ -99,14 +99,14 @@ private:
     double section_width_{0.30};
     double section_height_{0.30};
     double tangent_perturbation_{1.0e-6};
-    TangentComputationMode local_tangent_computation_mode_{
-        TangentComputationMode::PreferLinearizedCondensation};
-    HomogenizedTangentFiniteDifferenceSettings
+    TangentMode local_tangent_computation_mode_{
+        TangentMode::condensed};
+    FdTangentOptions
         local_fd_tangent_settings_{};
-    TangentValidationNormKind force_residual_norm_{
-        TangentValidationNormKind::StateWeightedFrobenius};
-    TangentValidationNormKind tangent_residual_norm_{
-        TangentValidationNormKind::StateWeightedFrobenius};
+    Norm force_residual_norm_{
+        Norm::state_weighted};
+    Norm tangent_residual_norm_{
+        Norm::state_weighted};
     bool predictor_admissibility_filter_enabled_{false};
     double predictor_min_symmetric_eigenvalue_{0.0};
     int predictor_admissibility_backtrack_attempts_{0};
@@ -118,28 +118,28 @@ private:
     double one_way_micro_cutback_min_increment_{0.0};
     int macro_failure_backtrack_attempts_{0};
     double macro_failure_backtrack_factor_{0.5};
-    SiteAdaptiveRelaxationSettings site_adaptive_relaxation_{};
-    TwoWayTangentRegularizationSettings two_way_tangent_regularization_{};
-    TwoWayFeedbackLimiterSettings two_way_feedback_limiter_{};
-    TwoWayForceFeedbackLimiterSettings two_way_force_feedback_limiter_{};
-    TwoWayFailureRecoveryPolicy two_way_failure_recovery_policy_{};
+    AdaptiveRelaxation site_adaptive_relaxation_{};
+    Regularization two_way_tangent_regularization_{};
+    JumpLimit two_way_feedback_limiter_{};
+    GapLimit two_way_force_feedback_limiter_{};
+    Recovery two_way_failure_recovery_policy_{};
     int hybrid_window_steps_{0};
     int hybrid_success_steps_{0};
     std::size_t analysis_steps_{0};
 
-    CouplingIterationReport last_report_{};
-    std::vector<SectionHomogenizedResponse> last_responses_{};
-    std::vector<SectionHomogenizedResponse> last_converged_responses_{};
+    CouplingReport last_report_{};
+    std::vector<SectionResponse> last_responses_{};
+    std::vector<SectionResponse> last_converged_responses_{};
     // Reference stiffness of the components of each site's section tangent,
     // taken at the first regularization of that site (strain_scale); it makes
     // the tangent floors independent of the unit system. Kept across
     // checkpoint restores of the same analysis object.
     std::vector<std::optional<StrainScale>> tangent_scales_{};
-    detail::LocalSubproblemRuntimeManager<LocalModelT> local_runtime_{};
+    detail::Runtime<LocalModelT> local_runtime_{};
 
     [[nodiscard]] static double force_gap_(
-        const SectionHomogenizedResponse& a,
-        const SectionHomogenizedResponse& b)
+        const SectionResponse& a,
+        const SectionResponse& b)
     {
         const double denom =
             std::max({1.0, a.forces.norm(), b.forces.norm()});
@@ -162,8 +162,8 @@ private:
     // reference tangent when there is one, else from the response itself.
     const StrainScale& tangent_scale_(
         std::size_t site,
-        const SectionHomogenizedResponse& response,
-        const SectionHomogenizedResponse* reference)
+        const SectionResponse& response,
+        const SectionResponse* reference)
     {
         if (tangent_scales_.size() <= site) {
             tangent_scales_.resize(site + 1);
@@ -177,11 +177,11 @@ private:
 
     void regularize_two_way_tangent_(
         std::size_t site,
-        SectionHomogenizedResponse& response,
-        const SectionHomogenizedResponse* reference)
+        SectionResponse& response,
+        const SectionResponse* reference)
     {
         const auto mode = two_way_tangent_regularization_.mode;
-        if (mode == TwoWayTangentRegularizationMode::None) {
+        if (mode == Regularizer::none) {
             return;
         }
         const StrainScale& scale = tangent_scale_(site, response, reference);
@@ -190,8 +190,8 @@ private:
         const auto forces_before = response.forces;
         auto tangent = tangent_before;
 
-        if ((mode == TwoWayTangentRegularizationMode::Blend ||
-             mode == TwoWayTangentRegularizationMode::BlendSpectral) &&
+        if ((mode == Regularizer::blend ||
+             mode == Regularizer::blend_spectral) &&
             reference != nullptr)
         {
             const double alpha = std::clamp(
@@ -199,20 +199,20 @@ private:
             tangent = alpha * tangent + (1.0 - alpha) * reference->tangent;
         }
 
-        if (mode == TwoWayTangentRegularizationMode::SpectralFloor ||
-            mode == TwoWayTangentRegularizationMode::BlendSpectral)
+        if (mode == Regularizer::spectral_floor ||
+            mode == Regularizer::blend_spectral)
         {
             tangent = floor_spectrum(
                 tangent, scale,
-                two_way_tangent_regularization_.negative_eigen_floor_ratio,
-                two_way_tangent_regularization_.positive_eigen_floor_ratio);
+                two_way_tangent_regularization_.negative_floor,
+                two_way_tangent_regularization_.positive_floor);
         }
 
-        if (mode == TwoWayTangentRegularizationMode::SecantColumnFloor) {
+        if (mode == Regularizer::secant_column) {
             // Each component is compared with a fraction of its own reference
             // stiffness, never with a scale built from the other components.
             const double ratio = std::max(
-                0.0, two_way_tangent_regularization_.positive_eigen_floor_ratio);
+                0.0, two_way_tangent_regularization_.positive_floor);
             for (int j = 0; j < 6; ++j) {
                 const double positive_floor = ratio * scale[j];
                 const bool valid_column =
@@ -263,26 +263,26 @@ private:
         const auto pre_bounds = symmetric_eigen_bounds_(tangent_before);
         response.tangent = tangent;
         response.forces = forces_before;
-        response.forces_consistent_with_tangent = false;
-        response.tangent_regularized = true;
+        response.consistent = false;
+        response.regularized = true;
         switch (mode) {
-            case TwoWayTangentRegularizationMode::Blend:
-                response.regularization =
-                    RegularizationPolicyKind::TwoWayTangentBlend;
+            case Regularizer::blend:
+                response.correction =
+                    Correction::blend;
                 break;
-            case TwoWayTangentRegularizationMode::SpectralFloor:
-                response.regularization =
-                    RegularizationPolicyKind::TwoWayTangentSpectralFloor;
+            case Regularizer::spectral_floor:
+                response.correction =
+                    Correction::spectral_floor;
                 break;
-            case TwoWayTangentRegularizationMode::BlendSpectral:
-                response.regularization =
-                    RegularizationPolicyKind::TwoWayTangentBlendSpectral;
+            case Regularizer::blend_spectral:
+                response.correction =
+                    Correction::blend_spectral;
                 break;
-            case TwoWayTangentRegularizationMode::SecantColumnFloor:
-                response.regularization =
-                    RegularizationPolicyKind::TwoWayTangentSecantColumnFloor;
+            case Regularizer::secant_column:
+                response.correction =
+                    Correction::secant_column;
                 break;
-            case TwoWayTangentRegularizationMode::None:
+            case Regularizer::none:
                 break;
         }
         response.tangent_regularization_pre_min_symmetric_eigenvalue =
@@ -292,7 +292,7 @@ private:
         response.tangent_regularization_relative_change = delta / denom;
         response.tangent_regularization_force_delta_norm =
             (response.forces - forces_before).norm();
-        refresh_section_operator_diagnostics(response);
+        refresh_spectrum(response);
         response.tangent_regularization_post_min_symmetric_eigenvalue =
             response.tangent_min_symmetric_eigenvalue;
         response.tangent_regularization_post_max_symmetric_eigenvalue =
@@ -300,8 +300,8 @@ private:
     }
 
     void limit_two_way_feedback_gap_(
-        SectionHomogenizedResponse& response,
-        const SectionHomogenizedResponse* accepted_reference) const
+        SectionResponse& response,
+        const SectionResponse* accepted_reference) const
     {
         if (!two_way_feedback_limiter_.enabled ||
             accepted_reference == nullptr)
@@ -310,7 +310,7 @@ private:
         }
 
         const double limit =
-            std::max(0.0, two_way_feedback_limiter_.work_gap_limit);
+            std::max(0.0, two_way_feedback_limiter_.limit);
         if (limit <= 0.0) {
             return;
         }
@@ -327,23 +327,23 @@ private:
             return;
         }
 
-        detail::blend_section_response(response, *accepted_reference, alpha);
-        response.regularization =
-            RegularizationPolicyKind::TwoWayFeedbackWorkGapLimiter;
-        response.forces_consistent_with_tangent = false;
-        refresh_section_operator_diagnostics(response);
+        detail::blend(response, *accepted_reference, alpha);
+        response.correction =
+            Correction::jump_limiter;
+        response.consistent = false;
+        refresh_spectrum(response);
     }
 
     void limit_two_way_force_gap_to_macro_(
-        SectionHomogenizedResponse& response,
-        const MacroSectionState& macro_state) const
+        SectionResponse& response,
+        const SectionState& macro_state) const
     {
         if (!two_way_force_feedback_limiter_.enabled) {
             return;
         }
 
         const double limit =
-            std::max(0.0, two_way_force_feedback_limiter_.force_gap_limit);
+            std::max(0.0, two_way_force_feedback_limiter_.limit);
         if (limit <= 0.0) {
             return;
         }
@@ -385,18 +385,18 @@ private:
                 lhs + std::copysign(max_delta, delta);
             response.forces[i] = clipped / scale;
         }
-        response.regularization =
-            RegularizationPolicyKind::TwoWayFeedbackForceGapLimiter;
-        response.tangent_regularized = true;
-        response.forces_consistent_with_tangent = false;
+        response.correction =
+            Correction::gap_limiter;
+        response.regularized = true;
+        response.consistent = false;
         response.tangent_regularization_force_delta_norm =
             (response.forces - forces_before).norm();
-        refresh_section_operator_diagnostics(response);
+        refresh_spectrum(response);
     }
 
     [[nodiscard]] SectionOperatorValidationScales residual_scales_(
-        TangentValidationNormKind norm,
-        const MacroSectionState& macro_state) const
+        Norm norm,
+        const SectionState& macro_state) const
     {
         return make_section_operator_validation_scales(
             norm,
@@ -406,12 +406,12 @@ private:
             macro_state.forces);
     }
 
-    static void initialize_report_norms_(CouplingIterationReport& report,
-                                         TangentValidationNormKind force_norm,
-                                         TangentValidationNormKind tangent_norm)
+    static void initialize_report_norms_(CouplingReport& report,
+                                         Norm force_norm,
+                                         Norm tangent_norm)
     {
-        report.force_residual_norm = force_norm;
-        report.tangent_residual_norm = tangent_norm;
+        report.force_norm = force_norm;
+        report.tangent_norm = tangent_norm;
         report.attempted_state_valid = false;
         report.attempted_macro_step = 0;
         report.attempted_macro_time = 0.0;
@@ -422,14 +422,14 @@ private:
         report.predictor_admissibility_satisfied = true;
         report.predictor_admissibility_attempts = 0;
         report.predictor_admissibility_last_alpha = 1.0;
-        report.coupling_regime = CouplingRegime::StrictTwoWay;
-        report.feedback_source = CouplingFeedbackSource::None;
+        report.regime = Regime::strict;
+        report.feedback = Feedback::none;
         report.hybrid_active = false;
         report.hybrid_reason.clear();
         report.hybrid_retried_with_cleared_feedback = false;
-        report.one_way_replay_status.clear();
-        report.work_gap = 0.0;
-        report.return_gate_passed = false;
+        report.replay_status.clear();
+        report.force_jump = 0.0;
+        report.return_ready = false;
         report.macro_step_cutback_attempts = 0;
         report.macro_step_cutback_succeeded = false;
         report.macro_step_cutback_last_factor = 1.0;
@@ -442,7 +442,7 @@ private:
         report.one_way_micro_cutback_last_increment = 0.0;
         report.one_way_micro_cutback_failed_submodels = 0;
         report.predictor_inadmissible_sites.clear();
-        report.site_iteration_records.clear();
+        report.records.clear();
     }
 
     void capture_macro_solver_diagnostics_()
@@ -479,8 +479,8 @@ private:
     }
 
     [[nodiscard]] double force_residual_metric_(
-        const MacroSectionState& macro_state,
-        const SectionHomogenizedResponse& response,
+        const SectionState& macro_state,
+        const SectionResponse& response,
         std::array<double, 6>* component_scales = nullptr,
         double* max_component_gap = nullptr) const
     {
@@ -497,9 +497,9 @@ private:
     }
 
     [[nodiscard]] double tangent_residual_metric_(
-        const MacroSectionState& macro_state,
-        const SectionHomogenizedResponse& current,
-        const SectionHomogenizedResponse& previous,
+        const SectionState& macro_state,
+        const SectionResponse& current,
+        const SectionResponse& previous,
         std::array<double, 6>* row_scales = nullptr,
         std::array<double, 6>* column_scales = nullptr,
         double* max_column_gap = nullptr) const
@@ -522,29 +522,29 @@ private:
 
     [[nodiscard]] static bool is_hard_failure_(ResponseStatus status)
     {
-        return status == ResponseStatus::NotReady
-            || status == ResponseStatus::SolveFailed
-            || status == ResponseStatus::InvalidOperator;
+        return status == ResponseStatus::not_ready
+            || status == ResponseStatus::solve_failed
+            || status == ResponseStatus::invalid_operator;
     }
 
     static void accumulate_response_diagnostics_(
-        CouplingIterationReport& report,
-        const SectionHomogenizedResponse& response)
+        CouplingReport& report,
+        const SectionResponse& response)
     {
         if (is_hard_failure_(response.status)) {
-            ++report.failed_submodels;
+            ++report.num_failed;
             report.failed_sites.push_back(response.site);
         }
 
-        if (response.tangent_regularized) {
-            ++report.regularized_submodels;
-            report.regularization_detected = true;
+        if (response.regularized) {
+            ++report.num_regularized;
+            report.regularized = true;
         }
     }
 
     [[nodiscard]] static double max_force_gap_(
-        const std::vector<SectionHomogenizedResponse>& a,
-        const std::vector<SectionHomogenizedResponse>& b)
+        const std::vector<SectionResponse>& a,
+        const std::vector<SectionResponse>& b)
     {
         if (a.size() != b.size()) {
             return std::numeric_limits<double>::infinity();
@@ -560,15 +560,15 @@ private:
     }
 
     [[nodiscard]] bool is_predictor_response_admissible_(
-        const SectionHomogenizedResponse& response) const
+        const SectionResponse& response) const
     {
         return response.tangent_min_symmetric_eigenvalue
             >= predictor_min_symmetric_eigenvalue_;
     }
 
     [[nodiscard]] bool predictor_is_admissible_(
-        const std::vector<SectionHomogenizedResponse>& responses,
-        std::vector<CouplingSite>* inadmissible_sites = nullptr) const
+        const std::vector<SectionResponse>& responses,
+        std::vector<Site>* inadmissible_sites = nullptr) const
     {
         bool admissible = true;
         if (inadmissible_sites) {
@@ -586,16 +586,16 @@ private:
         return admissible;
     }
 
-    [[nodiscard]] std::vector<SectionHomogenizedResponse>
+    [[nodiscard]] std::vector<SectionResponse>
     predictor_admissibility_baseline_(
-        const std::vector<SectionHomogenizedResponse>& predictor,
-        const std::vector<SectionHomogenizedResponse>& baseline) const
+        const std::vector<SectionResponse>& predictor,
+        const std::vector<SectionResponse>& baseline) const
     {
-        if (baseline.size() == model_.num_local_models()) {
+        if (baseline.size() == model_.num_sites()) {
             return baseline;
         }
 
-        if (predictor.size() != model_.num_local_models()) {
+        if (predictor.size() != model_.num_sites()) {
             return {};
         }
 
@@ -603,21 +603,21 @@ private:
         for (auto& response : zero_baseline) {
             response.forces.setZero();
             response.tangent.setZero();
-            response.forces_consistent_with_tangent = true;
-            refresh_section_operator_diagnostics(response);
+            response.consistent = true;
+            refresh_spectrum(response);
         }
         return zero_baseline;
     }
 
     void apply_predictor_admissibility_filter_(
-        std::vector<SectionHomogenizedResponse>& predictor,
-        const std::vector<SectionHomogenizedResponse>& baseline)
+        std::vector<SectionResponse>& predictor,
+        const std::vector<SectionResponse>& baseline)
     {
         last_report_.predictor_inadmissible_sites.clear();
         last_report_.predictor_admissibility_satisfied = true;
 
         if (!predictor_admissibility_filter_enabled_
-            || predictor.size() != model_.num_local_models())
+            || predictor.size() != model_.num_sites())
         {
             return;
         }
@@ -634,7 +634,7 @@ private:
         last_report_.predictor_admissibility_filter_applied = true;
         last_report_.predictor_admissibility_satisfied = false;
 
-        if (baseline.size() != model_.num_local_models()) {
+        if (baseline.size() != model_.num_sites()) {
             return;
         }
 
@@ -647,7 +647,7 @@ private:
                 predictor_admissibility_backtrack_factor_, attempt);
             filtered = predictor;
             for (std::size_t i = 0; i < filtered.size(); ++i) {
-                detail::blend_section_response(filtered[i], baseline[i], alpha);
+                detail::blend(filtered[i], baseline[i], alpha);
             }
             last_report_.predictor_admissibility_attempts = attempt;
             last_report_.predictor_admissibility_last_alpha = alpha;
@@ -682,21 +682,21 @@ private:
 
     void restore_previous_injection_()
     {
-        if (last_converged_responses_.size() == model_.num_local_models()) {
+        if (last_converged_responses_.size() == model_.num_sites()) {
             for (const auto& response : last_converged_responses_) {
-                model_.macro_bridge().inject_response(response);
+                model_.bridge().inject(response);
             }
             return;
         }
 
         for (const auto& site : model_.sites()) {
-            model_.macro_bridge().clear_response(site);
+            model_.bridge().clear(site);
         }
     }
 
     [[nodiscard]] bool should_couple_this_step_() const
     {
-        return model_.num_local_models() > 0
+        return model_.num_sites() > 0
             && static_cast<int>(analysis_steps_) + 1 >= coupling_start_step_;
     }
 
@@ -707,12 +707,12 @@ private:
 
     void finalize_local_models_(
         double time,
-        const std::vector<SectionHomogenizedResponse>* accepted_responses =
+        const std::vector<SectionResponse>* accepted_responses =
             nullptr)
     {
-        local_runtime_.resize(model_.num_local_models());
-        for (std::size_t i = 0; i < model_.num_local_models(); ++i) {
-            auto& local_model = model_.local_models()[i];
+        local_runtime_.resize(model_.num_sites());
+        for (std::size_t i = 0; i < model_.num_sites(); ++i) {
+            auto& local_model = model_.locals()[i];
             local_model.commit_trial_state();
             local_model.set_auto_commit(true);
             local_model.end_of_step(time);
@@ -720,9 +720,9 @@ private:
                 i < accepted_responses->size())
             {
                 auto macro_state =
-                    model_.macro_bridge().extract_section_state(
+                    model_.bridge().extract(
                         model_.site(i));
-                local_runtime_.save_accepted_state(
+                local_runtime_.save_accepted(
                     i,
                     local_model,
                     (*accepted_responses)[i],
@@ -732,23 +732,23 @@ private:
     }
 
     void inject_or_clear_(
-        const std::vector<SectionHomogenizedResponse>& responses)
+        const std::vector<SectionResponse>& responses)
     {
-        if (responses.size() == model_.num_local_models()) {
+        if (responses.size() == model_.num_sites()) {
             for (const auto& response : responses) {
-                model_.macro_bridge().inject_response(response);
+                model_.bridge().inject(response);
             }
             return;
         }
 
         for (const auto& site : model_.sites()) {
-            model_.macro_bridge().clear_response(site);
+            model_.bridge().clear(site);
         }
     }
 
     void configure_local_tangent_policy_(LocalModelT& local_model) const
     {
-        if constexpr (requires(LocalModelT& lm, TangentComputationMode mode) {
+        if constexpr (requires(LocalModelT& lm, TangentMode mode) {
                           lm.set_tangent_computation_mode(mode);
                       }) {
             local_model.set_tangent_computation_mode(
@@ -756,7 +756,7 @@ private:
         }
         if constexpr (requires(
                           LocalModelT& lm,
-                          HomogenizedTangentFiniteDifferenceSettings settings) {
+                          FdTangentOptions settings) {
                           lm.set_finite_difference_tangent_settings(settings);
                       }) {
             local_model.set_finite_difference_tangent_settings(
@@ -773,7 +773,7 @@ private:
     void update_local_model_kinematics_(LocalModelT& local_model,
                                         std::size_t site_index)
     {
-        const auto element_id = model_.site(site_index).macro_element_id;
+        const auto element_id = model_.site(site_index).element_id;
 
         if constexpr (
             requires(LocalModelT& lm,
@@ -786,7 +786,7 @@ private:
             }
             && requires(MacroBridgeT& bridge,
                         std::span<const double> stations) {
-                { bridge.extract_element_kinematics_profile(
+                { bridge.extract_profile(
                       std::size_t{}, stations) }
                     -> std::convertible_to<std::vector<SectionKinematics>>;
             })
@@ -794,7 +794,7 @@ private:
             if (local_model.uses_interior_kinematics()) {
                 const auto stations = local_model.kinematic_sample_stations();
                 const auto kins =
-                    model_.macro_bridge().extract_element_kinematics_profile(
+                    model_.bridge().extract_profile(
                         element_id, std::span<const double>{stations});
                 local_model.update_kinematics_profile(
                     std::span<const SectionKinematics>{kins});
@@ -803,8 +803,8 @@ private:
         }
 
         const auto ek =
-            model_.macro_bridge().extract_element_kinematics(element_id);
-        local_model.update_kinematics(ek.kin_A, ek.kin_B);
+            model_.bridge().extract_ends(element_id);
+        local_model.update_kinematics(ek.face_a, ek.face_b);
     }
 
     [[nodiscard]] bool macro_solver_supports_increment_control_() const
@@ -873,24 +873,24 @@ private:
     }
 
     void solve_locals_once_(double time,
-                            std::vector<SectionHomogenizedResponse>& responses,
+                            std::vector<SectionResponse>& responses,
                             int& failed_submodels)
     {
-        local_runtime_.resize(model_.num_local_models());
+        local_runtime_.resize(model_.num_sites());
         local_runtime_.reset_records();
-        responses.resize(model_.num_local_models());
+        responses.resize(model_.num_sites());
         failed_submodels = 0;
-        last_report_.failed_submodels = 0;
-        last_report_.local_failure_messages.assign(
-            model_.num_local_models(), {});
+        last_report_.num_failed = 0;
+        last_report_.failure_messages.assign(
+            model_.num_sites(), {});
 
-        executor_.for_each(model_.num_local_models(), [&](std::size_t i) {
-            auto response = SectionHomogenizedResponse{};
+        executor_.for_each(model_.num_sites(), [&](std::size_t i) {
+            auto response = SectionResponse{};
             response.site = model_.site(i);
             try {
-                auto& local_model = model_.local_models()[i];
+                auto& local_model = model_.locals()[i];
                 const auto macro_state =
-                    model_.macro_bridge().extract_section_state(
+                    model_.bridge().extract(
                         model_.site(i));
                 if (!local_runtime_.should_solve(i, macro_state)) {
                     responses[i] = local_runtime_.inactive_response(
@@ -901,13 +901,13 @@ private:
                 }
 
                 const bool restored_seed =
-                    local_runtime_.restore_seed_before_solve(i, local_model);
+                    local_runtime_.restore_seed(i, local_model);
                 local_model.set_auto_commit(true);
                 configure_local_tangent_policy_(local_model);
 
                 update_local_model_kinematics_(local_model, i);
                 if constexpr (requires(LocalModelT& lm,
-                                        const MacroSectionState& state) {
+                                        const SectionState& state) {
                                   lm.update_macro_section_state(state);
                               }) {
                     local_model.update_macro_section_state(macro_state);
@@ -919,11 +919,11 @@ private:
                 response = local_model.section_response(
                     section_width_, section_height_, tangent_perturbation_);
                 response.site = model_.site(i);
-                refresh_section_operator_diagnostics(response);
+                refresh_spectrum(response);
                 bool converged = true;
                 if constexpr (requires { result.converged; }) {
                     if (!result.converged) {
-                        response.status = ResponseStatus::SolveFailed;
+                        response.status = ResponseStatus::solve_failed;
                         converged = false;
                     }
                 }
@@ -934,44 +934,44 @@ private:
                         solve_t1 - solve_t0).count(),
                     converged);
             } catch (const std::exception& ex) {
-                if (i < last_report_.local_failure_messages.size()) {
-                    last_report_.local_failure_messages[i] = ex.what();
+                if (i < last_report_.failure_messages.size()) {
+                    last_report_.failure_messages[i] = ex.what();
                 }
-                response.status = ResponseStatus::SolveFailed;
+                response.status = ResponseStatus::solve_failed;
                 local_runtime_.record_solve_attempt(i, 0.0, false);
             } catch (...) {
-                if (i < last_report_.local_failure_messages.size()) {
-                    last_report_.local_failure_messages[i] =
+                if (i < last_report_.failure_messages.size()) {
+                    last_report_.failure_messages[i] =
                         "unknown local-model exception";
                 }
-                response.status = ResponseStatus::SolveFailed;
+                response.status = ResponseStatus::solve_failed;
                 local_runtime_.record_solve_attempt(i, 0.0, false);
             }
             responses[i] = response;
         });
 
         last_report_.failed_sites.clear();
-        last_report_.regularized_submodels = 0;
-        last_report_.regularization_detected = false;
+        last_report_.num_regularized = 0;
+        last_report_.regularized = false;
         for (const auto& response : responses) {
             accumulate_response_diagnostics_(last_report_, response);
         }
         sync_local_runtime_report_();
-        failed_submodels = last_report_.failed_submodels;
+        failed_submodels = last_report_.num_failed;
     }
 
     bool perform_macro_only_step_()
     {
         set_macro_trial_mode_(false);
 
-        last_report_ = CouplingIterationReport{};
+        last_report_ = CouplingReport{};
         initialize_report_norms_(
             last_report_, force_residual_norm_, tangent_residual_norm_);
         last_responses_.clear();
-        last_report_.mode = algorithm_->mode();
-        last_report_.iterations = 1;
-        last_report_.termination_reason =
-            CouplingTerminationReason::UncoupledMacroStep;
+        last_report_.coupling = algorithm_->mode();
+        last_report_.num_iter = 1;
+        last_report_.stop_reason =
+            StopReason::uncoupled;
 
         const bool ok = macro_solver_->step();
         capture_macro_solver_diagnostics_();
@@ -980,8 +980,8 @@ private:
         }
         last_report_.converged = ok;
         if (!ok) {
-            last_report_.termination_reason =
-                CouplingTerminationReason::MacroSolveFailed;
+            last_report_.stop_reason =
+                StopReason::macro_failed;
         }
         if (ok) {
             ++analysis_steps_;
@@ -991,23 +991,23 @@ private:
 
     bool perform_one_way_downscaling_()
     {
-        last_report_ = CouplingIterationReport{};
+        last_report_ = CouplingReport{};
         initialize_report_norms_(
             last_report_, force_residual_norm_, tangent_residual_norm_);
         last_responses_.clear();
-        last_report_.mode = CouplingMode::OneWayDownscaling;
-        last_report_.coupling_regime = CouplingRegime::OneWayOnly;
-        last_report_.feedback_source = CouplingFeedbackSource::ClearedOneWay;
-        last_report_.one_way_replay_status = "active";
-        last_report_.iterations = 1;
-        last_report_.termination_reason =
-            CouplingTerminationReason::OneWayStepCompleted;
+        last_report_.coupling = Coupling::one_way;
+        last_report_.regime = Regime::one_way;
+        last_report_.feedback = Feedback::cleared;
+        last_report_.replay_status = "active";
+        last_report_.num_iter = 1;
+        last_report_.stop_reason =
+            StopReason::one_way;
 
         set_macro_trial_mode_(false);
         const auto macro_checkpoint = macro_solver_->checkpoint();
         std::vector<LocalCheckpointT> local_step_checkpoints;
-        local_step_checkpoints.reserve(model_.num_local_models());
-        for (auto& local_model : model_.local_models()) {
+        local_step_checkpoints.reserve(model_.num_sites());
+        for (auto& local_model : model_.locals()) {
             local_step_checkpoints.push_back(local_model.capture_checkpoint());
         }
 
@@ -1027,13 +1027,13 @@ private:
         const auto restore_step_start = [&]() {
             macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0;
-                 i < model_.num_local_models() &&
+                 i < model_.num_sites() &&
                  i < local_step_checkpoints.size();
                  ++i)
             {
-                model_.local_models()[i].restore_checkpoint(
+                model_.locals()[i].restore_checkpoint(
                     local_step_checkpoints[i]);
-                model_.local_models()[i].set_auto_commit(true);
+                model_.locals()[i].set_auto_commit(true);
             }
             set_macro_trial_mode_(false);
             inject_or_clear_({});
@@ -1077,10 +1077,10 @@ private:
             if (!macro_solver_->step()) {
                 capture_macro_solver_diagnostics_();
                 last_report_.converged = false;
-                last_report_.termination_reason =
-                    CouplingTerminationReason::MacroSolveFailed;
+                last_report_.stop_reason =
+                    StopReason::macro_failed;
                 if (attempt > 0) {
-                    last_report_.rollback_performed = true;
+                    last_report_.rolled_back = true;
                     restore_step_start();
                 }
                 return false;
@@ -1089,26 +1089,26 @@ private:
             capture_attempted_macro_state_();
 
             auto t0 = std::chrono::steady_clock::now();
-            std::vector<SectionHomogenizedResponse> responses;
+            std::vector<SectionResponse> responses;
             solve_locals_once_(macro_solver_->time(),
                                responses,
-                               last_report_.failed_submodels);
+                               last_report_.num_failed);
             last_responses_ = responses;
 
-            if (last_report_.failed_submodels == 0) {
+            if (last_report_.num_failed == 0) {
                 finalize_local_models_(macro_solver_->time(), &responses);
                 sync_local_runtime_report_();
                 auto t1 = std::chrono::steady_clock::now();
-                last_report_.micro_solve_seconds +=
+                last_report_.local_seconds +=
                     std::chrono::duration<double>(t1 - t0).count();
                 last_report_.converged = true;
-                last_report_.termination_reason =
-                    CouplingTerminationReason::OneWayStepCompleted;
+                last_report_.stop_reason =
+                    StopReason::one_way;
                 if (attempted_micro_failure) {
                     last_report_.one_way_micro_cutback_succeeded = true;
                     last_report_.one_way_micro_cutback_failed_submodels =
                         failed_submodels_before_retry;
-                    last_report_.one_way_replay_status =
+                    last_report_.replay_status =
                         "one_way_micro_cutback_recovered";
                 }
                 ++analysis_steps_;
@@ -1118,15 +1118,15 @@ private:
             attempted_micro_failure = true;
             failed_submodels_before_retry =
                 std::max(failed_submodels_before_retry,
-                         last_report_.failed_submodels);
-            for (std::size_t i = 0; i < model_.num_local_models(); ++i) {
-                model_.local_models()[i].restore_checkpoint(
+                         last_report_.num_failed);
+            for (std::size_t i = 0; i < model_.num_sites(); ++i) {
+                model_.locals()[i].restore_checkpoint(
                     local_step_checkpoints[i]);
-                model_.local_models()[i].set_auto_commit(true);
+                model_.locals()[i].set_auto_commit(true);
             }
             sync_local_runtime_report_();
             auto t1 = std::chrono::steady_clock::now();
-            last_report_.micro_solve_seconds +=
+            last_report_.local_seconds +=
                 std::chrono::duration<double>(t1 - t0).count();
 
             if (attempt >= max_cutback_attempts ||
@@ -1140,12 +1140,12 @@ private:
         }
 
         last_report_.converged = false;
-        last_report_.termination_reason =
-            CouplingTerminationReason::MicroSolveFailed;
+        last_report_.stop_reason =
+            StopReason::local_failed;
         last_report_.one_way_micro_cutback_failed_submodels =
             failed_submodels_before_retry;
         if (attempted_micro_failure && max_cutback_attempts > 0) {
-            last_report_.one_way_replay_status =
+            last_report_.replay_status =
                 "one_way_micro_cutback_failed";
         }
         return false;
@@ -1153,66 +1153,66 @@ private:
 
     bool perform_lagged_feedback_()
     {
-        last_report_ = CouplingIterationReport{};
+        last_report_ = CouplingReport{};
         initialize_report_norms_(
             last_report_, force_residual_norm_, tangent_residual_norm_);
         last_responses_.clear();
-        last_report_.mode = CouplingMode::LaggedFeedbackCoupling;
-        last_report_.iterations = 1;
-        last_report_.termination_reason =
-            CouplingTerminationReason::LaggedStepCompleted;
+        last_report_.coupling = Coupling::lagged;
+        last_report_.num_iter = 1;
+        last_report_.stop_reason =
+            StopReason::lagged_done;
 
         set_macro_trial_mode_(false);
         if (!macro_solver_->step()) {
             capture_macro_solver_diagnostics_();
             last_report_.converged = false;
-            last_report_.termination_reason =
-                CouplingTerminationReason::MacroSolveFailed;
+            last_report_.stop_reason =
+                StopReason::macro_failed;
             return false;
         }
         capture_macro_solver_diagnostics_();
         capture_attempted_macro_state_();
 
         auto t0 = std::chrono::steady_clock::now();
-        std::vector<SectionHomogenizedResponse> responses;
+        std::vector<SectionResponse> responses;
         solve_locals_once_(macro_solver_->time(),
                            responses,
-                           last_report_.failed_submodels);
+                           last_report_.num_failed);
         last_responses_ = responses;
 
-        last_report_.force_residuals_rel.assign(model_.num_local_models(), 0.0);
+        last_report_.force_residuals_rel.assign(model_.num_sites(), 0.0);
         last_report_.force_component_residuals_rel.assign(
-            model_.num_local_models(), 0.0);
-        last_report_.tangent_residuals_rel.assign(model_.num_local_models(), 0.0);
+            model_.num_sites(), 0.0);
+        last_report_.tangent_residuals_rel.assign(model_.num_sites(), 0.0);
         last_report_.tangent_column_residuals_rel.assign(
-            model_.num_local_models(), 0.0);
+            model_.num_sites(), 0.0);
         last_report_.tangent_min_symmetric_eigenvalues.assign(
-            model_.num_local_models(), 0.0);
+            model_.num_sites(), 0.0);
         last_report_.tangent_max_symmetric_eigenvalues.assign(
-            model_.num_local_models(), 0.0);
+            model_.num_sites(), 0.0);
         last_report_.tangent_traces.assign(
-            model_.num_local_models(), 0.0);
+            model_.num_sites(), 0.0);
         last_report_.tangent_nonpositive_diagonal_counts.assign(
-            model_.num_local_models(), 0);
-        last_report_.force_residual_component_scales.assign(
-            model_.num_local_models(),
+            model_.num_sites(), 0);
+        last_report_.force_scales.assign(
+            model_.num_sites(),
             std::array<double, 6>{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}});
-        last_report_.tangent_residual_row_scales.assign(
-            model_.num_local_models(),
+        last_report_.row_scales.assign(
+            model_.num_sites(),
             std::array<double, 6>{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}});
-        last_report_.tangent_residual_column_scales.assign(
-            model_.num_local_models(),
+        last_report_.column_scales.assign(
+            model_.num_sites(),
             std::array<double, 6>{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}});
 
-        for (std::size_t i = 0; i < model_.num_local_models(); ++i) {
+        for (std::size_t i = 0; i < model_.num_sites(); ++i) {
             auto macro_state =
-                model_.macro_bridge().extract_section_state(model_.site(i));
+                model_.bridge().extract(model_.site(i));
             responses[i].strain_ref = macro_state.strain;
-            model_.macro_bridge().inject_response(responses[i]);
+            model_.bridge().inject(responses[i]);
             last_report_.force_residuals_rel[i] = force_residual_metric_(
                 macro_state,
                 responses[i],
-                &last_report_.force_residual_component_scales[i],
+                &last_report_.force_scales[i],
                 &last_report_.force_component_residuals_rel[i]);
             last_report_.tangent_min_symmetric_eigenvalues[i] =
                 responses[i].tangent_min_symmetric_eigenvalue;
@@ -1235,12 +1235,12 @@ private:
         auto t1 = std::chrono::steady_clock::now();
 
         last_converged_responses_ = responses;
-        last_report_.micro_solve_seconds =
+        last_report_.local_seconds =
             std::chrono::duration<double>(t1 - t0).count();
-        last_report_.converged = (last_report_.failed_submodels == 0);
+        last_report_.converged = (last_report_.num_failed == 0);
         if (!last_report_.converged) {
-            last_report_.termination_reason =
-                CouplingTerminationReason::MicroSolveFailed;
+            last_report_.stop_reason =
+                StopReason::local_failed;
         }
         if (last_report_.converged) {
             ++analysis_steps_;
@@ -1257,25 +1257,25 @@ private:
             TwoWayFailureRecoveryMode::OneWayOnly)
         {
             const bool ok = perform_one_way_downscaling_();
-            last_report_.coupling_regime = CouplingRegime::OneWayOnly;
-            last_report_.feedback_source = CouplingFeedbackSource::ClearedOneWay;
+            last_report_.regime = Regime::one_way;
+            last_report_.feedback = Feedback::cleared;
             last_report_.hybrid_active = false;
-            last_report_.one_way_replay_status =
+            last_report_.replay_status =
                 ok ? "one_way_only_completed" : "one_way_only_failed";
             return ok;
         }
 
-        last_report_ = CouplingIterationReport{};
+        last_report_ = CouplingReport{};
         initialize_report_norms_(
             last_report_, force_residual_norm_, tangent_residual_norm_);
         last_responses_.clear();
-        last_report_.mode = CouplingMode::IteratedTwoWayFE2;
-        last_report_.coupling_regime = CouplingRegime::StrictTwoWay;
-        last_report_.feedback_source = CouplingFeedbackSource::CurrentHomogenized;
+        last_report_.coupling = Coupling::two_way;
+        last_report_.regime = Regime::strict;
+        last_report_.feedback = Feedback::current;
         last_report_.hybrid_window_steps = hybrid_window_steps_;
         last_report_.hybrid_success_steps = hybrid_success_steps_;
-        last_report_.iterations = 0;
-        last_report_.termination_reason = CouplingTerminationReason::NotRun;
+        last_report_.num_iter = 0;
+        last_report_.stop_reason = StopReason::not_run;
 
         const auto macro_checkpoint = macro_solver_->checkpoint();
         const double macro_step_start_time = macro_solver_->time();
@@ -1293,17 +1293,17 @@ private:
             macro_step_start_time
             + (macro_trial_increment_available ? macro_trial_increment : 0.0);
         std::vector<LocalCheckpointT> local_checkpoints;
-        local_runtime_.resize(model_.num_local_models());
+        local_runtime_.resize(model_.num_sites());
         local_runtime_.reset_records();
-        local_checkpoints.reserve(model_.num_local_models());
-        for (auto& local_model : model_.local_models()) {
+        local_checkpoints.reserve(model_.num_sites());
+        for (auto& local_model : model_.locals()) {
             local_model.set_auto_commit(false);
             local_checkpoints.push_back(local_model.capture_checkpoint());
         }
 
-        std::vector<SectionHomogenizedResponse> predictor = last_converged_responses_;
-        std::vector<SectionHomogenizedResponse> current(model_.num_local_models());
-        std::vector<SectionHomogenizedResponse> macro_success_baseline =
+        std::vector<SectionResponse> predictor = last_converged_responses_;
+        std::vector<SectionResponse> current(model_.num_sites());
+        std::vector<SectionResponse> macro_success_baseline =
             last_converged_responses_;
 
         set_macro_trial_mode_(true);
@@ -1312,20 +1312,20 @@ private:
         bool staggered_macro_failed = false;
         const int max_iter = std::max(2, algorithm_->max_iterations());
         std::vector<double> previous_iteration_force_residuals(
-            model_.num_local_models(),
+            model_.num_sites(),
             std::numeric_limits<double>::quiet_NaN());
 
         for (int iter = 0; iter < max_iter; ++iter) {
-            last_report_.iterations = iter + 1;
+            last_report_.num_iter = iter + 1;
 
-            std::vector<SectionHomogenizedResponse> active_predictor = predictor;
+            std::vector<SectionResponse> active_predictor = predictor;
             const auto predictor_baseline =
                 predictor_admissibility_baseline_(
                     active_predictor, macro_success_baseline);
             apply_predictor_admissibility_filter_(
                 active_predictor, predictor_baseline);
             auto try_macro_step = [&](
-                                      const std::vector<SectionHomogenizedResponse>&
+                                      const std::vector<SectionResponse>&
                                           candidate,
                                       double requested_increment) -> bool {
                 macro_solver_->restore(macro_checkpoint);
@@ -1359,13 +1359,13 @@ private:
                     ok = macro_solver_->step();
                 }
                 const auto macro_t1 = std::chrono::steady_clock::now();
-                last_report_.macro_solve_seconds +=
+                last_report_.macro_seconds +=
                     std::chrono::duration<double>(macro_t1 - macro_t0).count();
                 capture_macro_solver_diagnostics_();
                 return ok;
             };
             auto try_macro_with_cutback =
-                [&](const std::vector<SectionHomogenizedResponse>& candidate)
+                [&](const std::vector<SectionResponse>& candidate)
                     -> bool {
                 const double initial_increment = macro_trial_increment;
                 if (macro_trial_increment_available) {
@@ -1411,20 +1411,20 @@ private:
             bool macro_ok = try_macro_with_cutback(active_predictor);
 
             auto macro_backtrack_baseline = macro_success_baseline;
-            if (macro_backtrack_baseline.size() != model_.num_local_models()
-                && active_predictor.size() == model_.num_local_models())
+            if (macro_backtrack_baseline.size() != model_.num_sites()
+                && active_predictor.size() == model_.num_sites())
             {
                 macro_backtrack_baseline = active_predictor;
                 for (auto& response : macro_backtrack_baseline) {
                     response.forces.setZero();
                     response.tangent.setZero();
-                    response.forces_consistent_with_tangent = true;
+                    response.consistent = true;
                 }
             }
 
             if (!macro_ok
-                && active_predictor.size() == model_.num_local_models()
-                && macro_backtrack_baseline.size() == model_.num_local_models()
+                && active_predictor.size() == model_.num_sites()
+                && macro_backtrack_baseline.size() == model_.num_sites()
                 && macro_failure_backtrack_attempts_ > 0)
             {
                 for (int attempt = 1;
@@ -1436,7 +1436,7 @@ private:
                         std::pow(macro_failure_backtrack_factor_, attempt);
                     active_predictor = predictor;
                     for (std::size_t i = 0; i < active_predictor.size(); ++i) {
-                        detail::blend_section_response(
+                        detail::blend(
                             active_predictor[i],
                             macro_backtrack_baseline[i],
                             last_report_.macro_backtracking_last_alpha);
@@ -1466,12 +1466,12 @@ private:
             macro_success_baseline = active_predictor;
 
             const auto micro_t0 = std::chrono::steady_clock::now();
-            executor_.for_each(model_.num_local_models(), [&](std::size_t i) {
-                current[i] = SectionHomogenizedResponse{};
+            executor_.for_each(model_.num_sites(), [&](std::size_t i) {
+                current[i] = SectionResponse{};
                 current[i].site = model_.site(i);
                 try {
                     const auto macro_state =
-                        model_.macro_bridge().extract_section_state(
+                        model_.bridge().extract(
                             model_.site(i));
                     if (!local_runtime_.should_solve(i, macro_state)) {
                         current[i] = local_runtime_.inactive_response(
@@ -1481,13 +1481,13 @@ private:
                         return;
                     }
 
-                    auto& local_model = model_.local_models()[i];
+                    auto& local_model = model_.locals()[i];
                     local_model.restore_checkpoint(local_checkpoints[i]);
                     configure_local_tangent_policy_(local_model);
 
                     update_local_model_kinematics_(local_model, i);
                     if constexpr (requires(LocalModelT& lm,
-                                            const MacroSectionState& state) {
+                                            const SectionState& state) {
                                       lm.update_macro_section_state(state);
                                   }) {
                         local_model.update_macro_section_state(macro_state);
@@ -1500,11 +1500,11 @@ private:
                     current[i] = local_model.section_response(
                         section_width_, section_height_, tangent_perturbation_);
                     current[i].site = model_.site(i);
-                    refresh_section_operator_diagnostics(current[i]);
+                    refresh_spectrum(current[i]);
                     bool converged = true;
                     if constexpr (requires { result.converged; }) {
                         if (!result.converged) {
-                            current[i].status = ResponseStatus::SolveFailed;
+                            current[i].status = ResponseStatus::solve_failed;
                             converged = false;
                         }
                     }
@@ -1514,69 +1514,69 @@ private:
                             solve_t1 - solve_t0).count(),
                         converged);
                 } catch (...) {
-                    current[i].status = ResponseStatus::SolveFailed;
+                    current[i].status = ResponseStatus::solve_failed;
                     local_runtime_.record_solve_attempt(i, 0.0, false);
                 }
             });
             last_responses_ = current;
             const auto micro_t1 = std::chrono::steady_clock::now();
-            last_report_.micro_solve_seconds +=
+            last_report_.local_seconds +=
                 std::chrono::duration<double>(micro_t1 - micro_t0).count();
             sync_local_runtime_report_();
 
-            last_report_.failed_submodels = 0;
-            last_report_.regularized_submodels = 0;
-            last_report_.regularization_detected = false;
+            last_report_.num_failed = 0;
+            last_report_.num_regularized = 0;
+            last_report_.regularized = false;
             last_report_.failed_sites.clear();
-            last_report_.force_residuals_rel.assign(model_.num_local_models(), 0.0);
+            last_report_.force_residuals_rel.assign(model_.num_sites(), 0.0);
             last_report_.force_component_residuals_rel.assign(
-                model_.num_local_models(), 0.0);
-            last_report_.tangent_residuals_rel.assign(model_.num_local_models(), 0.0);
+                model_.num_sites(), 0.0);
+            last_report_.tangent_residuals_rel.assign(model_.num_sites(), 0.0);
             last_report_.tangent_column_residuals_rel.assign(
-                model_.num_local_models(), 0.0);
+                model_.num_sites(), 0.0);
             last_report_.tangent_min_symmetric_eigenvalues.assign(
-                model_.num_local_models(), 0.0);
+                model_.num_sites(), 0.0);
             last_report_.tangent_max_symmetric_eigenvalues.assign(
-                model_.num_local_models(), 0.0);
+                model_.num_sites(), 0.0);
             last_report_.tangent_traces.assign(
-                model_.num_local_models(), 0.0);
+                model_.num_sites(), 0.0);
             last_report_.tangent_nonpositive_diagonal_counts.assign(
-                model_.num_local_models(), 0);
-            last_report_.force_residual_component_scales.assign(
-                model_.num_local_models(),
+                model_.num_sites(), 0);
+            last_report_.force_scales.assign(
+                model_.num_sites(),
                 std::array<double, 6>{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}});
-            last_report_.tangent_residual_row_scales.assign(
-                model_.num_local_models(),
+            last_report_.row_scales.assign(
+                model_.num_sites(),
                 std::array<double, 6>{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}});
-            last_report_.tangent_residual_column_scales.assign(
-                model_.num_local_models(),
+            last_report_.column_scales.assign(
+                model_.num_sites(),
                 std::array<double, 6>{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}});
             last_report_.max_force_residual_rel = 0.0;
             last_report_.max_force_component_residual_rel = 0.0;
             last_report_.max_tangent_residual_rel = 0.0;
             last_report_.max_tangent_column_residual_rel = 0.0;
             std::vector<double> next_iteration_force_residuals(
-                model_.num_local_models(),
+                model_.num_sites(),
                 std::numeric_limits<double>::quiet_NaN());
 
-            for (std::size_t i = 0; i < model_.num_local_models(); ++i) {
+            for (std::size_t i = 0; i < model_.num_sites(); ++i) {
                 auto macro_state =
-                    model_.macro_bridge().extract_section_state(model_.site(i));
+                    model_.bridge().extract(model_.site(i));
                 current[i].strain_ref = macro_state.strain;
-                current[i].site.local_frame = macro_state.site.local_frame;
+                current[i].site.frame = macro_state.site.frame;
                 int adaptive_attempts = 0;
                 double adaptive_alpha = 1.0;
                 bool adaptive_applied = false;
 
                 auto update_tangent_metrics = [&]() {
-                    if (active_predictor.size() == model_.num_local_models()) {
+                    if (active_predictor.size() == model_.num_sites()) {
                         last_report_.tangent_residuals_rel[i] =
                             tangent_residual_metric_(
                                 macro_state,
                                 current[i],
                                 active_predictor[i],
-                                &last_report_.tangent_residual_row_scales[i],
-                                &last_report_.tangent_residual_column_scales[i],
+                                &last_report_.row_scales[i],
+                                &last_report_.column_scales[i],
                                 &last_report_.tangent_column_residuals_rel[i]);
                     }
                 };
@@ -1585,11 +1585,11 @@ private:
                         force_residual_metric_(
                             macro_state,
                             current[i],
-                            &last_report_.force_residual_component_scales[i],
+                            &last_report_.force_scales[i],
                             &last_report_.force_component_residuals_rel[i]);
                 };
 
-                if (active_predictor.size() == model_.num_local_models()) {
+                if (active_predictor.size() == model_.num_sites()) {
                     const auto tangent_before = current[i].tangent;
                     const auto force_before = current[i].forces;
                     site_relaxation_(i).relax(
@@ -1597,7 +1597,7 @@ private:
                     if ((current[i].tangent - tangent_before).norm() > 0.0
                         || (current[i].forces - force_before).norm() > 0.0)
                     {
-                        last_report_.relaxation_applied = true;
+                        last_report_.relaxed = true;
                     }
                     update_tangent_metrics();
                 } else {
@@ -1614,7 +1614,7 @@ private:
                     if ((current[i].tangent - tangent_before).norm() > 0.0
                         || (current[i].forces - force_before).norm() > 0.0)
                     {
-                        last_report_.relaxation_applied = true;
+                        last_report_.relaxed = true;
                     }
                 }
 
@@ -1625,34 +1625,34 @@ private:
                         ? previous_iteration_force_residuals[i]
                         : std::numeric_limits<double>::quiet_NaN();
                 if (site_adaptive_relaxation_.enabled
-                    && active_predictor.size() == model_.num_local_models()
+                    && active_predictor.size() == model_.num_sites()
                     && iter > 0
                     && std::isfinite(previous_force_residual)
                     && previous_force_residual > 0.0
                     && last_report_.force_residuals_rel[i]
-                        > site_adaptive_relaxation_.residual_growth_limit
+                        > site_adaptive_relaxation_.growth_limit
                         * previous_force_residual)
                 {
-                    SectionHomogenizedResponse best = current[i];
+                    SectionResponse best = current[i];
                     double best_force_residual =
                         last_report_.force_residuals_rel[i];
                     const auto once_relaxed = current[i];
                     const auto growth_cap =
-                        site_adaptive_relaxation_.residual_growth_limit
+                        site_adaptive_relaxation_.growth_limit
                         * previous_force_residual;
 
                     for (int attempt = 1;
                          attempt <= site_adaptive_relaxation_
-                                        .max_backtracking_attempts;
+                                        .max_cuts;
                          ++attempt)
                     {
                         auto trial = once_relaxed;
                         double alpha = std::pow(
-                            site_adaptive_relaxation_.backtracking_factor,
+                            site_adaptive_relaxation_.factor,
                             attempt);
                         alpha = std::max(
                             site_adaptive_relaxation_.min_alpha, alpha);
-                        detail::blend_section_response(
+                        detail::blend(
                             trial, active_predictor[i], alpha);
                         const double trial_force_residual =
                             force_residual_metric_(macro_state, trial);
@@ -1685,15 +1685,15 @@ private:
                     }
                 }
 
-                const SectionHomogenizedResponse* tangent_reference = nullptr;
-                if (active_predictor.size() == model_.num_local_models()) {
+                const SectionResponse* tangent_reference = nullptr;
+                if (active_predictor.size() == model_.num_sites()) {
                     tangent_reference = &active_predictor[i];
                 }
                 regularize_two_way_tangent_(i, current[i], tangent_reference);
-                const SectionHomogenizedResponse* accepted_feedback_reference =
+                const SectionResponse* accepted_feedback_reference =
                     nullptr;
                 if (last_converged_responses_.size() ==
-                        model_.num_local_models()
+                        model_.num_sites()
                     && i < last_converged_responses_.size())
                 {
                     accepted_feedback_reference = &last_converged_responses_[i];
@@ -1728,7 +1728,7 @@ private:
                     std::max(last_report_.max_tangent_column_residual_rel,
                              last_report_.tangent_column_residuals_rel[i]);
 
-                detail::append_site_iteration_record(
+                detail::append_record(
                     last_report_,
                     iter + 1,
                     i,
@@ -1738,7 +1738,7 @@ private:
                     adaptive_applied,
                     adaptive_attempts,
                     adaptive_alpha,
-                    site_relaxation_(i).last_omega());
+                    site_relaxation_(i).omega());
                 next_iteration_force_residuals[i] =
                     last_report_.force_residuals_rel[i];
             }
@@ -1746,14 +1746,14 @@ private:
             previous_iteration_force_residuals =
                 std::move(next_iteration_force_residuals);
 
-            if (last_report_.failed_submodels > 0) {
+            if (last_report_.num_failed > 0) {
                 break;
             }
 
             predictor = current;
 
-            if (last_report_.failed_submodels == 0
-                && convergence_->converged(last_report_))
+            if (last_report_.num_failed == 0
+                && convergence_->is_converged(last_report_))
             {
                 accepted = true;
                 break;
@@ -1780,22 +1780,22 @@ private:
             }
 
             macro_solver_->restore(macro_checkpoint);
-            for (std::size_t i = 0; i < model_.num_local_models(); ++i) {
-                model_.local_models()[i].restore_checkpoint(
+            for (std::size_t i = 0; i < model_.num_sites(); ++i) {
+                model_.locals()[i].restore_checkpoint(
                     local_checkpoints[i]);
-                model_.local_models()[i].set_auto_commit(true);
+                model_.locals()[i].set_auto_commit(true);
             }
 
             const bool has_last_feedback =
-                last_converged_responses_.size() == model_.num_local_models();
+                last_converged_responses_.size() == model_.num_sites();
             if (has_last_feedback) {
                 inject_or_clear_(last_converged_responses_);
-                last_report_.feedback_source =
-                    CouplingFeedbackSource::LastConvergedHomogenized;
+                last_report_.feedback =
+                    Feedback::last_accepted;
             } else {
                 inject_or_clear_({});
-                last_report_.feedback_source =
-                    CouplingFeedbackSource::ClearedOneWay;
+                last_report_.feedback =
+                    Feedback::cleared;
             }
 
             const auto attempt_hybrid_macro = [&]() -> bool {
@@ -1823,7 +1823,7 @@ private:
                     ok = macro_solver_->step();
                 }
                 const auto macro_t1 = std::chrono::steady_clock::now();
-                last_report_.macro_solve_seconds +=
+                last_report_.macro_seconds +=
                     std::chrono::duration<double>(macro_t1 - macro_t0)
                         .count();
                 capture_macro_solver_diagnostics_();
@@ -1835,7 +1835,7 @@ private:
 
             if (!macro_ok
                 && two_way_failure_recovery_policy_
-                       .clear_feedback_on_hybrid_macro_failure
+                       .clear_on_failure
                 && has_last_feedback)
             {
                 used_cleared_feedback = true;
@@ -1848,8 +1848,8 @@ private:
                 //  en el paso siguiente.
                 macro_solver_->restore(macro_checkpoint);
                 inject_or_clear_({});
-                last_report_.feedback_source =
-                    CouplingFeedbackSource::ClearedOneWay;
+                last_report_.feedback =
+                    Feedback::cleared;
                 last_report_.hybrid_reason =
                     "hybrid_macro_failed_retried_with_cleared_feedback";
                 last_report_.hybrid_retried_with_cleared_feedback = true;
@@ -1866,18 +1866,18 @@ private:
             macro_solver_->commit();
             set_macro_trial_mode_(false);
 
-            if (two_way_failure_recovery_policy_.evolve_locals_in_hybrid) {
+            if (two_way_failure_recovery_policy_.evolve_locals) {
                 //  Evoluciona los locales bajo el estado macro COMITEADO y
                 //  refresca el feedback: rompe la espiral de estado rancio
                 //  (ver TwoWayFailureRecoveryPolicy::evolve_locals_in_hybrid).
-                std::vector<SectionHomogenizedResponse> hybrid_responses;
+                std::vector<SectionResponse> hybrid_responses;
                 int hybrid_failed = 0;
                 const auto micro_h0 = std::chrono::steady_clock::now();
                 solve_locals_once_(macro_solver_->time(),
                                    hybrid_responses,
                                    hybrid_failed);
                 const auto micro_h1 = std::chrono::steady_clock::now();
-                last_report_.micro_solve_seconds +=
+                last_report_.local_seconds +=
                     std::chrono::duration<double>(
                         micro_h1 - micro_h0).count();
                 last_responses_ = hybrid_responses;
@@ -1885,44 +1885,44 @@ private:
                     finalize_local_models_(
                         macro_solver_->time(), &hybrid_responses);
                     for (std::size_t i = 0;
-                         i < model_.num_local_models(); ++i)
+                         i < model_.num_sites(); ++i)
                     {
                         const auto macro_state =
-                            model_.macro_bridge().extract_section_state(
+                            model_.bridge().extract(
                                 model_.site(i));
                         hybrid_responses[i].strain_ref = macro_state.strain;
-                        hybrid_responses[i].site.local_frame =
-                            macro_state.site.local_frame;
+                        hybrid_responses[i].site.frame =
+                            macro_state.site.frame;
                         regularize_two_way_tangent_(
                             i, hybrid_responses[i], nullptr);
                     }
                     last_converged_responses_ = hybrid_responses;
-                    last_report_.feedback_source =
-                        CouplingFeedbackSource::CurrentHomogenized;
+                    last_report_.feedback =
+                        Feedback::current;
                 } else {
                     //  Un local falló: su historia no se comitea; se
                     //  restaura el inicio de paso para no dejar estado
                     //  parcial (el feedback conserva el último refresco).
                     for (std::size_t i = 0;
-                         i < model_.num_local_models(); ++i)
+                         i < model_.num_sites(); ++i)
                     {
-                        model_.local_models()[i].restore_checkpoint(
+                        model_.locals()[i].restore_checkpoint(
                             local_checkpoints[i]);
-                        model_.local_models()[i].set_auto_commit(true);
+                        model_.locals()[i].set_auto_commit(true);
                     }
                 }
             }
 
             last_report_.converged = true;
-            last_report_.rollback_performed = true;
+            last_report_.rolled_back = true;
             last_report_.hybrid_active = true;
-            last_report_.coupling_regime =
-                CouplingRegime::HybridObservationWindow;
-            last_report_.termination_reason =
-                CouplingTerminationReason::HybridObservationStepCompleted;
+            last_report_.regime =
+                Regime::hybrid;
+            last_report_.stop_reason =
+                StopReason::hybrid_done;
             {
                 const char* base_reason =
-                    last_report_.failed_submodels > 0
+                    last_report_.num_failed > 0
                         ? "micro_solve_failed_advanced_with_last_feedback"
                         : (staggered_macro_failed
                                ? "staggered_macro_failed_advanced_with_"
@@ -1934,16 +1934,16 @@ private:
                 last_report_.hybrid_retried_with_cleared_feedback =
                     used_cleared_feedback;
             }
-            last_report_.one_way_replay_status =
+            last_report_.replay_status =
                 "deferred_after_two_way_failure";
-            last_report_.work_gap = has_last_feedback
+            last_report_.force_jump = has_last_feedback
                 ? max_force_gap_(current, last_converged_responses_)
                 : std::numeric_limits<double>::infinity();
             ++hybrid_window_steps_;
             hybrid_success_steps_ = 0;
             last_report_.hybrid_window_steps = hybrid_window_steps_;
             last_report_.hybrid_success_steps = hybrid_success_steps_;
-            last_report_.return_gate_passed = false;
+            last_report_.return_ready = false;
             sync_local_runtime_report_();
             ++analysis_steps_;
             return true;
@@ -1955,20 +1955,20 @@ private:
             }
 
             macro_solver_->restore(macro_checkpoint);
-            for (std::size_t i = 0; i < model_.num_local_models(); ++i) {
-                model_.local_models()[i].restore_checkpoint(local_checkpoints[i]);
-                model_.local_models()[i].set_auto_commit(true);
+            for (std::size_t i = 0; i < model_.num_sites(); ++i) {
+                model_.locals()[i].restore_checkpoint(local_checkpoints[i]);
+                model_.locals()[i].set_auto_commit(true);
             }
             restore_previous_injection_();
             set_macro_trial_mode_(false);
             last_report_.converged = false;
-            last_report_.rollback_performed = true;
-            last_report_.termination_reason =
-                (last_report_.failed_submodels > 0)
-                    ? CouplingTerminationReason::MicroSolveFailed
+            last_report_.rolled_back = true;
+            last_report_.stop_reason =
+                (last_report_.num_failed > 0)
+                    ? StopReason::local_failed
                     : (staggered_macro_failed
-                           ? CouplingTerminationReason::MacroSolveFailed
-                           : CouplingTerminationReason::MaxIterationsReached);
+                           ? StopReason::macro_failed
+                           : StopReason::max_iter);
             return false;
         }
 
@@ -1980,35 +1980,35 @@ private:
         const bool strict_work_gate =
             two_way_failure_recovery_policy_.mode ==
                 TwoWayFailureRecoveryMode::StrictTwoWay
-            && two_way_failure_recovery_policy_.strict_work_gap_gate
+            && two_way_failure_recovery_policy_.strict_jump
             && !last_converged_responses_.empty()
-            && two_way_failure_recovery_policy_.work_gap_tolerance > 0.0;
+            && two_way_failure_recovery_policy_.jump_rtol > 0.0;
         if (strict_work_gate
             && (!std::isfinite(accepted_work_gap)
                 || accepted_work_gap >
-                    two_way_failure_recovery_policy_.work_gap_tolerance))
+                    two_way_failure_recovery_policy_.jump_rtol))
         {
             macro_solver_->restore(macro_checkpoint);
-            for (std::size_t i = 0; i < model_.num_local_models(); ++i) {
-                model_.local_models()[i].restore_checkpoint(local_checkpoints[i]);
-                model_.local_models()[i].set_auto_commit(true);
+            for (std::size_t i = 0; i < model_.num_sites(); ++i) {
+                model_.locals()[i].restore_checkpoint(local_checkpoints[i]);
+                model_.locals()[i].set_auto_commit(true);
             }
             restore_previous_injection_();
             set_macro_trial_mode_(false);
             last_report_.converged = false;
-            last_report_.rollback_performed = true;
-            last_report_.termination_reason =
-                CouplingTerminationReason::MaxIterationsReached;
+            last_report_.rolled_back = true;
+            last_report_.stop_reason =
+                StopReason::max_iter;
             last_report_.hybrid_reason =
                 "strict_two_way_force_jump_rejected";
-            last_report_.work_gap = accepted_work_gap;
-            last_report_.return_gate_passed = false;
+            last_report_.force_jump = accepted_work_gap;
+            last_report_.return_ready = false;
             sync_local_runtime_report_();
             return false;
         }
 
         for (const auto& response : current) {
-            model_.macro_bridge().inject_response(response);
+            model_.bridge().inject(response);
         }
 
         macro_solver_->commit();
@@ -2018,19 +2018,19 @@ private:
 
         set_macro_trial_mode_(false);
         last_report_.converged = true;
-        last_report_.termination_reason = CouplingTerminationReason::Converged;
-        last_report_.coupling_regime = CouplingRegime::StrictTwoWay;
-        last_report_.feedback_source = CouplingFeedbackSource::CurrentHomogenized;
+        last_report_.stop_reason = StopReason::converged;
+        last_report_.regime = Regime::strict;
+        last_report_.feedback = Feedback::current;
         last_report_.hybrid_active = false;
-        last_report_.one_way_replay_status = "not_needed";
-        last_report_.work_gap = accepted_work_gap;
+        last_report_.replay_status = "not_needed";
+        last_report_.force_jump = accepted_work_gap;
         if (hybrid_window_steps_ > 0) {
             const bool stable_force =
                 last_report_.max_force_residual_rel <=
-                two_way_failure_recovery_policy_.force_jump_tolerance;
+                two_way_failure_recovery_policy_.residual_rtol;
             const bool stable_work =
-                last_report_.work_gap <=
-                two_way_failure_recovery_policy_.work_gap_tolerance;
+                last_report_.force_jump <=
+                two_way_failure_recovery_policy_.jump_rtol;
             bool finite_tangent = true;
             for (const auto& response : current) {
                 finite_tangent =
@@ -2041,12 +2041,12 @@ private:
             } else {
                 hybrid_success_steps_ = 0;
             }
-            last_report_.return_gate_passed =
+            last_report_.return_ready =
                 hybrid_success_steps_ >=
-                two_way_failure_recovery_policy_.return_success_steps;
+                two_way_failure_recovery_policy_.return_steps;
         } else {
             hybrid_success_steps_ = 0;
-            last_report_.return_gate_passed = true;
+            last_report_.return_ready = true;
         }
         last_report_.hybrid_window_steps = hybrid_window_steps_;
         last_report_.hybrid_success_steps = hybrid_success_steps_;
@@ -2055,13 +2055,13 @@ private:
     }
 
 public:
-    MultiscaleAnalysis(
+    Analysis(
         MacroSolverT& macro_solver,
         ModelT model,
         std::unique_ptr<CouplingAlgorithm> algorithm,
         std::unique_ptr<CouplingConvergence> convergence =
-            std::make_unique<ForceAndTangentConvergence>(),
-        std::unique_ptr<detail::RelaxationPolicy> relaxation =
+            std::make_unique<Tolerances>(),
+        std::unique_ptr<detail::Relaxer> relaxation =
             std::make_unique<NoRelaxation>(),
         ExecutorT executor = {})
         : model_{std::move(model)}
@@ -2071,7 +2071,7 @@ public:
         , convergence_{std::move(convergence)}
         , relaxation_{std::move(relaxation)}
     {
-        local_runtime_.resize(model_.num_local_models());
+        local_runtime_.resize(model_.num_sites());
     }
 
     void set_coupling_start_step(int step) { coupling_start_step_ = step; }
@@ -2080,12 +2080,12 @@ public:
         section_height_ = h;
     }
     void set_tangent_perturbation(double h) { tangent_perturbation_ = h; }
-    void set_local_tangent_computation_mode(TangentComputationMode mode)
+    void set_local_tangent_computation_mode(TangentMode mode)
     {
         local_tangent_computation_mode_ = mode;
     }
     void set_local_finite_difference_tangent_settings(
-        HomogenizedTangentFiniteDifferenceSettings settings)
+        FdTangentOptions settings)
     {
         local_fd_tangent_settings_ = settings;
     }
@@ -2108,56 +2108,56 @@ public:
         one_way_micro_cutback_min_increment_ = std::max(0.0, min_increment);
     }
     void set_site_adaptive_relaxation(
-        SiteAdaptiveRelaxationSettings settings)
+        AdaptiveRelaxation settings)
     {
-        settings.residual_growth_limit =
-            std::max(1.0, settings.residual_growth_limit);
-        settings.max_backtracking_attempts =
-            std::max(0, settings.max_backtracking_attempts);
-        settings.backtracking_factor =
-            std::clamp(settings.backtracking_factor, 0.0, 1.0);
+        settings.growth_limit =
+            std::max(1.0, settings.growth_limit);
+        settings.max_cuts =
+            std::max(0, settings.max_cuts);
+        settings.factor =
+            std::clamp(settings.factor, 0.0, 1.0);
         settings.min_alpha = std::clamp(settings.min_alpha, 0.0, 1.0);
         site_adaptive_relaxation_ = settings;
     }
     void set_two_way_tangent_regularization(
-        TwoWayTangentRegularizationSettings settings)
+        Regularization settings)
     {
         settings.blend_alpha =
             std::clamp(settings.blend_alpha, 0.0, 1.0);
-        settings.negative_eigen_floor_ratio =
-            std::max(0.0, settings.negative_eigen_floor_ratio);
-        settings.positive_eigen_floor_ratio =
-            std::max(0.0, settings.positive_eigen_floor_ratio);
+        settings.negative_floor =
+            std::max(0.0, settings.negative_floor);
+        settings.positive_floor =
+            std::max(0.0, settings.positive_floor);
         two_way_tangent_regularization_ = settings;
     }
     void set_two_way_feedback_limiter(
-        TwoWayFeedbackLimiterSettings settings)
+        JumpLimit settings)
     {
-        settings.work_gap_limit = std::max(0.0, settings.work_gap_limit);
+        settings.limit = std::max(0.0, settings.limit);
         settings.min_alpha = std::clamp(settings.min_alpha, 0.0, 1.0);
         two_way_feedback_limiter_ = settings;
     }
     void set_two_way_force_feedback_limiter(
-        TwoWayForceFeedbackLimiterSettings settings)
+        GapLimit settings)
     {
-        settings.force_gap_limit = std::max(0.0, settings.force_gap_limit);
+        settings.limit = std::max(0.0, settings.limit);
         settings.min_alpha = std::clamp(settings.min_alpha, 0.0, 1.0);
-        settings.enabled = settings.enabled && settings.force_gap_limit > 0.0;
+        settings.enabled = settings.enabled && settings.limit > 0.0;
         two_way_force_feedback_limiter_ = settings;
     }
     void set_two_way_failure_recovery_policy(
-        TwoWayFailureRecoveryPolicy policy) noexcept
+        Recovery policy) noexcept
     {
         policy.max_hybrid_steps = std::max(0, policy.max_hybrid_steps);
-        policy.return_success_steps =
-            std::max(1, policy.return_success_steps);
-        policy.work_gap_tolerance =
-            std::max(0.0, policy.work_gap_tolerance);
-        policy.force_jump_tolerance =
-            std::max(0.0, policy.force_jump_tolerance);
+        policy.return_steps =
+            std::max(1, policy.return_steps);
+        policy.jump_rtol =
+            std::max(0.0, policy.jump_rtol);
+        policy.residual_rtol =
+            std::max(0.0, policy.residual_rtol);
         two_way_failure_recovery_policy_ = policy;
     }
-    [[nodiscard]] const TwoWayFailureRecoveryPolicy&
+    [[nodiscard]] const Recovery&
     two_way_failure_recovery_policy() const noexcept
     {
         return two_way_failure_recovery_policy_;
@@ -2175,24 +2175,24 @@ public:
             std::clamp(backtrack_factor, 0.0, 1.0);
     }
     void set_local_subproblem_runtime_settings(
-        LocalSubproblemRuntimeSettings settings)
+        RuntimeOptions settings)
     {
-        local_runtime_.set_settings(std::move(settings));
-        local_runtime_.resize(model_.num_local_models());
+        local_runtime_.set_options(std::move(settings));
+        local_runtime_.resize(model_.num_sites());
     }
-    void set_force_residual_norm(TangentValidationNormKind norm) noexcept {
+    void set_force_residual_norm(Norm norm) noexcept {
         force_residual_norm_ = norm;
     }
-    void set_tangent_residual_norm(TangentValidationNormKind norm) noexcept {
+    void set_tangent_residual_norm(Norm norm) noexcept {
         tangent_residual_norm_ = norm;
     }
 
-    [[nodiscard]] TangentValidationNormKind force_residual_norm() const noexcept
+    [[nodiscard]] Norm force_residual_norm() const noexcept
     {
         return force_residual_norm_;
     }
 
-    [[nodiscard]] TangentValidationNormKind tangent_residual_norm()
+    [[nodiscard]] Norm tangent_residual_norm()
         const noexcept
     {
         return tangent_residual_norm_;
@@ -2201,22 +2201,22 @@ public:
     [[nodiscard]] ModelT& model() noexcept { return model_; }
     [[nodiscard]] const ModelT& model() const noexcept { return model_; }
 
-    [[nodiscard]] const CouplingIterationReport& last_report() const noexcept {
+    [[nodiscard]] const CouplingReport& report() const noexcept {
         return last_report_;
     }
 
-    [[nodiscard]] const std::vector<SectionHomogenizedResponse>&
-    last_responses() const noexcept {
+    [[nodiscard]] const std::vector<SectionResponse>&
+    responses() const noexcept {
         return last_responses_;
     }
 
     [[nodiscard]] int last_staggered_iterations() const noexcept {
-        return last_report_.iterations;
+        return last_report_.num_iter;
     }
 
     //  Name of the relaxation policy actually in force, so a campaign log can
     //  record which one ran instead of only its initial factor.
-    [[nodiscard]] std::string_view relaxation_policy_name() const noexcept {
+    [[nodiscard]] std::string_view relaxation_name() const noexcept {
         return relaxation_ ? relaxation_->name() : std::string_view{"none"};
     }
 
@@ -2224,99 +2224,99 @@ public:
         return last_report_.converged;
     }
 
-    [[nodiscard]] std::size_t analysis_step() const noexcept {
+    [[nodiscard]] std::size_t num_steps() const noexcept {
         return analysis_steps_;
     }
 
-    [[nodiscard]] const detail::LocalSubproblemRuntimeManager<LocalModelT>&
+    [[nodiscard]] const detail::Runtime<LocalModelT>&
     local_subproblem_runtime() const noexcept
     {
         return local_runtime_;
     }
 
-    [[nodiscard]] detail::LocalSubproblemRuntimeManager<LocalModelT>&
+    [[nodiscard]] detail::Runtime<LocalModelT>&
     local_subproblem_runtime() noexcept
     {
         return local_runtime_;
     }
 
-    [[nodiscard]] RestartBundle capture_restart_bundle() const
+    [[nodiscard]] Checkpoint checkpoint() const
     {
-        RestartBundle bundle;
-        bundle.macro_checkpoint = macro_solver_->checkpoint();
-        bundle.local_checkpoints.reserve(model_.num_local_models());
-        for (const auto& local_model : model_.local_models()) {
-            bundle.local_checkpoints.push_back(
+        Checkpoint bundle;
+        bundle.macro = macro_solver_->checkpoint();
+        bundle.locals.reserve(model_.num_sites());
+        for (const auto& local_model : model_.locals()) {
+            bundle.locals.push_back(
                 local_model.capture_checkpoint());
         }
-        bundle.last_responses = last_responses_;
-        bundle.last_converged_responses = last_converged_responses_;
-        bundle.analysis_steps = analysis_steps_;
+        bundle.responses = last_responses_;
+        bundle.accepted = last_converged_responses_;
+        bundle.num_steps = analysis_steps_;
         bundle.valid = true;
         return bundle;
     }
 
-    void restore_restart_bundle(const RestartBundle& bundle)
+    void restore(const Checkpoint& bundle)
     {
         if (!bundle.valid) {
             return;
         }
 
-        macro_solver_->restore(bundle.macro_checkpoint);
+        macro_solver_->restore(bundle.macro);
         for (std::size_t i = 0;
-             i < model_.num_local_models() && i < bundle.local_checkpoints.size();
+             i < model_.num_sites() && i < bundle.locals.size();
              ++i)
         {
-            model_.local_models()[i].restore_checkpoint(
-                bundle.local_checkpoints[i]);
-            model_.local_models()[i].set_auto_commit(true);
+            model_.locals()[i].restore_checkpoint(
+                bundle.locals[i]);
+            model_.locals()[i].set_auto_commit(true);
         }
 
-        last_responses_ = bundle.last_responses;
-        last_converged_responses_ = bundle.last_converged_responses;
-        analysis_steps_ = bundle.analysis_steps;
+        last_responses_ = bundle.responses;
+        last_converged_responses_ = bundle.accepted;
+        analysis_steps_ = bundle.num_steps;
         restore_previous_injection_();
         set_macro_trial_mode_(false);
-        last_report_ = CouplingIterationReport{};
+        last_report_ = CouplingReport{};
         initialize_report_norms_(
             last_report_, force_residual_norm_, tangent_residual_norm_);
     }
 
     bool initialize_local_models(bool seed_predictor = true)
     {
-        last_report_ = CouplingIterationReport{};
+        last_report_ = CouplingReport{};
         initialize_report_norms_(
             last_report_, force_residual_norm_, tangent_residual_norm_);
         last_responses_.clear();
-        last_report_.mode = algorithm_->mode();
-        last_report_.iterations = 0;
-        last_report_.termination_reason = CouplingTerminationReason::NotRun;
+        last_report_.coupling = algorithm_->mode();
+        last_report_.num_iter = 0;
+        last_report_.stop_reason = StopReason::not_run;
 
-        std::vector<SectionHomogenizedResponse> responses;
+        std::vector<SectionResponse> responses;
         solve_locals_once_(macro_solver_->time(),
                            responses,
-                           last_report_.failed_submodels);
+                           last_report_.num_failed);
 
-        for (std::size_t i = 0; i < model_.num_local_models(); ++i) {
+        for (std::size_t i = 0; i < model_.num_sites(); ++i) {
             auto macro_state =
-                model_.macro_bridge().extract_section_state(model_.site(i));
+                model_.bridge().extract(model_.site(i));
             responses[i].strain_ref = macro_state.strain;
-            responses[i].site.local_frame = macro_state.site.local_frame;
+            responses[i].site.frame = macro_state.site.frame;
 
-            auto& local_model = model_.local_models()[i];
+            auto& local_model = model_.locals()[i];
             local_model.commit_trial_state();
             local_model.set_auto_commit(true);
-            local_runtime_.save_accepted_state(
+            local_runtime_.save_accepted(
                 i,
                 local_model,
                 responses[i],
                 macro_state);
         }
 
-        last_report_.converged = (last_report_.failed_submodels == 0);
+        last_report_.converged = (last_report_.num_failed == 0);
         if (!last_report_.converged) {
-            last_report_.termination_reason =
-                CouplingTerminationReason::InitializationFailed;
+            last_report_.stop_reason =
+                StopReason::init_failed;
         }
         if (seed_predictor && last_report_.converged) {
             last_converged_responses_ = responses;
@@ -2333,11 +2333,11 @@ public:
         }
 
         switch (algorithm_->mode()) {
-            case CouplingMode::OneWayDownscaling:
+            case Coupling::one_way:
                 return perform_one_way_downscaling_();
-            case CouplingMode::LaggedFeedbackCoupling:
+            case Coupling::lagged:
                 return perform_lagged_feedback_();
-            case CouplingMode::IteratedTwoWayFE2:
+            case Coupling::two_way:
                 return perform_iterated_two_way_fe2_();
         }
 

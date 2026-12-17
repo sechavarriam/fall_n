@@ -35,10 +35,10 @@
 namespace fall_n::fe2 {
 
 template <typename MacroModelT, typename BeamElementT>
-class BeamMacroBridge {
+class BeamBridge {
     MacroModelT* model_{nullptr};
 
-    [[nodiscard]] BeamElementT& beam_for_(std::size_t element_id) const {
+    [[nodiscard]] BeamElementT& beam_for(std::size_t element_id) const {
         auto* beam = model_->elements()[element_id].template as<BeamElementT>();
         if (!beam) {
             throw std::runtime_error(
@@ -48,15 +48,15 @@ class BeamMacroBridge {
     }
 
 public:
-    explicit BeamMacroBridge(MacroModelT& model) : model_{&model} {}
+    explicit BeamBridge(MacroModelT& model) : model_{&model} {}
 
     [[nodiscard]] MacroModelT& model() const noexcept { return *model_; }
 
-    [[nodiscard]] CouplingSite default_site(
+    [[nodiscard]] Site find_site(
         std::size_t element_id,
         double preferred_xi = 0.0) const
     {
-        auto& beam = beam_for_(element_id);
+        auto& beam = beam_for(element_id);
         std::size_t best_gp = 0;
         double best_dist = std::numeric_limits<double>::infinity();
 
@@ -69,29 +69,29 @@ public:
             }
         }
 
-        CouplingSite site;
-        site.macro_element_id = element_id;
-        site.section_gp = best_gp;
+        Site site;
+        site.element_id = element_id;
+        site.section_point = best_gp;
         site.xi = beam.xi(best_gp);
-        site.local_frame = beam.rotation();
+        site.frame = beam.rotation();
         return site;
     }
 
-    [[nodiscard]] ElementKinematics
-    extract_element_kinematics(std::size_t element_id) const
+    [[nodiscard]] BeamEnds
+    extract_ends(std::size_t element_id) const
     {
-        auto& beam = beam_for_(element_id);
+        auto& beam = beam_for(element_id);
         const auto u_loc = beam.local_dofs(model_->displacement());
 
-        ElementKinematics ek;
+        BeamEnds ek;
         ek.element_id = element_id;
-        ek.kin_A = extract_section_kinematics(beam, u_loc, -1.0);
-        ek.kin_B = extract_section_kinematics(beam, u_loc, +1.0);
-        ek.endpoint_A = beam.geometry().position(std::array{-1.0});
-        ek.endpoint_B = beam.geometry().position(std::array{+1.0});
+        ek.face_a = extract_section_kinematics(beam, u_loc, -1.0);
+        ek.face_b = extract_section_kinematics(beam, u_loc, +1.0);
+        ek.point_a = beam.geometry().position(std::array{-1.0});
+        ek.point_b = beam.geometry().position(std::array{+1.0});
 
         const auto up = beam.rotation().transpose().col(1);
-        ek.up_direction = {up[0], up[1], up[2]};
+        ek.up = {up[0], up[1], up[2]};
         return ek;
     }
 
@@ -101,10 +101,10 @@ public:
     /// (macro-guided kinematic regularisation); the two-face path stays on
     /// extract_element_kinematics.
     [[nodiscard]] std::vector<SectionKinematics>
-    extract_element_kinematics_profile(std::size_t element_id,
+    extract_profile(std::size_t element_id,
                                        std::span<const double> stations) const
     {
-        auto& beam = beam_for_(element_id);
+        auto& beam = beam_for(element_id);
         const auto u_loc = beam.local_dofs(model_->displacement());
 
         std::vector<SectionKinematics> kins;
@@ -115,36 +115,36 @@ public:
         return kins;
     }
 
-    [[nodiscard]] MacroSectionState
-    extract_section_state(const CouplingSite& site) const
+    [[nodiscard]] SectionState
+    extract(const Site& site) const
     {
-        auto& beam = beam_for_(site.macro_element_id);
+        auto& beam = beam_for(site.element_id);
         const auto u_loc = beam.local_dofs(model_->displacement());
 
-        MacroSectionState state;
+        SectionState state;
         state.site = site;
-        state.site.local_frame = beam.rotation();
+        state.site.frame = beam.rotation();
         auto strain = beam.strain_at(site.xi, u_loc);
-        auto forces = beam.point_resultants(site.section_gp, u_loc);
+        auto forces = beam.point_resultants(site.section_point, u_loc);
         state.strain = strain.components();
         state.forces = forces.components();
         return state;
     }
 
-    void inject_response(const SectionHomogenizedResponse& response)
+    void inject(const SectionResponse& response)
     {
-        auto& beam = beam_for_(response.site.macro_element_id);
-        beam.override_tangent(response.site.section_gp,
+        auto& beam = beam_for(response.site.element_id);
+        beam.override_tangent(response.site.section_point,
                                            response.tangent);
-        beam.override_forces(response.site.section_gp,
+        beam.override_forces(response.site.section_point,
                                           response.forces,
                                           response.strain_ref);
     }
 
-    void clear_response(const CouplingSite& site)
+    void clear(const Site& site)
     {
-        auto& beam = beam_for_(site.macro_element_id);
-        beam.clear_overrides(site.section_gp);
+        auto& beam = beam_for(site.element_id);
+        beam.clear_overrides(site.section_point);
     }
 };
 

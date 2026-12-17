@@ -38,13 +38,13 @@
 
 namespace fall_n::fe2 {
 
-enum class LocalSubproblemInactiveResponseKind {
+enum class InactiveResponse {
     zero_operator,
-    reuse_last_accepted
+    last_accepted
 };
 
-struct LocalSubproblemRuntimeSettings {
-    bool profiling_enabled{true};
+struct RuntimeOptions {
+    bool timing{true};
     bool seed_state_reuse_enabled{true};
     bool restore_seed_before_solve{true};
     // Zero means unbounded.  Large multiscale batches should set this to the
@@ -56,8 +56,8 @@ struct LocalSubproblemRuntimeSettings {
     bool keep_active_once_triggered{true};
     double deactivation_metric_threshold{0.75};
     bool prefer_active_seed_retention{true};
-    LocalSubproblemInactiveResponseKind inactive_response_kind{
-        LocalSubproblemInactiveResponseKind::reuse_last_accepted};
+    InactiveResponse inactive_response_kind{
+        InactiveResponse::last_accepted};
 
     // A threshold <= 0 disables that trigger.  If adaptive activation is
     // enabled and all triggers are disabled, the runtime solves every site.
@@ -67,37 +67,37 @@ struct LocalSubproblemRuntimeSettings {
     double activation_operator_degradation{0.0};
 };
 
-struct LocalSubproblemSiteRuntimeRecord {
+struct SiteCounters {
     std::size_t site_index{0};
     bool active{false};
-    double last_activation_metric{0.0};
-    bool has_cached_seed{false};
-    int solve_attempts{0};
-    int failed_solve_attempts{0};
-    int skipped_by_activation{0};
-    int seed_restores{0};
-    int seed_evictions{0};
-    int checkpoints_saved{0};
-    double total_solve_seconds{0.0};
-    double last_solve_seconds{0.0};
+    double activation{0.0};
+    bool has_seed{false};
+    int num_solves{0};
+    int num_failed{0};
+    int num_skipped{0};
+    int num_restores{0};
+    int num_evictions{0};
+    int num_saves{0};
+    double total_seconds{0.0};
+    double last_seconds{0.0};
 };
 
-struct LocalSubproblemRuntimeSummary {
-    std::size_t site_count{0};
-    int active_sites{0};
-    int inactive_sites{0};
-    int solve_attempts{0};
-    int failed_solve_attempts{0};
-    int skipped_by_activation{0};
-    int seed_restores{0};
-    int seed_evictions{0};
-    int checkpoints_saved{0};
-    std::size_t cached_seed_states{0};
-    std::size_t max_cached_seed_states{0};
+struct RuntimeReport {
+    std::size_t num_sites{0};
+    int num_active{0};
+    int num_inactive{0};
+    int num_solves{0};
+    int num_failed{0};
+    int num_skipped{0};
+    int num_restores{0};
+    int num_evictions{0};
+    int num_saves{0};
+    std::size_t num_seeds{0};
+    std::size_t capacity{0};
     bool seed_cache_capacity_limited{false};
-    double total_solve_seconds{0.0};
-    double mean_site_solve_seconds{0.0};
-    double max_site_solve_seconds{0.0};
+    double total_seconds{0.0};
+    double mean_seconds{0.0};
+    double max_seconds{0.0};
 };
 
 namespace detail {
@@ -108,22 +108,22 @@ namespace detail {
     return std::isfinite(n) ? n : std::numeric_limits<double>::infinity();
 }
 
-[[nodiscard]] inline double operator_degradation_metric(
-    const SectionHomogenizedResponse& response)
+[[nodiscard]] inline double degradation(
+    const SectionResponse& response)
 {
     double metric = 0.0;
-    if (response.status == ResponseStatus::Degraded) {
+    if (response.status == ResponseStatus::degraded) {
         metric = std::max(metric, 0.5);
     }
-    if (response.status == ResponseStatus::InvalidOperator ||
-        response.status == ResponseStatus::SolveFailed ||
-        response.status == ResponseStatus::NotReady)
+    if (response.status == ResponseStatus::invalid_operator ||
+        response.status == ResponseStatus::solve_failed ||
+        response.status == ResponseStatus::not_ready)
     {
         metric = std::max(metric, 1.0);
     }
-    if (response.tangent_regularized ||
+    if (response.regularized ||
         response.condensed_tangent_status ==
-            CondensedTangentStatus::ValidationRejected)
+            CondensationStatus::rejected)
     {
         metric = std::max(metric, 1.0);
     }
@@ -137,7 +137,7 @@ namespace detail {
 namespace fall_n::fe2::detail {
 
 template <typename LocalModelT>
-class LocalSubproblemRuntimeManager {
+class Runtime {
 public:
     using checkpoint_type =
         typename std::remove_cvref_t<LocalModelT>::checkpoint_type;
@@ -145,7 +145,7 @@ public:
 private:
     struct SiteCache {
         std::optional<checkpoint_type> accepted_checkpoint{};
-        SectionHomogenizedResponse accepted_response{};
+        SectionResponse accepted_response{};
         Eigen::Vector<double, 6> accepted_strain{
             Eigen::Vector<double, 6>::Zero()};
         std::size_t last_seed_touch_epoch{0};
@@ -154,9 +154,9 @@ private:
         bool active{false};
     };
 
-    LocalSubproblemRuntimeSettings settings_{};
+    RuntimeOptions settings_{};
     std::vector<SiteCache> cache_{};
-    std::vector<LocalSubproblemSiteRuntimeRecord> records_{};
+    std::vector<SiteCounters> records_{};
     std::size_t cached_seed_count_{0};
     std::size_t seed_touch_epoch_{0};
 
@@ -170,7 +170,7 @@ private:
 
     [[nodiscard]] double activation_metric_(
         std::size_t i,
-        const MacroSectionState& macro_state) const
+        const SectionState& macro_state) const
     {
         const auto& site = cache_.at(i);
         double metric = 0.0;
@@ -206,7 +206,7 @@ private:
         {
             metric = std::max(
                 metric,
-                operator_degradation_metric(site.accepted_response) /
+                degradation(site.accepted_response) /
                     settings_.activation_operator_degradation);
         }
 
@@ -216,7 +216,7 @@ private:
     void refresh_seed_record_flags_()
     {
         for (std::size_t i = 0; i < records_.size(); ++i) {
-            records_[i].has_cached_seed =
+            records_[i].has_seed =
                 i < cache_.size() &&
                 cache_[i].accepted_checkpoint.has_value();
         }
@@ -242,8 +242,8 @@ private:
             --cached_seed_count_;
         }
         if (i < records_.size()) {
-            records_[i].has_cached_seed = false;
-            ++records_[i].seed_evictions;
+            records_[i].has_seed = false;
+            ++records_[i].num_evictions;
         }
     }
 
@@ -271,10 +271,10 @@ private:
             }
 
             const double i_metric =
-                i < records_.size() ? records_[i].last_activation_metric : 0.0;
+                i < records_.size() ? records_[i].activation : 0.0;
             const double c_metric = candidate < records_.size()
                                         ? records_[candidate]
-                                              .last_activation_metric
+                                              .activation
                                         : 0.0;
             if (i_metric != c_metric) {
                 if (i_metric < c_metric) {
@@ -329,14 +329,14 @@ public:
             const bool has_cached_seed =
                 i < cache_.size() &&
                 cache_[i].accepted_checkpoint.has_value();
-            records_[i] = LocalSubproblemSiteRuntimeRecord{};
+            records_[i] = SiteCounters{};
             records_[i].site_index = i;
             records_[i].active = active;
-            records_[i].has_cached_seed = has_cached_seed;
+            records_[i].has_seed = has_cached_seed;
         }
     }
 
-    void set_settings(LocalSubproblemRuntimeSettings settings)
+    void set_options(RuntimeOptions settings)
     {
         settings_ = settings;
         if (!settings_.seed_state_reuse_enabled) {
@@ -349,21 +349,21 @@ public:
         enforce_seed_cache_budget_();
     }
 
-    [[nodiscard]] const LocalSubproblemRuntimeSettings& settings()
+    [[nodiscard]] const RuntimeOptions& options()
         const noexcept
     {
         return settings_;
     }
 
-    [[nodiscard]] const std::vector<LocalSubproblemSiteRuntimeRecord>&
-    site_records() const noexcept
+    [[nodiscard]] const std::vector<SiteCounters>&
+    counters() const noexcept
     {
         return records_;
     }
 
     [[nodiscard]] bool should_solve(
         std::size_t i,
-        const MacroSectionState& macro_state)
+        const SectionState& macro_state)
     {
         if (i >= cache_.size()) {
             resize(i + 1);
@@ -376,12 +376,12 @@ public:
         {
             site.active = true;
             record.active = true;
-            record.last_activation_metric = 1.0;
+            record.activation = 1.0;
             return true;
         }
 
         const double metric = activation_metric_(i, macro_state);
-        record.last_activation_metric = metric;
+        record.activation = metric;
 
         if (settings_.keep_active_once_triggered && site.active) {
             record.active = true;
@@ -405,44 +405,44 @@ public:
 
         site.active = false;
         record.active = false;
-        ++record.skipped_by_activation;
+        ++record.num_skipped;
         return false;
     }
 
-    [[nodiscard]] SectionHomogenizedResponse inactive_response(
+    [[nodiscard]] SectionResponse inactive_response(
         std::size_t i,
-        CouplingSite site,
-        const MacroSectionState& macro_state) const
+        Site site,
+        const SectionState& macro_state) const
     {
-        SectionHomogenizedResponse response{};
+        SectionResponse response{};
         const bool can_reuse =
             i < cache_.size() &&
             cache_[i].has_accepted_response &&
             settings_.inactive_response_kind ==
-                LocalSubproblemInactiveResponseKind::reuse_last_accepted;
+                InactiveResponse::last_accepted;
 
         if (can_reuse) {
             response = cache_[i].accepted_response;
         } else {
-            response.status = ResponseStatus::Degraded;
-            response.operator_used = HomogenizationOperator::VolumeAverage;
-            response.tangent_scheme = TangentLinearizationScheme::Unknown;
-            response.tangent_mode_requested =
-                TangentComputationMode::PreferLinearizedCondensation;
+            response.status = ResponseStatus::degraded;
+            response.homogenization = Homogenization::volume_average;
+            response.scheme = TangentScheme::unknown;
+            response.requested =
+                TangentMode::condensed;
             response.condensed_tangent_status =
-                CondensedTangentStatus::NotAttempted;
+                CondensationStatus::not_attempted;
             response.forces.setZero();
             response.tangent.setZero();
         }
 
         response.site = site;
         response.strain_ref = macro_state.strain;
-        response.site.local_frame = macro_state.site.local_frame;
-        refresh_section_operator_diagnostics(response);
+        response.site.frame = macro_state.site.frame;
+        refresh_spectrum(response);
         return response;
     }
 
-    bool restore_seed_before_solve(std::size_t i, LocalModelT& model)
+    bool restore_seed(std::size_t i, LocalModelT& model)
     {
         if (!settings_.seed_state_reuse_enabled ||
             !settings_.restore_seed_before_solve ||
@@ -454,8 +454,8 @@ public:
 
         model.restore_checkpoint(*cache_[i].accepted_checkpoint);
         cache_[i].last_seed_touch_epoch = ++seed_touch_epoch_;
-        records_[i].has_cached_seed = true;
-        ++records_[i].seed_restores;
+        records_[i].has_seed = true;
+        ++records_[i].num_restores;
         return true;
     }
 
@@ -468,21 +468,21 @@ public:
             resize(i + 1);
         }
         auto& record = records_[i];
-        ++record.solve_attempts;
+        ++record.num_solves;
         if (!converged) {
-            ++record.failed_solve_attempts;
+            ++record.num_failed;
         }
-        if (settings_.profiling_enabled) {
-            record.last_solve_seconds = elapsed_seconds;
-            record.total_solve_seconds += elapsed_seconds;
+        if (settings_.timing) {
+            record.last_seconds = elapsed_seconds;
+            record.total_seconds += elapsed_seconds;
         }
     }
 
-    void save_accepted_state(
+    void save_accepted(
         std::size_t i,
         const LocalModelT& model,
-        const SectionHomogenizedResponse& response,
-        const MacroSectionState& macro_state)
+        const SectionResponse& response,
+        const SectionState& macro_state)
     {
         if (i >= cache_.size()) {
             resize(i + 1);
@@ -503,74 +503,74 @@ public:
             if (was_empty) {
                 ++cached_seed_count_;
             }
-            records_[i].has_cached_seed = true;
-            ++records_[i].checkpoints_saved;
+            records_[i].has_seed = true;
+            ++records_[i].num_saves;
             enforce_seed_cache_budget_();
         } else {
             erase_cached_seed_(i);
         }
     }
 
-    [[nodiscard]] LocalSubproblemRuntimeSummary summary() const
+    [[nodiscard]] RuntimeReport report() const
     {
-        LocalSubproblemRuntimeSummary out;
-        out.site_count = records_.size();
-        out.max_cached_seed_states = settings_.max_cached_seed_states;
+        RuntimeReport out;
+        out.num_sites = records_.size();
+        out.capacity = settings_.max_cached_seed_states;
         out.seed_cache_capacity_limited =
             settings_.max_cached_seed_states > 0;
-        out.cached_seed_states = cached_seed_count_;
+        out.num_seeds = cached_seed_count_;
         for (const auto& record : records_) {
-            out.active_sites += record.active ? 1 : 0;
-            out.inactive_sites += record.active ? 0 : 1;
-            out.solve_attempts += record.solve_attempts;
-            out.failed_solve_attempts += record.failed_solve_attempts;
-            out.skipped_by_activation += record.skipped_by_activation;
-            out.seed_restores += record.seed_restores;
-            out.seed_evictions += record.seed_evictions;
-            out.checkpoints_saved += record.checkpoints_saved;
-            out.total_solve_seconds += record.total_solve_seconds;
-            out.max_site_solve_seconds =
-                std::max(out.max_site_solve_seconds,
-                         record.total_solve_seconds);
+            out.num_active += record.active ? 1 : 0;
+            out.num_inactive += record.active ? 0 : 1;
+            out.num_solves += record.num_solves;
+            out.num_failed += record.num_failed;
+            out.num_skipped += record.num_skipped;
+            out.num_restores += record.num_restores;
+            out.num_evictions += record.num_evictions;
+            out.num_saves += record.num_saves;
+            out.total_seconds += record.total_seconds;
+            out.max_seconds =
+                std::max(out.max_seconds,
+                         record.total_seconds);
         }
         const int profiled_sites =
             std::count_if(records_.begin(), records_.end(), [](const auto& r) {
-                return r.solve_attempts > 0;
+                return r.num_solves > 0;
             });
-        out.mean_site_solve_seconds =
+        out.mean_seconds =
             profiled_sites > 0
-                ? out.total_solve_seconds /
+                ? out.total_seconds /
                       static_cast<double>(profiled_sites)
                 : 0.0;
         return out;
     }
 
-    void populate_report(CouplingIterationReport& report) const
+    void populate_report(CouplingReport& report) const
     {
-        const auto s = summary();
+        const auto s = this->report();
         report.local_runtime_adaptive_activation_enabled =
             settings_.adaptive_activation_enabled;
         report.local_runtime_seed_reuse_enabled =
             settings_.seed_state_reuse_enabled;
-        report.local_runtime_active_sites = s.active_sites;
-        report.local_runtime_inactive_sites = s.inactive_sites;
-        report.local_runtime_solve_attempts = s.solve_attempts;
-        report.local_runtime_failed_solve_attempts = s.failed_solve_attempts;
-        report.local_runtime_skipped_by_activation = s.skipped_by_activation;
-        report.local_runtime_seed_restores = s.seed_restores;
-        report.local_runtime_seed_evictions = s.seed_evictions;
-        report.local_runtime_checkpoint_saves = s.checkpoints_saved;
+        report.local_runtime_active_sites = s.num_active;
+        report.local_runtime_inactive_sites = s.num_inactive;
+        report.local_runtime_solve_attempts = s.num_solves;
+        report.local_runtime_failed_solve_attempts = s.num_failed;
+        report.local_runtime_skipped_by_activation = s.num_skipped;
+        report.local_runtime_seed_restores = s.num_restores;
+        report.local_runtime_seed_evictions = s.num_evictions;
+        report.local_runtime_checkpoint_saves = s.num_saves;
         report.local_runtime_cached_seed_states =
-            static_cast<int>(s.cached_seed_states);
+            static_cast<int>(s.num_seeds);
         report.local_runtime_max_cached_seed_states =
-            static_cast<int>(s.max_cached_seed_states);
+            static_cast<int>(s.capacity);
         report.local_runtime_seed_cache_capacity_limited =
             s.seed_cache_capacity_limited;
-        report.local_runtime_total_solve_seconds = s.total_solve_seconds;
+        report.local_runtime_total_solve_seconds = s.total_seconds;
         report.local_runtime_mean_site_solve_seconds =
-            s.mean_site_solve_seconds;
+            s.mean_seconds;
         report.local_runtime_max_site_solve_seconds =
-            s.max_site_solve_seconds;
+            s.max_seconds;
     }
 };
 

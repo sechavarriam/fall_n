@@ -11,22 +11,22 @@ namespace fall_n::fe2 {
 
 struct CouplingAlgorithm {
     virtual ~CouplingAlgorithm() = default;
-    virtual CouplingMode mode() const = 0;
+    virtual Coupling mode() const = 0;
     virtual int max_iterations() const = 0;
 };
 
 class OneWayDownscaling final : public CouplingAlgorithm {
 public:
-    CouplingMode mode() const override {
-        return CouplingMode::OneWayDownscaling;
+    Coupling mode() const override {
+        return Coupling::one_way;
     }
     int max_iterations() const override { return 1; }
 };
 
 class LaggedFeedbackCoupling final : public CouplingAlgorithm {
 public:
-    CouplingMode mode() const override {
-        return CouplingMode::LaggedFeedbackCoupling;
+    Coupling mode() const override {
+        return Coupling::lagged;
     }
     int max_iterations() const override { return 1; }
 };
@@ -35,24 +35,24 @@ class IteratedTwoWayFE2 final : public CouplingAlgorithm {
     int max_iter_;
 public:
     explicit IteratedTwoWayFE2(int max_iter = 4) : max_iter_{max_iter} {}
-    CouplingMode mode() const override {
-        return CouplingMode::IteratedTwoWayFE2;
+    Coupling mode() const override {
+        return Coupling::two_way;
     }
     int max_iterations() const override { return max_iter_; }
 };
 
 struct CouplingConvergence {
     virtual ~CouplingConvergence() = default;
-    virtual bool converged(const CouplingIterationReport& report) const = 0;
+    virtual bool is_converged(const CouplingReport& report) const = 0;
 };
 
-class ForceAndTangentConvergence final : public CouplingConvergence {
+class Tolerances final : public CouplingConvergence {
     double force_tol_;
     double tangent_tol_;
     double force_component_tol_;
     double tangent_column_tol_;
 public:
-    ForceAndTangentConvergence(double force_tol = 0.05,
+    Tolerances(double force_tol = 0.05,
                                double tangent_tol = 0.05,
                                double force_component_tol = -1.0,
                                double tangent_column_tol = -1.0)
@@ -64,7 +64,7 @@ public:
               tangent_column_tol >= 0.0 ? tangent_column_tol : tangent_tol}
     {}
 
-    bool converged(const CouplingIterationReport& report) const override
+    bool is_converged(const CouplingReport& report) const override
     {
         return report.max_force_residual_rel <= force_tol_
             && report.max_force_component_residual_rel <= force_component_tol_
@@ -78,7 +78,7 @@ class FrobeniusConvergence final : public CouplingConvergence {
 public:
     explicit FrobeniusConvergence(double tol = 0.05) : tol_{tol} {}
 
-    bool converged(const CouplingIterationReport& report) const override
+    bool is_converged(const CouplingReport& report) const override
     {
         return report.max_tangent_residual_rel <= tol_;
     }
@@ -88,103 +88,103 @@ public:
 
 namespace fall_n::fe2::detail {
 
-struct RelaxationPolicy {
-    virtual ~RelaxationPolicy() = default;
-    virtual void relax(SectionHomogenizedResponse& current,
-                       const SectionHomogenizedResponse& previous,
+struct Relaxer {
+    virtual ~Relaxer() = default;
+    virtual void relax(SectionResponse& current,
+                       const SectionResponse& previous,
                        int iteration) = 0;
 
     //  Stateful policies (Aitken) keep per-site history, so the analysis needs
     //  one independent instance per coupling site.  clone() returns a fresh
     //  copy with the same parameters and empty history.
-    [[nodiscard]] virtual std::unique_ptr<RelaxationPolicy> clone() const = 0;
+    [[nodiscard]] virtual std::unique_ptr<Relaxer> clone() const = 0;
 
     //  Observability of the policy actually in force.  Campaign records must
     //  be able to distinguish a constant factor from a dynamic one after the
     //  fact, so the analysis stores name() once and last_omega() per site and
     //  iteration.
     [[nodiscard]] virtual std::string_view name() const noexcept = 0;
-    [[nodiscard]] virtual double last_omega() const noexcept = 0;
+    [[nodiscard]] virtual double omega() const noexcept = 0;
 };
 
-[[nodiscard]] inline Eigen::Vector<double, 6> affine_force_at(
-    const SectionHomogenizedResponse& response,
+[[nodiscard]] inline Eigen::Vector<double, 6> affine_force(
+    const SectionResponse& response,
     const Eigen::Vector<double, 6>& strain_ref)
 {
     return response.forces
          + response.tangent * (strain_ref - response.strain_ref);
 }
 
-inline void blend_section_response(
-    SectionHomogenizedResponse& current,
-    const SectionHomogenizedResponse& previous,
+inline void blend(
+    SectionResponse& current,
+    const SectionResponse& previous,
     double alpha)
 {
     const double beta = 1.0 - alpha;
     const auto relaxed_tangent =
         alpha * current.tangent + beta * previous.tangent;
 
-    if (current.forces_consistent_with_tangent
-        && previous.forces_consistent_with_tangent)
+    if (current.consistent
+        && previous.consistent)
     {
         const auto strain_ref = current.strain_ref;
         const auto current_force_at_ref =
-            affine_force_at(current, strain_ref);
+            affine_force(current, strain_ref);
         const auto previous_force_at_ref =
-            affine_force_at(previous, strain_ref);
+            affine_force(previous, strain_ref);
         current.forces = alpha * current_force_at_ref
                        + beta * previous_force_at_ref;
         current.tangent = relaxed_tangent;
-        current.forces_consistent_with_tangent = true;
-        refresh_section_operator_diagnostics(current);
+        current.consistent = true;
+        refresh_spectrum(current);
         return;
     }
 
     current.tangent = relaxed_tangent;
     current.forces = alpha * current.forces + beta * previous.forces;
-    current.forces_consistent_with_tangent = false;
-    refresh_section_operator_diagnostics(current);
+    current.consistent = false;
+    refresh_spectrum(current);
 }
 
 }  // namespace fall_n::fe2::detail
 
 namespace fall_n::fe2 {
 
-class ConstantRelaxation final : public detail::RelaxationPolicy {
+class FixedRelaxation final : public detail::Relaxer {
     double omega_;
 public:
-    explicit ConstantRelaxation(double omega = 0.7) : omega_{omega} {}
+    explicit FixedRelaxation(double omega = 0.7) : omega_{omega} {}
 
-    void relax(SectionHomogenizedResponse& current,
-               const SectionHomogenizedResponse& previous,
+    void relax(SectionResponse& current,
+               const SectionResponse& previous,
                [[maybe_unused]] int iteration) override
     {
-        detail::blend_section_response(current, previous, omega_);
+        detail::blend(current, previous, omega_);
     }
 
-    [[nodiscard]] std::unique_ptr<detail::RelaxationPolicy> clone() const override
+    [[nodiscard]] std::unique_ptr<detail::Relaxer> clone() const override
     {
-        return std::make_unique<ConstantRelaxation>(omega_);
+        return std::make_unique<FixedRelaxation>(omega_);
     }
 
     [[nodiscard]] std::string_view name() const noexcept override
     {
         return "constant";
     }
-    [[nodiscard]] double last_omega() const noexcept override
+    [[nodiscard]] double omega() const noexcept override
     {
         return omega_;
     }
 };
 
-class NoRelaxation final : public detail::RelaxationPolicy {
+class NoRelaxation final : public detail::Relaxer {
 public:
-    void relax(SectionHomogenizedResponse&,
-               const SectionHomogenizedResponse&,
+    void relax(SectionResponse&,
+               const SectionResponse&,
                [[maybe_unused]] int iteration) override
     {}
 
-    [[nodiscard]] std::unique_ptr<detail::RelaxationPolicy> clone() const override
+    [[nodiscard]] std::unique_ptr<detail::Relaxer> clone() const override
     {
         return std::make_unique<NoRelaxation>();
     }
@@ -193,7 +193,7 @@ public:
     {
         return "none";
     }
-    [[nodiscard]] double last_omega() const noexcept override
+    [[nodiscard]] double omega() const noexcept override
     {
         return 1.0;
     }
@@ -210,7 +210,7 @@ public:
 //  STATE: it holds ONE scalar/vector history, so each coupling site needs its
 //  own instance.  MultiscaleAnalysis clones this prototype once per site (see
 //  site_relaxations_), which is what makes it correct on multi-site buildings.
-class AitkenRelaxation final : public detail::RelaxationPolicy {
+class Aitken final : public detail::Relaxer {
     double omega_init_;
     double omega_min_;
     double omega_max_;
@@ -219,7 +219,7 @@ class AitkenRelaxation final : public detail::RelaxationPolicy {
     bool has_prev_{false};
 
 public:
-    explicit AitkenRelaxation(double omega_init = 0.5,
+    explicit Aitken(double omega_init = 0.5,
                               double omega_min = 0.05,
                               double omega_max = 1.0)
         : omega_init_{omega_init}
@@ -227,13 +227,13 @@ public:
         , omega_max_{omega_max}
     {}
 
-    void relax(SectionHomogenizedResponse& current,
-               const SectionHomogenizedResponse& previous,
+    void relax(SectionResponse& current,
+               const SectionResponse& previous,
                int iteration) override
     {
         const auto ref = current.strain_ref;
         const Eigen::Vector<double, 6> delta =
-            detail::affine_force_at(current, ref) - detail::affine_force_at(previous, ref);
+            detail::affine_force(current, ref) - detail::affine_force(previous, ref);
 
         if (iteration <= 1 || !has_prev_) {
             omega_ = omega_init_;
@@ -248,14 +248,14 @@ public:
         prev_delta_ = delta;
         has_prev_ = true;
 
-        detail::blend_section_response(current, previous, omega_);
+        detail::blend(current, previous, omega_);
     }
 
     //  Clones carry the parameters and start with empty history, which is what
     //  makes one instance per coupling site correct.
-    [[nodiscard]] std::unique_ptr<detail::RelaxationPolicy> clone() const override
+    [[nodiscard]] std::unique_ptr<detail::Relaxer> clone() const override
     {
-        return std::make_unique<AitkenRelaxation>(
+        return std::make_unique<Aitken>(
             omega_init_, omega_min_, omega_max_);
     }
 
@@ -264,17 +264,17 @@ public:
         return "aitken";
     }
     //  Factor of the LAST relax() call of this instance (per site).
-    [[nodiscard]] double last_omega() const noexcept override
+    [[nodiscard]] double omega() const noexcept override
     {
         return omega_;
     }
 };
 
-struct SiteAdaptiveRelaxationSettings {
+struct AdaptiveRelaxation {
     bool enabled{false};
-    double residual_growth_limit{1.25};
-    int max_backtracking_attempts{4};
-    double backtracking_factor{0.5};
+    double growth_limit{1.25};
+    int max_cuts{4};
+    double factor{0.5};
     double min_alpha{0.05};
 };
 

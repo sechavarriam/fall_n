@@ -18,38 +18,38 @@ using namespace fall_n;
 
 namespace {
 
-[[nodiscard]] fe2::ElementKinematics make_kinematics()
+[[nodiscard]] fe2::BeamEnds make_kinematics()
 {
-    fe2::ElementKinematics ek;
+    fe2::BeamEnds ek;
     ek.element_id = 6;
-    ek.endpoint_A = {0.0, 0.0, 0.0};
-    ek.endpoint_B = {3.2, 0.0, 0.0};
-    ek.up_direction = {0.0, 1.0, 0.0};
+    ek.point_a = {0.0, 0.0, 0.0};
+    ek.point_b = {3.2, 0.0, 0.0};
+    ek.up = {0.0, 1.0, 0.0};
 
     const Eigen::Matrix3d R = Eigen::Matrix3d::Identity();
-    ek.kin_A.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
-    ek.kin_A.R = R;
-    ek.kin_A.u_local = Eigen::Vector3d::Zero();
-    ek.kin_A.theta_local = Eigen::Vector3d::Zero();
-    ek.kin_A.E = 25000.0;
-    ek.kin_A.G = 10000.0;
-    ek.kin_A.nu = 0.2;
+    ek.face_a.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
+    ek.face_a.R = R;
+    ek.face_a.u_local = Eigen::Vector3d::Zero();
+    ek.face_a.theta_local = Eigen::Vector3d::Zero();
+    ek.face_a.E = 25000.0;
+    ek.face_a.G = 10000.0;
+    ek.face_a.nu = 0.2;
 
-    ek.kin_B.centroid = Eigen::Vector3d{3.2, 0.0, 0.0};
-    ek.kin_B.R = R;
-    ek.kin_B.u_local = Eigen::Vector3d{1.0e-5, 2.0e-4, -1.0e-4};
-    ek.kin_B.theta_local = Eigen::Vector3d{0.0, 1.0e-4, 2.0e-4};
-    ek.kin_B.E = 25000.0;
-    ek.kin_B.G = 10000.0;
-    ek.kin_B.nu = 0.2;
+    ek.face_b.centroid = Eigen::Vector3d{3.2, 0.0, 0.0};
+    ek.face_b.R = R;
+    ek.face_b.u_local = Eigen::Vector3d{1.0e-5, 2.0e-4, -1.0e-4};
+    ek.face_b.theta_local = Eigen::Vector3d{0.0, 1.0e-4, 2.0e-4};
+    ek.face_b.E = 25000.0;
+    ek.face_b.G = 10000.0;
+    ek.face_b.nu = 0.2;
     return ek;
 }
 
-[[nodiscard]] fe2::MultiscaleCoordinator make_single_site_coordinator()
+[[nodiscard]] fe2::Coordinator make_single_site_coordinator()
 {
-    fe2::MultiscaleCoordinator coordinator;
-    coordinator.add_critical_element(make_kinematics());
-    coordinator.build_sub_models(fe2::SubModelSpec{
+    fe2::Coordinator coordinator;
+    coordinator.add(make_kinematics());
+    coordinator.build(fe2::SubModelSpec{
         .section_width = 0.50,
         .section_height = 0.50,
         .nx = 1,
@@ -70,7 +70,7 @@ void check_variant(std::string_view label)
     INFO(label);
     auto coordinator = make_single_site_coordinator();
     EvolverT evolver{
-        coordinator.sub_models()[0],
+        coordinator.domains()[0],
         30.0,
         ".",
         9999};

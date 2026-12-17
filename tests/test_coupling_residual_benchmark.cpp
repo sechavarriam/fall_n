@@ -19,29 +19,29 @@ using namespace fall_n;
 
 namespace {
 
-[[nodiscard]] fe2::ElementKinematics make_ek(
+[[nodiscard]] fe2::BeamEnds make_ek(
     std::size_t id,
     const Eigen::Vector3d& u_B,
     const Eigen::Vector3d& theta_B)
 {
-    fe2::ElementKinematics ek;
+    fe2::BeamEnds ek;
     ek.element_id = id;
-    ek.endpoint_A = {0.0, 0.0, 0.0};
-    ek.endpoint_B = {1.0, 0.0, 0.0};
-    ek.up_direction = {0.0, 1.0, 0.0};
+    ek.point_a = {0.0, 0.0, 0.0};
+    ek.point_b = {1.0, 0.0, 0.0};
+    ek.up = {0.0, 1.0, 0.0};
 
-    ek.kin_A.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
-    ek.kin_A.R = Eigen::Matrix3d::Identity();
-    ek.kin_A.u_local = Eigen::Vector3d::Zero();
-    ek.kin_A.theta_local = Eigen::Vector3d::Zero();
-    ek.kin_A.E = 200.0;
-    ek.kin_A.G = 80.0;
-    ek.kin_A.nu = 0.25;
+    ek.face_a.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
+    ek.face_a.R = Eigen::Matrix3d::Identity();
+    ek.face_a.u_local = Eigen::Vector3d::Zero();
+    ek.face_a.theta_local = Eigen::Vector3d::Zero();
+    ek.face_a.E = 200.0;
+    ek.face_a.G = 80.0;
+    ek.face_a.nu = 0.25;
 
-    ek.kin_B = ek.kin_A;
-    ek.kin_B.centroid = Eigen::Vector3d{1.0, 0.0, 0.0};
-    ek.kin_B.u_local = u_B;
-    ek.kin_B.theta_local = theta_B;
+    ek.face_b = ek.face_a;
+    ek.face_b.centroid = Eigen::Vector3d{1.0, 0.0, 0.0};
+    ek.face_b.u_local = u_B;
+    ek.face_b.theta_local = theta_B;
     return ek;
 }
 
@@ -101,13 +101,13 @@ reference_generalized_state(const BenchmarkCase& load_case)
                                        double force_tol,
                                        double tangent_tol)
 {
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(make_ek(
+    fe2::Coordinator coord;
+    coord.add(make_ek(
         0, load_case.u_B, load_case.theta_B));
-    coord.build_sub_models(fe2::SubModelSpec{width, height, 2, 2, 4});
+    coord.build(fe2::SubModelSpec{width, height, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
 
     const auto solve = ev.solve_step(0.0);
     if (!solve.converged) {
@@ -115,27 +115,27 @@ reference_generalized_state(const BenchmarkCase& load_case)
     }
 
     ev.set_tangent_computation_mode(
-        fe2::TangentComputationMode::PreferLinearizedCondensation);
+        fe2::TangentMode::condensed);
     const auto current = ev.section_response(width, height, 1.0e-6);
 
     ev.set_tangent_computation_mode(
-        fe2::TangentComputationMode::ForceAdaptiveFiniteDifference);
+        fe2::TangentMode::fd_only);
     const auto previous = ev.section_response(width, height, 1.0e-6);
 
     const auto e_ref = reference_generalized_state(load_case);
     const auto scales_f = fe2::make_section_operator_validation_scales(
-        fe2::TangentValidationNormKind::RelativeFrobenius,
+        fe2::Norm::relative,
         width,
         height,
         e_ref);
     const auto scales_sw = fe2::make_section_operator_validation_scales(
-        fe2::TangentValidationNormKind::StateWeightedFrobenius,
+        fe2::Norm::state_weighted,
         width,
         height,
         e_ref,
         current.forces);
     const auto scales_de = fe2::make_section_operator_validation_scales(
-        fe2::TangentValidationNormKind::DualEnergyScaled,
+        fe2::Norm::dual_energy,
         width,
         height,
         e_ref,
@@ -155,7 +155,7 @@ reference_generalized_state(const BenchmarkCase& load_case)
         current.tangent, previous.tangent, scales_de);
 
     ev.set_tangent_computation_mode(
-        fe2::TangentComputationMode::PreferLinearizedCondensation);
+        fe2::TangentMode::condensed);
     const double iteration_cost = best_of_seconds(3, [&]() {
         const auto response = ev.section_response(width, height, 1.0e-6);
         (void)response;

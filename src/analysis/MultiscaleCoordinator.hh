@@ -59,17 +59,17 @@ namespace fall_n::fe2 {
 //  ElementKinematics — kinematic snapshot of a beam element at both ends
 // =============================================================================
 
-struct ElementKinematics {
+struct BeamEnds {
     std::size_t element_id{0};
     std::size_t local_site_index{std::numeric_limits<std::size_t>::max()};
     double site_z_over_l{std::numeric_limits<double>::quiet_NaN()};
 
-    SectionKinematics kin_A;   ///< Kinematics at end A (ξ=-1)
-    SectionKinematics kin_B;   ///< Kinematics at end B (ξ=+1)
+    SectionKinematics face_a;   ///< Kinematics at end A (ξ=-1)
+    SectionKinematics face_b;   ///< Kinematics at end B (ξ=+1)
 
-    std::array<double, 3> endpoint_A{};
-    std::array<double, 3> endpoint_B{};
-    std::array<double, 3> up_direction{0.0, 1.0, 0.0};
+    std::array<double, 3> point_a{};
+    std::array<double, 3> point_b{};
+    std::array<double, 3> up{0.0, 1.0, 0.0};
 };
 
 
@@ -77,28 +77,28 @@ struct ElementKinematics {
 //  MultiscaleSubModel — sub-model produced by the coordinator
 // =============================================================================
 
-struct MultiscaleSubModel {
-    std::size_t parent_element_id{0};
+struct LocalDomain {
+    std::size_t element_id{0};
     std::size_t local_site_index{std::numeric_limits<std::size_t>::max()};
     double site_z_over_l{std::numeric_limits<double>::quiet_NaN()};
     Domain<3>     domain;
     mesh::BoxGrid grid{};
 
-    SectionKinematics kin_A;
-    SectionKinematics kin_B;
+    SectionKinematics face_a;
+    SectionKinematics face_b;
 
-    std::vector<std::pair<std::size_t, Eigen::Vector3d>> bc_min_z;
-    std::vector<std::pair<std::size_t, Eigen::Vector3d>> bc_max_z;
+    std::vector<std::pair<std::size_t, Eigen::Vector3d>> bc_a;
+    std::vector<std::pair<std::size_t, Eigen::Vector3d>> bc_b;
 
     /// Cached face node IDs (constant for the sub-model lifetime).
     /// Populated once by cache_face_nodes(); avoids repeated allocation
     /// in update_kinematics() and compute_homogenized_tangent().
-    std::vector<PetscInt> face_min_z_ids;
-    std::vector<PetscInt> face_max_z_ids;
+    std::vector<PetscInt> nodes_a;
+    std::vector<PetscInt> nodes_b;
 
-    void cache_face_nodes() {
-        face_min_z_ids = grid.face_nodes(mesh::BoxFace::z_min);
-        face_max_z_ids = grid.face_nodes(mesh::BoxFace::z_max);
+    void cache_faces() {
+        nodes_a = grid.face_nodes(mesh::BoxFace::z_min);
+        nodes_b = grid.face_nodes(mesh::BoxFace::z_max);
     }
 
     /// Rebar element range within Domain::elements().
@@ -113,7 +113,7 @@ struct MultiscaleSubModel {
 
     /// Number of interpolation nodes per longitudinal rebar element.
     /// Hex20 defaults to 2-node bars; Hex27 promotes to 3-node bars.
-    std::size_t rebar_line_num_nodes{2};
+    std::size_t num_bar_nodes{2};
 
     /// Embedding info: maps each rebar node to its host hex element +
     /// parent coordinates for shape-function interpolation coupling.
@@ -123,9 +123,9 @@ struct MultiscaleSubModel {
         return rebar_range.first != rebar_range.end;
     }
 
-    [[nodiscard]] std::size_t vtk_site_id() const noexcept {
+    [[nodiscard]] std::size_t output_id() const noexcept {
         return local_site_index == std::numeric_limits<std::size_t>::max()
-            ? parent_element_id
+            ? element_id
             : local_site_index;
     }
 };
@@ -135,11 +135,11 @@ struct MultiscaleSubModel {
 //  MultiscaleReport — summary of the downscaling operation
 // =============================================================================
 
-struct MultiscaleReport {
-    std::size_t num_elements{0};         ///< Number of critical elements
-    std::size_t num_sub_models{0};       ///< Sub-models successfully built
-    std::size_t total_nodes{0};          ///< Total nodes across all sub-models
-    std::size_t total_elements{0};       ///< Total elements across all sub-models
+struct BuildReport {
+    std::size_t num_critical{0};         ///< Number of critical elements
+    std::size_t num_domains{0};       ///< Sub-models successfully built
+    std::size_t num_nodes{0};          ///< Total nodes across all sub-models
+    std::size_t num_elements{0};       ///< Total elements across all sub-models
     double      max_displacement{0};     ///< Max |u| across all BC nodes
     double      mean_displacement{0};    ///< Mean |u| across all BC nodes
 };
@@ -149,19 +149,19 @@ struct MultiscaleReport {
 //  MultiscaleCoordinator
 // =============================================================================
 
-class MultiscaleCoordinator {
+class Coordinator {
 
-    std::vector<ElementKinematics>  critical_elements_;
-    std::vector<MultiscaleSubModel> sub_models_;
+    std::vector<BeamEnds>  critical_elements_;
+    std::vector<LocalDomain> sub_models_;
     bool built_{false};
 
 public:
 
-    MultiscaleCoordinator() = default;
+    Coordinator() = default;
 
     // ── Input: register critical elements ────────────────────────────────
 
-    void add_critical_element(ElementKinematics ek) {
+    void add(BeamEnds ek) {
         built_ = false;
         critical_elements_.push_back(std::move(ek));
     }
@@ -189,22 +189,22 @@ public:
     //      This is pure Eigen arithmetic with no shared state — trivially
     //      parallelisable via OpenMP.
 
-    void build_sub_models(const SubModelSpec& spec) {
+    void build(const SubModelSpec& spec) {
         const std::size_t n = critical_elements_.size();
         sub_models_.clear();
         sub_models_.reserve(n);
 
         // ── Phase 1: sequential mesh creation ────────────────────────────
         for (const auto& ek : critical_elements_) {
-            MultiscaleSubModel sub;
-            sub.parent_element_id = ek.element_id;
+            LocalDomain sub;
+            sub.element_id = ek.element_id;
             sub.local_site_index = ek.local_site_index;
             sub.site_z_over_l = ek.site_z_over_l;
-            sub.kin_A = ek.kin_A;
-            sub.kin_B = ek.kin_B;
+            sub.face_a = ek.face_a;
+            sub.face_b = ek.face_b;
 
             auto pspec = mesh::BoxSpec::along(
-                ek.endpoint_A, ek.endpoint_B, ek.up_direction,
+                ek.point_a, ek.point_b, ek.up,
                 {.width = spec.section_width,
                  .height = spec.section_height,
                  .num_cells_x = spec.nx, .num_cells_y = spec.ny, .num_cells_z = spec.nz,
@@ -227,7 +227,7 @@ public:
                 sub.domain          = std::move(result.domain);
                 sub.grid            = std::move(result.grid);
                 sub.rebar_range     = result.bar_range;
-                sub.rebar_line_num_nodes = result.num_bar_nodes;
+                sub.num_bar_nodes = result.num_bar_nodes;
                 sub.rebar_embeddings = std::move(result.embeddings);
                 sub.rebar_diameters  = std::move(result.diameters);
             } else {
@@ -253,7 +253,7 @@ public:
             auto&       sub = sub_models_[i];
 
             // Cache face node IDs once (constant for sub-model lifetime)
-            sub.cache_face_nodes();
+            sub.cache_faces();
 
             // Append rebar face-end nodes so they receive Dirichlet BCs
             if (sub.has_rebar() && !sub.rebar_embeddings.empty()) {
@@ -262,17 +262,17 @@ public:
                 const std::size_t nb = sub.rebar_diameters.size();
                 for (std::size_t b = 0; b < nb; ++b) {
                     const std::size_t base = b * rpb;
-                    sub.face_min_z_ids.push_back(
+                    sub.nodes_a.push_back(
                         sub.rebar_embeddings[base].node);
-                    sub.face_max_z_ids.push_back(
+                    sub.nodes_b.push_back(
                         sub.rebar_embeddings[base + rpb - 1].node);
                 }
             }
 
-            sub.bc_min_z = compute_boundary_displacements(
-                ek.kin_A, sub.domain, sub.face_min_z_ids);
-            sub.bc_max_z = compute_boundary_displacements(
-                ek.kin_B, sub.domain, sub.face_max_z_ids);
+            sub.bc_a = compute_boundary_displacements(
+                ek.face_a, sub.domain, sub.nodes_a);
+            sub.bc_b = compute_boundary_displacements(
+                ek.face_b, sub.domain, sub.nodes_b);
         }
 
         built_ = true;
@@ -280,12 +280,12 @@ public:
 
     // ── Access ───────────────────────────────────────────────────────────
 
-    [[nodiscard]] const std::vector<MultiscaleSubModel>& sub_models() const noexcept {
+    [[nodiscard]] const std::vector<LocalDomain>& domains() const noexcept {
         return sub_models_;
     }
 
     /// Non-const accessor — needed when passing sub-model domains to Model<>.
-    [[nodiscard]] std::vector<MultiscaleSubModel>& sub_models() noexcept {
+    [[nodiscard]] std::vector<LocalDomain>& domains() noexcept {
         return sub_models_;
     }
 
@@ -293,17 +293,17 @@ public:
 
     // ── Report ───────────────────────────────────────────────────────────
 
-    [[nodiscard]] MultiscaleReport report() const {
-        MultiscaleReport r;
-        r.num_elements   = critical_elements_.size();
-        r.num_sub_models = sub_models_.size();
+    [[nodiscard]] BuildReport report() const {
+        BuildReport r;
+        r.num_critical   = critical_elements_.size();
+        r.num_domains = sub_models_.size();
 
         double sum_u = 0.0;
         std::size_t count_u = 0;
 
         for (const auto& sub : sub_models_) {
-            r.total_nodes    += sub.grid.num_nodes();
-            r.total_elements += sub.grid.num_cells();
+            r.num_nodes    += sub.grid.num_nodes();
+            r.num_elements += sub.grid.num_cells();
 
             auto process_face = [&](const auto& bcs) {
                 for (const auto& [id, u] : bcs) {
@@ -314,8 +314,8 @@ public:
                 }
             };
 
-            process_face(sub.bc_min_z);
-            process_face(sub.bc_max_z);
+            process_face(sub.bc_a);
+            process_face(sub.bc_b);
         }
 
         r.mean_displacement = (count_u > 0) ? sum_u / static_cast<double>(count_u) : 0.0;

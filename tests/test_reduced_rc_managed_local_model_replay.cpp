@@ -15,17 +15,17 @@ struct MockManagedLocalModel {
     double last_rotation_y_rad{0.0};
     double accumulated_work{0.0};
     bool fail_on_second_solve{false};
-    fall_n::fe2::UpscalingResult response{};
+    fall_n::fe2::UpscalingReport response{};
 
     bool initialize_managed_local_model(
         const fall_n::fe2::ReducedRCManagedLocalPatchSpec& patch)
     {
         ++initialize_count;
-        response.eps_ref = Eigen::VectorXd::Zero(2);
-        response.D_hom = Eigen::MatrixXd::Zero(2, 2);
-        response.D_hom(0, 0) = 6000.0;
-        response.D_hom(1, 1) = 30.0 + static_cast<double>(patch.nz);
-        response.f_hom = Eigen::VectorXd::Zero(2);
+        response.strain_ref = Eigen::VectorXd::Zero(2);
+        response.tangent = Eigen::MatrixXd::Zero(2, 2);
+        response.tangent(0, 0) = 6000.0;
+        response.tangent(1, 1) = 30.0 + static_cast<double>(patch.nz);
+        response.resultants = Eigen::VectorXd::Zero(2);
         response.converged = true;
         return patch.independent_domain_and_mesh &&
                patch.characteristic_length_m > 0.0;
@@ -51,8 +51,8 @@ struct MockManagedLocalModel {
                 .status_label = "mock_local_failure"};
         }
         accumulated_work += std::abs(sample.macro_work_increment_mn_mm);
-        response.eps_ref(1) = sample.curvature_y;
-        response.f_hom = response.D_hom * response.eps_ref;
+        response.strain_ref(1) = sample.curvature_y;
+        response.resultants = response.tangent * response.strain_ref;
         return fall_n::fe2::ReducedRCManagedLocalStepResult{
             .converged = true,
             .nonlinear_iterations = 3,
@@ -65,10 +65,10 @@ struct MockManagedLocalModel {
                 std::abs(sample.macro_steel_stress_mpa)};
     }
 
-    fall_n::fe2::UpscalingResult homogenized_section_response()
+    fall_n::fe2::UpscalingReport homogenized_section_response()
     {
-        response.frobenius_residual = 1.0e-8;
-        response.snes_iters = 3;
+        response.residual_norm = 1.0e-8;
+        response.num_iter = 3;
         return response;
     }
 };
@@ -143,13 +143,13 @@ int main()
            < 1.0e-12);
     assert(std::abs(result.accumulated_abs_work_mn_mm - 5.0) < 1.0e-12);
     assert(std::abs(result.peak_abs_steel_stress_mpa - 455.0) < 1.0e-12);
-    assert(result.homogenized_response.is_well_formed());
+    assert(result.homogenized_response.is_valid());
     assert(!result.macro_material_history.empty());
-    assert(result.macro_material_history.seed_policy ==
-           fe2::history::MaterialHistorySeedPolicy::SeedThenReplayIncrement);
+    assert(result.macro_material_history.seeding ==
+           fe2::history::Seeding::seed_replay);
     assert(result.macro_material_history.samples.size() == history.size());
-    assert(result.macro_material_history.samples.back().measure_kind ==
-           fe2::history::MaterialHistoryMeasureKind::SectionGeneralized);
+    assert(result.macro_material_history.samples.back().measure ==
+           fe2::history::Measure::section);
     assert(std::abs(result.macro_material_history.samples.back().kinematic(1) -
                     history.back().curvature_y) < 1.0e-14);
     assert(std::abs(result.macro_material_history.samples.back().kinematic(2) -
@@ -158,7 +158,7 @@ int main()
                     history.back().moment_y_mn_m) < 1.0e-14);
     assert(std::abs(result.macro_material_history.samples.back().conjugate(2) -
                     history.back().moment_z_mn_m) < 1.0e-14);
-    assert(std::abs(fe2::history::accumulated_material_history_work(
+    assert(std::abs(fe2::history::integrate_work(
                     result.macro_material_history.samples)) > 1.0e-8);
 
     MockManagedLocalModel failing{};
@@ -185,6 +185,6 @@ int main()
                 "model_instances=%zu D11=%.3f\n",
                 result.accepted_step_count,
                 result.model_instance_count,
-                result.homogenized_response.D_hom(1, 1));
+                result.homogenized_response.tangent(1, 1));
     return 0;
 }

@@ -84,7 +84,7 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     rc::LongitudinalBars no_rebar;  // empty bar list
     auto unr_rd = rc::make_reinforced_box(spec, no_rebar);
 
-    fe2::MultiscaleSubModel unr_sub;
+    fe2::LocalDomain unr_sub;
     unr_sub.domain = std::move(unr_rd.domain);
     unr_sub.grid   = std::move(unr_rd.grid);
 
@@ -92,10 +92,10 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     auto face_max = unr_sub.grid.face_nodes(mesh::BoxFace::z_max);
 
     for (auto nid : face_min)
-        unr_sub.bc_min_z.emplace_back(static_cast<std::size_t>(nid),
+        unr_sub.bc_a.emplace_back(static_cast<std::size_t>(nid),
             Eigen::Vector3d{0.0, 0.0, 0.0});
     for (auto nid : face_max)
-        unr_sub.bc_max_z.emplace_back(static_cast<std::size_t>(nid),
+        unr_sub.bc_b.emplace_back(static_cast<std::size_t>(nid),
             Eigen::Vector3d{0.0, 0.0, imposed_disp});
 
     fe2::SubModelSolver solver(30.0);  // f'c = 30 MPa
@@ -115,7 +115,7 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
 
     auto reinforced = rc::make_reinforced_box(spec, rebar);
 
-    fe2::MultiscaleSubModel rc_sub;
+    fe2::LocalDomain rc_sub;
     rc_sub.domain = std::move(reinforced.domain);
     rc_sub.grid   = std::move(reinforced.grid);
     rc_sub.rebar_range      = reinforced.bar_range;
@@ -136,10 +136,10 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     }
 
     for (auto nid : face_min)
-        rc_sub.bc_min_z.emplace_back(static_cast<std::size_t>(nid),
+        rc_sub.bc_a.emplace_back(static_cast<std::size_t>(nid),
             Eigen::Vector3d{0.0, 0.0, 0.0});
     for (auto nid : face_max)
-        rc_sub.bc_max_z.emplace_back(static_cast<std::size_t>(nid),
+        rc_sub.bc_b.emplace_back(static_cast<std::size_t>(nid),
             Eigen::Vector3d{0.0, 0.0, imposed_disp});
 
     std::vector<double> rebar_areas = {0.0002};
@@ -199,7 +199,7 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
 
     auto rd = rc::make_reinforced_box(spec, rebar);
 
-    fe2::MultiscaleSubModel sub;
+    fe2::LocalDomain sub;
     sub.domain = std::move(rd.domain);
     sub.grid   = std::move(rd.grid);
     sub.rebar_range      = rd.bar_range;
@@ -231,7 +231,7 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
     }
 
     for (auto nid : face_min)
-        sub.bc_min_z.emplace_back(static_cast<std::size_t>(nid),
+        sub.bc_a.emplace_back(static_cast<std::size_t>(nid),
             Eigen::Vector3d(0.0, 0.0, 0.0));
 
     // Structured grid ids follow nid = iz·NX·NY + iy·NX + ix, so iy (and its y) invert in
@@ -247,7 +247,7 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
             y = sub.grid.y(iy);
         }
         const double dz = (eps_mean + kappa * y) * spec.length;
-        sub.bc_max_z.emplace_back(static_cast<std::size_t>(nid),
+        sub.bc_b.emplace_back(static_cast<std::size_t>(nid),
             Eigen::Vector3d(0.0, 0.0, dz));
     }
 

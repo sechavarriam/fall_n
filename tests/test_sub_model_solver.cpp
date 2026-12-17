@@ -42,29 +42,29 @@ public:
 
 // ── Helper: build a simple ElementKinematics for an axis-aligned beam ─────────
 
-static fall_n::fe2::ElementKinematics make_axial_ek(
+static fall_n::fe2::BeamEnds make_axial_ek(
     std::size_t id,
     double u_axial_A, double u_axial_B)
 {
-    fall_n::fe2::ElementKinematics ek;
+    fall_n::fe2::BeamEnds ek;
     ek.element_id = id;
-    ek.endpoint_A = {0.0, 0.0, 0.0};
-    ek.endpoint_B = {1.0, 0.0, 0.0};   // length = 1
-    ek.up_direction = {0.0, 1.0, 0.0};
+    ek.point_a = {0.0, 0.0, 0.0};
+    ek.point_b = {1.0, 0.0, 0.0};   // length = 1
+    ek.up = {0.0, 1.0, 0.0};
 
     Eigen::Matrix3d R = Eigen::Matrix3d::Identity();
 
-    ek.kin_A.centroid     = Eigen::Vector3d{0.0, 0.0, 0.0};
-    ek.kin_A.R            = R;
-    ek.kin_A.u_local      = Eigen::Vector3d{u_axial_A, 0.0, 0.0};
-    ek.kin_A.theta_local  = Eigen::Vector3d::Zero();
-    ek.kin_A.E = 200.0;  ek.kin_A.G = 80.0;  ek.kin_A.nu = 0.25;
+    ek.face_a.centroid     = Eigen::Vector3d{0.0, 0.0, 0.0};
+    ek.face_a.R            = R;
+    ek.face_a.u_local      = Eigen::Vector3d{u_axial_A, 0.0, 0.0};
+    ek.face_a.theta_local  = Eigen::Vector3d::Zero();
+    ek.face_a.E = 200.0;  ek.face_a.G = 80.0;  ek.face_a.nu = 0.25;
 
-    ek.kin_B.centroid     = Eigen::Vector3d{1.0, 0.0, 0.0};
-    ek.kin_B.R            = R;
-    ek.kin_B.u_local      = Eigen::Vector3d{u_axial_B, 0.0, 0.0};
-    ek.kin_B.theta_local  = Eigen::Vector3d::Zero();
-    ek.kin_B.E = 200.0;  ek.kin_B.G = 80.0;  ek.kin_B.nu = 0.25;
+    ek.face_b.centroid     = Eigen::Vector3d{1.0, 0.0, 0.0};
+    ek.face_b.R            = R;
+    ek.face_b.u_local      = Eigen::Vector3d{u_axial_B, 0.0, 0.0};
+    ek.face_b.theta_local  = Eigen::Vector3d::Zero();
+    ek.face_b.E = 200.0;  ek.face_b.G = 80.0;  ek.face_b.nu = 0.25;
 
     return ek;
 }
@@ -77,16 +77,16 @@ static fall_n::fe2::ElementKinematics make_axial_ek(
 //  any solve, because SubModelSolver::solve() holds a non-owning pointer to
 //  the domain.
 
-static fall_n::fe2::MultiscaleCoordinator build_coordinator(
-    const fall_n::fe2::ElementKinematics& ek,
+static fall_n::fe2::Coordinator build_coordinator(
+    const fall_n::fe2::BeamEnds& ek,
     double width = 0.2, double height = 0.2)
 {
-    fall_n::fe2::MultiscaleCoordinator coord;
-    fall_n::fe2::ElementKinematics ek_copy = ek;
-    coord.add_critical_element(std::move(ek_copy));
+    fall_n::fe2::Coordinator coord;
+    fall_n::fe2::BeamEnds ek_copy = ek;
+    coord.add(std::move(ek_copy));
 
     fall_n::fe2::SubModelSpec spec{width, height, 2, 2, 4};
-    coord.build_sub_models(spec);
+    coord.build(spec);
 
     return coord;
 }
@@ -161,8 +161,8 @@ TEST_CASE("homogenize computes Vy and Vz from the shear stresses") {
     fake.num_gp = 1;
 
     // A sub-model with Identity R (beam aligned with global x)
-    fall_n::fe2::MultiscaleSubModel sub;
-    sub.kin_A.R = Eigen::Matrix3d::Identity();
+    fall_n::fe2::LocalDomain sub;
+    sub.face_a.R = Eigen::Matrix3d::Identity();
 
     const auto hs = fall_n::fe2::detail::homogenize(fake, sub, W, H);
 
@@ -181,7 +181,7 @@ TEST_CASE("homogenize computes Vy and Vz from the shear stresses") {
 TEST_CASE("zero-displacement boundary conditions give the trivial solution") {
     auto ek   = make_axial_ek(0, 0.0, 0.0);
     auto coord = build_coordinator(ek);
-    auto& sub  = coord.sub_models()[0];
+    auto& sub  = coord.domains()[0];
 
     fall_n::fe2::SubModelSolver solver(30.0);
     const auto res = solver.solve(sub);
@@ -210,7 +210,7 @@ TEST_CASE("uniform axial extension gives sigma_xx = E_eff * eps0") {
     // Beam from X=0 to X=L;  u_x: 0 → ε·L
     auto ek   = make_axial_ek(0, 0.0, eps * L);
     auto coord = build_coordinator(ek);
-    auto& sub  = coord.sub_models()[0];
+    auto& sub  = coord.domains()[0];
 
     fall_n::fe2::SubModelSolver solver(fc);
     const auto res = solver.solve(sub);
@@ -237,7 +237,7 @@ TEST_CASE("homogenized axial force equals area times sigma_xx") {
 
     auto ek    = make_axial_ek(0, 0.0, eps);
     auto coord = build_coordinator(ek, W, H);
-    auto& sub  = coord.sub_models()[0];
+    auto& sub  = coord.domains()[0];
 
     fall_n::fe2::SubModelSolver solver(fc);
     const auto res = solver.solve(sub);
@@ -262,26 +262,26 @@ TEST_CASE("homogenized axial force equals area times sigma_xx") {
 //  Two sub-models for identical elements have the same boundary node counts and
 //  grid size. Without OpenMP the sequential fallback runs the same code paths.
 TEST_CASE("two-phase build of sub-models for identical elements") {
-    fall_n::fe2::MultiscaleCoordinator coord;
+    fall_n::fe2::Coordinator coord;
 
     // Add two identical elements
-    coord.add_critical_element(make_axial_ek(0, 0.0, 0.001));
-    coord.add_critical_element(make_axial_ek(1, 0.0, 0.001));
+    coord.add(make_axial_ek(0, 0.0, 0.001));
+    coord.add(make_axial_ek(1, 0.0, 0.001));
 
     fall_n::fe2::SubModelSpec spec{0.2, 0.2, 2, 2, 4};
-    coord.build_sub_models(spec);
+    coord.build(spec);
 
     CHECK(coord.is_built());
-    REQUIRE(coord.sub_models().size() == 2);
+    REQUIRE(coord.domains().size() == 2);
 
-    const auto& s0 = coord.sub_models()[0];
-    const auto& s1 = coord.sub_models()[1];
+    const auto& s0 = coord.domains()[0];
+    const auto& s1 = coord.domains()[1];
 
     // Identical elements → identical sub-models
-    CHECK(s0.bc_min_z.size() == s1.bc_min_z.size());
-    CHECK(s0.bc_max_z.size() == s1.bc_max_z.size());
-    CHECK(!s0.bc_min_z.empty());
-    CHECK(!s0.bc_max_z.empty());
+    CHECK(s0.bc_a.size() == s1.bc_a.size());
+    CHECK(s0.bc_b.size() == s1.bc_b.size());
+    CHECK(!s0.bc_a.empty());
+    CHECK(!s0.bc_b.empty());
 
     // Both sub-models have the same grid dimensions
     CHECK(s0.grid.num_nodes() == s1.grid.num_nodes());
@@ -297,7 +297,7 @@ TEST_CASE("SubModelSolver honors an injected concrete factory") {
 
     auto ek = make_axial_ek(0, 0.0, eps);
     auto coord = build_coordinator(ek);
-    auto& sub = coord.sub_models()[0];
+    auto& sub = coord.domains()[0];
 
     fall_n::fe2::SubModelSolver solver(
         30.0,

@@ -68,29 +68,29 @@ void for_each_table(Visit&& visit)
 {
     // analysis
     visit.template operator()<fall_n::solve::bordered::NewtonStatus>("fall_n::BorderedMixedControlNewtonStatus");
-    visit.template operator()<fall_n::fe2::CondensedTangentStatus>("fall_n::CondensedTangentStatus");
-    visit.template operator()<fall_n::fe2::CouplingFeedbackSource>("fall_n::CouplingFeedbackSource");
-    visit.template operator()<fall_n::fe2::CouplingMode>("fall_n::CouplingMode");
-    visit.template operator()<fall_n::fe2::CouplingRegime>("fall_n::CouplingRegime");
-    visit.template operator()<fall_n::fe2::CouplingTerminationReason>("fall_n::CouplingTerminationReason");
+    visit.template operator()<fall_n::fe2::CondensationStatus>("fall_n::CondensedTangentStatus");
+    visit.template operator()<fall_n::fe2::Feedback>("fall_n::CouplingFeedbackSource");
+    visit.template operator()<fall_n::fe2::Coupling>("fall_n::CouplingMode");
+    visit.template operator()<fall_n::fe2::Regime>("fall_n::CouplingRegime");
+    visit.template operator()<fall_n::fe2::StopReason>("fall_n::CouplingTerminationReason");
     visit.template operator()<fall_n::io::FiberMaterialClass>("fall_n::FiberMaterialClass");
-    visit.template operator()<fall_n::fe2::HomogenizationOperator>("fall_n::HomogenizationOperator");
-    visit.template operator()<fall_n::fe2::history::MaterialHistoryMeasureKind>("fall_n::MaterialHistoryMeasureKind");
-    visit.template operator()<fall_n::fe2::history::MaterialHistorySeedPolicy>("fall_n::MaterialHistorySeedPolicy");
-    visit.template operator()<fall_n::fe2::history::MaterialHistorySiteRole>("fall_n::MaterialHistorySiteRole");
-    visit.template operator()<fall_n::fe2::history::MaterialHistoryTransferDirection>("fall_n::MaterialHistoryTransferDirection");
+    visit.template operator()<fall_n::fe2::Homogenization>("fall_n::HomogenizationOperator");
+    visit.template operator()<fall_n::fe2::history::Measure>("fall_n::MaterialHistoryMeasureKind");
+    visit.template operator()<fall_n::fe2::history::Seeding>("fall_n::MaterialHistorySeedPolicy");
+    visit.template operator()<fall_n::fe2::history::Role>("fall_n::MaterialHistorySiteRole");
+    visit.template operator()<fall_n::fe2::history::Direction>("fall_n::MaterialHistoryTransferDirection");
     visit.template operator()<fall_n::solve::AdaptiveStatus>("fall_n::MixedControlArcLengthStatus");
     visit.template operator()<fall_n::io::NodalComponent>("fall_n::NodalComponent");
     visit.template operator()<fall_n::solve::LineSearch>("fall_n::NonlinearLineSearchKind");
     visit.template operator()<fall_n::solve::Method>("fall_n::NonlinearSolveMethodKind");
-    visit.template operator()<fall_n::fe2::RegularizationPolicyKind>("fall_n::RegularizationPolicyKind");
+    visit.template operator()<fall_n::fe2::Correction>("fall_n::RegularizationPolicyKind");
     visit.template operator()<fall_n::fe2::ResponseStatus>("fall_n::ResponseStatus");
-    visit.template operator()<fall_n::fe2::TangentComputationMode>("fall_n::TangentComputationMode");
-    visit.template operator()<fall_n::fe2::TangentLinearizationScheme>("fall_n::TangentLinearizationScheme");
-    visit.template operator()<fall_n::fe2::TangentValidationNormKind>("fall_n::TangentValidationNormKind");
-    visit.template operator()<fall_n::fe2::TangentValidationStatus>("fall_n::TangentValidationStatus");
+    visit.template operator()<fall_n::fe2::TangentMode>("fall_n::TangentComputationMode");
+    visit.template operator()<fall_n::fe2::TangentScheme>("fall_n::TangentLinearizationScheme");
+    visit.template operator()<fall_n::fe2::Norm>("fall_n::TangentValidationNormKind");
+    visit.template operator()<fall_n::fe2::CheckStatus>("fall_n::TangentValidationStatus");
     visit.template operator()<fall_n::fe2::TwoWayFailureRecoveryMode>("fall_n::TwoWayFailureRecoveryMode");
-    visit.template operator()<fall_n::fe2::TwoWayTangentRegularizationMode>("fall_n::TwoWayTangentRegularizationMode");
+    visit.template operator()<fall_n::fe2::Regularizer>("fall_n::TwoWayTangentRegularizationMode");
 
     // local models
     visit.template operator()<fall_n::fe2::LocalModelKind>("fall_n::LocalModelKind");
@@ -251,8 +251,8 @@ TEST_CASE("every label table converts both ways without aliases")
     });
 
     // The single fallback for a value outside a table.
-    CHECK(util::to_string(static_cast<fall_n::fe2::CouplingTerminationReason>(99)) == "unknown");
-    CHECK(util::code_of(static_cast<fall_n::fe2::CouplingTerminationReason>(99)) == -1);
+    CHECK(util::to_string(static_cast<fall_n::fe2::StopReason>(99)) == "unknown");
+    CHECK(util::code_of(static_cast<fall_n::fe2::StopReason>(99)) == -1);
     // Parsers accept the labels and nothing else.
     CHECK(fall_n::io::vtk::parse_local_vtk_output_profile("padded") ==
           fall_n::io::vtk::OutputLevel::padded);

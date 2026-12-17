@@ -247,7 +247,7 @@ void emit_policy_json(const std::filesystem::path& path,
       << "  \"iterative_preconditioner_expected\": " << (policy.iterative_preconditioner_expected ? "true" : "false") << ",\n"
       << "  \"rationale\": \"" << policy.rationale << "\",\n"
       << "  \"local_runtime_settings\": {\n"
-      << "    \"profiling_enabled\": " << (policy.local_runtime_settings.profiling_enabled ? "true" : "false") << ",\n"
+      << "    \"profiling_enabled\": " << (policy.local_runtime_settings.timing ? "true" : "false") << ",\n"
       << "    \"seed_state_reuse_enabled\": " << (policy.local_runtime_settings.seed_state_reuse_enabled ? "true" : "false") << ",\n"
       << "    \"restore_seed_before_solve\": " << (policy.local_runtime_settings.restore_seed_before_solve ? "true" : "false") << ",\n"
       << "    \"max_cached_seed_states\": " << policy.local_runtime_settings.max_cached_seed_states << ",\n"

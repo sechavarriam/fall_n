@@ -14,7 +14,7 @@
 namespace fall_n::fe2 {
 
 template <typename ModelT>
-class LocalCrackDiagnostics {
+class CrackReport {
     struct GaussInfo {
         Eigen::Vector3d pos{Eigen::Vector3d::Zero()};
         Eigen::Vector3d disp{Eigen::Vector3d::Zero()};
@@ -23,7 +23,7 @@ class LocalCrackDiagnostics {
 public:
     [[nodiscard]] static fe2::CrackSnapshot collect(
         ModelT& model,
-        const MultiscaleSubModel& sub,
+        const LocalDomain& sub,
         Vec displacement,
         double min_crack_opening,
         bool retain_detail)

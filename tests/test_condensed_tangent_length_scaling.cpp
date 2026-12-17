@@ -21,28 +21,28 @@ using namespace fall_n;
 
 namespace {
 
-[[nodiscard]] fe2::ElementKinematics make_ek(double length, double curvature)
+[[nodiscard]] fe2::BeamEnds make_ek(double length, double curvature)
 {
-    fe2::ElementKinematics ek;
+    fe2::BeamEnds ek;
     ek.element_id = 0;
-    ek.endpoint_A = {0.0, 0.0, 0.0};
-    ek.endpoint_B = {length, 0.0, 0.0};
-    ek.up_direction = {0.0, 1.0, 0.0};
+    ek.point_a = {0.0, 0.0, 0.0};
+    ek.point_b = {length, 0.0, 0.0};
+    ek.up = {0.0, 1.0, 0.0};
 
-    ek.kin_A.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
-    ek.kin_A.R = Eigen::Matrix3d::Identity();
-    ek.kin_A.u_local = Eigen::Vector3d::Zero();
-    ek.kin_A.theta_local = Eigen::Vector3d::Zero();
-    ek.kin_A.E = 200.0;
-    ek.kin_A.G = 80.0;
-    ek.kin_A.nu = 0.25;
+    ek.face_a.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
+    ek.face_a.R = Eigen::Matrix3d::Identity();
+    ek.face_a.u_local = Eigen::Vector3d::Zero();
+    ek.face_a.theta_local = Eigen::Vector3d::Zero();
+    ek.face_a.E = 200.0;
+    ek.face_a.G = 80.0;
+    ek.face_a.nu = 0.25;
 
-    ek.kin_B = ek.kin_A;
-    ek.kin_B.centroid = Eigen::Vector3d{length, 0.0, 0.0};
-    ek.kin_B.u_local = Eigen::Vector3d::Zero();
+    ek.face_b = ek.face_a;
+    ek.face_b.centroid = Eigen::Vector3d{length, 0.0, 0.0};
+    ek.face_b.u_local = Eigen::Vector3d::Zero();
     // Pure bending: the relative rotation of face B gives the same curvature
     // for any length.
-    ek.kin_B.theta_local = Eigen::Vector3d{0.0, 0.0, curvature * length};
+    ek.face_b.theta_local = Eigen::Vector3d{0.0, 0.0, curvature * length};
     return ek;
 }
 
@@ -52,8 +52,8 @@ struct TangentPair {
         Eigen::Matrix<double, 6, 6>::Zero();
     Eigen::Matrix<double, 6, 6> finite_difference =
         Eigen::Matrix<double, 6, 6>::Zero();
-    fe2::TangentLinearizationScheme condensed_scheme{
-        fe2::TangentLinearizationScheme::Unknown};
+    fe2::TangentScheme condensed_scheme{
+        fe2::TangentScheme::unknown};
 };
 
 [[nodiscard]] TangentPair tangents_for_length(double length)
@@ -62,12 +62,12 @@ struct TangentPair {
     const double height = 0.20;
     const double curvature = 1.0e-4;
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(make_ek(length, curvature));
-    coord.build_sub_models(fe2::SubModelSpec{width, height, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(make_ek(length, curvature));
+    coord.build(fe2::SubModelSpec{width, height, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
 
     TangentPair out;
     const auto solve = ev.solve_step(0.0);
@@ -76,13 +76,13 @@ struct TangentPair {
     }
 
     ev.set_tangent_computation_mode(
-        fe2::TangentComputationMode::PreferLinearizedCondensation);
+        fe2::TangentMode::condensed);
     const auto condensed = ev.section_response(width, height, 1.0e-6);
     out.condensed = condensed.tangent;
-    out.condensed_scheme = condensed.tangent_scheme;
+    out.condensed_scheme = condensed.scheme;
 
     ev.set_tangent_computation_mode(
-        fe2::TangentComputationMode::ForceAdaptiveFiniteDifference);
+        fe2::TangentMode::fd_only);
     const auto fd = ev.section_response(width, height, 1.0e-6);
     out.finite_difference = fd.tangent;
     out.ok = true;
@@ -108,7 +108,7 @@ TEST_CASE("condensed tangent matches finite differences for every span length") 
         }
         // the condensed route is the one that answers
         CHECK(pair.condensed_scheme
-              == fe2::TangentLinearizationScheme::LinearizedCondensation);
+              == fe2::TangentScheme::condensed);
         for (int i = 0; i < 3; ++i) {
             const double fd = pair.finite_difference(i, i);
             const double condensed = pair.condensed(i, i);

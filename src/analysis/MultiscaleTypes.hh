@@ -14,79 +14,79 @@
 
 namespace fall_n::fe2 {
 
-enum class CouplingMode {
-    OneWayDownscaling,
-    LaggedFeedbackCoupling,
-    IteratedTwoWayFE2
+enum class Coupling {
+    one_way,
+    lagged,
+    two_way
 };
 
-enum class HomogenizationOperator {
-    BoundaryReaction,
-    VolumeAverage
+enum class Homogenization {
+    reaction,
+    volume_average
 };
 
 enum class ResponseStatus {
-    Ok,
-    Degraded,
-    NotReady,
-    SolveFailed,
-    InvalidOperator
+    ok,
+    degraded,
+    not_ready,
+    solve_failed,
+    invalid_operator
 };
 
-enum class TangentLinearizationScheme {
-    Unknown,
-    LinearizedCondensation,
-    AdaptiveFiniteDifference
+enum class TangentScheme {
+    unknown,
+    condensed,
+    adaptive_fd
 };
 
-enum class TangentComputationMode {
-    PreferLinearizedCondensation,
-    ValidateCondensationAgainstAdaptiveFiniteDifference,
-    ForceAdaptiveFiniteDifference
+enum class TangentMode {
+    condensed,
+    checked,
+    fd_only
 };
 
-enum class CondensedTangentStatus {
-    NotAttempted,
-    Success,
-    MissingModel,
-    AssemblyFailed,
-    NoConstrainedDofs,
-    ZeroTransfer,
-    FactorizationFailed,
-    MissingElementTangent,
-    ElementTangentSizeMismatch,
-    InvalidElementDofIndex,
-    SolveFailed,
-    ResidualTooLarge,
-    ValidationRejected,
-    ForcedAdaptiveFiniteDifference
+enum class CondensationStatus {
+    not_attempted,
+    success,
+    missing_model,
+    assembly_failed,
+    no_constraints,
+    zero_transfer,
+    factor_failed,
+    missing_tangent,
+    size_mismatch,
+    bad_index,
+    solve_failed,
+    large_residual,
+    rejected,
+    forced_fd
 };
 
-enum class TangentValidationStatus {
-    NotRequested,
-    ReferenceUnavailable,
-    Accepted,
-    Rejected
+enum class CheckStatus {
+    not_requested,
+    no_reference,
+    accepted,
+    rejected
 };
 
-enum class TangentValidationNormKind {
-    RelativeFrobenius,
-    StateWeightedFrobenius,
-    SectionPowerScaledFrobenius,
-    DualEnergyScaled
+enum class Norm {
+    relative,
+    state_weighted,
+    power_scaled,
+    dual_energy
 };
 
-enum class CouplingTerminationReason {
-    NotRun,
-    UncoupledMacroStep,
-    OneWayStepCompleted,
-    LaggedStepCompleted,
-    Converged,
-    HybridObservationStepCompleted,
-    MacroSolveFailed,
-    MicroSolveFailed,
-    MaxIterationsReached,
-    InitializationFailed
+enum class StopReason {
+    not_run,
+    uncoupled,
+    one_way,
+    lagged_done,
+    converged,
+    hybrid_done,
+    macro_failed,
+    local_failed,
+    max_iter,
+    init_failed
 };
 
 enum class TwoWayFailureRecoveryMode {
@@ -95,26 +95,26 @@ enum class TwoWayFailureRecoveryMode {
     OneWayOnly
 };
 
-enum class CouplingRegime {
-    StrictTwoWay,
-    HybridObservationWindow,
-    OneWayOnly
+enum class Regime {
+    strict,
+    hybrid,
+    one_way
 };
 
-enum class CouplingFeedbackSource {
-    CurrentHomogenized,
-    LastConvergedHomogenized,
-    ClearedOneWay,
-    None
+enum class Feedback {
+    current,
+    last_accepted,
+    cleared,
+    none
 };
 
-struct TwoWayFailureRecoveryPolicy {
+struct Recovery {
     TwoWayFailureRecoveryMode mode{TwoWayFailureRecoveryMode::StrictTwoWay};
     int max_hybrid_steps{0};
-    int return_success_steps{5};
-    double work_gap_tolerance{0.05};
-    double force_jump_tolerance{0.05};
-    bool strict_work_gap_gate{false};
+    int return_steps{5};
+    double jump_rtol{0.05};
+    double residual_rtol{0.05};
+    bool strict_jump{false};
     // Evolve the local models inside the hybrid observation window as well:
     //  after the macro commit the locals are re-solved under the FINAL macro
     //  state, their material history is committed, and (when every local
@@ -125,7 +125,7 @@ struct TwoWayFailureRecoveryPolicy {
     //  affine anchor (f_hom, strain_ref) extrapolates from an ancient
     //  reference — a self-reinforcing staggered-divergence spiral. Opt-in to
     //  preserve the original observational semantics of the building drivers.
-    bool evolve_locals_in_hybrid{false};
+    bool evolve_locals{false};
     //  Last-resort fallback inside the hybrid window: when the macro solve
     //  fails even WITH the last-converged feedback injected (typical at a
     //  load reversal where the refreshed condensed tangent of a heavily
@@ -135,54 +135,54 @@ struct TwoWayFailureRecoveryPolicy {
     //  evolve and commit under the final macro state when
     //  evolve_locals_in_hybrid is set, so the coupling can re-engage on the
     //  next step. Opt-in.
-    bool clear_feedback_on_hybrid_macro_failure{false};
+    bool clear_on_failure{false};
 };
 
-enum class RegularizationPolicyKind {
-    None,
-    SPDProjection,
-    DiagonalFloor,
-    TwoWayTangentBlend,
-    TwoWayTangentSpectralFloor,
-    TwoWayTangentBlendSpectral,
-    TwoWayTangentSecantColumnFloor,
-    TwoWayFeedbackWorkGapLimiter,
-    TwoWayFeedbackForceGapLimiter
+enum class Correction {
+    none,
+    spd_projection,
+    diagonal_floor,
+    blend,
+    spectral_floor,
+    blend_spectral,
+    secant_column,
+    jump_limiter,
+    gap_limiter
 };
 
-enum class TwoWayTangentRegularizationMode {
-    None,
-    Blend,
-    SpectralFloor,
-    BlendSpectral,
-    SecantColumnFloor
+enum class Regularizer {
+    none,
+    blend,
+    spectral_floor,
+    blend_spectral,
+    secant_column
 };
 
-struct TwoWayTangentRegularizationSettings {
-    TwoWayTangentRegularizationMode mode{
-        TwoWayTangentRegularizationMode::None};
+struct Regularization {
+    Regularizer mode{
+        Regularizer::none};
     double blend_alpha{0.35};
-    double negative_eigen_floor_ratio{0.25};
-    double positive_eigen_floor_ratio{0.02};
+    double negative_floor{0.25};
+    double positive_floor{0.02};
 };
 
-struct TwoWayFeedbackLimiterSettings {
+struct JumpLimit {
     bool enabled{false};
-    double work_gap_limit{0.05};
+    double limit{0.05};
     double min_alpha{0.01};
 };
 
-struct TwoWayForceFeedbackLimiterSettings {
+struct GapLimit {
     bool enabled{false};
-    double force_gap_limit{0.05};
+    double limit{0.05};
     double min_alpha{0.0};
 };
 
-struct CouplingSite {
-    std::size_t   macro_element_id{0};
-    std::size_t   section_gp{0};
+struct Site {
+    std::size_t   element_id{0};
+    std::size_t   section_point{0};
     double        xi{0.0};
-    Eigen::Matrix3d local_frame{Eigen::Matrix3d::Identity()};
+    Eigen::Matrix3d frame{Eigen::Matrix3d::Identity()};
 };
 
 // ── Work-conjugate section carriers ──────────────────────────────────────
@@ -195,39 +195,39 @@ struct CouplingSite {
 // `forces` are referenced to `strain_ref` (the affine-operator linearization
 // point), so (strain_ref, forces, tangent) defines the affine section law
 //   s(e) = forces + tangent · (e − strain_ref).
-struct MacroSectionState {
-    CouplingSite site{};
+struct SectionState {
+    Site site{};
     Eigen::Vector<double, 6> strain{Eigen::Vector<double, 6>::Zero()};
     Eigen::Vector<double, 6> forces{Eigen::Vector<double, 6>::Zero()};
 };
 
-struct SectionHomogenizedResponse {
-    CouplingSite site{};
+struct SectionResponse {
+    Site site{};
     Eigen::Vector<double, 6> forces{Eigen::Vector<double, 6>::Zero()};
     Eigen::Matrix<double, 6, 6> tangent{
         Eigen::Matrix<double, 6, 6>::Zero()};
     Eigen::Vector<double, 6> strain_ref{Eigen::Vector<double, 6>::Zero()};
 
-    ResponseStatus status{ResponseStatus::NotReady};
-    HomogenizationOperator operator_used{
-        HomogenizationOperator::BoundaryReaction};
-    RegularizationPolicyKind regularization{
-        RegularizationPolicyKind::None};
+    ResponseStatus status{ResponseStatus::not_ready};
+    Homogenization homogenization{
+        Homogenization::reaction};
+    Correction correction{
+        Correction::none};
 
-    double tangent_symmetry_error{0.0};
+    double asymmetry{0.0};
     double diagonal_floor{0.0};
-    bool   tangent_regularized{false};
-    bool   forces_consistent_with_tangent{true};
-    TangentLinearizationScheme tangent_scheme{
-        TangentLinearizationScheme::Unknown};
-    TangentComputationMode tangent_mode_requested{
-        TangentComputationMode::PreferLinearizedCondensation};
-    CondensedTangentStatus condensed_tangent_status{
-        CondensedTangentStatus::NotAttempted};
-    TangentValidationStatus tangent_validation_status{
-        TangentValidationStatus::NotRequested};
-    TangentValidationNormKind tangent_validation_norm{
-        TangentValidationNormKind::StateWeightedFrobenius};
+    bool   regularized{false};
+    bool   consistent{true};
+    TangentScheme scheme{
+        TangentScheme::unknown};
+    TangentMode requested{
+        TangentMode::condensed};
+    CondensationStatus condensed_tangent_status{
+        CondensationStatus::not_attempted};
+    CheckStatus tangent_validation_status{
+        CheckStatus::not_requested};
+    Norm tangent_validation_norm{
+        Norm::state_weighted};
     double condensed_solve_residual{0.0};
     bool condensed_pattern_reused{false};
     std::size_t condensed_symbolic_factorizations{0};
@@ -256,20 +256,20 @@ struct SectionHomogenizedResponse {
     double tangent_regularization_force_delta_norm{0.0};
 };
 
-struct CouplingSiteIterationRecord {
+struct SiteRecord {
     int iteration{0};
-    std::size_t local_site_index{0};
-    CouplingSite site{};
-    ResponseStatus status{ResponseStatus::NotReady};
-    HomogenizationOperator operator_used{
-        HomogenizationOperator::BoundaryReaction};
-    TangentLinearizationScheme tangent_scheme{
-        TangentLinearizationScheme::Unknown};
-    CondensedTangentStatus condensed_tangent_status{
-        CondensedTangentStatus::NotAttempted};
-    RegularizationPolicyKind regularization{
-        RegularizationPolicyKind::None};
-    bool tangent_regularized{false};
+    std::size_t site_index{0};
+    Site site{};
+    ResponseStatus status{ResponseStatus::not_ready};
+    Homogenization homogenization{
+        Homogenization::reaction};
+    TangentScheme scheme{
+        TangentScheme::unknown};
+    CondensationStatus condensation{
+        CondensationStatus::not_attempted};
+    Correction correction{
+        Correction::none};
+    bool regularized{false};
     double force_residual_rel{0.0};
     double force_component_residual_rel{0.0};
     double tangent_residual_rel{0.0};
@@ -290,46 +290,46 @@ struct CouplingSiteIterationRecord {
     //  Factor actually applied by the site's relaxation policy in this
     //  iteration (constant policies report their fixed value; dynamic ones
     //  report the value they computed).
-    double relaxation_omega{0.0};
-    double previous_force_residual_rel{0.0};
+    double omega{0.0};
+    double prior_force{0.0};
     Eigen::Vector<double, 6> macro_strain{Eigen::Vector<double, 6>::Zero()};
     Eigen::Vector<double, 6> macro_forces{Eigen::Vector<double, 6>::Zero()};
-    Eigen::Vector<double, 6> response_strain_ref{Eigen::Vector<double, 6>::Zero()};
-    Eigen::Vector<double, 6> response_forces{Eigen::Vector<double, 6>::Zero()};
+    Eigen::Vector<double, 6> strain_ref{Eigen::Vector<double, 6>::Zero()};
+    Eigen::Vector<double, 6> resultants{Eigen::Vector<double, 6>::Zero()};
 };
 
-struct CouplingIterationReport {
-    CouplingMode mode{CouplingMode::OneWayDownscaling};
-    CouplingTerminationReason termination_reason{
-        CouplingTerminationReason::NotRun};
-    CouplingRegime coupling_regime{CouplingRegime::StrictTwoWay};
-    CouplingFeedbackSource feedback_source{CouplingFeedbackSource::None};
+struct CouplingReport {
+    Coupling coupling{Coupling::one_way};
+    StopReason stop_reason{
+        StopReason::not_run};
+    Regime regime{Regime::strict};
+    Feedback feedback{Feedback::none};
     bool hybrid_active{false};
     std::string hybrid_reason{};
     // The macro step of the hybrid window failed with the last-converged
     // feedback and was retried with the feedback cleared. hybrid_reason keeps
     // the label of the outcome; this flag records the retry.
     bool hybrid_retried_with_cleared_feedback{false};
-    std::string one_way_replay_status{};
-    double work_gap{0.0};
-    bool return_gate_passed{false};
+    std::string replay_status{};
+    double force_jump{0.0};
+    bool return_ready{false};
     int hybrid_window_steps{0};
     int hybrid_success_steps{0};
     bool converged{true};
-    int  iterations{0};
-    int  failed_submodels{0};
-    int  regularized_submodels{0};
-    TangentValidationNormKind force_residual_norm{
-        TangentValidationNormKind::StateWeightedFrobenius};
-    TangentValidationNormKind tangent_residual_norm{
-        TangentValidationNormKind::StateWeightedFrobenius};
+    int  num_iter{0};
+    int  num_failed{0};
+    int  num_regularized{0};
+    Norm force_norm{
+        Norm::state_weighted};
+    Norm tangent_norm{
+        Norm::state_weighted};
 
     double max_force_residual_rel{0.0};
     double max_force_component_residual_rel{0.0};
     double max_tangent_residual_rel{0.0};
     double max_tangent_column_residual_rel{0.0};
-    double macro_solve_seconds{0.0};
-    double micro_solve_seconds{0.0};
+    double macro_seconds{0.0};
+    double local_seconds{0.0};
     bool local_runtime_adaptive_activation_enabled{false};
     bool local_runtime_seed_reuse_enabled{false};
     int local_runtime_active_sites{0};
@@ -349,8 +349,8 @@ struct CouplingIterationReport {
     int macro_solver_reason{0};
     int macro_solver_iterations{0};
     double macro_solver_function_norm{0.0};
-    bool rollback_performed{false};
-    bool relaxation_applied{false};
+    bool rolled_back{false};
+    bool relaxed{false};
     bool adaptive_relaxation_applied{false};
     int adaptive_relaxation_attempts{0};
     double adaptive_relaxation_min_alpha{1.0};
@@ -372,7 +372,7 @@ struct CouplingIterationReport {
     int macro_backtracking_attempts{0};
     bool macro_backtracking_succeeded{false};
     double macro_backtracking_last_alpha{1.0};
-    bool regularization_detected{false};
+    bool regularized{false};
     bool attempted_state_valid{false};
     int attempted_macro_step{0};
     double attempted_macro_time{0.0};
@@ -381,29 +381,29 @@ struct CouplingIterationReport {
     std::vector<double> force_component_residuals_rel{};
     std::vector<double> tangent_residuals_rel{};
     std::vector<double> tangent_column_residuals_rel{};
-    std::vector<std::array<double, 6>> force_residual_component_scales{};
-    std::vector<std::array<double, 6>> tangent_residual_row_scales{};
-    std::vector<std::array<double, 6>> tangent_residual_column_scales{};
+    std::vector<std::array<double, 6>> force_scales{};
+    std::vector<std::array<double, 6>> row_scales{};
+    std::vector<std::array<double, 6>> column_scales{};
     std::vector<double> tangent_min_symmetric_eigenvalues{};
     std::vector<double> tangent_max_symmetric_eigenvalues{};
     std::vector<double> tangent_traces{};
     std::vector<int> tangent_nonpositive_diagonal_counts{};
-    std::vector<CouplingSite> failed_sites{};
-    std::vector<std::string> local_failure_messages{};
-    std::vector<CouplingSite> predictor_inadmissible_sites{};
-    std::vector<CouplingSiteIterationRecord> site_iteration_records{};
+    std::vector<Site> failed_sites{};
+    std::vector<std::string> failure_messages{};
+    std::vector<Site> predictor_inadmissible_sites{};
+    std::vector<SiteRecord> records{};
 };
 
 }  // namespace fall_n::fe2
 
 namespace fall_n::fe2::detail {
 
-inline void append_site_iteration_record(
-    CouplingIterationReport& report,
+inline void append_record(
+    CouplingReport& report,
     int iteration,
     std::size_t local_site_index,
-    const MacroSectionState& macro_state,
-    const SectionHomogenizedResponse& response,
+    const SectionState& macro_state,
+    const SectionResponse& response,
     double previous_force_residual_rel = 0.0,
     bool adaptive_relaxation_applied = false,
     int adaptive_relaxation_attempts = 0,
@@ -426,16 +426,16 @@ inline void append_site_iteration_record(
             ? report.tangent_column_residuals_rel[local_site_index]
             : 0.0;
 
-    report.site_iteration_records.push_back(CouplingSiteIterationRecord{
+    report.records.push_back(SiteRecord{
         .iteration = iteration,
-        .local_site_index = local_site_index,
+        .site_index = local_site_index,
         .site = response.site,
         .status = response.status,
-        .operator_used = response.operator_used,
-        .tangent_scheme = response.tangent_scheme,
-        .condensed_tangent_status = response.condensed_tangent_status,
-        .regularization = response.regularization,
-        .tangent_regularized = response.tangent_regularized,
+        .homogenization = response.homogenization,
+        .scheme = response.scheme,
+        .condensation = response.condensed_tangent_status,
+        .correction = response.correction,
+        .regularized = response.regularized,
         .force_residual_rel = force_residual,
         .force_component_residual_rel = force_component_residual,
         .tangent_residual_rel = tangent_residual,
@@ -462,20 +462,20 @@ inline void append_site_iteration_record(
         .adaptive_relaxation_applied = adaptive_relaxation_applied,
         .adaptive_relaxation_attempts = adaptive_relaxation_attempts,
         .adaptive_relaxation_alpha = adaptive_relaxation_alpha,
-        .relaxation_omega = relaxation_omega,
-        .previous_force_residual_rel = previous_force_residual_rel,
+        .omega = relaxation_omega,
+        .prior_force = previous_force_residual_rel,
         .macro_strain = macro_state.strain,
         .macro_forces = macro_state.forces,
-        .response_strain_ref = response.strain_ref,
-        .response_forces = response.forces});
+        .strain_ref = response.strain_ref,
+        .resultants = response.forces});
 }
 
 }  // namespace fall_n::fe2::detail
 
 namespace fall_n::fe2 {
 
-inline void refresh_section_operator_diagnostics(
-    SectionHomogenizedResponse& response)
+inline void refresh_spectrum(
+    SectionResponse& response)
 {
     const auto sym = 0.5 * (response.tangent + response.tangent.transpose());
     Eigen::SelfAdjointEigenSolver<Eigen::Matrix<double, 6, 6>> eig(sym);
@@ -502,16 +502,16 @@ inline void refresh_section_operator_diagnostics(
 // to_string, util::from_string and the schema listing checked by
 // tests/test_output_schema.cpp.
 
-[[nodiscard]] constexpr std::array<util::Label<CouplingMode>, 3> labels(CouplingMode) noexcept
+[[nodiscard]] constexpr std::array<util::Label<Coupling>, 3> labels(Coupling) noexcept
 {
-    using enum CouplingMode;
-    return {{{OneWayDownscaling, "one_way_downscaling"},
-             {LaggedFeedbackCoupling, "lagged_feedback"},
-             {IteratedTwoWayFE2, "iterated_two_way"}}};
+    using enum Coupling;
+    return {{{one_way, "one_way_downscaling"},
+             {lagged, "lagged_feedback"},
+             {two_way, "iterated_two_way"}}};
 }
-static_assert(util::is_complete(labels(CouplingMode{})));
+static_assert(util::is_complete(labels(Coupling{})));
 
-[[nodiscard]] constexpr std::string_view to_string(CouplingMode mode) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Coupling mode) noexcept
 {
     return util::to_string(mode);
 }
@@ -530,44 +530,44 @@ static_assert(util::is_complete(labels(TwoWayFailureRecoveryMode{})));
     return util::to_string(mode);
 }
 
-[[nodiscard]] constexpr std::array<util::Label<CouplingRegime>, 3> labels(CouplingRegime) noexcept
+[[nodiscard]] constexpr std::array<util::Label<Regime>, 3> labels(Regime) noexcept
 {
-    using enum CouplingRegime;
-    return {{{StrictTwoWay, "strict_two_way"},
-             {HybridObservationWindow, "hybrid_observation_window"},
-             {OneWayOnly, "one_way_only"}}};
+    using enum Regime;
+    return {{{strict, "strict_two_way"},
+             {hybrid, "hybrid_observation_window"},
+             {one_way, "one_way_only"}}};
 }
-static_assert(util::is_complete(labels(CouplingRegime{})));
+static_assert(util::is_complete(labels(Regime{})));
 
-[[nodiscard]] constexpr std::string_view to_string(CouplingRegime regime) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Regime regime) noexcept
 {
     return util::to_string(regime);
 }
 
-[[nodiscard]] constexpr std::array<util::Label<CouplingFeedbackSource>, 4> labels(CouplingFeedbackSource) noexcept
+[[nodiscard]] constexpr std::array<util::Label<Feedback>, 4> labels(Feedback) noexcept
 {
-    using enum CouplingFeedbackSource;
-    return {{{CurrentHomogenized, "current_homogenized"},
-             {LastConvergedHomogenized, "last_converged_homogenized"},
-             {ClearedOneWay, "cleared_one_way"},
-             {None, "none"}}};
+    using enum Feedback;
+    return {{{current, "current_homogenized"},
+             {last_accepted, "last_converged_homogenized"},
+             {cleared, "cleared_one_way"},
+             {none, "none"}}};
 }
-static_assert(util::is_complete(labels(CouplingFeedbackSource{})));
+static_assert(util::is_complete(labels(Feedback{})));
 
-[[nodiscard]] constexpr std::string_view to_string(CouplingFeedbackSource source) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Feedback source) noexcept
 {
     return util::to_string(source);
 }
 
-[[nodiscard]] constexpr std::array<util::Label<HomogenizationOperator>, 2> labels(HomogenizationOperator) noexcept
+[[nodiscard]] constexpr std::array<util::Label<Homogenization>, 2> labels(Homogenization) noexcept
 {
-    using enum HomogenizationOperator;
-    return {{{BoundaryReaction, "boundary_reaction"},
-             {VolumeAverage, "volume_average"}}};
+    using enum Homogenization;
+    return {{{reaction, "boundary_reaction"},
+             {volume_average, "volume_average"}}};
 }
-static_assert(util::is_complete(labels(HomogenizationOperator{})));
+static_assert(util::is_complete(labels(Homogenization{})));
 
-[[nodiscard]] constexpr std::string_view to_string(HomogenizationOperator op) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Homogenization op) noexcept
 {
     return util::to_string(op);
 }
@@ -575,11 +575,11 @@ static_assert(util::is_complete(labels(HomogenizationOperator{})));
 [[nodiscard]] constexpr std::array<util::Label<ResponseStatus>, 5> labels(ResponseStatus) noexcept
 {
     using enum ResponseStatus;
-    return {{{Ok, "ok"},
-             {Degraded, "degraded"},
-             {NotReady, "not_ready"},
-             {SolveFailed, "solve_failed"},
-             {InvalidOperator, "invalid_operator"}}};
+    return {{{ok, "ok"},
+             {degraded, "degraded"},
+             {not_ready, "not_ready"},
+             {solve_failed, "solve_failed"},
+             {invalid_operator, "invalid_operator"}}};
 }
 static_assert(util::is_complete(labels(ResponseStatus{})));
 
@@ -588,142 +588,142 @@ static_assert(util::is_complete(labels(ResponseStatus{})));
     return util::to_string(status);
 }
 
-[[nodiscard]] constexpr std::array<util::Label<TangentLinearizationScheme>, 3> labels(TangentLinearizationScheme) noexcept
+[[nodiscard]] constexpr std::array<util::Label<TangentScheme>, 3> labels(TangentScheme) noexcept
 {
-    using enum TangentLinearizationScheme;
-    return {{{Unknown, "unknown"},
-             {LinearizedCondensation, "linearized_condensation"},
-             {AdaptiveFiniteDifference, "adaptive_finite_difference"}}};
+    using enum TangentScheme;
+    return {{{unknown, "unknown"},
+             {condensed, "linearized_condensation"},
+             {adaptive_fd, "adaptive_finite_difference"}}};
 }
-static_assert(util::is_complete(labels(TangentLinearizationScheme{})));
+static_assert(util::is_complete(labels(TangentScheme{})));
 
-[[nodiscard]] constexpr std::string_view to_string(TangentLinearizationScheme scheme) noexcept
+[[nodiscard]] constexpr std::string_view to_string(TangentScheme scheme) noexcept
 {
     return util::to_string(scheme);
 }
 
-[[nodiscard]] constexpr std::array<util::Label<TangentComputationMode>, 3> labels(TangentComputationMode) noexcept
+[[nodiscard]] constexpr std::array<util::Label<TangentMode>, 3> labels(TangentMode) noexcept
 {
-    using enum TangentComputationMode;
-    return {{{PreferLinearizedCondensation, "prefer_linearized_condensation"},
-             {ValidateCondensationAgainstAdaptiveFiniteDifference, "validate_condensation_against_adaptive_finite_difference"},
-             {ForceAdaptiveFiniteDifference, "force_adaptive_finite_difference"}}};
+    using enum TangentMode;
+    return {{{condensed, "prefer_linearized_condensation"},
+             {checked, "validate_condensation_against_adaptive_finite_difference"},
+             {fd_only, "force_adaptive_finite_difference"}}};
 }
-static_assert(util::is_complete(labels(TangentComputationMode{})));
+static_assert(util::is_complete(labels(TangentMode{})));
 
-[[nodiscard]] constexpr std::string_view to_string(TangentComputationMode mode) noexcept
+[[nodiscard]] constexpr std::string_view to_string(TangentMode mode) noexcept
 {
     return util::to_string(mode);
 }
 
-[[nodiscard]] constexpr std::array<util::Label<CondensedTangentStatus>, 14> labels(CondensedTangentStatus) noexcept
+[[nodiscard]] constexpr std::array<util::Label<CondensationStatus>, 14> labels(CondensationStatus) noexcept
 {
-    using enum CondensedTangentStatus;
-    return {{{NotAttempted, "not_attempted"},
-             {Success, "success"},
-             {MissingModel, "missing_model"},
-             {AssemblyFailed, "assembly_failed"},
-             {NoConstrainedDofs, "no_constrained_dofs"},
-             {ZeroTransfer, "zero_transfer"},
-             {FactorizationFailed, "factorization_failed"},
-             {MissingElementTangent, "missing_element_tangent"},
-             {ElementTangentSizeMismatch, "element_tangent_size_mismatch"},
-             {InvalidElementDofIndex, "invalid_element_dof_index"},
-             {SolveFailed, "solve_failed"},
-             {ResidualTooLarge, "residual_too_large"},
-             {ValidationRejected, "validation_rejected"},
-             {ForcedAdaptiveFiniteDifference, "forced_adaptive_finite_difference"}}};
+    using enum CondensationStatus;
+    return {{{not_attempted, "not_attempted"},
+             {success, "success"},
+             {missing_model, "missing_model"},
+             {assembly_failed, "assembly_failed"},
+             {no_constraints, "no_constrained_dofs"},
+             {zero_transfer, "zero_transfer"},
+             {factor_failed, "factorization_failed"},
+             {missing_tangent, "missing_element_tangent"},
+             {size_mismatch, "element_tangent_size_mismatch"},
+             {bad_index, "invalid_element_dof_index"},
+             {solve_failed, "solve_failed"},
+             {large_residual, "residual_too_large"},
+             {rejected, "validation_rejected"},
+             {forced_fd, "forced_adaptive_finite_difference"}}};
 }
-static_assert(util::is_complete(labels(CondensedTangentStatus{})));
+static_assert(util::is_complete(labels(CondensationStatus{})));
 
-[[nodiscard]] constexpr std::string_view to_string(CondensedTangentStatus status) noexcept
-{
-    return util::to_string(status);
-}
-
-[[nodiscard]] constexpr std::array<util::Label<TangentValidationStatus>, 4> labels(TangentValidationStatus) noexcept
-{
-    using enum TangentValidationStatus;
-    return {{{NotRequested, "not_requested"},
-             {ReferenceUnavailable, "reference_unavailable"},
-             {Accepted, "accepted"},
-             {Rejected, "rejected"}}};
-}
-static_assert(util::is_complete(labels(TangentValidationStatus{})));
-
-[[nodiscard]] constexpr std::string_view to_string(TangentValidationStatus status) noexcept
+[[nodiscard]] constexpr std::string_view to_string(CondensationStatus status) noexcept
 {
     return util::to_string(status);
 }
 
-[[nodiscard]] constexpr std::array<util::Label<TangentValidationNormKind>, 4> labels(TangentValidationNormKind) noexcept
+[[nodiscard]] constexpr std::array<util::Label<CheckStatus>, 4> labels(CheckStatus) noexcept
 {
-    using enum TangentValidationNormKind;
-    return {{{RelativeFrobenius, "relative_frobenius"},
-             {StateWeightedFrobenius, "state_weighted_frobenius"},
-             {SectionPowerScaledFrobenius, "section_power_scaled_frobenius"},
-             {DualEnergyScaled, "dual_energy_scaled"}}};
+    using enum CheckStatus;
+    return {{{not_requested, "not_requested"},
+             {no_reference, "reference_unavailable"},
+             {accepted, "accepted"},
+             {rejected, "rejected"}}};
 }
-static_assert(util::is_complete(labels(TangentValidationNormKind{})));
+static_assert(util::is_complete(labels(CheckStatus{})));
 
-[[nodiscard]] constexpr std::string_view to_string(TangentValidationNormKind kind) noexcept
+[[nodiscard]] constexpr std::string_view to_string(CheckStatus status) noexcept
+{
+    return util::to_string(status);
+}
+
+[[nodiscard]] constexpr std::array<util::Label<Norm>, 4> labels(Norm) noexcept
+{
+    using enum Norm;
+    return {{{relative, "relative_frobenius"},
+             {state_weighted, "state_weighted_frobenius"},
+             {power_scaled, "section_power_scaled_frobenius"},
+             {dual_energy, "dual_energy_scaled"}}};
+}
+static_assert(util::is_complete(labels(Norm{})));
+
+[[nodiscard]] constexpr std::string_view to_string(Norm kind) noexcept
 {
     return util::to_string(kind);
 }
 
-[[nodiscard]] constexpr std::array<util::Label<CouplingTerminationReason>, 10> labels(CouplingTerminationReason) noexcept
+[[nodiscard]] constexpr std::array<util::Label<StopReason>, 10> labels(StopReason) noexcept
 {
-    using enum CouplingTerminationReason;
-    return {{{NotRun, "not_run"},
-             {UncoupledMacroStep, "uncoupled_macro_step"},
-             {OneWayStepCompleted, "one_way_step_completed"},
-             {LaggedStepCompleted, "lagged_step_completed"},
-             {Converged, "converged"},
-             {HybridObservationStepCompleted, "hybrid_observation_step_completed"},
-             {MacroSolveFailed, "macro_solve_failed"},
-             {MicroSolveFailed, "micro_solve_failed"},
-             {MaxIterationsReached, "max_iterations_reached"},
-             {InitializationFailed, "initialization_failed"}}};
+    using enum StopReason;
+    return {{{not_run, "not_run"},
+             {uncoupled, "uncoupled_macro_step"},
+             {one_way, "one_way_step_completed"},
+             {lagged_done, "lagged_step_completed"},
+             {converged, "converged"},
+             {hybrid_done, "hybrid_observation_step_completed"},
+             {macro_failed, "macro_solve_failed"},
+             {local_failed, "micro_solve_failed"},
+             {max_iter, "max_iterations_reached"},
+             {init_failed, "initialization_failed"}}};
 }
-static_assert(util::is_complete(labels(CouplingTerminationReason{})));
+static_assert(util::is_complete(labels(StopReason{})));
 
-[[nodiscard]] constexpr std::string_view to_string(CouplingTerminationReason reason) noexcept
+[[nodiscard]] constexpr std::string_view to_string(StopReason reason) noexcept
 {
     return util::to_string(reason);
 }
 
-[[nodiscard]] constexpr std::array<util::Label<RegularizationPolicyKind>, 9> labels(RegularizationPolicyKind) noexcept
+[[nodiscard]] constexpr std::array<util::Label<Correction>, 9> labels(Correction) noexcept
 {
-    using enum RegularizationPolicyKind;
-    return {{{None, "none"},
-             {SPDProjection, "spd_projection"},
-             {DiagonalFloor, "diagonal_floor"},
-             {TwoWayTangentBlend, "two_way_tangent_blend"},
-             {TwoWayTangentSpectralFloor, "two_way_tangent_spectral_floor"},
-             {TwoWayTangentBlendSpectral, "two_way_tangent_blend_spectral"},
-             {TwoWayTangentSecantColumnFloor, "two_way_tangent_secant_column_floor"},
-             {TwoWayFeedbackWorkGapLimiter, "two_way_feedback_force_jump_limiter"},
-             {TwoWayFeedbackForceGapLimiter, "two_way_feedback_force_gap_limiter"}}};
+    using enum Correction;
+    return {{{none, "none"},
+             {spd_projection, "spd_projection"},
+             {diagonal_floor, "diagonal_floor"},
+             {blend, "two_way_tangent_blend"},
+             {spectral_floor, "two_way_tangent_spectral_floor"},
+             {blend_spectral, "two_way_tangent_blend_spectral"},
+             {secant_column, "two_way_tangent_secant_column_floor"},
+             {jump_limiter, "two_way_feedback_force_jump_limiter"},
+             {gap_limiter, "two_way_feedback_force_gap_limiter"}}};
 }
-static_assert(util::is_complete(labels(RegularizationPolicyKind{})));
+static_assert(util::is_complete(labels(Correction{})));
 
-[[nodiscard]] constexpr std::string_view to_string(RegularizationPolicyKind kind) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Correction kind) noexcept
 {
     return util::to_string(kind);
 }
 
-[[nodiscard]] constexpr std::array<util::Label<TwoWayTangentRegularizationMode>, 5> labels(TwoWayTangentRegularizationMode) noexcept
+[[nodiscard]] constexpr std::array<util::Label<Regularizer>, 5> labels(Regularizer) noexcept
 {
-    using enum TwoWayTangentRegularizationMode;
-    return {{{None, "none"},
-             {Blend, "blend"},
-             {SpectralFloor, "spectral_floor"},
-             {BlendSpectral, "blend_spectral"},
-             {SecantColumnFloor, "secant_column_floor"}}};
+    using enum Regularizer;
+    return {{{none, "none"},
+             {blend, "blend"},
+             {spectral_floor, "spectral_floor"},
+             {blend_spectral, "blend_spectral"},
+             {secant_column, "secant_column_floor"}}};
 }
-static_assert(util::is_complete(labels(TwoWayTangentRegularizationMode{})));
+static_assert(util::is_complete(labels(Regularizer{})));
 
-[[nodiscard]] constexpr std::string_view to_string(TwoWayTangentRegularizationMode mode) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Regularizer mode) noexcept
 {
     return util::to_string(mode);
 }
@@ -769,36 +769,36 @@ static_assert(util::is_complete(labels(TwoWayTangentRegularizationMode{})));
 // This is a plain-data struct — no virtual interfaces, no PETSc
 // dependencies. Used as the return type of the upscaling bridge and
 // (uncondensed) of the diagnostic Schur route.
-struct UpscalingResult {
-    Eigen::VectorXd eps_ref{};
-    Eigen::VectorXd f_hom{};
-    Eigen::MatrixXd D_hom{};
+struct UpscalingReport {
+    Eigen::VectorXd strain_ref{};
+    Eigen::VectorXd resultants{};
+    Eigen::MatrixXd tangent{};
 
-    double         frobenius_residual{0.0};
-    std::size_t    snes_iters{0};
+    double         residual_norm{0.0};
+    std::size_t    num_iter{0};
     bool           converged{false};
 
-    ResponseStatus            status{ResponseStatus::NotReady};
-    TangentLinearizationScheme tangent_scheme{TangentLinearizationScheme::Unknown};
-    CondensedTangentStatus    condensed_status{CondensedTangentStatus::NotAttempted};
+    ResponseStatus            status{ResponseStatus::not_ready};
+    TangentScheme scheme{TangentScheme::unknown};
+    CondensationStatus    condensation{CondensationStatus::not_attempted};
 
-    [[nodiscard]] bool is_well_formed() const noexcept {
-        const auto n = static_cast<Eigen::Index>(f_hom.size());
+    [[nodiscard]] bool is_valid() const noexcept {
+        const auto n = static_cast<Eigen::Index>(resultants.size());
         if (n == 0) return false;
-        if (eps_ref.size() != 0 && eps_ref.size() != n) return false;
-        return D_hom.rows() == n && D_hom.cols() == n;
+        if (strain_ref.size() != 0 && strain_ref.size() != n) return false;
+        return tangent.rows() == n && tangent.cols() == n;
     }
 
-    [[nodiscard]] bool passes_guarded_smoke_gate(
+    [[nodiscard]] bool is_acceptable(
         double max_frobenius_residual = 0.03,
         std::size_t max_snes_iters = 6) const noexcept
     {
         return converged
-            && status != ResponseStatus::SolveFailed
-            && status != ResponseStatus::InvalidOperator
-            && snes_iters <= max_snes_iters
-            && frobenius_residual <= max_frobenius_residual
-            && is_well_formed();
+            && status != ResponseStatus::solve_failed
+            && status != ResponseStatus::invalid_operator
+            && num_iter <= max_snes_iters
+            && residual_norm <= max_frobenius_residual
+            && is_valid();
     }
 };
 

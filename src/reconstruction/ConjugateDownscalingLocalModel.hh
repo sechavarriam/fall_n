@@ -547,7 +547,7 @@ private:
     //  update_macro_section_state(), and a restore invalidates them.
     SectionKinematics macro_kin_A_{};
     SectionKinematics macro_kin_B_{};
-    MacroSectionState macro_state_{};
+    SectionState macro_state_{};
     bool has_macro_kinematics_{false};
     bool has_macro_state_{false};
 
@@ -960,11 +960,11 @@ public:
         inner_.update_kinematics(kin_A, kin_B);
     }
 
-    void update_macro_section_state(const MacroSectionState& state)
+    void update_macro_section_state(const SectionState& state)
     {
         macro_state_ = state;
         has_macro_state_ = true;
-        if constexpr (requires(Inner& m, const MacroSectionState& s) {
+        if constexpr (requires(Inner& m, const SectionState& s) {
                           m.update_macro_section_state(s);
                       }) {
             inner_.update_macro_section_state(state);
@@ -975,7 +975,7 @@ public:
     //  Declared non-const on purpose: MultiscaleAnalysis probes them on a
     //  mutable local model, and so do these constraints.
 
-    void set_tangent_computation_mode(TangentComputationMode mode)
+    void set_tangent_computation_mode(TangentMode mode)
         requires requires(Inner& m) { m.set_tangent_computation_mode(mode); }
     {
         inner_.set_tangent_computation_mode(mode);
@@ -1057,10 +1057,10 @@ public:
         return station_forces_(inner_.section_forces(width, height));
     }
 
-    [[nodiscard]] SectionHomogenizedResponse
+    [[nodiscard]] SectionResponse
     section_response(double width, double height, double h_pert = 1.0e-6)
     {
-        SectionHomogenizedResponse response =
+        SectionResponse response =
             inner_.section_response(width, height, h_pert);
         if (!midspan_station_() && !applied_anchor_()) {
             record_local_forces_(
@@ -1091,7 +1091,7 @@ public:
             response.tangent_column_central[2] =
                 response.tangent_column_central[2]
                 && response.tangent_column_central[3];
-            refresh_section_operator_diagnostics(response);
+            refresh_spectrum(response);
         }
         const Eigen::Vector<double, 6> station_forces = response.forces;
 

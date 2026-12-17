@@ -79,7 +79,7 @@ class LocalVTKOutputWriter {
     }
 
     void write_crack_planes_vtu_(const std::string& filename,
-                                 const MultiscaleSubModel& sub,
+                                 const LocalDomain& sub,
                                  const std::vector<mat::CrackRecord>& cracks,
                                  double min_crack_opening,
                                  bool visible_only) const
@@ -277,7 +277,7 @@ class LocalVTKOutputWriter {
     void write_rebar_vtu_(const std::string& filename,
                           ModelT& model,
                           Vec displacement,
-                          const MultiscaleSubModel& sub) const
+                          const LocalDomain& sub) const
     {
         if (!sub.has_rebar()) {
             return;
@@ -416,7 +416,7 @@ class LocalVTKOutputWriter {
     void write_rebar_tubes_vtu_(const std::string& filename,
                                 ModelT& model,
                                 Vec displacement,
-                                const MultiscaleSubModel& sub,
+                                const LocalDomain& sub,
                                 const std::vector<rc::Tie>*
                                     penalty_couplings = nullptr,
                                 double penalty_alpha = 0.0,
@@ -900,7 +900,7 @@ public:
                         int step_count,
                         ModelT& model,
                         Vec displacement,
-                        const MultiscaleSubModel& sub,
+                        const LocalDomain& sub,
                         const std::array<double, 3>& local_ex,
                         const std::array<double, 3>& local_ey,
                         const std::array<double, 3>& local_ez,

@@ -517,7 +517,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[11] Extracting kinematics and building Hex27 (RC) sub-models...");
 
-    auto extract_beam_kinematics = [&](std::size_t e_idx) -> fe2::ElementKinematics {
+    auto extract_beam_kinematics = [&](std::size_t e_idx) -> fe2::BeamEnds {
         const auto& se = model.elements()[e_idx];
         const auto* beam = se.as<BeamElemT>();
         const auto u_e = se.gather(model.displacement());
@@ -527,23 +527,23 @@ int main(int argc, char* argv[]) {
         kin_A.E = EC_COL; kin_A.G = GC_COL; kin_A.nu = NU_RC;
         kin_B.E = EC_COL; kin_B.G = GC_COL; kin_B.nu = NU_RC;
 
-        fe2::ElementKinematics ek;
+        fe2::BeamEnds ek;
         ek.element_id  = e_idx;
-        ek.kin_A       = kin_A;
-        ek.kin_B       = kin_B;
-        ek.endpoint_A  = beam->geometry().position(std::array{-1.0});
-        ek.endpoint_B  = beam->geometry().position(std::array{+1.0});
-        ek.up_direction = std::array<double,3>{1.0, 0.0, 0.0};
+        ek.face_a       = kin_A;
+        ek.face_b       = kin_B;
+        ek.point_a  = beam->geometry().position(std::array{-1.0});
+        ek.point_b  = beam->geometry().position(std::array{+1.0});
+        ek.up = std::array<double,3>{1.0, 0.0, 0.0};
         return ek;
     };
 
-    fe2::MultiscaleCoordinator coordinator;
+    fe2::Coordinator coordinator;
     for (auto e_idx : crit_elem_ids) {
         if (!model.elements()[e_idx].as<BeamElemT>()) continue;
-        coordinator.add_critical_element(extract_beam_kinematics(e_idx));
+        coordinator.add(extract_beam_kinematics(e_idx));
     }
 
-    coordinator.build_sub_models(fe2::SubModelSpec{
+    coordinator.build(fe2::SubModelSpec{
         .section_width  = COL_B,
         .section_height = COL_H,
         .nx = SUB_NX,
@@ -553,9 +553,9 @@ int main(int argc, char* argv[]) {
     });
 
     const auto ms_report = coordinator.report();
-    std::println("  Sub-models built   : {}", ms_report.num_elements);
-    std::println("  Total nodes        : {}", ms_report.total_nodes);
-    std::println("  Total elements     : {}", ms_report.total_elements);
+    std::println("  Sub-models built   : {}", ms_report.num_critical);
+    std::println("  Total nodes        : {}", ms_report.num_nodes);
+    std::println("  Total elements     : {}", ms_report.num_elements);
     std::println("  Element type       : Hex27 (triquadratic Lagrange)");
 
     // ─────────────────────────────────────────────────────────────────────
@@ -568,7 +568,7 @@ int main(int argc, char* argv[]) {
 
     std::vector<fe2::NonlinearSubModelEvolver> nl_evolvers;
     {
-        auto& subs = coordinator.sub_models();
+        auto& subs = coordinator.domains();
         for (auto& sub : subs) {
             //  Same factories as the 4-argument constructor, with the
             //  Ko-Bathe options the process environment asks for.
@@ -593,18 +593,18 @@ int main(int argc, char* argv[]) {
                  EVOL_VTK_INTERVAL, EVOL_VTK_INTERVAL * DT);
 
     // ── Assemble MultiscaleModel + MultiscaleAnalysis orchestrator ───────
-    using MacroBridge = fe2::BeamMacroBridge<StructModel, BeamElemT>;
-    fe2::MultiscaleModel<MacroBridge, fe2::NonlinearSubModelEvolver> ms_model{
+    using MacroBridge = fe2::BeamBridge<StructModel, BeamElemT>;
+    fe2::CoupledModel<MacroBridge, fe2::NonlinearSubModelEvolver> ms_model{
         MacroBridge{model}};
 
     for (auto& ev : nl_evolvers) {
         const auto eid = ev.parent_element_id();
-        ms_model.register_local_model(
-            ms_model.macro_bridge().default_site(eid),
+        ms_model.add(
+            ms_model.bridge().find_site(eid),
             std::move(ev));
     }
 
-    fe2::MultiscaleAnalysis<
+    fe2::Analysis<
         DynSolver,
         MacroBridge,
         fe2::NonlinearSubModelEvolver,
@@ -612,9 +612,9 @@ int main(int argc, char* argv[]) {
         solver,
         std::move(ms_model),
         std::make_unique<fe2::IteratedTwoWayFE2>(MAX_STAGGERED_ITER),
-        std::make_unique<fe2::ForceAndTangentConvergence>(
+        std::make_unique<fe2::Tolerances>(
             STAGGERED_TOL, STAGGERED_TOL),
-        std::make_unique<fe2::ConstantRelaxation>(STAGGERED_RELAX),
+        std::make_unique<fe2::FixedRelaxation>(STAGGERED_RELAX),
         fe2::SerialExecutor{});
     analysis.set_coupling_start_step(COUPLING_START_STEP);
     analysis.set_section_dimensions(COL_B, COL_H);
@@ -632,7 +632,7 @@ int main(int argc, char* argv[]) {
     const bool init_ok = analysis.initialize_local_models();
     std::println("  Local-state initialization : {} (failed sub-models = {})",
                  init_ok ? "READY" : "FAILED",
-                 analysis.last_report().failed_submodels);
+                 analysis.report().num_failed);
     if (!init_ok) {
         PetscFinalize();
         return 1;
@@ -644,7 +644,7 @@ int main(int argc, char* argv[]) {
     sep('=');
     std::println("\n[14] PHASE 2: Sub-model evolution through the earthquake");
     std::println("    Evolving global + {} nonlinear sub-models simultaneously...",
-                 analysis.model().num_local_models());
+                 analysis.model().num_sites());
 
     const std::string evol_frame_dir = OUT + "evolution";
     io::vtk::PvdWriter pvd_global(evol_frame_dir + "/frame");
@@ -659,7 +659,7 @@ int main(int argc, char* argv[]) {
     // ── Crack evolution CSV ────────────────────────────────────────────────────
     std::ofstream crack_csv(OUT + "recorders/crack_evolution.csv");
     crack_csv << "time,total_cracked_gps,total_cracks,damage_scalar_available,max_damage_scalar,max_opening";
-    for (std::size_t i = 0; i < analysis.model().num_local_models(); ++i)
+    for (std::size_t i = 0; i < analysis.model().num_sites(); ++i)
         crack_csv << ",sub" << i << "_cracked_gps"
                   << ",sub" << i << "_cracks"
                   << ",sub" << i << "_damage_scalar_available"
@@ -692,7 +692,7 @@ int main(int argc, char* argv[]) {
             std::numeric_limits<double>::quiet_NaN();
         double step_max_opening      = 0.0;
         std::vector<mat::CrackReport> step_summaries;
-        for (auto& ev : analysis.model().local_models()) {
+        for (auto& ev : analysis.model().locals()) {
             auto cs = ev.crack_summary();
             step_summaries.push_back(cs);
             step_cracked_gps  += cs.num_cracked_points;
@@ -764,7 +764,7 @@ int main(int argc, char* argv[]) {
     //  15. Finalize: write PVD files, export recorder CSV files
     // ─────────────────────────────────────────────────────────────────────
     pvd_global.write();
-    for (auto& ev : analysis.model().local_models())
+    for (auto& ev : analysis.model().locals())
         ev.finalize();
 
     // Export recorder data
@@ -791,7 +791,7 @@ int main(int argc, char* argv[]) {
     std::println("  First yield:   t = {:.4f} s  (element {})",
                  transition_report->time,
                  transition_report->element);
-    std::println("  Sub-models:    {} (Hex27, KoBatheConcrete3D)", analysis.model().num_local_models());
+    std::println("  Sub-models:    {} (Hex27, KoBatheConcrete3D)", analysis.model().num_sites());
     std::println("  Evolution:     {} steps, {:.1f} s — t_final = {:.4f} s",
                  evol_step, evol_step * DT, static_cast<double>(t_final));
     std::println("  Peak damage:   {:.6f}", evol_max_damage);

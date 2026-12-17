@@ -203,16 +203,16 @@ public:
     struct checkpoint_type {
         SectionKinematics kin_A{};
         SectionKinematics kin_B{};
-        MacroSectionState macro_state{};
+        SectionState macro_state{};
         ReducedRCManagedLocalBoundarySample trial_sample{};
         ReducedRCManagedLocalBoundarySample committed_sample{};
-        SectionHomogenizedResponse last_response{};
-        SectionHomogenizedResponse committed_response{};
+        SectionResponse last_response{};
+        SectionResponse committed_response{};
         ReducedRCManagedLocalStepResult last_step{};
         SubModelSolverResult last_result{};
         mat::CrackReport last_crack_summary{};
-        history::MaterialHistoryTransferPacket trial_material_history{};
-        history::MaterialHistoryTransferPacket committed_material_history{};
+        history::Ledger trial_material_history{};
+        history::Ledger committed_material_history{};
         std::optional<
             ReducedRCManagedXfemLocalModelAdapter::checkpoint_type>
             adapter_checkpoint{};
@@ -261,26 +261,26 @@ public:
         has_cached_fd_response_ = false;
     }
 
-    void update_macro_section_state(const MacroSectionState& state)
+    void update_macro_section_state(const SectionState& state)
     {
         macro_state_ = state;
         has_macro_state_ = true;
         has_cached_fd_response_ = false;
     }
 
-    void set_tangent_computation_mode(TangentComputationMode mode) noexcept
+    void set_tangent_computation_mode(TangentMode mode) noexcept
     {
         tangent_mode_ = mode;
     }
 
-    [[nodiscard]] TangentComputationMode tangent_computation_mode()
+    [[nodiscard]] TangentMode tangent_computation_mode()
         const noexcept
     {
         return tangent_mode_;
     }
 
     void set_finite_difference_tangent_settings(
-        HomogenizedTangentFiniteDifferenceSettings settings) noexcept
+        FdTangentOptions settings) noexcept
     {
         fd_settings_ = settings;
     }
@@ -493,21 +493,21 @@ public:
         return result;
     }
 
-    [[nodiscard]] SectionHomogenizedResponse
+    [[nodiscard]] SectionResponse
     section_response(double width, double height, double h_pert = 1.0e-6)
     {
         auto response = last_response_;
-        if (response.status == ResponseStatus::NotReady) {
+        if (response.status == ResponseStatus::not_ready) {
             response = make_section_response_from_upscaling_(
                 adapter_ ? adapter_->homogenized_section_response()
-                         : UpscalingResult{});
+                         : UpscalingReport{});
         }
-        response.tangent_mode_requested = tangent_mode_;
+        response.requested = tangent_mode_;
 
-        if (tangent_mode_ == TangentComputationMode::ForceAdaptiveFiniteDifference ||
+        if (tangent_mode_ == TangentMode::fd_only ||
             tangent_mode_ ==
-                TangentComputationMode::
-                    ValidateCondensationAgainstAdaptiveFiniteDifference) {
+                TangentMode::
+                    checked) {
             const auto control = current_control_vector_();
             auto fd = can_reuse_finite_difference_tangent_(control)
                 ? cached_fd_response_
@@ -521,12 +521,12 @@ public:
                 has_cached_fd_response_ = true;
             }
             if (tangent_mode_ ==
-                TangentComputationMode::ForceAdaptiveFiniteDifference) {
+                TangentMode::fd_only) {
                 response.tangent = fd.tangent;
-                response.tangent_scheme =
-                    TangentLinearizationScheme::AdaptiveFiniteDifference;
+                response.scheme =
+                    TangentScheme::adaptive_fd;
                 response.condensed_tangent_status =
-                    CondensedTangentStatus::ForcedAdaptiveFiniteDifference;
+                    CondensationStatus::forced_fd;
                 response.tangent_validation_status =
                     fd.tangent_validation_status;
                 response.tangent_validation_relative_gap =
@@ -536,17 +536,17 @@ public:
                 response.tangent_validation_column_gaps =
                     fd.tangent_validation_column_gaps;
             } else {
-                populate_tangent_validation_diagnostics(
+                check_tangent(
                     response,
                     fd.tangent,
                     finite_difference_settings_(h_pert));
                 if (response.tangent_validation_status ==
-                    TangentValidationStatus::Rejected) {
+                    CheckStatus::rejected) {
                     response.condensed_tangent_status =
-                        CondensedTangentStatus::ValidationRejected;
+                        CondensationStatus::rejected;
                     response.tangent = fd.tangent;
-                    response.tangent_scheme =
-                        TangentLinearizationScheme::AdaptiveFiniteDifference;
+                    response.scheme =
+                        TangentScheme::adaptive_fd;
                 }
             }
             response.perturbation_sizes = fd.perturbation_sizes;
@@ -750,7 +750,7 @@ public:
         return committed_sample_;
     }
 
-    [[nodiscard]] const SectionHomogenizedResponse&
+    [[nodiscard]] const SectionResponse&
     last_section_response() const noexcept
     {
         return last_response_;
@@ -766,13 +766,13 @@ public:
         return patch_;
     }
 
-    [[nodiscard]] const history::MaterialHistoryTransferPacket&
+    [[nodiscard]] const history::Ledger&
     trial_material_history_packet() const noexcept
     {
         return trial_material_history_;
     }
 
-    [[nodiscard]] const history::MaterialHistoryTransferPacket&
+    [[nodiscard]] const history::Ledger&
     committed_material_history_packet() const noexcept
     {
         return committed_material_history_;
@@ -1015,22 +1015,22 @@ private:
         return control;
     }
 
-    [[nodiscard]] HomogenizedTangentFiniteDifferenceSettings
+    [[nodiscard]] FdTangentOptions
     finite_difference_settings_(double h_pert) const noexcept
     {
         auto settings = fd_settings_;
         if (h_pert > 0.0 && std::isfinite(h_pert)) {
-            settings.absolute_perturbation_floor =
-                std::max(settings.absolute_perturbation_floor, h_pert);
+            settings.min_h =
+                std::max(settings.min_h, h_pert);
         }
         return settings;
     }
 
-    [[nodiscard]] SectionHomogenizedResponse evaluate_response_at_control_(
+    [[nodiscard]] SectionResponse evaluate_response_at_control_(
         double time,
         const Eigen::Vector<double, 6>& control)
     {
-        SectionHomogenizedResponse response{};
+        SectionResponse response{};
         if (has_macro_state_) {
             macro_state_.strain = control;
         }
@@ -1038,7 +1038,7 @@ private:
         has_trial_sample_ = true;
         if (!ensure_initialized_() ||
             !adapter_->apply_macro_boundary_sample(trial_sample_)) {
-            response.status = ResponseStatus::SolveFailed;
+            response.status = ResponseStatus::solve_failed;
             return response;
         }
         const auto step =
@@ -1046,7 +1046,7 @@ private:
         response = make_section_response_from_upscaling_(
             adapter_->homogenized_section_response());
         if (!step.converged || step.hard_failure) {
-            response.status = ResponseStatus::SolveFailed;
+            response.status = ResponseStatus::solve_failed;
         }
         return response;
     }
@@ -1065,25 +1065,25 @@ private:
                                        cached_fd_control_.norm(),
                                        control.norm()});
         const double gap = (control - cached_fd_control_).norm() / denom;
-        return gap <= settings.reuse_control_relative_tolerance;
+        return gap <= settings.reuse_rtol;
     }
 
-    [[nodiscard]] SectionHomogenizedResponse finite_difference_tangent_response_(
-        const SectionHomogenizedResponse& base,
+    [[nodiscard]] SectionResponse finite_difference_tangent_response_(
+        const SectionResponse& base,
         const Eigen::Vector<double, 6>& q0,
         double h_pert)
     {
         auto fd = base;
         fd.tangent.setZero();
-        fd.tangent_scheme = TangentLinearizationScheme::AdaptiveFiniteDifference;
-        fd.tangent_mode_requested = tangent_mode_;
+        fd.scheme = TangentScheme::adaptive_fd;
+        fd.requested = tangent_mode_;
         fd.condensed_tangent_status =
-            CondensedTangentStatus::ForcedAdaptiveFiniteDifference;
-        fd.tangent_validation_status = TangentValidationStatus::Accepted;
+            CondensationStatus::forced_fd;
+        fd.tangent_validation_status = CheckStatus::accepted;
 
         const auto settings = finite_difference_settings_(h_pert);
         const auto perturbations =
-            homogenized_tangent_perturbation_sizes(q0, settings);
+            select_fd_step(q0, settings);
         fd.perturbation_sizes = perturbations;
 
         const auto base_checkpoint = capture_checkpoint();
@@ -1103,7 +1103,7 @@ private:
 
             restore_checkpoint(base_checkpoint);
             const auto plus = evaluate_response_at_control_(time, qp);
-            if (plus.status == ResponseStatus::SolveFailed) {
+            if (plus.status == ResponseStatus::solve_failed) {
                 ++fd.failed_perturbations;
                 continue;
             }
@@ -1111,12 +1111,12 @@ private:
             bool used_central = false;
             Eigen::Vector<double, 6> column =
                 (plus.forces - f0) / h;
-            if (settings.scheme == HomogenizedFiniteDifferenceScheme::Central) {
+            if (settings.scheme == FdScheme::central) {
                 Eigen::Vector<double, 6> qm = q0;
                 qm[j] -= h;
                 restore_checkpoint(base_checkpoint);
                 const auto minus = evaluate_response_at_control_(time, qm);
-                if (minus.status != ResponseStatus::SolveFailed) {
+                if (minus.status != ResponseStatus::solve_failed) {
                     column = (plus.forces - minus.forces) / (2.0 * h);
                     used_central = true;
                 }
@@ -1129,24 +1129,24 @@ private:
         }
 
         restore_checkpoint(base_checkpoint);
-        populate_tangent_validation_diagnostics(fd, fd.tangent, settings);
-        refresh_section_operator_diagnostics(fd);
+        check_tangent(fd, fd.tangent, settings);
+        refresh_spectrum(fd);
         return fd;
     }
 
-    [[nodiscard]] SectionHomogenizedResponse
-    make_section_response_from_upscaling_(const UpscalingResult& up) const
+    [[nodiscard]] SectionResponse
+    make_section_response_from_upscaling_(const UpscalingReport& up) const
     {
-        SectionHomogenizedResponse response{};
-        response.site.macro_element_id = parent_element_id_;
-        response.site.section_gp = 0;
-        response.status = up.converged ? ResponseStatus::Ok
-                                       : ResponseStatus::NotReady;
-        response.operator_used = HomogenizationOperator::BoundaryReaction;
-        response.tangent_scheme = TangentLinearizationScheme::Unknown;
+        SectionResponse response{};
+        response.site.element_id = parent_element_id_;
+        response.site.section_point = 0;
+        response.status = up.converged ? ResponseStatus::ok
+                                       : ResponseStatus::not_ready;
+        response.homogenization = Homogenization::reaction;
+        response.scheme = TangentScheme::unknown;
         response.condensed_tangent_status =
-            CondensedTangentStatus::NotAttempted;
-        response.forces_consistent_with_tangent = true;
+            CondensationStatus::not_attempted;
+        response.consistent = true;
 
         const auto copy_vec = [](const Eigen::VectorXd& src,
                                  Eigen::Vector<double, 6>& dst) {
@@ -1156,44 +1156,44 @@ private:
                 dst[static_cast<Eigen::Index>(i)] = src[static_cast<Eigen::Index>(i)];
             }
         };
-        copy_vec(up.f_hom, response.forces);
-        copy_vec(up.eps_ref, response.strain_ref);
+        copy_vec(up.resultants, response.forces);
+        copy_vec(up.strain_ref, response.strain_ref);
 
         const auto rows = std::min<std::size_t>(
-            6, static_cast<std::size_t>(up.D_hom.rows()));
+            6, static_cast<std::size_t>(up.tangent.rows()));
         const auto cols = std::min<std::size_t>(
-            6, static_cast<std::size_t>(up.D_hom.cols()));
+            6, static_cast<std::size_t>(up.tangent.cols()));
         for (std::size_t i = 0; i < rows; ++i) {
             for (std::size_t j = 0; j < cols; ++j) {
                 response.tangent(static_cast<Eigen::Index>(i),
                                  static_cast<Eigen::Index>(j)) =
-                    up.D_hom(static_cast<Eigen::Index>(i),
+                    up.tangent(static_cast<Eigen::Index>(i),
                              static_cast<Eigen::Index>(j));
             }
         }
-        refresh_section_operator_diagnostics(response);
+        refresh_spectrum(response);
         return response;
     }
 
-    [[nodiscard]] history::MaterialHistoryTransferPacket
+    [[nodiscard]] history::Ledger
     make_section_material_history_packet_(
         const ReducedRCManagedLocalBoundarySample& sample,
-        const SectionHomogenizedResponse& response) const
+        const SectionResponse& response) const
     {
-        history::MaterialHistoryTransferPacket packet = committed_material_history_;
+        history::Ledger packet = committed_material_history_;
         if (packet.samples.empty()) {
-            packet.direction = history::MaterialHistoryTransferDirection::MacroToLocal;
-            packet.seed_policy =
-                history::MaterialHistorySeedPolicy::SeedThenReplayIncrement;
-            packet.source_label = "macro_structural_section_state";
-            packet.target_label = "managed_xfem_local_section_state";
+            packet.direction = history::Direction::down;
+            packet.seeding =
+                history::Seeding::seed_replay;
+            packet.source = "macro_structural_section_state";
+            packet.target = "managed_xfem_local_section_state";
         }
 
-        history::MaterialHistorySiteKey key{};
-        key.site.macro_element_id = parent_element_id_;
-        key.site.section_gp = response.site.section_gp;
-        key.role = history::MaterialHistorySiteRole::SectionResultant;
-        key.local_site_index = patch_.site_index;
+        history::Key key{};
+        key.site.element_id = parent_element_id_;
+        key.site.section_point = response.site.section_point;
+        key.role = history::Role::section;
+        key.site_index = patch_.site_index;
         key.xi = sample.z_over_l;
         key.y = 0.0;
         key.z = sample.z_over_l;
@@ -1210,7 +1210,7 @@ private:
             q[i] = response.forces[i];
         }
         packet.samples.push_back(
-            history::make_section_generalized_material_history_sample(
+            history::make_section(
                 key,
                 std::move(eta),
                 std::move(q),
@@ -1219,7 +1219,7 @@ private:
         return packet;
     }
 
-    void complete_elastic_section_floor_(SectionHomogenizedResponse& response,
+    void complete_elastic_section_floor_(SectionResponse& response,
                                          double width,
                                          double height) const
     {
@@ -1242,7 +1242,7 @@ private:
         response.tangent(3, 3) = kappa_s * G * area;
         response.tangent(4, 4) = kappa_s * G * area;
         response.tangent(5, 5) = G * (Iy + Iz);
-        refresh_section_operator_diagnostics(response);
+        refresh_spectrum(response);
     }
 
     std::size_t parent_element_id_{0};
@@ -1251,11 +1251,11 @@ private:
     std::optional<ReducedRCManagedXfemLocalModelAdapter> adapter_{};
     SectionKinematics kin_A_{};
     SectionKinematics kin_B_{};
-    MacroSectionState macro_state_{};
+    SectionState macro_state_{};
     ReducedRCManagedLocalBoundarySample trial_sample_{};
     ReducedRCManagedLocalBoundarySample committed_sample_{};
-    SectionHomogenizedResponse last_response_{};
-    SectionHomogenizedResponse committed_response_{};
+    SectionResponse last_response_{};
+    SectionResponse committed_response_{};
     ReducedRCManagedLocalStepResult last_step_{};
     SubModelSolverResult last_result_{};
     mat::CrackReport last_crack_summary_{};
@@ -1266,18 +1266,18 @@ private:
     bool has_trial_material_history_{false};
     bool has_committed_material_history_{false};
     bool auto_commit_{true};
-    TangentComputationMode tangent_mode_{
-        TangentComputationMode::PreferLinearizedCondensation};
-    HomogenizedTangentFiniteDifferenceSettings fd_settings_{};
+    TangentMode tangent_mode_{
+        TangentMode::condensed};
+    FdTangentOptions fd_settings_{};
     Eigen::Vector<double, 6> cached_fd_control_{
         Eigen::Vector<double, 6>::Zero()};
     Eigen::Vector<double, 6> committed_control_{
         Eigen::Vector<double, 6>::Zero()};
-    SectionHomogenizedResponse cached_fd_response_{};
+    SectionResponse cached_fd_response_{};
     int cached_fd_step_count_{-1};
     bool has_cached_fd_response_{false};
-    history::MaterialHistoryTransferPacket trial_material_history_{};
-    history::MaterialHistoryTransferPacket committed_material_history_{};
+    history::Ledger trial_material_history_{};
+    history::Ledger committed_material_history_{};
     ManagedXfemAdaptiveTransitionPolicy adaptive_transition_policy_{};
     ManagedXfemTransitionControl last_transition_control_{};
     int step_count_{0};

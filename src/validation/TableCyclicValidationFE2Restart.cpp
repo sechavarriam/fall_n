@@ -25,7 +25,7 @@ void retune_fe2_local_models(
         cfg.submodel_snes_max_it
         + restart_attempt * cfg.restart_snes_max_it_bonus;
 
-    for (auto& ev : analysis.model().local_models()) {
+    for (auto& ev : analysis.model().locals()) {
         ev.set_incremental_params(increment_steps, max_bisections);
         ev.set_adaptive_substepping_limits(
             adaptive_substeps, adaptive_bisections);
@@ -40,7 +40,7 @@ bool try_restart_from_turning_point(
     int& step,
     ValidationAnalysis& analysis,
     const CyclicValidationRunConfig& cfg,
-    FE2TurningPointFrame<ValidationAnalysis::RestartBundle>& last_turning_point,
+    FE2TurningPointFrame<ValidationAnalysis::Checkpoint>& last_turning_point,
     std::vector<StepRecord>& records,
     FE2RecorderBuffers& recorder_buffers)
 {
@@ -62,7 +62,7 @@ bool try_restart_from_turning_point(
         last_turning_point.restart_attempts,
         cfg.max_turning_point_restarts);
 
-    analysis.restore_restart_bundle(last_turning_point.analysis);
+    analysis.restore(last_turning_point.analysis);
     retune_fe2_local_models(
         analysis, cfg, last_turning_point.restart_attempts);
 

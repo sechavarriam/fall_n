@@ -17,13 +17,13 @@ struct AffineSectionSubscaleSolveResult {
 class AffineSectionSubscaleModel {
 public:
     using driving_state_type = SectionSubproblemDrivingState;
-    using effective_operator_type = SectionHomogenizedResponse;
+    using effective_operator_type = SectionResponse;
 
     struct checkpoint_type {
         SectionSubproblemDrivingState applied_driving{};
         SectionSubproblemDrivingState committed_driving{};
-        SectionHomogenizedResponse trial_response{};
-        SectionHomogenizedResponse committed_response{};
+        SectionResponse trial_response{};
+        SectionResponse committed_response{};
         bool has_trial{false};
         bool auto_commit{true};
         int solve_calls{0};
@@ -39,8 +39,8 @@ private:
 
     SectionSubproblemDrivingState applied_driving_{};
     SectionSubproblemDrivingState committed_driving_{};
-    SectionHomogenizedResponse trial_response_{};
-    SectionHomogenizedResponse committed_response_{};
+    SectionResponse trial_response_{};
+    SectionResponse committed_response_{};
 
     bool auto_commit_{true};
     bool has_trial_{false};
@@ -69,33 +69,33 @@ private:
           + generalized_strain_(driving.face_b));
     }
 
-    [[nodiscard]] SectionHomogenizedResponse
+    [[nodiscard]] SectionResponse
     build_response_(const SectionSubproblemDrivingState& driving) const
     {
-        SectionHomogenizedResponse response;
+        SectionResponse response;
         response.strain_ref = reduced_driving_strain_(driving);
         response.tangent = tangent_;
         response.forces = bias_ + tangent_ * response.strain_ref;
-        response.status = ResponseStatus::Ok;
-        response.operator_used = HomogenizationOperator::VolumeAverage;
-        response.regularization = RegularizationPolicyKind::None;
-        response.forces_consistent_with_tangent = true;
-        response.tangent_scheme = TangentLinearizationScheme::Unknown;
-        response.tangent_mode_requested =
-            TangentComputationMode::PreferLinearizedCondensation;
+        response.status = ResponseStatus::ok;
+        response.homogenization = Homogenization::volume_average;
+        response.correction = Correction::none;
+        response.consistent = true;
+        response.scheme = TangentScheme::unknown;
+        response.requested =
+            TangentMode::condensed;
         response.condensed_tangent_status =
-            CondensedTangentStatus::NotAttempted;
+            CondensationStatus::not_attempted;
         response.tangent_validation_status =
-            TangentValidationStatus::NotRequested;
+            CheckStatus::not_requested;
         response.tangent_validation_norm =
-            TangentValidationNormKind::StateWeightedFrobenius;
+            Norm::state_weighted;
         response.tangent_column_valid = {true, true, true, true, true, true};
         response.tangent_column_central = {true, true, true, true, true, true};
-        refresh_section_operator_diagnostics(response);
+        refresh_spectrum(response);
         return response;
     }
 
-    [[nodiscard]] const SectionHomogenizedResponse& active_response_() const
+    [[nodiscard]] const SectionResponse& active_response_() const
     {
         return has_trial_ ? trial_response_ : committed_response_;
     }
@@ -149,13 +149,13 @@ public:
         return active_response_().forces;
     }
 
-    [[nodiscard]] SectionHomogenizedResponse
+    [[nodiscard]] SectionResponse
     section_response(double, double, double) const
     {
         return active_response_();
     }
 
-    [[nodiscard]] SectionHomogenizedResponse
+    [[nodiscard]] SectionResponse
     effective_operator(const SectionEffectiveOperatorRequest&) const
     {
         return active_response_();
@@ -247,7 +247,7 @@ static_assert(
         AffineSectionSubscaleModel,
         SectionSubproblemDrivingState,
         SectionEffectiveOperatorRequest,
-        SectionHomogenizedResponse>,
+        SectionResponse>,
     "AffineSectionSubscaleModel must satisfy the generic requested subscale "
     "contract");
 

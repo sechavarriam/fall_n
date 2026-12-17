@@ -59,32 +59,32 @@ using WrappedEvolver = fe2::ConjugateDownscalingLocalModel<fe2::NonlinearSubMode
 
 // Pure bending about y with face A clamped: face B rotates by kappa L and
 // moves down by kappa L^2 / 2 in z, so there is no distortion.
-[[nodiscard]] fe2::ElementKinematics make_ek(double curvature)
+[[nodiscard]] fe2::BeamEnds make_ek(double curvature)
 {
-    fe2::ElementKinematics ek;
+    fe2::BeamEnds ek;
     ek.element_id = 0;
-    ek.endpoint_A = {0.0, 0.0, 0.0};
-    ek.endpoint_B = {kLength, 0.0, 0.0};
-    ek.up_direction = {0.0, 1.0, 0.0};
+    ek.point_a = {0.0, 0.0, 0.0};
+    ek.point_b = {kLength, 0.0, 0.0};
+    ek.up = {0.0, 1.0, 0.0};
 
-    ek.kin_A.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
-    ek.kin_A.R = Eigen::Matrix3d::Identity();
-    ek.kin_A.E = 200.0;
-    ek.kin_A.G = 80.0;
-    ek.kin_A.nu = 0.25;
-    ek.kin_A.kappa_y = curvature;
+    ek.face_a.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
+    ek.face_a.R = Eigen::Matrix3d::Identity();
+    ek.face_a.E = 200.0;
+    ek.face_a.G = 80.0;
+    ek.face_a.nu = 0.25;
+    ek.face_a.kappa_y = curvature;
 
-    ek.kin_B = ek.kin_A;
-    ek.kin_B.centroid = Eigen::Vector3d{kLength, 0.0, 0.0};
-    ek.kin_B.theta_local = Eigen::Vector3d{0.0, curvature * kLength, 0.0};
-    ek.kin_B.u_local =
+    ek.face_b = ek.face_a;
+    ek.face_b.centroid = Eigen::Vector3d{kLength, 0.0, 0.0};
+    ek.face_b.theta_local = Eigen::Vector3d{0.0, curvature * kLength, 0.0};
+    ek.face_b.u_local =
         Eigen::Vector3d{0.0, 0.0, -0.5 * curvature * kLength * kLength};
     return ek;
 }
 
 struct LocalRun {
     bool converged{false};
-    fe2::SectionHomogenizedResponse response{};
+    fe2::SectionResponse response{};
     double applied_curvature{0.0};
     double secant_before_commit{0.0};
     double secant_after_commit{0.0};
@@ -97,12 +97,12 @@ struct LocalRun {
 [[nodiscard]] LocalRun run_local(fe2::ConjugateDownscalingSettings settings,
                                  double macro_moment)
 {
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(make_ek(kCurvature));
-    coord.build_sub_models(fe2::SubModelSpec{kWidth, kHeight, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(make_ek(kCurvature));
+    coord.build(fe2::SubModelSpec{kWidth, kHeight, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
     // Tight local tolerances. With the default ones (rtol 1e-2) the residual
     // shear of pure bending sits at the level of the admitted imbalance, near
     // 1 % of M_y / L, and hides what the test wants to read.
@@ -110,7 +110,7 @@ struct LocalRun {
     WrappedEvolver model{std::move(ev), settings};
 
     const auto ek = make_ek(kCurvature);
-    fe2::MacroSectionState state;
+    fe2::SectionState state;
     state.strain[1] = kCurvature;
     state.forces[1] = macro_moment;
 
@@ -118,8 +118,8 @@ struct LocalRun {
     model.set_auto_commit(false);
     const auto checkpoint = model.capture_checkpoint();
     model.set_tangent_computation_mode(
-        fe2::TangentComputationMode::PreferLinearizedCondensation);
-    model.update_kinematics(ek.kin_A, ek.kin_B);
+        fe2::TangentMode::condensed);
+    model.update_kinematics(ek.face_a, ek.face_b);
     model.update_macro_section_state(state);
     const auto solve = model.solve_step(0.0);
     out.converged = solve.converged;

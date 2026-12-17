@@ -132,15 +132,15 @@ struct SectionProperties {
     return kin;
 }
 
-[[nodiscard]] fe2::ElementKinematics prism_kinematics(double length, const Vector6& strain)
+[[nodiscard]] fe2::BeamEnds prism_kinematics(double length, const Vector6& strain)
 {
-    fe2::ElementKinematics ek;
+    fe2::BeamEnds ek;
     ek.element_id = 0;
-    ek.endpoint_A = {0.0, 0.0, 0.0};
-    ek.endpoint_B = {length, 0.0, 0.0};
-    ek.up_direction = {0.0, 1.0, 0.0};
-    ek.kin_A = fixed_face();
-    ek.kin_B = moving_face(length, strain);
+    ek.point_a = {0.0, 0.0, 0.0};
+    ek.point_b = {length, 0.0, 0.0};
+    ek.up = {0.0, 1.0, 0.0};
+    ek.face_a = fixed_face();
+    ek.face_b = moving_face(length, strain);
     return ek;
 }
 
@@ -178,7 +178,7 @@ public:
 
 // Local model with the elastic material, one load increment, tight local
 // tolerances, no tangent regularization and the condensed tangent.
-[[nodiscard]] fe2::NonlinearSubModelEvolver make_elastic_evolver(fe2::MultiscaleSubModel& sub)
+[[nodiscard]] fe2::NonlinearSubModelEvolver make_elastic_evolver(fe2::LocalDomain& sub)
 {
     fe2::NonlinearSubModelEvolver evolver{
         sub,
@@ -189,23 +189,23 @@ public:
         0};
     evolver.set_incremental_params(1, 0);
     evolver.set_snes_params(20, 1.0e-12, 1.0e-12);
-    evolver.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    evolver.set_regularization_policy(fe2::Correction::none, 0.0);
     evolver.set_tangent_computation_mode(
-        fe2::TangentComputationMode::PreferLinearizedCondensation);
+        fe2::TangentMode::condensed);
     return evolver;
 }
 
 struct PrismSolve {
     bool converged{false};
-    fe2::SectionHomogenizedResponse response{};
+    fe2::SectionResponse response{};
 };
 
 [[nodiscard]] PrismSolve solve_prism(double length, const Vector6& strain)
 {
-    fe2::MultiscaleCoordinator coordinator;
-    coordinator.add_critical_element(prism_kinematics(length, strain));
-    coordinator.build_sub_models(prism_spec());
-    auto evolver = make_elastic_evolver(coordinator.sub_models()[0]);
+    fe2::Coordinator coordinator;
+    coordinator.add(prism_kinematics(length, strain));
+    coordinator.build(prism_spec());
+    auto evolver = make_elastic_evolver(coordinator.domains()[0]);
 
     PrismSolve out;
     out.converged = evolver.solve_step(0.0).converged;
@@ -287,9 +287,9 @@ using MacroSolver = NonlinearAnalysis<mat::Timoshenko3D,
                                               kin::SmallStrain,
                                               kBeamDofs,
                                               StructPolicy>;
-using MacroBridge = fe2::BeamMacroBridge<StructModel, BeamElemT>;
+using MacroBridge = fe2::BeamBridge<StructModel, BeamElemT>;
 using TwoScaleAnalysis =
-    fe2::MultiscaleAnalysis<MacroSolver, MacroBridge, fe2::NonlinearSubModelEvolver, fe2::SerialExecutor>;
+    fe2::Analysis<MacroSolver, MacroBridge, fe2::NonlinearSubModelEvolver, fe2::SerialExecutor>;
 
 // Cantilever along the global x axis: two-node beams with one-point integration,
 // which give the exact nodal solution under end moments and axial force.
@@ -383,12 +383,12 @@ TEST_CASE("an elastic local prism returns EA, EI_y and EI_z as its section stiff
     const auto& response = solve.response;
 
     // the tangent is the condensed local stiffness, not regularized
-    CHECK(response.status == fe2::ResponseStatus::Ok);
-    CHECK(response.tangent_scheme == fe2::TangentLinearizationScheme::LinearizedCondensation);
-    CHECK(response.condensed_tangent_status == fe2::CondensedTangentStatus::Success);
-    CHECK_FALSE(response.tangent_regularized);
+    CHECK(response.status == fe2::ResponseStatus::ok);
+    CHECK(response.scheme == fe2::TangentScheme::condensed);
+    CHECK(response.condensed_tangent_status == fe2::CondensationStatus::success);
+    CHECK_FALSE(response.regularized);
     const Matrix6 tangent = response.tangent;
-    CHECK(response.tangent_symmetry_error <= kTolerance * tangent.norm());
+    CHECK(response.asymmetry <= kTolerance * tangent.norm());
 
     // the section forces are EA eps, EI_y kappa_y and EI_z kappa_z, the rest zero
     const Vector6 expected_forces = k.cwiseProduct(strain);
@@ -515,16 +515,16 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
     StructModel model{domain, elastic_beam_elements(domain)};
     clamp_and_load(model, tip_load);
 
-    fe2::MultiscaleCoordinator coordinator;
-    coordinator.add_critical_element(
-        MacroBridge{model}.extract_element_kinematics(kCoupledElement));
-    coordinator.build_sub_models(prism_spec());
+    fe2::Coordinator coordinator;
+    coordinator.add(
+        MacroBridge{model}.extract_ends(kCoupledElement));
+    coordinator.build(prism_spec());
 
-    fe2::MultiscaleModel<MacroBridge, fe2::NonlinearSubModelEvolver> two_scale_model{
+    fe2::CoupledModel<MacroBridge, fe2::NonlinearSubModelEvolver> two_scale_model{
         MacroBridge{model}};
-    two_scale_model.register_local_model(
-        two_scale_model.macro_bridge().default_site(kCoupledElement),
-        make_elastic_evolver(coordinator.sub_models()[0]));
+    two_scale_model.add(
+        two_scale_model.bridge().find_site(kCoupledElement),
+        make_elastic_evolver(coordinator.domains()[0]));
 
     MacroSolver solver{&model};
     solver.set_log(false);
@@ -532,7 +532,7 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
         solver,
         std::move(two_scale_model),
         std::make_unique<fe2::IteratedTwoWayFE2>(8),
-        std::make_unique<fe2::ForceAndTangentConvergence>(1.0e-10, 1.0e-10),
+        std::make_unique<fe2::Tolerances>(1.0e-10, 1.0e-10),
         std::make_unique<fe2::NoRelaxation>(),
         fe2::SerialExecutor{});
     analysis.set_coupling_start_step(1);
@@ -544,8 +544,8 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
         INFO("load step " << step);
         REQUIRE(analysis.step());
         CHECK(analysis.last_converged());
-        CHECK(analysis.last_report().termination_reason
-              == fe2::CouplingTerminationReason::Converged);
+        CHECK(analysis.report().stop_reason
+              == fe2::StopReason::converged);
         MESSAGE("load step " << step << ": "
                 << analysis.last_staggered_iterations() << " staggered iterations");
     }
@@ -556,11 +556,11 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
     CHECK(coupled_beam->has_override(0));
 
     // the local forces and the macro section strain are those of the exact solution
-    REQUIRE(analysis.last_responses().size() == 1);
-    const Vector6 local_forces = analysis.last_responses()[0].forces;
+    REQUIRE(analysis.responses().size() == 1);
+    const Vector6 local_forces = analysis.responses()[0].forces;
     const Vector6 expected_forces = k.cwiseProduct(exact_strain);
     const Vector6 macro_strain =
-        MacroBridge{model}.extract_section_state(analysis.model().site(0)).strain;
+        MacroBridge{model}.extract(analysis.model().site(0)).strain;
     for (int i = 0; i < 6; ++i) {
         INFO("component " << i << ": local force " << local_forces[i]
              << " against " << expected_forces[i] << ", macro strain "
@@ -591,10 +591,10 @@ TEST_CASE("the section forces of an elastic local prism satisfy the Hill-Mandel 
     Vector6 third;
     third << 8.0e-4, 3.0e-3, -3.5e-3, 0.0, 0.0, 2.0e-3;
 
-    fe2::MultiscaleCoordinator coordinator;
-    coordinator.add_critical_element(prism_kinematics(length, first));
-    coordinator.build_sub_models(prism_spec());
-    auto& sub = coordinator.sub_models()[0];
+    fe2::Coordinator coordinator;
+    coordinator.add(prism_kinematics(length, first));
+    coordinator.build(prism_spec());
+    auto& sub = coordinator.domains()[0];
     auto evolver = make_elastic_evolver(sub);
 
     // The state-transfer hook receives the element container of the local model

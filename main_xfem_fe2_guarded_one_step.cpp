@@ -123,39 +123,39 @@ make_probe(const fall_n::ReducedRCMultiscaleReplaySitePlan& site,
     };
 }
 
-[[nodiscard]] fall_n::fe2::UpscalingResult
+[[nodiscard]] fall_n::fe2::UpscalingReport
 synthesise_guarded_upscaling_result(
     const fall_n::ReducedRCMultiscaleReplaySitePlan& site,
     const Options& o)
 {
     using namespace fall_n;
-    fe2::UpscalingResult R{};
-    R.eps_ref = Eigen::VectorXd::Zero(2);
-    R.eps_ref(1) = site.peak_abs_curvature_y;
+    fe2::UpscalingReport R{};
+    R.strain_ref = Eigen::VectorXd::Zero(2);
+    R.strain_ref(1) = site.peak_abs_curvature_y;
     // Damage-degraded diagonal section tangent. clamp(1 - d, 0.05, 1.0) keeps
     // the gate tractable even at full damage (the real solver would not
     // collapse to zero either).
     const double s = std::clamp(1.0 - site.max_damage_indicator, 0.05, 1.0);
-    R.D_hom = Eigen::MatrixXd::Zero(2, 2);
-    R.D_hom(0, 0) = s * o.EA_MN;
-    R.D_hom(1, 1) = s * o.EI_MN_m2;
-    R.f_hom = R.D_hom * R.eps_ref;
+    R.tangent = Eigen::MatrixXd::Zero(2, 2);
+    R.tangent(0, 0) = s * o.EA_MN;
+    R.tangent(1, 1) = s * o.EI_MN_m2;
+    R.resultants = R.tangent * R.strain_ref;
     // Synthetic residual 0.005 + 0.020 * damage, chosen so that it stays
     // below the 0.03 smoke gate even at full damage (max 0.025). It is not
     // derived from any solver and does not model a bordered mixed-control
     // upscaling bridge, which does not exist.
-    R.frobenius_residual = 0.005 + 0.020 * site.max_damage_indicator;
-    R.snes_iters = 3;
+    R.residual_norm = 0.005 + 0.020 * site.max_damage_indicator;
+    R.num_iter = 3;
     R.converged = true;
-    R.status = fe2::ResponseStatus::Ok;
-    R.tangent_scheme = fe2::TangentLinearizationScheme::LinearizedCondensation;
-    R.condensed_status = fe2::CondensedTangentStatus::Success;
+    R.status = fe2::ResponseStatus::ok;
+    R.scheme = fe2::TangentScheme::condensed;
+    R.condensation = fe2::CondensationStatus::success;
     return R;
 }
 
 void emit_smoke_json(const std::filesystem::path& path,
                      const fall_n::ReducedRCMultiscaleReplayPlan& plan,
-                     const std::vector<fall_n::fe2::UpscalingResult>& results,
+                     const std::vector<fall_n::fe2::UpscalingReport>& results,
                      const std::vector<fall_n::fe2::EnrichmentActivationReason>& reasons,
                      const Options& o,
                      bool overall_pass)
@@ -184,7 +184,7 @@ void emit_smoke_json(const std::filesystem::path& path,
         ++k;
         const bool activated =
             reason == fall_n::fe2::EnrichmentActivationReason::activated;
-        const bool gate_pass = R.passes_guarded_smoke_gate(
+        const bool gate_pass = R.is_acceptable(
             o.max_frobenius_residual, o.max_snes_iters);
         f << "    {\n"
           << "      \"site_index\": " << site.site_index << ",\n"
@@ -196,11 +196,11 @@ void emit_smoke_json(const std::filesystem::path& path,
           << "      \"enrichment_reason\": \""
           << fall_n::fe2::enrichment_activation_reason_label(reason) << "\",\n"
           << "      \"enrichment_activated\": " << (activated ? "true" : "false") << ",\n"
-          << "      \"frobenius_residual\": " << R.frobenius_residual << ",\n"
-          << "      \"snes_iters\": " << R.snes_iters << ",\n"
+          << "      \"frobenius_residual\": " << R.residual_norm << ",\n"
+          << "      \"snes_iters\": " << R.num_iter << ",\n"
           << "      \"converged\": " << (R.converged ? "true" : "false") << ",\n"
           << "      \"D_hom_diag\": ["
-          << R.D_hom(0, 0) << "," << R.D_hom(1, 1) << "],\n"
+          << R.tangent(0, 0) << "," << R.tangent(1, 1) << "],\n"
           << "      \"passes_guarded_smoke_gate\": "
           << (gate_pass ? "true" : "false") << "\n"
           << "    }";
@@ -252,7 +252,7 @@ int main(int argc, char** argv) {
         .activation_macro_step = o.activation_macro_step,
     };
 
-    std::vector<fall_n::fe2::UpscalingResult> results;
+    std::vector<fall_n::fe2::UpscalingReport> results;
     std::vector<fall_n::fe2::EnrichmentActivationReason> reasons;
     results.reserve(plan.selected_site_count);
     reasons.reserve(plan.selected_site_count);
@@ -264,7 +264,7 @@ int main(int argc, char** argv) {
         reasons.push_back(reason);
         const auto R = synthesise_guarded_upscaling_result(site, o);
         results.push_back(R);
-        const bool gate_pass = R.passes_guarded_smoke_gate(
+        const bool gate_pass = R.is_acceptable(
             o.max_frobenius_residual, o.max_snes_iters);
         const bool activated =
             reason == fall_n::fe2::EnrichmentActivationReason::activated;

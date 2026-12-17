@@ -39,9 +39,9 @@ FE2StepDiagnostics collect_fe2_step_diagnostics(
     FE2StepDiagnostics diagnostics;
     diagnostics.peak_submodel_damage_scalar =
         std::numeric_limits<double>::quiet_NaN();
-    diagnostics.submodel_cracks.reserve(analysis.model().num_local_models());
+    diagnostics.submodel_cracks.reserve(analysis.model().num_sites());
 
-    for (auto& ev : analysis.model().local_models()) {
+    for (auto& ev : analysis.model().locals()) {
         const auto& solve = ev.last_solve_result();
         diagnostics.total_active_crack_history_points +=
             solve.material_points_with_active_cracks;
@@ -92,9 +92,9 @@ FE2StepDiagnostics collect_fe2_failed_step_diagnostics(
     diagnostics.accepted = false;
     diagnostics.peak_submodel_damage_scalar =
         std::numeric_limits<double>::quiet_NaN();
-    diagnostics.submodel_cracks.reserve(analysis.model().num_local_models());
+    diagnostics.submodel_cracks.reserve(analysis.model().num_sites());
 
-    for (auto& ev : analysis.model().local_models()) {
+    for (auto& ev : analysis.model().locals()) {
         const auto& solve = ev.last_solve_result();
         diagnostics.total_active_crack_history_points +=
             solve.material_points_with_active_cracks;
@@ -150,14 +150,14 @@ void append_fe2_step_records(
     const FE2StepDiagnostics& diagnostics,
     const ValidationAnalysis& analysis)
 {
-    const auto& report = analysis.last_report();
+    const auto& report = analysis.report();
     {
         std::ostringstream row;
         row << step << "," << p << "," << d << ","
             << csv_finite_or_nan(shear) << ","
             << (diagnostics.accepted ? 1 : 0) << ","
-            << to_string(report.termination_reason) << ","
-            << (report.rollback_performed ? 1 : 0) << ","
+            << to_string(report.stop_reason) << ","
+            << (report.rolled_back ? 1 : 0) << ","
             << csv_finite_or_nan(diagnostics.peak_damage) << ","
             << (diagnostics.damage_scalar_available ? 1 : 0) << ","
             << csv_scalar_or_nan(
@@ -194,8 +194,8 @@ void append_fe2_step_records(
         std::ostringstream row;
         row << step << "," << p << "," << d << ","
             << (diagnostics.accepted ? 1 : 0) << ","
-            << to_string(report.termination_reason) << ","
-            << (report.rollback_performed ? 1 : 0) << ","
+            << to_string(report.stop_reason) << ","
+            << (report.rolled_back ? 1 : 0) << ","
             << diagnostics.total_cracked_gps << ","
             << diagnostics.total_cracks << ","
             << diagnostics.total_active_crack_history_points << ","

@@ -158,8 +158,8 @@ public:
         ReducedRCManagedLocalBoundarySample pending_boundary{};
         ReducedRCManagedLocalBoundarySample accepted_boundary{};
         ReducedRCManagedLocalStepResult last_step{};
-        UpscalingResult current_response{};
-        UpscalingResult last_response{};
+        UpscalingReport current_response{};
+        UpscalingReport last_response{};
         double effective_crack_z_over_l{
             std::numeric_limits<double>::quiet_NaN()};
         double effective_longitudinal_bias_power{1.0};
@@ -385,8 +385,8 @@ public:
             patch.mesh_refinement_location_explicit
                 ? patch.mesh_refinement_location
                 : patch.longitudinal_bias_location;
-        current_response_ = UpscalingResult{};
-        last_response_ = UpscalingResult{};
+        current_response_ = UpscalingReport{};
+        last_response_ = UpscalingReport{};
         last_step_ = ReducedRCManagedLocalStepResult{};
         initialization_count_ += 1;
 
@@ -654,12 +654,12 @@ public:
                 : make_linearized_section_response_(sample, step);
             current_response_ = response;
             if (options_.report_peak_envelope_response &&
-                last_response_.is_well_formed() &&
-                response.is_well_formed() &&
-                response.f_hom.size() > 1 &&
-                last_response_.f_hom.size() > 1) {
-                if (std::abs(response.f_hom(1)) >=
-                    std::abs(last_response_.f_hom(1))) {
+                last_response_.is_valid() &&
+                response.is_valid() &&
+                response.resultants.size() > 1 &&
+                last_response_.resultants.size() > 1) {
+                if (std::abs(response.resultants(1)) >=
+                    std::abs(last_response_.resultants(1))) {
                     last_response_ = response;
                 }
             } else {
@@ -682,7 +682,7 @@ public:
         }
     }
 
-    [[nodiscard]] UpscalingResult homogenized_section_response() const
+    [[nodiscard]] UpscalingReport homogenized_section_response() const
     {
         return last_response_;
     }
@@ -691,7 +691,7 @@ public:
     //  homogenized_section_response() may return the peak-envelope filtered
     //  value when report_peak_envelope_response is on; audits that trace the
     //  return-moment trajectory sample by sample read this one instead.
-    [[nodiscard]] const UpscalingResult&
+    [[nodiscard]] const UpscalingReport&
     current_section_response() const noexcept
     {
         return current_response_;
@@ -2265,11 +2265,11 @@ private:
         // that keeps the local problem well-posed while exposing the
         // kinematic gap between the macro section and the local patch.
         double flexural_stiffness = elastic_section_flexural_stiffness_y_();
-        if (current_response_.is_well_formed() &&
-            current_response_.D_hom.rows() > 1 &&
-            current_response_.D_hom.cols() > 1 &&
-            std::isfinite(current_response_.D_hom(1, 1))) {
-            const double candidate = std::abs(current_response_.D_hom(1, 1));
+        if (current_response_.is_valid() &&
+            current_response_.tangent.rows() > 1 &&
+            current_response_.tangent.cols() > 1 &&
+            std::isfinite(current_response_.tangent(1, 1))) {
+            const double candidate = std::abs(current_response_.tangent(1, 1));
             const double elastic = elastic_section_flexural_stiffness_y_();
             const double floor = std::max(1.0e-10, 0.02 * elastic);
             const double ceiling = std::max(floor, 25.0 * elastic);
@@ -2337,21 +2337,21 @@ private:
         return reference_stiffness;
     }
 
-    [[nodiscard]] UpscalingResult make_reaction_section_response_(
+    [[nodiscard]] UpscalingReport make_reaction_section_response_(
         const ReducedRCManagedLocalBoundarySample& sample,
         const ReducedRCManagedLocalStepResult& step) const
     {
-        UpscalingResult out{};
-        out.eps_ref = Eigen::VectorXd::Zero(3);
-        out.eps_ref[0] = sample.axial_strain;
-        out.eps_ref[1] = imposed_curvature_y_(sample);
-        out.eps_ref[2] = imposed_curvature_z_(sample);
-        out.f_hom = Eigen::VectorXd::Zero(3);
-        out.D_hom = Eigen::MatrixXd::Zero(3, 3);
+        UpscalingReport out{};
+        out.strain_ref = Eigen::VectorXd::Zero(3);
+        out.strain_ref[0] = sample.axial_strain;
+        out.strain_ref[1] = imposed_curvature_y_(sample);
+        out.strain_ref[2] = imposed_curvature_z_(sample);
+        out.resultants = Eigen::VectorXd::Zero(3);
+        out.tangent = Eigen::MatrixXd::Zero(3, 3);
 
         if (!model_ || !domain_) {
             out.converged = false;
-            out.status = ResponseStatus::NotReady;
+            out.status = ResponseStatus::not_ready;
             return out;
         }
 
@@ -2394,56 +2394,56 @@ private:
 
         VecDestroy(&f_int);
 
-        out.f_hom[0] = axial_force_mn;
-        out.f_hom[1] = moment_y_mn_m;
-        out.f_hom[2] = moment_z_mn_m;
-        out.D_hom(0, 0) = secant_or_reference_stiffness_(
-            out.eps_ref[0], out.f_hom[0],
+        out.resultants[0] = axial_force_mn;
+        out.resultants[1] = moment_y_mn_m;
+        out.resultants[2] = moment_z_mn_m;
+        out.tangent(0, 0) = secant_or_reference_stiffness_(
+            out.strain_ref[0], out.resultants[0],
             elastic_section_axial_stiffness_());
-        out.D_hom(1, 1) = secant_or_reference_stiffness_(
-            out.eps_ref[1], out.f_hom[1],
+        out.tangent(1, 1) = secant_or_reference_stiffness_(
+            out.strain_ref[1], out.resultants[1],
             elastic_section_flexural_stiffness_y_());
-        out.D_hom(2, 2) = secant_or_reference_stiffness_(
-            out.eps_ref[2], out.f_hom[2],
+        out.tangent(2, 2) = secant_or_reference_stiffness_(
+            out.strain_ref[2], out.resultants[2],
             elastic_section_flexural_stiffness_z_());
 
-        out.frobenius_residual = std::abs(step.residual_norm);
-        out.snes_iters =
+        out.residual_norm = std::abs(step.residual_norm);
+        out.num_iter =
             static_cast<std::size_t>(std::max(0, step.nonlinear_iterations));
         out.converged = step.converged;
         out.status = step.converged
-            ? ResponseStatus::Ok
-            : ResponseStatus::SolveFailed;
-        out.tangent_scheme = TangentLinearizationScheme::Unknown;
-        out.condensed_status = CondensedTangentStatus::NotAttempted;
+            ? ResponseStatus::ok
+            : ResponseStatus::solve_failed;
+        out.scheme = TangentScheme::unknown;
+        out.condensation = CondensationStatus::not_attempted;
         return out;
     }
 
-    [[nodiscard]] UpscalingResult make_linearized_section_response_(
+    [[nodiscard]] UpscalingReport make_linearized_section_response_(
         const ReducedRCManagedLocalBoundarySample& sample,
         const ReducedRCManagedLocalStepResult& step) const
     {
-        UpscalingResult out{};
-        out.eps_ref = Eigen::VectorXd::Zero(3);
-        out.eps_ref[0] = sample.axial_strain;
-        out.eps_ref[1] = imposed_curvature_y_(sample);
-        out.eps_ref[2] = imposed_curvature_z_(sample);
+        UpscalingReport out{};
+        out.strain_ref = Eigen::VectorXd::Zero(3);
+        out.strain_ref[0] = sample.axial_strain;
+        out.strain_ref[1] = imposed_curvature_y_(sample);
+        out.strain_ref[2] = imposed_curvature_z_(sample);
 
-        out.D_hom = Eigen::MatrixXd::Zero(3, 3);
-        out.D_hom(0, 0) = elastic_section_axial_stiffness_();
-        out.D_hom(1, 1) = elastic_section_flexural_stiffness_y_();
-        out.D_hom(2, 2) = elastic_section_flexural_stiffness_z_();
-        out.f_hom = out.D_hom * out.eps_ref;
+        out.tangent = Eigen::MatrixXd::Zero(3, 3);
+        out.tangent(0, 0) = elastic_section_axial_stiffness_();
+        out.tangent(1, 1) = elastic_section_flexural_stiffness_y_();
+        out.tangent(2, 2) = elastic_section_flexural_stiffness_z_();
+        out.resultants = out.tangent * out.strain_ref;
 
-        out.frobenius_residual = std::abs(step.residual_norm);
-        out.snes_iters =
+        out.residual_norm = std::abs(step.residual_norm);
+        out.num_iter =
             static_cast<std::size_t>(std::max(0, step.nonlinear_iterations));
         out.converged = step.converged;
         out.status = step.converged
-            ? ResponseStatus::Ok
-            : ResponseStatus::SolveFailed;
-        out.tangent_scheme = TangentLinearizationScheme::Unknown;
-        out.condensed_status = CondensedTangentStatus::NotAttempted;
+            ? ResponseStatus::ok
+            : ResponseStatus::solve_failed;
+        out.scheme = TangentScheme::unknown;
+        out.condensation = CondensationStatus::not_attempted;
         return out;
     }
 
@@ -2467,8 +2467,8 @@ private:
     ReducedRCManagedLocalBoundarySample pending_boundary_{};
     ReducedRCManagedLocalBoundarySample accepted_boundary_{};
     ReducedRCManagedLocalStepResult last_step_{};
-    UpscalingResult current_response_{};
-    UpscalingResult last_response_{};
+    UpscalingReport current_response_{};
+    UpscalingReport last_response_{};
     double effective_crack_z_over_l_{
         std::numeric_limits<double>::quiet_NaN()};
     double effective_longitudinal_bias_power_{1.0};

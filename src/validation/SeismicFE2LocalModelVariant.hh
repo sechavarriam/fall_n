@@ -95,7 +95,7 @@ public:
                      ContinuumTLCheckpoint,
                      ContinuumULCheckpoint,
                      ContinuumCRCheckpoint> local{};
-        SectionHomogenizedResponse last_response{};
+        SectionResponse last_response{};
         ReducedRCManagedLocalBoundarySample audit_boundary_sample{};
         ReducedRCManagedLocalPatchSpec audit_patch{};
         ManagedXfemTransitionControl audit_transition_control{};
@@ -112,7 +112,7 @@ private:
     SeismicFE2LocalFamily family_{SeismicFE2LocalFamily::managed_xfem};
     SeismicFE2ContinuumKinematics continuum_kinematics_{
         SeismicFE2ContinuumKinematics::small_strain};
-    SectionHomogenizedResponse last_response_{};
+    SectionResponse last_response_{};
     bool has_last_response_{false};
     ReducedRCManagedLocalBoundarySample audit_boundary_sample_{};
     ReducedRCManagedLocalPatchSpec audit_patch_{};
@@ -193,9 +193,9 @@ public:
         }, model_);
     }
 
-    void update_macro_section_state(const MacroSectionState& state)
+    void update_macro_section_state(const SectionState& state)
     {
-        audit_boundary_sample_.site_index = state.site.macro_element_id;
+        audit_boundary_sample_.site_index = state.site.element_id;
         audit_boundary_sample_.z_over_l = std::clamp(
             0.5 * (state.site.xi + 1.0), 0.0, 1.0);
         audit_boundary_sample_.axial_strain = state.strain[0];
@@ -215,7 +215,7 @@ public:
         }, model_);
     }
 
-    void set_tangent_computation_mode(TangentComputationMode mode) noexcept
+    void set_tangent_computation_mode(TangentMode mode) noexcept
     {
         std::visit([&](auto& model) {
             model.set_tangent_computation_mode(mode);
@@ -223,7 +223,7 @@ public:
     }
 
     void set_finite_difference_tangent_settings(
-        HomogenizedTangentFiniteDifferenceSettings settings) noexcept
+        FdTangentOptions settings) noexcept
     {
         std::visit([&](auto& model) {
             if constexpr (requires {
@@ -246,7 +246,7 @@ public:
         }, model_);
     }
 
-    [[nodiscard]] SectionHomogenizedResponse
+    [[nodiscard]] SectionResponse
     section_response(double width, double height, double h_pert = 1.0e-6)
     {
         last_response_ = std::visit([&](auto& model) {
@@ -268,10 +268,10 @@ public:
         return section_response(width, height).forces;
     }
 
-    [[nodiscard]] SectionHomogenizedResponse last_section_response() const
+    [[nodiscard]] SectionResponse last_section_response() const
     {
         return has_last_response_ ? last_response_
-                                  : SectionHomogenizedResponse{};
+                                  : SectionResponse{};
     }
 
     [[nodiscard]] const SubModelSolverResult& last_solve_result() const noexcept

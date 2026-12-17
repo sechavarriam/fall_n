@@ -83,7 +83,7 @@ concept SectionEffectiveOperatorProvider = requires(
         -> std::convertible_to<Eigen::Vector<double, 6>>;
     { t.section_response(
           request.width, request.height, request.tangent_perturbation) }
-        -> std::convertible_to<SectionHomogenizedResponse>;
+        -> std::convertible_to<SectionResponse>;
 };
 
 template <typename T>
@@ -102,7 +102,7 @@ inline void apply_driving_state(
 }
 
 template <SectionEffectiveOperatorProvider T>
-[[nodiscard]] inline SectionHomogenizedResponse
+[[nodiscard]] inline SectionResponse
 effective_operator(
     T& model, const SectionEffectiveOperatorRequest& request)
 {
@@ -131,7 +131,7 @@ class LocalModelHandle {
             section_tangent(double w, double h, double pert) = 0;
         virtual Eigen::Vector<double,6>
             section_forces(double w, double h) = 0;
-        virtual SectionHomogenizedResponse
+        virtual SectionResponse
             section_response(double w, double h, double pert) = 0;
 
         virtual void commit_state() = 0;
@@ -166,7 +166,7 @@ class LocalModelHandle {
         Eigen::Vector<double,6>
         section_forces(double w, double h) override
         { return adapter_.section_forces(w, h); }
-        SectionHomogenizedResponse
+        SectionResponse
         section_response(double w, double h, double pert) override
         { return adapter_.section_response(w, h, pert); }
 
@@ -223,7 +223,7 @@ public:
         -> Eigen::Vector<double,6>
     { return pimpl_->section_forces(w, h); }
     auto section_response(double w, double h, double pert = 1e-6)
-        -> SectionHomogenizedResponse
+        -> SectionResponse
     { return pimpl_->section_response(w, h, pert); }
 
     void commit_state()       { pimpl_->commit_state(); }

@@ -518,7 +518,7 @@ int main(int argc, char* argv[]) {
     // Helper: extract beam kinematics for a single element from current
     // model state.  Captures model + material constants by reference so
     // it always uses the latest converged displacement field.
-    auto extract_beam_kinematics = [&](std::size_t e_idx) -> fe2::ElementKinematics {
+    auto extract_beam_kinematics = [&](std::size_t e_idx) -> fe2::BeamEnds {
         const auto& se       = model.elements()[e_idx];
         const auto* beam_ptr = se.as<BeamElemT>();
 
@@ -532,17 +532,17 @@ int main(int argc, char* argv[]) {
         const std::array<double,1> xi_end_A{-1.0};
         const std::array<double,1> xi_end_B{+1.0};
 
-        fe2::ElementKinematics ek;
+        fe2::BeamEnds ek;
         ek.element_id   = e_idx;
-        ek.kin_A        = kin_A;
-        ek.kin_B        = kin_B;
-        ek.endpoint_A   = beam_ptr->geometry().position(xi_end_A);
-        ek.endpoint_B   = beam_ptr->geometry().position(xi_end_B);
-        ek.up_direction = std::array<double,3>{1.0, 0.0, 0.0};
+        ek.face_a        = kin_A;
+        ek.face_b        = kin_B;
+        ek.point_a   = beam_ptr->geometry().position(xi_end_A);
+        ek.point_b   = beam_ptr->geometry().position(xi_end_B);
+        ek.up = std::array<double,3>{1.0, 0.0, 0.0};
         return ek;
     };
 
-    fe2::MultiscaleCoordinator coordinator;
+    fe2::Coordinator coordinator;
 
     for (const auto e_idx : crit_elem_ids) {
         if (!model.elements()[e_idx].as<BeamElemT>()) {
@@ -551,15 +551,15 @@ int main(int argc, char* argv[]) {
         }
 
         auto ek = extract_beam_kinematics(e_idx);
-        coordinator.add_critical_element(ek);
+        coordinator.add(ek);
 
         std::println("  Element {}:", e_idx);
         std::println("    endpoint A = ({:.2f}, {:.2f}, {:.2f})",
-                     ek.endpoint_A[0], ek.endpoint_A[1], ek.endpoint_A[2]);
+                     ek.point_a[0], ek.point_a[1], ek.point_a[2]);
         std::println("    endpoint B = ({:.2f}, {:.2f}, {:.2f})",
-                     ek.endpoint_B[0], ek.endpoint_B[1], ek.endpoint_B[2]);
+                     ek.point_b[0], ek.point_b[1], ek.point_b[2]);
         std::println("    eps_0(A)   = {:.6e}   kappa_z(A) = {:.6e}",
-                     ek.kin_A.eps_0, ek.kin_A.kappa_z);
+                     ek.face_a.eps_0, ek.face_a.kappa_z);
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -567,7 +567,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[11] Phase 2: Building prismatic continuum sub-models...");
 
-    coordinator.build_sub_models(fe2::SubModelSpec{
+    coordinator.build(fe2::SubModelSpec{
         .section_width  = COL_B,
         .section_height = COL_H,
         .nx = SUB_NX,
@@ -576,9 +576,9 @@ int main(int argc, char* argv[]) {
     });
 
     const auto ms_report = coordinator.report();
-    std::println("  Sub-models built    : {}", ms_report.num_elements);
-    std::println("  Total continuum nodes : {}", ms_report.total_nodes);
-    std::println("  Total hex elements  : {}", ms_report.total_elements);
+    std::println("  Sub-models built    : {}", ms_report.num_critical);
+    std::println("  Total continuum nodes : {}", ms_report.num_nodes);
+    std::println("  Total hex elements  : {}", ms_report.num_elements);
     std::println("  Max BC displacement : {:.6e} m", ms_report.max_displacement);
 
     // ─────────────────────────────────────────────────────────────────────
@@ -592,7 +592,7 @@ int main(int argc, char* argv[]) {
 
     std::vector<SubModelEvolver> evolvers;
     {
-        auto& subs = coordinator.sub_models();
+        auto& subs = coordinator.domains();
         for (auto& sub : subs)
             evolvers.emplace_back(sub, COL_FPC, evol_dir, EVOL_VTK_INTERVAL);
     }
@@ -653,7 +653,7 @@ int main(int argc, char* argv[]) {
         // ── Update sub-models with new beam kinematics ────────────────
         for (auto& ev : evolvers) {
             auto ek = extract_beam_kinematics(ev.parent_element_id());
-            ev.update_kinematics(ek.kin_A, ek.kin_B);
+            ev.update_kinematics(ek.face_a, ek.face_b);
             ev.solve_step(t);
         }
 

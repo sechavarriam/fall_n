@@ -68,7 +68,7 @@ run_case_fe2(bool two_way, const std::string& out_dir,
     hysteresis_rec.on_start(model);
     nl.begin_incremental(protocol_steps, cfg.max_bisections, scheme);
 
-    FE2TurningPointFrame<typename ValidationAnalysis::RestartBundle>
+    FE2TurningPointFrame<typename ValidationAnalysis::Checkpoint>
         last_turning_point;
 
     const bool restart_capable =
@@ -78,7 +78,7 @@ run_case_fe2(bool two_way, const std::string& out_dir,
     int step = 1;
     while (step <= executed_steps) {
         if (!analysis.step()) {
-            const auto& report = analysis.last_report();
+            const auto& report = analysis.report();
             const double p = report.attempted_state_valid
                 ? report.attempted_macro_time
                 : nl.time();
@@ -114,9 +114,9 @@ run_case_fe2(bool two_way, const std::string& out_dir,
                 step,
                 p,
                 d,
-                to_string(report.termination_reason),
-                report.failed_submodels,
-                report.rollback_performed ? "yes" : "no",
+                to_string(report.stop_reason),
+                report.num_failed,
+                report.rolled_back ? "yes" : "no",
                 summarize_failed_sites(report.failed_sites));
             ok = false;
             break;
@@ -161,7 +161,7 @@ run_case_fe2(bool two_way, const std::string& out_dir,
         }
 
         if (restart_capable && cfg.is_turning_point_step(step)) {
-            last_turning_point.analysis = analysis.capture_restart_bundle();
+            last_turning_point.analysis = analysis.checkpoint();
             last_turning_point.step = step;
             last_turning_point.record_count = records.size();
             last_turning_point.recorder_counts = recorder_buffers.counts();
@@ -178,7 +178,7 @@ run_case_fe2(bool two_way, const std::string& out_dir,
                  records.size());
     hysteresis_rec.on_end(model);
 
-    for (auto& ev : analysis.model().local_models()) {
+    for (auto& ev : analysis.model().locals()) {
         ev.finalize();
     }
 

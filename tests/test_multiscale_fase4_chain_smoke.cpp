@@ -84,20 +84,20 @@ int main() {
 
     // ── Fase 4C synthetic elastic UpscalingResult ────────────────────
     const auto& site = plan.sites.front();
-    fe2::UpscalingResult elastic{};
-    elastic.eps_ref = Eigen::VectorXd::Zero(2);
-    elastic.eps_ref(1) = site.peak_abs_curvature_y;
-    elastic.D_hom = Eigen::MatrixXd::Zero(2, 2);
-    elastic.D_hom(0, 0) = 6.0e3;   // EA MN
-    elastic.D_hom(1, 1) = 30.0;    // EI MN·m²
-    elastic.f_hom = elastic.D_hom * elastic.eps_ref;
-    elastic.frobenius_residual = 0.0;
-    elastic.snes_iters = 1;
+    fe2::UpscalingReport elastic{};
+    elastic.strain_ref = Eigen::VectorXd::Zero(2);
+    elastic.strain_ref(1) = site.peak_abs_curvature_y;
+    elastic.tangent = Eigen::MatrixXd::Zero(2, 2);
+    elastic.tangent(0, 0) = 6.0e3;   // EA MN
+    elastic.tangent(1, 1) = 30.0;    // EI MN·m²
+    elastic.resultants = elastic.tangent * elastic.strain_ref;
+    elastic.residual_norm = 0.0;
+    elastic.num_iter = 1;
     elastic.converged = true;
-    elastic.status = fe2::ResponseStatus::Ok;
-    elastic.tangent_scheme = fe2::TangentLinearizationScheme::LinearizedCondensation;
-    elastic.condensed_status = fe2::CondensedTangentStatus::Success;
-    assert(elastic.passes_guarded_smoke_gate(0.03, 6));
+    elastic.status = fe2::ResponseStatus::ok;
+    elastic.scheme = fe2::TangentScheme::condensed;
+    elastic.condensation = fe2::CondensationStatus::success;
+    assert(elastic.is_acceptable(0.03, 6));
 
     // ── Fase 4D enrichment-activation probe + guarded UpscalingResult ──
     const fe2::EnrichmentActivationProbe probe{
@@ -110,20 +110,20 @@ int main() {
     const auto reason = fe2::classify_enrichment_activation(probe, {});
     assert(reason == fe2::EnrichmentActivationReason::activated);
 
-    fe2::UpscalingResult guarded = elastic;
+    fe2::UpscalingReport guarded = elastic;
     const double s = std::clamp(1.0 - site.max_damage_indicator, 0.05, 1.0);
-    guarded.D_hom(0, 0) = s * 6.0e3;
-    guarded.D_hom(1, 1) = s * 30.0;
-    guarded.f_hom = guarded.D_hom * guarded.eps_ref;
-    guarded.frobenius_residual = 0.005 + 0.020 * site.max_damage_indicator;
-    guarded.snes_iters = 3;
+    guarded.tangent(0, 0) = s * 6.0e3;
+    guarded.tangent(1, 1) = s * 30.0;
+    guarded.resultants = guarded.tangent * guarded.strain_ref;
+    guarded.residual_norm = 0.005 + 0.020 * site.max_damage_indicator;
+    guarded.num_iter = 3;
     // At damage=1.0 frob_residual = 0.025 < 0.030, so the canonical gate
     // (0.03, 6) must pass without loosening.
-    assert(guarded.passes_guarded_smoke_gate(0.03, 6));
+    assert(guarded.is_acceptable(0.03, 6));
 
     std::printf("[fase4-chain] OK 4A.selected=%zu 4B.batches=%zu 4C.elastic=PASS "
                 "4D.activated=1 4D.frob=%.4f\n",
                 plan.selected_site_count, bp.batch_count,
-                guarded.frobenius_residual);
+                guarded.residual_norm);
     return 0;
 }

@@ -13,7 +13,7 @@ FE2CaseContext build_fe2_case_context(
 {
     FE2CaseContext ctx;
     ctx.domain = std::make_unique<Domain<3>>();
-    ctx.coordinator = std::make_unique<fe2::MultiscaleCoordinator>();
+    ctx.coordinator = std::make_unique<fe2::Coordinator>();
     auto& domain = *ctx.domain;
     auto& coordinator = *ctx.coordinator;
 
@@ -90,7 +90,7 @@ FE2CaseContext build_fe2_case_context(
     std::println("  Nodes: {}  Elements: {}", domain.num_nodes(),
                  model.elements().size());
 
-    auto extract_beam_kinematics = [&model](std::size_t e_idx) -> fe2::ElementKinematics {
+    auto extract_beam_kinematics = [&model](std::size_t e_idx) -> fe2::BeamEnds {
         const auto& se = model.elements()[e_idx];
         const auto* beam = se.as<BeamElemT2>();
         const auto u_e = se.gather(model.displacement());
@@ -104,18 +104,18 @@ FE2CaseContext build_fe2_case_context(
         kin_B.G = GC_COL;
         kin_B.nu = NU_RC;
 
-        fe2::ElementKinematics ek;
+        fe2::BeamEnds ek;
         ek.element_id = e_idx;
-        ek.kin_A = kin_A;
-        ek.kin_B = kin_B;
-        ek.endpoint_A = beam->geometry().position(std::array{-1.0});
-        ek.endpoint_B = beam->geometry().position(std::array{+1.0});
-        ek.up_direction = std::array<double, 3>{1.0, 0.0, 0.0};
+        ek.face_a = kin_A;
+        ek.face_b = kin_B;
+        ek.point_a = beam->geometry().position(std::array{-1.0});
+        ek.point_b = beam->geometry().position(std::array{+1.0});
+        ek.up = std::array<double, 3>{1.0, 0.0, 0.0};
         return ek;
     };
 
     for (std::size_t eid = 0; eid < 4; ++eid) {
-        coordinator.add_critical_element(extract_beam_kinematics(eid));
+        coordinator.add(extract_beam_kinematics(eid));
     }
 
     const double cvr = COL_CVR;
@@ -133,7 +133,7 @@ FE2CaseContext build_fe2_case_context(
         {y0, 0.0, bar_a, bar_d}, {y1, 0.0, bar_a, bar_d},
     };
 
-    coordinator.build_sub_models(fe2::SubModelSpec{
+    coordinator.build(fe2::SubModelSpec{
         .section_width = COL_B,
         .section_height = COL_H,
         .nx = SUB_NX,
@@ -149,14 +149,14 @@ FE2CaseContext build_fe2_case_context(
     {
         const auto rpt = coordinator.report();
         std::println("  Sub-models: {}  ({} hex/sub, {} nodes/sub)",
-                     rpt.num_elements, rpt.total_elements, rpt.total_nodes);
+                     rpt.num_critical, rpt.num_elements, rpt.num_nodes);
     }
 
     const std::string evol_dir = out_dir + "/sub_models";
     std::filesystem::create_directories(evol_dir);
 
     std::vector<fe2::NonlinearSubModelEvolver> nl_evolvers;
-    for (auto& sub : coordinator.sub_models()) {
+    for (auto& sub : coordinator.domains()) {
         nl_evolvers.emplace_back(
             sub,
             COL_FPC,
@@ -187,13 +187,13 @@ FE2CaseContext build_fe2_case_context(
         nl_evolvers.back().set_min_crack_opening(cfg.min_crack_opening);
     }
 
-    fe2::MultiscaleModel<ValidationMacroBridge, fe2::NonlinearSubModelEvolver> ms_model{
+    fe2::CoupledModel<ValidationMacroBridge, fe2::NonlinearSubModelEvolver> ms_model{
         ValidationMacroBridge{model}};
 
     for (auto& ev : nl_evolvers) {
         const auto eid = ev.parent_element_id();
-        ms_model.register_local_model(
-            ms_model.macro_bridge().default_site(eid),
+        ms_model.add(
+            ms_model.bridge().find_site(eid),
             std::move(ev));
     }
 
@@ -216,9 +216,9 @@ FE2CaseContext build_fe2_case_context(
         *ctx.nl,
         std::move(ms_model),
         std::move(algorithm),
-        std::make_unique<fe2::ForceAndTangentConvergence>(
+        std::make_unique<fe2::Tolerances>(
             cfg.staggered_tol, cfg.staggered_tol),
-        std::make_unique<fe2::ConstantRelaxation>(cfg.staggered_relaxation),
+        std::make_unique<fe2::FixedRelaxation>(cfg.staggered_relaxation),
         ValidationMicroExecutor{});
     ctx.analysis->set_coupling_start_step(COUPLING_START_STEP);
     ctx.analysis->set_section_dimensions(COL_B, COL_H);

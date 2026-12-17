@@ -37,7 +37,7 @@ namespace fall_n {
 
 class SubModelEvolver {
 
-    fe2::MultiscaleSubModel* sub_;      // non-owning — lives in MultiscaleCoordinator
+    fe2::LocalDomain* sub_;      // non-owning — lives in MultiscaleCoordinator
     double              fc_;       // f'c [MPa]
 
     io::vtk::PvdWriter           pvd_mesh_;
@@ -59,14 +59,14 @@ public:
     /// @param fc_MPa        Concrete compressive strength f'c [MPa].
     /// @param output_dir    Directory for VTK output files.
     /// @param vtk_interval  Write VTK every N steps (1 = every step).
-    SubModelEvolver(fe2::MultiscaleSubModel& sub, double fc_MPa,
+    SubModelEvolver(fe2::LocalDomain& sub, double fc_MPa,
                     std::string output_dir, int vtk_interval = 1)
         : sub_{&sub}
         , fc_{fc_MPa}
         , pvd_mesh_{output_dir + "/sub_" +
-                    std::to_string(sub.parent_element_id) + "_mesh"}
+                    std::to_string(sub.element_id) + "_mesh"}
         , pvd_gauss_{output_dir + "/sub_" +
-                     std::to_string(sub.parent_element_id) + "_gauss"}
+                     std::to_string(sub.element_id) + "_gauss"}
         , output_dir_{std::move(output_dir)}
         , vtk_interval_{vtk_interval}
     {}
@@ -95,15 +95,15 @@ public:
     void update_kinematics(const fe2::SectionKinematics& kin_A,
                            const fe2::SectionKinematics& kin_B)
     {
-        sub_->kin_A = kin_A;
-        sub_->kin_B = kin_B;
+        sub_->face_a = kin_A;
+        sub_->face_b = kin_B;
 
         auto face_A = sub_->grid.face_nodes(mesh::BoxFace::z_min);
         auto face_B = sub_->grid.face_nodes(mesh::BoxFace::z_max);
 
-        sub_->bc_min_z = fe2::compute_boundary_displacements(
+        sub_->bc_a = fe2::compute_boundary_displacements(
             kin_A, sub_->domain, face_A);
-        sub_->bc_max_z = fe2::compute_boundary_displacements(
+        sub_->bc_b = fe2::compute_boundary_displacements(
             kin_B, sub_->domain, face_B);
     }
 
@@ -118,7 +118,7 @@ public:
         if (step_count_ % vtk_interval_ == 0) {
             vtk_prefix = std::format("{}/sub_{}_step_{:06d}",
                                      output_dir_,
-                                     sub_->parent_element_id,
+                                     sub_->element_id,
                                      step_count_);
         }
 
@@ -149,16 +149,16 @@ public:
     // ── Accessors ────────────────────────────────────────────────────────
 
     [[nodiscard]] std::size_t parent_element_id() const noexcept {
-        return sub_->parent_element_id;
+        return sub_->element_id;
     }
 
     [[nodiscard]] int step_count() const noexcept { return step_count_; }
 
-    [[nodiscard]] const fe2::MultiscaleSubModel& sub_model() const noexcept {
+    [[nodiscard]] const fe2::LocalDomain& sub_model() const noexcept {
         return *sub_;
     }
 
-    [[nodiscard]] fe2::MultiscaleSubModel& sub_model() noexcept {
+    [[nodiscard]] fe2::LocalDomain& sub_model() noexcept {
         return *sub_;
     }
 };

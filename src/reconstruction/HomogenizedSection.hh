@@ -149,7 +149,7 @@ inline Eigen::Vector<double, 6> to_beam_local_stress(
 
 inline HomogenizedBeamSection homogenize(
     const SubModelSolverResult& result,
-    const MultiscaleSubModel&   sub,
+    const LocalDomain&   sub,
     double width, double height)
 {
     HomogenizedBeamSection hs;
@@ -159,7 +159,7 @@ inline HomogenizedBeamSection homogenize(
     hs.height = height;
 
     // Rotation matrix from sub-model's end-A kinematics
-    const Eigen::Matrix3d& R = sub.kin_A.R;
+    const Eigen::Matrix3d& R = sub.face_a.R;
 
     // Project global average stress to beam local frame
     const Eigen::Vector<double, 6> sig_local =
@@ -173,8 +173,8 @@ inline HomogenizedBeamSection homogenize(
 
     // Bending moments: M = E_eff · I · κ (using SectionKinematics curvatures)
     if (hs.E_eff > 0.0) {
-        hs.My = hs.E_eff * hs.I_y() * sub.kin_A.kappa_y;
-        hs.Mz = hs.E_eff * hs.I_z() * sub.kin_A.kappa_z;
+        hs.My = hs.E_eff * hs.I_y() * sub.face_a.kappa_y;
+        hs.Mz = hs.E_eff * hs.I_z() * sub.face_a.kappa_z;
     }
 
     return hs;

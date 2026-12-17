@@ -26,10 +26,10 @@
 
 #include "src/analysis/MultiscaleTypes.hh"
 
-using fall_n::fe2::CondensedTangentStatus;
+using fall_n::fe2::CondensationStatus;
 using fall_n::fe2::ResponseStatus;
-using fall_n::fe2::TangentLinearizationScheme;
-using fall_n::fe2::UpscalingResult;
+using fall_n::fe2::TangentScheme;
+using fall_n::fe2::UpscalingReport;
 
 namespace {
 
@@ -41,41 +41,41 @@ Eigen::MatrixXd make_spd(int n, double diag_shift, unsigned seed) {
     return K;
 }
 
-fall_n::fe2::UpscalingResult schur_condense(const Eigen::MatrixXd& K_BB,
+fall_n::fe2::UpscalingReport schur_condense(const Eigen::MatrixXd& K_BB,
                                const Eigen::MatrixXd& K_BI,
                                const Eigen::MatrixXd& K_IB,
                                const Eigen::MatrixXd& K_II) {
-    fall_n::fe2::UpscalingResult r{};
+    fall_n::fe2::UpscalingReport r{};
     Eigen::LLT<Eigen::MatrixXd> chol(K_II);
     if (chol.info() != Eigen::Success) {
-        r.status = fall_n::fe2::ResponseStatus::SolveFailed;
-        r.condensed_status = fall_n::fe2::CondensedTangentStatus::FactorizationFailed;
+        r.status = fall_n::fe2::ResponseStatus::solve_failed;
+        r.condensation = fall_n::fe2::CondensationStatus::factor_failed;
         return r;
     }
-    r.D_hom = K_BB - K_BI * chol.solve(K_IB);
-    r.f_hom = Eigen::VectorXd::Zero(K_BB.rows());
-    r.eps_ref = Eigen::VectorXd::Zero(K_BB.rows());
+    r.tangent = K_BB - K_BI * chol.solve(K_IB);
+    r.resultants = Eigen::VectorXd::Zero(K_BB.rows());
+    r.strain_ref = Eigen::VectorXd::Zero(K_BB.rows());
     r.converged = true;
-    r.snes_iters = 1;
-    r.frobenius_residual = 0.0;
-    r.status = fall_n::fe2::ResponseStatus::Ok;
-    r.tangent_scheme = fall_n::fe2::TangentLinearizationScheme::LinearizedCondensation;
-    r.condensed_status = fall_n::fe2::CondensedTangentStatus::Success;
+    r.num_iter = 1;
+    r.residual_norm = 0.0;
+    r.status = fall_n::fe2::ResponseStatus::ok;
+    r.scheme = fall_n::fe2::TangentScheme::condensed;
+    r.condensation = fall_n::fe2::CondensationStatus::success;
     return r;
 }
 
-fall_n::fe2::UpscalingResult bordered_solve(const Eigen::MatrixXd& K_BB,
+fall_n::fe2::UpscalingReport bordered_solve(const Eigen::MatrixXd& K_BB,
                                const Eigen::MatrixXd& K_BI,
                                const Eigen::MatrixXd& K_IB,
                                const Eigen::MatrixXd& K_II) {
     // For an elastic problem the bordered mixed-control tangent is
     // recovered column-by-column from probe displacements u_B = e_k.
-    fall_n::fe2::UpscalingResult r{};
+    fall_n::fe2::UpscalingReport r{};
     const Eigen::Index nB = K_BB.rows();
     Eigen::MatrixXd D(nB, nB);
     Eigen::LLT<Eigen::MatrixXd> chol(K_II);
     if (chol.info() != Eigen::Success) {
-        r.status = fall_n::fe2::ResponseStatus::SolveFailed;
+        r.status = fall_n::fe2::ResponseStatus::solve_failed;
         return r;
     }
     for (Eigen::Index k = 0; k < nB; ++k) {
@@ -85,15 +85,15 @@ fall_n::fe2::UpscalingResult bordered_solve(const Eigen::MatrixXd& K_BB,
         Eigen::VectorXd fB = K_BB * uB + K_BI * uI;
         D.col(k) = fB;
     }
-    r.D_hom = D;
-    r.f_hom = Eigen::VectorXd::Zero(nB);
-    r.eps_ref = Eigen::VectorXd::Zero(nB);
+    r.tangent = D;
+    r.resultants = Eigen::VectorXd::Zero(nB);
+    r.strain_ref = Eigen::VectorXd::Zero(nB);
     r.converged = true;
-    r.snes_iters = static_cast<std::size_t>(nB);
-    r.frobenius_residual = 0.0;
-    r.status = fall_n::fe2::ResponseStatus::Ok;
-    r.tangent_scheme = fall_n::fe2::TangentLinearizationScheme::LinearizedCondensation;
-    r.condensed_status = fall_n::fe2::CondensedTangentStatus::Success;
+    r.num_iter = static_cast<std::size_t>(nB);
+    r.residual_norm = 0.0;
+    r.status = fall_n::fe2::ResponseStatus::ok;
+    r.scheme = fall_n::fe2::TangentScheme::condensed;
+    r.condensation = fall_n::fe2::CondensationStatus::success;
     return r;
 }
 
@@ -109,26 +109,26 @@ TEST_CASE("Schur condensation and bordered mixed control give the same elastic t
     const Eigen::MatrixXd K_IB = K.bottomLeftCorner(nI, nB);
     const Eigen::MatrixXd K_II = K.bottomRightCorner(nI, nI);
 
-    fall_n::fe2::UpscalingResult r_schur    = schur_condense(K_BB, K_BI, K_IB, K_II);
-    fall_n::fe2::UpscalingResult r_bordered = bordered_solve(K_BB, K_BI, K_IB, K_II);
+    fall_n::fe2::UpscalingReport r_schur    = schur_condense(K_BB, K_BI, K_IB, K_II);
+    fall_n::fe2::UpscalingReport r_bordered = bordered_solve(K_BB, K_BI, K_IB, K_II);
 
     // Both results are well formed and pass the guarded smoke gate at 0.005.
-    REQUIRE(r_schur.is_well_formed());
-    REQUIRE(r_bordered.is_well_formed());
-    CHECK(r_schur.passes_guarded_smoke_gate(0.005, 1));
-    CHECK(r_bordered.passes_guarded_smoke_gate(0.005, nB));
+    REQUIRE(r_schur.is_valid());
+    REQUIRE(r_bordered.is_valid());
+    CHECK(r_schur.is_acceptable(0.005, 1));
+    CHECK(r_bordered.is_acceptable(0.005, nB));
 
     const double frob_gap =
-        (r_bordered.D_hom - r_schur.D_hom).norm() / r_schur.D_hom.norm();
+        (r_bordered.tangent - r_schur.tangent).norm() / r_schur.tangent.norm();
     const double max_abs_gap =
-        (r_bordered.D_hom - r_schur.D_hom).cwiseAbs().maxCoeff();
+        (r_bordered.tangent - r_schur.tangent).cwiseAbs().maxCoeff();
 
     CHECK(frob_gap < 1.0e-9);
     CHECK(max_abs_gap < 1.0e-9);
 
     // The elastic problem gives a symmetric D_hom.
     const double sym_gap =
-        (r_schur.D_hom - r_schur.D_hom.transpose()).norm() /
-        r_schur.D_hom.norm();
+        (r_schur.tangent - r_schur.tangent.transpose()).norm() /
+        r_schur.tangent.norm();
     CHECK(sym_gap < 1.0e-9);
 }

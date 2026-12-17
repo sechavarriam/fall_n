@@ -43,41 +43,41 @@ struct QuietSolvers {
     return (a - b).norm() / denom;
 }
 
-[[nodiscard]] fe2::ElementKinematics make_ek(
+[[nodiscard]] fe2::BeamEnds make_ek(
     std::size_t id,
     const Eigen::Vector3d& u_B,
     const Eigen::Vector3d& theta_B)
 {
-    fe2::ElementKinematics ek;
+    fe2::BeamEnds ek;
     ek.element_id = id;
-    ek.endpoint_A = {0.0, 0.0, 0.0};
-    ek.endpoint_B = {1.0, 0.0, 0.0};
-    ek.up_direction = {0.0, 1.0, 0.0};
+    ek.point_a = {0.0, 0.0, 0.0};
+    ek.point_b = {1.0, 0.0, 0.0};
+    ek.up = {0.0, 1.0, 0.0};
 
     const Eigen::Matrix3d R = Eigen::Matrix3d::Identity();
 
-    ek.kin_A.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
-    ek.kin_A.R = R;
-    ek.kin_A.u_local = Eigen::Vector3d::Zero();
-    ek.kin_A.theta_local = Eigen::Vector3d::Zero();
-    ek.kin_A.E = 200.0;
-    ek.kin_A.G = 80.0;
-    ek.kin_A.nu = 0.25;
+    ek.face_a.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
+    ek.face_a.R = R;
+    ek.face_a.u_local = Eigen::Vector3d::Zero();
+    ek.face_a.theta_local = Eigen::Vector3d::Zero();
+    ek.face_a.E = 200.0;
+    ek.face_a.G = 80.0;
+    ek.face_a.nu = 0.25;
 
-    ek.kin_B.centroid = Eigen::Vector3d{1.0, 0.0, 0.0};
-    ek.kin_B.R = R;
-    ek.kin_B.u_local = u_B;
-    ek.kin_B.theta_local = theta_B;
-    ek.kin_B.E = 200.0;
-    ek.kin_B.G = 80.0;
-    ek.kin_B.nu = 0.25;
+    ek.face_b.centroid = Eigen::Vector3d{1.0, 0.0, 0.0};
+    ek.face_b.R = R;
+    ek.face_b.u_local = u_B;
+    ek.face_b.theta_local = theta_B;
+    ek.face_b.E = 200.0;
+    ek.face_b.G = 80.0;
+    ek.face_b.nu = 0.25;
 
     return ek;
 }
 
 struct SolvedCase {
     fe2::SubModelSolverResult result{};
-    fe2::SectionHomogenizedResponse response{};
+    fe2::SectionResponse response{};
     Eigen::Vector<double, 6> volume_average{
         Eigen::Vector<double, 6>::Zero()};
 };
@@ -88,12 +88,12 @@ struct SolvedCase {
                                     double height,
                                     double h_pert = 1.0e-6)
 {
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(make_ek(0, u_B, theta_B));
-    coord.build_sub_models(fe2::SubModelSpec{width, height, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(make_ek(0, u_B, theta_B));
+    coord.build(fe2::SubModelSpec{width, height, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
 
     SolvedCase solved;
     solved.result = ev.solve_step(0.0);
@@ -116,18 +116,18 @@ TEST_CASE_FIXTURE(QuietSolvers, "reinforced evolver is stiffer than plain concre
 
     auto ek = make_ek(0, Eigen::Vector3d{eps, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
-    fe2::MultiscaleCoordinator coord_plain;
-    coord_plain.add_critical_element(fe2::ElementKinematics{ek});
-    coord_plain.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord_plain;
+    coord_plain.add(fe2::BeamEnds{ek});
+    coord_plain.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver plain_ev(coord_plain.sub_models()[0], fc, ".", 9999);
-    plain_ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver plain_ev(coord_plain.domains()[0], fc, ".", 9999);
+    plain_ev.set_regularization_policy(fe2::Correction::none, 0.0);
     const auto r_plain = plain_ev.solve_step(0.0);
     // plain evolver converges
     CHECK(r_plain.converged);
 
-    fe2::MultiscaleCoordinator coord_rebar;
-    coord_rebar.add_critical_element(fe2::ElementKinematics{ek});
+    fe2::Coordinator coord_rebar;
+    coord_rebar.add(fe2::BeamEnds{ek});
 
     fe2::SubModelSpec spec{W, H, 2, 2, 4};
     spec.rebar_bars = {
@@ -136,11 +136,11 @@ TEST_CASE_FIXTURE(QuietSolvers, "reinforced evolver is stiffer than plain concre
         {-W / 2 + 0.04,  H / 2 - 0.04, 3.14e-4},
         { W / 2 - 0.04,  H / 2 - 0.04, 3.14e-4},
     };
-    coord_rebar.build_sub_models(spec);
+    coord_rebar.build(spec);
 
-    fe2::NonlinearSubModelEvolver rebar_ev(coord_rebar.sub_models()[0], fc, ".", 9999);
+    fe2::NonlinearSubModelEvolver rebar_ev(coord_rebar.domains()[0], fc, ".", 9999);
     rebar_ev.set_rebar_material(200000.0, 420.0, 0.01);
-    rebar_ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    rebar_ev.set_regularization_policy(fe2::Correction::none, 0.0);
     const auto r_rebar = rebar_ev.solve_step(0.0);
 
     // reinforced evolver converges
@@ -159,12 +159,12 @@ TEST_CASE_FIXTURE(QuietSolvers, "adaptive sub-stepping converges for larger incr
     auto ek = make_ek(
         0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{ek});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{ek});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
     const auto r0 = ev.solve_step(0.0);
     // initial solve converges
     REQUIRE(r0.converged);
@@ -173,9 +173,9 @@ TEST_CASE_FIXTURE(QuietSolvers, "adaptive sub-stepping converges for larger incr
     // arc-length mode can be enabled
     CHECK(ev.arc_length_active());
 
-    fe2::SectionKinematics kin_B = coord.sub_models()[0].kin_B;
+    fe2::SectionKinematics kin_B = coord.domains()[0].face_b;
     kin_B.u_local[0] = 5.0e-4;
-    ev.update_kinematics(coord.sub_models()[0].kin_A, kin_B);
+    ev.update_kinematics(coord.domains()[0].face_a, kin_B);
 
     const auto r1 = ev.solve_step(0.02);
     // adaptive sub-stepping converges for a larger increment
@@ -184,7 +184,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "adaptive sub-stepping converges for larger incr
     CHECK(r1.max_displacement > r0.max_displacement);
 
     kin_B.u_local[0] = 8.0e-4;
-    ev.update_kinematics(coord.sub_models()[0].kin_A, kin_B);
+    ev.update_kinematics(coord.domains()[0].face_a, kin_B);
 
     const auto r2 = ev.solve_step(0.04);
     // a second adaptive increment also converges
@@ -201,12 +201,12 @@ TEST_CASE_FIXTURE(QuietSolvers, "adaptive sub-stepping accepts completion exactl
     auto ek = make_ek(
         0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{ek});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{ek});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
     const auto r0 = ev.solve_step(0.0);
     // initial solve converges
     REQUIRE(r0.converged);
@@ -214,9 +214,9 @@ TEST_CASE_FIXTURE(QuietSolvers, "adaptive sub-stepping accepts completion exactl
     ev.enable_arc_length(true);
     ev.set_adaptive_substepping_limits(2, 10);
 
-    fe2::SectionKinematics kin_B = coord.sub_models()[0].kin_B;
+    fe2::SectionKinematics kin_B = coord.domains()[0].face_b;
     kin_B.u_local[0] = 5.0e-4;
-    ev.update_kinematics(coord.sub_models()[0].kin_A, kin_B);
+    ev.update_kinematics(coord.domains()[0].face_a, kin_B);
 
     const auto r1 = ev.solve_step(0.02);
     INFO("adaptive_substeps = " << r1.adaptive_substeps << " (budget 2)");
@@ -240,12 +240,12 @@ TEST_CASE_FIXTURE(QuietSolvers, "first solve honours the initial bisection contr
     auto ek = make_ek(
         0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{ek});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{ek});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
     ev.set_incremental_params(4, 3);
 
     const auto solve = ev.solve_step(0.0);
@@ -269,12 +269,12 @@ TEST_CASE_FIXTURE(QuietSolvers, "first solve can start in arc-length mode")
     auto ek = make_ek(
         0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{ek});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{ek});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
     ev.set_incremental_params(2, 2);
     ev.enable_arc_length(true);
 
@@ -295,12 +295,12 @@ TEST_CASE_FIXTURE(QuietSolvers, "tail rescue policy stays dormant on an easy fir
     auto ek = make_ek(
         0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{ek});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{ek});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
     ev.set_incremental_params(2, 2);
     ev.enable_arc_length(true);
     ev.set_adaptive_tail_rescue_policy(2, 0.75, 8, 2, 0.5);
@@ -346,10 +346,10 @@ TEST_CASE_FIXTURE(QuietSolvers, "mode-specific homogenized responses")
         // sub-model converges for the pure load case
         CHECK(solved.result.converged);
         // homogenized response is available
-        CHECK(solved.response.status != fe2::ResponseStatus::SolveFailed);
+        CHECK(solved.response.status != fe2::ResponseStatus::solve_failed);
         // elastic reference cases use the condensed linearized tangent
-        CHECK(solved.response.tangent_scheme
-                  == fe2::TangentLinearizationScheme::LinearizedCondensation);
+        CHECK(solved.response.scheme
+                  == fe2::TangentScheme::condensed);
         // condensed linearisation leaves perturbation sizes at zero
         CHECK(std::all_of(solved.response.perturbation_sizes.begin(),
                           solved.response.perturbation_sizes.end(),
@@ -365,7 +365,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "mode-specific homogenized responses")
         // condensed linearisation requires no perturbation solves
         CHECK(solved.response.failed_perturbations == 0);
         // elastic reference cases expose a force/tangent pair flagged as consistent
-        CHECK(solved.response.forces_consistent_with_tangent);
+        CHECK(solved.response.consistent);
         // the tangent diagonal of the excited mode stays positive
         CHECK(solved.response.tangent(load_case.tangent_diag, load_case.tangent_diag) > 0.0);
 
@@ -475,12 +475,12 @@ TEST_CASE_FIXTURE(QuietSolvers, "crack summary reports a missing damage scalar a
     auto ek = make_ek(
         0, Eigen::Vector3d{8.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{ek});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{ek});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
     ev.set_min_crack_opening(0.0);
 
     const auto solve = ev.solve_step(0.0);
@@ -516,12 +516,12 @@ TEST_CASE_FIXTURE(QuietSolvers, "local solver unloads from a cracked state")
     auto ek = make_ek(
         0, Eigen::Vector3d{8.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{ek});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{ek});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
     ev.set_min_crack_opening(0.0);
 
     const auto cracked = ev.solve_step(0.0);
@@ -530,9 +530,9 @@ TEST_CASE_FIXTURE(QuietSolvers, "local solver unloads from a cracked state")
     // successful cracked step reports no failure cause
     CHECK(cracked.failure_cause == fe2::SubModelFailureCause::None);
 
-    fe2::SectionKinematics unload_kin = coord.sub_models()[0].kin_B;
+    fe2::SectionKinematics unload_kin = coord.domains()[0].face_b;
     unload_kin.u_local[0] = 4.0e-4;
-    ev.update_kinematics(coord.sub_models()[0].kin_A, unload_kin);
+    ev.update_kinematics(coord.domains()[0].face_a, unload_kin);
 
     const auto unloaded = ev.solve_step(0.1);
     // unloading from a cracked state converges in the local solver
@@ -549,12 +549,12 @@ TEST_CASE_FIXTURE(QuietSolvers, "local checkpoint restores the path-dependent st
     auto ek = make_ek(
         0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{ek});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{ek});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
     ev.set_min_crack_opening(0.0);
 
     const auto elastic = ev.solve_step(0.0);
@@ -564,9 +564,9 @@ TEST_CASE_FIXTURE(QuietSolvers, "local checkpoint restores the path-dependent st
     // elastic reference step converges before checkpoint capture
     REQUIRE(elastic.converged);
 
-    fe2::SectionKinematics cracked_kin = coord.sub_models()[0].kin_B;
+    fe2::SectionKinematics cracked_kin = coord.domains()[0].face_b;
     cracked_kin.u_local[0] = 8.0e-4;
-    ev.update_kinematics(coord.sub_models()[0].kin_A, cracked_kin);
+    ev.update_kinematics(coord.domains()[0].face_a, cracked_kin);
 
     const auto cracked = ev.solve_step(0.1);
     const auto cracked_response = ev.section_response(W, H, 1.0e-6);
@@ -597,12 +597,12 @@ TEST_CASE_FIXTURE(QuietSolvers, "trial-mode adaptive checkpoint restores the com
     auto ek = make_ek(
         0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{ek});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{ek});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
 
     const auto base = ev.solve_step(0.0);
     const auto base_response = ev.section_response(W, H, 1.0e-6);
@@ -615,9 +615,9 @@ TEST_CASE_FIXTURE(QuietSolvers, "trial-mode adaptive checkpoint restores the com
     ev.set_auto_commit(false);
     ev.set_adaptive_substepping_limits(2, 10);
 
-    fe2::SectionKinematics kin_B = coord.sub_models()[0].kin_B;
+    fe2::SectionKinematics kin_B = coord.domains()[0].face_b;
     kin_B.u_local[0] = 5.0e-4;
-    ev.update_kinematics(coord.sub_models()[0].kin_A, kin_B);
+    ev.update_kinematics(coord.domains()[0].face_a, kin_B);
 
     const auto trial = ev.solve_step(0.02);
     const auto trial_response = ev.section_response(W, H, 1.0e-6);
@@ -651,12 +651,12 @@ TEST_CASE_FIXTURE(QuietSolvers, "uninitialized checkpoint resets the persistent 
     auto ek = make_ek(
         0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{ek});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{ek});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
 
     const auto virgin_checkpoint = ev.capture_checkpoint();
     const auto first = ev.solve_step(0.0);
@@ -666,7 +666,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "uninitialized checkpoint resets the persistent 
     ev.restore_checkpoint(virgin_checkpoint);
     const auto restored = ev.section_response(W, H, 1.0e-6);
     // restoring a pre-build checkpoint clears the persistent local model state
-    CHECK(restored.status == fe2::ResponseStatus::NotReady);
+    CHECK(restored.status == fe2::ResponseStatus::not_ready);
 
     const auto rerun = ev.solve_step(0.0);
     // after restoring the virgin checkpoint the sub-model can be rebuilt and solved again
@@ -734,14 +734,14 @@ TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe factory maps fracture energy and lengt
 
     const double W = 0.20;
     const double H = 0.20;
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{
         make_ek(0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero())});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
     const double lb_local =
         fe2::NonlinearSubModelEvolver::default_local_length_scale_mm(
-            coord.sub_models()[0]);
+            coord.domains()[0]);
     // default local crack-band length follows Ko-Bathe's max-side interpretation
     CHECK(std::abs(lb_local - 250.0) < 1.0e-12);
 }
@@ -759,12 +759,12 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator matches forced finite differ
         0, Eigen::Vector3d{5.0e-5, 1.25e-5, -0.75e-5},
         Eigen::Vector3d{1.0e-5, 0.5e-5, -0.75e-5});
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{ek});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{ek});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
 
     const auto solve = ev.solve_step(0.0);
     // mixed elastic reference case converges before operator comparison
@@ -772,28 +772,28 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator matches forced finite differ
 
     const auto condensed = ev.section_response(W, H, 1.0e-6);
     // production path uses linearized condensation in the comparison case
-    CHECK(condensed.tangent_scheme
-              == fe2::TangentLinearizationScheme::LinearizedCondensation);
+    CHECK(condensed.scheme
+              == fe2::TangentScheme::condensed);
     // production path reports the preferred tangent computation mode
-    CHECK(condensed.tangent_mode_requested
-              == fe2::TangentComputationMode::PreferLinearizedCondensation);
+    CHECK(condensed.requested
+              == fe2::TangentMode::condensed);
     // production path reports a successful condensed operator
     CHECK(condensed.condensed_tangent_status
-              == fe2::CondensedTangentStatus::Success);
+              == fe2::CondensationStatus::success);
 
     ev.set_tangent_computation_mode(
-        fe2::TangentComputationMode::ForceAdaptiveFiniteDifference);
+        fe2::TangentMode::fd_only);
     const auto forced_fd = ev.section_response(W, H, 1.0e-6);
 
     // validation path can force the adaptive finite-difference tangent
-    CHECK(forced_fd.tangent_scheme
-              == fe2::TangentLinearizationScheme::AdaptiveFiniteDifference);
+    CHECK(forced_fd.scheme
+              == fe2::TangentScheme::adaptive_fd);
     // forced validation path reports the requested tangent mode
-    CHECK(forced_fd.tangent_mode_requested
-              == fe2::TangentComputationMode::ForceAdaptiveFiniteDifference);
+    CHECK(forced_fd.requested
+              == fe2::TangentMode::fd_only);
     // forced validation path records that condensation was intentionally skipped
     CHECK(forced_fd.condensed_tangent_status
-              == fe2::CondensedTangentStatus::ForcedAdaptiveFiniteDifference);
+              == fe2::CondensationStatus::forced_fd);
     // forced FD comparison case resolves all perturbations
     CHECK(forced_fd.failed_perturbations == 0);
 
@@ -820,22 +820,22 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator accepts the elasti
         0, Eigen::Vector3d{5.0e-5, 1.25e-5, -0.75e-5},
         Eigen::Vector3d{1.0e-5, 0.5e-5, -0.75e-5});
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{ek});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{ek});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
 
     const auto solve = ev.solve_step(0.0);
     // mixed elastic reference case converges before validated acceptance
     REQUIRE(solve.converged);
 
     ev.set_tangent_computation_mode(
-        fe2::TangentComputationMode::
-            ValidateCondensationAgainstAdaptiveFiniteDifference);
+        fe2::TangentMode::
+            checked);
     ev.set_tangent_validation_norm(
-        fe2::TangentValidationNormKind::StateWeightedFrobenius);
+        fe2::Norm::state_weighted);
     ev.set_tangent_validation_relative_tolerance(7.5e-2);
     const auto validated = ev.section_response(W, H, 1.0e-6);
 
@@ -846,23 +846,23 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator accepts the elasti
          << validated.tangent_validation_max_column_gap);
 
     // validated path reports the requested runtime audit mode
-    CHECK(validated.tangent_mode_requested
-              == fe2::TangentComputationMode::
-                  ValidateCondensationAgainstAdaptiveFiniteDifference);
+    CHECK(validated.requested
+              == fe2::TangentMode::
+                  checked);
     // validated path reports the state-weighted norm
     CHECK(validated.tangent_validation_norm
-              == fe2::TangentValidationNormKind::StateWeightedFrobenius);
+              == fe2::Norm::state_weighted);
     // accepted runtime audit keeps the condensed tangent in production
-    CHECK(validated.tangent_scheme
-              == fe2::TangentLinearizationScheme::LinearizedCondensation);
+    CHECK(validated.scheme
+              == fe2::TangentScheme::condensed);
     // accepted runtime audit preserves the condensed success status
     CHECK(validated.condensed_tangent_status
-              == fe2::CondensedTangentStatus::Success);
+              == fe2::CondensationStatus::success);
     // accepted runtime audit reports a successful FD validation
     CHECK(validated.tangent_validation_status
-              == fe2::TangentValidationStatus::Accepted);
+              == fe2::CheckStatus::accepted);
     // accepted runtime audit remains a production-quality response
-    CHECK(validated.status == fe2::ResponseStatus::Ok);
+    CHECK(validated.status == fe2::ResponseStatus::ok);
     // validated condensed operator satisfies the matrix-gap tolerance
     CHECK(validated.tangent_validation_relative_gap
               <= validated.tangent_validation_relative_tolerance);
@@ -883,27 +883,27 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator rejects with a str
         0, Eigen::Vector3d{1.0e-4, 2.5e-5, -1.5e-5},
         Eigen::Vector3d{2.0e-5, 1.0e-5, -1.5e-5});
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{ek});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{ek});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
 
     const auto solve = ev.solve_step(0.0);
     // mixed elastic reference case converges before validated rejection
     REQUIRE(solve.converged);
 
     ev.set_tangent_computation_mode(
-        fe2::TangentComputationMode::
-            ValidateCondensationAgainstAdaptiveFiniteDifference);
+        fe2::TangentMode::
+            checked);
     ev.set_tangent_validation_norm(
-        fe2::TangentValidationNormKind::RelativeFrobenius);
+        fe2::Norm::relative);
     ev.set_tangent_validation_relative_tolerance(1.0e-8);
     const auto validated = ev.section_response(W, H, 1.0e-6);
 
     ev.set_tangent_computation_mode(
-        fe2::TangentComputationMode::ForceAdaptiveFiniteDifference);
+        fe2::TangentMode::fd_only);
     const auto forced_fd = ev.section_response(W, H, 1.0e-6);
 
     const double tangent_gap =
@@ -915,19 +915,19 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator rejects with a str
          << validated.tangent_validation_max_column_gap);
 
     // rejected runtime audit falls back to adaptive finite differences
-    CHECK(validated.tangent_scheme
-              == fe2::TangentLinearizationScheme::AdaptiveFiniteDifference);
+    CHECK(validated.scheme
+              == fe2::TangentScheme::adaptive_fd);
     // the strict rejection case keeps the relative Frobenius norm available
     CHECK(validated.tangent_validation_norm
-              == fe2::TangentValidationNormKind::RelativeFrobenius);
+              == fe2::Norm::relative);
     // rejected runtime audit exposes validation rejection explicitly
     CHECK(validated.condensed_tangent_status
-              == fe2::CondensedTangentStatus::ValidationRejected);
+              == fe2::CondensationStatus::rejected);
     // rejected runtime audit reports the failed validation
     CHECK(validated.tangent_validation_status
-              == fe2::TangentValidationStatus::Rejected);
+              == fe2::CheckStatus::rejected);
     // rejected runtime audit degrades the response instead of hiding the fallback
-    CHECK(validated.status == fe2::ResponseStatus::Degraded);
+    CHECK(validated.status == fe2::ResponseStatus::degraded);
     // strict runtime audit rejects because the measured gap exceeds tolerance
     CHECK(validated.tangent_validation_relative_gap
               > validated.tangent_validation_relative_tolerance);
@@ -945,36 +945,36 @@ TEST_CASE_FIXTURE(QuietSolvers, "every validation norm sees agreement in an elas
         0, Eigen::Vector3d{1.0e-5, 2.5e-6, -1.5e-6},
         Eigen::Vector3d{2.0e-6, 1.0e-6, -1.5e-6});
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{ek});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{ek});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
 
     const auto solve = ev.solve_step(0.0);
     // mixed elastic reference case converges before norm comparison
     REQUIRE(solve.converged);
 
     ev.set_tangent_computation_mode(
-        fe2::TangentComputationMode::
-            ValidateCondensationAgainstAdaptiveFiniteDifference);
+        fe2::TangentMode::
+            checked);
     ev.set_tangent_validation_relative_tolerance(1.0);
 
     ev.set_tangent_validation_norm(
-        fe2::TangentValidationNormKind::RelativeFrobenius);
+        fe2::Norm::relative);
     const auto frobenius = ev.section_response(W, H, 1.0e-6);
 
     ev.set_tangent_validation_norm(
-        fe2::TangentValidationNormKind::StateWeightedFrobenius);
+        fe2::Norm::state_weighted);
     const auto state_weighted = ev.section_response(W, H, 1.0e-6);
 
     ev.set_tangent_validation_norm(
-        fe2::TangentValidationNormKind::SectionPowerScaledFrobenius);
+        fe2::Norm::power_scaled);
     const auto section_power = ev.section_response(W, H, 1.0e-6);
 
     ev.set_tangent_validation_norm(
-        fe2::TangentValidationNormKind::DualEnergyScaled);
+        fe2::Norm::dual_energy);
     ev.set_tangent_validation_max_column_tolerance(1.0);
     const auto dual_energy = ev.section_response(W, H, 1.0e-6);
 
@@ -997,16 +997,16 @@ TEST_CASE_FIXTURE(QuietSolvers, "every validation norm sees agreement in an elas
 
     // the relative Frobenius path reports its norm kind
     CHECK(frobenius.tangent_validation_norm
-              == fe2::TangentValidationNormKind::RelativeFrobenius);
+              == fe2::Norm::relative);
     // state-weighted path reports its norm kind
     CHECK(state_weighted.tangent_validation_norm
-              == fe2::TangentValidationNormKind::StateWeightedFrobenius);
+              == fe2::Norm::state_weighted);
     // section-power path reports its norm kind
     CHECK(section_power.tangent_validation_norm
-              == fe2::TangentValidationNormKind::SectionPowerScaledFrobenius);
+              == fe2::Norm::power_scaled);
     // dual-energy path reports its norm kind
     CHECK(dual_energy.tangent_validation_norm
-              == fe2::TangentValidationNormKind::DualEnergyScaled);
+              == fe2::Norm::dual_energy);
     // the relative Frobenius norm keeps identity row scaling
     CHECK(std::all_of(frobenius.tangent_validation_row_scales.begin(),
                       frobenius.tangent_validation_row_scales.end(),
@@ -1037,12 +1037,12 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator reuses the symbolic pattern"
         0, Eigen::Vector3d{8.0e-5, -1.5e-5, 1.0e-5},
         Eigen::Vector3d{1.0e-5, -2.0e-5, 1.5e-5});
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(fe2::ElementKinematics{ek});
-    coord.build_sub_models(fe2::SubModelSpec{W, H, 2, 2, 4});
+    fe2::Coordinator coord;
+    coord.add(fe2::BeamEnds{ek});
+    coord.build(fe2::SubModelSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
 
     const auto solve = ev.solve_step(0.0);
     // mixed elastic reference case converges before pattern reuse audit
@@ -1052,9 +1052,9 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator reuses the symbolic pattern"
     const auto second = ev.section_response(W, H, 1.0e-6);
 
     // first condensed response is available
-    CHECK(first.condensed_tangent_status == fe2::CondensedTangentStatus::Success);
+    CHECK(first.condensed_tangent_status == fe2::CondensationStatus::success);
     // second condensed response is available
-    CHECK(second.condensed_tangent_status == fe2::CondensedTangentStatus::Success);
+    CHECK(second.condensed_tangent_status == fe2::CondensationStatus::success);
     // first condensed call performs the initial symbolic analysis
     CHECK(!first.condensed_pattern_reused);
     // second condensed call reuses the symbolic factorization pattern
@@ -1079,9 +1079,9 @@ namespace {
 constexpr double kMoveW = 0.30;
 constexpr double kMoveH = 0.40;
 
-void build_reinforced_site(fe2::MultiscaleCoordinator& coord)
+void build_reinforced_site(fe2::Coordinator& coord)
 {
-    coord.add_critical_element(make_ek(
+    coord.add(make_ek(
         0, Eigen::Vector3d{5.0e-5, 0.0, 0.0}, Eigen::Vector3d::Zero()));
     fe2::SubModelSpec spec{kMoveW, kMoveH, 2, 2, 4};
     spec.rebar_bars = {
@@ -1090,25 +1090,25 @@ void build_reinforced_site(fe2::MultiscaleCoordinator& coord)
         {-kMoveW / 2 + 0.04,  kMoveH / 2 - 0.04, 3.14e-4},
         { kMoveW / 2 - 0.04,  kMoveH / 2 - 0.04, 3.14e-4},
     };
-    coord.build_sub_models(spec);
+    coord.build(spec);
 }
 
 void configure_reinforced(fe2::NonlinearSubModelEvolver& ev)
 {
     ev.set_rebar_material(200000.0, 420.0, 0.01);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
 }
 
 // Subsequent macro step in the elastic range (cracking starts near 1e-4).
 [[nodiscard]] fe2::SubModelSolverResult solve_axial_step(
     fe2::NonlinearSubModelEvolver& ev,
-    fe2::MultiscaleCoordinator& coord,
+    fe2::Coordinator& coord,
     double axial_u,
     double time)
 {
-    fe2::SectionKinematics kin_B = coord.sub_models()[0].kin_B;
+    fe2::SectionKinematics kin_B = coord.domains()[0].face_b;
     kin_B.u_local[0] = axial_u;
-    ev.update_kinematics(coord.sub_models()[0].kin_A, kin_B);
+    ev.update_kinematics(coord.domains()[0].face_a, kin_B);
     return ev.solve_step(time);
 }
 
@@ -1135,19 +1135,19 @@ void check_same_response(fe2::NonlinearSubModelEvolver& moved,
 
 TEST_CASE_FIXTURE(QuietSolvers, "evolver relocated by vector growth after its first solve keeps solving")
 {
-    fe2::MultiscaleCoordinator coord_twin;
-    fe2::MultiscaleCoordinator coord_moved;
-    fe2::MultiscaleCoordinator coord_filler;
+    fe2::Coordinator coord_twin;
+    fe2::Coordinator coord_moved;
+    fe2::Coordinator coord_filler;
     build_reinforced_site(coord_twin);
     build_reinforced_site(coord_moved);
     build_reinforced_site(coord_filler);
 
-    fe2::NonlinearSubModelEvolver twin(coord_twin.sub_models()[0], 30.0, ".", 9999);
+    fe2::NonlinearSubModelEvolver twin(coord_twin.domains()[0], 30.0, ".", 9999);
     configure_reinforced(twin);
 
     std::vector<fe2::NonlinearSubModelEvolver> pool;
     pool.reserve(1);
-    pool.emplace_back(coord_moved.sub_models()[0], 30.0, ".", 9999);
+    pool.emplace_back(coord_moved.domains()[0], 30.0, ".", 9999);
     configure_reinforced(pool.front());
 
     // both first solves converge
@@ -1157,7 +1157,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "evolver relocated by vector growth after its fi
     // Growing past the reserved capacity move-constructs the solved evolver
     // into new storage and destroys the old element, SNES context included.
     const auto capacity_before = pool.capacity();
-    pool.emplace_back(coord_filler.sub_models()[0], 30.0, ".", 9999);
+    pool.emplace_back(coord_filler.domains()[0], 30.0, ".", 9999);
     // the vector reallocated
     REQUIRE(pool.capacity() > capacity_before);
 
@@ -1169,17 +1169,17 @@ TEST_CASE_FIXTURE(QuietSolvers, "evolver relocated by vector growth after its fi
 
 TEST_CASE_FIXTURE(QuietSolvers, "move-constructed and move-assigned evolvers solve like an unmoved twin")
 {
-    fe2::MultiscaleCoordinator coord_twin;
-    fe2::MultiscaleCoordinator coord_moved;
-    fe2::MultiscaleCoordinator coord_spare;
+    fe2::Coordinator coord_twin;
+    fe2::Coordinator coord_moved;
+    fe2::Coordinator coord_spare;
     build_reinforced_site(coord_twin);
     build_reinforced_site(coord_moved);
     build_reinforced_site(coord_spare);
 
-    fe2::NonlinearSubModelEvolver twin(coord_twin.sub_models()[0], 30.0, ".", 9999);
+    fe2::NonlinearSubModelEvolver twin(coord_twin.domains()[0], 30.0, ".", 9999);
     configure_reinforced(twin);
     fe2::NonlinearSubModelEvolver source(
-        coord_moved.sub_models()[0], 30.0, ".", 9999);
+        coord_moved.domains()[0], 30.0, ".", 9999);
     configure_reinforced(source);
 
     // both first solves converge
@@ -1196,7 +1196,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "move-constructed and move-assigned evolvers sol
 
     // Move assignment over an evolver that owns a live SNES of its own.
     fe2::NonlinearSubModelEvolver target(
-        coord_spare.sub_models()[0], 30.0, ".", 9999);
+        coord_spare.domains()[0], 30.0, ".", 9999);
     configure_reinforced(target);
     // the overwritten evolver had solved before
     REQUIRE(target.solve_step(0.0).converged);

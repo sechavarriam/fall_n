@@ -317,20 +317,20 @@ run_real_xfem_staggered(
     out.local_elapsed_seconds = replay.total_elapsed_seconds;
 
     const auto& R = replay.homogenized_response;
-    if (!replay.completed() || !R.is_well_formed() ||
-        R.D_hom.rows() < 2 || R.D_hom.cols() < 2 ||
-        R.f_hom.size() < 2 || R.eps_ref.size() < 2) {
+    if (!replay.completed() || !R.is_valid() ||
+        R.tangent.rows() < 2 || R.tangent.cols() < 2 ||
+        R.resultants.size() < 2 || R.strain_ref.size() < 2) {
         out.final_residual = std::numeric_limits<double>::infinity();
         return out;
     }
 
     Eigen::Matrix2d D_target = Eigen::Matrix2d::Zero();
-    D_target(0,0) = R.D_hom(0,0);
-    D_target(0,1) = R.D_hom(0,1);
-    D_target(1,0) = R.D_hom(1,0);
-    D_target(1,1) = R.D_hom(1,1);
-    Eigen::Vector2d f_target{R.f_hom(0), R.f_hom(1)};
-    Eigen::Vector2d eps_target{R.eps_ref(0), R.eps_ref(1)};
+    D_target(0,0) = R.tangent(0,0);
+    D_target(0,1) = R.tangent(0,1);
+    D_target(1,0) = R.tangent(1,0);
+    D_target(1,1) = R.tangent(1,1);
+    Eigen::Vector2d f_target{R.resultants(0), R.resultants(1)};
+    Eigen::Vector2d eps_target{R.strain_ref(0), R.strain_ref(1)};
 
     out = run_staggered_toward_target(o, D_target, f_target, eps_target);
     out.local_status = replay.status;
@@ -376,7 +376,7 @@ trigger_sample_for_site(
     patch.z_over_l = site.z_over_l;
     const auto packet = fall_n::make_reduced_rc_managed_section_history_packet(
         per_site, patch);
-    return fall_n::fe2::history::accumulated_material_history_work(packet.samples);
+    return fall_n::fe2::history::integrate_work(packet.samples);
 }
 
 void emit_json(const std::filesystem::path& path,

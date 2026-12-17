@@ -46,185 +46,185 @@
 
 namespace fall_n::fe2::history {
 
-enum class MaterialHistoryTransferDirection {
-    MacroToLocal,
-    LocalToMacro,
-    BidirectionalAudit
+enum class Direction {
+    down,
+    up,
+    both
 };
 
-enum class MaterialHistorySiteRole {
-    Unknown,
-    StructuralFiber,
-    EmbeddedRebar,
-    TrussRebar,
-    ContinuumMaterialPoint,
-    XfemCohesiveBridge,
-    SectionResultant
+enum class Role {
+    unknown,
+    fiber,
+    embedded_rebar,
+    truss_rebar,
+    continuum_point,
+    cohesive_bridge,
+    section
 };
 
-enum class MaterialHistoryMeasureKind {
-    Unknown,
-    UniaxialStrainStress,
-    SectionGeneralized,
-    ContinuumVoigt,
-    CrackOpeningTraction
+enum class Measure {
+    unknown,
+    uniaxial,
+    section,
+    voigt,
+    crack_opening
 };
 
-enum class MaterialHistorySeedPolicy {
-    None,
-    SeedLastAcceptedState,
-    ReplayFullHistory,
-    SeedThenReplayIncrement
+enum class Seeding {
+    none,
+    last_accepted,
+    full_replay,
+    seed_replay
 };
 
-[[nodiscard]] constexpr std::array<fall_n::util::Label<MaterialHistoryTransferDirection>, 3> labels(MaterialHistoryTransferDirection) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<Direction>, 3> labels(Direction) noexcept
 {
-    using enum MaterialHistoryTransferDirection;
-    return {{{MacroToLocal, "macro_to_local"},
-             {LocalToMacro, "local_to_macro"},
-             {BidirectionalAudit, "bidirectional_audit"}}};
+    using enum Direction;
+    return {{{down, "macro_to_local"},
+             {up, "local_to_macro"},
+             {both, "bidirectional_audit"}}};
 }
-static_assert(fall_n::util::is_complete(labels(MaterialHistoryTransferDirection{})));
+static_assert(fall_n::util::is_complete(labels(Direction{})));
 
-[[nodiscard]] constexpr std::string_view to_string(MaterialHistoryTransferDirection direction) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Direction direction) noexcept
 {
     return fall_n::util::to_string(direction);
 }
 
-[[nodiscard]] constexpr std::array<fall_n::util::Label<MaterialHistorySiteRole>, 7> labels(MaterialHistorySiteRole) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<Role>, 7> labels(Role) noexcept
 {
-    using enum MaterialHistorySiteRole;
-    return {{{Unknown, "unknown"},
-             {StructuralFiber, "structural_fiber"},
-             {EmbeddedRebar, "embedded_rebar"},
-             {TrussRebar, "truss_rebar"},
-             {ContinuumMaterialPoint, "continuum_material_point"},
-             {XfemCohesiveBridge, "xfem_cohesive_bridge"},
-             {SectionResultant, "section_resultant"}}};
+    using enum Role;
+    return {{{unknown, "unknown"},
+             {fiber, "structural_fiber"},
+             {embedded_rebar, "embedded_rebar"},
+             {truss_rebar, "truss_rebar"},
+             {continuum_point, "continuum_material_point"},
+             {cohesive_bridge, "xfem_cohesive_bridge"},
+             {section, "section_resultant"}}};
 }
-static_assert(fall_n::util::is_complete(labels(MaterialHistorySiteRole{})));
+static_assert(fall_n::util::is_complete(labels(Role{})));
 
-[[nodiscard]] constexpr std::string_view to_string(MaterialHistorySiteRole role) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Role role) noexcept
 {
     return fall_n::util::to_string(role);
 }
 
-[[nodiscard]] constexpr std::array<fall_n::util::Label<MaterialHistoryMeasureKind>, 5> labels(MaterialHistoryMeasureKind) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<Measure>, 5> labels(Measure) noexcept
 {
-    using enum MaterialHistoryMeasureKind;
-    return {{{Unknown, "unknown"},
-             {UniaxialStrainStress, "uniaxial_strain_stress"},
-             {SectionGeneralized, "section_generalized"},
-             {ContinuumVoigt, "continuum_voigt"},
-             {CrackOpeningTraction, "crack_opening_traction"}}};
+    using enum Measure;
+    return {{{unknown, "unknown"},
+             {uniaxial, "uniaxial_strain_stress"},
+             {section, "section_generalized"},
+             {voigt, "continuum_voigt"},
+             {crack_opening, "crack_opening_traction"}}};
 }
-static_assert(fall_n::util::is_complete(labels(MaterialHistoryMeasureKind{})));
+static_assert(fall_n::util::is_complete(labels(Measure{})));
 
-[[nodiscard]] constexpr std::string_view to_string(MaterialHistoryMeasureKind kind) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Measure kind) noexcept
 {
     return fall_n::util::to_string(kind);
 }
 
-[[nodiscard]] constexpr std::array<fall_n::util::Label<MaterialHistorySeedPolicy>, 4> labels(MaterialHistorySeedPolicy) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<Seeding>, 4> labels(Seeding) noexcept
 {
-    using enum MaterialHistorySeedPolicy;
-    return {{{None, "none"},
-             {SeedLastAcceptedState, "seed_last_accepted_state"},
-             {ReplayFullHistory, "replay_full_history"},
-             {SeedThenReplayIncrement, "seed_then_replay_increment"}}};
+    using enum Seeding;
+    return {{{none, "none"},
+             {last_accepted, "seed_last_accepted_state"},
+             {full_replay, "replay_full_history"},
+             {seed_replay, "seed_then_replay_increment"}}};
 }
-static_assert(fall_n::util::is_complete(labels(MaterialHistorySeedPolicy{})));
+static_assert(fall_n::util::is_complete(labels(Seeding{})));
 
-[[nodiscard]] constexpr std::string_view to_string(MaterialHistorySeedPolicy policy) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Seeding policy) noexcept
 {
     return fall_n::util::to_string(policy);
 }
 
-[[nodiscard]] constexpr bool material_history_roles_are_transfer_compatible(
-    MaterialHistorySiteRole source,
-    MaterialHistorySiteRole target) noexcept
+[[nodiscard]] constexpr bool is_compatible(
+    Role source,
+    Role target) noexcept
 {
     if (source == target) {
         return true;
     }
 
     const bool source_is_rebar =
-        source == MaterialHistorySiteRole::StructuralFiber ||
-        source == MaterialHistorySiteRole::EmbeddedRebar ||
-        source == MaterialHistorySiteRole::TrussRebar;
+        source == Role::fiber ||
+        source == Role::embedded_rebar ||
+        source == Role::truss_rebar;
     const bool target_is_rebar =
-        target == MaterialHistorySiteRole::StructuralFiber ||
-        target == MaterialHistorySiteRole::EmbeddedRebar ||
-        target == MaterialHistorySiteRole::TrussRebar;
+        target == Role::fiber ||
+        target == Role::embedded_rebar ||
+        target == Role::truss_rebar;
     if (source_is_rebar && target_is_rebar) {
         return true;
     }
 
     const bool source_is_concrete =
-        source == MaterialHistorySiteRole::ContinuumMaterialPoint ||
-        source == MaterialHistorySiteRole::XfemCohesiveBridge;
+        source == Role::continuum_point ||
+        source == Role::cohesive_bridge;
     const bool target_is_concrete =
-        target == MaterialHistorySiteRole::ContinuumMaterialPoint ||
-        target == MaterialHistorySiteRole::XfemCohesiveBridge;
+        target == Role::continuum_point ||
+        target == Role::cohesive_bridge;
     return source_is_concrete && target_is_concrete;
 }
 
-struct MaterialHistorySiteKey {
-    CouplingSite site{};
-    MaterialHistorySiteRole role{MaterialHistorySiteRole::Unknown};
-    std::size_t local_site_index{0};
+struct Key {
+    Site site{};
+    Role role{Role::unknown};
+    std::size_t site_index{0};
     std::size_t material_index{0};
     double xi{0.0};
     double y{0.0};
     double z{0.0};
 
-    [[nodiscard]] bool same_discrete_site(
-        const MaterialHistorySiteKey& other,
+    [[nodiscard]] bool is_same(
+        const Key& other,
         double tolerance = 1.0e-10) const noexcept
     {
-        return site.macro_element_id == other.site.macro_element_id &&
-               site.section_gp == other.site.section_gp &&
+        return site.element_id == other.site.element_id &&
+               site.section_point == other.site.section_point &&
                role == other.role &&
-               local_site_index == other.local_site_index &&
+               site_index == other.site_index &&
                material_index == other.material_index &&
                std::abs(xi - other.xi) <= tolerance &&
                std::abs(y - other.y) <= tolerance &&
                std::abs(z - other.z) <= tolerance;
     }
 
-    [[nodiscard]] bool same_physical_site(
-        const MaterialHistorySiteKey& other,
+    [[nodiscard]] bool is_colocated(
+        const Key& other,
         double tolerance = 1.0e-10) const noexcept
     {
-        return site.macro_element_id == other.site.macro_element_id &&
-               site.section_gp == other.site.section_gp &&
-               material_history_roles_are_transfer_compatible(role, other.role) &&
+        return site.element_id == other.site.element_id &&
+               site.section_point == other.site.section_point &&
+               is_compatible(role, other.role) &&
                std::abs(xi - other.xi) <= tolerance &&
                std::abs(y - other.y) <= tolerance &&
                std::abs(z - other.z) <= tolerance;
     }
 };
 
-struct MaterialHistoryStateBlob {
-    std::string type_tag{};
+struct StateBytes {
+    std::string tag{};
     std::vector<std::byte> bytes{};
 
     [[nodiscard]] bool empty() const noexcept { return bytes.empty(); }
     [[nodiscard]] std::size_t size() const noexcept { return bytes.size(); }
 };
 
-struct MaterialHistorySample {
-    MaterialHistorySiteKey site_key{};
-    MaterialHistoryMeasureKind measure_kind{
-        MaterialHistoryMeasureKind::Unknown};
-    double pseudo_time{0.0};
+struct Sample {
+    Key key{};
+    Measure measure{
+        Measure::unknown};
+    double time{0.0};
     double physical_time{0.0};
     Eigen::VectorXd kinematic{};
     Eigen::VectorXd conjugate{};
-    MaterialHistoryStateBlob state{};
+    StateBytes state{};
     bool committed{true};
 
-    [[nodiscard]] bool has_compatible_measures() const noexcept
+    [[nodiscard]] bool has_measures() const noexcept
     {
         return kinematic.size() > 0 &&
                kinematic.size() == conjugate.size() &&
@@ -234,21 +234,21 @@ struct MaterialHistorySample {
 
     [[nodiscard]] double instantaneous_power_density() const noexcept
     {
-        return has_compatible_measures() ? kinematic.dot(conjugate) : 0.0;
+        return has_measures() ? kinematic.dot(conjugate) : 0.0;
     }
 };
 
-struct MaterialHistoryTransferPacket {
-    MaterialHistoryTransferDirection direction{
-        MaterialHistoryTransferDirection::MacroToLocal};
-    MaterialHistorySeedPolicy seed_policy{
-        MaterialHistorySeedPolicy::SeedLastAcceptedState};
-    std::string source_label{};
-    std::string target_label{};
-    std::vector<MaterialHistorySample> samples{};
+struct Ledger {
+    Direction direction{
+        Direction::down};
+    Seeding seeding{
+        Seeding::last_accepted};
+    std::string source{};
+    std::string target{};
+    std::vector<Sample> samples{};
 
     [[nodiscard]] bool empty() const noexcept { return samples.empty(); }
-    [[nodiscard]] const MaterialHistorySample* last_committed_sample() const noexcept
+    [[nodiscard]] const Sample* last_committed() const noexcept
     {
         for (auto it = samples.rbegin(); it != samples.rend(); ++it) {
             if (it->committed) {
@@ -260,31 +260,31 @@ struct MaterialHistoryTransferPacket {
 
     [[nodiscard]] bool has_state_seed() const noexcept
     {
-        const auto* last = last_committed_sample();
+        const auto* last = last_committed();
         return last != nullptr && !last->state.empty();
     }
 };
 
-struct MaterialHistoryTransferAudit {
+struct Comparison {
     bool compatible{false};
-    bool site_mapping_compatible{false};
-    bool state_available{false};
-    std::size_t sample_count{0};
+    bool sites_match{false};
+    bool has_state{false};
+    std::size_t num_samples{0};
     double source_work{0.0};
     double target_work{0.0};
-    double relative_work_gap{0.0};
+    double work_gap{0.0};
     double max_kinematic_gap{0.0};
     double max_conjugate_gap{0.0};
 };
 
 template <typename StateT>
-[[nodiscard]] MaterialHistoryStateBlob make_material_history_state_blob(
+[[nodiscard]] StateBytes pack(
     const StateT& state,
     std::string_view tag)
 requires mat::Serializable<StateT>
 {
-    MaterialHistoryStateBlob blob;
-    blob.type_tag = std::string(tag);
+    StateBytes blob;
+    blob.tag = std::string(tag);
     blob.bytes.resize(mat::serialized_size<StateT>());
     const auto written = mat::serialize(
         state, std::span<std::byte>(blob.bytes.data(), blob.bytes.size()), tag);
@@ -295,13 +295,13 @@ requires mat::Serializable<StateT>
 }
 
 template <typename StateT>
-[[nodiscard]] bool restore_material_history_state_blob(
-    const MaterialHistoryStateBlob& blob,
+[[nodiscard]] bool restore(
+    const StateBytes& blob,
     StateT& state,
     std::string_view expected_tag)
 requires mat::Serializable<StateT>
 {
-    if (blob.type_tag != expected_tag || blob.bytes.empty()) {
+    if (blob.tag != expected_tag || blob.bytes.empty()) {
         return false;
     }
     return mat::deserialize(
@@ -310,52 +310,52 @@ requires mat::Serializable<StateT>
         expected_tag);
 }
 
-[[nodiscard]] inline MaterialHistorySample make_uniaxial_material_history_sample(
-    MaterialHistorySiteKey key,
+[[nodiscard]] inline Sample make_uniaxial(
+    Key key,
     double strain,
     double stress,
     double pseudo_time = 0.0,
     double physical_time = 0.0)
 {
-    MaterialHistorySample sample;
-    sample.site_key = key;
-    sample.measure_kind = MaterialHistoryMeasureKind::UniaxialStrainStress;
-    sample.pseudo_time = pseudo_time;
+    Sample sample;
+    sample.key = key;
+    sample.measure = Measure::uniaxial;
+    sample.time = pseudo_time;
     sample.physical_time = physical_time;
     sample.kinematic = Eigen::VectorXd::Constant(1, strain);
     sample.conjugate = Eigen::VectorXd::Constant(1, stress);
     return sample;
 }
 
-[[nodiscard]] inline MaterialHistorySample make_material_history_sample(
-    MaterialHistorySiteKey key,
-    MaterialHistoryMeasureKind kind,
+[[nodiscard]] inline Sample make_sample(
+    Key key,
+    Measure kind,
     Eigen::VectorXd kinematic,
     Eigen::VectorXd conjugate,
     double pseudo_time = 0.0,
     double physical_time = 0.0)
 {
-    MaterialHistorySample sample;
-    sample.site_key = key;
-    sample.measure_kind = kind;
-    sample.pseudo_time = pseudo_time;
+    Sample sample;
+    sample.key = key;
+    sample.measure = kind;
+    sample.time = pseudo_time;
     sample.physical_time = physical_time;
     sample.kinematic = std::move(kinematic);
     sample.conjugate = std::move(conjugate);
     return sample;
 }
 
-[[nodiscard]] inline MaterialHistorySample
-make_section_generalized_material_history_sample(
-    MaterialHistorySiteKey key,
+[[nodiscard]] inline Sample
+make_section(
+    Key key,
     Eigen::VectorXd generalized_strain,
     Eigen::VectorXd generalized_resultant,
     double pseudo_time = 0.0,
     double physical_time = 0.0)
 {
-    return make_material_history_sample(
+    return make_sample(
         key,
-        MaterialHistoryMeasureKind::SectionGeneralized,
+        Measure::section,
         std::move(generalized_strain),
         std::move(generalized_resultant),
         pseudo_time,
@@ -363,8 +363,8 @@ make_section_generalized_material_history_sample(
 }
 
 template <typename StateT>
-[[nodiscard]] MaterialHistorySample make_uniaxial_material_history_sample(
-    MaterialHistorySiteKey key,
+[[nodiscard]] Sample make_uniaxial(
+    Key key,
     double strain,
     double stress,
     const StateT& state,
@@ -373,17 +373,17 @@ template <typename StateT>
     double physical_time = 0.0)
 requires mat::Serializable<StateT>
 {
-    auto sample = make_uniaxial_material_history_sample(
+    auto sample = make_uniaxial(
         key, strain, stress, pseudo_time, physical_time);
-    sample.state = make_material_history_state_blob(state, state_tag);
+    sample.state = pack(state, state_tag);
     return sample;
 }
 
-[[nodiscard]] inline double trapezoidal_material_history_work(
-    const MaterialHistorySample& a,
-    const MaterialHistorySample& b) noexcept
+[[nodiscard]] inline double integrate_work(
+    const Sample& a,
+    const Sample& b) noexcept
 {
-    if (!a.has_compatible_measures() || !b.has_compatible_measures() ||
+    if (!a.has_measures() || !b.has_measures() ||
         a.kinematic.size() != b.kinematic.size()) {
         return 0.0;
     }
@@ -392,39 +392,39 @@ requires mat::Serializable<StateT>
     return mean_conjugate.dot(delta);
 }
 
-[[nodiscard]] inline double accumulated_material_history_work(
-    std::span<const MaterialHistorySample> history) noexcept
+[[nodiscard]] inline double integrate_work(
+    std::span<const Sample> history) noexcept
 {
     if (history.size() < 2) {
         return 0.0;
     }
     double work = 0.0;
     for (std::size_t i = 1; i < history.size(); ++i) {
-        work += trapezoidal_material_history_work(history[i - 1], history[i]);
+        work += integrate_work(history[i - 1], history[i]);
     }
     return work;
 }
 
-[[nodiscard]] inline MaterialHistoryTransferAudit audit_material_history_transfer(
-    std::span<const MaterialHistorySample> source,
-    std::span<const MaterialHistorySample> target,
+[[nodiscard]] inline Comparison compare(
+    std::span<const Sample> source,
+    std::span<const Sample> target,
     double scale_floor = 1.0e-12) noexcept
 {
-    MaterialHistoryTransferAudit audit;
-    audit.sample_count = std::min(source.size(), target.size());
+    Comparison audit;
+    audit.num_samples = std::min(source.size(), target.size());
     audit.compatible =
-        audit.sample_count > 0 && source.size() == target.size();
-    audit.site_mapping_compatible = audit.compatible;
+        audit.num_samples > 0 && source.size() == target.size();
+    audit.sites_match = audit.compatible;
 
-    for (std::size_t i = 0; i < audit.sample_count; ++i) {
+    for (std::size_t i = 0; i < audit.num_samples; ++i) {
         const auto& s = source[i];
         const auto& t = target[i];
-        audit.site_mapping_compatible =
-            audit.site_mapping_compatible &&
-            s.site_key.same_physical_site(t.site_key);
-        const bool ok = s.measure_kind == t.measure_kind &&
-                        s.has_compatible_measures() &&
-                        t.has_compatible_measures() &&
+        audit.sites_match =
+            audit.sites_match &&
+            s.key.is_colocated(t.key);
+        const bool ok = s.measure == t.measure &&
+                        s.has_measures() &&
+                        t.has_measures() &&
                         s.kinematic.size() == t.kinematic.size();
         audit.compatible = audit.compatible && ok;
         if (!ok) {
@@ -436,17 +436,17 @@ requires mat::Serializable<StateT>
         audit.max_conjugate_gap = std::max(
             audit.max_conjugate_gap,
             (s.conjugate - t.conjugate).lpNorm<Eigen::Infinity>());
-        audit.state_available = audit.state_available ||
+        audit.has_state = audit.has_state ||
                                 (!s.state.empty() && !t.state.empty());
     }
 
-    audit.source_work = accumulated_material_history_work(source);
-    audit.target_work = accumulated_material_history_work(target);
+    audit.source_work = integrate_work(source);
+    audit.target_work = integrate_work(target);
     const double scale =
         std::max({std::abs(audit.source_work),
                   std::abs(audit.target_work),
                   scale_floor});
-    audit.relative_work_gap =
+    audit.work_gap =
         std::abs(audit.source_work - audit.target_work) / scale;
     return audit;
 }

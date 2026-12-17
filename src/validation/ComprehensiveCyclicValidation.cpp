@@ -707,25 +707,25 @@ std::vector<StepRecord> run_v2_fe2(
         kin_B_init.E  = v2::EC_COL;  kin_B_init.G = v2::GC_COL;
         kin_B_init.nu = v2::NU_RC;
 
-        fe2::ElementKinematics ek;
+        fe2::BeamEnds ek;
         ek.element_id = 0;
-        ek.kin_A = kin_A_init;
-        ek.kin_B = kin_B_init;
-        ek.endpoint_A = beam.geometry().position(std::array{-1.0});
-        ek.endpoint_B = beam.geometry().position(std::array{+1.0});
-        ek.up_direction = {1.0, 0.0, 0.0};
+        ek.face_a = kin_A_init;
+        ek.face_b = kin_B_init;
+        ek.point_a = beam.geometry().position(std::array{-1.0});
+        ek.point_b = beam.geometry().position(std::array{+1.0});
+        ek.up = {1.0, 0.0, 0.0};
 
-        fe2::MultiscaleCoordinator coordinator;
-        coordinator.add_critical_element(ek);
-        coordinator.build_sub_models(sub_spec);
+        fe2::Coordinator coordinator;
+        coordinator.add(ek);
+        coordinator.build(sub_spec);
 
         {
             const auto rpt = coordinator.report();
             std::println("  Sub-model: {} hex, {} nodes",
-                         rpt.total_elements, rpt.total_nodes);
+                         rpt.num_elements, rpt.num_nodes);
         }
 
-        auto& sub = coordinator.sub_models()[0];
+        auto& sub = coordinator.domains()[0];
 
         // --- Create sub-model evolver with V2 material factories ---
         const std::string evol_dir = out_dir + "/sub_models";

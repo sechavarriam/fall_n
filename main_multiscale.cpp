@@ -110,39 +110,39 @@ const double Vy_expected = P_lat;                      //  +60 kN
 //  Helper: fill ElementKinematics from beam-theory values
 // =============================================================================
 
-static fe2::ElementKinematics make_element_kinematics(
+static fe2::BeamEnds make_element_kinematics(
     std::size_t id,
     double xA, double xB,
     Eigen::Vector3d u_A, Eigen::Vector3d th_A, double kap_zA,
     Eigen::Vector3d u_B, Eigen::Vector3d th_B, double kap_zB)
 {
-    fe2::ElementKinematics ek;
+    fe2::BeamEnds ek;
     ek.element_id   = id;
-    ek.endpoint_A   = {xA, 0.0, 0.0};
-    ek.endpoint_B   = {xB, 0.0, 0.0};
-    ek.up_direction = {0.0, 1.0, 0.0};
+    ek.point_a   = {xA, 0.0, 0.0};
+    ek.point_b   = {xB, 0.0, 0.0};
+    ek.up = {0.0, 1.0, 0.0};
 
     const Eigen::Matrix3d R = Eigen::Matrix3d::Identity();   // beam along global X
 
     // End A
-    ek.kin_A.centroid    = Eigen::Vector3d(xA, 0.0, 0.0);
-    ek.kin_A.R           = R;
-    ek.kin_A.u_local     = u_A;
-    ek.kin_A.theta_local = th_A;
-    ek.kin_A.eps_0       = eps0;
-    ek.kin_A.kappa_y     = 0.0;
-    ek.kin_A.kappa_z     = kap_zA;
-    ek.kin_A.E = E;  ek.kin_A.G = G;  ek.kin_A.nu = nu;
+    ek.face_a.centroid    = Eigen::Vector3d(xA, 0.0, 0.0);
+    ek.face_a.R           = R;
+    ek.face_a.u_local     = u_A;
+    ek.face_a.theta_local = th_A;
+    ek.face_a.eps_0       = eps0;
+    ek.face_a.kappa_y     = 0.0;
+    ek.face_a.kappa_z     = kap_zA;
+    ek.face_a.E = E;  ek.face_a.G = G;  ek.face_a.nu = nu;
 
     // End B
-    ek.kin_B.centroid    = Eigen::Vector3d(xB, 0.0, 0.0);
-    ek.kin_B.R           = R;
-    ek.kin_B.u_local     = u_B;
-    ek.kin_B.theta_local = th_B;
-    ek.kin_B.eps_0       = eps0;
-    ek.kin_B.kappa_y     = 0.0;
-    ek.kin_B.kappa_z     = kap_zB;
-    ek.kin_B.E = E;  ek.kin_B.G = G;  ek.kin_B.nu = nu;
+    ek.face_b.centroid    = Eigen::Vector3d(xB, 0.0, 0.0);
+    ek.face_b.R           = R;
+    ek.face_b.u_local     = u_B;
+    ek.face_b.theta_local = th_B;
+    ek.face_b.eps_0       = eps0;
+    ek.face_b.kappa_y     = 0.0;
+    ek.face_b.kappa_z     = kap_zB;
+    ek.face_b.E = E;  ek.face_b.G = G;  ek.face_b.nu = nu;
 
     return ek;
 }
@@ -248,15 +248,15 @@ static void part_a_single_element() {
     std::cout << "    κ_z at root = " << kap_A << " rad/m,  at mid = " << kap_mid << " rad/m\n\n";
 
     // ── 2. Build sub-model (prismatic mesh + boundary conditions) ────────────
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(ek0);
+    fe2::Coordinator coord;
+    coord.add(ek0);
 
     const fe2::SubModelSpec spec{b, h, /*nx=*/3, /*ny=*/3, /*nz=*/6};
-    coord.build_sub_models(spec);
+    coord.build(spec);
 
-    const fe2::MultiscaleReport rpt = coord.report();
-    std::cout << "  Sub-model mesh  : " << rpt.total_nodes    << " nodes, "
-                                        << rpt.total_elements << " elements\n";
+    const fe2::BuildReport rpt = coord.report();
+    std::cout << "  Sub-model mesh  : " << rpt.num_nodes    << " nodes, "
+                                        << rpt.num_elements << " elements\n";
     std::cout << "  Section grid    : " << spec.nx << "×" << spec.ny << " divs, "
               << spec.nz << " elements along axis\n\n";
 
@@ -265,7 +265,7 @@ static void part_a_single_element() {
                           make_default_submodel_concrete_factory(
                               30.0, 100.0, false,
                               kobathe3d_options_from_environment()));
-    auto& sub    = coord.sub_models()[0];
+    auto& sub    = coord.domains()[0];
     auto  result = solver.solve(sub);
 
     // ── 4. Homogenize → section resultants ───────────────────────────────────
@@ -318,18 +318,18 @@ static void part_b_two_elements() {
     std::cout << "  OpenMP not found — two-phase build runs sequentially\n\n";
 #endif
 
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(ek0);
-    coord.add_critical_element(ek1);
+    fe2::Coordinator coord;
+    coord.add(ek0);
+    coord.add(ek1);
 
     const fe2::SubModelSpec spec{b, h, 3, 3, 6};
-    coord.build_sub_models(spec);
+    coord.build(spec);
 
-    const fe2::MultiscaleReport rpt = coord.report();
-    std::cout << "  " << rpt.num_sub_models << " sub-models built:\n";
-    for (std::size_t i = 0; i < coord.sub_models().size(); ++i) {
-        const auto& s = coord.sub_models()[i];
-        std::cout << "    element " << s.parent_element_id
+    const fe2::BuildReport rpt = coord.report();
+    std::cout << "  " << rpt.num_domains << " sub-models built:\n";
+    for (std::size_t i = 0; i < coord.domains().size(); ++i) {
+        const auto& s = coord.domains()[i];
+        std::cout << "    element " << s.element_id
                   << " → " << s.grid.num_nodes()    << " nodes, "
                             << s.grid.num_cells() << " elements\n";
     }
@@ -341,8 +341,8 @@ static void part_b_two_elements() {
                               30.0, 100.0, false,
                               kobathe3d_options_from_environment()));
 
-    for (std::size_t i = 0; i < coord.sub_models().size(); ++i) {
-        auto& sub    = coord.sub_models()[i];
+    for (std::size_t i = 0; i < coord.domains().size(); ++i) {
+        auto& sub    = coord.domains()[i];
         auto  result = solver.solve(sub);
         auto  hs     = fe2::detail::homogenize(result, sub, b, h);
 

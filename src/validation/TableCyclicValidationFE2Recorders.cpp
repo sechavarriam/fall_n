@@ -36,7 +36,7 @@ FE2RecorderBuffers initialize_fe2_recorders(
            "total_active_crack_history_points,max_num_cracks_at_point,"
            "damage_scalar_available,peak_damage_scalar,"
            "most_compressive_sigma_o_max,max_tau_o_max,max_opening";
-    for (std::size_t i = 0; i < analysis.model().num_local_models(); ++i) {
+    for (std::size_t i = 0; i < analysis.model().num_sites(); ++i) {
         crack_header << ",sub" << i << "_cracks";
     }
     crack_header << "\n";

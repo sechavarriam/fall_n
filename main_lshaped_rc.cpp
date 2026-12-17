@@ -192,10 +192,10 @@ static void print_sub_model_result(std::size_t idx,
 //  Build reinforced sub-models manually (bypasses MultiscaleCoordinator's
 //  hex-only build to use make_reinforced_prismatic_domain)
 // =============================================================================
-static std::vector<fe2::MultiscaleSubModel> build_reinforced_sub_models(
-    const std::vector<fe2::ElementKinematics>& critical_elements)
+static std::vector<fe2::LocalDomain> build_reinforced_sub_models(
+    const std::vector<fe2::BeamEnds>& critical_elements)
 {
-    std::vector<fe2::MultiscaleSubModel> subs;
+    std::vector<fe2::LocalDomain> subs;
     subs.reserve(critical_elements.size());
 
     // RebarSpec: 8 bars in a 4×4 grid
@@ -216,18 +216,18 @@ static std::vector<fe2::MultiscaleSubModel> build_reinforced_sub_models(
     // Phase 1 (sequential): build reinforced prismatic domains
     for (const auto& ek : critical_elements) {
         auto pspec = mesh::BoxSpec::along(
-            ek.endpoint_A, ek.endpoint_B, ek.up_direction,
+            ek.point_a, ek.point_b, ek.up,
             {.width = COL_B, .height = COL_H, .num_cells_x = SUB_NX, .num_cells_y = SUB_NY, .num_cells_z = SUB_NZ});
 
         auto rd =
             rc::make_reinforced_box(pspec, rebar_spec);
 
-        fe2::MultiscaleSubModel sub;
-        sub.parent_element_id = ek.element_id;
+        fe2::LocalDomain sub;
+        sub.element_id = ek.element_id;
         sub.domain = std::move(rd.domain);
         sub.grid   = std::move(rd.grid);
-        sub.kin_A  = ek.kin_A;
-        sub.kin_B  = ek.kin_B;
+        sub.face_a  = ek.face_a;
+        sub.face_b  = ek.face_b;
         subs.push_back(std::move(sub));
     }
 
@@ -242,10 +242,10 @@ static std::vector<fe2::MultiscaleSubModel> build_reinforced_sub_models(
         auto face_A = sub.grid.face_nodes(mesh::BoxFace::z_min);
         auto face_B = sub.grid.face_nodes(mesh::BoxFace::z_max);
 
-        sub.bc_min_z = fe2::compute_boundary_displacements(
-            ek.kin_A, sub.domain, face_A);
-        sub.bc_max_z = fe2::compute_boundary_displacements(
-            ek.kin_B, sub.domain, face_B);
+        sub.bc_a = fe2::compute_boundary_displacements(
+            ek.face_a, sub.domain, face_A);
+        sub.bc_b = fe2::compute_boundary_displacements(
+            ek.face_b, sub.domain, face_B);
     }
 
     return subs;
@@ -591,7 +591,7 @@ int main(int argc, char* argv[]) {
     // =====================================================================
     std::println("\n[10] Extracting beam element kinematics...");
 
-    auto extract_beam_kinematics = [&](std::size_t e_idx) -> fe2::ElementKinematics {
+    auto extract_beam_kinematics = [&](std::size_t e_idx) -> fe2::BeamEnds {
         const auto& se       = model.elements()[e_idx];
         const auto* beam_ptr = se.as<BeamElemT>();
 
@@ -602,19 +602,19 @@ int main(int argc, char* argv[]) {
         kin_A.E = EC_COL; kin_A.G = GC_COL; kin_A.nu = NU_RC;
         kin_B.E = EC_COL; kin_B.G = GC_COL; kin_B.nu = NU_RC;
 
-        fe2::ElementKinematics ek;
+        fe2::BeamEnds ek;
         ek.element_id   = e_idx;
-        ek.kin_A        = kin_A;
-        ek.kin_B        = kin_B;
-        ek.endpoint_A   = beam_ptr->geometry().position(
+        ek.face_a        = kin_A;
+        ek.face_b        = kin_B;
+        ek.point_a   = beam_ptr->geometry().position(
                               std::array<double,1>{-1.0});
-        ek.endpoint_B   = beam_ptr->geometry().position(
+        ek.point_b   = beam_ptr->geometry().position(
                               std::array<double,1>{+1.0});
-        ek.up_direction = {1.0, 0.0, 0.0};
+        ek.up = {1.0, 0.0, 0.0};
         return ek;
     };
 
-    std::vector<fe2::ElementKinematics> crit_kinematics;
+    std::vector<fe2::BeamEnds> crit_kinematics;
     for (auto e_idx : crit_elem_ids) {
         if (!model.elements()[e_idx].as<BeamElemT>()) continue;
         auto ek = extract_beam_kinematics(e_idx);
@@ -622,9 +622,9 @@ int main(int argc, char* argv[]) {
         std::println("  Element {}:  A=({:.2f},{:.2f},{:.2f})  "
                      "B=({:.2f},{:.2f},{:.2f})  eps_0(A)={:.4e}",
                      e_idx,
-                     ek.endpoint_A[0], ek.endpoint_A[1], ek.endpoint_A[2],
-                     ek.endpoint_B[0], ek.endpoint_B[1], ek.endpoint_B[2],
-                     ek.kin_A.eps_0);
+                     ek.point_a[0], ek.point_a[1], ek.point_a[2],
+                     ek.point_b[0], ek.point_b[1], ek.point_b[2],
+                     ek.face_a.eps_0);
     }
 
     // =====================================================================
@@ -737,7 +737,7 @@ int main(int argc, char* argv[]) {
         if (evol_step % EVOL_SUB_UPDATE == 0) {
             for (auto& ev : evolvers) {
                 auto ek = extract_beam_kinematics(ev.parent_element_id());
-                ev.update_kinematics(ek.kin_A, ek.kin_B);
+                ev.update_kinematics(ek.face_a, ek.face_b);
                 ev.solve_step(t);
             }
         }

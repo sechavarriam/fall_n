@@ -97,37 +97,37 @@ void print_usage(const char* a0) {
     return true;
 }
 
-[[nodiscard]] fall_n::fe2::UpscalingResult
+[[nodiscard]] fall_n::fe2::UpscalingReport
 synthesise_elastic_upscaling_result(
     const fall_n::ReducedRCMultiscaleReplaySitePlan& site,
     const Options& o)
 {
     using namespace fall_n;
-    fe2::UpscalingResult R{};
+    fe2::UpscalingReport R{};
     // Beam-section generalised strain order: [eps_axial, kappa_y].
     // Reference strain at the linearisation point: site peak curvature only
     // (axial small for cyclic flexural protocol).
-    R.eps_ref = Eigen::VectorXd::Zero(2);
-    R.eps_ref(1) = site.peak_abs_curvature_y;
+    R.strain_ref = Eigen::VectorXd::Zero(2);
+    R.strain_ref(1) = site.peak_abs_curvature_y;
     // Elastic homogenised force at eps_ref using diagonal D_hom:
     //   f_hom = D_hom * eps_ref.
-    R.D_hom = Eigen::MatrixXd::Zero(2, 2);
-    R.D_hom(0, 0) = o.EA_MN;
-    R.D_hom(1, 1) = o.EI_MN_m2;
-    R.f_hom = R.D_hom * R.eps_ref;
+    R.tangent = Eigen::MatrixXd::Zero(2, 2);
+    R.tangent(0, 0) = o.EA_MN;
+    R.tangent(1, 1) = o.EI_MN_m2;
+    R.resultants = R.tangent * R.strain_ref;
     // Synthetic residual: 0 (elastic, no FE² coupling consumed).
-    R.frobenius_residual = 0.0;
-    R.snes_iters = 1;
+    R.residual_norm = 0.0;
+    R.num_iter = 1;
     R.converged = true;
-    R.status = fe2::ResponseStatus::Ok;
-    R.tangent_scheme = fe2::TangentLinearizationScheme::LinearizedCondensation;
-    R.condensed_status = fe2::CondensedTangentStatus::Success;
+    R.status = fe2::ResponseStatus::ok;
+    R.scheme = fe2::TangentScheme::condensed;
+    R.condensation = fe2::CondensationStatus::success;
     return R;
 }
 
 void emit_smoke_json(const std::filesystem::path& path,
                      const fall_n::ReducedRCMultiscaleReplayPlan& plan,
-                     const std::vector<fall_n::fe2::UpscalingResult>& results,
+                     const std::vector<fall_n::fe2::UpscalingReport>& results,
                      const Options& o,
                      bool overall_pass)
 {
@@ -147,19 +147,19 @@ void emit_smoke_json(const std::filesystem::path& path,
     for (const auto& site : plan.sites) {
         if (!site.selected_for_replay) continue;
         const auto& R = results[k++];
-        const bool pass = R.passes_guarded_smoke_gate(
+        const bool pass = R.is_acceptable(
             o.max_frobenius_residual, o.max_snes_iters);
         f << "    {\n"
           << "      \"site_index\": " << site.site_index << ",\n"
           << "      \"z_over_l\": " << site.z_over_l << ",\n"
           << "      \"activation_kind\": \""
           << fall_n::activation_kind_label(site.activation_kind) << "\",\n"
-          << "      \"eps_ref\": [" << R.eps_ref(0) << "," << R.eps_ref(1) << "],\n"
-          << "      \"f_hom\": ["  << R.f_hom(0)  << "," << R.f_hom(1)  << "],\n"
+          << "      \"eps_ref\": [" << R.strain_ref(0) << "," << R.strain_ref(1) << "],\n"
+          << "      \"f_hom\": ["  << R.resultants(0)  << "," << R.resultants(1)  << "],\n"
           << "      \"D_hom_diag\": ["
-          << R.D_hom(0, 0) << "," << R.D_hom(1, 1) << "],\n"
-          << "      \"frobenius_residual\": " << R.frobenius_residual << ",\n"
-          << "      \"snes_iters\": " << R.snes_iters << ",\n"
+          << R.tangent(0, 0) << "," << R.tangent(1, 1) << "],\n"
+          << "      \"frobenius_residual\": " << R.residual_norm << ",\n"
+          << "      \"snes_iters\": " << R.num_iter << ",\n"
           << "      \"converged\": " << (R.converged ? "true" : "false") << ",\n"
           << "      \"status\": \"Ok\",\n"
           << "      \"tangent_scheme\": \"LinearizedCondensation\",\n"
@@ -207,13 +207,13 @@ int main(int argc, char** argv) {
     settings.max_replay_sites = std::max<std::size_t>(3, o.num_sites);
     const auto plan = fall_n::make_reduced_rc_multiscale_replay_plan(samples, settings);
 
-    std::vector<fall_n::fe2::UpscalingResult> results;
+    std::vector<fall_n::fe2::UpscalingReport> results;
     results.reserve(plan.selected_site_count);
     bool overall = plan.selected_site_count > 0;
     for (const auto& site : plan.sites) {
         if (!site.selected_for_replay) continue;
         const auto R = synthesise_elastic_upscaling_result(site, o);
-        const bool pass = R.passes_guarded_smoke_gate(
+        const bool pass = R.is_acceptable(
             o.max_frobenius_residual, o.max_snes_iters);
         overall = overall && pass;
         results.push_back(R);

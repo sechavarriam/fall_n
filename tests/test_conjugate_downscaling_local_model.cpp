@@ -115,9 +115,9 @@ struct Faces {
     return f;
 }
 
-[[nodiscard]] fe2::MacroSectionState macro_state(const Vec6& e, const Mat6& stiffness)
+[[nodiscard]] fe2::SectionState macro_state(const Vec6& e, const Mat6& stiffness)
 {
-    fe2::MacroSectionState state;
+    fe2::SectionState state;
     state.strain = e;
     state.forces = stiffness * e;
     return state;
@@ -212,19 +212,19 @@ struct ElasticSegmentModel {
         kin_b = b;
     }
 
-    void update_macro_section_state(const fe2::MacroSectionState& state)
+    void update_macro_section_state(const fe2::SectionState& state)
     {
         log("update_macro_section_state My=" + hex(state.forces[1]));
     }
 
-    void set_tangent_computation_mode(fe2::TangentComputationMode mode)
+    void set_tangent_computation_mode(fe2::TangentMode mode)
     {
         log("set_tangent_computation_mode "
             + std::to_string(static_cast<int>(mode)));
     }
 
     void set_finite_difference_tangent_settings(
-        fe2::HomogenizedTangentFiniteDifferenceSettings)
+        fe2::FdTangentOptions)
     {
         log("set_finite_difference_tangent_settings");
     }
@@ -286,17 +286,17 @@ struct ElasticSegmentModel {
         return j_inv.transpose() * stiffness * j_inv;
     }
 
-    [[nodiscard]] fe2::SectionHomogenizedResponse
+    [[nodiscard]] fe2::SectionResponse
     section_response(double, double, double)
     {
         log("section_response");
-        fe2::SectionHomogenizedResponse response;
+        fe2::SectionResponse response;
         response.forces = face_b_resultants();
         response.tangent = reported_tangent();
-        response.status = fe2::ResponseStatus::Ok;
+        response.status = fe2::ResponseStatus::ok;
         response.tangent_column_valid = {true, true, true, true, true, true};
         response.tangent_column_central = {true, true, true, true, true, true};
-        fe2::refresh_section_operator_diagnostics(response);
+        fe2::refresh_spectrum(response);
         return response;
     }
 
@@ -349,12 +349,12 @@ using WrappedSegment = fe2::ConjugateDownscalingLocalModel<ElasticSegmentModel>;
 // =============================================================================
 
 template <typename T>
-concept HasTangentMode = requires(T& lm, fe2::TangentComputationMode mode) {
+concept HasTangentMode = requires(T& lm, fe2::TangentMode mode) {
     lm.set_tangent_computation_mode(mode);
 };
 template <typename T>
 concept HasFdTangentSettings =
-    requires(T& lm, fe2::HomogenizedTangentFiniteDifferenceSettings settings) {
+    requires(T& lm, fe2::FdTangentOptions settings) {
         lm.set_finite_difference_tangent_settings(settings);
     };
 template <typename T>
@@ -366,7 +366,7 @@ concept HasLayerKinematics =
         lm.update_kinematics_profile(kins);
     };
 template <typename T>
-concept HasMacroStateHook = requires(T& lm, const fe2::MacroSectionState& state) {
+concept HasMacroStateHook = requires(T& lm, const fe2::SectionState& state) {
     lm.update_macro_section_state(state);
 };
 
@@ -406,8 +406,8 @@ static_assert(std::same_as<
 // =============================================================================
 
 template <typename ModelT>
-[[nodiscard]] fe2::SectionHomogenizedResponse
-drive(ModelT& model, const Faces& faces, const fe2::MacroSectionState& state,
+[[nodiscard]] fe2::SectionResponse
+drive(ModelT& model, const Faces& faces, const fe2::SectionState& state,
       double time = 0.0)
 {
     model.update_kinematics(faces.a, faces.b);
@@ -806,42 +806,42 @@ struct BendingBridge {
     HarnessSolver* solver{nullptr};
     Mat6 macro_stiffness{Mat6::Identity()};
     double curvature_per_step{1.0 / 256.0};
-    std::optional<fe2::SectionHomogenizedResponse> injected{};
+    std::optional<fe2::SectionResponse> injected{};
 
     [[nodiscard]] Vec6 strain() const
     {
         return bending_strain(curvature_per_step * solver->time());
     }
 
-    [[nodiscard]] fe2::ElementKinematics
-    extract_element_kinematics(std::size_t element_id) const
+    [[nodiscard]] fe2::BeamEnds
+    extract_ends(std::size_t element_id) const
     {
         const auto faces = faces_from_strain(kLength, strain());
-        fe2::ElementKinematics ek;
+        fe2::BeamEnds ek;
         ek.element_id = element_id;
-        ek.kin_A = faces.a;
-        ek.kin_B = faces.b;
+        ek.face_a = faces.a;
+        ek.face_b = faces.b;
         return ek;
     }
 
-    [[nodiscard]] fe2::MacroSectionState
-    extract_section_state(const fe2::CouplingSite& site) const
+    [[nodiscard]] fe2::SectionState
+    extract(const fe2::Site& site) const
     {
         auto state = macro_state(strain(), macro_stiffness);
         state.site = site;
         return state;
     }
 
-    void inject_response(const fe2::SectionHomogenizedResponse& response)
+    void inject(const fe2::SectionResponse& response)
     {
         injected = response;
     }
 
-    void clear_response(const fe2::CouplingSite&) { injected.reset(); }
+    void clear(const fe2::Site&) { injected.reset(); }
 };
 
 struct LoopOutcome {
-    std::vector<fe2::CouplingRegime> regimes{};
+    std::vector<fe2::Regime> regimes{};
     std::vector<int> iterations{};
     std::vector<double> force_residuals{};
     std::vector<Vec6> injected_forces{};
@@ -855,21 +855,21 @@ template <typename LocalModelT>
     int steps,
     std::vector<LocalModelT>* final_models = nullptr)
 {
-    using ModelT = fe2::MultiscaleModel<BendingBridge, LocalModelT>;
-    using AnalysisT = fe2::MultiscaleAnalysis<HarnessSolver, BendingBridge,
+    using ModelT = fe2::CoupledModel<BendingBridge, LocalModelT>;
+    using AnalysisT = fe2::Analysis<HarnessSolver, BendingBridge,
                                          LocalModelT>;
 
     HarnessSolver solver;
     ModelT model{BendingBridge{&solver, macro_stiffness}};
-    model.register_local_model(
-        fe2::CouplingSite{.macro_element_id = 0, .section_gp = 0, .xi = 0.0},
+    model.add(
+        fe2::Site{.element_id = 0, .section_point = 0, .xi = 0.0},
         std::move(local_model));
 
     AnalysisT analysis(
         solver,
         std::move(model),
         std::make_unique<fe2::IteratedTwoWayFE2>(3),
-        std::make_unique<fe2::ForceAndTangentConvergence>(0.03, 0.03),
+        std::make_unique<fe2::Tolerances>(0.03, 0.03),
         std::make_unique<fe2::NoRelaxation>());
     analysis.set_coupling_start_step(1);
     analysis.set_section_dimensions(kWidth, kHeight);
@@ -877,10 +877,10 @@ template <typename LocalModelT>
     // The same policy as the column driver: if the exchange does not
     // close, the step advances through the hybrid window and the local
     // models evolve and commit under the final macro state.
-    fe2::TwoWayFailureRecoveryPolicy recovery{};
+    fe2::Recovery recovery{};
     recovery.mode = fe2::TwoWayFailureRecoveryMode::HybridObservationWindow;
     recovery.max_hybrid_steps = 0;
-    recovery.evolve_locals_in_hybrid = true;
+    recovery.evolve_locals = true;
     analysis.set_two_way_failure_recovery_policy(recovery);
 
     LoopOutcome out;
@@ -888,16 +888,16 @@ template <typename LocalModelT>
     for (int step = 0; step < steps; ++step) {
         const bool ok = analysis.step();
         out.all_steps_ok = out.all_steps_ok && ok;
-        const auto& report = analysis.last_report();
-        out.regimes.push_back(report.coupling_regime);
-        out.iterations.push_back(report.iterations);
+        const auto& report = analysis.report();
+        out.regimes.push_back(report.regime);
+        out.iterations.push_back(report.num_iter);
         out.force_residuals.push_back(report.max_force_residual_rel);
-        const auto& injected = analysis.model().macro_bridge().injected;
+        const auto& injected = analysis.model().bridge().injected;
         out.injected_forces.push_back(
             injected ? injected->forces : Vec6::Constant(-1.0));
     }
     if (final_models) {
-        *final_models = std::move(analysis.model().local_models());
+        *final_models = std::move(analysis.model().locals());
     }
     return out;
 }
@@ -982,8 +982,8 @@ void test_t1_dual_inside_two_way_loop()
     check(kinematic.all_steps_ok && dual.all_steps_ok,
           "the three steps advance with both operators");
     check(kinematic.regimes
-              == std::vector<fe2::CouplingRegime>(
-                     3, fe2::CouplingRegime::HybridObservationWindow),
+              == std::vector<fe2::Regime>(
+                     3, fe2::Regime::hybrid),
           "kinematic: the local model returns half the moment and no step "
           "closes the exchange");
     // The secant starts at EI_e = D0 and the local model is 0.5 D0. Within
@@ -993,10 +993,10 @@ void test_t1_dual_inside_two_way_loop()
     // local model returns the macro moment: the force gate closes by
     // construction.
     check(dual.regimes
-              == std::vector<fe2::CouplingRegime>{
-                     fe2::CouplingRegime::HybridObservationWindow,
-                     fe2::CouplingRegime::StrictTwoWay,
-                     fe2::CouplingRegime::StrictTwoWay},
+              == std::vector<fe2::Regime>{
+                     fe2::Regime::hybrid,
+                     fe2::Regime::strict,
+                     fe2::Regime::strict},
           "dual: the first step goes through the window and the next ones close");
     check(dual.force_residuals[0] > 0.03
               && dual.force_residuals[1] <= 1.0e-12
@@ -1413,7 +1413,7 @@ void test_station_wrapper()
               "mid-span: the resultants handed up are those of the section");
         check(relative_gap(response.tangent, stiffness) <= 1.0e-14,
               "mid-span: the tangent handed up is that of the section");
-        check(std::abs(response.tangent_symmetry_error) <= 1.0e-12,
+        check(std::abs(response.asymmetry) <= 1.0e-12,
               "the operator diagnostics are recomputed after the reduction");
         const auto& sample = wrapped.sectional_work_sample();
         ElasticSegmentModel reference = inner;
@@ -1648,16 +1648,16 @@ struct BilinearBendingModel {
         return d;
     }
 
-    [[nodiscard]] fe2::SectionHomogenizedResponse
+    [[nodiscard]] fe2::SectionResponse
     section_response(double width, double height, double h_pert)
     {
-        fe2::SectionHomogenizedResponse response;
+        fe2::SectionResponse response;
         response.forces = section_forces(width, height);
         response.tangent = section_tangent(width, height, h_pert);
-        response.status = fe2::ResponseStatus::Ok;
+        response.status = fe2::ResponseStatus::ok;
         response.tangent_column_valid = {true, true, true, true, true, true};
         response.tangent_column_central = {true, true, true, true, true, true};
-        fe2::refresh_section_operator_diagnostics(response);
+        fe2::refresh_spectrum(response);
         return response;
     }
 
@@ -1760,7 +1760,7 @@ template <typename ModelT>
 [[nodiscard]] double accepted_macro_step(ModelT& model, const MacroPoint& point)
 {
     const auto faces = faces_from_strain(kLength, bending_strain(point.curvature));
-    fe2::MacroSectionState state;
+    fe2::SectionState state;
     state.strain = bending_strain(point.curvature);
     state.forces = Vec6::Zero();
     state.forces[1] = point.moment;
@@ -1965,7 +1965,7 @@ void test_incremental_rollback_and_first_step()
         const MacroPoint next{0.75 * yield_curvature, 0.75 * law.yield_moment};
         const auto faces =
             faces_from_strain(kLength, bending_strain(next.curvature));
-        fe2::MacroSectionState state;
+        fe2::SectionState state;
         state.strain = bending_strain(next.curvature);
         state.forces = Vec6::Zero();
         state.forces[1] = next.moment;
@@ -1983,7 +1983,7 @@ void test_incremental_rollback_and_first_step()
         // Without a commit, another macro moment starts from the same
         // accepted state.
         dual.restore_checkpoint(checkpoint);
-        fe2::MacroSectionState other = state;
+        fe2::SectionState other = state;
         other.forces[1] = 0.625 * law.yield_moment;
         [[maybe_unused]] const auto r_other = drive(dual, faces, other);
         check(close(dual.sectional_work_sample().applied_curvature,
@@ -2099,8 +2099,8 @@ void test_anchor_inside_two_way_loop()
     }
     check(anchored.all_steps_ok, "the three steps advance");
     check(anchored.regimes
-              == std::vector<fe2::CouplingRegime>(
-                     3, fe2::CouplingRegime::HybridObservationWindow),
+              == std::vector<fe2::Regime>(
+                     3, fe2::Regime::hybrid),
           "with the anchor the dual operator no longer closes the gate by "
           "construction");
     check(worst <= 1.0e-12,
@@ -2154,7 +2154,7 @@ template <typename ModelT>
             model.restore_checkpoint(step_start);
             const auto faces =
                 faces_from_strain(kLength, bending_strain(kappa));
-            fe2::MacroSectionState state;
+            fe2::SectionState state;
             state.strain = bending_strain(kappa);
             state.forces = Vec6::Zero();
             state.forces[1] = moment;
@@ -2295,7 +2295,7 @@ void test_dual_hold()
     const double yield_curvature = law.yield_moment / law.stiffness;
 
     auto macro_point_state = [](const MacroPoint& point) {
-        fe2::MacroSectionState state;
+        fe2::SectionState state;
         state.strain = bending_strain(point.curvature);
         state.forces = Vec6::Zero();
         state.forces[1] = point.moment;

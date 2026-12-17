@@ -43,7 +43,7 @@ enum class ReducedRCMultiscaleExecutorKind {
 }
 
 struct ReducedRCMultiscaleRuntimePolicy {
-    fe2::LocalSubproblemRuntimeSettings local_runtime_settings{};
+    fe2::RuntimeOptions local_runtime_settings{};
     ReducedRCMultiscaleExecutorKind executor_kind{
         ReducedRCMultiscaleExecutorKind::serial_site_loop};
     std::size_t recommended_site_threads{1};
@@ -58,7 +58,7 @@ struct ReducedRCMultiscaleRuntimePolicy {
 [[nodiscard]] inline ReducedRCMultiscaleRuntimePolicy
 make_reduced_rc_multiscale_runtime_policy(
     const ReducedRCMultiscaleReplayPlan& plan,
-    fe2::LocalSubproblemRuntimeSettings base_settings = {},
+    fe2::RuntimeOptions base_settings = {},
     std::size_t hardware_threads = 0)
 {
     ReducedRCMultiscaleRuntimePolicy policy{};
@@ -67,7 +67,7 @@ make_reduced_rc_multiscale_runtime_policy(
                                         plan.vtk_contract_satisfied &&
                                         plan.selected_site_count > 0;
 
-    policy.local_runtime_settings.profiling_enabled = true;
+    policy.local_runtime_settings.timing = true;
     policy.local_runtime_settings.seed_state_reuse_enabled =
         plan.seed_state_cache_recommended ||
         policy.local_runtime_settings.seed_state_reuse_enabled;

@@ -93,11 +93,11 @@ TEST_CASE("local curvature sign probe") {
 
     // The probe converges and exports a moment response.
     CHECK((initialized && boundary_ok && step.converged));
-    CHECK((response.is_well_formed() && response.f_hom.size() > 1));
+    CHECK((response.is_valid() && response.resultants.size() > 1));
     // Positive kappa_y gives a positive homogenized M_y and flexural secant stiffness.
-    CHECK((response.f_hom.size() > 1 && response.f_hom(1) > 0.0));
-    CHECK((response.D_hom.rows() > 1 && response.D_hom.cols() > 1 &&
-           response.D_hom(1, 1) > 0.0));
+    CHECK((response.resultants.size() > 1 && response.resultants(1) > 0.0));
+    CHECK((response.tangent.rows() > 1 && response.tangent.cols() > 1 &&
+           response.tangent(1, 1) > 0.0));
 }
 
 TEST_CASE("local replay keeps one persistent model") {
@@ -119,7 +119,7 @@ TEST_CASE("local replay keeps one persistent model") {
     // Every macro pseudo-time sample is advanced.
     CHECK(replay.accepted_step_count == history.size());
     CHECK(replay.total_nonlinear_iterations >= 0);
-    CHECK(replay.homogenized_response.is_well_formed());
+    CHECK(replay.homogenized_response.is_valid());
     // The homogenized response records local convergence.
     CHECK(replay.homogenized_response.converged);
     // The final macro drift arrives in metres and the curvature as a top rotation.
@@ -375,9 +375,9 @@ TEST_CASE("dual-resultant replay keeps the section moment observable") {
         adapter);
 
     CHECK(replay.completed());
-    CHECK(replay.homogenized_response.is_well_formed());
-    REQUIRE(replay.homogenized_response.f_hom.size() > 1);
+    CHECK(replay.homogenized_response.is_valid());
+    REQUIRE(replay.homogenized_response.resultants.size() > 1);
     // The section moment is finite and non-zero under the macro moment.
-    CHECK(std::isfinite(replay.homogenized_response.f_hom(1)));
-    CHECK(std::abs(replay.homogenized_response.f_hom(1)) > 0.0);
+    CHECK(std::isfinite(replay.homogenized_response.resultants(1)));
+    CHECK(std::abs(replay.homogenized_response.resultants(1)) > 0.0);
 }

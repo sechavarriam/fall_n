@@ -180,7 +180,7 @@ double extract_base_shear_x_struct_model(
     const std::vector<std::size_t>& base_nodes);
 
 [[nodiscard]] inline std::string
-summarize_failed_sites(const std::vector<fe2::CouplingSite>& failed_sites)
+summarize_failed_sites(const std::vector<fe2::Site>& failed_sites)
 {
     if (failed_sites.empty()) {
         return "none";
@@ -189,8 +189,8 @@ summarize_failed_sites(const std::vector<fe2::CouplingSite>& failed_sites)
     std::ostringstream oss;
     for (std::size_t i = 0; i < failed_sites.size(); ++i) {
         if (i > 0) oss << ";";
-        oss << "eid=" << failed_sites[i].macro_element_id
-            << "/gp=" << failed_sites[i].section_gp
+        oss << "eid=" << failed_sites[i].element_id
+            << "/gp=" << failed_sites[i].section_point
             << "/xi=" << failed_sites[i].xi;
     }
     return oss.str();
@@ -221,7 +221,7 @@ inline void write_fe2_solver_diagnostics_header(
           "macro_solver_function_norm,"
           "attempted_macro_step,"
           "attempted_macro_time,failed_sites";
-    for (std::size_t i = 0; i < analysis.model().num_local_models(); ++i) {
+    for (std::size_t i = 0; i < analysis.model().num_sites(); ++i) {
         os << ",sub" << i << "_response_status"
            << ",sub" << i << "_tangent_scheme"
            << ",sub" << i << "_condensed_status"
@@ -261,20 +261,20 @@ inline void write_fe2_solver_diagnostics_row(
     double drift,
     const AnalysisT& analysis)
 {
-    const auto& report = analysis.last_report();
-    const auto& responses = analysis.last_responses();
-    const auto& locals = analysis.model().local_models();
+    const auto& report = analysis.report();
+    const auto& responses = analysis.responses();
+    const auto& locals = analysis.model().locals();
     const int attempted_step =
         report.attempted_state_valid ? report.attempted_macro_step : step;
     const double attempted_time =
         report.attempted_state_valid ? report.attempted_macro_time : p;
 
     os << step << "," << p << "," << drift << ","
-       << to_string(report.termination_reason) << ","
+       << to_string(report.stop_reason) << ","
        << (report.converged ? 1 : 0) << ","
-       << (report.rollback_performed ? 1 : 0) << ","
-       << report.failed_submodels << ","
-       << report.regularized_submodels << ","
+       << (report.rolled_back ? 1 : 0) << ","
+       << report.num_failed << ","
+       << report.num_regularized << ","
        << report.max_force_residual_rel << ","
        << report.max_force_component_residual_rel << ","
        << report.max_tangent_residual_rel << ","
@@ -305,7 +305,7 @@ inline void write_fe2_solver_diagnostics_row(
         os << ","
            << (response ? to_string(response->status) : "MissingResponse")
            << ","
-           << (response ? to_string(response->tangent_scheme) : "Unknown")
+           << (response ? to_string(response->scheme) : "Unknown")
            << ","
            << (response ? to_string(response->condensed_tangent_status)
                         : "NotAttempted")

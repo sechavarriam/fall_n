@@ -81,24 +81,24 @@ int main() {
     // --- Synthetic one-way response.
     constexpr double EA_MN    = 6.0e3;
     constexpr double EI_MN_m2 = 30.0;
-    fe2::UpscalingResult R{};
-    R.eps_ref = Eigen::VectorXd::Zero(2);
-    R.eps_ref(1) = site.peak_abs_curvature_y;
+    fe2::UpscalingReport R{};
+    R.strain_ref = Eigen::VectorXd::Zero(2);
+    R.strain_ref(1) = site.peak_abs_curvature_y;
     const double s = std::clamp(1.0 - site.max_damage_indicator, 0.05, 1.0);
-    R.D_hom = Eigen::MatrixXd::Zero(2, 2);
-    R.D_hom(0, 0) = s * EA_MN;
-    R.D_hom(1, 1) = s * EI_MN_m2;
-    R.f_hom = R.D_hom * R.eps_ref;
-    R.frobenius_residual = 0.005 + 0.020 * site.max_damage_indicator;
-    R.snes_iters = 3;
+    R.tangent = Eigen::MatrixXd::Zero(2, 2);
+    R.tangent(0, 0) = s * EA_MN;
+    R.tangent(1, 1) = s * EI_MN_m2;
+    R.resultants = R.tangent * R.strain_ref;
+    R.residual_norm = 0.005 + 0.020 * site.max_damage_indicator;
+    R.num_iter = 3;
     R.converged = true;
-    R.status = fe2::ResponseStatus::Ok;
-    R.tangent_scheme = fe2::TangentLinearizationScheme::LinearizedCondensation;
-    R.condensed_status = fe2::CondensedTangentStatus::Success;
-    assert(R.passes_guarded_smoke_gate(0.03, 6));
+    R.status = fe2::ResponseStatus::ok;
+    R.scheme = fe2::TangentScheme::condensed;
+    R.condensation = fe2::CondensationStatus::success;
+    assert(R.is_acceptable(0.03, 6));
 
     // --- Envelope gate.
-    const double m_synth = std::abs(R.f_hom(1));
+    const double m_synth = std::abs(R.resultants(1));
     const double m_macro = std::max(site.peak_abs_moment_y_mn_m, 1.0e-12);
     const double rel_err = std::abs(m_synth - m_macro) / m_macro;
     // Synthetic homogenised moment (D_hom * peak κ) is calibrated independently

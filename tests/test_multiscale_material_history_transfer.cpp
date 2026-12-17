@@ -24,12 +24,12 @@ constexpr std::string_view tag = "fall_n::MenegottoPintoState:v1";
     return e;
 }
 
-[[nodiscard]] fe2::history::MaterialHistorySiteKey macro_site_key()
+[[nodiscard]] fe2::history::Key macro_site_key()
 {
-    fe2::history::MaterialHistorySiteKey key{};
-    key.site.macro_element_id = 7;
-    key.site.section_gp = 2;
-    key.role = fe2::history::MaterialHistorySiteRole::StructuralFiber;
+    fe2::history::Key key{};
+    key.site.element_id = 7;
+    key.site.section_point = 2;
+    key.role = fe2::history::Role::fiber;
     key.material_index = 3;
     key.y = 0.085;
     key.z = -0.085;
@@ -40,8 +40,8 @@ constexpr std::string_view tag = "fall_n::MenegottoPintoState:v1";
 struct MacroFiberHistory {
     mat::MenegottoPinto steel{E, fy, b};
     MenegottoPintoState state{};
-    fe2::history::MaterialHistorySiteKey key = macro_site_key();
-    std::vector<fe2::history::MaterialHistorySample> history;
+    fe2::history::Key key = macro_site_key();
+    std::vector<fe2::history::Sample> history;
 
     MacroFiberHistory()
     {
@@ -52,19 +52,19 @@ struct MacroFiberHistory {
             const auto e = strain(eps_path[i]);
             const double sigma = steel.stress(e, state).components();
             steel.commit(state, e);
-            history.push_back(fe2::history::make_uniaxial_material_history_sample(
+            history.push_back(fe2::history::make_uniaxial(
                 key, eps_path[i], sigma, state, tag,
                 static_cast<double>(i), static_cast<double>(i)));
         }
     }
 
-    [[nodiscard]] fe2::history::MaterialHistoryTransferPacket packet() const
+    [[nodiscard]] fe2::history::Ledger packet() const
     {
-        fe2::history::MaterialHistoryTransferPacket p{};
-        p.direction = fe2::history::MaterialHistoryTransferDirection::MacroToLocal;
-        p.seed_policy = fe2::history::MaterialHistorySeedPolicy::SeedLastAcceptedState;
-        p.source_label = "macro_fiber";
-        p.target_label = "local_embedded_rebar";
+        fe2::history::Ledger p{};
+        p.direction = fe2::history::Direction::down;
+        p.seeding = fe2::history::Seeding::last_accepted;
+        p.source = "macro_fiber";
+        p.target = "local_embedded_rebar";
         p.samples = history;
         return p;
     }
@@ -76,13 +76,13 @@ TEST_CASE("last committed sample restores the macro steel state") {
     MacroFiberHistory macro;
     const auto packet = macro.packet();
 
-    const auto* last = packet.last_committed_sample();
+    const auto* last = packet.last_committed();
     REQUIRE(last != nullptr);
     REQUIRE(!last->state.empty());
 
     MenegottoPintoState restored{};
     const bool restored_ok =
-        fe2::history::restore_material_history_state_blob(last->state, restored, tag);
+        fe2::history::restore(last->state, restored, tag);
     REQUIRE(restored_ok);
     CHECK(restored.yielded == macro.state.yielded);
     CHECK(std::abs(restored.eps_committed - macro.state.eps_committed) < 1e-14);
@@ -110,30 +110,30 @@ TEST_CASE("history audit accepts a relabeled copy and flags a perturbed one") {
     const auto& macro_history = macro.history;
 
     // Relabeling the role and local index keeps the physical site only.
-    std::vector<fe2::history::MaterialHistorySample> local_history = macro_history;
+    std::vector<fe2::history::Sample> local_history = macro_history;
     for (auto& sample : local_history) {
-        CHECK(sample.site_key.same_discrete_site(key));
-        sample.site_key.role = fe2::history::MaterialHistorySiteRole::EmbeddedRebar;
-        sample.site_key.local_site_index = 11;
-        CHECK(sample.site_key.same_physical_site(key));
-        CHECK(!sample.site_key.same_discrete_site(key));
+        CHECK(sample.key.is_same(key));
+        sample.key.role = fe2::history::Role::embedded_rebar;
+        sample.key.site_index = 11;
+        CHECK(sample.key.is_colocated(key));
+        CHECK(!sample.key.is_same(key));
     }
-    const auto perfect_audit = fe2::history::audit_material_history_transfer(
-        std::span<const fe2::history::MaterialHistorySample>(macro_history.data(),
+    const auto perfect_audit = fe2::history::compare(
+        std::span<const fe2::history::Sample>(macro_history.data(),
                                                macro_history.size()),
-        std::span<const fe2::history::MaterialHistorySample>(local_history.data(),
+        std::span<const fe2::history::Sample>(local_history.data(),
                                                local_history.size()));
     CHECK(perfect_audit.compatible);
-    CHECK(perfect_audit.site_mapping_compatible);
-    CHECK(perfect_audit.state_available);
-    CHECK(perfect_audit.relative_work_gap < 1e-14);
+    CHECK(perfect_audit.sites_match);
+    CHECK(perfect_audit.has_state);
+    CHECK(perfect_audit.work_gap < 1e-14);
     CHECK(perfect_audit.max_kinematic_gap < 1e-14);
 
     local_history.back().conjugate[0] *= 0.90;
-    const auto perturbed_audit = fe2::history::audit_material_history_transfer(
-        std::span<const fe2::history::MaterialHistorySample>(macro_history.data(),
+    const auto perturbed_audit = fe2::history::compare(
+        std::span<const fe2::history::Sample>(macro_history.data(),
                                                macro_history.size()),
-        std::span<const fe2::history::MaterialHistorySample>(local_history.data(),
+        std::span<const fe2::history::Sample>(local_history.data(),
                                                local_history.size()));
-    CHECK(perturbed_audit.relative_work_gap > 1e-4);
+    CHECK(perturbed_audit.work_gap > 1e-4);
 }

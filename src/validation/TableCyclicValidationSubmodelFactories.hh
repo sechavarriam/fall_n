@@ -8,7 +8,7 @@
 
 namespace fall_n::fe2 {
 
-struct MultiscaleSubModel;
+struct LocalDomain;
 
 }  // namespace fall_n::fe2
 
@@ -17,7 +17,7 @@ namespace fall_n {
 namespace table_cyclic_validation {
 
 [[nodiscard]] std::unique_ptr<ConcreteMaterialFactory>
-make_table_submodel_concrete_factory(const fe2::MultiscaleSubModel& sub,
+make_table_submodel_concrete_factory(const fe2::LocalDomain& sub,
                                      const CyclicValidationRunConfig& cfg);
 
 [[nodiscard]] std::unique_ptr<RebarMaterialFactory>

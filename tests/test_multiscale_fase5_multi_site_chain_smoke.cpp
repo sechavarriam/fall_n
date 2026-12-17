@@ -98,20 +98,20 @@ int main()
     for (const auto& site : plan.sites) {
         if (!site.selected_for_replay) continue;
         // Elastic baseline.
-        fe2::UpscalingResult elastic{};
-        elastic.eps_ref = Eigen::VectorXd::Zero(2);
-        elastic.eps_ref(1) = site.peak_abs_curvature_y;
-        elastic.D_hom = Eigen::MatrixXd::Zero(2, 2);
-        elastic.D_hom(0, 0) = 6.0e3;
-        elastic.D_hom(1, 1) = 30.0;
-        elastic.f_hom = elastic.D_hom * elastic.eps_ref;
-        elastic.frobenius_residual = 0.0;
-        elastic.snes_iters = 1;
+        fe2::UpscalingReport elastic{};
+        elastic.strain_ref = Eigen::VectorXd::Zero(2);
+        elastic.strain_ref(1) = site.peak_abs_curvature_y;
+        elastic.tangent = Eigen::MatrixXd::Zero(2, 2);
+        elastic.tangent(0, 0) = 6.0e3;
+        elastic.tangent(1, 1) = 30.0;
+        elastic.resultants = elastic.tangent * elastic.strain_ref;
+        elastic.residual_norm = 0.0;
+        elastic.num_iter = 1;
         elastic.converged = true;
-        elastic.status = fe2::ResponseStatus::Ok;
-        elastic.tangent_scheme = fe2::TangentLinearizationScheme::LinearizedCondensation;
-        elastic.condensed_status = fe2::CondensedTangentStatus::Success;
-        assert(elastic.passes_guarded_smoke_gate(0.03, 6));
+        elastic.status = fe2::ResponseStatus::ok;
+        elastic.scheme = fe2::TangentScheme::condensed;
+        elastic.condensation = fe2::CondensationStatus::success;
+        assert(elastic.is_acceptable(0.03, 6));
 
         // Activation probe.
         const fe2::EnrichmentActivationProbe probe{
@@ -124,18 +124,18 @@ int main()
         const auto reason = fe2::classify_enrichment_activation(probe, {});
 
         // Guarded synthetic.
-        fe2::UpscalingResult guarded = elastic;
+        fe2::UpscalingReport guarded = elastic;
         const double s = std::clamp(1.0 - site.max_damage_indicator, 0.05, 1.0);
-        guarded.D_hom(0, 0) = s * 6.0e3;
-        guarded.D_hom(1, 1) = s * 30.0;
-        guarded.f_hom = guarded.D_hom * guarded.eps_ref;
-        guarded.frobenius_residual =
+        guarded.tangent(0, 0) = s * 6.0e3;
+        guarded.tangent(1, 1) = s * 30.0;
+        guarded.resultants = guarded.tangent * guarded.strain_ref;
+        guarded.residual_norm =
             0.005 + 0.020 * site.max_damage_indicator;
-        guarded.snes_iters = 3;
-        max_guarded_frob = std::max(max_guarded_frob, guarded.frobenius_residual);
+        guarded.num_iter = 3;
+        max_guarded_frob = std::max(max_guarded_frob, guarded.residual_norm);
 
         if (reason == fe2::EnrichmentActivationReason::activated) ++activated_count;
-        if (guarded.passes_guarded_smoke_gate(0.03, 6)) ++passed_gate_count;
+        if (guarded.is_acceptable(0.03, 6)) ++passed_gate_count;
     }
     // Top sites (highest demand) must activate. The lowest-demand site at
     // z=0.30 with scale 0.40 has damage at most 0.32 → still activates the

@@ -39,29 +39,29 @@ public:
     }
 };
 
-[[nodiscard]] fe2::ElementKinematics make_ek(
+[[nodiscard]] fe2::BeamEnds make_ek(
     std::size_t id,
     const Eigen::Vector3d& u_B,
     const Eigen::Vector3d& theta_B)
 {
-    fe2::ElementKinematics ek;
+    fe2::BeamEnds ek;
     ek.element_id = id;
-    ek.endpoint_A = {0.0, 0.0, 0.0};
-    ek.endpoint_B = {1.0, 0.0, 0.0};
-    ek.up_direction = {0.0, 1.0, 0.0};
+    ek.point_a = {0.0, 0.0, 0.0};
+    ek.point_b = {1.0, 0.0, 0.0};
+    ek.up = {0.0, 1.0, 0.0};
 
-    ek.kin_A.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
-    ek.kin_A.R = Eigen::Matrix3d::Identity();
-    ek.kin_A.u_local = Eigen::Vector3d::Zero();
-    ek.kin_A.theta_local = Eigen::Vector3d::Zero();
-    ek.kin_A.E = 200.0;
-    ek.kin_A.G = 80.0;
-    ek.kin_A.nu = 0.25;
+    ek.face_a.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
+    ek.face_a.R = Eigen::Matrix3d::Identity();
+    ek.face_a.u_local = Eigen::Vector3d::Zero();
+    ek.face_a.theta_local = Eigen::Vector3d::Zero();
+    ek.face_a.E = 200.0;
+    ek.face_a.G = 80.0;
+    ek.face_a.nu = 0.25;
 
-    ek.kin_B = ek.kin_A;
-    ek.kin_B.centroid = Eigen::Vector3d{1.0, 0.0, 0.0};
-    ek.kin_B.u_local = u_B;
-    ek.kin_B.theta_local = theta_B;
+    ek.face_b = ek.face_a;
+    ek.face_b.centroid = Eigen::Vector3d{1.0, 0.0, 0.0};
+    ek.face_b.u_local = u_B;
+    ek.face_b.theta_local = theta_B;
     return ek;
 }
 
@@ -101,14 +101,14 @@ template <typename Fn>
 }
 
 [[nodiscard]] bool accepted_condensed_response(
-    const fe2::SectionHomogenizedResponse& response)
+    const fe2::SectionResponse& response)
 {
-    return response.tangent_scheme
-               == fe2::TangentLinearizationScheme::LinearizedCondensation
+    return response.scheme
+               == fe2::TangentScheme::condensed
         && response.condensed_tangent_status
-               == fe2::CondensedTangentStatus::Success
+               == fe2::CondensationStatus::success
         && response.tangent_validation_status
-               == fe2::TangentValidationStatus::Accepted;
+               == fe2::CheckStatus::accepted;
 }
 
 // A case whose local solve does not converge returns the default result: no norm accepts
@@ -118,13 +118,13 @@ template <typename Fn>
                                        double height,
                                        double tolerance)
 {
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(make_ek(
+    fe2::Coordinator coord;
+    coord.add(make_ek(
         0, load_case.u_B, load_case.theta_B));
-    coord.build_sub_models(fe2::SubModelSpec{width, height, 2, 2, 4});
+    coord.build(fe2::SubModelSpec{width, height, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
+    ev.set_regularization_policy(fe2::Correction::none, 0.0);
 
     const auto solve = ev.solve_step(0.0);
     if (!solve.converged) {
@@ -132,34 +132,34 @@ template <typename Fn>
     }
 
     ev.set_tangent_computation_mode(
-        fe2::TangentComputationMode::PreferLinearizedCondensation);
+        fe2::TangentMode::condensed);
     const double condensed_time = best_of_seconds(3, [&]() {
         const auto response = ev.section_response(width, height, 1.0e-6);
         (void)response;
     });
 
     ev.set_tangent_computation_mode(
-        fe2::TangentComputationMode::ForceAdaptiveFiniteDifference);
+        fe2::TangentMode::fd_only);
     const double fd_time = best_of_seconds(2, [&]() {
         const auto response = ev.section_response(width, height, 1.0e-6);
         (void)response;
     });
 
     ev.set_tangent_computation_mode(
-        fe2::TangentComputationMode::
-            ValidateCondensationAgainstAdaptiveFiniteDifference);
+        fe2::TangentMode::
+            checked);
     ev.set_tangent_validation_relative_tolerance(tolerance);
 
     ev.set_tangent_validation_norm(
-        fe2::TangentValidationNormKind::RelativeFrobenius);
+        fe2::Norm::relative);
     const auto frobenius = ev.section_response(width, height, 1.0e-6);
 
     ev.set_tangent_validation_norm(
-        fe2::TangentValidationNormKind::StateWeightedFrobenius);
+        fe2::Norm::state_weighted);
     const auto state_weighted = ev.section_response(width, height, 1.0e-6);
 
     ev.set_tangent_validation_norm(
-        fe2::TangentValidationNormKind::DualEnergyScaled);
+        fe2::Norm::dual_energy);
     ev.set_tangent_validation_max_column_tolerance(0.75);
     const auto dual_energy = ev.section_response(width, height, 1.0e-6);
 
@@ -194,8 +194,8 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
 {
     constexpr double width = 0.30;
     constexpr double height = 0.30;
-    fe2::MultiscaleCoordinator coord;
-    coord.add_critical_element(make_ek(
+    fe2::Coordinator coord;
+    coord.add(make_ek(
         0, Eigen::Vector3d{-2.0e-4, 0.0, 0.0}, Eigen::Vector3d{0.0, 0.0, 1.0e-3}));
     fe2::SubModelSpec spec{width, height, 2, 2, 4};
     for (const double y : {-0.10, 0.10}) {
@@ -203,24 +203,24 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
             spec.rebar_bars.push_back({.y = y, .z = z, .area = 2.0e-4, .diameter = 0.016});
         }
     }
-    coord.build_sub_models(spec);
+    coord.build(spec);
 
     // A penalty of the order of the bar stiffness, and a slip reference far below
     // the coupling gaps, so every coupling sits on the softened branch, where the
     // tangent of the law is zero.
-    auto tangent = [&](bool bond_slip, fe2::TangentComputationMode mode) {
-        fe2::NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0,
+    auto tangent = [&](bool bond_slip, fe2::TangentMode mode) {
+        fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0,
                                     std::make_unique<ElasticConcreteFactory>(25742.96, 0.2),
                                     make_default_submodel_rebar_factory(), ".", 9999);
-        ev.set_regularization_policy(fe2::RegularizationPolicyKind::None, 0.0);
+        ev.set_regularization_policy(fe2::Correction::none, 0.0);
         ev.set_penalty_alpha(1.0e3);
         ev.set_penalty_bond_slip_regularization(bond_slip, 1.0e-12, 0.0);
         REQUIRE(ev.solve_step(0.0).converged);
         ev.set_tangent_computation_mode(mode);
         return Eigen::MatrixXd(ev.section_response(width, height, 1.0e-6).tangent);
     };
-    const auto condensed = fe2::TangentComputationMode::PreferLinearizedCondensation;
-    const auto fd = fe2::TangentComputationMode::ForceAdaptiveFiniteDifference;
+    const auto condensed = fe2::TangentMode::condensed;
+    const auto fd = fe2::TangentMode::fd_only;
     const Eigen::MatrixXd K_fd = tangent(false, fd);
     const Eigen::MatrixXd d_fd = tangent(true, fd) - K_fd;
     const Eigen::MatrixXd d_cond = tangent(true, condensed) - tangent(false, condensed);

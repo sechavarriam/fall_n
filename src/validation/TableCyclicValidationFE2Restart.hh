@@ -18,7 +18,7 @@ bool try_restart_from_turning_point(
     int& step,
     ValidationAnalysis& analysis,
     const CyclicValidationRunConfig& cfg,
-    FE2TurningPointFrame<ValidationAnalysis::RestartBundle>& last_turning_point,
+    FE2TurningPointFrame<ValidationAnalysis::Checkpoint>& last_turning_point,
     std::vector<StepRecord>& records,
     FE2RecorderBuffers& recorder_buffers);
 

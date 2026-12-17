@@ -8,7 +8,7 @@
 
 #include <petsc.h>
 
-using fall_n::fe2::CouplingTerminationReason;
+using fall_n::fe2::StopReason;
 using fall_n::table_cyclic_validation::CyclicValidationRunConfig;
 using fall_n::table_cyclic_validation::ValidationProtocolPreset;
 using fall_n::table_cyclic_validation::extract_base_shear_x_struct_model;
@@ -71,7 +71,7 @@ int main()
         const bool ok = analysis.step();
         const auto t1 = std::chrono::steady_clock::now();
 
-        const auto& report = analysis.last_report();
+        const auto& report = analysis.report();
         const double p = report.attempted_state_valid
             ? report.attempted_macro_time
             : nl.time();
@@ -80,10 +80,10 @@ int main()
             extract_base_shear_x_struct_model(model, ctx.base_nodes);
 
         std::cout << "[INFO] case5_frontier_probe step_ok=" << ok
-                  << " termination=" << fall_n::fe2::to_string(report.termination_reason)
-                  << " failed_submodels=" << report.failed_submodels
-                  << " rollback=" << report.rollback_performed
-                  << " iterations=" << report.iterations
+                  << " termination=" << fall_n::fe2::to_string(report.stop_reason)
+                  << " failed_submodels=" << report.num_failed
+                  << " rollback=" << report.rolled_back
+                  << " iterations=" << report.num_iter
                   << " predictor_admissibility_filter_applied="
                   << report.predictor_admissibility_filter_applied
                   << " predictor_admissibility_satisfied="
@@ -138,13 +138,13 @@ int main()
         // returns without crashing. The hard pass/fail of micro-solve
         // closure belongs in the validation_reboot catalog (gates), not in
         // this probe.
-        if (report.failed_submodels != 0) {
+        if (report.num_failed != 0) {
             std::cout << "  [probe] failed_submodels="
-                      << report.failed_submodels
+                      << report.num_failed
                       << " (frontier observed, not asserted)\n";
         }
-        if (report.termination_reason ==
-                fall_n::fe2::CouplingTerminationReason::MicroSolveFailed) {
+        if (report.stop_reason ==
+                fall_n::fe2::StopReason::local_failed) {
             std::cout << "  [probe] termination_reason=MicroSolveFailed"
                       << " (frontier observed, not asserted)\n";
         }

@@ -2663,7 +2663,7 @@ void write_reduced_rc_multiscale_runtime_policy_json(
         << json_escape(std::string(policy.rationale)) << "\",\n"
         << "  \"local_runtime_settings\": {\n"
         << "    \"profiling_enabled\": "
-        << (runtime.profiling_enabled ? "true" : "false") << ",\n"
+        << (runtime.timing ? "true" : "false") << ",\n"
         << "    \"seed_state_reuse_enabled\": "
         << (runtime.seed_state_reuse_enabled ? "true" : "false") << ",\n"
         << "    \"restore_seed_before_solve\": "

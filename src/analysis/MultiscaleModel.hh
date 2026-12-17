@@ -11,46 +11,46 @@
 namespace fall_n::fe2 {
 
 template <typename MacroBridgeT, LocalModelAdapter LocalModelT>
-class MultiscaleModel {
+class CoupledModel {
     MacroBridgeT macro_bridge_;
-    std::vector<CouplingSite> sites_{};
+    std::vector<Site> sites_{};
     std::vector<LocalModelT>  local_models_{};
 
 public:
-    using macro_bridge_type = MacroBridgeT;
-    using local_model_type  = LocalModelT;
+    using bridge_type = MacroBridgeT;
+    using local_type  = LocalModelT;
 
-    explicit MultiscaleModel(MacroBridgeT macro_bridge)
+    explicit CoupledModel(MacroBridgeT macro_bridge)
         : macro_bridge_{std::move(macro_bridge)} {}
 
-    void register_local_model(CouplingSite site, LocalModelT model)
+    void add(Site site, LocalModelT model)
     {
         sites_.push_back(std::move(site));
         local_models_.push_back(std::move(model));
     }
 
-    [[nodiscard]] std::size_t num_local_models() const noexcept {
+    [[nodiscard]] std::size_t num_sites() const noexcept {
         return local_models_.size();
     }
 
-    [[nodiscard]] auto& macro_bridge() noexcept { return macro_bridge_; }
-    [[nodiscard]] const auto& macro_bridge() const noexcept {
+    [[nodiscard]] auto& bridge() noexcept { return macro_bridge_; }
+    [[nodiscard]] const auto& bridge() const noexcept {
         return macro_bridge_;
     }
 
-    [[nodiscard]] auto& local_models() noexcept { return local_models_; }
-    [[nodiscard]] const auto& local_models() const noexcept {
+    [[nodiscard]] auto& locals() noexcept { return local_models_; }
+    [[nodiscard]] const auto& locals() const noexcept {
         return local_models_;
     }
 
     [[nodiscard]] auto& sites() noexcept { return sites_; }
     [[nodiscard]] const auto& sites() const noexcept { return sites_; }
 
-    [[nodiscard]] CouplingSite& site(std::size_t i) noexcept {
+    [[nodiscard]] Site& site(std::size_t i) noexcept {
         return sites_.at(i);
     }
 
-    [[nodiscard]] const CouplingSite& site(std::size_t i) const noexcept {
+    [[nodiscard]] const Site& site(std::size_t i) const noexcept {
         return sites_.at(i);
     }
 };

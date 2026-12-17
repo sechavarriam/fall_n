@@ -30,17 +30,17 @@ private:
         if (!sub_) {
             return;
         }
-        if (sub_->face_min_z_ids.empty() || sub_->face_max_z_ids.empty()) {
+        if (sub_->nodes_a.empty() || sub_->nodes_b.empty()) {
             throw std::runtime_error(
                 "LocalBoundaryConditionApplicator: empty face-node cache. "
                 "The sub-model must cache boundary face nodes before "
                 "kinematics are updated.");
         }
 
-        sub_->bc_min_z = compute_boundary_displacements(
-            sub_->kin_A, sub_->domain, sub_->face_min_z_ids);
-        sub_->bc_max_z = compute_boundary_displacements(
-            sub_->kin_B, sub_->domain, sub_->face_max_z_ids);
+        sub_->bc_a = compute_boundary_displacements(
+            sub_->face_a, sub_->domain, sub_->nodes_a);
+        sub_->bc_b = compute_boundary_displacements(
+            sub_->face_b, sub_->domain, sub_->nodes_b);
     }
 
 public:
@@ -66,8 +66,8 @@ public:
             return;
         }
 
-        sub_->kin_A = kin_A;
-        sub_->kin_B = kin_B;
+        sub_->face_a = kin_A;
+        sub_->face_b = kin_B;
         rebuild_face_boundary_conditions_();
     }
 
@@ -104,8 +104,8 @@ public:
             }
         };
 
-        write_bc(sub_->bc_min_z);
-        write_bc(sub_->bc_max_z);
+        write_bc(sub_->bc_a);
+        write_bc(sub_->bc_b);
 
         if (extra_imposed_) {
             for (const auto& bc_list : *extra_imposed_) {

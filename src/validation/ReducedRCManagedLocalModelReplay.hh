@@ -281,8 +281,8 @@ namespace fall_n {
 struct ReducedRCManagedLocalReplaySettings {
     bool stop_on_first_failure{true};
     double default_axial_strain{0.0};
-    fe2::history::MaterialHistorySeedPolicy material_history_seed_policy{
-        fe2::history::MaterialHistorySeedPolicy::SeedThenReplayIncrement};
+    fe2::history::Seeding material_history_seed_policy{
+        fe2::history::Seeding::seed_replay};
     bool build_macro_material_history_packet{true};
     //  Optional observer invoked after every accepted local step with the
     //  sample index, the boundary sample that was imposed, the step result and
@@ -291,7 +291,7 @@ struct ReducedRCManagedLocalReplaySettings {
     std::function<void(std::size_t,
                        const fe2::ReducedRCManagedLocalBoundarySample&,
                        const fe2::ReducedRCManagedLocalStepResult&,
-                       const fe2::UpscalingResult&)> on_accepted_step{};
+                       const fe2::UpscalingReport&)> on_accepted_step{};
 };
 
 struct ReducedRCManagedLocalReplayResult {
@@ -307,8 +307,8 @@ struct ReducedRCManagedLocalReplayResult {
     double accumulated_abs_work_mn_mm{0.0};
     double max_damage_indicator{0.0};
     double peak_abs_steel_stress_mpa{0.0};
-    fe2::history::MaterialHistoryTransferPacket macro_material_history{};
-    fe2::UpscalingResult homogenized_response{};
+    fe2::history::Ledger macro_material_history{};
+    fe2::UpscalingReport homogenized_response{};
     std::string_view failure_reason{};
 
     [[nodiscard]] bool completed() const noexcept
@@ -329,7 +329,7 @@ concept ReducedRCManagedLocalModelAdapter =
         { adapter.solve_current_pseudo_time_step(sample) } ->
             std::same_as<fe2::ReducedRCManagedLocalStepResult>;
         { adapter.homogenized_section_response() } ->
-            std::same_as<fe2::UpscalingResult>;
+            std::same_as<fe2::UpscalingReport>;
     };
 
 [[nodiscard]] inline fe2::ReducedRCManagedLocalBoundarySample
@@ -373,35 +373,35 @@ make_reduced_rc_managed_local_boundary_sample(
     return out;
 }
 
-[[nodiscard]] inline fe2::history::MaterialHistorySiteKey
+[[nodiscard]] inline fe2::history::Key
 make_reduced_rc_managed_section_history_key(
     const ReducedRCStructuralReplaySample& sample,
     const fe2::ReducedRCManagedLocalPatchSpec& patch) noexcept
 {
-    fe2::history::MaterialHistorySiteKey key{};
-    key.site.macro_element_id = sample.site_index;
-    key.site.section_gp = 0;
-    key.role = fe2::history::MaterialHistorySiteRole::SectionResultant;
-    key.local_site_index = patch.site_index;
+    fe2::history::Key key{};
+    key.site.element_id = sample.site_index;
+    key.site.section_point = 0;
+    key.role = fe2::history::Role::section;
+    key.site_index = patch.site_index;
     key.xi = sample.z_over_l;
     key.y = 0.0;
     key.z = sample.z_over_l;
     return key;
 }
 
-[[nodiscard]] inline fe2::history::MaterialHistoryTransferPacket
+[[nodiscard]] inline fe2::history::Ledger
 make_reduced_rc_managed_section_history_packet(
     const std::vector<ReducedRCStructuralReplaySample>& site_history,
     const fe2::ReducedRCManagedLocalPatchSpec& patch,
-    fe2::history::MaterialHistorySeedPolicy seed_policy =
-        fe2::history::MaterialHistorySeedPolicy::SeedThenReplayIncrement,
+    fe2::history::Seeding seed_policy =
+        fe2::history::Seeding::seed_replay,
     double axial_strain = 0.0)
 {
-    fe2::history::MaterialHistoryTransferPacket packet{};
-    packet.direction = fe2::history::MaterialHistoryTransferDirection::MacroToLocal;
-    packet.seed_policy = seed_policy;
-    packet.source_label = "macro_structural_section_history";
-    packet.target_label = "managed_local_section_boundary_history";
+    fe2::history::Ledger packet{};
+    packet.direction = fe2::history::Direction::down;
+    packet.seeding = seed_policy;
+    packet.source = "macro_structural_section_history";
+    packet.target = "managed_local_section_boundary_history";
     packet.samples.reserve(site_history.size());
 
     for (const auto& sample : site_history) {
@@ -410,7 +410,7 @@ make_reduced_rc_managed_section_history_packet(
         eta << axial_strain, sample.curvature_y, sample.curvature_z;
         Eigen::VectorXd q(3);
         q << 0.0, sample.moment_y_mn_m, sample.moment_z_mn_m;
-        packet.samples.push_back(fe2::history::make_section_generalized_material_history_sample(
+        packet.samples.push_back(fe2::history::make_section(
             key, std::move(eta), std::move(q),
             sample.pseudo_time, sample.physical_time));
     }

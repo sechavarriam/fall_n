@@ -158,7 +158,7 @@ TEST_CASE("evolver solves, reports a section response and restores checkpoints")
 
     const auto response = evolver.section_response(
         patch.section_width_m, patch.section_depth_m);
-    CHECK(response.status == fall_n::fe2::ResponseStatus::Ok);
+    CHECK(response.status == fall_n::fe2::ResponseStatus::ok);
     CHECK(response.tangent(0, 0) > 0.0);
     CHECK(std::isfinite(response.tangent(1, 1)));
     CHECK(std::abs(response.tangent(1, 1)) > 0.0);
@@ -166,27 +166,27 @@ TEST_CASE("evolver solves, reports a section response and restores checkpoints")
     CHECK(std::abs(response.tangent(2, 2)) > 0.0);
 
     // A forced finite-difference tangent fills the axial and bending columns only.
-    fall_n::fe2::HomogenizedTangentFiniteDifferenceSettings fd_settings{};
+    fall_n::fe2::FdTangentOptions fd_settings{};
     fd_settings.scheme =
-        fall_n::fe2::HomogenizedFiniteDifferenceScheme::Forward;
-    fd_settings.relative_perturbation = 5.0e-5;
-    fd_settings.absolute_perturbation_floor = 1.0e-7;
+        fall_n::fe2::FdScheme::forward;
+    fd_settings.h_rel = 5.0e-5;
+    fd_settings.min_h = 1.0e-7;
     evolver.set_finite_difference_tangent_settings(fd_settings);
     evolver.set_tangent_computation_mode(
-        fall_n::fe2::TangentComputationMode::ForceAdaptiveFiniteDifference);
+        fall_n::fe2::TangentMode::fd_only);
     const auto fd_response = evolver.section_response(
         patch.section_width_m, patch.section_depth_m, 1.0e-7);
-    CHECK(fd_response.tangent_scheme ==
-          fall_n::fe2::TangentLinearizationScheme::AdaptiveFiniteDifference);
+    CHECK(fd_response.scheme ==
+          fall_n::fe2::TangentScheme::adaptive_fd);
     CHECK(fd_response.condensed_tangent_status ==
-          fall_n::fe2::CondensedTangentStatus::ForcedAdaptiveFiniteDifference);
+          fall_n::fe2::CondensationStatus::forced_fd);
     CHECK(fd_response.tangent_column_valid[0]);
     CHECK(fd_response.tangent_column_valid[1]);
     CHECK(fd_response.tangent_column_valid[2]);
     CHECK(!fd_response.tangent_column_valid[3]);
     CHECK(fd_response.perturbation_sizes[0] > 0.0);
     evolver.set_tangent_computation_mode(
-        fall_n::fe2::TangentComputationMode::PreferLinearizedCondensation);
+        fall_n::fe2::TangentMode::condensed);
 
     // Restoring a checkpoint rewinds the step count and keeps the initialization count.
     const auto checkpoint = evolver.capture_checkpoint();
@@ -209,7 +209,7 @@ TEST_CASE("evolver solves, reports a section response and restores checkpoints")
     evolver.commit_state();
     CHECK(!evolver.committed_material_history_packet().samples.empty());
     CHECK(evolver.committed_material_history_packet()
-              .last_committed_sample() != nullptr);
+              .last_committed() != nullptr);
 
     const auto taxonomy =
         fall_n::fe2::ManagedXfemSubscaleEvolver::local_model_taxonomy();

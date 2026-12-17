@@ -234,26 +234,26 @@ make_criterion(const Options& o) {
 // One-way synthetic homogenised response (damage-degraded diagonal section
 // tangent). Identical scaling to the Fase 4D smoke driver to keep the gate
 // comparable across phases.
-[[nodiscard]] fall_n::fe2::UpscalingResult
+[[nodiscard]] fall_n::fe2::UpscalingReport
 synthesise_one_way_response(
     const fall_n::ReducedRCMultiscaleReplaySitePlan& site,
     const Options& o)
 {
     using namespace fall_n;
-    fe2::UpscalingResult R{};
-    R.eps_ref = Eigen::VectorXd::Zero(2);
-    R.eps_ref(1) = site.peak_abs_curvature_y;
+    fe2::UpscalingReport R{};
+    R.strain_ref = Eigen::VectorXd::Zero(2);
+    R.strain_ref(1) = site.peak_abs_curvature_y;
     const double s = std::clamp(1.0 - site.max_damage_indicator, 0.05, 1.0);
-    R.D_hom = Eigen::MatrixXd::Zero(2, 2);
-    R.D_hom(0, 0) = s * o.EA_MN;
-    R.D_hom(1, 1) = s * o.EI_MN_m2;
-    R.f_hom = R.D_hom * R.eps_ref;
-    R.frobenius_residual = 0.005 + 0.020 * site.max_damage_indicator;
-    R.snes_iters = 3;
+    R.tangent = Eigen::MatrixXd::Zero(2, 2);
+    R.tangent(0, 0) = s * o.EA_MN;
+    R.tangent(1, 1) = s * o.EI_MN_m2;
+    R.resultants = R.tangent * R.strain_ref;
+    R.residual_norm = 0.005 + 0.020 * site.max_damage_indicator;
+    R.num_iter = 3;
     R.converged  = true;
-    R.status     = fe2::ResponseStatus::Ok;
-    R.tangent_scheme   = fe2::TangentLinearizationScheme::LinearizedCondensation;
-    R.condensed_status = fe2::CondensedTangentStatus::Success;
+    R.status     = fe2::ResponseStatus::ok;
+    R.scheme   = fe2::TangentScheme::condensed;
+    R.condensation = fe2::CondensationStatus::success;
     return R;
 }
 
@@ -293,13 +293,13 @@ trigger_sample_for_site(
     patch.z_over_l = site.z_over_l;
     const auto packet = fall_n::make_reduced_rc_managed_section_history_packet(
         per_site, patch);
-    return fall_n::fe2::history::accumulated_material_history_work(packet.samples);
+    return fall_n::fe2::history::integrate_work(packet.samples);
 }
 
 void emit_json(const std::filesystem::path& path,
                const std::vector<fall_n::ReducedRCStructuralReplaySample>& hist,
                const fall_n::ReducedRCMultiscaleReplayPlan& plan,
-               const std::vector<fall_n::fe2::UpscalingResult>& results,
+               const std::vector<fall_n::fe2::UpscalingReport>& results,
                const std::vector<fall_n::FirstInelasticFiberCriterion::Reason>& reasons,
                const std::vector<std::size_t>& trigger_indices,
                const Options& o,
@@ -337,7 +337,7 @@ void emit_json(const std::filesystem::path& path,
         const auto* trigger_sample =
             trigger_sample_for_site(hist, site.site_index, trig_idx);
         ++k;
-        const double m_synth = std::abs(R.f_hom(1));
+        const double m_synth = std::abs(R.resultants(1));
         const double m_macro = site.peak_abs_moment_y_mn_m;
         const bool moment_available = m_macro > 1.0e-6;
         const double rel_err = moment_available
@@ -362,13 +362,13 @@ void emit_json(const std::filesystem::path& path,
           << (trigger_sample ? trigger_sample->pseudo_time : -1.0) << ",\n"
           << "      \"trigger_drift_mm\": "
           << (trigger_sample ? trigger_sample->drift_mm : 0.0) << ",\n"
-          << "      \"D_hom_diag\": [" << R.D_hom(0,0) << "," << R.D_hom(1,1) << "],\n"
+          << "      \"D_hom_diag\": [" << R.tangent(0,0) << "," << R.tangent(1,1) << "],\n"
           << "      \"homogenized_moment_y_mn_m\": " << m_synth << ",\n"
           << "      \"moment_envelope_available\": "
           << (moment_available ? "true" : "false") << ",\n"
           << "      \"relative_moment_envelope_error\": " << rel_err << ",\n"
-          << "      \"frobenius_residual\": " << R.frobenius_residual << ",\n"
-          << "      \"snes_iters\": " << R.snes_iters << ",\n"
+          << "      \"frobenius_residual\": " << R.residual_norm << ",\n"
+          << "      \"snes_iters\": " << R.num_iter << ",\n"
           << "      \"converged\": " << (R.converged ? "true" : "false") << ",\n"
           << "      \"site_pass\": " << (gate ? "true" : "false") << "\n"
           << "    }";
@@ -382,7 +382,7 @@ void emit_csv_artifacts(
     const std::filesystem::path& output_dir,
     const std::vector<fall_n::ReducedRCStructuralReplaySample>& hist,
     const fall_n::ReducedRCMultiscaleReplayPlan& plan,
-    const std::vector<fall_n::fe2::UpscalingResult>& results,
+    const std::vector<fall_n::fe2::UpscalingReport>& results,
     const std::vector<fall_n::FirstInelasticFiberCriterion::Reason>& reasons,
     const std::vector<std::size_t>& trigger_indices)
 {
@@ -416,7 +416,7 @@ void emit_csv_artifacts(
         const auto* trigger_sample =
             trigger_sample_for_site(hist, site.site_index, trigger_index);
 
-        const double m_synth = std::abs(R.f_hom(1));
+        const double m_synth = std::abs(R.resultants(1));
         const bool moment_available = site.peak_abs_moment_y_mn_m > 1.0e-6;
         const double rel_err = moment_available
             ? std::abs(m_synth - site.peak_abs_moment_y_mn_m) /
@@ -437,14 +437,14 @@ void emit_csv_artifacts(
         response
             << site.site_index << ','
             << site.z_over_l << ','
-            << R.D_hom(0, 0) << ','
-            << R.D_hom(1, 1) << ','
-            << R.f_hom(0) << ','
-            << R.f_hom(1) << ','
+            << R.tangent(0, 0) << ','
+            << R.tangent(1, 1) << ','
+            << R.resultants(0) << ','
+            << R.resultants(1) << ','
             << site.peak_abs_moment_y_mn_m << ','
             << rel_err << ','
-            << R.frobenius_residual << ','
-            << R.snes_iters << ','
+            << R.residual_norm << ','
+            << R.num_iter << ','
             << (R.converged ? 1 : 0) << '\n';
 
         energy
@@ -466,7 +466,7 @@ void emit_csv_artifacts(
 {
     const auto crit = make_criterion(o);
 
-    std::vector<fall_n::fe2::UpscalingResult> results;
+    std::vector<fall_n::fe2::UpscalingReport> results;
     std::vector<fall_n::FirstInelasticFiberCriterion::Reason> reasons;
     std::vector<std::size_t> trigger_indices;
     results.reserve(plan.selected_site_count);
@@ -543,18 +543,18 @@ void emit_csv_artifacts(
                     std::size_t i,
                     const fall_n::fe2::ReducedRCManagedLocalBoundarySample& b,
                     const fall_n::fe2::ReducedRCManagedLocalStepResult& st,
-                    const fall_n::fe2::UpscalingResult& r) {
+                    const fall_n::fe2::UpscalingReport& r) {
                     const double drift_mm =
                         i < activated_history.size()
                             ? activated_history[i].drift_mm
                             : 0.0;
-                    const bool ok = r.is_well_formed() && r.f_hom.size() > 1
-                                    && r.eps_ref.size() > 1;
+                    const bool ok = r.is_valid() && r.resultants.size() > 1
+                                    && r.strain_ref.size() > 1;
                     trace << i << ',' << b.pseudo_time << ',' << drift_mm << ','
                           << b.curvature_y << ',' << b.macro_moment_y_mn_m << ','
-                          << (ok ? r.eps_ref(1) : 0.0) << ','
-                          << (ok ? r.f_hom(1) : 0.0) << ','
-                          << (ok && r.D_hom.rows() > 1 ? r.D_hom(1, 1) : 0.0)
+                          << (ok ? r.strain_ref(1) : 0.0) << ','
+                          << (ok ? r.resultants(1) : 0.0) << ','
+                          << (ok && r.tangent.rows() > 1 ? r.tangent(1, 1) : 0.0)
                           << ',' << st.nonlinear_iterations << ','
                           << (st.converged ? 1 : 0) << '\n';
                 };
@@ -568,13 +568,13 @@ void emit_csv_artifacts(
 
         auto R = replay.homogenized_response;
         const bool response_ok =
-            replay.completed() && R.is_well_formed() && R.converged;
+            replay.completed() && R.is_valid() && R.converged;
         if (!response_ok) {
-            R = fall_n::fe2::UpscalingResult{};
-            R.eps_ref = Eigen::VectorXd::Zero(2);
-            R.f_hom = Eigen::VectorXd::Zero(2);
-            R.D_hom = Eigen::MatrixXd::Zero(2, 2);
-            R.status = fall_n::fe2::ResponseStatus::SolveFailed;
+            R = fall_n::fe2::UpscalingReport{};
+            R.strain_ref = Eigen::VectorXd::Zero(2);
+            R.resultants = Eigen::VectorXd::Zero(2);
+            R.tangent = Eigen::MatrixXd::Zero(2, 2);
+            R.status = fall_n::fe2::ResponseStatus::solve_failed;
         }
 
         results.push_back(R);
@@ -582,7 +582,7 @@ void emit_csv_artifacts(
         trigger_indices.push_back(trigger_index);
 
         const double m_hom =
-            R.is_well_formed() && R.f_hom.size() > 1 ? std::abs(R.f_hom(1)) : 0.0;
+            R.is_valid() && R.resultants.size() > 1 ? std::abs(R.resultants(1)) : 0.0;
         const double m_macro = site.peak_abs_moment_y_mn_m;
         const bool moment_available = m_macro > 1.0e-6;
         const double rel_err = moment_available
@@ -662,7 +662,7 @@ int main(int argc, char** argv) {
 
     const auto crit = make_criterion(o);
 
-    std::vector<fall_n::fe2::UpscalingResult> results;
+    std::vector<fall_n::fe2::UpscalingReport> results;
     std::vector<fall_n::FirstInelasticFiberCriterion::Reason> reasons;
     std::vector<std::size_t> trigger_indices;
     results.reserve(plan.selected_site_count);
@@ -684,7 +684,7 @@ int main(int argc, char** argv) {
         const auto R = synthesise_one_way_response(site, o);
         results.push_back(R);
 
-        const double m_synth = std::abs(R.f_hom(1));
+        const double m_synth = std::abs(R.resultants(1));
         const double m_macro = site.peak_abs_moment_y_mn_m;
         const bool moment_available = m_macro > 1.0e-6;
         const double rel_err = moment_available

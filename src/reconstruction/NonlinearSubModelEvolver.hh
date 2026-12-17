@@ -149,15 +149,15 @@ class BasicNonlinearSubModelEvolver {
     using MixedModel = Model<Policy, KinematicPolicy, NDOF, MultiElementPolicy>;
     using StateOps = detail::PersistentLocalStateOps<MixedModel>;
     using BoundaryConditionApplicator =
-        detail::LocalBoundaryConditionApplicator<MixedModel, MultiscaleSubModel>;
+        detail::LocalBoundaryConditionApplicator<MixedModel, LocalDomain>;
     using LocalHomogenizer =
-        detail::BoundaryReactionHomogenizer<MixedModel, MultiscaleSubModel>;
+        detail::BoundaryReactionHomogenizer<MixedModel, LocalDomain>;
     using CondensationWorkspace =
         math::SchurWorkspace<Eigen::SparseMatrix<double>>;
     using ModelCheckpointT = typename MixedModel::checkpoint_type;
 
     //  Sub-model reference 
-    MultiscaleSubModel* sub_;
+    LocalDomain* sub_;
     double              fc_;
     std::array<double,3> local_ex_{1,0,0}, local_ey_{0,1,0}, local_ez_{0,0,1};
 
@@ -253,22 +253,22 @@ class BasicNonlinearSubModelEvolver {
     int    snes_max_it_{50};
     double snes_atol_{1e-6};
     double snes_rtol_{1e-2};
-    RegularizationPolicyKind regularization_policy_{
-        RegularizationPolicyKind::DiagonalFloor};
+    Correction regularization_policy_{
+        Correction::diagonal_floor};
     double diagonal_floor_{1.0};
-    TangentComputationMode tangent_mode_{
-        TangentComputationMode::PreferLinearizedCondensation};
+    TangentMode tangent_mode_{
+        TangentMode::condensed};
     double tangent_validation_relative_tolerance_{1.0e-1};
     double tangent_validation_max_column_tolerance_{5.0e-1};
-    TangentValidationNormKind tangent_validation_norm_{
-        TangentValidationNormKind::StateWeightedFrobenius};
+    Norm tangent_validation_norm_{
+        Norm::state_weighted};
     //  Section-force upscaling operator used by section_response().
     //  BoundaryReaction (default): Face-B internal-force reactions, consistent
     //  with the perturbation tangent.  VolumeAverage: sigma-weighted volume
     //  integral (comparison path) — only the force vector is switched, the
     //  tangent stays boundary-reaction based.
-    HomogenizationOperator homogenization_operator_{
-        HomogenizationOperator::BoundaryReaction};
+    Homogenization homogenization_operator_{
+        Homogenization::reaction};
     std::vector<rc::Tie> penalty_couplings_;
     std::unique_ptr<CondensationWorkspace> condensed_workspace_{
         std::make_unique<CondensationWorkspace>()};
@@ -724,7 +724,7 @@ class BasicNonlinearSubModelEvolver {
                 std::println(
                     "    [SubModel {:2d}] sub-step {:2d}: "
                     "p={:.1f}→{:.1f}%  SNES={:2d} iters  reason={}  frac={:.3e}",
-                    sub_->parent_element_id,
+                    sub_->element_id,
                     stats.total_substeps,
                     (global_target_p - global_step_frac) * 100.0,
                     global_target_p * 100.0,
@@ -749,7 +749,7 @@ class BasicNonlinearSubModelEvolver {
             std::println(
                 "    [SubModel {:2d}] BISECT at p={:.1f}%  "
                 "SNES diverged (reason={})  frac {:.3e}→{:.3e}",
-                sub_->parent_element_id,
+                sub_->element_id,
                 global_target_p * 100.0,
                 static_cast<int>(reason),
                 global_step_frac,
@@ -779,14 +779,14 @@ class BasicNonlinearSubModelEvolver {
             std::println(
                 "  [SubModel {}] Adaptive ramp: {} sub-steps, {} bisections "
                 "to reach target",
-                sub_->parent_element_id,
+                sub_->element_id,
                 stats.total_substeps,
                 stats.total_bisections);
         } else if (stats.total_substeps > 0) {
             std::println(
                 "  [SubModel {}] Adaptive ramp PARTIAL: {} sub-steps reached "
                 "{:.1f}% ({} bisections)",
-                sub_->parent_element_id,
+                sub_->element_id,
                 stats.total_substeps,
                 progress * 100.0,
                 stats.total_bisections);
@@ -794,7 +794,7 @@ class BasicNonlinearSubModelEvolver {
             std::println(
                 "  [SubModel {}] Adaptive ramp FAILED after {} bisections "
                 "(min frac {:.1e})",
-                sub_->parent_element_id,
+                sub_->element_id,
                 stats.total_bisections,
                 stats.minimum_step_fraction);
         }
@@ -857,7 +857,7 @@ class BasicNonlinearSubModelEvolver {
             std::println(
                 "  [SubModel {}] Tail rescue {}/{} from {:.1f}% "
                 "(remaining {:.3e}, substeps {}, bisections {})",
-                sub_->parent_element_id,
+                sub_->element_id,
                 stats.total_tail_rescue_attempts,
                 adaptive_tail_rescue_attempts_,
                 rescue_base * 100.0,
@@ -908,7 +908,7 @@ class BasicNonlinearSubModelEvolver {
     }
 
     [[nodiscard]] static double default_local_length_scale_mm_(
-        const MultiscaleSubModel& sub) noexcept
+        const LocalDomain& sub) noexcept
     {
         // Ko-Bathe (2026), Sec. 2.1.5 / Fig. 7(b): when lb is not specified
         // globally, the local interpretation uses the maximum side length of
@@ -1026,12 +1026,12 @@ class BasicNonlinearSubModelEvolver {
 public:
 
     [[nodiscard]] static double default_local_length_scale_mm(
-        const MultiscaleSubModel& sub) noexcept
+        const LocalDomain& sub) noexcept
     {
         return default_local_length_scale_mm_(sub);
     }
 
-    BasicNonlinearSubModelEvolver(MultiscaleSubModel& sub, double fc_MPa,
+    BasicNonlinearSubModelEvolver(LocalDomain& sub, double fc_MPa,
                                   std::string output_dir,
                                   int vtk_interval = 1)
         : sub_{&sub}
@@ -1040,14 +1040,14 @@ public:
               fc_MPa, default_local_length_scale_mm_(sub))}
         , rebar_factory_{make_default_submodel_rebar_factory()}
         , output_writer_{std::move(output_dir),
-                         sub.parent_element_id,
+                         sub.element_id,
                          io::vtk::OutputLevel::full,
-                         sub.vtk_site_id()}
+                         sub.output_id()}
         , vtk_interval_{vtk_interval}
     {}
 
     BasicNonlinearSubModelEvolver(
-        MultiscaleSubModel& sub,
+        LocalDomain& sub,
         double fc_MPa,
         std::unique_ptr<ConcreteMaterialFactory> concrete_factory,
         std::unique_ptr<RebarMaterialFactory> rebar_factory,
@@ -1058,9 +1058,9 @@ public:
         , concrete_factory_{std::move(concrete_factory)}
         , rebar_factory_{std::move(rebar_factory)}
         , output_writer_{std::move(output_dir),
-                         sub.parent_element_id,
+                         sub.element_id,
                          io::vtk::OutputLevel::full,
-                         sub.vtk_site_id()}
+                         sub.output_id()}
         , vtk_interval_{vtk_interval}
     {}
 
@@ -1537,7 +1537,7 @@ public:
     }
 
     void set_regularization_policy(
-        RegularizationPolicyKind policy,
+        Correction policy,
         double diagonal_floor = 1.0) noexcept
     {
         regularization_policy_ = policy;
@@ -1545,7 +1545,7 @@ public:
     }
 
     void set_tangent_computation_mode(
-        TangentComputationMode mode) noexcept
+        TangentMode mode) noexcept
     {
         tangent_mode_ = mode;
     }
@@ -1563,7 +1563,7 @@ public:
     }
 
     void set_tangent_validation_norm(
-        TangentValidationNormKind norm) noexcept
+        Norm norm) noexcept
     {
         tangent_validation_norm_ = norm;
     }
@@ -1574,18 +1574,18 @@ public:
     /// the force vector is switched; the
     /// homogenised tangent always comes from the boundary-reaction operator,
     /// so VolumeAverage responses are flagged as force/tangent inconsistent.
-    void set_homogenization_operator(HomogenizationOperator op) noexcept
+    void set_homogenization_operator(Homogenization op) noexcept
     {
         homogenization_operator_ = op;
     }
 
-    [[nodiscard]] HomogenizationOperator homogenization_operator()
+    [[nodiscard]] Homogenization homogenization_operator()
         const noexcept
     {
         return homogenization_operator_;
     }
 
-    [[nodiscard]] TangentComputationMode tangent_computation_mode()
+    [[nodiscard]] TangentMode tangent_computation_mode()
         const noexcept
     {
         return tangent_mode_;
@@ -1603,7 +1603,7 @@ public:
         return tangent_validation_max_column_tolerance_;
     }
 
-    [[nodiscard]] TangentValidationNormKind tangent_validation_norm()
+    [[nodiscard]] Norm tangent_validation_norm()
         const noexcept
     {
         return tangent_validation_norm_;
@@ -1636,8 +1636,8 @@ public:
 
     [[nodiscard]] checkpoint_type capture_checkpoint() const {
         checkpoint_type checkpoint;
-        checkpoint.kin_A = sub_->kin_A;
-        checkpoint.kin_B = sub_->kin_B;
+        checkpoint.kin_A = sub_->face_a;
+        checkpoint.kin_B = sub_->face_b;
         checkpoint.model_initialized = model_ready_;
         checkpoint.arc_length_active = use_arc_length_;
         checkpoint.adaptive_subsequent_steps = adaptive_subsequent_steps_;
@@ -1730,7 +1730,7 @@ public:
         last_solve_result_ = result;
         if (model_ready_ && model_ && U_) {
             last_attempted_crack_summary_ =
-                LocalCrackDiagnostics<MixedModel>::collect(
+                CrackReport<MixedModel>::collect(
                     *model_, *sub_, U_, min_crack_opening_, false)
                     .report;
         } else {
@@ -1806,13 +1806,13 @@ public:
     //  Accessors 
 
     [[nodiscard]] std::size_t parent_element_id() const noexcept {
-        return sub_->parent_element_id;
+        return sub_->element_id;
     }
     [[nodiscard]] int step_count() const noexcept { return step_count_; }
-    [[nodiscard]] const MultiscaleSubModel& sub_model() const noexcept {
+    [[nodiscard]] const LocalDomain& sub_model() const noexcept {
         return *sub_;
     }
-    [[nodiscard]] MultiscaleSubModel& sub_model() noexcept { return *sub_; }
+    [[nodiscard]] LocalDomain& sub_model() noexcept { return *sub_; }
     [[nodiscard]] const std::vector<mat::CrackRecord>& latest_cracks() const noexcept {
         return latest_cracks_;
     }
@@ -1899,21 +1899,21 @@ public:
         return compute_homogenized_forces(width, height);
     }
 
-    [[nodiscard]] SectionHomogenizedResponse
+    [[nodiscard]] SectionResponse
     section_response(double width, double height, double h_pert = 1.0e-6) {
         auto response =
             make_local_homogenizer_(width, height).section_response(h_pert);
         //  Optional comparison operator: replace the Face-B reaction forces
         //  with the sigma-weighted volume average.  The tangent remains the
         //  boundary-reaction perturbation operator.
-        if (homogenization_operator_ == HomogenizationOperator::VolumeAverage
+        if (homogenization_operator_ == Homogenization::volume_average
             && model_ready_
-            && response.status != ResponseStatus::NotReady
-            && response.status != ResponseStatus::SolveFailed)
+            && response.status != ResponseStatus::not_ready
+            && response.status != ResponseStatus::solve_failed)
         {
             response.forces = compute_volume_average_forces(width, height);
-            response.operator_used = HomogenizationOperator::VolumeAverage;
-            response.forces_consistent_with_tangent = false;
+            response.homogenization = Homogenization::volume_average;
+            response.consistent = false;
         }
         return response;
     }
@@ -2050,7 +2050,7 @@ private:
             std::println(
                 "  [SubModel {}] Bond-slip coupling: {} interior rebar "
                 "nodes, α0 = {:.1e}, αr/α0 = {:.2f}, s_ref = {:.3e} m",
-                sub_->parent_element_id,
+                sub_->element_id,
                 penalty_couplings_.size(),
                 alpha_penalty_,
                 penalty_coupling_law_.residual_ratio,
@@ -2059,7 +2059,7 @@ private:
                 std::println(
                     "  [SubModel {}] Adaptive bond-slip: s_ref_max/s_ref = "
                     "{:.2f}, αr_floor/α0 = {:.2f}",
-                    sub_->parent_element_id,
+                    sub_->element_id,
                     penalty_coupling_law_
                         .adaptive_slip_reference_max_factor,
                     penalty_coupling_law_
@@ -2068,7 +2068,7 @@ private:
         } else {
             std::println("  [SubModel {}] Penalty coupling: {} interior "
                          "rebar nodes, α = {:.1e}",
-                         sub_->parent_element_id,
+                         sub_->element_id,
                          penalty_couplings_.size(),
                          alpha_penalty_);
         }
@@ -2171,7 +2171,7 @@ private:
             {
                 auto& geom = sub_->domain.cells()[i];
                 double area = sub_->rebar_areas[bar_idx / static_cast<std::size_t>(nz)];
-                if (sub_->rebar_line_num_nodes == 3) {
+                if (sub_->num_bar_nodes == 3) {
                     elems.emplace_back(
                         elem::Truss<3, 3>{&geom, steel_mat, area});
                 } else {
@@ -2185,9 +2185,9 @@ private:
         model_ = std::make_unique<MixedModel>(sub_->domain, std::move(elems));
 
         // 2. Apply Dirichlet BCs (constrain_node must precede setup)
-        for (const auto& [nid, u] : sub_->bc_min_z)
+        for (const auto& [nid, u] : sub_->bc_a)
             model_->prescribe(nid, {u[0], u[1], u[2]});
-        for (const auto& [nid, u] : sub_->bc_max_z)
+        for (const auto& [nid, u] : sub_->bc_b)
             model_->prescribe(nid, {u[0], u[1], u[2]});
 
         //  Layers mode: interior element-layer levels are full Dirichlet
@@ -2383,7 +2383,7 @@ private:
             std::println(
                 "  [SubModel {}] Skipping full-step SNES; using adaptive "
                 "sub-stepping",
-                sub_->parent_element_id);
+                sub_->element_id);
             return subsequent_solve_adaptive();
         }
 
@@ -2409,7 +2409,7 @@ private:
         if (trace_solves_) {
             std::println(
                 "  [local-solve] sub={} fnorm={:.3e} iters={} reason={}",
-                sub_->parent_element_id,
+                sub_->element_id,
                 static_cast<double>(fnorm),
                 static_cast<int>(nits),
                 static_cast<int>(reason));
@@ -2432,7 +2432,7 @@ private:
                 std::println(
                     "  [SubModel {}] Full-step SNES diverged; retrying with "
                     "adaptive sub-stepping",
-                    sub_->parent_element_id);
+                    sub_->element_id);
                 return subsequent_solve_adaptive();
             }
 
@@ -2443,7 +2443,7 @@ private:
                 adaptive_subsequent_steps_ = true;
                 std::println("  [SubModel {}] Auto-enabling adaptive sub-stepping "
                              "after {} consecutive SNES divergences",
-                             sub_->parent_element_id,
+                             sub_->element_id,
                              consecutive_divergences_);
                 return subsequent_solve_adaptive();
             }
@@ -2615,7 +2615,7 @@ private:
             return;
         }
         const auto crack_state =
-            LocalCrackDiagnostics<MixedModel>::collect(
+            CrackReport<MixedModel>::collect(
                 *model_, *sub_, U_, min_crack_opening_, retain_detail);
         latest_cracks_ = crack_state.cracks;
         latest_crack_summary_ = crack_state.report;
