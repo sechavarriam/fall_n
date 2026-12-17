@@ -7,6 +7,7 @@
 /// cells and vertices with three labels [KnepleyKarpeev2009_DMPlex].
 
 #include <cstddef>
+#include <stdexcept>
 #include <functional>
 #include <utility>
 #include <optional>
@@ -179,6 +180,19 @@ public:
     };
 
 private:
+    /// Throws when PETSC_COMM_WORLD has more than one rank. The plex is never distributed, so
+    /// a run on several ranks would assemble the whole model on every rank.
+    static void require_single_rank() {
+        int ranks = 1;
+        MPI_Comm_size(PETSC_COMM_WORLD, &ranks);
+        if (ranks != 1) {
+            throw std::runtime_error(std::format(
+                "fall_n::Domain::build: PETSC_COMM_WORLD has {} ranks; fall_n assembles and "
+                "solves on one rank and does not distribute the mesh",
+                ranks));
+        }
+    }
+
     /// Node with the id and coordinates of a vertex and no degrees of freedom.
     static Node<dim> make_node_from_vertex(const geom::Vertex<dim>& vertex) {
         return Node<dim>(vertex.id(), vertex.coord());
@@ -675,11 +689,15 @@ public:
     /// dim_label tells them apart. Face cells stay out of the plex and get no plex id.
     ///
     /// \pre PetscInitialize has run, since the plex creates its DM here (not checked)
+    /// \pre PETSC_COMM_WORLD has one rank (checked): fall_n assembles and solves the whole
+    ///      model on one rank and never distributes the plex
     /// \pre every node id of every cell is a vertex id (not checked)
     /// \pre called once, after the last add_node and add_cell (not checked)
     /// \post is_built(); every cell and node has a plex id; group_id answers for the groups of
     ///       the cells
+    /// \throws std::runtime_error when PETSC_COMM_WORLD has more than one rank.
     void build() {
+        require_single_rank();
         ensure_node_cache();
         bind_points();
         bind_nodes();

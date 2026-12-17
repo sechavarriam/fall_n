@@ -53,6 +53,19 @@ fall_n_add_test(TARGET fall_n_version_test
     NAME version  SOURCE tests/test_version.cpp
     LIBS NONE  LABEL unit  DOCTEST)
 
+# Domain::build accepts one rank and refuses more. The same program runs on one rank and,
+# when mpiexec is available, on two.
+fall_n_add_test(TARGET fall_n_rank_guard_test
+    NAME rank_guard_serial  SOURCE tests/test_rank_guard.cpp
+    LIBS FULL  LABEL unit)
+if(MPIEXEC_EXECUTABLE)
+  add_test(NAME rank_guard_two_ranks
+           COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2 ${MPIEXEC_PREFLAGS}
+                   $<TARGET_FILE:fall_n_rank_guard_test> ${MPIEXEC_POSTFLAGS}
+           WORKING_DIRECTORY ${PROJECT_BINARY_DIR})
+  set_tests_properties(rank_guard_two_ranks PROPERTIES LABELS mpi TIMEOUT 120)
+endif()
+
 fall_n_add_test(TARGET fall_n_output_schema_test
     NAME output_schema  SOURCE tests/test_output_schema.cpp
     LIBS FULL  LABEL unit  DOCTEST)
