@@ -1,5 +1,12 @@
 #pragma once
 
+/// \file
+/// io::vtk::CurveWriter, which writes sampled constitutive curves (io::vtk::Curve, a named
+/// series of mat::CurveSample) as VTK tables (.vtt), VTK polylines (.vtp), a multiblock of
+/// polylines (.vtm) or CSV, and as a chart bundle of tables with a CSV index and a ParaView
+/// script; and curve_csv_schema_id, the layout id of its CSV files. VTK data model of
+/// [vtkBook].
+
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -26,18 +33,28 @@
 
 namespace fall_n::io::vtk {
 
-// Schema id of the CSV files of the curve writer (series tables and index).
+/// Version id of the layout of the CSV files of CurveWriter: the series table, with the columns
+/// x_name, y_name, step and path_parameter, and the index of a bundle, with the columns name,
+/// file, abscissa, ordinate and num_samples. The number after the slash grows when a column
+/// name or meaning changes. The files do not carry the id; tests/data/schema.txt lists it.
 inline constexpr std::string_view curve_csv_schema_id{"fall_n.csv.curve/1"};
 
+/// A named series of samples of a constitutive curve, with the names of its two axes.
+///
+/// Every file of a series has the arrays or columns x_name and y_name (the abscissa and
+/// ordinate of the samples), step and path_parameter.
 struct Curve {
+    /// Name of the series; in the file names of a bundle, each character outside
+    /// [A-Za-z0-9_-] becomes '_'.
     std::string name;
-    std::string x_name{"strain"};
-    std::string y_name{"stress"};
-    std::vector<mat::CurveSample> samples;
+    std::string x_name{"strain"};  ///< name of the abscissa array and column
+    std::string y_name{"stress"};  ///< name of the ordinate array and column
+    std::vector<mat::CurveSample> samples;  ///< the samples, in path order
 };
 
 namespace detail {
 
+/// Empty double array with one component, named name.
 inline vtkSmartPointer<vtkDoubleArray> make_curve_series_array(std::string_view name) {
     auto arr = vtkSmartPointer<vtkDoubleArray>::New();
     arr->SetName(std::string(name).c_str());
@@ -45,6 +62,7 @@ inline vtkSmartPointer<vtkDoubleArray> make_curve_series_array(std::string_view 
     return arr;
 }
 
+/// Copy of name with each character outside [A-Za-z0-9_-] replaced by '_', for file names.
 inline std::string sanitize_curve_series_name(std::string_view name) {
     std::string out;
     out.reserve(name.size());
@@ -59,6 +77,8 @@ inline std::string sanitize_curve_series_name(std::string_view name) {
     return out;
 }
 
+/// Copy of value with the five XML special characters replaced by their entities, for an
+/// attribute value.
 inline std::string escape_curve_xml(std::string_view value) {
     std::string out;
     out.reserve(value.size());
@@ -75,6 +95,8 @@ inline std::string escape_curve_xml(std::string_view value) {
     return out;
 }
 
+/// Copy of value escaped for a double-quoted Python string literal: backslash, double quote,
+/// newline, carriage return and tab.
 inline std::string escape_python(std::string_view value) {
     std::string out;
     out.reserve(value.size());
@@ -91,6 +113,10 @@ inline std::string escape_python(std::string_view value) {
     return out;
 }
 
+/// Polyline of a series: one point (abscissa, ordinate, 0) per sample, joined by one line
+/// cell, with the point arrays x_name, y_name, step and path_parameter, y_name as the active
+/// scalars, and the field-data "schema" curve_schema_id. An empty series gives a data set
+/// without points or cells.
 inline vtkSmartPointer<vtkPolyData> curve_line(
     const Curve& series)
 {
@@ -129,6 +155,8 @@ inline vtkSmartPointer<vtkPolyData> curve_line(
     return poly;
 }
 
+/// Table of a series: the columns x_name, y_name, step and path_parameter, one row per
+/// sample, and the field-data "schema" curve_schema_id.
 inline vtkSmartPointer<vtkTable> curve_table(
     const Curve& series)
 {
@@ -153,6 +181,14 @@ inline vtkSmartPointer<vtkTable> curve_table(
     return table;
 }
 
+/// Writes each named polyline to the ASCII sidecar `<stem>_<name>.vtp` next to filename, then
+/// the multiblock index filename (.vtm) that lists the sidecars in order; stem is the file
+/// name of filename without extension, and name is sanitized as in
+/// sanitize_curve_series_name. Creates the directory.
+///
+/// \param filename  path of the .vtm index
+/// \param blocks    (name, polyline) pairs, in block order
+/// \throws std::runtime_error when the index cannot be opened
 inline void write_curve_multiblock_index(
     const std::string& filename,
     std::span<const std::pair<std::string, vtkSmartPointer<vtkPolyData>>> blocks)
@@ -196,6 +232,13 @@ inline void write_curve_multiblock_index(
     vtm << "</VTKFile>\n";
 }
 
+/// Writes a series as CSV with the header `<x_name>,<y_name>,step,path_parameter` and one row
+/// per sample. Creates the directory. Known limitation: the values are written with the
+/// default precision of the stream, six significant digits.
+///
+/// \param series    the series to write
+/// \param filename  path of the CSV file
+/// \throws std::runtime_error when the file cannot be opened
 inline void write_table(
     const Curve& series,
     const std::filesystem::path& filename)
@@ -220,7 +263,14 @@ inline void write_table(
     }
 }
 
-// Lists the tables of a bundle: one row per series with its .vtt file.
+/// Writes the index of a bundle: the header `name,file,abscissa,ordinate,num_samples` and one
+/// row per series with its name, its table `<stem>_<name>.vtt`, x_name, y_name and the number
+/// of samples. Creates the directory.
+///
+/// \param series    the series of the bundle, in row order
+/// \param filename  path of the index
+/// \param stem      stem of the bundle file names
+/// \throws std::runtime_error when the file cannot be opened
 inline void write_curve_index(
     std::span<const Curve> series,
     const std::filesystem::path& filename,
@@ -248,6 +298,15 @@ inline void write_curve_index(
     }
 }
 
+/// Writes a ParaView Python script that opens the table `<stem>_<name>.vtt` of every series,
+/// from the directory of the script, and shows all of them in one XYChartView with x_name on
+/// the horizontal axis and y_name as the plotted series. The script runs in the Python shell
+/// of ParaView or with pvpython. Creates the directory.
+///
+/// \param series    the series of the bundle
+/// \param filename  path of the script
+/// \param stem      stem of the bundle file names
+/// \throws std::runtime_error when the file cannot be opened
 inline void write_chart(
     std::span<const Curve> series,
     const std::filesystem::path& filename,
@@ -305,8 +364,19 @@ inline void write_chart(
 
 } // namespace detail
 
+/// Writer of constitutive curves to VTK and CSV files. It holds no state.
+///
+/// Known limitation: the VTK files are written by the XML writers of VTK, whose failures are
+/// not reported to the caller.
 class CurveWriter {
 public:
+    /// Writes one series in the format given by the extension of filename: `.vtt` a VTK XML
+    /// table (detail::curve_table), `.vtp` a VTK XML polyline (detail::curve_line), both in
+    /// ASCII, or `.csv` a CSV table (detail::write_table). Creates the directory.
+    ///
+    /// \param series    the series to write
+    /// \param filename  path of the file, with one of the three extensions
+    /// \throws std::runtime_error for another extension, or when the CSV cannot be opened
     void write(const Curve& series,
                      const std::string& filename) const
     {
@@ -347,14 +417,19 @@ public:
             "'. Use .vtt, .vtp or .csv.");
     }
 
+    /// Writes every series as a polyline sidecar `<stem>_<name>.vtp` and the multiblock index
+    /// filename (.vtm) that lists them (detail::write_curve_multiblock_index).
+    ///
+    /// A geometric export, for drawing the curves as polylines in a 3D view; write_all writes
+    /// the tables that a 2D chart reads.
+    ///
+    /// \param series    the series to write
+    /// \param filename  path of the .vtm index
+    /// \throws std::runtime_error when the index cannot be opened
     void write_multiblock(
         const std::vector<Curve>& series,
         const std::string& filename) const
     {
-        // Auxiliary geometric export: useful when the protocol itself should be
-        // rendered as a polyline in 3D space. For constitutive calibration and
-        // hysteresis plots, prefer write_table_bundle(), which produces chart-
-        // ready vtkTable outputs for ParaView.
         std::vector<std::pair<std::string, vtkSmartPointer<vtkPolyData>>> blocks;
         blocks.reserve(series.size());
         for (const auto& entry : series) {
@@ -363,11 +438,18 @@ public:
         detail::write_curve_multiblock_index(filename, blocks);
     }
 
-    // Preferred export for constitutive protocols: one vtkTable (.vtt) per
-    // series, a CSV index of the tables (<stem>_index.csv) and a ParaView
-    // Python helper.
-    // vtkTable is the right data carrier for a 2D chart, while the companion
-    // script reconstructs an XYChartView directly inside ParaView.
+    /// Writes a chart bundle: one VTK table `<stem>_<name>.vtt` per series, the index
+    /// `<stem>_index.csv` (detail::write_curve_index) and the ParaView script
+    /// `<stem>_paraview_chart.py` (detail::write_chart), all in the directory of
+    /// filename_prefix.
+    ///
+    /// stem is the file name of filename_prefix without its extension, and name is sanitized
+    /// as in detail::sanitize_curve_series_name. A vtkTable is the data of a 2D chart, and the
+    /// script rebuilds the XYChartView inside ParaView.
+    ///
+    /// \param series           the series to write
+    /// \param filename_prefix  directory and stem of the bundle, such as "out/steel_protocol"
+    /// \throws std::runtime_error when the index or the script cannot be opened
     void write_all(
         const std::vector<Curve>& series,
         const std::string& filename_prefix) const
