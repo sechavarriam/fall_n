@@ -35,6 +35,7 @@
 #include <fall_n/io/query.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/Session.hh>
 
 using namespace fall_n;
 
@@ -78,7 +79,7 @@ double reference_deflection(double x) {
 }
 
 // Builds and solves the model, writes the CSV and returns true when the check passes. Every
-// PETSc object of the model lives in this function, so it is gone before PetscFinalize.
+// PETSc object of the model lives in this function, so it is gone before the PETSc session ends.
 bool run() {
     // Nodes 0 to n on the x axis: node 0 at the clamp, node n at the tip.
     const double h = L / static_cast<double>(num_elements);  // element length [m]
@@ -143,17 +144,13 @@ bool run() {
 }  // namespace
 
 int main() {
-    // PETSc starts once, without command-line options, as in the test executables, so the
-    // linear solve uses the default of the library, a direct LU factorization.
-    if (PetscInitializeNoArguments() != PETSC_SUCCESS) return 1;
-
-    bool passed = false;
+    // The session starts PETSc without command-line options, as the test executables do, and
+    // finalizes it when main returns, after run() has released every PETSc object.
+    const fall_n::petsc::Session session;
     try {
-        passed = run();
+        return run() ? 0 : 1;
     } catch (const std::exception& error) {
         std::println(std::cerr, "cantilever_beam: {}", error.what());
+        return 1;
     }
-
-    if (PetscFinalize() != PETSC_SUCCESS) return 1;
-    return passed ? 0 : 1;
 }

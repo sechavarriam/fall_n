@@ -14,9 +14,9 @@
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/petsc/Session.hh>
 
 #include <Eigen/Dense>
-#include <petscsys.h>
 
 #include <algorithm>
 #include <cmath>
@@ -211,14 +211,13 @@ int run() {
 }  // namespace
 
 int main() {
-    // PETSc starts without command-line arguments, as in the tests, and finalizes once.
-    if (PetscInitializeNoArguments() != PETSC_SUCCESS) return 1;
-    int status = 1;
+    // The session starts PETSc without command-line options, as the test executables do, and
+    // finalizes it when main returns, after run() has released every PETSc object.
+    const fall_n::petsc::Session session;
     try {
-        status = run();
+        return run();
     } catch (const std::exception& error) {
         std::cerr << "material_point: " << error.what() << '\n';
+        return 1;
     }
-    if (PetscFinalize() != PETSC_SUCCESS) status = 1;
-    return status;
 }

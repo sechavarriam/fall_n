@@ -54,6 +54,7 @@
 // ConcreteMaterialFactory, the interface that gives the local model its material, has no
 // public header yet.
 #include <fall_n/rc/detail/LocalMaterialFactory.hh>
+#include <fall_n/petsc/Session.hh>
 
 using namespace fall_n;
 
@@ -108,7 +109,7 @@ struct Errors {
 
 // Builds both scales, runs the load steps with `algorithm`, writes one CSV row per step and
 // site and returns the tip translation [m], or nothing when a step fails. Every PETSc object
-// lives in this function, so it is gone before PetscFinalize.
+// lives in this function, so it is gone before the PETSc session ends.
 std::optional<Eigen::Vector3d> run(std::string_view name,
                                    std::unique_ptr<fe2::CouplingAlgorithm> algorithm,
                                    std::ofstream& csv, Errors& errors) {
@@ -234,15 +235,13 @@ bool run_all() {
 }  // namespace
 
 int main() {
-    // PETSc starts once, without command-line options, as in the test executables.
-    if (PetscInitializeNoArguments() != PETSC_SUCCESS) return 1;
-
-    bool passed = false;
+    // The session starts PETSc without command-line options, as the test executables do, and
+    // finalizes it when main returns, after run_all() has released every PETSc object.
+    const fall_n::petsc::Session session;
     try {
-        passed = run_all();
+        return run_all() ? 0 : 1;
     } catch (const std::exception& error) {
         std::println(std::cerr, "fe2_cantilever: {}", error.what());
+        return 1;
     }
-    if (PetscFinalize() != PETSC_SUCCESS) return 1;
-    return passed ? 0 : 1;
 }

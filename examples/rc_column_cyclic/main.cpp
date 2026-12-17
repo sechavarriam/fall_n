@@ -34,6 +34,7 @@
 #include <fall_n/rc/ColumnSpec.hh>
 #include <fall_n/rc/sections.hh>
 #include <fall_n/solve/Control.hh>
+#include <fall_n/petsc/Session.hh>
 
 using namespace fall_n;
 
@@ -91,7 +92,7 @@ double base_shear(ColumnModel& model) {
 }
 
 // Builds and runs the model, writes the CSV and returns true when every check passes. Every
-// PETSc object lives in this function, so it is gone before PetscFinalize.
+// PETSc object lives in this function, so it is gone before the PETSc session ends.
 bool run() {
     Domain<3> domain;
     for (std::size_t i = 0; i <= top; ++i) {
@@ -201,16 +202,13 @@ bool run() {
 }  // namespace
 
 int main() {
-    // PETSc starts once, without command-line options, as in the test executables.
-    if (PetscInitializeNoArguments() != PETSC_SUCCESS) return 1;
-
-    bool passed = false;
+    // The session starts PETSc without command-line options, as the test executables do, and
+    // finalizes it when main returns, after run() has released every PETSc object.
+    const fall_n::petsc::Session session;
     try {
-        passed = run();
+        return run() ? 0 : 1;
     } catch (const std::exception& error) {
         std::println(std::cerr, "rc_column_cyclic: {}", error.what());
+        return 1;
     }
-
-    if (PetscFinalize() != PETSC_SUCCESS) return 1;
-    return passed ? 0 : 1;
 }
