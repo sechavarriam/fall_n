@@ -1,40 +1,11 @@
 #pragma once
 
-// =============================================================================
-//  FieldTransfer — Structural beam → Continuum sub-model field transfer
-// =============================================================================
-//
-//  Provides the kinematic bridge between a Timoshenko beam element and a
-//  continuum (hex) sub-model.  The key operations are:
-//
-//    1. extract_section_kinematics() — snapshot of beam kinematics (centroid
-//       displacement, section rotation, generalized strains) at a station ξ.
-//
-//    2. section_displacement_at() — evaluate the 3D displacement field at
-//       any point (y,z) in the beam section using Timoshenko kinematics:
-//
-//           u(y,z) = u_c + θ × (0, y, z)       (local frame)
-//           u_global = R^T · u(y,z)
-//
-//    3. displacement_at_global_point() — same as above, but starting from
-//       a point in global coordinates (the offset is projected into the
-//       beam's local frame automatically).
-//
-//    4. section_stress_at() — evaluate the section stress at (y,z):
-//
-//           ε_xx = ε₀ − z·κ_y + y·κ_z
-//           σ_xx = E·ε_xx
-//           τ_xy = G·γ_y,  τ_xz = G·γ_z
-//
-//    5. compute_boundary_displacements() — for a set of boundary node IDs
-//       on a continuum domain, compute the displacement that the beam
-//       state prescribes at each node position.
-//
-//    6. build_beam_submodel() — convenience that creates a prismatic hex
-//       mesh aligned to a beam element and computes boundary BCs at both
-//       end faces.
-//
-// =============================================================================
+/// \file
+/// Kinematic transfer from a station of a 3D Timoshenko beam to a continuum local block:
+/// fe2::SectionKinematics (state of a section at a station), fe2::sample_section, the section
+/// fields fe2::displacement_at, strain_at, stress_at and reconstruct_3d_*, the face map
+/// fe2::boundary_values, and fe2::LocalSpec with fe2::build_beam_submodel. Timoshenko kinematics
+/// [Timoshenko1921], fiber strain [Spacone1996_FibreBeamColumnModel], FE² [FeyelChaboche2000_FE2].
 
 #include <algorithm>
 #include <array>
@@ -56,18 +27,16 @@
 namespace fall_n::fe2 {
 
 
-// =============================================================================
-//  BeamInterpolable — concept satisfied by BeamElement<...>
-// =============================================================================
-//
-//  A beam element type B with local-DOF vector type U satisfies
-//  BeamInterpolable<B, U> when it provides all methods required by
-//  extract_section_kinematics().  This concept documents the interface and
-//  allows static_assert checks at the call site.
-//
-//  BeamElement<TimoshenkoBeam3D, 3, SmallRotation> satisfies this concept
-//  out of the box.
-
+/// Beam element from which sample_section can read the state of a section at a station ξ.
+///
+/// B must provide, for local DOFs u of type U and ξ ∈ [−1, 1]: geometry().position({ξ}), the
+/// reference position of the axis; rotation(), the matrix R with R v_global = v_local;
+/// local_translation(ξ, u) and local_rotation(ξ, u), the axis translation and rotation vector
+/// in local components; strain_at(ξ, u), the generalized strain; and sections(), the section
+/// laws. elem::BeamElement with the 3D Timoshenko policy models it.
+///
+/// \tparam B  beam element type
+/// \tparam U  type of the local DOF vector of the element
 template <typename B, typename U>
 concept BeamInterpolable =
     requires(const B& beam, const U& u_loc, double xi,
@@ -86,43 +55,66 @@ concept BeamInterpolable =
     };
 
 
-// =============================================================================
-//  SectionKinematics — snapshot of beam section state at a station
-// =============================================================================
-
+/// State of a beam section at one station: position, frame, rigid motion, generalized strain
+/// and elastic moduli.
+///
+/// Frame. Local axis x runs along the beam from the station ξ = −1 to ξ = +1, and y, z span the
+/// section; R has the local axes as rows, so R v_global = v_local.
+///
+/// Generalized strain, in the order and with the signs of the 3D Timoshenko element
+/// (derivatives along the arc length s, θ right-handed about the local axes):
+///   ε₀ = u_x′,  κ_y = θ_y′,  κ_z = θ_z′,  γ_y = u_y′ − θ_z,  γ_z = u_z′ + θ_y,  twist = θ_x′.
+/// The section laws read the axial strain of the point (y, z) as
+///   ε(y, z) = ε₀ − z κ_y + y κ_z  [Spacone1996_FibreBeamColumnModel],
+/// and strain_at, stress_at and reconstruct_3d_* use that convention.
+///
+/// Map to the local block. The section moves as a rigid plane (displacement_at):
+///   u(y, z) = Rᵀ [u_c + θ × (0, y, z)],
+/// that is, in local components u_x = u_c,x + θ_y z − θ_z y, u_y = u_c,y − θ_x z,
+/// u_z = u_c,z + θ_x y. FaceWriter imposes this field of the station ξ = −1 on the face face_a
+/// (z_min) of the block and that of ξ = +1 on face_b (z_max), so the block receives the relative
+/// motion of the two end sections and resolves the strain inside by its own solve. The axial
+/// gradient of the rigid field gives ε₀ + z θ_y′ − y θ_z′, so with κ = θ′ the bending terms have
+/// the opposite sign of ε(y, z) above; the two agree only for sections symmetric under
+/// (y, z) → (−y, −z).
 struct SectionKinematics {
-    Eigen::Vector3d centroid = Eigen::Vector3d::Zero();  ///< Global centroid position
-    Eigen::Vector3d u_local  = Eigen::Vector3d::Zero();  ///< Centerline translation (local)
-    Eigen::Vector3d theta_local = Eigen::Vector3d::Zero();  ///< Rotation vector (local)
-    Eigen::Matrix3d R = Eigen::Matrix3d::Identity();     ///< Rotation: R*v_global = v_local
+    /// Reference position x_c of the axis at the station, global components [L].
+    Eigen::Vector3d centroid = Eigen::Vector3d::Zero();
+    /// Translation u_c of the axis, local components [L].
+    Eigen::Vector3d u_local  = Eigen::Vector3d::Zero();
+    /// Rotation vector θ of the section, local components [rad].
+    Eigen::Vector3d theta_local = Eigen::Vector3d::Zero();
+    /// Rotation with R v_global = v_local; its rows are the local axes in global components [-].
+    Eigen::Matrix3d R = Eigen::Matrix3d::Identity();
 
-    // Generalized strains (beam local frame)
-    double eps_0{0};     ///< Axial strain ε₀
-    double kappa_y{0};   ///< Curvature about local y
-    double kappa_z{0};   ///< Curvature about local z
-    double gamma_y{0};   ///< Shear strain γ_y
-    double gamma_z{0};   ///< Shear strain γ_z
-    double twist{0};     ///< Twist rate
+    double eps_0{0};     ///< axial strain ε₀ = u_x′ [-]
+    double kappa_y{0};   ///< curvature κ_y = θ_y′ about local y [1/L]
+    double kappa_z{0};   ///< curvature κ_z = θ_z′ about local z [1/L]
+    double gamma_y{0};   ///< shear strain γ_y = u_y′ − θ_z [-]
+    double gamma_z{0};   ///< shear strain γ_z = u_z′ + θ_y [-]
+    double twist{0};     ///< rate of twist θ_x′ [rad/L]
 
-    // Material properties for stress reconstruction
-    double E{0};    ///< Young's modulus
+    double E{0};    ///< Young's modulus of the section law [F/L²]; area average for a fiber section
     double nu{0};   ///< Poisson's ratio; zero from a fiber section, which does not define one
-    double G{0};    ///< Shear modulus
+    double G{0};    ///< shear modulus of the section law [F/L²]
 };
 
 
-// =============================================================================
-//  extract_section_kinematics — fill SectionKinematics from a beam element
-// =============================================================================
-//
-//  Works with any beam element that provides:
-//    - geometry().map_local_point({ξ})
-//    - rotation_matrix()
-//    - sample_centerline_translation_local(ξ, u_loc)
-//    - sample_rotation_vector_local(ξ, u_loc)
-//    - sample_generalized_strain_local(ξ, u_loc)
-//    - sections()[gp].section_snapshot().beam           (optional, for E/G)
-
+/// State of the section of a beam element at the natural coordinate ξ.
+///
+/// The centroid is the reference position of the axis, R the rotation of the last evaluated
+/// configuration of the element, u_c and θ the interpolated local nodal translations and
+/// rotations, and the strains B(ξ) u_loc. E and G come from the first section of the element,
+/// whatever ξ, when its snapshot has beam data, and ν = E/(2G) − 1 when the section is not a
+/// fiber section and E, G > 0; otherwise they stay zero.
+///
+/// \tparam BeamElementT  beam element, models BeamInterpolable
+/// \tparam LocalStateT   local DOF vector of the element
+/// \param element  beam element
+/// \param u_loc    local DOFs of the element [L, rad]
+/// \param xi       natural coordinate ξ of the station [-], in [−1, 1]
+/// \return the state of the section at ξ
+/// \pre the generalized strain of the element has six components (3D) (not checked)
 template <typename BeamElementT, typename LocalStateT>
     requires BeamInterpolable<BeamElementT, LocalStateT>
 SectionKinematics sample_section(
@@ -153,9 +145,8 @@ SectionKinematics sample_section(
     kin.gamma_z = e[4];
     kin.twist   = e[5];
 
-    // Material properties from section snapshot (if available)
+    // Moduli of the first section of the element, whatever ξ.
     if (!element.sections().empty()) {
-        // Use the nearest GP snapshot (first section for simplicity)
         const auto snapshot = element.sections().front().snapshot();
         if (snapshot.has_beam()) {
             kin.E  = snapshot.beam->young_modulus;
@@ -172,16 +163,16 @@ SectionKinematics sample_section(
 }
 
 
-// =============================================================================
-//  section_displacement_at — displacement at local section point (y, z)
-// =============================================================================
-//
-//  Returns displacement in the GLOBAL frame.
-//
-//  Timoshenko kinematics:
-//      u_local(y,z) = u_c + θ × (0, y, z)
-//      u_global     = R^T · u_local(y,z)
-
+/// Global displacement of the point (y, z) of a section that moves as a rigid plane.
+///
+///   u = Rᵀ [u_c + θ × (0, y, z)]  (Timoshenko kinematics [Timoshenko1921])
+///
+/// The rotation enters linearly, so the field is the small-rotation one.
+///
+/// \param kin  state of the section
+/// \param y    local y coordinate of the point from the centroid [L]
+/// \param z    local z coordinate of the point from the centroid [L]
+/// \return the displacement in global components [L]
 inline Eigen::Vector3d displacement_at(
     const SectionKinematics& kin, double y, double z)
 {
@@ -192,13 +183,15 @@ inline Eigen::Vector3d displacement_at(
 }
 
 
-// =============================================================================
-//  displacement_at_global_point — displacement at a global-frame point
-// =============================================================================
-//
-//  Projects the point into the beam's local frame to obtain (y, z),
-//  then evaluates the section displacement.
-
+/// Global displacement of a point given by its global position, for a rigid section.
+///
+/// The offset P − x_c is rotated to local components, its axial component is dropped and the
+/// transverse ones (y, z) go to displacement_at(kin, y, z); a point off the section plane gets
+/// the displacement of its projection on the plane.
+///
+/// \param kin       state of the section
+/// \param P_global  reference position of the point, global [L]
+/// \return the displacement in global components [L]
 inline Eigen::Vector3d displacement_at(
     const SectionKinematics& kin, const Eigen::Vector3d& P_global)
 {
@@ -208,20 +201,18 @@ inline Eigen::Vector3d displacement_at(
 }
 
 
-// =============================================================================
-//  section_stress_at — stress at local section point (y, z)
-// =============================================================================
-//
-//  Returns the stress in Voigt notation [σ_xx, σ_yy, σ_zz, τ_xy, τ_xz, τ_yz]
-//  in the beam LOCAL frame (axis x = beam axis).
-//
-//  For Timoshenko beams:
-//      ε_xx = ε₀ − z·κ_y + y·κ_z
-//      σ_xx = E · ε_xx
-//      τ_xy = G · γ_y
-//      τ_xz = G · γ_z
-//      σ_yy = σ_zz = τ_yz = 0   (from beam theory assumptions)
-
+/// Elastic stress of the point (y, z) of the section, beam frame.
+///
+///   σ_xx = E (ε₀ − z κ_y + y κ_z),  τ_xy = G γ_y,  τ_xz = G γ_z,  σ_yy = σ_zz = τ_yz = 0
+///
+/// The order of the result is [σ_xx, σ_yy, σ_zz, τ_xy, τ_xz, τ_yz]: indices 3 and 5 hold xy and
+/// yz, the reverse of the Voigt order [xx, yy, zz, yz, xz, xy] of the material points and of
+/// rotate_stress. Torsion does not enter.
+///
+/// \param kin  state of the section, with E and G
+/// \param y    local y coordinate of the point [L]
+/// \param z    local z coordinate of the point [L]
+/// \return the stress [F/L²]
 inline Eigen::Vector<double, 6> stress_at(
     const SectionKinematics& kin, double y, double z)
 {
@@ -237,10 +228,16 @@ inline Eigen::Vector<double, 6> stress_at(
 }
 
 
-// =============================================================================
-//  section_strain_at — strain at local section point (y, z)
-// =============================================================================
-
+/// Strain of the point (y, z) of the section from beam theory, beam frame.
+///
+///   ε_xx = ε₀ − z κ_y + y κ_z,  γ_xy = γ_y,  γ_xz = γ_z,  the other components 0
+///
+/// Shear strains are engineering strains; the order is that of stress_at.
+///
+/// \param kin  state of the section
+/// \param y    local y coordinate of the point [L]
+/// \param z    local z coordinate of the point [L]
+/// \return the strain [-]
 inline Eigen::Vector<double, 6> strain_at(
     const SectionKinematics& kin, double y, double z)
 {
@@ -254,17 +251,17 @@ inline Eigen::Vector<double, 6> strain_at(
 }
 
 
-// =============================================================================
-//  reconstruct_3d_strain — Timoshenko-compatible 3D strain at (y, z)
-// =============================================================================
-//
-//  Extends section_strain_at() to include Poisson-induced transverse strains:
-//      ε_yy = ε_zz = −ν · ε_xx
-//
-//  This gives a more physically consistent initial strain field for the
-//  continuum sub-model, incorporating the 3D Poisson effect that beam theory
-//  neglects.  The shear components remain as in Timoshenko theory.
-
+/// Strain of the point (y, z) as strain_at, with the lateral Poisson strains added.
+///
+///   ε_yy = ε_zz = −ν ε_xx
+///
+/// Beam theory leaves the section free to contract; this field adds the uniaxial-stress
+/// contraction. With ν = 0 (a fiber section) it equals strain_at. Order of stress_at.
+///
+/// \param kin  state of the section, with ν
+/// \param y    local y coordinate of the point [L]
+/// \param z    local z coordinate of the point [L]
+/// \return the strain [-]
 inline Eigen::Vector<double, 6> reconstruct_3d_strain(
     const SectionKinematics& kin, double y, double z)
 {
@@ -282,20 +279,22 @@ inline Eigen::Vector<double, 6> reconstruct_3d_strain(
 }
 
 
-// =============================================================================
-//  reconstruct_3d_stress — Nonlinear fiber-based stress at (y, z)
-// =============================================================================
-//
-//  Instead of the elastic σ = E·ε, this queries the nearest fiber's committed
-//  stress state for the axial component σ_xx.  Shear stresses remain elastic
-//  (beam theory does not track nonlinear shear).
-//
-//  The caller must provide the fiber section so the function can evaluate
-//  the actual nonlinear constitutive response.
-//
-//  Falls back to the elastic estimate when the fiber section evaluates the
-//  1D fiber strain at the given (y, z) point.
-
+/// Stress of the point (y, z) with the axial component from the fiber nearest to the point.
+///
+/// σ_xx is the trial stress of the law of the nearest fiber (squared distance in section
+/// coordinates) at the strain of the point, ε = ε₀ − z κ_y + y κ_z, evaluated from the committed
+/// history of that fiber; it is E ε when the section has no fibers. τ_xy = G γ_y and τ_xz = G γ_z
+/// stay elastic and σ_yy = σ_zz = τ_yz = 0. Order of stress_at. The section response at the
+/// generalized strain is evaluated too and discarded; the call refreshes the section's report.
+/// Known limitation: a two-dimensional section receives κ = κ_y while the point strain uses
+/// y κ_z.
+///
+/// \tparam BeamPolicy  beam policy of the fiber section, with 6 or 3 strain components
+/// \param kin      state of the section, with E and G
+/// \param section  fiber section of the station; its fiber histories do not change
+/// \param y        local y coordinate of the point [L]
+/// \param z        local z coordinate of the point [L]
+/// \return the stress [F/L²]
 template <typename BeamPolicy>
 Eigen::Vector<double, 6> reconstruct_3d_stress(
     const SectionKinematics& kin,
@@ -323,18 +322,13 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(
         beam_strain[2] = kin.gamma_y;
     }
 
-    // Evaluate the fiber section's stress response (uses committed state)
+    // Section resultants [N, M_y, M_z, V_y, V_z, T] at the generalized strain; not used below.
     auto section_stress = section.stress(beam_strain);
 
-    // The section stress is in generalized forces [N, M_y, M_z, V_y, V_z, T].
-    // For point-wise 3D stress we instead compute the local fiber strain
-    // at (y, z) and use the elastic estimate + nonlinear axial contribution.
-    //
-    // Fiber strain at (y,z): ε_fiber = ε₀ - z·κ_y + y·κ_z
+    // Axial strain of the point: ε = ε₀ − z κ_y + y κ_z.
     const double eps_fiber = kin.eps_0 - z * kin.kappa_y + y * kin.kappa_z;
 
-    // Find the nearest fiber and use its committed stress for σ_xx.
-    // If no fibers are available, fall back to elastic.
+    // The law of the nearest fiber gives σ_xx; E ε when there are no fibers.
     const auto& fibers = section.fibers();
     double best_dist = std::numeric_limits<double>::max();
     double sigma_xx = kin.E * eps_fiber;  // elastic fallback
@@ -345,7 +339,7 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(
         double dist = dy * dy + dz * dz;
         if (dist < best_dist) {
             best_dist = dist;
-            // Query fiber material at the local fiber strain
+            // Trial stress of this fiber's law at the strain of the point.
             mat::Strain<1> fiber_strain(eps_fiber);
             auto fiber_stress = f.material.stress(fiber_strain);
             sigma_xx = fiber_stress[0];
@@ -361,16 +355,20 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(
 }
 
 
-// =============================================================================
-//  compute_boundary_displacements — map beam section field to continuum nodes
-// =============================================================================
-//
-//  For each boundary node ID, reads the node's global position from the
-//  continuum domain, projects it into the beam's local frame to get (y,z),
-//  and evaluates the Timoshenko displacement.
-//
-//  Returns a vector of (node_id, displacement_global) pairs.
-
+/// Displacements that a rigid section imposes on a set of nodes of a continuum domain.
+///
+/// Each node receives displacement_at(kin, X) at its reference position X, so the node set is
+/// expected to lie in the plane of the section (an end face of the block). This is the face map
+/// of the downscaling: FaceWriter calls it with face_a and face_b and their cached face nodes,
+/// and interior planes use it with the kinematics of interior stations.
+///
+/// \tparam DomainT  domain with num_nodes() and node(id).coord(d)
+/// \param kin                state of the section
+/// \param domain             continuum domain that owns the nodes
+/// \param boundary_node_ids  ids of the nodes in the domain [-]
+/// \return pairs (node id, displacement in global components [L]) in the order of the ids
+/// \throws std::runtime_error  when there are more ids than nodes in the domain, or an id is
+///                             negative or not below num_nodes()
 template <typename DomainT>
 std::vector<std::pair<std::size_t, Eigen::Vector3d>>
 boundary_values(
@@ -405,85 +403,102 @@ boundary_values(
 }
 
 
-// =============================================================================
-//  SubModelResult — prismatic sub-model with boundary conditions
-// =============================================================================
-
+/// Prismatic block of a beam element with the displacements of its two end faces
+/// (build_beam_submodel).
 struct SubModelResult {
+    /// Continuum domain of the block.
     Domain<3>          domain;
+    /// Structured grid of the block, with its face node lists.
     mesh::BoxGrid      grid{};
-    SectionKinematics  kin_min_z;   ///< Kinematics at the A end (ξ=-1 / z=0)
-    SectionKinematics  kin_max_z;   ///< Kinematics at the B end (ξ=+1 / z=L)
+    /// State of the section at ξ = −1, imposed on the face z_min (block z = 0).
+    SectionKinematics  kin_min_z;
+    /// State of the section at ξ = +1, imposed on the face z_max (block z = L).
+    SectionKinematics  kin_max_z;
 
-    /// Boundary displacements at the MinZ face (beam end A)
+    /// Displacements of the nodes of face z_min: pairs (node id, u global [L]).
     std::vector<std::pair<std::size_t, Eigen::Vector3d>> bc_min_z;
 
-    /// Boundary displacements at the MaxZ face (beam end B)
+    /// Displacements of the nodes of face z_max: pairs (node id, u global [L]).
     std::vector<std::pair<std::size_t, Eigen::Vector3d>> bc_max_z;
 };
 
 
-// =============================================================================
-//  build_beam_submodel — convenience: prismatic mesh + beam boundary BCs
-// =============================================================================
-//
-//  Creates a prismatic hex mesh aligned to the beam element and computes
-//  displacement boundary conditions at both end faces from the beam's
-//  deformed state.
-//
-//  The mesh Z-axis is aligned with the beam axis.  The cross-section
-//  spans [-width/2, width/2] × [-height/2, height/2].
-
+/// Physical description of the continuum block of a two-scale site.
+///
+/// The block is placed by mesh::BoxSpec::along on the beam axis with the beam y axis as
+/// reference direction: block z runs along the beam from ξ = −1 to ξ = +1, block y (height) along
+/// beam y, and block x (width) along up × axis, the beam −z direction. It spans
+/// [−width/2, width/2] × [−height/2, height/2] across the section. The reinforcement and steel
+/// fields describe the bars of a reinforced block; fe2::Coordinator reads the geometry and the
+/// bars, and the steel law reaches the local model through its own setter.
 struct LocalSpec {
-    double width;
-    double height;
-    int    nx, ny, nz;
+    double width;            ///< extent of the block along its x axis (beam z) [L]
+    double height;           ///< extent of the block along its y axis (beam y) [L]
+    int    nx, ny, nz;       ///< number of cells along block x, y and z [-], positive
+    /// Kind of hexahedral cell; it also sets the number of nodes of the bar cells.
     mesh::Hex hex_order = mesh::Hex::hex8;
+    /// Exponent p of the grading of the cell levels along the axis [-]; 1 gives uniform cells
+    /// (see mesh::bias_axis).
     double bias_power = 1.0;
+    /// End of the axis toward which the levels cluster when bias_power > 1.
     mesh::BiasEnd bias_end =
         mesh::BiasEnd::z_min;
 
-    // ── Rebar configuration (optional — for MixedModel sub-models) ──
-    //
-    //  When rebar_positions is non-empty, the coordinator builds a
-    //  MixedModel with ContinuumElement (concrete) + TrussElement<3>
-    //  (reinforcement).  Each rebar bar is described by its (y,z) position
-    //  within the cross-section, its area, and an index into rebar_materials.
-
+    /// One longitudinal reinforcing bar of the block, at a fixed position of the section.
+    ///
+    /// The coordinates are those of rc::Bar: y along the block x axis (width) and z along the
+    /// block y axis (height), measured from the axis of the block.
     struct Bar {
-        double y{0};          ///< cross-section y coordinate [m]
-        double z{0};          ///< cross-section z coordinate [m]
-        double area{0};       ///< bar area [m²]
-        double diameter{0};   ///< bar diameter [m] (for VTK visualisation)
+        double y{0};          ///< section coordinate along the block x axis (width) [L]
+        double z{0};          ///< section coordinate along the block y axis (height) [L]
+        double area{0};       ///< cross-sectional area of the bar [L²]
+        double diameter{0};   ///< bar diameter [L], used for the tubes of the VTK output
     };
 
-    /// Rebar bar layout within the section.
-    /// Empty = homogeneous concrete (no truss elements).
+    /// Longitudinal bars of the section; empty gives a plain concrete block without bar cells.
     std::vector<Bar> bars{};
 
-    /// Rebar Young's modulus [MPa].
+    /// Young's modulus E_s of the bar steel [F/L²]; the default 2·10⁵ is in MPa.
     double rebar_E{200000.0};
 
-    /// Rebar yield stress [MPa] (for MenegottoPinto steel).
+    /// Yield stress f_y of the bar steel [F/L²], Menegotto–Pinto law
+    /// [MenegottoPinto1973_SteelHysteresis]; the default 420 is in MPa.
     double rebar_fy{420.0};
 
-    /// Rebar hardening ratio b = E_h / E_s.
+    /// Hardening ratio b = E_h/E_s of the bar steel [-].
     double rebar_b{0.01};
 
-    /// Tie (transverse reinforcement) spacing [m].
-    /// When > 0, transverse ties are added at this spacing along the
-    /// column axis z.  Ties run around the perimeter at the cover depth.
+    /// Spacing of the transverse ties along the axis [L]; 0 for none. Carried for drivers:
+    /// neither fe2::Coordinator nor build_beam_submodel reads it, and no tie cells are built.
     double tie_spacing{0.0};
 
-    /// Tie bar area [m²].
+    /// Cross-sectional area of a tie bar [L²]. Carried for drivers, not read by the builders.
     double tie_area{0.0};
 
-    /// Whether this spec includes rebar.
+    /// Whether the block has longitudinal bars.
+    ///
+    /// \return true when bars is not empty
     [[nodiscard]] bool has_rebar() const noexcept {
         return !bars.empty();
     }
 };
 
+/// Prismatic hexahedral block of a beam element with the displacements of its two end faces.
+///
+/// The block lies on the axis between the reference positions of ξ = −1 and ξ = +1, placed as
+/// LocalSpec describes, with spec.width, spec.height, spec.nx, spec.ny, spec.nz, spec.bias_power
+/// and spec.bias_end. Each end face receives boundary_values of the section state at its station.
+/// The block is plain hexahedra: spec.hex_order and spec.bars are not read (fe2::Coordinator
+/// builds reinforced blocks).
+///
+/// \tparam BeamElementT  beam element, models BeamInterpolable
+/// \tparam LocalStateT   local DOF vector of the element
+/// \param element  beam element
+/// \param u_loc    local DOFs of the element [L, rad]
+/// \param spec     description of the block
+/// \return the block, the two section states and the face displacements
+/// \throws std::invalid_argument  from mesh::BoxSpec::along or mesh::make_box for a degenerate
+///                                axis or an invalid spec
 template <typename BeamElementT, typename LocalStateT>
 SubModelResult build_beam_submodel(
     const BeamElementT& element,
@@ -499,9 +514,8 @@ SubModelResult build_beam_submodel(
     std::array<double, 3> A{x_A[0], x_A[1], x_A[2]};
     std::array<double, 3> B{x_B[0], x_B[1], x_B[2]};
 
-    // Derive "up" vector from beam's local frame (local y → strong axis)
+    // Reference direction: the local y axis in global components, row 1 of R.
     const auto& R = element.rotation();
-    // R^T maps local → global.  Column 1 of R^T = row 1 of R = local y in global
     std::array<double, 3> up{R(1, 0), R(1, 1), R(1, 2)};
 
     // Build prismatic mesh
