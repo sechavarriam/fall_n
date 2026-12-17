@@ -24,7 +24,7 @@
 // on return mapping and on committed and trial states; the bilinear response of
 // parallel bars follows from the uniaxial J2 law with linear isotropic hardening.
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 #include <fall_n/elem/Truss.hh>
 #include "src/materials/constitutive_models/non_lineal/ComponentwiseKentParkConcrete3D.hh"
 #include <fall_n/mat/CyclicCrackBand3D.hh>

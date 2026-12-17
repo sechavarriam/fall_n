@@ -6,7 +6,7 @@
 // routes must agree for any span length; the comparison runs at fixed curvature in the
 // elastic range.
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 #include <array>
 #include <cmath>

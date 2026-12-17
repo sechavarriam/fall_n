@@ -11,7 +11,7 @@
 
 #include "doctest.h"
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 static constexpr double tol_tight = 1e-6;
 static constexpr double tol       = 1e-4;

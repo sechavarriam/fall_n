@@ -32,7 +32,7 @@
 // unit tetrahedra; this file runs them through ContinuumElement, Material<> and the
 // element geometry of a distorted hexahedron.
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 #include <fall_n/mat/Hyperelastic.hh>
 
 #include "doctest.h"

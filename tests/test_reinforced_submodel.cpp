@@ -4,7 +4,7 @@
 // the reaction-based effective modulus, and the VTK Gauss-point export with crack fields.
 // The VTK files are written to the system temporary directory and removed afterwards.
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 #include <cmath>
 #include <filesystem>

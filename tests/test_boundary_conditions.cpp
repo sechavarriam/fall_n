@@ -5,7 +5,7 @@
 // (30 x 6 x 3 Hex8, generated from beam_box.geo); the prescribed-field case builds its own
 // block with make_prismatic_domain.
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 #include <fall_n/bc/Selector.hh>
 #include <fall_n/Model.hh>

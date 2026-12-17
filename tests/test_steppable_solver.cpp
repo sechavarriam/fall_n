@@ -15,7 +15,9 @@
 
 #include "doctest.h"
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
+#include "src/analysis/ComputationalModelSliceAudit.hh"
+#include "src/analysis/ComputationalScopeAudit.hh"
 #include "src/analysis/AnalysisRouteCatalog.hh"
 #include "src/analysis/ComputationalModelSliceCatalog.hh"
 #include "src/analysis/ComputationalSliceMatrixCatalog.hh"

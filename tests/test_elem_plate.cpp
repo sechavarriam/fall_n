@@ -29,7 +29,7 @@
 // displacements are fixed on the edges only to remove the in-plane rigid motion. The
 // drilling rotation is held by the element's own penalty spring.
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 #include "doctest.h"
 

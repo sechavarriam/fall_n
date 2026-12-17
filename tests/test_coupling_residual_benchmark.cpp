@@ -2,7 +2,7 @@
 // and dual-energy norms must accept at least as many states as the relative Frobenius norm
 // and must not raise the projected outer-iteration cost.
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 #include <algorithm>
 #include <array>

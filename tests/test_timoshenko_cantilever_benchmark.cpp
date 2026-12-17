@@ -105,7 +105,7 @@
 
 // ── Project headers ─────────────────────────────────────────────────────────
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/elem/Beam.hh>
 

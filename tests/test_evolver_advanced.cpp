@@ -3,7 +3,7 @@
 // crack summaries, checkpoints, the Ko-Bathe material factory, and the condensed tangent
 // operator with its finite-difference validation and norm family.
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 #include <algorithm>
 #include <array>

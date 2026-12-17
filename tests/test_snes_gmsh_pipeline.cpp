@@ -53,7 +53,7 @@
 
 // ── Project headers ───────────────────────────────────────────────────────────
 
-#include "header_files.hh"                        // Domain, Model, NLAnalysis, etc.
+#include "tests/support/library.hh"
 #include <fall_n/mat/Hyperelastic.hh>  // SVKRelation, NeoHookeanRelation
 
 // ── Constants ─────────────────────────────────────────────────────────────────

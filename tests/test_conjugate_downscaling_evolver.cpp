@@ -18,7 +18,7 @@
 //
 // =============================================================================
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 #include <fall_n/fe2/ConjugateLocal.hh>
 

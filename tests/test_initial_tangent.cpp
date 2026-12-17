@@ -25,7 +25,7 @@
 
 #include "doctest.h"
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 #include <fall_n/rc/sections.hh>
 #include <fall_n/xfem/RebarBridge.hh>
 #include <fall_n/xfem/Continuum.hh>

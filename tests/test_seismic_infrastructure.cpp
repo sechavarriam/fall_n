@@ -9,7 +9,7 @@
 
 #include "doctest.h"
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 #include "records.hh"
 
 namespace {

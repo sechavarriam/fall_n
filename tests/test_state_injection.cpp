@@ -1,6 +1,6 @@
 // Tests that extracted material states injected into fresh materials reproduce the original response.
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/Law.hh>

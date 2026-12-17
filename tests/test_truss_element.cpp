@@ -11,7 +11,7 @@
 
 #include "doctest.h"
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/Element.hh>

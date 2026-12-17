@@ -20,7 +20,7 @@
 // Both corotational BeamElement variants are checked, the 2D one (TimoshenkoBeam2D) and
 // the 3D one (TimoshenkoBeam3D), up to the full circle.
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 #include "doctest.h"
 

@@ -5,7 +5,7 @@
 
 #include "doctest.h"
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 // Compile-time facts are checked with static_assert; the runtime checks repeat them and
 // cross-check the face tables against the ones hard-coded in Domain.hh.

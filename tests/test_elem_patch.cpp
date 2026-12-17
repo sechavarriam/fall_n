@@ -14,7 +14,7 @@
 // solution. tests/test_boundary_conditions.cpp runs the same kind of check through
 // LinearAnalysis.
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 #include <fall_n/elem/Truss.hh>
 
 #include "doctest.h"

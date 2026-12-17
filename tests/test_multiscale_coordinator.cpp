@@ -13,7 +13,7 @@
 
 #include "doctest.h"
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 static constexpr double tol = 1e-10;
 

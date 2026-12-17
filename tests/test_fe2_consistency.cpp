@@ -19,7 +19,7 @@
 //
 // Units: m, MN, MPa.
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 #include <algorithm>
 #include <array>

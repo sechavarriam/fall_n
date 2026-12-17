@@ -19,7 +19,7 @@
 
 // ── Project headers ───────────────────────────────────────────────────────────
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 

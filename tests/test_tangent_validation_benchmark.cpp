@@ -1,6 +1,6 @@
 // Compares the tangent validation norms by the condensed operators they accept and the projected tangent cost.
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 #include <algorithm>
 #include <array>

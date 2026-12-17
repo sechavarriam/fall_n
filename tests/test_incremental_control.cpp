@@ -10,7 +10,7 @@
 
 #include "doctest.h"
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 #include <fall_n/io/query.hh>
 
 // ── Constants ─────────────────────────────────────────────────────────────────
