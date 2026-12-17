@@ -1,67 +1,12 @@
 #pragma once
 
-// ═══════════════════════════════════════════════════════════════════════════
-//  VTKModelExporter<ModelT> — solver-independent, material-aware VTK export
-//
-//  ── Purpose ─────────────────────────────────────────────────────────────
-//
-//  Exports the complete state of a finite element model to VTK for
-//  visualization in ParaView.  The exporter is:
-//
-//    • Solver-independent:  receives only the Model + an optional
-//      PETSc Vec for the displacement field.  No coupling to Analysis
-//      classes.
-//
-//    • Material-aware:  uses `if constexpr` + concepts to discover at
-//      compile time which fields are available (strain, stress, plastic
-//      strain, equivalent plastic strain) based on the Model's
-//      MaterialPolicy.  Zero cost for fields that don't exist.
-//
-//    • ParaView-oriented field naming:
-//        raw tensor arrays are exported as `*_voigt`, while explicit scalar
-//        views such as `qp_stress_xx`, `qp_stress_von_mises`,
-//        `nodal_strain_equivalent`, etc. are generated alongside
-//        them to avoid ambiguous rendering of raw Voigt tensors in
-//        quadrature-aware pipelines.
-//
-//    • Split ParaView export:
-//
-//        MeshView              — `*_mesh.vtu` carries the continuum mesh with
-//                                 displacement and nodal projections only.
-//
-//        GaussCloudView        — `*_gauss.vtu` carries one VTK_VERTEX per
-//                                 material point, plus the displacement field
-//                                 interpolated to those points so Warp By
-//                                 Vector works directly on the Gauss cloud.
-//
-//        NodalProjectionView   — smooth contours: Gauss-point fields are
-//                                 transferred onto the mesh nodes using
-//                                 either lumped L2 or polynomial patch
-//                                 recovery, selected automatically by
-//                                 default. A low-order volume average is
-//                                 kept only as an explicit fallback path.
-//
-//  ── Usage ───────────────────────────────────────────────────────────────
-//
-//    // After solving:
-//    fall_n::vtk::VTKModelExporter exporter(model);
-//
-//    // Attach displacement field from model's current_state Vec
-//    exporter.set_displacement();
-//
-//    // Compute material fields (strain, stress, plasticity if present).
-//    // The default chooses the nodal projection strategy automatically:
-//    // lumped L2 when all nodal lump weights are positive, otherwise
-//    // polynomial patch recovery.
-//    exporter.compute_material_fields();
-//
-//    // Write the clean continuum mesh.
-//    exporter.write_mesh("output/result.vtu");
-//
-//    // Write the Gauss-point cloud with interpolated displacement.
-//    exporter.write_gauss_points("output/gauss_result.vtu");
-//
-// ═══════════════════════════════════════════════════════════════════════════
+/// \file
+/// fall_n::io::vtk::ModelExporter, the VTK export of a continuum Model for ParaView: a mesh file
+/// with the displacement and nodal fields, and a cloud of integration points with the strain,
+/// stress and internal fields of every material point. Integration-point fields reach the nodes
+/// by lumped L2 projection, weighted least-squares polynomial patch recovery or volume averaging
+/// (Projection, patch_recover, lumped_weights) [zienkiewicz1]; the files are VTK XML
+/// unstructured grids [vtkBook].
 
 #include <algorithm>
 #include <array>
@@ -98,12 +43,13 @@
 
 namespace fall_n::io::vtk::detail {
 
-// ── Helper: strip InformationKey metadata from VTK arrays ────────────────
-//  vtkXMLWriter serialises internal InformationKeys (e.g. L2_NORM_RANGE)
-//  into <InformationKey> elements inside <DataArray>.  Some reader builds
-//  cannot deserialise all key types, producing parse errors.  Clearing the
-//  information objects before writing removes these optional metadata blocks
-//  without affecting the actual data.
+/// Clears the information object of every array of `dsa` before a write.
+///
+/// vtkXMLWriter writes the information keys of an array (L2_NORM_RANGE, for one) as
+/// <InformationKey> elements inside its <DataArray>, and some readers fail to parse some key
+/// types. Clearing them drops that optional metadata and leaves the values unchanged.
+///
+/// \param dsa  point or cell data of a grid (not owned); a null pointer is ignored
 inline void strip_info(vtkDataSetAttributes* dsa) {
     if (dsa == nullptr) return;
     for (int i = 0; i < dsa->GetNumberOfArrays(); ++i) {
@@ -119,7 +65,14 @@ inline void strip_info(vtkDataSetAttributes* dsa) {
 
 namespace fall_n::io::vtk {
 
-// ── Helper: write a vtkUnstructuredGrid to .vtu file ─────────────────────
+/// Writes `grid` as a VTK XML unstructured grid (.vtu) in ASCII data mode.
+///
+/// The information objects of the point and cell arrays are cleared first (strip_info). The
+/// return value of the VTK writer is not read, so a failed write is not reported.
+///
+/// \param grid      grid to write (not owned)
+/// \param filename  path of the .vtu file; an existing file is replaced
+/// \pre grid is not null (not checked)
 inline void write_grid(vtkUnstructuredGrid* grid, const std::string& filename) {
     detail::strip_info(grid->GetPointData());
     detail::strip_info(grid->GetCellData());
@@ -130,15 +83,27 @@ inline void write_grid(vtkUnstructuredGrid* grid, const std::string& filename) {
     writer->Write();
 }
 
-// Transfer of quadrature-point fields to mesh nodes. A request without a
-// value (std::nullopt) lets the exporter choose: lumped L2 when every nodal
-// lump weight is positive, otherwise polynomial patch recovery.
+/// Method that transfers integration-point fields to the mesh nodes.
+///
+/// ModelExporter::compute_material_fields takes an optional Projection. Without one it uses
+/// lumped_l2 when every element has positive nodal lump weights (detail::has_positive_lumping),
+/// patch_recovery otherwise, and volume_average when the element type has no cell() or an
+/// element returns a null cell.
 enum class Projection {
+    /// Lumped L2 projection: f_I = Σ_g N_I w_g J_e f_g / Σ_g N_I w_g J_e, summed over the
+    /// elements around node I.
     lumped_l2,
+    /// Weighted least-squares polynomial fit to the integration-point values of the elements
+    /// around each node, evaluated at the node (patch_recover).
     patch_recovery,
+    /// Average of the element means of the field, weighted by element measure.
     volume_average,
 };
 
+/// Label table of Projection, found by argument-dependent lookup: "lumped_l2",
+/// "patch_recovery", "volume_average".
+///
+/// \return one util::Label per enumerator, with the enumerator name as text
 [[nodiscard]] constexpr std::array<util::Label<Projection>, 3>
 labels(Projection) noexcept
 {
@@ -149,12 +114,28 @@ labels(Projection) noexcept
 }
 static_assert(util::is_complete(labels(Projection{})));
 
+/// Label of `strategy` from labels(Projection), such as "patch_recovery".
 [[nodiscard]] constexpr std::string_view
 to_string(Projection strategy) noexcept
 {
     return util::to_string(strategy);
 }
 
+/// Nodal lump weights of one cell, m_I = Σ_g N_I(ξ_g) w_g J_e(ξ_g).
+///
+/// They are the row sums of the consistent mass matrix of the cell for unit density. J_e is
+/// the measure density of the cell (|det J| for a volume cell, the area or length density for
+/// a surface or line cell), so m_I has the unit of the cell measure. With exact integration
+/// the weights add up to the cell measure; they are positive for Lagrange cells of degree 1
+/// and 2, and zero or negative at the corners of quadratic simplices and quadratic
+/// serendipity cells.
+///
+/// \tparam GeometryLike  a cell with num_nodes(), num_points(), xi(g), weight(g),
+///                       measure_density(ξ) and shape(i, ξ), as mesh::Cell provides
+/// \param geom  cell to integrate
+/// \param out   buffer of at least geom.num_nodes() entries for m_I [L³, L² or L] (not owned;
+///              not checked)
+/// \return geom.num_nodes()
 template <typename GeometryLike>
 std::size_t lumped_weights(const GeometryLike& geom, double* out) {
     const auto nn = geom.num_nodes();
@@ -175,11 +156,23 @@ std::size_t lumped_weights(const GeometryLike& geom, double* out) {
 
 namespace fall_n::io::vtk::detail {
 
+/// True when every nodal lump weight m_I of `geom` (lumped_weights) exceeds `tol`.
+///
+/// It is the condition under which the exporter picks Projection::lumped_l2: a weight
+/// m_I ≤ 0 lets the lumped projection divide by a small or negative sum and give nodal
+/// values outside the range of the data. A cell with more than 64 nodes returns false.
+///
+/// \tparam GeometryLike  a cell as lumped_weights requires
+/// \param geom  cell to test
+/// \param tol   absolute lower bound on m_I, in the unit of the cell measure [L³, L² or L];
+///              1e-12 by default
+/// \return true when m_I > tol for every node of the cell
 template <typename GeometryLike>
 bool has_positive_lumping(
     const GeometryLike& geom,
     double tol = 1.0e-12) noexcept
 {
+    // Size of the local weight buffer: the 64 nodes of a cubic Lagrange hexahedron.
     constexpr std::size_t max_local_nodes = 64;
     if (geom.num_nodes() > max_local_nodes) {
         return false;
@@ -195,13 +188,29 @@ bool has_positive_lumping(
     return true;
 }
 
+/// One sample of a recovery patch: an integration point with its position, weight and index.
+///
+/// \tparam dim  spatial dimension of the model
 template <std::size_t dim>
 struct PatchSample {
+    /// Position x_g of the integration point in the reference configuration [L].
     std::array<double, dim> coord{};
+    /// Weight ω_g of the sample in the least-squares fit; the exporter stores |w_g J_e(ξ_g)|,
+    /// the quadrature measure of the point [L³, L² or L].
     double                  weight{1.0};
+    /// Index g of the point in the flat value array; its values start at g · num_components.
     std::size_t             index{};
 };
 
+/// Number of terms of the complete polynomial of degree `degree` in dim variables.
+///
+/// It is 1 for degree ≤ 0, dim + 1 for degree 1 and (dim + 1)(dim + 2)/2 for degree 2 or
+/// more: 2 and 3 in 1D, 3 and 6 in 2D, 4 and 10 in 3D. Degrees above 2 count as 2, as in
+/// fill_patch_basis.
+///
+/// \tparam dim     number of variables, 1 to 3; larger values count as 3
+/// \param  degree  polynomial degree [-]
+/// \return the number of monomials that fill_patch_basis writes
 template <std::size_t dim>
 constexpr int basis_size(int degree) noexcept {
     if (degree <= 0) return 1;
@@ -218,6 +227,16 @@ constexpr int basis_size(int degree) noexcept {
 
 namespace fall_n::io::vtk {
 
+/// Writes the monomials of the complete polynomial of degree `degree` at x into `out`.
+///
+/// The order is 1; x₀, x₁, x₂ for degree ≥ 1; x₀², x₀x₁, x₀x₂, x₁², x₁x₂, x₂² for degree ≥ 2;
+/// each list restricted to the first dim variables. Degrees above 2 give the quadratic basis.
+///
+/// \tparam dim     number of variables, 1 to 3
+/// \param  x       point, in the scaled patch coordinates of patch_recover [-]
+/// \param  degree  polynomial degree; ≤ 0 writes the constant only [-]
+/// \param  out     buffer of at least detail::basis_size<dim>(degree) entries (not owned; not
+///                 checked)
 template <std::size_t dim>
 void fill_patch_basis(const std::array<double, dim>& x,
                       int degree,
@@ -263,6 +282,37 @@ void fill_patch_basis(const std::array<double, dim>& x,
     }
 }
 
+/// Value at `eval_coord` of a weighted least-squares polynomial fitted to the samples of a patch.
+///
+/// With h the largest distance from eval_coord to a sample and the scaled coordinates
+/// ξ̃_g = (x_g − eval_coord)/h, it fits p(ξ̃) = P(ξ̃)ᵀ a to the sample values f_g, one column
+/// of a per component, by minimizing
+///
+///     Σ_g ω_g (P(ξ̃_g)ᵀ a − f_g)² ,  that is  (Σ_g ω_g P_g P_gᵀ) a = Σ_g ω_g P_g f_g ,
+///
+/// with ω_g = max(|weight_g|, 1e-14) and P the monomials of fill_patch_basis. Since ξ̃ = 0 at
+/// eval_coord, the recovered value is the constant coefficient a₀. The scaling by h keeps the
+/// entries of the normal matrix of order one. The fit tries the complete quadratic first and
+/// the linear polynomial next, skipping a degree when the patch has fewer samples than terms
+/// or the normal matrix is rank deficient (rank of its full-pivoting LU). It returns the
+/// ω-weighted mean of the samples when neither degree fits, when every sample sits at
+/// eval_coord (h² ≤ 1e-28 [L²]) or when num_components > 6, the Voigt size in 3D.
+///
+/// This is the patch recovery of Zienkiewicz and Zhu [zienkiewicz1]. Deviation from
+/// [zienkiewicz1]: the samples are all the integration points of the patch, weighted by their
+/// quadrature measure, not the superconvergent points with equal weights, and the polynomial
+/// is the complete quadratic whatever the element degree, because the exporter serves every
+/// cell type with one routine. The recovered value therefore has no superconvergence
+/// property.
+///
+/// \tparam dim             spatial dimension of the samples, 1 to 3
+/// \param  observations    samples of the patch (not owned)
+/// \param  flat_values     values of all samples, num_components per sample; the sample with
+///                         index g starts at g · num_components (not checked)
+/// \param  num_components  number of components of the field [-]
+/// \param  eval_coord      evaluation point, the node of the patch [L]
+/// \param  out             buffer of num_components entries for the recovered value (not owned)
+/// \return false for an empty patch, leaving `out` unchanged; true otherwise
 template <std::size_t dim>
 bool patch_recover(
     std::span<const detail::PatchSample<dim>> observations,
@@ -271,6 +321,7 @@ bool patch_recover(
     const std::array<double, dim>& eval_coord,
     double* out)
 {
+    // ω-weighted mean of the samples, the fallback of the fit.
     auto weighted_average = [&]() -> bool {
         double total_weight = 0.0;
         for (int c = 0; c < num_components; ++c) out[c] = 0.0;
@@ -299,6 +350,7 @@ bool patch_recover(
         return false;
     }
 
+    // Patch radius h², the largest squared distance from eval_coord to a sample [L²].
     double h2 = 0.0;
     for (const auto& obs : observations) {
         double r2 = 0.0;
@@ -309,10 +361,13 @@ bool patch_recover(
         h2 = std::max(h2, r2);
     }
 
+    // Every sample at eval_coord: the scaled coordinates are undefined.
     if (h2 <= 1.0e-28) {
         return weighted_average();
     }
 
+    // Fixed sizes of the normal matrix (complete quadratic) and of the right-hand side
+    // (at most the six Voigt components of a 3D tensor).
     constexpr int max_terms = detail::basis_size<dim>(2);
     constexpr int max_components = 6;
     if (num_components > max_components) {
@@ -324,6 +379,7 @@ bool patch_recover(
     using NormalMatrix = Eigen::Matrix<double, max_terms, max_terms>;
     using RHSMatrix = Eigen::Matrix<double, max_terms, max_components>;
 
+    // Complete quadratic first, then linear.
     for (int degree = 2; degree >= 1; --degree) {
         const int terms = detail::basis_size<dim>(degree);
         if (observations.size() < static_cast<std::size_t>(terms)) {
@@ -375,55 +431,129 @@ bool patch_recover(
     return weighted_average();
 }
 
-// ═════════════════════════════════════════════════════════════════════════
-//  VTKModelExporter<ModelT>
-// ═════════════════════════════════════════════════════════════════════════
-
+/// VTK export of a continuum Model: a mesh file with nodal fields and a cloud of integration
+/// points with the fields of every material point.
+///
+/// The exporter reads the model and a displacement vector and keeps no link to an analysis.
+/// A typical use is set_displacement(), compute_material_fields(), write_mesh(path) and
+/// write_gauss_points(path).
+///
+/// Mesh file (write_mesh): the domain cells with the VTK type of cell_type and the node order
+/// of ordered_node_ids; point data "displacement" and the nodal_* fields; cell data
+/// "local_x", "local_y", "local_z" after set_local_axes; field data "schema" with the value
+/// model_schema_id.
+///
+/// Cloud file (write_gauss_points): one VTK_VERTEX per integration point at its position;
+/// point data "gauss_id", "element_id", "material_id", "site_id", "parent_element_id",
+/// "displacement" interpolated with the shape functions, and the qp_* fields that
+/// point_fields() selects; field data "schema" as for the mesh.
+///
+/// Array names, an output schema. A Voigt tensor with prefix P (qp_strain, qp_stress and
+/// qp_plastic_strain on the cloud; nodal_strain, nodal_stress and nodal_plastic_strain on the
+/// mesh) gives P_voigt with all components, one array P_<suffix> per component
+/// (detail::suffixes), and the scalar views of detail::stress_scalars (P_trace, P_mean,
+/// P_pressure, P_deviatoric_norm, P_j2, P_von_mises, P_triaxiality, P_octahedral_shear) or of
+/// detail::strain_scalars (P_trace, P_volumetric, P_deviatoric_norm, P_equivalent). Strain
+/// shear components are engineering shears γ = 2ε_ij. The scalars qp_equivalent_plastic_strain
+/// and qp_damage have the nodal projections nodal_equivalent_plastic_strain and nodal_damage.
+/// The crack arrays are qp_num_cracks, qp_crack_normal_k (3 components), qp_crack_strain_k and
+/// qp_crack_closed_k (1 closed, 0 open) for k = 1, 2, 3; the fracture history arrays are the
+/// pairs qp_sigma_o_peak, qp_tau_o_peak and qp_max_principal_peak, qp_max_shear_peak, each
+/// written when some point carries its measure. The nodal scalar views are computed from the
+/// projected nodal tensor, not projected themselves.
+///
+/// Strain and stress are the pair that the element stores and reports: (ε, σ) for small
+/// strain, (E, S) for the total Lagrangian policy, the corotated (ε, σ) for the corotational
+/// policy, and (e, σ) for the updated Lagrangian policy (see elem::Continuum::reported_stress).
+///
+/// Placement. set_transform maps every point X to x₀ + Q X and rotates the displacement by Q;
+/// set_offset adds a uniform translation to the displacement after that rotation. With
+/// set_current_point_coordinates(true) the points are written at x₀ + Q X + u, with u the
+/// displacement so exported, and the written "displacement" arrays are zero, so a Warp By
+/// Vector filter does not move them a second time. Strain, stress, crack normals and local
+/// axes stay in the model frame.
+///
+/// Known limitations. The mesh and the cloud are built once, by the first call that needs
+/// them (write_mesh, set_local_axes, write_gauss_points), and keep their point positions
+/// afterwards: a later set_transform, set_current_point_coordinates or set_displacement does
+/// not move them, so with current coordinates an exporter serves one state only. The
+/// displacement is rotated only when set_transform precedes set_displacement. An optional
+/// field (plastic strain, damage, cracks, fracture history) present at some points only is
+/// appended in point order without gaps, so its values do not stay on their points.
+///
+/// The model must outlive the exporter (not checked). Integration point ids must run
+/// 0, …, N − 1 in the order of the domain cells and of the model elements, and each element
+/// must have as many material points as its cell has integration points (not checked): the
+/// flat buffers rely on that layout.
+///
+/// \tparam ModelT  a Model: it provides element_type, dim, domain(), elements() and
+///                 displacement(); its elements provide material_points() with cell(),
+///                 num_nodes() and num_points(), or the type-erased fields(u)
 template <typename ModelT>
 class ModelExporter {
 public:
+    /// Element type stored by the model.
     using element_type = typename ModelT::element_type;
+    /// Spatial dimension of the model, 1 to 3.
     static constexpr std::size_t dim = ModelT::dim;
 
-    // Voigt component count:  1D→1,  2D→3,  3D→6
+    /// Number of Voigt components of a symmetric tensor in dim dimensions: 1, 3 or 6.
     static constexpr int num_components = static_cast<int>(dim * (dim + 1) / 2);
 
 private:
+    /// Model to export (not owned).
     ModelT* model_;
 
-    // ── Primary mesh grid (nodes + elements) ─────────────────────────────
+    /// Points of the mesh grid, one per domain vertex, indexed by vertex id.
     vtkNew<vtkPoints>           mesh_points_;
+    /// Mesh grid: the domain cells with the nodal and cell arrays.
     vtkNew<vtkUnstructuredGrid> mesh_grid_;
+    /// True once ensure_mesh_loaded built mesh_points_ and mesh_grid_.
     bool mesh_loaded_ = false;
 
-    // ── Gauss-point grid (one vertex per Gauss point) ────────────────────
+    /// Points of the cloud, one per integration point, indexed by integration point id.
     vtkNew<vtkPoints>           gauss_points_;
+    /// Cloud grid: one VTK_VERTEX cell per integration point.
     vtkNew<vtkUnstructuredGrid> gauss_grid_;
+    /// True once ensure_gauss_loaded built gauss_points_ and gauss_grid_.
     bool gauss_loaded_ = false;
 
-    // ── Collected field data (raw buffers) ────────────────────────────────
-    //  Stored as flat vectors so they outlive the VTK array references.
-    //  Format: num_points × num_components  (row-major per point).
+    /// Named array of values that the exporter owns until it copies them into a VTK array.
     struct FieldBuffer {
+        /// VTK array name, part of the output schema.
         std::string         name;
+        /// Values tuple by tuple: tuple t occupies data[t · num_components …].
         std::vector<double> data;
+        /// Number of components per tuple [-].
         int                 num_components;
     };
 
-    // Fracture history pairs, one per meaning (FractureHistoryMeasure):
-    //   qp_sigma_o_peak, qp_tau_o_peak             Ko-Bathe laws
-    //   qp_max_principal_peak, qp_max_shear_peak   crack-band laws
-    // A quadrature point adds its values to the pair of its law and 0 to the
-    // other pair, so the two pairs stay aligned point by point. A pair is
-    // written only when some point carries that meaning.
+    /// Fracture history arrays of the cloud, one pair per PeakMeasure.
+    ///
+    /// The pair qp_sigma_o_peak, qp_tau_o_peak holds the octahedral history of the Ko–Bathe
+    /// laws [Ko-Bathe2026_NewConcreteMaterialModel]; the pair qp_max_principal_peak,
+    /// qp_max_shear_peak holds the principal history of the crack-band laws. A point adds its
+    /// values to the pair of its measure and 0 to the other pair, so the two pairs stay
+    /// aligned with each other. A pair is written only when some point carries its measure.
     struct FractureHistoryBuffers {
+        /// True once a point with a measure other than principal_peak (or with none) was added.
         bool has_octahedral{false};
+        /// True once a point with PeakMeasure::principal_peak was added.
         bool has_principal{false};
+        /// Most compressive octahedral normal stress reached, min σ_o ≤ 0, or 0 [F/L²].
         std::vector<double> sigma_o_peak;
+        /// Largest octahedral shear stress τ_o reached, or 0 [F/L²].
         std::vector<double> tau_o_peak;
+        /// Largest tensile principal stress reached, max(σ₁, 0), or 0 [F/L²].
         std::vector<double> max_principal_peak;
+        /// Largest Tresca radius (σ₁ − σ₃)/2 reached, or 0 [F/L²].
         std::vector<double> max_shear_peak;
 
+        /// Appends the history of one point: its values to the pair of its measure, 0 to the
+        /// other pair.
+        ///
+        /// \param snap  internal fields of the point
+        /// \throws std::bad_optional_access  when snap.peak_normal or snap.peak_shear is empty
         void push(const mat::FieldSnapshot& snap)
         {
             const double sigma = snap.peak_normal.value();
@@ -438,11 +568,15 @@ private:
             max_shear_peak.push_back(principal ? tau : 0.0);
         }
 
+        /// True when some point carried a fracture history.
         [[nodiscard]] bool any() const noexcept
         {
             return has_octahedral || has_principal;
         }
 
+        /// Extends the four arrays with zeros to num_points entries.
+        ///
+        /// \param num_points  number of integration points of the cloud [-]
         void pad(std::size_t num_points)
         {
             sigma_o_peak.resize(num_points, 0.0);
@@ -451,6 +585,10 @@ private:
             max_shear_peak.resize(num_points, 0.0);
         }
 
+        /// Moves each pair that some point carried into `fields` under its array names.
+        ///
+        /// \param fields  cloud fields that receive the arrays
+        /// \post the arrays moved out are in a moved-from state
         void move_into(std::vector<FieldBuffer>& fields)
         {
             if (has_octahedral) {
@@ -469,27 +607,47 @@ private:
         }
     };
 
-    std::vector<FieldBuffer> gauss_fields_;   // fields on Gauss grid
-    std::vector<FieldBuffer> nodal_fields_;   // fields on mesh grid
-    std::vector<FieldBuffer> cell_fields_;    // fields per cell (e.g. local axes)
+    /// Fields of the cloud, one tuple per integration point.
+    std::vector<FieldBuffer> gauss_fields_;
+    /// Fields of the mesh, one tuple per node: "displacement" and the nodal projections.
+    std::vector<FieldBuffer> nodal_fields_;
+    /// Fields of the mesh cells, one tuple per cell: the local axes.
+    std::vector<FieldBuffer> cell_fields_;
 
+    /// Projection applied by the last compute_material_fields on the material-point path;
+    /// empty before it.
     std::optional<Projection> last_material_field_projection_{};
+    /// Names of the point arrays attached to the mesh grid by the last write_mesh.
     std::vector<std::string> attached_mesh_point_field_names_;
+    /// Names of the cell arrays attached to the mesh grid by the last write_mesh.
     std::vector<std::string> attached_mesh_cell_field_names_;
+    /// Names of the point arrays attached to the cloud grid by the last write_gauss_points.
     std::vector<std::string> attached_gauss_point_field_names_;
+    /// Selection of cloud arrays that write_gauss_points writes, FieldSet::full by default.
     FieldSet gauss_field_profile_{
         FieldSet::full};
+    /// True after set_transform: points and displacements are mapped to the export frame.
     bool point_transform_enabled_{false};
+    /// Origin x₀ of the local frame in the export frame [L].
     Eigen::Vector3d point_transform_origin_{Eigen::Vector3d::Zero()};
+    /// Rotation Q from the local frame to the export frame; its columns are the local axes [-].
     Eigen::Matrix3d point_transform_basis_{Eigen::Matrix3d::Identity()};
+    /// Uniform translation added to every nodal displacement after the rotation [L].
     Eigen::Vector3d displacement_offset_{Eigen::Vector3d::Zero()};
+    /// True after set_offset.
     bool displacement_offset_enabled_{false};
+    /// True when points are written at their current position and displacements as zero.
     bool current_point_coordinates_{false};
+    /// True when write_gauss_points writes the metadata arrays; no member turns it off.
     bool gauss_metadata_enabled_{true};
+    /// Value of the cloud array "site_id" (set_gauss_metadata) [-].
     double gauss_site_id_{0.0};
+    /// Value of the cloud array "parent_element_id" (set_gauss_metadata) [-].
     double gauss_parent_element_id_{0.0};
+    /// Value of the cloud array "material_id" (set_gauss_metadata) [-].
     double gauss_material_id_{0.0};
 
+    /// Point (x, y, z) mapped to the export frame, x₀ + Q X, or unchanged without a transform [L].
     [[nodiscard]] Eigen::Vector3d transform_point_(
         double x,
         double y,
@@ -502,6 +660,7 @@ private:
         return point_transform_origin_ + point_transform_basis_ * local;
     }
 
+    /// Vector (x, y, z) rotated to the export frame, Q v, or unchanged without a transform.
     [[nodiscard]] Eigen::Vector3d transform_vector_(
         double x,
         double y,
@@ -514,6 +673,10 @@ private:
         return point_transform_basis_ * local;
     }
 
+    /// Exported displacement of node `node_id`, padded with zeros to three components [L].
+    ///
+    /// It reads the "displacement" nodal field, so it includes the rotation and the offset; it
+    /// is zero when that field is absent, has another component count or is too short.
     [[nodiscard]] Eigen::Vector3d nodal_displacement_(
         std::size_t node_id) const noexcept
     {
@@ -533,10 +696,14 @@ private:
         return u;
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    //  Internal: load mesh topology into VTK
-    // ══════════════════════════════════════════════════════════════════════
-
+    /// Builds the mesh points and cells on the first call; later calls do nothing.
+    ///
+    /// Vertex X goes to point vertex.id() at x₀ + Q X, plus the exported displacement when
+    /// current coordinates are on (coordinates beyond dim are 0). Each cell is inserted with
+    /// cell_type and the VTK node order of ordered_node_ids.
+    ///
+    /// \pre vertex ids run 0, …, num_nodes − 1 and every cell has at most 64 nodes (not
+    ///      checked)
     void ensure_mesh_loaded() {
         if (mesh_loaded_) return;
 
@@ -582,6 +749,7 @@ private:
         mesh_grid_->Allocate(static_cast<vtkIdType>(domain.num_cells()));
         mesh_grid_->SetPoints(mesh_points_);
 
+        // Connectivity buffer of one cell; a cell with more nodes overflows it (not checked).
         constexpr std::size_t MAX_VTK_NODES = 64;
         vtkIdType ordered_ids[MAX_VTK_NODES];
 
@@ -596,6 +764,12 @@ private:
         mesh_loaded_ = true;
     }
 
+    /// Builds the cloud points and vertex cells on the first call; later calls do nothing.
+    ///
+    /// Integration point g goes to point gp.id() at x₀ + Q x_g, x_g its stored position, plus
+    /// the displacement interpolated at it when current coordinates are on.
+    ///
+    /// \pre integration point ids run 0, …, N − 1 in the order of the domain cells (not checked)
     void ensure_gauss_loaded() {
         if (gauss_loaded_) return;
 
@@ -608,6 +782,7 @@ private:
                 ? interpolate_gauss_displacement_field()
                 : std::vector<double>{};
 
+        // Adds the interpolated displacement of point gp_id to p, when there is one.
         const auto add_gauss_displacement =
             [&](std::size_t gp_id, Eigen::Vector3d& p) {
                 if (gauss_displacement.size() < (gp_id + 1) * dim) {
@@ -657,10 +832,11 @@ private:
         gauss_loaded_ = true;
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    //  Internal: VTK array construction & ownership hygiene
-    // ══════════════════════════════════════════════════════════════════════
-
+    /// A vtkDoubleArray named field.name that holds a copy of field.data.
+    ///
+    /// \param field  buffer to copy; its size must be a multiple of num_components (not
+    ///               checked; a trailing partial tuple is dropped)
+    /// \return the array, owned by the smart pointer
     static auto make_vtk_array(const FieldBuffer& field)
         -> vtkSmartPointer<vtkDoubleArray>
     {
@@ -678,6 +854,7 @@ private:
         return vtk_array;
     }
 
+    /// Removes from `data` every array whose name is in `names`; a null `data` is ignored.
     static void remove_named_arrays(vtkFieldData* data,
                                     const std::vector<std::string>& names)
     {
@@ -687,6 +864,12 @@ private:
         }
     }
 
+    /// Appends a field named `name` with `num_components` components per tuple to `storage`.
+    ///
+    /// \param storage         field list that receives the buffer
+    /// \param name            VTK array name
+    /// \param data            values, tuple by tuple; moved into the buffer
+    /// \param num_components  components per tuple [-]
     static void push_field_buffer(std::vector<FieldBuffer>& storage,
                                   std::string name,
                                   std::vector<double>&& data,
@@ -699,6 +882,7 @@ private:
         });
     }
 
+    /// Appends a one-component field to `storage` (push_field_buffer with one component).
     static void push_scalar_field_buffer(std::vector<FieldBuffer>& storage,
                                          std::string name,
                                          std::vector<double>&& data)
@@ -706,6 +890,8 @@ private:
         push_field_buffer(storage, std::move(name), std::move(data), 1);
     }
 
+    /// Mesh array name of a cloud array: the prefix "qp_" replaced by "nodal_", or "nodal_"
+    /// prepended when the name has no such prefix.
     static std::string nodal_name_for(std::string_view quadrature_name) {
         constexpr std::string_view qp_prefix = "qp_";
         if (quadrature_name.starts_with(qp_prefix)) {
@@ -715,6 +901,7 @@ private:
         return std::string("nodal_") + std::string(quadrature_name);
     }
 
+    /// Prefix of the arrays derived from a tensor array: its name without a trailing "_voigt".
     static std::string field_prefix_from_raw_name(std::string_view raw_name) {
         constexpr std::string_view voigt_suffix = "_voigt";
         if (raw_name.ends_with(voigt_suffix)) {
@@ -724,6 +911,7 @@ private:
         return std::string(raw_name);
     }
 
+    /// Drops the cloud fields and every nodal field except "displacement"; cell fields stay.
     void clear_material_field_buffers() {
         gauss_fields_.clear();
 
@@ -734,6 +922,7 @@ private:
         nodal_fields_.erase(keep_from, nodal_fields_.end());
     }
 
+    /// True when a cloud field named `name` exists.
     [[nodiscard]] bool has_gauss_field_(std::string_view name) const noexcept
     {
         return std::ranges::any_of(
@@ -741,6 +930,14 @@ private:
             [name](const FieldBuffer& field) { return field.name == name; });
     }
 
+    /// True when the selection point_fields() includes the cloud field `name`.
+    ///
+    /// FieldSet::full writes every field. FieldSet::damage writes qp_equivalent_plastic_strain,
+    /// qp_damage and the crack and fracture history arrays. FieldSet::compact writes that set
+    /// plus qp_stress_von_mises, qp_stress_mean, qp_stress_octahedral_shear, the normal stress
+    /// components qp_stress_xx, _yy, _zz, qp_strain_equivalent, qp_strain_volumetric and the
+    /// normal strain components qp_strain_xx, _yy, _zz. The metadata arrays and the
+    /// displacement of the cloud are written in every case.
     [[nodiscard]] bool should_write_gauss_field_(
         std::string_view name) const noexcept
     {
@@ -748,6 +945,7 @@ private:
             return true;
         }
 
+        // Crack and fracture history arrays.
         const auto is_crack_field = [](std::string_view field) {
             return field == "qp_num_cracks" ||
                    field == "qp_crack_normal_1" ||
@@ -787,6 +985,7 @@ private:
                is_crack_field(name);
     }
 
+    /// Removes from the mesh grid the point arrays that the last write_mesh attached.
     void detach_mesh_exported_arrays() {
         if (!mesh_loaded_) return;
 
@@ -796,6 +995,7 @@ private:
         attached_mesh_point_field_names_.clear();
     }
 
+    /// Removes from the cloud grid the point arrays that the last write_gauss_points attached.
     void detach_gauss_exported_arrays() {
         if (!gauss_loaded_) return;
         remove_named_arrays(
@@ -803,16 +1003,19 @@ private:
         attached_gauss_point_field_names_.clear();
     }
 
+    /// Adds a copy of `field` to the point data of `grid`, replacing an array of the same name.
     static void attach_point_field(vtkUnstructuredGrid* grid,
                                    const FieldBuffer& field) {
         grid->GetPointData()->AddArray(make_vtk_array(field));
     }
 
+    /// Adds a copy of `field` to the cell data of `grid`, replacing an array of the same name.
     static void attach_cell_field(vtkUnstructuredGrid* grid,
                                   const FieldBuffer& field) {
         grid->GetCellData()->AddArray(make_vtk_array(field));
     }
 
+    /// Removes from the mesh grid the cell arrays that the last write_mesh attached.
     void detach_mesh_cell_arrays() {
         if (!mesh_loaded_) return;
         remove_named_arrays(
@@ -820,6 +1023,8 @@ private:
         attached_mesh_cell_field_names_.clear();
     }
 
+    /// Nodal field named `name`, or null when there is none; the pointer is valid until
+    /// nodal_fields_ changes.
     [[nodiscard]] const FieldBuffer* find_nodal_field(
         std::string_view name) const noexcept
     {
@@ -831,6 +1036,12 @@ private:
         return nullptr;
     }
 
+    /// Exported displacement interpolated at every integration point, u(ξ_g) = Σ_I N_I(ξ_g) u_I.
+    ///
+    /// The values are laid out point by point in the order of the domain cells, dim values per
+    /// point [L]. The rotation and the offset of the nodal values carry over, since Σ_I N_I = 1.
+    ///
+    /// \return dim · N values, or an empty vector when there is no nodal displacement
     std::vector<double> interpolate_gauss_displacement_field() const {
         const auto* displacement = find_nodal_field("displacement");
         if (displacement == nullptr ||
@@ -839,8 +1050,8 @@ private:
             return {};
         }
 
-        // Use domain geometry directly — works for both SingleElementPolicy
-        // and MultiElementPolicy (FEM_Element doesn't expose get_geometry()).
+        // The domain cells serve every element storage, including type-erased elements
+        // that give no access to their cell.
         const auto& domain = model_->domain();
         std::vector<double> gauss_displacement;
         gauss_displacement.resize(domain.num_integration_points() * dim, 0.0);
@@ -872,6 +1083,9 @@ private:
         return gauss_displacement;
     }
 
+    /// Marks "displacement" as the active vectors of the mesh and the first present of
+    /// nodal_stress_von_mises, nodal_stress_xx, nodal_strain_equivalent, nodal_strain_xx as
+    /// the active scalars, so ParaView opens the file with them.
     static void set_active_mesh_point_fields(vtkUnstructuredGrid* grid) {
         if (auto* pd = grid->GetPointData(); pd != nullptr) {
             if (pd->HasArray("displacement")) {
@@ -894,6 +1108,9 @@ private:
         }
     }
 
+    /// Marks "displacement" as the active vectors of the cloud and the first present of
+    /// qp_stress_von_mises, qp_stress_xx, qp_strain_equivalent, qp_strain_xx as the active
+    /// scalars.
     static void set_active_gauss_point_fields(vtkUnstructuredGrid* grid) {
         if (auto* pd = grid->GetPointData(); pd != nullptr) {
             if (pd->HasArray("displacement")) {
@@ -916,6 +1133,14 @@ private:
         }
     }
 
+    /// Appends one scalar field per Voigt component, named prefix_<suffix> (detail::suffixes).
+    ///
+    /// The values are copied unchanged, so strain shear components are engineering shears.
+    ///
+    /// \param storage  field list that receives the arrays
+    /// \param prefix   array name prefix, such as "qp_stress"
+    /// \param data     Voigt tensors tuple by tuple, num_components values each; it is read in
+    ///                 full before the first array is appended
     static void append_tensor_component_fields(std::vector<FieldBuffer>& storage,
                                                std::string_view prefix,
                                                const std::vector<double>& data)
@@ -944,6 +1169,18 @@ private:
         }
     }
 
+    /// Appends the component arrays and the scalar views of a stress tensor field.
+    ///
+    /// It appends num_components + 8 arrays: prefix_<suffix> per component and prefix_trace,
+    /// prefix_mean, prefix_pressure, prefix_deviatoric_norm, prefix_j2, prefix_von_mises,
+    /// prefix_triaxiality and prefix_octahedral_shear, with the values of
+    /// detail::stress_scalars (see there for dim = 1 and 2).
+    ///
+    /// \param storage  field list that receives the arrays
+    /// \param prefix   array name prefix, such as "qp_stress" or "nodal_stress"
+    /// \param data     stresses in Voigt order, tuple by tuple [F/L²]; when it is a field of
+    ///                 `storage`, the caller reserves room for the appended arrays first so that
+    ///                 the reference stays valid
     static void append_stress_field_views(std::vector<FieldBuffer>& storage,
                                           std::string_view prefix,
                                           const std::vector<double>& data)
@@ -1002,6 +1239,18 @@ private:
             std::move(octahedral_shear));
     }
 
+    /// Appends the component arrays and the scalar views of a strain tensor field.
+    ///
+    /// It appends num_components + 4 arrays: prefix_<suffix> per component (engineering shear
+    /// for the shear components) and prefix_trace, prefix_volumetric, prefix_deviatoric_norm and
+    /// prefix_equivalent, with the values of detail::strain_scalars (see there for dim = 1
+    /// and 2).
+    ///
+    /// \param storage  field list that receives the arrays
+    /// \param prefix   array name prefix, such as "qp_strain" or "nodal_plastic_strain"
+    /// \param data     strains in Voigt order with engineering shear, tuple by tuple [-]; when
+    ///                 it is a field of `storage`, the caller reserves room for the appended arrays
+    ///                 first so that the reference stays valid
     static void append_strain_field_views(std::vector<FieldBuffer>& storage,
                                           std::string_view prefix,
                                           const std::vector<double>& data)
@@ -1044,20 +1293,24 @@ private:
             std::move(equivalent));
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    //  Internal: L2 projection (Gauss → nodes)
-    // ══════════════════════════════════════════════════════════════════════
-    //
-    //  Lumped-mass L2 projection (Zienkiewicz & Taylor, ch. 14):
-    //
-    //    f̃_I = ( Σ_e Σ_gp  N_I(ξ_gp) · w_gp · |J(ξ_gp)| · f_gp )
-    //           / ( Σ_e Σ_gp  N_I(ξ_gp) · w_gp · |J(ξ_gp)| )
-    //
-    //  Iterates over model elements (ContinuumElement) and accesses the
-    //  geometry wrapper through get_geometry() for shape functions,
-    //  quadrature weights, and Jacobian determinant.
-    //
-
+    /// Appends to the nodal fields the lumped L2 projection of an integration-point field.
+    ///
+    /// The L2 projection M f̃ = ∫ Nᵀ f dΩ with the row-sum lumped mass m_I = Σ_e Σ_g N_I w_g J_e
+    /// gives, node by node,
+    ///
+    ///     f̃_I = Σ_e Σ_g N_I(ξ_g) w_g J_e(ξ_g) f_g / Σ_e Σ_g N_I(ξ_g) w_g J_e(ξ_g) ,
+    ///
+    /// summed over the elements e around node I [zienkiewicz1]. The shape functions, weights
+    /// and measure density come from the cell of each element (element.cell()). A node keeps 0
+    /// when |m_I| ≤ 1e-30; the test on |m_I| lets a node whose assembled weight is negative,
+    /// as a rule with negative weights (a Keast rule on tetrahedra) can give, still receive a
+    /// value.
+    ///
+    /// \param name        nodal array name
+    /// \param gauss_data  field at the integration points, ncomp values per point, in the order
+    ///                    of the model elements
+    /// \param ncomp       number of components [-]
+    /// \pre every element returns a non-null cell (not checked)
     void l2_project_to_nodes(const std::string& name,
                              const std::vector<double>& gauss_data,
                              int ncomp)
@@ -1097,10 +1350,8 @@ private:
             gp_offset += ngp;
         }
 
-        // ── Normalize by accumulated weights ─────────────────────────────
-        //  Use std::abs so that quadrature rules with negative weights
-        //  (e.g. Keast-5) do not zero-out vertex nodes whose accumulated
-        //  weight happens to be negative.
+        // Divide by the assembled weight m_I; the test on |m_I| keeps nodes whose weight is
+        // negative under a rule with negative weights (the five-point Keast rule).
         FieldBuffer fb;
         fb.name = name;
         fb.num_components = ncomp;
@@ -1119,23 +1370,25 @@ private:
     }
 
 
-    // ══════════════════════════════════════════════════════════════════════
-    //  Alternative: SPR-like volume-weighted nodal averaging
-    // ══════════════════════════════════════════════════════════════════════
-    //
-    //  For each element, compute the volume-average of the GP field:
-    //      f̄_e = Σ_gp w_gp |J_gp| f_gp  /  V_e
-    //
-    //  Then at each node, average over all patch elements weighted by
-    //  their volume:
-    //      f̃_I = Σ_{e ∋ I} V_e · f̄_e  /  Σ_{e ∋ I} V_e
-    //
-    //  This method is unconditionally robust: all weights (volumes)
-    //  are positive regardless of quadrature rule.  It is less accurate
-    //  than the lumped L2 projection for smooth fields but never produces
-    //  checkerboard artefacts.
-    //
-
+    /// Appends to the nodal fields the measure-weighted average of the element means of a field.
+    ///
+    /// Each element contributes its mean f̄_e = Σ_g w_g J_e f_g / V_e, with V_e = Σ_g w_g J_e,
+    /// and each node takes
+    ///
+    ///     f̃_I = Σ_{e ∋ I} V_e f̄_e / Σ_{e ∋ I} V_e .
+    ///
+    /// It is a plain average of element means, not a patch recovery: it fits no polynomial,
+    /// reproduces only constant fields and smears gradients over one element layer. Its
+    /// weights V_e are positive for any rule that integrates the measure exactly. A node whose
+    /// total weight is ≤ 0 keeps 0. The cells come from element.cell(); the name says spr but
+    /// the method is this average.
+    ///
+    /// \param name        nodal array name
+    /// \param gauss_data  field at the integration points, ncomp values per point, in the order
+    ///                    of the model elements
+    /// \param ncomp       number of components [-]
+    /// \pre every element returns a non-null cell and has V_e > 0 (not checked; with V_e ≤ 0
+    ///      the element adds V_e times its undivided sum)
     void spr_average_to_nodes(const std::string& name,
                               const std::vector<double>& gauss_data,
                               int ncomp)
@@ -1200,15 +1453,15 @@ private:
         nodal_fields_.push_back(std::move(fb));
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    //  Volume-weighted averaging using domain geometry directly.
-    //
-    //  Identical to spr_average_to_nodes() but iterates domain.elements()
-    //  (ElementGeometry objects) instead of model_->elements(), which
-    //  requires get_geometry().  This enables nodal projection for the
-    //  type-erased path (MultiElementPolicy / FEM_Element).
-    // ══════════════════════════════════════════════════════════════════════
-
+    /// Same average as spr_average_to_nodes, with the cells taken from domain.cells().
+    ///
+    /// It serves the type-erased elements (elem::FEM_Element in a MultiElementPolicy model),
+    /// which give no access to their cell. The field must follow the order of the domain cells.
+    ///
+    /// \param name        nodal array name
+    /// \param gauss_data  field at the integration points, ncomp values per point, in the order
+    ///                    of the domain cells
+    /// \param ncomp       number of components [-]
     void spr_average_to_nodes_via_domain(const std::string& name,
                                          const std::vector<double>& gauss_data,
                                          int ncomp)
@@ -1269,6 +1522,20 @@ private:
         nodal_fields_.push_back(std::move(fb));
     }
 
+    /// Appends to the nodal fields the polynomial patch recovery of an integration-point field.
+    ///
+    /// The patch of node I holds every integration point of every element that has I as a
+    /// node, at its reference position x_g = x(ξ_g) and with the weight |w_g J_e(ξ_g)|. Each
+    /// node, corner or mid-edge, gets the value at its reference position of the weighted
+    /// least-squares polynomial of patch_recover over its own patch. A node with an empty patch
+    /// keeps 0. When an element returns a null cell, the method switches to
+    /// spr_average_to_nodes for the whole field.
+    ///
+    /// \param name        nodal array name
+    /// \param gauss_data  field at the integration points, ncomp values per point, in the order
+    ///                    of the model elements
+    /// \param ncomp       number of components, at most num_components [-]
+    /// \pre vertex ids run 0, …, num_nodes − 1 (not checked)
     void patch_recover_to_nodes(const std::string& name,
                                 const std::vector<double>& gauss_data,
                                 int ncomp)
@@ -1276,6 +1543,7 @@ private:
         auto& domain = model_->domain();
         const auto num_nodes = domain.num_nodes();
 
+        // Number of samples in the patch of each node, to reserve the patches.
         std::vector<std::size_t> patch_sizes(num_nodes, 0);
         for (const auto& element : model_->elements()) {
             const auto* geom = element.cell();
@@ -1351,6 +1619,15 @@ private:
         nodal_fields_.push_back(std::move(fb));
     }
 
+    /// Projection to apply: `requested` when it holds one, otherwise the automatic choice.
+    ///
+    /// The automatic choice scans the elements in order: volume_average at the first element
+    /// with a null cell, patch_recovery at the first element whose lump weights are not all
+    /// positive (detail::has_positive_lumping), lumped_l2 when no element stops the scan.
+    /// Without a cell() member on the element type it is volume_average.
+    ///
+    /// \param requested  projection asked by the caller, or empty for the automatic choice
+    /// \return the projection to apply
     Projection resolve_material_field_projection(
         std::optional<Projection> requested) const
     {
@@ -1376,9 +1653,20 @@ private:
 
 public:
 
+    /// Exporter of `model`, with no field, no transform and the full selection of cloud arrays.
+    ///
+    /// \param model  model to export (not owned); it must outlive the exporter (not checked)
     explicit ModelExporter(ModelT& model)
         : model_(std::addressof(model)) {}
 
+    /// Places the model in an export frame: points X go to x₀ + Q X, displacements u to Q u.
+    ///
+    /// Typical use is a local model written in the global frame of a larger model. The
+    /// mapping applies to points built after this call and to displacements set after it.
+    ///
+    /// \param origin           position x₀ of the local origin in the export frame [L]
+    /// \param local_to_global  rotation Q whose columns are the local axes in the export
+    ///                         frame [-]; orthogonality is not checked
     void set_transform(const Eigen::Vector3d& origin,
                              const Eigen::Matrix3d& local_to_global)
     {
@@ -1387,6 +1675,7 @@ public:
         point_transform_enabled_ = true;
     }
 
+    /// Removes the transform of set_transform: x₀ = 0 and Q = I.
     void clear_transform() noexcept
     {
         point_transform_enabled_ = false;
@@ -1394,34 +1683,60 @@ public:
         point_transform_basis_.setIdentity();
     }
 
+    /// Sets a uniform translation added to every nodal displacement, after the rotation.
+    ///
+    /// It applies to the displacement set after this call; the first dim components are used.
+    ///
+    /// \param offset  translation in the export frame [L]
     void set_offset(const Eigen::Vector3d& offset) noexcept
     {
         displacement_offset_ = offset;
         displacement_offset_enabled_ = true;
     }
 
+    /// Removes the translation of set_offset.
     void clear_offset() noexcept
     {
         displacement_offset_.setZero();
         displacement_offset_enabled_ = false;
     }
 
+    /// Chooses whether points are written at their current position.
+    ///
+    /// With `enabled` true the mesh and the cloud are built at x₀ + Q X + u and their
+    /// "displacement" arrays are written as zero. It takes effect only if called before the
+    /// mesh or the cloud is built, and needs the displacement set before that.
+    ///
+    /// \param enabled  true for current positions, false for reference positions (default)
     void set_current_point_coordinates(bool enabled) noexcept
     {
         current_point_coordinates_ = enabled;
     }
 
+    /// Selects the cloud arrays that write_gauss_points writes (see FieldSet).
     void set_point_fields(FieldSet profile) noexcept
     {
         gauss_field_profile_ = profile;
     }
 
+    /// Selection of cloud arrays that write_gauss_points writes, FieldSet::full by default.
     [[nodiscard]] FieldSet
     point_fields() const noexcept
     {
         return gauss_field_profile_;
     }
 
+    /// Sets the constant values of the cloud metadata arrays site_id, parent_element_id and
+    /// material_id.
+    ///
+    /// They label every point of the cloud with the site that the model represents, so that
+    /// clouds of several models can be told apart after they are merged. They are stored as
+    /// doubles; ids above 2⁵³ lose precision.
+    ///
+    /// \param site_id            id of the site that the model represents, such as the
+    ///                           integration point of a larger model [-]
+    /// \param parent_element_id  id of the element of the larger model that holds the site [-]
+    /// \param material_id        label of the material, 0 by default [-]
     void set_gauss_metadata(std::size_t site_id,
                             std::size_t parent_element_id,
                             double material_id = 0.0) noexcept
@@ -1433,20 +1748,13 @@ public:
         gauss_material_id_ = material_id;
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    //  set_local_axes — attach per-cell local axis vectors
-    // ══════════════════════════════════════════════════════════════════════
-    //
-    //  Stores three 3-component cell fields ("local_x", "local_y",
-    //  "local_z") for every element in the domain, representing the
-    //  local coordinate frame.  When the frame is uniform (prismatic
-    //  sub-model), a single (e_x, e_y, e_z) is replicated to all cells.
-    //
-    //  These fields are exported as CellData in the VTU file, enabling
-    //  the analyst to visualise local axes using the Glyph filter in
-    //  ParaView (arrow glyphs oriented by each vector).
-    //
-
+    /// Adds the damage and crack arrays that the cloud lacks, filled with neutral values.
+    ///
+    /// The arrays and their values are qp_damage = 0, qp_num_cracks = 0, qp_crack_normal_k =
+    /// (0, 0, 0) and qp_crack_closed_k = 1 (closed) for k = 1, 2, 3. With them every model
+    /// writes the same array set, whatever its laws provide. The crack strains and the fracture
+    /// history arrays are not added. Call it after compute_material_fields, which clears the
+    /// cloud fields.
     void add_crack_defaults()
     {
         const auto n_gp = model_->domain().num_integration_points();
@@ -1483,6 +1791,17 @@ public:
         add_scalar_if_missing("qp_crack_closed_3", 1.0);
     }
 
+    /// Stores the local axes as the cell arrays local_x, local_y and local_z of the mesh.
+    ///
+    /// Every cell gets the same three vectors, which fits a model with one local frame; a
+    /// Glyph filter in ParaView draws them. The vectors are written as given, without the
+    /// rotation of set_transform, and replace the local axes of a previous call. The call
+    /// builds the mesh when it is not built yet, so with current coordinates it must follow
+    /// set_displacement.
+    ///
+    /// \param e_x  first local axis, three components [-]
+    /// \param e_y  second local axis [-]
+    /// \param e_z  third local axis [-]
     void set_local_axes(const std::array<double, 3>& e_x,
                         const std::array<double, 3>& e_y,
                         const std::array<double, 3>& e_z)
@@ -1491,6 +1810,7 @@ public:
         const auto num_cells = static_cast<std::size_t>(
             mesh_grid_->GetNumberOfCells());
 
+        // Appends a cell field named `name` with the vector v at every cell.
         auto fill = [&](const std::string& name,
                         const std::array<double, 3>& v) {
             std::vector<double> data(num_cells * 3);
@@ -1502,7 +1822,7 @@ public:
             push_field_buffer(cell_fields_, name, std::move(data), 3);
         };
 
-        // Remove any previously stored local-axis fields
+        // Drop the local axes of a previous call.
         auto is_axis = [](const FieldBuffer& f) {
             return f.name == "local_x" || f.name == "local_y"
                 || f.name == "local_z";
@@ -1514,18 +1834,22 @@ public:
         fill("local_z", e_z);
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    //  set_displacement — record the displacement field
-    // ══════════════════════════════════════════════════════════════════════
-    //
-    //  Overload 1: uses model_->state_vector() (the common post-solve case)
-    //  Overload 2: accepts an arbitrary PETSc local Vec
-    //
-
+    /// Records the displacement of the model, Model::displacement(), as the nodal field
+    /// "displacement" (see set_displacement(Vec)).
     void set_displacement() {
         set_displacement(model_->displacement());
     }
 
+    /// Records the nodal field "displacement" from the local vector `u_local`.
+    ///
+    /// Node n gets u_n,d = u_local[dofs_n[d]] for its first dim degrees of freedom; a degree
+    /// of freedom with an index outside the local vector, or a missing one, gives 0. The
+    /// values are then rotated by Q when a transform is set and shifted by the offset when one
+    /// is set. The field replaces a previous "displacement".
+    ///
+    /// \param u_local  local PETSc vector of the model DM, indexed by the degree-of-freedom
+    ///                 indices of the nodes (not owned; read only) [L]
+    /// \pre node ids run 0, …, num_nodes − 1; nodes with larger ids are skipped
     void set_displacement(Vec u_local) {
         PetscInt local_size = 0;
         VecGetLocalSize(u_local, &local_size);
@@ -1595,29 +1919,35 @@ public:
         }
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    //  compute_material_fields — compile-time field discovery
-    // ══════════════════════════════════════════════════════════════════════
-    //
-    //  Iterates all elements and their material points, collecting every
-    //  available field.  Uses `if constexpr (requires ...)` to detect
-    //  the presence of `material_points()` on the element_type.
-    //
-    //  Fields collected:
-    //    - Total strain             (always,  from current_state())
-    //    - Cauchy stress             (always,  from compute_response())
-    //    - Plastic strain            (inelastic only, via InternalFieldSnapshot)
-    //    - Equiv. plastic strain     (inelastic only, via InternalFieldSnapshot)
-    //    - Scalar damage             (continuum damage only, via snapshot)
-    //
-    //  After collecting Gauss-point buffers, all tensor/scalar fields are
-    //  projected to the mesh nodes. By default the exporter resolves the
-    //  strategy automatically: lumped L2 only when every element induces a
-    //  strictly positive local nodal lumping, otherwise polynomial patch
-    //  recovery.  The low-order volume average is retained as an explicit
-    //  fallback/debug path.
-    //
-
+    /// Collects the fields of every material point and projects the main ones to the nodes.
+    ///
+    /// It first drops the previous cloud fields and nodal fields ("displacement" and the cell
+    /// fields stay). Two paths exist, chosen at compile time:
+    ///   - element_type has material_points(): for each point, the stored strain, the stress
+    ///     (elem::Continuum::reported_stress when the element has it, else the law at the
+    ///     stored strain) and the internal fields of mat::FieldSnapshot. The projection is
+    ///     `requested_strategy` or the automatic choice (resolve_material_field_projection),
+    ///     and last_material_field_projection() records it.
+    ///   - otherwise, element_type has fields(u) (type-erased elements): one record per point.
+    ///     An element with no record gets zero strain and stress at its points; an element
+    ///     with fewer records than its cell has points repeats its last record. Optional
+    ///     arrays are padded with zeros to the cloud size (closure flags with 1). The
+    ///     projection is always the volume average over the domain cells:
+    ///     `requested_strategy` is ignored and last_material_field_projection() is not
+    ///     updated.
+    /// An element type with neither member makes the call do nothing.
+    ///
+    /// The cloud receives qp_strain_voigt, qp_stress_voigt and, when some point has them,
+    /// qp_plastic_strain_voigt, qp_equivalent_plastic_strain, qp_damage, the crack arrays and
+    /// the fracture history arrays, with the derived arrays described in ModelExporter. The
+    /// tensors and the scalars qp_equivalent_plastic_strain and qp_damage are projected to
+    /// nodal_* arrays, and the nodal tensors receive their own component and scalar views.
+    ///
+    /// \param requested_strategy  projection to use, or empty for the automatic choice
+    /// \throws std::invalid_argument  from reported_stress_input, when an updated Lagrangian
+    ///         element needs the displacement and the model has none
+    /// \throws std::bad_optional_access  when a point reports a fracture history without its
+    ///         second invariant
     void compute_material_fields(
         std::optional<Projection> requested_strategy =
             std::nullopt)
@@ -1659,10 +1989,11 @@ public:
             std::vector<double> crack_closed_3_buf;
             FractureHistoryBuffers fracture_history;
 
-            // ── Iterate model elements (ContinuumElement) ────────────────
+            // ── Material points of every model element ───────────────────
             for (const auto& element : model_->elements()) {
                 const auto& mat_points = element.material_points();
-                // See Model::capture_state: the updated Lagrangian continuum reports σ.
+                // As in Model::snapshot: an element with reported_stress gives the stress
+                // that pairs with its stored strain (σ for the updated Lagrangian continuum).
                 constexpr bool reports = requires(const Eigen::VectorXd& u) {
                     element.reported_stress(std::size_t{0}, u);
                 };
@@ -1673,13 +2004,13 @@ public:
 
                 for (const auto& mp : mat_points) {
 
-                    // ── Strain (always available) ────────────────────────
+                    // ── Stored strain of the point ───────────────────────
                     const auto& state = mp.strain();
                     const auto* sdata = state.data();
                     for (int c = 0; c < num_components; ++c)
                         strain_buf.push_back(sdata[c]);
 
-                    // ── Stress (always available) ────────────────────────
+                    // ── Stress paired with that strain ───────────────────
                     auto push_stress = [&stress_buf](const auto& stress) {
                         const auto* sigma = stress.data();
                         for (int c = 0; c < num_components; ++c)
@@ -1691,10 +2022,8 @@ public:
                         push_stress(mp.stress(state));
                     ++gp;
 
-                    // ── Inelastic internal state (runtime dispatch via
-                    //    InternalFieldSnapshot — the snapshot itself is
-                    //    detected at compile time in OwningMaterialModel,
-                    //    here we just inspect the optionals) ─────────────
+                    // ── Internal fields: each optional of the snapshot is
+                    //    present only when the law of the point has it ───
                     auto snap = mp.snapshot();
 
                     if (snap.has_plastic_strain()) {
@@ -1774,6 +2103,8 @@ public:
                 }
             }
 
+            // Registers a strain tensor field and its views; the reservation covers the
+            // num_components + 5 appended buffers, so gauss_fields_.back() stays valid.
             auto register_gauss_strain_tensor =
                 [&](std::string raw_name, std::vector<double>&& data) {
                     gauss_fields_.reserve(gauss_fields_.size() + 2 * num_components + 8);
@@ -1785,6 +2116,7 @@ public:
                         gauss_fields_.back().data);
                 };
 
+            // Registers a stress tensor field and its views (num_components + 9 buffers).
             auto register_gauss_stress_tensor =
                 [&](std::string raw_name, std::vector<double>&& data) {
                     gauss_fields_.reserve(gauss_fields_.size() + 2 * num_components + 16);
@@ -1796,6 +2128,7 @@ public:
                         gauss_fields_.back().data);
                 };
 
+            // Nodal tensor fields (name, position in nodal_fields_) that get their views below.
             std::vector<std::pair<std::string, std::size_t>> projected_raw_fields;
             projected_raw_fields.reserve(4);
 
@@ -1825,8 +2158,8 @@ public:
                 push_scalar_field_buffer(
                     gauss_fields_, "qp_num_cracks",
                     std::move(num_cracks_buf));
-                // Crack normals as 3D vectors — use ParaView Glyph filter
-                // to render oriented fracture planes at integration points.
+                // Crack normals as 3-component vectors, in the model frame, for a
+                // Glyph filter that draws the crack planes at the integration points.
                 push_field_buffer(
                     gauss_fields_, "qp_crack_normal_1",
                     std::move(crack_normal_1_buf), 3);
@@ -1856,10 +2189,10 @@ public:
                     std::move(crack_closed_3_buf));
             }
 
-            // ── Fracturing history invariants ────────────────────────────
+            // ── Fracture history arrays ──────────────────────────────────
             fracture_history.move_into(gauss_fields_);
 
-            // ── Project raw Gauss-point fields to mesh nodes ─────────────
+            // ── Project the tensors and the two projectable scalars ──────
             for (const auto& gf : gauss_fields_) {
                 const bool is_raw_tensor = gf.name.ends_with("_voigt");
                 const bool is_projectable_scalar =
@@ -1893,6 +2226,8 @@ public:
                 }
             }
 
+            // Views of the projected nodal tensors; the reservation keeps `field` valid
+            // while the views are appended to the same vector.
             for (const auto& [name, field_index] : projected_raw_fields) {
                 if (field_index >= nodal_fields_.size()) {
                     continue;
@@ -1919,12 +2254,12 @@ public:
             }
 
         }
-        // ── Fallback: type-erased Gauss-point field collection ──────
+        // ── Type-erased elements: records from fields(u) ────────────
         //
-        //  When element_type lacks material_points() (e.g. FEM_Element
-        //  in MultiElementPolicy), use the virtual collect_gauss_fields()
-        //  method.  Elements that do not support export return empty
-        //  records; their Gauss slots are zero-filled.
+        //  An element type without material_points() (elem::FEM_Element in a
+        //  MultiElementPolicy model) returns one record per material point
+        //  from fields(u). An element that does not export returns none and
+        //  its integration points get zero strain and stress.
         //
         else if constexpr (requires(const element_type& e, Vec u) {
                                { e.fields(u) };
@@ -1969,16 +2304,13 @@ public:
                 auto records = element.fields(
                     model_->displacement());
 
-                // Use the domain geometry's GP count (which matches
-                // the VTK point cloud) rather than the element's
-                // material-point count (which may differ, e.g.
-                // TrussElement reports 1 material point but geometry
-                // has 2 quadrature points).
+                // The point count of the domain cell, which is the count of the
+                // cloud, rules over the number of records, which may differ.
                 const auto ngp_geom =
                     domain_elements[elem_idx].num_points();
 
                 if (records.empty()) {
-                    // Zero-fill for elements without export data
+                    // Zero strain and stress for an element that does not export.
                     for (std::size_t g = 0; g < ngp_geom; ++g) {
                         for (int c = 0; c < num_components; ++c) {
                             strain_buf.push_back(0.0);
@@ -1989,9 +2321,9 @@ public:
                     continue;
                 }
 
-                // Pad records when element reports fewer material points
-                // than the geometry's quadrature count (e.g. TrussElement
-                // has 1 GP but Line2 geometry has 2 quadrature points).
+                // Fewer records than cell points: repeat the last record. More
+                // records than cell points are all kept (not checked), which
+                // shifts the values of the following elements.
                 while (records.size() < ngp_geom) {
                     records.push_back(records.back());
                 }
@@ -2078,9 +2410,10 @@ public:
                 }
             }
 
-            // ── Pad optional buffers to total_gp so VTK arrays
-            //    match the point-cloud size (elements that returned
-            //    empty records don't contribute to optional fields). ──
+            // ── Pad the optional buffers at their end to the cloud size, so
+            //    the VTK arrays have one tuple per point. Values are appended
+            //    without gaps, so a point that lacks a field shifts the values
+            //    of the points after it. ──
 
             auto pad_scalar = [&](std::vector<double>& buf) {
                 buf.resize(total_gp, 0.0);
@@ -2112,8 +2445,9 @@ public:
                 fracture_history.pad(total_gp);
             }
 
-            // ── Register Gauss-point fields ──────────────────────────
+            // ── Register the cloud fields ────────────────────────────
 
+            // Registers a tensor field and its views, as in the material-point path.
             auto register_gauss_strain_tensor =
                 [&](std::string raw_name, std::vector<double>&& data) {
                     gauss_fields_.reserve(
@@ -2191,14 +2525,13 @@ public:
             }
             fracture_history.move_into(gauss_fields_);
 
-            // ── Project raw Gauss-point fields to mesh nodes ─────────
+            // ── Project the tensors and the two projectable scalars ──
             //
-            //  Uses domain geometry (ElementGeometry) rather than the
-            //  type-erased model elements, because FEM_Element does not
-            //  expose get_geometry().  Volume-weighted averaging is used
-            //  because it is unconditionally robust (all weights positive)
-            //  and does not require shape-function evaluation, only volume
-            //  integrals and node connectivity.
+            //  The cells come from the domain, since a type-erased element
+            //  gives no access to its cell. The volume average is the only
+            //  method here: it needs element measures and connectivity only,
+            //  and its weights are positive for any rule that integrates the
+            //  measure exactly.
             //
 
             std::vector<std::pair<std::string, std::size_t>>
@@ -2249,51 +2582,59 @@ public:
         }
     }
 
+    /// compute_material_fields with Projection::lumped_l2.
     void compute_material_fields_l2() {
         compute_material_fields(Projection::lumped_l2);
     }
 
+    /// compute_material_fields with Projection::patch_recovery.
     void compute_material_fields_patch() {
         compute_material_fields(Projection::patch_recovery);
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    //  compute_material_fields_spr — legacy same-field collection path
-    //  using explicit volume-weighted averaging for the projection.
-    //
-    //  This is unconditionally robust and intentionally diffusive.  It is
-    //  retained as an explicit fallback/debug path now that the adaptive
-    //  production route prefers polynomial patch recovery on unsafe patches.
-    // ══════════════════════════════════════════════════════════════════════
-
+    /// compute_material_fields with Projection::volume_average.
+    ///
+    /// The volume average is the most diffusive of the three methods and the only one with
+    /// positive weights for every rule. The name says spr, but the method fits no polynomial
+    /// (see spr_average_to_nodes).
     void compute_material_fields_spr() {
         compute_material_fields(Projection::volume_average);
     }
 
+    /// Projection that compute_material_fields() would choose without a request.
+    ///
+    /// \return the automatic choice of resolve_material_field_projection
     [[nodiscard]] Projection
     recommended_material_field_projection() const
     {
         return resolve_material_field_projection(std::nullopt);
     }
 
-    // The projection applied by the last compute_material_fields call;
-    // empty before the first call.
+    /// Projection applied by the last compute_material_fields on the material-point path.
+    ///
+    /// \return the projection, or empty before the first call and for type-erased elements,
+    ///         whose path does not record it
     [[nodiscard]] std::optional<Projection>
     last_material_field_projection() const noexcept
     {
         return last_material_field_projection_;
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    //  write_mesh — simple continuum mesh .vtu with nodal fields only
-    // ══════════════════════════════════════════════════════════════════════
-
+    /// Writes the mesh file: the cells with the nodal and cell fields.
+    ///
+    /// It builds the mesh on the first call, replaces the arrays of a previous write with the
+    /// current nodal fields and local axes, sets the active arrays and the field data
+    /// "schema" = model_schema_id, and writes `filename` (write_grid). With current
+    /// coordinates the "displacement" array is written as zeros.
+    ///
+    /// \param filename  path of the .vtu file; an existing file is replaced
     void write_mesh(const std::string& filename) {
         ensure_mesh_loaded();
         detach_mesh_exported_arrays();
         detach_mesh_cell_arrays();
 
         for (const auto& field : nodal_fields_) {
+            // With current coordinates the points already carry u: write zeros.
             if (current_point_coordinates_ && field.name == "displacement") {
                 FieldBuffer residual = field;
                 std::ranges::fill(residual.data, 0.0);
@@ -2315,15 +2656,17 @@ public:
         write_grid(mesh_grid_, filename);
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    //  write_gauss_points — Gauss-point cloud .vtu with quadrature fields
-    // ══════════════════════════════════════════════════════════════════════
-    //
-    //  This is the pragmatic ParaView-facing path: the material fields live on
-    //  a dedicated point cloud, and if nodal displacement is available it is
-    //  interpolated to the material points so Warp By Vector can be applied
-    //  directly on the Gauss cloud.
-
+    /// Writes the cloud file: one vertex per integration point with the point fields.
+    ///
+    /// It builds the cloud on the first call and replaces the arrays of a previous write with:
+    /// the metadata arrays gauss_id (the point id), element_id (the id of its cell),
+    /// material_id, site_id and parent_element_id (set_gauss_metadata); "displacement", the
+    /// nodal displacement interpolated at the points (zeros with current coordinates, absent
+    /// without a nodal displacement), so a Warp By Vector filter works on the cloud; and the
+    /// cloud fields that point_fields() selects. It then sets the active arrays and the field
+    /// data "schema" = model_schema_id, and writes `filename` (write_grid).
+    ///
+    /// \param filename  path of the .vtu file; an existing file is replaced
     void write_gauss_points(const std::string& filename) {
         ensure_gauss_loaded();
         detach_gauss_exported_arrays();
@@ -2392,14 +2735,12 @@ public:
         write_grid(gauss_grid_, filename);
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    //  clear — reset all fields (mesh topology is kept)
-    // ══════════════════════════════════════════════════════════════════════
-    //
-    //  Call between load steps to reuse the same exporter without
-    //  re-building the VTK mesh topology.
-    //
-
+    /// Drops every field (displacement, nodal, cloud and cell fields) and detaches their arrays.
+    ///
+    /// The mesh and the cloud, with their point positions, and the settings (transform,
+    /// offset, current coordinates, field selection, metadata) are kept, so the exporter can
+    /// write another state of the same model at reference positions without rebuilding the
+    /// grids.
     void clear_fields() {
         detach_mesh_exported_arrays();
         detach_mesh_cell_arrays();
