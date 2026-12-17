@@ -109,17 +109,17 @@ void print_usage(const char* a0) {
     return true;
 }
 
-[[nodiscard]] fall_n::fe2::EnrichmentActivationProbe
+[[nodiscard]] fall_n::fe2::SiteIndicators
 make_probe(const fall_n::ReducedRCMultiscaleReplaySitePlan& site,
            const Options& o)
 {
     // Principal-strain magnitude proxy: peak |curvature_y| × char_length / 2.
     const double L_m = std::max(o.characteristic_length_mm / 1000.0, 1.0e-12);
-    return fall_n::fe2::EnrichmentActivationProbe{
-        .site_kind = fall_n::fe2::LocalModelKind::xfem_shifted_heaviside,
-        .damage_index = site.max_damage_indicator,
-        .principal_strain_magnitude = site.peak_abs_curvature_y * 0.5 * L_m,
-        .macro_load_step = o.macro_load_step,
+    return fall_n::fe2::SiteIndicators{
+        .kind = fall_n::fe2::LocalKind::xfem,
+        .damage = site.max_damage_indicator,
+        .principal_strain = site.peak_abs_curvature_y * 0.5 * L_m,
+        .macro_step = o.macro_load_step,
     };
 }
 
@@ -156,7 +156,7 @@ synthesise_guarded_upscaling_result(
 void emit_smoke_json(const std::filesystem::path& path,
                      const fall_n::ReducedRCMultiscaleReplayPlan& plan,
                      const std::vector<fall_n::fe2::UpscalingReport>& results,
-                     const std::vector<fall_n::fe2::EnrichmentActivationReason>& reasons,
+                     const std::vector<fall_n::fe2::Activation>& reasons,
                      const Options& o,
                      bool overall_pass)
 {
@@ -183,7 +183,7 @@ void emit_smoke_json(const std::filesystem::path& path,
         const auto reason = reasons[k];
         ++k;
         const bool activated =
-            reason == fall_n::fe2::EnrichmentActivationReason::activated;
+            reason == fall_n::fe2::Activation::activated;
         const bool gate_pass = R.is_acceptable(
             o.max_frobenius_residual, o.max_snes_iters);
         f << "    {\n"
@@ -194,7 +194,7 @@ void emit_smoke_json(const std::filesystem::path& path,
           << "      \"max_damage_indicator\": " << site.max_damage_indicator << ",\n"
           << "      \"peak_abs_curvature_y\": " << site.peak_abs_curvature_y << ",\n"
           << "      \"enrichment_reason\": \""
-          << fall_n::fe2::enrichment_activation_reason_label(reason) << "\",\n"
+          << fall_n::fe2::to_string(reason) << "\",\n"
           << "      \"enrichment_activated\": " << (activated ? "true" : "false") << ",\n"
           << "      \"frobenius_residual\": " << R.residual_norm << ",\n"
           << "      \"snes_iters\": " << R.num_iter << ",\n"
@@ -246,28 +246,28 @@ int main(int argc, char** argv) {
     settings.max_replay_sites = std::max<std::size_t>(3, o.num_sites);
     const auto plan = fall_n::make_reduced_rc_multiscale_replay_plan(samples, settings);
 
-    fall_n::fe2::EnrichmentActivationThresholds th{
-        .damage_threshold = o.damage_threshold,
-        .principal_strain_threshold = o.principal_strain_threshold,
-        .activation_macro_step = o.activation_macro_step,
+    fall_n::fe2::EnrichmentOptions th{
+        .min_damage = o.damage_threshold,
+        .min_strain = o.principal_strain_threshold,
+        .first_step = o.activation_macro_step,
     };
 
     std::vector<fall_n::fe2::UpscalingReport> results;
-    std::vector<fall_n::fe2::EnrichmentActivationReason> reasons;
+    std::vector<fall_n::fe2::Activation> reasons;
     results.reserve(plan.selected_site_count);
     reasons.reserve(plan.selected_site_count);
     bool overall = plan.selected_site_count > 0;
     for (const auto& site : plan.sites) {
         if (!site.selected_for_replay) continue;
         const auto probe = make_probe(site, o);
-        const auto reason = fall_n::fe2::classify_enrichment_activation(probe, th);
+        const auto reason = fall_n::fe2::check_activation(probe, th);
         reasons.push_back(reason);
         const auto R = synthesise_guarded_upscaling_result(site, o);
         results.push_back(R);
         const bool gate_pass = R.is_acceptable(
             o.max_frobenius_residual, o.max_snes_iters);
         const bool activated =
-            reason == fall_n::fe2::EnrichmentActivationReason::activated;
+            reason == fall_n::fe2::Activation::activated;
         // Smoke is overall_pass iff every selected site (a) activates the
         // enrichment policy at the supplied macro step, and (b) the synthetic
         // UpscalingResult passes passes_guarded_smoke_gate(0.03, 6).

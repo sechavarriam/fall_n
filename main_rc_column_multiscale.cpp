@@ -328,7 +328,7 @@ struct CliOptions {
     //  B1: macro-guided interior kinematics of the RVE (element-layer planes)
     bool interior_kinematics{false};
     //  D: local nonlinear engine for the RVE ramp sub-increments
-    fe2::LocalSolveEngine local_engine{fe2::LocalSolveEngine::Snes};
+    fe2::LocalEngine local_engine{fe2::LocalEngine::snes};
     //  PEER specimen protocol (digitized displacement history)
     std::string protocol_csv{};
     std::string protocol_units{"mm"};
@@ -451,9 +451,9 @@ void print_usage(const char* prog)
         } else if (arg == "--local-engine") {
             const auto value = next();
             if (value == "snes") {
-                opts.local_engine = fe2::LocalSolveEngine::Snes;
+                opts.local_engine = fe2::LocalEngine::snes;
             } else if (value == "energy-lm") {
-                opts.local_engine = fe2::LocalSolveEngine::EnergyLM;
+                opts.local_engine = fe2::LocalEngine::regularized;
             } else {
                 throw std::invalid_argument(
                     "unknown --local-engine: " + value
@@ -704,8 +704,8 @@ static int run_column_fe2(const CliOptions& opts)
             const auto* beam = se.as<BeamElemT>();
             const auto u_e = se.gather(model.displacement());
 
-            auto kin_A = fe2::extract_section_kinematics(*beam, u_e, -1.0);
-            auto kin_B = fe2::extract_section_kinematics(*beam, u_e, +1.0);
+            auto kin_A = fe2::sample_section(*beam, u_e, -1.0);
+            auto kin_B = fe2::sample_section(*beam, u_e, +1.0);
             kin_A.E = EC_COL; kin_A.G = GC_COL; kin_A.nu = NU_RC;
             kin_B.E = EC_COL; kin_B.G = GC_COL; kin_B.nu = NU_RC;
 
@@ -734,22 +734,22 @@ static int run_column_fe2(const CliOptions& opts)
         const auto bar_positions = rc::place_bars(
             rc::to_rc_column_section_spec(REFERENCE_SPEC));
 
-        std::vector<fe2::SubModelSpec::RebarBar> bars;
+        std::vector<fe2::LocalSpec::Bar> bars;
         bars.reserve(bar_positions.size());
         for (const auto& [by, bz] : bar_positions) {
             bars.push_back({by, bz, bar_a, COL_BAR});
         }
 
-        coordinator.build(fe2::SubModelSpec{
-            .section_width  = COL_B,
-            .section_height = COL_H,
+        coordinator.build(fe2::LocalSpec{
+            .width  = COL_B,
+            .height = COL_H,
             .nx = SUB_NX,
             .ny = SUB_NY,
             .nz = SUB_NZ,
             .hex_order = mesh::Hex::hex27,
-            .longitudinal_bias_power = SUB_BIAS_POWER,
-            .longitudinal_bias_location = SUB_BIAS_LOC,
-            .rebar_bars = std::move(bars),
+            .bias_power = SUB_BIAS_POWER,
+            .bias_end = SUB_BIAS_LOC,
+            .bars = std::move(bars),
             .rebar_E  = STEEL_E,
             .rebar_fy = STEEL_FY,
             .rebar_b  = STEEL_B,
@@ -828,7 +828,7 @@ static int run_column_fe2(const CliOptions& opts)
 
         std::println("  RVE:   kin_transfer={}  local_engine={}",
                      opts.interior_kinematics ? "layers" : "faces",
-                     opts.local_engine == fe2::LocalSolveEngine::EnergyLM
+                     opts.local_engine == fe2::LocalEngine::regularized
                          ? "energy-lm" : "snes");
         std::println("  RVE:   local SNES max_it={} atol={:.2e} rtol={:.2e}",
                      opts.local_snes_max_it, opts.local_snes_atol,
@@ -883,7 +883,7 @@ static int run_column_fe2(const CliOptions& opts)
         MacroBridge{model}};
 
     for (auto& ev : nl_evolvers) {
-        const auto eid = ev.parent_element_id();
+        const auto eid = ev.element_id();
         ms_model.add(
             ms_model.bridge().find_site(eid),
             std::move(ev));

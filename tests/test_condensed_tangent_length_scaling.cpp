@@ -64,7 +64,7 @@ struct TangentPair {
 
     fe2::Coordinator coord;
     coord.add(make_ek(length, curvature));
-    coord.build(fe2::SubModelSpec{width, height, 2, 2, 4});
+    coord.build(fe2::LocalSpec{width, height, 2, 2, 4});
 
     fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
     ev.set_regularization_policy(fe2::Correction::none, 0.0);
@@ -75,15 +75,15 @@ struct TangentPair {
         return out;
     }
 
-    ev.set_tangent_computation_mode(
+    ev.set_tangent_mode(
         fe2::TangentMode::condensed);
-    const auto condensed = ev.section_response(width, height, 1.0e-6);
+    const auto condensed = ev.response(width, height, 1.0e-6);
     out.condensed = condensed.tangent;
     out.condensed_scheme = condensed.scheme;
 
-    ev.set_tangent_computation_mode(
+    ev.set_tangent_mode(
         fe2::TangentMode::fd_only);
-    const auto fd = ev.section_response(width, height, 1.0e-6);
+    const auto fd = ev.response(width, height, 1.0e-6);
     out.finite_difference = fd.tangent;
     out.ok = true;
     return out;

@@ -158,8 +158,8 @@ static void hline(char c = '-', int w = 65) {
 
 static void print_submodel_results(
     const std::string& label,
-    const fe2::SubModelSolverResult& r,
-    const fe2::detail::HomogenizedBeamSection& hs)
+    const fe2::SolveReport& r,
+    const fe2::detail::HomogenizedSection& hs)
 {
     constexpr double to_MPa = 1.0e-6;
     constexpr double to_GPa = 1.0e-9;
@@ -172,9 +172,9 @@ static void print_submodel_results(
     hline();
 
     std::cout << "  Converged                : " << (r.converged ? "YES" : "**NO**") << "\n";
-    std::cout << "  Gauss points counted     : " << r.num_gp << "\n";
+    std::cout << "  Gauss points counted     : " << r.num_points << "\n";
     std::cout << "  Max |u|           [mm]   : " << std::fixed << std::setprecision(4) << std::setw(12) << (r.max_displacement * to_mm) << "\n";
-    std::cout << "  Max sigma_VM      [MPa]  : " << std::fixed << std::setprecision(4) << std::setw(12) << (r.max_stress_vm    * to_MPa) << "\n";
+    std::cout << "  Max sigma_VM      [MPa]  : " << std::fixed << std::setprecision(4) << std::setw(12) << (r.max_von_mises    * to_MPa) << "\n";
     hline();
 
     std::cout << "  Volume-averaged Voigt stress (global frame)\n";
@@ -251,7 +251,7 @@ static void part_a_single_element() {
     fe2::Coordinator coord;
     coord.add(ek0);
 
-    const fe2::SubModelSpec spec{b, h, /*nx=*/3, /*ny=*/3, /*nz=*/6};
+    const fe2::LocalSpec spec{b, h, /*nx=*/3, /*ny=*/3, /*nz=*/6};
     coord.build(spec);
 
     const fe2::BuildReport rpt = coord.report();
@@ -269,7 +269,7 @@ static void part_a_single_element() {
     auto  result = solver.solve(sub);
 
     // ── 4. Homogenize → section resultants ───────────────────────────────────
-    auto hs = fe2::detail::homogenize(result, sub, b, h);
+    auto hs = fe2::detail::average_section(result, sub, b, h);
 
     // ── 5. Print ─────────────────────────────────────────────────────────────
     print_submodel_results("Element 0 — root segment [x = 0 → 1.5 m]", result, hs);
@@ -322,7 +322,7 @@ static void part_b_two_elements() {
     coord.add(ek0);
     coord.add(ek1);
 
-    const fe2::SubModelSpec spec{b, h, 3, 3, 6};
+    const fe2::LocalSpec spec{b, h, 3, 3, 6};
     coord.build(spec);
 
     const fe2::BuildReport rpt = coord.report();
@@ -344,7 +344,7 @@ static void part_b_two_elements() {
     for (std::size_t i = 0; i < coord.domains().size(); ++i) {
         auto& sub    = coord.domains()[i];
         auto  result = solver.solve(sub);
-        auto  hs     = fe2::detail::homogenize(result, sub, b, h);
+        auto  hs     = fe2::detail::average_section(result, sub, b, h);
 
         const std::string lbl =
             (i == 0) ? "Element 0 — root [x = 0.0 → 1.5 m]"

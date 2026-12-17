@@ -26,86 +26,86 @@
 
 namespace fall_n::fe2 {
 
-struct EnrichmentActivationThresholds {
+struct EnrichmentOptions {
     /// Scalar damage index in [0, 1]; site activates above this.
-    double damage_threshold{0.20};
+    double min_damage{0.20};
     /// Principal strain magnitude (absolute, dimensionless) above which
     /// strain localisation is considered onset.
-    double principal_strain_threshold{2.5e-3};
+    double min_strain{2.5e-3};
     /// First macro step in which guarded activation is admissible.
     /// Mirrors `MultiscaleAnalysis::set_coupling_start_step()`.
-    int activation_macro_step{10};
+    int first_step{10};
 };
 
-struct EnrichmentActivationProbe {
-    LocalModelKind site_kind{LocalModelKind::unspecified};
-    double damage_index{0.0};
-    double principal_strain_magnitude{0.0};
-    int macro_load_step{0};
+struct SiteIndicators {
+    LocalKind kind{LocalKind::unspecified};
+    double damage{0.0};
+    double principal_strain{0.0};
+    int macro_step{0};
 };
 
 [[nodiscard]] constexpr bool
-should_activate_enrichment(const EnrichmentActivationProbe& probe,
-                           const EnrichmentActivationThresholds& th =
-                               EnrichmentActivationThresholds{}) noexcept
+can_enrich(const SiteIndicators& probe,
+                           const EnrichmentOptions& th =
+                               EnrichmentOptions{}) noexcept
 {
-    if (!local_model_kind_supports_enrichment_activation(probe.site_kind)) {
+    if (!is_enrichable(probe.kind)) {
         return false;
     }
-    if (probe.macro_load_step < th.activation_macro_step) {
+    if (probe.macro_step < th.first_step) {
         return false;
     }
-    if (probe.damage_index < th.damage_threshold) {
+    if (probe.damage < th.min_damage) {
         return false;
     }
-    if (probe.principal_strain_magnitude < th.principal_strain_threshold) {
+    if (probe.principal_strain < th.min_strain) {
         return false;
     }
     return true;
 }
 
 /// Reason code emitted by audit/diagnostics after a guarded check.
-enum class EnrichmentActivationReason {
+enum class Activation {
     activated,
-    rejected_unsupported_site_kind,
-    rejected_below_macro_step_gate,
-    rejected_below_damage_threshold,
-    rejected_below_principal_strain_threshold,
+    unsupported,
+    early_step,
+    low_damage,
+    low_strain,
 };
 
-[[nodiscard]] constexpr EnrichmentActivationReason
-classify_enrichment_activation(const EnrichmentActivationProbe& probe,
-                               const EnrichmentActivationThresholds& th =
-                                   EnrichmentActivationThresholds{}) noexcept
+[[nodiscard]] constexpr Activation
+check_activation(const SiteIndicators& probe,
+                               const EnrichmentOptions& th =
+                                   EnrichmentOptions{}) noexcept
 {
-    if (!local_model_kind_supports_enrichment_activation(probe.site_kind)) {
-        return EnrichmentActivationReason::rejected_unsupported_site_kind;
+    if (!is_enrichable(probe.kind)) {
+        return Activation::unsupported;
     }
-    if (probe.macro_load_step < th.activation_macro_step) {
-        return EnrichmentActivationReason::rejected_below_macro_step_gate;
+    if (probe.macro_step < th.first_step) {
+        return Activation::early_step;
     }
-    if (probe.damage_index < th.damage_threshold) {
-        return EnrichmentActivationReason::rejected_below_damage_threshold;
+    if (probe.damage < th.min_damage) {
+        return Activation::low_damage;
     }
-    if (probe.principal_strain_magnitude < th.principal_strain_threshold) {
-        return EnrichmentActivationReason::rejected_below_principal_strain_threshold;
+    if (probe.principal_strain < th.min_strain) {
+        return Activation::low_strain;
     }
-    return EnrichmentActivationReason::activated;
+    return Activation::activated;
 }
 
 [[nodiscard]] constexpr std::string_view
-enrichment_activation_reason_label(EnrichmentActivationReason r) noexcept
+to_string(Activation r) noexcept
 {
     switch (r) {
-        case EnrichmentActivationReason::activated:
+        case Activation::activated:
             return "activated";
-        case EnrichmentActivationReason::rejected_unsupported_site_kind:
+        case Activation::unsupported:
             return "rejected_unsupported_site_kind";
-        case EnrichmentActivationReason::rejected_below_macro_step_gate:
+        case Activation::early_step:
             return "rejected_below_macro_step_gate";
-        case EnrichmentActivationReason::rejected_below_damage_threshold:
+        case Activation::low_damage:
             return "rejected_below_damage_threshold";
-        case EnrichmentActivationReason::rejected_below_principal_strain_threshold:
+        case Activation::low_strain:
             return "rejected_below_principal_strain_threshold";
     }
     return "unknown";

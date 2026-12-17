@@ -49,9 +49,9 @@ namespace {
 {
     fe2::Coordinator coordinator;
     coordinator.add(make_kinematics());
-    coordinator.build(fe2::SubModelSpec{
-        .section_width = 0.50,
-        .section_height = 0.50,
+    coordinator.build(fe2::LocalSpec{
+        .width = 0.50,
+        .height = 0.50,
         .nx = 1,
         .ny = 1,
         .nz = 2,
@@ -65,7 +65,7 @@ template <typename EvolverT,
           SeismicFE2ContinuumKinematics ExpectedKinematics>
 void check_variant(std::string_view label)
 {
-    static_assert(fe2::LocalModelAdapter<EvolverT>);
+    static_assert(fe2::LocalModel<EvolverT>);
 
     INFO(label);
     auto coordinator = make_single_site_coordinator();
@@ -74,14 +74,14 @@ void check_variant(std::string_view label)
         30.0,
         ".",
         9999};
-    fe2::SeismicFE2LocalModel local{
+    fe2::LocalVariant local{
         std::move(evolver),
         SeismicFE2LocalFamily::continuum_kobathe_hex27};
 
     CHECK(local.family() == SeismicFE2LocalFamily::continuum_kobathe_hex27);
-    CHECK(local.continuum_kinematics() == ExpectedKinematics);
+    CHECK(local.kinematics() == ExpectedKinematics);
 
-    const auto checkpoint = local.capture_checkpoint();
+    const auto checkpoint = local.checkpoint();
     CHECK(std::holds_alternative<typename EvolverT::checkpoint_type>(
               checkpoint.local));
 }

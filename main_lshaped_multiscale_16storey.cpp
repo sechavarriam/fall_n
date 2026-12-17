@@ -174,9 +174,9 @@ struct LocalSiteTransformRecord {
     const Eigen::Vector3d endpoint_A = as_vec3(ek.point_a);
     const Eigen::Vector3d endpoint_B = as_vec3(ek.point_b);
     const Eigen::Vector3d u_A =
-        fe2::displacement_at_global_point(ek.face_a, endpoint_A);
+        fe2::displacement_at(ek.face_a, endpoint_A);
     const Eigen::Vector3d u_B =
-        fe2::displacement_at_global_point(ek.face_b, endpoint_B);
+        fe2::displacement_at(ek.face_b, endpoint_B);
     return local_to_global.transpose() * (u_B - u_A);
 }
 
@@ -228,7 +228,7 @@ struct LocalSiteTransformRecord {
     basis.col(2) = e_z;
 
     const Eigen::Vector3d origin_displacement =
-        fe2::displacement_at_global_point(ek.face_a, origin);
+        fe2::displacement_at(ek.face_a, origin);
     const Eigen::Vector3d origin_current = origin + origin_displacement;
 
     return LocalSiteTransformRecord{
@@ -410,23 +410,23 @@ enum class XfemLocalSiteMode {
         "Unknown --xfem-local-site-mode. Use whole_element or independent_probes.");
 }
 
-[[nodiscard]] fe2::ReducedRCManagedLocalMultiplaneMode
+[[nodiscard]] fe2::PlaneMode
 parse_xfem_multiplane_mode(std::string_view raw)
 {
     std::string value{raw};
     std::ranges::replace(value, '-', '_');
     if (value == "single_horizontal" || value == "single" ||
         value == "legacy") {
-        return fe2::ReducedRCManagedLocalMultiplaneMode::single_horizontal;
+        return fe2::PlaneMode::single;
     }
     if (value == "prescribed") {
-        return fe2::ReducedRCManagedLocalMultiplaneMode::prescribed;
+        return fe2::PlaneMode::prescribed;
     }
     if (value == "auto" || value == "automatic") {
-        return fe2::ReducedRCManagedLocalMultiplaneMode::automatic;
+        return fe2::PlaneMode::automatic;
     }
     if (value == "hybrid") {
-        return fe2::ReducedRCManagedLocalMultiplaneMode::hybrid;
+        return fe2::PlaneMode::hybrid;
     }
     throw std::invalid_argument(
         "Unknown --xfem-multiplane-mode. Use single-horizontal, "
@@ -462,7 +462,7 @@ split_text(std::string_view text, char delimiter)
             std::stod(std::string(parts[2]))};
 }
 
-[[nodiscard]] fe2::ReducedRCManagedLocalCrackPlaneSpec
+[[nodiscard]] fe2::PlaneSpec
 parse_xfem_crack_plane_spec(std::string_view raw)
 {
     const auto parts = split_text(raw, ':');
@@ -471,14 +471,14 @@ parse_xfem_crack_plane_spec(std::string_view raw)
             "--xfem-crack-plane expects plane_id:sequence_id:px,py,pz:nx,ny,nz");
     }
 
-    fe2::ReducedRCManagedLocalCrackPlaneSpec spec{};
-    spec.plane_id = std::stoi(std::string(parts[0]));
-    spec.sequence_id = std::stoi(std::string(parts[1]));
+    fe2::PlaneSpec spec{};
+    spec.id = std::stoi(std::string(parts[0]));
+    spec.sequence = std::stoi(std::string(parts[1]));
     spec.point = parse_vector3(parts[2]);
     spec.normal = parse_vector3(parts[3]);
     Eigen::Vector3d n{spec.normal[0], spec.normal[1], spec.normal[2]};
     const double norm = n.norm();
-    if (spec.plane_id <= 0 || spec.sequence_id <= 0) {
+    if (spec.id <= 0 || spec.sequence <= 0) {
         throw std::invalid_argument(
             "--xfem-crack-plane plane_id and sequence_id must be positive.");
     }
@@ -492,7 +492,7 @@ parse_xfem_crack_plane_spec(std::string_view raw)
     spec.active = true;
     spec.activation_step = 0;
     spec.activation_time = 0.0;
-    spec.criterion_value = std::numeric_limits<double>::quiet_NaN();
+    spec.criterion = std::numeric_limits<double>::quiet_NaN();
     return spec;
 }
 
@@ -1831,9 +1831,9 @@ int main(int argc, char* argv[]) {
     bool fe2_include_column_probe_sites = false;
     bool fe2_include_center_probe_site = false;
     XfemLocalSiteMode xfem_local_site_mode = XfemLocalSiteMode::WholeElement;
-    fe2::ReducedRCManagedLocalMultiplaneMode xfem_multiplane_mode =
-        fe2::ReducedRCManagedLocalMultiplaneMode::single_horizontal;
-    std::vector<fe2::ReducedRCManagedLocalCrackPlaneSpec> xfem_crack_planes;
+    fe2::PlaneMode xfem_multiplane_mode =
+        fe2::PlaneMode::single;
+    std::vector<fe2::PlaneSpec> xfem_crack_planes;
     int xfem_auto_plane_max_count = 3;
     double xfem_auto_plane_onset_multiplier = 1.0;
     double xfem_auto_plane_min_angle_deg = 10.0;
@@ -2336,9 +2336,9 @@ int main(int argc, char* argv[]) {
             xfem_crack_planes.push_back(
                 parse_xfem_crack_plane_spec(argv[++i]));
             if (xfem_multiplane_mode ==
-                fe2::ReducedRCManagedLocalMultiplaneMode::single_horizontal) {
+                fe2::PlaneMode::single) {
                 xfem_multiplane_mode =
-                    fe2::ReducedRCManagedLocalMultiplaneMode::prescribed;
+                    fe2::PlaneMode::prescribed;
             }
         } else if (arg == "--xfem-auto-plane-max-count" && i + 1 < argc) {
             xfem_auto_plane_max_count =
@@ -4387,8 +4387,8 @@ int main(int argc, char* argv[]) {
 
         int r = elem_to_range.count(e_idx) ? elem_to_range.at(e_idx) : 0;
 
-        auto kin_A = fe2::extract_section_kinematics(*beam, u_e, -1.0);
-        auto kin_B = fe2::extract_section_kinematics(*beam, u_e, +1.0);
+        auto kin_A = fe2::sample_section(*beam, u_e, -1.0);
+        auto kin_B = fe2::sample_section(*beam, u_e, +1.0);
         kin_A.E = EC_RANGE[r]; kin_A.G = GC_RANGE[r]; kin_A.nu = NU_RC;
         kin_B.E = EC_RANGE[r]; kin_B.G = GC_RANGE[r]; kin_B.nu = NU_RC;
 
@@ -4450,7 +4450,7 @@ int main(int argc, char* argv[]) {
                   << "macro_N,macro_My,macro_Mz,macro_Vy,macro_Vz,macro_T,"
                   << "completed,iterations,elapsed_seconds,nodes,elements\n";
 
-    std::vector<fe2::SeismicFE2LocalModel> local_evolvers;
+    std::vector<fe2::LocalVariant> local_evolvers;
     std::vector<fe2::Site> local_sites;
     std::vector<int> local_ranges;
     std::vector<fe2::Coordinator> continuum_coordinators;
@@ -4487,21 +4487,21 @@ int main(int argc, char* argv[]) {
     int one_way_total_iterations = 0;
     double one_way_total_elapsed_seconds = 0.0;
 
-    fe2::ManagedXfemAdaptiveTransitionPolicy local_transition_policy{};
+    fe2::TransitionOptions local_transition_policy{};
     local_transition_policy.enabled = adaptive_managed_local_transition;
-    local_transition_policy.min_transition_steps =
+    local_transition_policy.min_steps =
         managed_local_min_transition_steps;
-    local_transition_policy.base_transition_steps =
+    local_transition_policy.base_steps =
         managed_local_transition_steps;
-    local_transition_policy.max_transition_steps = std::max(
+    local_transition_policy.max_steps = std::max(
         managed_local_max_transition_steps, managed_local_transition_steps);
-    local_transition_policy.min_bisections = managed_local_min_bisections;
-    local_transition_policy.base_bisections = managed_local_max_bisections;
-    local_transition_policy.max_bisections = std::max(
+    local_transition_policy.min_cuts = managed_local_min_bisections;
+    local_transition_policy.base_cuts = managed_local_max_bisections;
+    local_transition_policy.max_cuts = std::max(
         managed_local_adaptive_max_bisections, managed_local_max_bisections);
-    local_transition_policy.failure_rescue_attempts =
+    local_transition_policy.max_rescues =
         managed_local_failure_rescue_attempts;
-    local_transition_policy.failure_rescue_step_factor =
+    local_transition_policy.rescue_growth =
         managed_local_failure_rescue_step_factor;
 
     auto endpoint_score = [](const fe2::SectionKinematics &kin) {
@@ -4555,15 +4555,15 @@ int main(int argc, char* argv[]) {
         site.activation_score = candidate.score;
         site.selected_for_replay = true;
 
-        fe2::ReducedRCManagedLocalPatchSpec base_patch{};
-        base_patch.site_index = local_site_index;
+        fe2::PatchSpec base_patch{};
+        base_patch.site = local_site_index;
         const Eigen::Vector3d endpoint_A{ek.point_a[0], ek.point_a[1],
                                          ek.point_a[2]};
         const Eigen::Vector3d endpoint_B{ek.point_b[0], ek.point_b[1],
                                          ek.point_b[2]};
-        base_patch.characteristic_length_m = (endpoint_B - endpoint_A).norm();
-        base_patch.section_width_m = site_section_b;
-        base_patch.section_depth_m = site_section_h;
+        base_patch.length_m = (endpoint_B - endpoint_A).norm();
+        base_patch.width_m = site_section_b;
+        base_patch.depth_m = site_section_h;
         base_patch.nx = SUB_NX;
         base_patch.ny = SUB_NY;
         base_patch.nz = SUB_NZ;
@@ -4578,12 +4578,12 @@ int main(int argc, char* argv[]) {
                                          .macro_section_z_over_l = section_z},
             xfem_patch_policy);
         patch.crack_z_over_l = candidate.z_over_l;
-        patch.longitudinal_bias_location = candidate.bias_location;
-        patch.crack_position_inferred_from_macro = true;
+        patch.bias_end = candidate.bias_location;
+        patch.inferred_crack = true;
         patch.double_hinge_bias_inferred_from_macro =
             candidate.bias_location ==
             ReducedRCLocalLongitudinalBiasLocation::both_ends;
-        patch.longitudinal_bias_power =
+        patch.bias_power =
             patch.double_hinge_bias_inferred_from_macro
                 ? xfem_patch_policy.double_hinge_bias_power
                 : xfem_patch_policy.single_hinge_bias_power;
@@ -4609,9 +4609,9 @@ int main(int argc, char* argv[]) {
             lerp(ek.face_a.kappa_z, ek.face_b.kappa_z);
         if (patch.crack_planes.empty() &&
             (patch.xfem_multiplane_mode ==
-                 fe2::ReducedRCManagedLocalMultiplaneMode::prescribed ||
+                 fe2::PlaneMode::prescribed ||
              patch.xfem_multiplane_mode ==
-                 fe2::ReducedRCManagedLocalMultiplaneMode::hybrid))
+                 fe2::PlaneMode::hybrid))
         {
             patch.crack_planes.push_back(
                 make_reduced_rc_macro_inferred_crack_plane(
@@ -4619,10 +4619,10 @@ int main(int argc, char* argv[]) {
                         .axial_strain = axial_strain,
                         .curvature_y = macro_curvature_y,
                         .curvature_z = macro_curvature_z,
-                        .section_width_m = patch.section_width_m,
-                        .section_depth_m = patch.section_depth_m,
+                        .section_width_m = patch.width_m,
+                        .section_depth_m = patch.depth_m,
                         .characteristic_length_m =
-                            patch.characteristic_length_m,
+                            patch.length_m,
                         .crack_z_over_l = patch.crack_z_over_l,
                         .nz = patch.nz,
                         .plane_id = 1,
@@ -4632,7 +4632,7 @@ int main(int argc, char* argv[]) {
                         .activation_time =
                             transition_report->time}));
         }
-        const fe2::ReducedRCManagedLocalCrackPlaneSpec* macro_plane = nullptr;
+        const fe2::PlaneSpec* macro_plane = nullptr;
         for (const auto& plane : patch.crack_planes) {
             if (plane.source ==
                 ReducedRCManagedLocalCrackPlaneSource::macro_inferred) {
@@ -4694,12 +4694,12 @@ int main(int argc, char* argv[]) {
         sample.base_shear_mn = std::hypot(macro_state_for_patch.forces[3],
                                           macro_state_for_patch.forces[4]);
 
-        fe2::ReducedRCManagedXfemLocalModelAdapterOptions options{};
-        options.downscaling_mode =
-            fe2::ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode::
-                tip_drift_top_face;
-        options.local_transition_steps = managed_local_transition_steps;
-        options.local_max_bisections = managed_local_max_bisections;
+        fe2::XfemPatchOptions options{};
+        options.downscaling =
+            fe2::XfemPatchOptions::PatchDownscaling::
+                tip_drift;
+        options.transition_steps = managed_local_transition_steps;
+        options.max_cuts = managed_local_max_bisections;
 
         bool replay_completed = false;
         int replay_iterations = 0;
@@ -4708,7 +4708,7 @@ int main(int argc, char* argv[]) {
         std::size_t adapter_elements = 0;
 
         if (use_managed_xfem) {
-          fe2::ReducedRCManagedXfemLocalModelAdapter adapter{options};
+          fe2::XfemPatch adapter{options};
           ReducedRCManagedLocalReplaySettings replay_settings{};
           replay_settings.default_axial_strain = axial_strain;
           const auto replay = run_reduced_rc_managed_local_model_replay(
@@ -4717,8 +4717,8 @@ int main(int argc, char* argv[]) {
           replay_completed = replay.completed();
           replay_iterations = replay.total_nonlinear_iterations;
           replay_seconds = replay.total_elapsed_seconds;
-          adapter_nodes = adapter.node_count();
-          adapter_elements = adapter.element_count();
+          adapter_nodes = adapter.num_nodes();
+          adapter_elements = adapter.num_elements();
           if (replay_completed) {
             ++one_way_completed_sites;
           }
@@ -4737,17 +4737,17 @@ int main(int argc, char* argv[]) {
                       << "," << site_selection_policy.loaded_end_z_over_l
                       << ","
                       << patch.crack_z_over_l << ","
-                      << to_string(patch.longitudinal_bias_location) << ","
-                      << patch.longitudinal_bias_power << "," << patch.nx << ","
+                      << to_string(patch.bias_end) << ","
+                      << patch.bias_power << "," << patch.nx << ","
                       << patch.ny << "," << patch.nz << ","
                       << to_string(patch.xfem_multiplane_mode) << ","
                       << patch.crack_planes.size() << ","
                       << patch.xfem_auto_plane_max_count << ",";
         if (macro_plane != nullptr) {
-          xfem_site_csv << macro_plane->plane_id << ","
-                        << macro_plane->sequence_id << ","
+          xfem_site_csv << macro_plane->id << ","
+                        << macro_plane->sequence << ","
                         << "macro_inferred" << ","
-                        << macro_plane->criterion_value << ","
+                        << macro_plane->criterion << ","
                         << macro_plane->point[0] << ","
                         << macro_plane->point[1] << ","
                         << macro_plane->point[2] << ","
@@ -4782,7 +4782,7 @@ int main(int argc, char* argv[]) {
                                                   : "independent_probe",
                      patch.crack_z_over_l,
                      candidate.score, candidate.reason,
-                     to_string(patch.longitudinal_bias_location), local_family,
+                     to_string(patch.bias_end), local_family,
                      use_managed_xfem ? (replay_completed ? "ok" : "failed")
                                       : "deferred_to_kobathe_pool",
                      replay_iterations);
@@ -4803,9 +4803,9 @@ int main(int argc, char* argv[]) {
                                      .activation_reason =
                                          std::string(candidate.reason),
                                      .longitudinal_bias_location =
-                                         patch.longitudinal_bias_location,
+                                         patch.bias_end,
                                      .longitudinal_bias_power =
-                                         patch.longitudinal_bias_power,
+                                         patch.bias_power,
                                      .is_column = site_is_column,
                                      .section_b = site_section_b,
                                      .section_h = site_section_h,
@@ -4816,13 +4816,13 @@ int main(int argc, char* argv[]) {
 
         if (use_managed_xfem) {
           local_site_transforms.push_back(transform_for_patch);
-          fe2::ManagedXfemSubscaleEvolver ev{eid, patch, options};
-          ev.set_vtk_output_profile(local_vtk_profile);
-          ev.set_vtk_crack_filter_mode(local_vtk_crack_filter_mode);
-          ev.set_vtk_gauss_field_profile(local_vtk_gauss_field_profile);
-          ev.set_vtk_placement_frame(local_vtk_placement_frame);
+          fe2::XfemLocal ev{eid, patch, options};
+          ev.set_vtk_level(local_vtk_profile);
+          ev.set_crack_filter(local_vtk_crack_filter_mode);
+          ev.set_point_fields(local_vtk_gauss_field_profile);
+          ev.set_placement(local_vtk_placement_frame);
           ev.set_vtk_emit_volume_fields(local_vtk_emit_volume_fields);
-          ev.set_adaptive_transition_policy(local_transition_policy);
+          ev.set_transitions(local_transition_policy);
           local_evolvers.emplace_back(std::move(ev));
           local_sites.push_back(site_for_patch);
           local_ranges.push_back(range);
@@ -4843,7 +4843,7 @@ int main(int argc, char* argv[]) {
             const double y1 =  sec_b / 2.0 - cvr - bar_d / 2.0;
             const double z0 = -sec_h / 2.0 + cvr + bar_d / 2.0;
             const double z1 =  sec_h / 2.0 - cvr - bar_d / 2.0;
-            return std::vector<fe2::SubModelSpec::RebarBar>{
+            return std::vector<fe2::LocalSpec::Bar>{
                 {y0, z0, bar_a, bar_d}, {y1, z0, bar_a, bar_d},
                 {y0, z1, bar_a, bar_d}, {y1, z1, bar_a, bar_d},
                 {0.0, z0, bar_a, bar_d}, {0.0, z1, bar_a, bar_d},
@@ -4883,17 +4883,17 @@ int main(int argc, char* argv[]) {
         continuum_coordinators.emplace_back();
         auto &coordinator = continuum_coordinators.back();
         coordinator.add(plan.kinematics);
-        coordinator.build(fe2::SubModelSpec{
-            .section_width = plan.section_b,
-            .section_height = plan.section_h,
+        coordinator.build(fe2::LocalSpec{
+            .width = plan.section_b,
+            .height = plan.section_h,
             .nx = SUB_NX,
             .ny = SUB_NY,
             .nz = SUB_NZ,
             .hex_order = local_hex_order,
-            .longitudinal_bias_power = plan.longitudinal_bias_power,
-            .longitudinal_bias_location = to_prismatic_bias_location(
+            .bias_power = plan.longitudinal_bias_power,
+            .bias_end = to_prismatic_bias_location(
                 plan.longitudinal_bias_location),
-            .rebar_bars = make_rebar_bars_for_section(
+            .bars = make_rebar_bars_for_section(
                 plan.section_b, plan.section_h, plan.bar_diameter, plan.cover),
             .rebar_E = STEEL_E,
             .rebar_fy = STEEL_FY,
@@ -4917,7 +4917,7 @@ int main(int argc, char* argv[]) {
           auto make_kobathe_concrete_factory_for_sub = [&]() {
             return std::make_unique<KoBatheConcreteMaterialFactory>(
                 plan.fpc,
-                fe2::NonlinearSubModelEvolver::default_local_length_scale_mm(sub),
+                fe2::NonlinearSubModelEvolver::band_length_mm(sub),
                 0.06,
                 0.0,
                 make_kobathe_crack_stabilization(),
@@ -4931,9 +4931,9 @@ int main(int argc, char* argv[]) {
           const bool local_solve_trace = local_solve_trace_from_environment();
           auto configure_and_store_evolver = [&](auto ev) {
             ev.set_solve_trace(local_solve_trace);
-            ev.set_vtk_output_profile(local_vtk_profile);
-            ev.set_vtk_gauss_field_profile(local_vtk_gauss_field_profile);
-            ev.set_vtk_placement_frame(local_vtk_placement_frame);
+            ev.set_vtk_level(local_vtk_profile);
+            ev.set_point_fields(local_vtk_gauss_field_profile);
+            ev.set_placement(local_vtk_placement_frame);
             ev.set_vtk_emit_volume_fields(local_vtk_emit_volume_fields);
             ev.set_incremental_params(managed_local_transition_steps,
                                       managed_local_max_bisections);
@@ -4974,7 +4974,7 @@ int main(int argc, char* argv[]) {
                   0.5);
             }
             ev.set_min_crack_opening(kobathe_min_crack_opening);
-            ev.set_vtk_crack_filter_mode(local_vtk_crack_filter_mode);
+            ev.set_crack_filter(local_vtk_crack_filter_mode);
             const auto &site = plan.site;
             local_site_transforms.push_back(make_local_site_transform(
                 plan.kinematics, site, plan.local_site_index, local_family,
@@ -5193,7 +5193,7 @@ int main(int argc, char* argv[]) {
 
     // ── Assemble MultiscaleModel + MultiscaleAnalysis ────────────────────
     using MacroBridge = fe2::BeamBridge<StructModel, BeamElemT>;
-    fe2::CoupledModel<MacroBridge, fe2::SeismicFE2LocalModel> ms_model{
+    fe2::CoupledModel<MacroBridge, fe2::LocalVariant> ms_model{
         MacroBridge{model}};
 
     for (std::size_t i = 0; i < local_evolvers.size(); ++i) {
@@ -5209,7 +5209,7 @@ int main(int argc, char* argv[]) {
     fe2::Analysis<
         DynSolver,
         MacroBridge,
-        fe2::SeismicFE2LocalModel,
+        fe2::LocalVariant,
         fe2::SerialExecutor> analysis(
         solver,
         std::move(ms_model),
@@ -5429,29 +5429,29 @@ int main(int argc, char* argv[]) {
             << "  \"local_solve_results\": [\n";
         for (std::size_t i = 0; i < analysis.model().num_sites(); ++i) {
             const auto& ev = analysis.model().locals()[i];
-            const auto& result = ev.last_solve_result();
+            const auto& result = ev.last_report();
             const auto& messages =
                 analysis.report().failure_messages;
             failure_json
                 << "    {\"site_index\": " << i
-                << ", \"macro_element_id\": " << ev.parent_element_id()
+                << ", \"macro_element_id\": " << ev.element_id()
                 << ", \"converged\": "
                 << (result.converged ? "true" : "false")
-                << ", \"stage\": \"" << to_string(result.stage) << "\""
+                << ", \"stage\": \"" << to_string(result.route) << "\""
                 << ", \"failure_cause\": \""
-                << to_string(result.failure_cause) << "\""
-                << ", \"snes_reason\": " << result.snes_reason
-                << ", \"snes_iterations\": " << result.snes_iterations
-                << ", \"function_norm\": " << result.function_norm
-                << ", \"achieved_fraction\": " << result.achieved_fraction
-                << ", \"adaptive_substeps\": " << result.adaptive_substeps
-                << ", \"adaptive_bisections\": " << result.adaptive_bisections
+                << to_string(result.failure) << "\""
+                << ", \"snes_reason\": " << result.reason
+                << ", \"snes_iterations\": " << result.num_iter
+                << ", \"function_norm\": " << result.residual_norm
+                << ", \"achieved_fraction\": " << result.progress
+                << ", \"adaptive_substeps\": " << result.num_substeps
+                << ", \"adaptive_bisections\": " << result.num_cuts
                 << ", \"failed_target_fraction\": "
-                << result.failed_target_fraction
+                << result.failed_target
                 << ", \"failed_step_fraction\": "
-                << result.failed_step_fraction
+                << result.failed_step
                 << ", \"minimum_step_fraction\": "
-                << result.minimum_step_fraction
+                << result.min_step
                 << ", \"message\": \""
                 << (i < messages.size() ? messages[i] : std::string{})
                 << "\""
@@ -5484,15 +5484,15 @@ int main(int argc, char* argv[]) {
                "activation_time,point_x,point_y,point_z,normal_x,normal_y,"
                "normal_z,criterion_value,status\n";
         for (const auto& ev : analysis.model().locals()) {
-            for (const auto& record : ev.crack_plane_sequence_records()) {
-                out << record.site_id << "," << record.plane_id << ","
-                    << record.sequence_id << "," << to_string(record.source)
+            for (const auto& record : ev.plane_records()) {
+                out << record.site << "," << record.plane << ","
+                    << record.sequence << "," << to_string(record.source)
                     << "," << record.activation_step << ","
                     << record.activation_time << "," << record.point[0]
                     << "," << record.point[1] << "," << record.point[2]
                     << "," << record.normal[0] << "," << record.normal[1]
                     << "," << record.normal[2] << ","
-                    << record.criterion_value << "," << record.status << "\n";
+                    << record.criterion << "," << record.status << "\n";
             }
         }
         return true;
@@ -5516,7 +5516,7 @@ int main(int argc, char* argv[]) {
             const auto path =
                 audit_dir / std::format("site_{:04d}.csv", i);
             analysis.model().locals()[i]
-                .write_enriched_cell_integration_audit_csv(path);
+                .write_cell_volumes(path);
             index << i << "," << path.generic_string() << "\n";
         }
         return true;
@@ -5525,10 +5525,10 @@ int main(int argc, char* argv[]) {
         analysis.model().num_sites(), -1);
     for (std::size_t i = 0; i < analysis.model().num_sites(); ++i) {
         auto& ev = analysis.model().locals()[i];
-        ev.configure_vtk_output(local_vtk_root);
-        const int local_step = ev.step_count();
+        ev.set_vtk_root(local_vtk_root);
+        const int local_step = ev.num_steps();
         const auto local_vtk_snapshot =
-            ev.write_vtk_snapshot(
+            ev.write_vtk(
                 transition_report->time,
                 local_step,
                 local_vtk_crack_opening_threshold);
@@ -5563,7 +5563,7 @@ int main(int argc, char* argv[]) {
             .physical_time = transition_report->time,
             .pseudo_time = transition_report->time,
             .local_site_index = i,
-            .macro_element_id = ev.parent_element_id(),
+            .macro_element_id = ev.element_id(),
             .section_gp = i < local_sites.size() ? local_sites[i].section_point : 0,
             .global_vtk_path = global_yield_vtk_rel_path(),
             .local_vtk_path = local_mesh_rel,
@@ -5811,7 +5811,7 @@ int main(int argc, char* argv[]) {
                 response = responses[i];
             } else {
                 response = analysis.model().locals()[i]
-                    .last_section_response();
+                    .last_response();
             }
 
             const auto residual_at = [](const auto& values, std::size_t idx) {
@@ -5869,9 +5869,9 @@ int main(int argc, char* argv[]) {
             site_response_audit_csv << "\n";
 
             const auto& ev = analysis.model().locals()[i];
-            const auto& sample = ev.last_boundary_sample();
+            const auto& sample = ev.last_sample();
             const auto& patch = ev.patch();
-            const auto& transition_control = ev.last_transition_control();
+            const auto& transition_control = ev.last_transition();
             boundary_audit_csv
                 << std::fixed << std::setprecision(6) << time
                 << "," << step
@@ -5887,10 +5887,10 @@ int main(int argc, char* argv[]) {
                 << "," << i
                 << "," << site.element_id
                 << "," << (ev.has_committed_sample() ? 1 : 0)
-                << "," << sample.sample_index
+                << "," << sample.index
                 << std::scientific << std::setprecision(12)
                 << "," << sample.z_over_l
-                << "," << sample.tip_drift_m
+                << "," << sample.tip_drift
                 << "," << sample.curvature_y
                 << "," << sample.curvature_z
                 << "," << sample.imposed_rotation_y_rad
@@ -5902,21 +5902,21 @@ int main(int argc, char* argv[]) {
                 << "," << sample.macro_steel_stress_mpa
                 << "," << sample.macro_damage_indicator
                 << "," << sample.macro_work_increment_mn_mm
-                << "," << sample.imposed_top_translation_m.x()
-                << "," << sample.imposed_top_translation_m.y()
-                << "," << sample.imposed_top_translation_m.z()
+                << "," << sample.top_translation.x()
+                << "," << sample.top_translation.y()
+                << "," << sample.top_translation.z()
                 << "," << sample.imposed_top_rotation_rad.x()
                 << "," << sample.imposed_top_rotation_rad.y()
                 << "," << sample.imposed_top_rotation_rad.z()
                 << "," << patch.crack_z_over_l
-                << "," << patch.longitudinal_bias_power
+                << "," << patch.bias_power
                 << "," << patch.nx
                 << "," << patch.ny
                 << "," << patch.nz
                 << "," << (transition_control.adaptive ? 1 : 0)
-                << "," << transition_control.transition_steps
-                << "," << transition_control.max_bisections
-                << "," << transition_control.increment_severity
+                << "," << transition_control.num_steps
+                << "," << transition_control.max_cuts
+                << "," << transition_control.severity
                 << "," << transition_control.reason
                 << "\n";
         }
@@ -6193,7 +6193,7 @@ int main(int argc, char* argv[]) {
             bool local_vtk_index_updated = false;
             for (std::size_t i = 0; i < analysis.model().num_sites(); ++i) {
                 auto& ev = analysis.model().locals()[i];
-                const int local_step = ev.step_count();
+                const int local_step = ev.num_steps();
                 const bool scheduled_local_step =
                     local_step == 0 || local_step % local_vtk_interval == 0;
                 if (local_step < 0 ||
@@ -6207,7 +6207,7 @@ int main(int argc, char* argv[]) {
                     ? step_summaries[i]
                     : ev.crack_summary();
                 const auto local_vtk_snapshot =
-                    ev.write_vtk_snapshot(
+                    ev.write_vtk(
                         t,
                         local_step,
                         local_vtk_crack_opening_threshold);
@@ -6243,7 +6243,7 @@ int main(int argc, char* argv[]) {
                     .physical_time = t,
                     .pseudo_time = t,
                     .local_site_index = i,
-                    .macro_element_id = ev.parent_element_id(),
+                    .macro_element_id = ev.element_id(),
                     .section_gp = i < local_sites.size() ? local_sites[i].section_point : 0,
                     .global_vtk_path = last_global_vtk_rel_path,
                     .local_vtk_path = local_mesh_rel,
@@ -6423,13 +6423,13 @@ int main(int argc, char* argv[]) {
         TSGetTime(solver.ts(), &t_end);
         for (std::size_t i = 0; i < analysis.model().num_sites(); ++i) {
             auto& ev = analysis.model().locals()[i];
-            const int local_step = ev.step_count();
+            const int local_step = ev.num_steps();
             if (local_step < 0 || local_step == last_indexed_local_steps[i]) {
                 continue;
             }
             const auto cs = ev.crack_summary();
             const auto local_vtk_snapshot =
-                ev.write_vtk_snapshot(static_cast<double>(t_end),
+                ev.write_vtk(static_cast<double>(t_end),
                                       local_step,
                                       local_vtk_crack_opening_threshold);
             const auto local_mesh_rel = local_vtk_snapshot.written
@@ -6462,7 +6462,7 @@ int main(int argc, char* argv[]) {
                 .physical_time = static_cast<double>(t_end),
                 .pseudo_time = static_cast<double>(t_end),
                 .local_site_index = i,
-                .macro_element_id = ev.parent_element_id(),
+                .macro_element_id = ev.element_id(),
                 .section_gp = i < local_sites.size() ? local_sites[i].section_point : 0,
                 .global_vtk_path = last_global_vtk_rel_path,
                 .local_vtk_path = local_mesh_rel,

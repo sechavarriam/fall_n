@@ -661,16 +661,16 @@ std::vector<StepRecord> run_v2_fe2(
         {0.0, z0, bar_a, bar_d}, {0.0, z1, bar_a, bar_d},
     };
 
-    fe2::SubModelSpec sub_spec;
-    sub_spec.section_width  = v2::COL_BX;
-    sub_spec.section_height = v2::COL_BY;
+    fe2::LocalSpec sub_spec;
+    sub_spec.width  = v2::COL_BX;
+    sub_spec.height = v2::COL_BY;
     sub_spec.nx = 4;
     sub_spec.ny = 3;
     sub_spec.nz = 4;
     sub_spec.hex_order = mesh::Hex::hex27;   // Hex27
     // Transfer rebar bars into SubModelSpec format
     for (const auto& rb : rebar_spec.bars) {
-        sub_spec.rebar_bars.push_back({rb.y, rb.z, rb.area, rb.diameter});
+        sub_spec.bars.push_back({rb.y, rb.z, rb.area, rb.diameter});
     }
     sub_spec.rebar_E  = v2::STEEL_E;
     sub_spec.rebar_fy = v2::STEEL_FY;
@@ -700,8 +700,8 @@ std::vector<StepRecord> run_v2_fe2(
         auto& beam = model.elements()[0];
         auto u_zero = beam.local_dofs(model.displacement());
 
-        auto kin_A_init = fe2::extract_section_kinematics(beam, u_zero, -1.0);
-        auto kin_B_init = fe2::extract_section_kinematics(beam, u_zero, +1.0);
+        auto kin_A_init = fe2::sample_section(beam, u_zero, -1.0);
+        auto kin_B_init = fe2::sample_section(beam, u_zero, +1.0);
         kin_A_init.E  = v2::EC_COL;  kin_A_init.G = v2::GC_COL;
         kin_A_init.nu = v2::NU_RC;
         kin_B_init.E  = v2::EC_COL;  kin_B_init.G = v2::GC_COL;
@@ -793,16 +793,16 @@ std::vector<StepRecord> run_v2_fe2(
 
             // --- Downscale: push macro kinematics into 3D sub-model ---
             auto u_loc = beam.local_dofs(model.displacement());
-            auto kin_A = fe2::extract_section_kinematics(beam, u_loc, -1.0);
-            auto kin_B = fe2::extract_section_kinematics(beam, u_loc, +1.0);
+            auto kin_A = fe2::sample_section(beam, u_loc, -1.0);
+            auto kin_B = fe2::sample_section(beam, u_loc, +1.0);
             kin_A.E  = v2::EC_COL;  kin_A.G = v2::GC_COL;
             kin_A.nu = v2::NU_RC;
             kin_B.E  = v2::EC_COL;  kin_B.G = v2::GC_COL;
             kin_B.nu = v2::NU_RC;
 
-            evolver.update_kinematics(kin_A, kin_B);
+            evolver.drive(kin_A, kin_B);
             auto micro = evolver.solve_step(p);
-            evolver.end_of_step(p);
+            evolver.finish_step(p);
 
             if (!micro.converged) ++micro_fails;
 

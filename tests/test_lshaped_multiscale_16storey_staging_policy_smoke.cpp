@@ -95,16 +95,16 @@ int main()
         const auto& site = plan.sites.front();
         per_damage[s] = site.max_damage_indicator;
         per_frob[s] = 0.005 + 0.020 * site.max_damage_indicator;
-        const fe2::EnrichmentActivationProbe probe{
-            .site_kind = fe2::LocalModelKind::xfem_shifted_heaviside,
-            .damage_index = site.max_damage_indicator,
-            .principal_strain_magnitude =
+        const fe2::SiteIndicators probe{
+            .kind = fe2::LocalKind::xfem,
+            .damage = site.max_damage_indicator,
+            .principal_strain =
                 site.peak_abs_curvature_y * 0.5 * 0.100,
-            .macro_load_step = 20,
+            .macro_step = 20,
         };
         per_activated[s] =
-            fe2::classify_enrichment_activation(probe, {}) ==
-            fe2::EnrichmentActivationReason::activated;
+            fe2::check_activation(probe, {}) ==
+            fe2::Activation::activated;
     }
 
     // Top-K storeys by damage.

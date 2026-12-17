@@ -85,8 +85,8 @@ public:
 
         BeamEnds ek;
         ek.element_id = element_id;
-        ek.face_a = extract_section_kinematics(beam, u_loc, -1.0);
-        ek.face_b = extract_section_kinematics(beam, u_loc, +1.0);
+        ek.face_a = sample_section(beam, u_loc, -1.0);
+        ek.face_b = sample_section(beam, u_loc, +1.0);
         ek.point_a = beam.geometry().position(std::array{-1.0});
         ek.point_b = beam.geometry().position(std::array{+1.0});
 
@@ -110,7 +110,7 @@ public:
         std::vector<SectionKinematics> kins;
         kins.reserve(stations.size());
         for (const double xi : stations) {
-            kins.push_back(extract_section_kinematics(beam, u_loc, xi));
+            kins.push_back(sample_section(beam, u_loc, xi));
         }
         return kins;
     }

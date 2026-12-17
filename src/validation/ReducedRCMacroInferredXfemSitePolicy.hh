@@ -260,14 +260,14 @@ infer_reduced_rc_xfem_bias_location(
     return clamp_ratio(policy.fallback_fixed_end_crack_z_over_l);
 }
 
-[[nodiscard]] inline fe2::ReducedRCManagedLocalPatchSpec
+[[nodiscard]] inline fe2::PatchSpec
 make_reduced_rc_macro_inferred_xfem_patch(
     const ReducedRCMultiscaleReplaySitePlan& site,
-    fe2::ReducedRCManagedLocalPatchSpec base_patch = {},
+    fe2::PatchSpec base_patch = {},
     ReducedRCMacroEndpointDemand endpoint_demand = {},
     const ReducedRCMacroInferredXfemSitePolicy& policy = {}) noexcept
 {
-    base_patch.site_index = site.site_index;
+    base_patch.site = site.site_index;
     base_patch.z_over_l = site.z_over_l;
     endpoint_demand.macro_section_z_over_l =
         std::isfinite(endpoint_demand.macro_section_z_over_l)
@@ -286,10 +286,10 @@ make_reduced_rc_macro_inferred_xfem_patch(
 
     const auto bias_location =
         infer_reduced_rc_xfem_bias_location(endpoint_demand, policy);
-    base_patch.longitudinal_bias_location = bias_location;
+    base_patch.bias_end = bias_location;
     base_patch.double_hinge_bias_inferred_from_macro =
         bias_location == ReducedRCLocalLongitudinalBiasLocation::both_ends;
-    base_patch.longitudinal_bias_power =
+    base_patch.bias_power =
         base_patch.double_hinge_bias_inferred_from_macro
             ? policy.double_hinge_bias_power
             : policy.single_hinge_bias_power;
@@ -297,7 +297,7 @@ make_reduced_rc_macro_inferred_xfem_patch(
         endpoint_demand,
         bias_location,
         policy);
-    base_patch.crack_position_inferred_from_macro = true;
+    base_patch.inferred_crack = true;
     return base_patch;
 }
 
@@ -325,7 +325,7 @@ adjust_reduced_rc_macro_inferred_crack_z_over_l(
     return std::clamp(ratio, 0.0, 1.0);
 }
 
-[[nodiscard]] inline fe2::ReducedRCManagedLocalCrackPlaneSpec
+[[nodiscard]] inline fe2::PlaneSpec
 make_reduced_rc_macro_inferred_crack_plane(
     const ReducedRCMacroInferredCrackPlaneDemand& demand) noexcept
 {
@@ -371,17 +371,17 @@ make_reduced_rc_macro_inferred_crack_plane(
 
     const double z_ratio = adjust_reduced_rc_macro_inferred_crack_z_over_l(
         demand.crack_z_over_l, demand.nz);
-    fe2::ReducedRCManagedLocalCrackPlaneSpec plane{};
+    fe2::PlaneSpec plane{};
     plane.point = {0.0,
                    0.0,
                    z_ratio * std::max(0.0, demand.characteristic_length_m)};
     plane.normal = {normal.x(), normal.y(), normal.z()};
-    plane.plane_id = std::max(1, demand.plane_id);
-    plane.sequence_id = std::max(1, demand.sequence_id);
+    plane.id = std::max(1, demand.plane_id);
+    plane.sequence = std::max(1, demand.sequence_id);
     plane.source = ReducedRCManagedLocalCrackPlaneSource::macro_inferred;
     plane.activation_step = demand.activation_step;
     plane.activation_time = demand.activation_time;
-    plane.criterion_value = max_tensile_strain;
+    plane.criterion = max_tensile_strain;
     plane.active = true;
     return plane;
 }

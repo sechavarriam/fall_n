@@ -130,9 +130,9 @@ namespace fall_n::fe2 {
 //  LocalSolveEngine — nonlinear driver for each kinematics-ramp sub-increment
 // =============================================================================
 
-enum class LocalSolveEngine {
-    Snes,      ///< persistent SNES Newton (default, historical behaviour)
-    EnergyLM   ///< regularized Newton (LM) + energy line search (branch selection)
+enum class LocalEngine {
+    snes,      ///< persistent SNES Newton (default, historical behaviour)
+    regularized   ///< regularized Newton (LM) + energy line search (branch selection)
 };
 
 // =============================================================================
@@ -140,18 +140,18 @@ enum class LocalSolveEngine {
 // =============================================================================
 
 template <typename KinematicPolicyT = kin::SmallStrain>
-class BasicNonlinearSubModelEvolver {
+class ContinuumLocal {
 
     using Policy = mat::Solid3D;
     using KinematicPolicy = KinematicPolicyT;
     static constexpr std::size_t NDOF = 3;
     using ContElem   = elem::Continuum<Policy, NDOF, KinematicPolicy>;
     using MixedModel = Model<Policy, KinematicPolicy, NDOF, MultiElementPolicy>;
-    using StateOps = detail::PersistentLocalStateOps<MixedModel>;
+    using StateOps = detail::StateOps<MixedModel>;
     using BoundaryConditionApplicator =
-        detail::LocalBoundaryConditionApplicator<MixedModel, LocalDomain>;
+        detail::FaceWriter<MixedModel, LocalDomain>;
     using LocalHomogenizer =
-        detail::BoundaryReactionHomogenizer<MixedModel, LocalDomain>;
+        detail::ReactionHomogenizer<MixedModel, LocalDomain>;
     using CondensationWorkspace =
         math::SchurWorkspace<Eigen::SparseMatrix<double>>;
     using ModelCheckpointT = typename MixedModel::checkpoint_type;
@@ -206,7 +206,7 @@ class BasicNonlinearSubModelEvolver {
     Vec  imp_checkpoint_{nullptr};
 
     //  VTK output 
-    detail::LocalVTKOutputWriter output_writer_{};
+    detail::VtkWriter output_writer_{};
     int          vtk_interval_;
     int          step_count_{0};
     bool         auto_commit_{true};
@@ -216,7 +216,7 @@ class BasicNonlinearSubModelEvolver {
     std::vector<mat::CrackRecord> latest_cracks_;
     mat::CrackReport latest_crack_summary_{};
     mat::CrackReport last_attempted_crack_summary_{};
-    SubModelSolverResult last_solve_result_{};
+    SolveReport last_solve_result_{};
 
     //  NL solver parameters 
     int first_step_increments_{15};
@@ -297,7 +297,7 @@ class BasicNonlinearSubModelEvolver {
         solve::RegularizedNewton<solve::EnergyAdapter<LocalNL>>;
     static_assert(!std::is_move_constructible_v<LocalNL>,
         "NonlinearAnalysis is pinned to its address; keep it behind unique_ptr");
-    LocalSolveEngine local_solve_engine_{LocalSolveEngine::Snes};
+    LocalEngine local_solve_engine_{LocalEngine::snes};
     std::unique_ptr<LocalNL> engine_nl_{};
     std::unique_ptr<LocalEnergyEngine> engine_lm_{};
     bool engine_reseed_needed_{true};
@@ -315,7 +315,7 @@ class BasicNonlinearSubModelEvolver {
             //  write (including homogenizer perturbations, which only rebuild
             //  the face planes: the interior stays clamped at its current
             //  macro-guided values instead of being zeroed).
-            applicator.set_extra_imposed(&interior_layer_bcs_);
+            applicator.set_layers(&interior_layer_bcs_);
         }
         return applicator;
     }
@@ -445,7 +445,7 @@ class BasicNonlinearSubModelEvolver {
 
     void ensure_local_engine_()
     {
-        if (engine_lm_ || local_solve_engine_ != LocalSolveEngine::EnergyLM
+        if (engine_lm_ || local_solve_engine_ != LocalEngine::regularized
             || !model_)
         {
             return;
@@ -500,10 +500,10 @@ class BasicNonlinearSubModelEvolver {
     //  ramp fraction of the sub-increment (secant-predictor parameter).
     [[nodiscard]] LocalEngineSolveOutcome solve_imposed_state_(double t_sub)
     {
-        if (local_solve_engine_ == LocalSolveEngine::EnergyLM) {
+        if (local_solve_engine_ == LocalEngine::regularized) {
             ensure_local_engine_();
         }
-        if (local_solve_engine_ == LocalSolveEngine::EnergyLM && engine_lm_) {
+        if (local_solve_engine_ == LocalEngine::regularized && engine_lm_) {
             if (engine_reseed_needed_) {
                 engine_lm_->set_solution(U_);
                 engine_lm_->set_options(make_engine_config_());
@@ -552,30 +552,30 @@ class BasicNonlinearSubModelEvolver {
         double failed_step_fraction{0.0};
         double minimum_step_fraction{0.0};
         int failed_substep_index{0};
-        SubModelFailureCause failure_cause{SubModelFailureCause::None};
+        FailureCause failure_cause{FailureCause::none};
     };
 
-    [[nodiscard]] static SubModelFailureCause
+    [[nodiscard]] static FailureCause
     classify_snes_failure_(SNESConvergedReason reason) noexcept
     {
         switch (reason) {
         case SNES_DIVERGED_FUNCTION_DOMAIN:
-            return SubModelFailureCause::FunctionDomain;
+            return FailureCause::function_domain;
         case SNES_DIVERGED_LINEAR_SOLVE:
         case SNES_DIVERGED_INNER:
-            return SubModelFailureCause::LinearSolveFailed;
+            return FailureCause::linear_solve;
         default:
-            return SubModelFailureCause::NewtonDiverged;
+            return FailureCause::newton_diverged;
         }
     }
 
     static void apply_material_diagnostics_(
-        SubModelSolverResult& result,
+        SolveReport& result,
         const MaterialSolveDiagnostics& diagnostics) noexcept
     {
-        result.material_points_with_active_cracks =
+        result.num_cracked =
             diagnostics.active_cracked_points;
-        result.max_num_cracks_at_point =
+        result.max_cracks =
             diagnostics.max_num_cracks_at_point;
     }
 
@@ -614,9 +614,9 @@ class BasicNonlinearSubModelEvolver {
             return false;
         }
 
-        if (stats.failure_cause != SubModelFailureCause::AdaptiveMinFractionReached
+        if (stats.failure_cause != FailureCause::min_fraction
             && stats.failure_cause
-                   != SubModelFailureCause::AdaptiveSubstepBudgetExceeded)
+                   != FailureCause::max_steps)
         {
             return false;
         }
@@ -694,7 +694,7 @@ class BasicNonlinearSubModelEvolver {
             stats.failed_substep_index = stats.total_substeps + 1;
 
             if (reason > 0) {
-                commit_state();
+                commit();
                 VecCopy(U_, U_checkpoint);
                 VecCopy(model_->prescribed(), imp_checkpoint);
                 progress = target_p;
@@ -717,7 +717,7 @@ class BasicNonlinearSubModelEvolver {
                     && progress < 1.0 - 1.0e-12)
                 {
                     stats.failure_cause =
-                        SubModelFailureCause::AdaptiveSubstepBudgetExceeded;
+                        FailureCause::max_steps;
                     break;
                 }
 
@@ -741,7 +741,7 @@ class BasicNonlinearSubModelEvolver {
 
             VecCopy(U_checkpoint, U_);
             VecCopy(imp_checkpoint, model_->prescribed());
-            revert_state();
+            revert();
             engine_reseed_needed_ = true;   // U_ rolled back → reseed the LM
             ++stats.total_bisections;
             stats.failure_cause = classify_snes_failure_(reason);
@@ -758,7 +758,7 @@ class BasicNonlinearSubModelEvolver {
             step_frac *= 0.5;
             if (step_frac < min_frac_local) {
                 stats.failure_cause =
-                    SubModelFailureCause::AdaptiveMinFractionReached;
+                    FailureCause::min_fraction;
                 break;
             }
         }
@@ -767,12 +767,12 @@ class BasicNonlinearSubModelEvolver {
         stats.achieved_fraction =
             global_base_fraction + global_span_fraction * progress;
         if (stats.converged) {
-            stats.failure_cause = SubModelFailureCause::None;
+            stats.failure_cause = FailureCause::none;
         } else if (stats.total_substeps >= clamped_substeps
                    && progress < 1.0 - 1.0e-12)
         {
             stats.failure_cause =
-                SubModelFailureCause::AdaptiveSubstepBudgetExceeded;
+                FailureCause::max_steps;
         }
 
         if (stats.converged) {
@@ -895,7 +895,7 @@ class BasicNonlinearSubModelEvolver {
                 : accepted_before + rescue_stats.failed_substep_index;
 
             if (rescue_stats.converged) {
-                stats.failure_cause = SubModelFailureCause::None;
+                stats.failure_cause = FailureCause::none;
                 break;
             }
 
@@ -1025,13 +1025,13 @@ class BasicNonlinearSubModelEvolver {
 
 public:
 
-    [[nodiscard]] static double default_local_length_scale_mm(
+    [[nodiscard]] static double band_length_mm(
         const LocalDomain& sub) noexcept
     {
         return default_local_length_scale_mm_(sub);
     }
 
-    BasicNonlinearSubModelEvolver(LocalDomain& sub, double fc_MPa,
+    ContinuumLocal(LocalDomain& sub, double fc_MPa,
                                   std::string output_dir,
                                   int vtk_interval = 1)
         : sub_{&sub}
@@ -1046,7 +1046,7 @@ public:
         , vtk_interval_{vtk_interval}
     {}
 
-    BasicNonlinearSubModelEvolver(
+    ContinuumLocal(
         LocalDomain& sub,
         double fc_MPa,
         std::unique_ptr<ConcreteMaterialFactory> concrete_factory,
@@ -1064,7 +1064,7 @@ public:
         , vtk_interval_{vtk_interval}
     {}
 
-    ~BasicNonlinearSubModelEvolver() {
+    ~ContinuumLocal() {
         destroy_petsc_objects();
     }
 
@@ -1081,25 +1081,25 @@ public:
 
     [[nodiscard]] int vtk_interval() const noexcept { return vtk_interval_; }
 
-    void set_vtk_output_profile(io::vtk::OutputLevel profile) noexcept
+    void set_vtk_level(io::vtk::OutputLevel profile) noexcept
     {
         output_writer_.set_profile(profile);
     }
 
-    void set_vtk_crack_filter_mode(io::vtk::CrackFilter mode) noexcept
+    void set_crack_filter(io::vtk::CrackFilter mode) noexcept
     {
-        output_writer_.set_crack_filter_mode(mode);
+        output_writer_.set_crack_filter(mode);
     }
 
-    void set_vtk_gauss_field_profile(
+    void set_point_fields(
         io::vtk::FieldSet profile) noexcept
     {
-        output_writer_.set_gauss_field_profile(profile);
+        output_writer_.set_point_fields(profile);
     }
 
-    void set_vtk_placement_frame(io::vtk::Placement frame) noexcept
+    void set_placement(io::vtk::Placement frame) noexcept
     {
-        output_writer_.set_placement_frame(frame);
+        output_writer_.set_placement(frame);
     }
 
     void set_vtk_emit_volume_fields(bool value) noexcept
@@ -1107,31 +1107,31 @@ public:
         output_writer_.set_emit_volume_fields(value);
     }
 
-    [[nodiscard]] io::vtk::OutputLevel vtk_output_profile() const noexcept
+    [[nodiscard]] io::vtk::OutputLevel vtk_level() const noexcept
     {
         return output_writer_.profile();
     }
 
     [[nodiscard]] io::vtk::FieldSet
-    vtk_gauss_field_profile() const noexcept
+    point_fields() const noexcept
     {
-        return output_writer_.gauss_field_profile();
+        return output_writer_.point_fields();
     }
 
-    [[nodiscard]] io::vtk::Placement vtk_placement_frame() const noexcept
+    [[nodiscard]] io::vtk::Placement placement() const noexcept
     {
-        return output_writer_.placement_frame();
+        return output_writer_.placement();
     }
 
     // Non-copyable
-    BasicNonlinearSubModelEvolver(
-        const BasicNonlinearSubModelEvolver&) = delete;
-    BasicNonlinearSubModelEvolver& operator=(
-        const BasicNonlinearSubModelEvolver&) = delete;
+    ContinuumLocal(
+        const ContinuumLocal&) = delete;
+    ContinuumLocal& operator=(
+        const ContinuumLocal&) = delete;
 
     // Movable
-    BasicNonlinearSubModelEvolver(
-        BasicNonlinearSubModelEvolver&& o) noexcept
+    ContinuumLocal(
+        ContinuumLocal&& o) noexcept
         : sub_{o.sub_}, fc_{o.fc_}
         , local_ex_{o.local_ex_}, local_ey_{o.local_ey_}, local_ez_{o.local_ez_}
         , concrete_factory_{std::move(o.concrete_factory_)}
@@ -1220,8 +1220,8 @@ public:
         o.reset_local_engine_();
     }
 
-    BasicNonlinearSubModelEvolver& operator=(
-        BasicNonlinearSubModelEvolver&& o) noexcept {
+    ContinuumLocal& operator=(
+        ContinuumLocal&& o) noexcept {
         if (this != &o) {
             //  Drop this instance's engine BEFORE replacing the model it
             //  references (hooks capture `this`; rebuilt lazily on demand).
@@ -1316,22 +1316,22 @@ public:
         return *this;
     }
 
-    struct SolverCheckpoint {
-        petsc::OwnedVec displacement{};
-        petsc::OwnedVec imposed_solution{};
+    struct Checkpoint {
+        petsc::OwnedVec u{};
+        petsc::OwnedVec prescribed{};
         std::optional<ModelCheckpointT> model{};
-        SectionKinematics kin_A{};
-        SectionKinematics kin_B{};
-        bool model_initialized{false};
-        bool arc_length_active{false};
+        SectionKinematics face_a{};
+        SectionKinematics face_b{};
+        bool has_model{false};
+        bool substep{false};
         bool adaptive_subsequent_steps{false};
         bool adaptive_subsequent_skip_full_step{false};
-        int consecutive_divergences{0};
-        double last_good_fraction{1.0};
-        double adaptive_growth_factor{2.0};
+        int num_failures{0};
+        double next_fraction{1.0};
+        double grow_factor{2.0};
     };
 
-    using checkpoint_type = SolverCheckpoint;
+    using checkpoint_type = Checkpoint;
 
 
     //  Configuration 
@@ -1404,7 +1404,7 @@ public:
         adaptive_tail_rescue_initial_fraction_ =
             std::clamp(initial_fraction, 1.0e-12, 1.0);
     }
-    [[nodiscard]] bool arc_length_active() const noexcept { return use_arc_length_; }
+    [[nodiscard]] bool is_substepping() const noexcept { return use_arc_length_; }
 
     /// Set minimum crack opening (strain units) for VTK export filtering.
     /// Cracks with opening below this threshold are excluded from the
@@ -1441,7 +1441,7 @@ public:
     }
 
     void set_auto_commit(bool enabled) noexcept { auto_commit_ = enabled; }
-    [[nodiscard]] bool auto_commit() const noexcept { return auto_commit_; }
+    [[nodiscard]] bool commit_rule() const noexcept { return auto_commit_; }
 
     /// Print one line per full-step local solve (residual norm, iterations,
     /// SNES reason). Off by default; the trace changes no result.
@@ -1461,7 +1461,7 @@ public:
         }
     }
 
-    [[nodiscard]] bool uses_interior_kinematics() const noexcept
+    [[nodiscard]] bool has_layers() const noexcept
     {
         return use_interior_kinematics_;
     }
@@ -1470,7 +1470,7 @@ public:
     /// where update_kinematics_profile() expects one SectionKinematics each.
     /// With Hex27 and nz layers these are ONLY the element edges (iz = 2k);
     /// the quadratic mid-levels stay free.
-    [[nodiscard]] std::vector<double> kinematic_sample_stations() const
+    [[nodiscard]] std::vector<double> stations() const
     {
         std::vector<double> stations;
         const auto& grid = sub_->grid;
@@ -1488,7 +1488,7 @@ public:
     /// additional full-Dirichlet planes.  `kins` must follow
     /// kinematic_sample_stations() order and size (nz + 1 levels).
     /// Falls back to the plain two-face path when layers mode is off.
-    void update_kinematics_profile(std::span<const SectionKinematics> kins)
+    void drive_profile(std::span<const SectionKinematics> kins)
     {
         if (kins.size() < 2) {
             throw std::invalid_argument(
@@ -1496,7 +1496,7 @@ public:
                 "needs at least the two extreme sections.");
         }
         if (!use_interior_kinematics_) {
-            update_kinematics(kins.front(), kins.back());
+            drive(kins.front(), kins.back());
             return;
         }
 
@@ -1512,7 +1512,7 @@ public:
         interior_layer_bcs_.clear();
         interior_layer_bcs_.reserve(layer_node_ids_.size() - 2u);
         for (std::size_t k = 1; k + 1 < layer_node_ids_.size(); ++k) {
-            interior_layer_bcs_.push_back(compute_boundary_displacements(
+            interior_layer_bcs_.push_back(boundary_values(
                 kins[k], sub_->domain, layer_node_ids_[k]));
         }
         make_bc_applicator_().update_kinematics(kins.front(), kins.back());
@@ -1523,7 +1523,7 @@ public:
     /// EnergyLM = RegularizedNewtonContinuation with secant predictor and
     /// incremental-energy line search (local branch selection); tolerances
     /// track set_snes_params.  Commit/rollback discipline is unchanged.
-    void set_local_solve_engine(LocalSolveEngine engine) noexcept
+    void set_local_solve_engine(LocalEngine engine) noexcept
     {
         if (engine != local_solve_engine_) {
             local_solve_engine_ = engine;
@@ -1531,7 +1531,7 @@ public:
         }
     }
 
-    [[nodiscard]] LocalSolveEngine local_solve_engine() const noexcept
+    [[nodiscard]] LocalEngine local_solve_engine() const noexcept
     {
         return local_solve_engine_;
     }
@@ -1544,7 +1544,7 @@ public:
         diagonal_floor_ = diagonal_floor;
     }
 
-    void set_tangent_computation_mode(
+    void set_tangent_mode(
         TangentMode mode) noexcept
     {
         tangent_mode_ = mode;
@@ -1585,7 +1585,7 @@ public:
         return homogenization_operator_;
     }
 
-    [[nodiscard]] TangentMode tangent_computation_mode()
+    [[nodiscard]] TangentMode tangent_mode()
         const noexcept
     {
         return tangent_mode_;
@@ -1631,50 +1631,50 @@ public:
     }
 
     void commit_trial_state() {
-        commit_state();
+        commit();
     }
 
-    [[nodiscard]] checkpoint_type capture_checkpoint() const {
+    [[nodiscard]] checkpoint_type checkpoint() const {
         checkpoint_type checkpoint;
-        checkpoint.kin_A = sub_->face_a;
-        checkpoint.kin_B = sub_->face_b;
-        checkpoint.model_initialized = model_ready_;
-        checkpoint.arc_length_active = use_arc_length_;
+        checkpoint.face_a = sub_->face_a;
+        checkpoint.face_b = sub_->face_b;
+        checkpoint.has_model = model_ready_;
+        checkpoint.substep = use_arc_length_;
         checkpoint.adaptive_subsequent_steps = adaptive_subsequent_steps_;
         checkpoint.adaptive_subsequent_skip_full_step =
             adaptive_subsequent_skip_full_step_;
-        checkpoint.consecutive_divergences = consecutive_divergences_;
-        checkpoint.last_good_fraction = last_good_frac_;
-        checkpoint.adaptive_growth_factor = adaptive_growth_factor_;
+        checkpoint.num_failures = consecutive_divergences_;
+        checkpoint.next_fraction = last_good_frac_;
+        checkpoint.grow_factor = adaptive_growth_factor_;
 
         if (model_ready_ && U_ && model_) {
             checkpoint.model.emplace(model_->checkpoint());
             FALL_N_PETSC_CHECK(VecDuplicate(U_,
-                                            checkpoint.displacement.ptr()));
+                                            checkpoint.u.ptr()));
             FALL_N_PETSC_CHECK(VecCopy(U_,
-                                       checkpoint.displacement.get()));
+                                       checkpoint.u.get()));
             FALL_N_PETSC_CHECK(VecDuplicate(model_->prescribed(),
-                                            checkpoint.imposed_solution.ptr()));
+                                            checkpoint.prescribed.ptr()));
             FALL_N_PETSC_CHECK(VecCopy(model_->prescribed(),
-                                       checkpoint.imposed_solution.get()));
+                                       checkpoint.prescribed.get()));
         }
 
         return checkpoint;
     }
 
-    void restore_checkpoint(const checkpoint_type& checkpoint) {
+    void restore(const checkpoint_type& checkpoint) {
         make_bc_applicator_().update_kinematics(
-            checkpoint.kin_A, checkpoint.kin_B);
+            checkpoint.face_a, checkpoint.face_b);
         engine_reseed_needed_ = true;   // U_ will change → reseed the LM
-        use_arc_length_ = checkpoint.arc_length_active;
+        use_arc_length_ = checkpoint.substep;
         adaptive_subsequent_steps_ = checkpoint.adaptive_subsequent_steps;
         adaptive_subsequent_skip_full_step_ =
             checkpoint.adaptive_subsequent_skip_full_step;
-        consecutive_divergences_ = checkpoint.consecutive_divergences;
-        last_good_frac_ = checkpoint.last_good_fraction;
-        adaptive_growth_factor_ = checkpoint.adaptive_growth_factor;
+        consecutive_divergences_ = checkpoint.num_failures;
+        last_good_frac_ = checkpoint.next_fraction;
+        adaptive_growth_factor_ = checkpoint.grow_factor;
 
-        if (!checkpoint.model_initialized) {
+        if (!checkpoint.has_model) {
             reset_transient_model_();
             return;
         }
@@ -1686,30 +1686,30 @@ public:
         if (checkpoint.model) {
             model_->restore(*checkpoint.model);
         } else {
-            make_state_ops_().revert_state();
+            make_state_ops_().revert();
         }
 
-        if (checkpoint.displacement) {
-            FALL_N_PETSC_CHECK(VecCopy(checkpoint.displacement.get(), U_));
+        if (checkpoint.u) {
+            FALL_N_PETSC_CHECK(VecCopy(checkpoint.u.get(), U_));
         } else {
             FALL_N_PETSC_CHECK(VecSet(U_, 0.0));
         }
 
-        if (checkpoint.imposed_solution) {
-            FALL_N_PETSC_CHECK(VecCopy(checkpoint.imposed_solution.get(),
+        if (checkpoint.prescribed) {
+            FALL_N_PETSC_CHECK(VecCopy(checkpoint.prescribed.get(),
                                        model_->prescribed()));
         } else {
-            make_bc_applicator_().write_imposed_values();
+            make_bc_applicator_().write_values();
         }
 
-        make_state_ops_().sync_state_vector();
+        make_state_ops_().sync();
         model_ready_ = true;
     }
 
 
     //  BC update 
 
-    void update_kinematics(const SectionKinematics& kin_A,
+    void drive(const SectionKinematics& kin_A,
                            const SectionKinematics& kin_B)
     {
         make_bc_applicator_().update_kinematics(kin_A, kin_B);
@@ -1718,9 +1718,9 @@ public:
 
     //  Solve one time step 
 
-    SubModelSolverResult solve_step(double /*time*/) {
+    SolveReport solve_step(double /*time*/) {
 
-        SubModelSolverResult result;
+        SolveReport result;
 
         if (!model_ready_)
             result = first_solve();
@@ -1748,7 +1748,7 @@ public:
 
     /// Call once per GLOBAL time step, after the staggered loop converges.
     /// Collects crack data, optionally writes VTK, and advances the counter.
-    void end_of_step(double time) {
+    void finish_step(double time) {
         const bool scheduled_vtk =
             vtk_interval_ > 0 && step_count_ % vtk_interval_ == 0;
         collect_crack_data(scheduled_vtk);
@@ -1759,7 +1759,7 @@ public:
         ++step_count_;
     }
 
-    [[nodiscard]] fe2::VtkReport write_vtk_snapshot(
+    [[nodiscard]] fe2::VtkReport write_vtk(
         double time,
         int step,
         double /*visual_scale*/ = 0.0)
@@ -1779,7 +1779,7 @@ public:
                 ? output_writer_.gauss_path(step)
                 : std::string{};
         if (output_writer_.profile() != io::vtk::OutputLevel::minimal) {
-            const auto mode = output_writer_.crack_filter_mode();
+            const auto mode = output_writer_.crack_filter();
             if (mode == io::vtk::CrackFilter::all ||
                 mode == io::vtk::CrackFilter::both)
             {
@@ -1789,7 +1789,7 @@ public:
                 mode == io::vtk::CrackFilter::both)
             {
                 snapshot.cracks_visible_path =
-                    output_writer_.cracks_visible_path(step);
+                    output_writer_.visible_cracks_path(step);
             }
         }
         snapshot.num_cracks = latest_cracks_.size();
@@ -1805,18 +1805,18 @@ public:
 
     //  Accessors 
 
-    [[nodiscard]] std::size_t parent_element_id() const noexcept {
+    [[nodiscard]] std::size_t element_id() const noexcept {
         return sub_->element_id;
     }
-    [[nodiscard]] int step_count() const noexcept { return step_count_; }
-    [[nodiscard]] const LocalDomain& sub_model() const noexcept {
+    [[nodiscard]] int num_steps() const noexcept { return step_count_; }
+    [[nodiscard]] const LocalDomain& domain() const noexcept {
         return *sub_;
     }
-    [[nodiscard]] LocalDomain& sub_model() noexcept { return *sub_; }
-    [[nodiscard]] const std::vector<mat::CrackRecord>& latest_cracks() const noexcept {
+    [[nodiscard]] LocalDomain& domain() noexcept { return *sub_; }
+    [[nodiscard]] const std::vector<mat::CrackRecord>& cracks() const noexcept {
         return latest_cracks_;
     }
-    [[nodiscard]] const SubModelSolverResult& last_solve_result() const noexcept {
+    [[nodiscard]] const SolveReport& last_report() const noexcept {
         return last_solve_result_;
     }
 
@@ -1824,7 +1824,7 @@ public:
         return latest_crack_summary_;
     }
 
-    [[nodiscard]] mat::CrackReport last_attempted_crack_summary() const noexcept {
+    [[nodiscard]] mat::CrackReport trial_cracks() const noexcept {
         return last_attempted_crack_summary_;
     }
 
@@ -1873,11 +1873,11 @@ public:
     }
 
     [[nodiscard]] Eigen::Vector<double, 6>
-    compute_volume_average_forces(double width, double height) {
+    average_resultants(double width, double height) {
         if (!model_ready_) return Eigen::Vector<double, 6>::Zero();
 
-        SubModelSolverResult result = extract_results(true);
-        detail::HomogenizedBeamSection hs = detail::homogenize(result, *sub_, width, height);
+        SolveReport result = extract_results(true);
+        detail::HomogenizedSection hs = detail::average_section(result, *sub_, width, height);
 
         Eigen::Vector<double, 6> f_hom;
         f_hom << hs.N, hs.My, hs.Mz, hs.Vy, hs.Vz, 0.0;
@@ -1890,19 +1890,19 @@ public:
     // ═══════════════════════════════════════════════════════════════════
 
     [[nodiscard]] Eigen::Matrix<double, 6, 6>
-    section_tangent(double width, double height, double h_pert = 1.0e-6) {
+    tangent(double width, double height, double h_pert = 1.0e-6) {
         return compute_homogenized_tangent(width, height, h_pert);
     }
 
     [[nodiscard]] Eigen::Vector<double, 6>
-    section_forces(double width, double height) {
+    resultants(double width, double height) {
         return compute_homogenized_forces(width, height);
     }
 
     [[nodiscard]] SectionResponse
-    section_response(double width, double height, double h_pert = 1.0e-6) {
+    response(double width, double height, double h_pert = 1.0e-6) {
         auto response =
-            make_local_homogenizer_(width, height).section_response(h_pert);
+            make_local_homogenizer_(width, height).response(h_pert);
         //  Optional comparison operator: replace the Face-B reaction forces
         //  with the sigma-weighted volume average.  The tangent remains the
         //  boundary-reaction perturbation operator.
@@ -1911,23 +1911,23 @@ public:
             && response.status != ResponseStatus::not_ready
             && response.status != ResponseStatus::solve_failed)
         {
-            response.forces = compute_volume_average_forces(width, height);
+            response.forces = average_resultants(width, height);
             response.homogenization = Homogenization::volume_average;
             response.consistent = false;
         }
         return response;
     }
 
-    void sync_state_vector_() {
-        make_state_ops_().sync_state_vector();
+    void sync() {
+        make_state_ops_().sync();
     }
 
-    void commit_state() {
+    void commit() {
         make_state_ops_().commit_state();
     }
 
-    void revert_state() {
-        make_state_ops_().revert_state();
+    void revert() {
+        make_state_ops_().revert();
     }
 
 
@@ -1960,7 +1960,7 @@ private:
     //  Write BC values into imposed_solution 
 
     void write_imposed_values() {
-        make_bc_applicator_().write_imposed_values();
+        make_bc_applicator_().write_values();
     }
 
 
@@ -2141,7 +2141,7 @@ private:
 
     //  First solve: build model + incremental loading from zero 
 
-    SubModelSolverResult first_solve() {
+    SolveReport first_solve() {
         // 1. Build material + model (via injectable factories)
         Material<Policy> mat = concrete_factory_->create();
 
@@ -2259,7 +2259,7 @@ private:
         double failed_target_fraction = 0.0;
         double failed_step_fraction = minimum_step_fraction;
         int failed_substep_index = 0;
-        SubModelFailureCause failure_cause = SubModelFailureCause::None;
+        FailureCause failure_cause = FailureCause::none;
 
         if (use_adaptive_first_ramp) {
             const int max_substeps = std::max(
@@ -2309,10 +2309,10 @@ private:
                     fnorm);
 
                 if (reason > 0) {
-                    commit_state();
+                    commit();
                     completed_substeps = k;
                 } else {
-                    revert_state();
+                    revert();
                     converged = false;
                     failed_substep_index = completed_substeps + 1;
                     failed_target_fraction =
@@ -2332,35 +2332,35 @@ private:
 
         const auto material_diagnostics = collect_material_diagnostics_();
         auto result = extract_results(converged);
-        result.stage = SubModelSolveStage::FirstSolveRamp;
-        result.failure_cause = converged
-            ? SubModelFailureCause::None
+        result.route = SolveRoute::first_ramp;
+        result.failure = converged
+            ? FailureCause::none
             : failure_cause;
-        result.snes_reason = last_reason;
-        result.snes_iterations = last_nits;
-        result.function_norm = last_fnorm;
-        result.adaptive_substeps = completed_substeps;
-        result.adaptive_bisections = total_bisections;
-        result.adaptive_tail_rescue_attempts =
+        result.reason = last_reason;
+        result.num_iter = last_nits;
+        result.residual_norm = last_fnorm;
+        result.num_substeps = completed_substeps;
+        result.num_cuts = total_bisections;
+        result.num_rescues =
             adaptive_stats.total_tail_rescue_attempts;
-        result.achieved_fraction =
+        result.progress =
             use_adaptive_first_ramp
                 ? adaptive_stats.achieved_fraction
                 : ((N > 0)
                        ? static_cast<double>(completed_substeps)
                              / static_cast<double>(N)
                        : 0.0);
-        result.adaptive_tail_rescue_trigger_fraction =
+        result.rescue_from =
             adaptive_stats.tail_rescue_trigger_fraction;
-        result.used_arc_length = use_arc_length_;
-        result.failed_substep_index =
+        result.substepped = use_arc_length_;
+        result.failed_index =
             converged ? 0 : failed_substep_index;
-        result.failed_target_fraction =
+        result.failed_target =
             converged
-                ? result.achieved_fraction
+                ? result.progress
                 : failed_target_fraction;
-        result.failed_step_fraction = failed_step_fraction;
-        result.minimum_step_fraction = minimum_step_fraction;
+        result.failed_step = failed_step_fraction;
+        result.min_step = minimum_step_fraction;
         apply_material_diagnostics_(result, material_diagnostics);
         return result;
     }
@@ -2373,7 +2373,7 @@ private:
     //  is retried through local pseudo-time substeps; failures bisect the
     //  increment and easy convergence grows the next attempt.
 
-    SubModelSolverResult subsequent_solve() {
+    SolveReport subsequent_solve() {
         if (use_arc_length_)
             return subsequent_solve_adaptive();
 
@@ -2418,14 +2418,14 @@ private:
         bool converged = (reason > 0);
         if (converged) {
             if (auto_commit_)
-                commit_state();
+                commit();
             else
-                sync_state_vector_();
+                sync();
             consecutive_divergences_ = 0;
         } else {
             VecCopy(U_work_, U_);                          // restore displacement vector
             VecCopy(imp_work_, model_->prescribed()); // restore imposed BCs
-            revert_state();
+            revert();
             engine_reseed_needed_ = true;   // U_ rolled back → reseed the LM
 
             if (adaptive_subsequent_steps_) {
@@ -2451,19 +2451,19 @@ private:
 
         const auto material_diagnostics = collect_material_diagnostics_();
         auto result = extract_results(converged);
-        result.stage = SubModelSolveStage::SubsequentFullStep;
-        result.failure_cause = converged
-            ? SubModelFailureCause::None
+        result.route = SolveRoute::full_step;
+        result.failure = converged
+            ? FailureCause::none
             : classify_snes_failure_(reason);
-        result.snes_reason = static_cast<int>(reason);
-        result.snes_iterations = nits;
-        result.function_norm = static_cast<double>(fnorm);
-        result.achieved_fraction = converged ? 1.0 : 0.0;
-        result.used_arc_length = false;
-        result.failed_substep_index = converged ? 0 : 1;
-        result.failed_target_fraction = 1.0;
-        result.failed_step_fraction = 1.0;
-        result.minimum_step_fraction = 1.0;
+        result.reason = static_cast<int>(reason);
+        result.num_iter = nits;
+        result.residual_norm = static_cast<double>(fnorm);
+        result.progress = converged ? 1.0 : 0.0;
+        result.substepped = false;
+        result.failed_index = converged ? 0 : 1;
+        result.failed_target = 1.0;
+        result.failed_step = 1.0;
+        result.min_step = 1.0;
         apply_material_diagnostics_(result, material_diagnostics);
         return result;
     }
@@ -2476,7 +2476,7 @@ private:
     //  fraction is bisected; on success, the fraction grows (up to 1).
     //  The method fails only when the minimum step fraction is reached.
 
-    SubModelSolverResult subsequent_solve_adaptive() {
+    SolveReport subsequent_solve_adaptive() {
         // Fresh secant history per macro step (set_solution from current U_).
         engine_reseed_needed_ = true;
 
@@ -2516,25 +2516,25 @@ private:
 
         const auto material_diagnostics = collect_material_diagnostics_();
         auto result = extract_results(stats.converged);
-        result.stage = SubModelSolveStage::SubsequentAdaptiveStep;
-        result.failure_cause = stats.converged
-            ? SubModelFailureCause::None
+        result.route = SolveRoute::substepped;
+        result.failure = stats.converged
+            ? FailureCause::none
             : stats.failure_cause;
-        result.snes_reason = stats.last_reason;
-        result.snes_iterations = stats.last_snes_iterations;
-        result.function_norm = stats.last_function_norm;
-        result.adaptive_substeps = stats.total_substeps;
-        result.adaptive_bisections = stats.total_bisections;
-        result.adaptive_tail_rescue_attempts =
+        result.reason = stats.last_reason;
+        result.num_iter = stats.last_snes_iterations;
+        result.residual_norm = stats.last_function_norm;
+        result.num_substeps = stats.total_substeps;
+        result.num_cuts = stats.total_bisections;
+        result.num_rescues =
             stats.total_tail_rescue_attempts;
-        result.achieved_fraction = stats.achieved_fraction;
-        result.adaptive_tail_rescue_trigger_fraction =
+        result.progress = stats.achieved_fraction;
+        result.rescue_from =
             stats.tail_rescue_trigger_fraction;
-        result.used_arc_length = true;
-        result.failed_target_fraction = stats.failed_target_fraction;
-        result.failed_step_fraction = stats.failed_step_fraction;
-        result.minimum_step_fraction = stats.minimum_step_fraction;
-        result.failed_substep_index =
+        result.substepped = true;
+        result.failed_target = stats.failed_target_fraction;
+        result.failed_step = stats.failed_step_fraction;
+        result.min_step = stats.minimum_step_fraction;
+        result.failed_index =
             stats.converged ? 0 : stats.failed_substep_index;
         apply_material_diagnostics_(result, material_diagnostics);
         return result;
@@ -2543,8 +2543,8 @@ private:
 
     //  Extract solver results 
 
-    SubModelSolverResult extract_results(bool converged) {
-        SubModelSolverResult result;
+    SolveReport extract_results(bool converged) {
+        SolveReport result;
         result.converged = converged;
 
         // Max displacement from state_vector
@@ -2581,19 +2581,19 @@ private:
                       - sv[0]*sv[1] - sv[1]*sv[2] - sv[0]*sv[2]
                       + 3.0*(sv[3]*sv[3] + sv[4]*sv[4] + sv[5]*sv[5])));
                     max_vm = std::max(max_vm, vm);
-                    ++result.num_gp;
+                    ++result.num_points;
                 }
             }
 
             DMRestoreLocalVector(dm, &u_local);
         }
 
-        if (result.num_gp > 0) {
-            const double inv = 1.0 / static_cast<double>(result.num_gp);
+        if (result.num_points > 0) {
+            const double inv = 1.0 / static_cast<double>(result.num_points);
             result.avg_stress = sum_stress * inv;
             result.avg_strain = sum_strain * inv;
         }
-        result.max_stress_vm = max_vm;
+        result.max_von_mises = max_vm;
 
         constexpr double eps_tol = 1e-15;
         if (std::abs(result.avg_strain[0]) > eps_tol)
@@ -2646,7 +2646,7 @@ public:
 
     //  Extract per-bar average axial strain from sub-model rebar 
 
-    [[nodiscard]] std::vector<double> extract_rebar_strains() const {
+    [[nodiscard]] std::vector<double> rebar_strains() const {
         if (!sub_->has_rebar() || !model_) return {};
 
         DM dm = model_->dm();
@@ -2680,21 +2680,21 @@ public:
 };
 
 using NonlinearSubModelEvolver =
-    BasicNonlinearSubModelEvolver<kin::SmallStrain>;
+    ContinuumLocal<kin::SmallStrain>;
 using TotalLagrangianNonlinearSubModelEvolver =
-    BasicNonlinearSubModelEvolver<kin::TotalLagrangian>;
+    ContinuumLocal<kin::TotalLagrangian>;
 using UpdatedLagrangianNonlinearSubModelEvolver =
-    BasicNonlinearSubModelEvolver<kin::UpdatedLagrangian>;
+    ContinuumLocal<kin::UpdatedLagrangian>;
 using CorotationalNonlinearSubModelEvolver =
-    BasicNonlinearSubModelEvolver<kin::detail::Corotational>;
+    ContinuumLocal<kin::detail::Corotational>;
 
-static_assert(LocalModelAdapter<NonlinearSubModelEvolver>,
+static_assert(LocalModel<NonlinearSubModelEvolver>,
     "NonlinearSubModelEvolver must satisfy the LocalModelAdapter concept");
-static_assert(LocalModelAdapter<TotalLagrangianNonlinearSubModelEvolver>,
+static_assert(LocalModel<TotalLagrangianNonlinearSubModelEvolver>,
     "TotalLagrangianNonlinearSubModelEvolver must satisfy the LocalModelAdapter concept");
-static_assert(LocalModelAdapter<UpdatedLagrangianNonlinearSubModelEvolver>,
+static_assert(LocalModel<UpdatedLagrangianNonlinearSubModelEvolver>,
     "UpdatedLagrangianNonlinearSubModelEvolver must satisfy the LocalModelAdapter concept");
-static_assert(LocalModelAdapter<CorotationalNonlinearSubModelEvolver>,
+static_assert(LocalModel<CorotationalNonlinearSubModelEvolver>,
     "CorotationalNonlinearSubModelEvolver must satisfy the LocalModelAdapter concept");
 
 //  Value semantics: the evolvers live in std::vector and std::variant, whose

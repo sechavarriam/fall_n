@@ -183,7 +183,7 @@ struct RuntimeLocalModel {
     fe2::SectionKinematics kin_a{};
     fe2::SectionKinematics kin_b{};
 
-    void update_kinematics(
+    void drive(
         const fe2::SectionKinematics& a,
         const fe2::SectionKinematics& b)
     {
@@ -198,7 +198,7 @@ struct RuntimeLocalModel {
     }
 
     [[nodiscard]] fe2::SectionResponse
-    section_response(double, double, double) const
+    response(double, double, double) const
     {
         fe2::SectionResponse response;
         response.status =
@@ -213,29 +213,29 @@ struct RuntimeLocalModel {
     }
 
     [[nodiscard]] Eigen::Matrix<double, 6, 6>
-    section_tangent(double w, double h, double p) const
+    tangent(double w, double h, double p) const
     {
-        return section_response(w, h, p).tangent;
+        return response(w, h, p).tangent;
     }
 
     [[nodiscard]] Eigen::Vector<double, 6>
-    section_forces(double w, double h) const
+    resultants(double w, double h) const
     {
-        return section_response(w, h, 0.0).forces;
+        return response(w, h, 0.0).forces;
     }
 
-    void commit_state() {}
-    void revert_state() {}
+    void commit() {}
+    void revert() {}
     void commit_trial_state() { ++commit_trial_calls; }
-    void end_of_step(double) { ++end_calls; }
+    void finish_step(double) { ++end_calls; }
     void set_auto_commit(bool enabled) { auto_commit = enabled; }
 
-    [[nodiscard]] checkpoint_type capture_checkpoint() const
+    [[nodiscard]] checkpoint_type checkpoint() const
     {
         return {solve_calls, commit_trial_calls, end_calls, auto_commit};
     }
 
-    void restore_checkpoint(const checkpoint_type& checkpoint)
+    void restore(const checkpoint_type& checkpoint)
     {
         solve_calls = checkpoint.solve_calls;
         commit_trial_calls = checkpoint.commit_trial_calls;
@@ -243,7 +243,7 @@ struct RuntimeLocalModel {
         auto_commit = checkpoint.auto_commit;
     }
 
-    [[nodiscard]] std::size_t parent_element_id() const
+    [[nodiscard]] std::size_t element_id() const
     {
         return parent_id;
     }

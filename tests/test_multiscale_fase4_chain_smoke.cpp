@@ -100,15 +100,15 @@ int main() {
     assert(elastic.is_acceptable(0.03, 6));
 
     // ── Fase 4D enrichment-activation probe + guarded UpscalingResult ──
-    const fe2::EnrichmentActivationProbe probe{
-        .site_kind = fe2::LocalModelKind::xfem_shifted_heaviside,
-        .damage_index = site.max_damage_indicator,
-        .principal_strain_magnitude =
+    const fe2::SiteIndicators probe{
+        .kind = fe2::LocalKind::xfem,
+        .damage = site.max_damage_indicator,
+        .principal_strain =
             site.peak_abs_curvature_y * 0.5 * 0.100,
-        .macro_load_step = 20,
+        .macro_step = 20,
     };
-    const auto reason = fe2::classify_enrichment_activation(probe, {});
-    assert(reason == fe2::EnrichmentActivationReason::activated);
+    const auto reason = fe2::check_activation(probe, {});
+    assert(reason == fe2::Activation::activated);
 
     fe2::UpscalingReport guarded = elastic;
     const double s = std::clamp(1.0 - site.max_damage_indicator, 0.05, 1.0);

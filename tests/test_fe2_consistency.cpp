@@ -144,11 +144,11 @@ struct SectionProperties {
     return ek;
 }
 
-[[nodiscard]] fe2::SubModelSpec prism_spec()
+[[nodiscard]] fe2::LocalSpec prism_spec()
 {
-    return fe2::SubModelSpec{
-        .section_width = kWidth,
-        .section_height = kHeight,
+    return fe2::LocalSpec{
+        .width = kWidth,
+        .height = kHeight,
         .nx = 2,
         .ny = 2,
         .nz = kLayers,
@@ -190,7 +190,7 @@ public:
     evolver.set_incremental_params(1, 0);
     evolver.set_snes_params(20, 1.0e-12, 1.0e-12);
     evolver.set_regularization_policy(fe2::Correction::none, 0.0);
-    evolver.set_tangent_computation_mode(
+    evolver.set_tangent_mode(
         fe2::TangentMode::condensed);
     return evolver;
 }
@@ -210,7 +210,7 @@ struct PrismSolve {
     PrismSolve out;
     out.converged = evolver.solve_step(0.0).converged;
     if (out.converged) {
-        out.response = evolver.section_response(kWidth, kHeight, 1.0e-6);
+        out.response = evolver.response(kWidth, kHeight, 1.0e-6);
     }
     return out;
 }
@@ -630,14 +630,14 @@ TEST_CASE("the section forces of an elastic local prism satisfy the Hill-Mandel 
         GaussStates gauss{};
     };
     auto solve_state = [&](const Vector6& strain) {
-        evolver.update_kinematics(fixed_face(), moving_face(length, strain));
+        evolver.drive(fixed_face(), moving_face(length, strain));
         REQUIRE(evolver.solve_step(0.0).converged);
         REQUIRE(static_cast<bool>(read_gauss_states));
         LocalState state;
         state.strain = strain;
         state.chord = length * chord_map(length) * strain;
         state.gauss = read_gauss_states();
-        const auto response = evolver.section_response(kWidth, kHeight, 1.0e-6);
+        const auto response = evolver.response(kWidth, kHeight, 1.0e-6);
         state.forces = response.forces;
         state.tangent = response.tangent;
         return state;

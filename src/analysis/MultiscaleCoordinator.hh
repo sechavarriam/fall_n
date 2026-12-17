@@ -189,7 +189,7 @@ public:
     //      This is pure Eigen arithmetic with no shared state — trivially
     //      parallelisable via OpenMP.
 
-    void build(const SubModelSpec& spec) {
+    void build(const LocalSpec& spec) {
         const std::size_t n = critical_elements_.size();
         sub_models_.clear();
         sub_models_.reserve(n);
@@ -205,18 +205,18 @@ public:
 
             auto pspec = mesh::BoxSpec::along(
                 ek.point_a, ek.point_b, ek.up,
-                {.width = spec.section_width,
-                 .height = spec.section_height,
+                {.width = spec.width,
+                 .height = spec.height,
                  .num_cells_x = spec.nx, .num_cells_y = spec.ny, .num_cells_z = spec.nz,
                  .hex = spec.hex_order,
-                 .longitudinal_bias_power = spec.longitudinal_bias_power,
-                 .longitudinal_bias_location = spec.longitudinal_bias_location});
+                 .longitudinal_bias_power = spec.bias_power,
+                 .longitudinal_bias_location = spec.bias_end});
 
             if (spec.has_rebar()) {
                 // Pass physical (y,z) bar positions directly — the rebar
                 // builder creates independent nodes at exact positions.
                 rc::LongitudinalBars rebar;
-                for (const auto& bar : spec.rebar_bars) {
+                for (const auto& bar : spec.bars) {
                     rebar.bars.push_back(
                         rc::Bar{bar.y, bar.z, bar.area,
                                          bar.diameter, "rebar"});
@@ -269,9 +269,9 @@ public:
                 }
             }
 
-            sub.bc_a = compute_boundary_displacements(
+            sub.bc_a = boundary_values(
                 ek.face_a, sub.domain, sub.nodes_a);
-            sub.bc_b = compute_boundary_displacements(
+            sub.bc_b = boundary_values(
                 ek.face_b, sub.domain, sub.nodes_b);
         }
 

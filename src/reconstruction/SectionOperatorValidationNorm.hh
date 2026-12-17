@@ -12,7 +12,7 @@
 
 namespace fall_n::fe2 {
 
-struct SectionOperatorValidationScales {
+struct GapScales {
     Norm norm{
         Norm::state_weighted};
     double width{0.0};
@@ -21,35 +21,35 @@ struct SectionOperatorValidationScales {
     double radius_y{1.0};
     double radius_z{1.0};
     double radius_t{1.0};
-    bool valid_geometry{false};
+    bool has_geometry{false};
     std::array<double, 6> row{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
     std::array<double, 6> column{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
     std::array<double, 6> vector{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
 };
 
-struct SectionOperatorValidationMetrics {
+struct MatrixGap {
     Norm norm{
         Norm::state_weighted};
-    double relative_gap{0.0};
-    double max_column_gap{0.0};
+    double gap{0.0};
+    double max_gap{0.0};
     std::array<double, 6> column_gaps{};
     std::array<double, 6> row_scales{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
     std::array<double, 6> column_scales{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
 };
 
-struct SectionVectorValidationMetrics {
+struct VectorGap {
     Norm norm{
         Norm::state_weighted};
-    double relative_gap{0.0};
-    double max_component_gap{0.0};
+    double gap{0.0};
+    double max_gap{0.0};
     std::array<double, 6> component_gaps{};
     std::array<double, 6> component_scales{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
     std::array<double, 6> row_scales{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
     std::array<double, 6> column_scales{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
 };
 
-[[nodiscard]] inline SectionOperatorValidationScales
-make_section_operator_validation_scales(Norm norm,
+[[nodiscard]] inline GapScales
+make_scales(Norm norm,
                                         double width,
                                         double height,
                                         const Eigen::Vector<double, 6>&
@@ -59,7 +59,7 @@ make_section_operator_validation_scales(Norm norm,
                                             reference_generalized_force =
                                                 Eigen::Vector<double, 6>::Zero())
 {
-    SectionOperatorValidationScales scales;
+    GapScales scales;
     scales.norm = norm;
     scales.width = width;
     scales.height = height;
@@ -72,7 +72,7 @@ make_section_operator_validation_scales(Norm norm,
     }
 
     scales.area = width * height;
-    scales.valid_geometry = true;
+    scales.has_geometry = true;
 
     if (norm == Norm::relative) {
         return scales;
@@ -166,9 +166,9 @@ make_section_operator_validation_scales(Norm norm,
 }
 
 [[nodiscard]] inline Eigen::Matrix<double, 6, 6>
-apply_section_operator_validation_scales(
+rescale(
     const Eigen::Matrix<double, 6, 6>& op,
-    const SectionOperatorValidationScales& scales)
+    const GapScales& scales)
 {
     Eigen::Matrix<double, 6, 6> scaled = op;
     for (int i = 0; i < 6; ++i) {
@@ -184,9 +184,9 @@ apply_section_operator_validation_scales(
 }
 
 [[nodiscard]] inline Eigen::Vector<double, 6>
-apply_section_vector_validation_scales(
+rescale(
     const Eigen::Vector<double, 6>& vec,
-    const SectionOperatorValidationScales& scales)
+    const GapScales& scales)
 {
     Eigen::Vector<double, 6> scaled = vec;
     for (int i = 0; i < 6; ++i) {
@@ -196,25 +196,25 @@ apply_section_vector_validation_scales(
     return scaled;
 }
 
-[[nodiscard]] inline SectionOperatorValidationMetrics
-compute_section_operator_validation_metrics(
+[[nodiscard]] inline MatrixGap
+measure_gap(
     const Eigen::Matrix<double, 6, 6>& lhs,
     const Eigen::Matrix<double, 6, 6>& rhs,
-    const SectionOperatorValidationScales& scales)
+    const GapScales& scales)
 {
-    SectionOperatorValidationMetrics metrics;
+    MatrixGap metrics;
     metrics.norm = scales.norm;
     metrics.row_scales = scales.row;
     metrics.column_scales = scales.column;
 
     const auto lhs_scaled =
-        apply_section_operator_validation_scales(lhs, scales);
+        rescale(lhs, scales);
     const auto rhs_scaled =
-        apply_section_operator_validation_scales(rhs, scales);
+        rescale(rhs, scales);
 
     const double denom = std::max(
         {1.0, lhs_scaled.norm(), rhs_scaled.norm()});
-    metrics.relative_gap = (lhs_scaled - rhs_scaled).norm() / denom;
+    metrics.gap = (lhs_scaled - rhs_scaled).norm() / denom;
 
     for (int j = 0; j < 6; ++j) {
         const double column_denom = std::max(
@@ -223,19 +223,19 @@ compute_section_operator_validation_metrics(
             (lhs_scaled.col(j) - rhs_scaled.col(j)).norm() / column_denom;
     }
 
-    metrics.max_column_gap =
+    metrics.max_gap =
         *std::max_element(metrics.column_gaps.begin(),
                           metrics.column_gaps.end());
     return metrics;
 }
 
-[[nodiscard]] inline SectionVectorValidationMetrics
-compute_section_vector_validation_metrics(
+[[nodiscard]] inline VectorGap
+measure_gap(
     const Eigen::Vector<double, 6>& lhs,
     const Eigen::Vector<double, 6>& rhs,
-    const SectionOperatorValidationScales& scales)
+    const GapScales& scales)
 {
-    SectionVectorValidationMetrics metrics;
+    VectorGap metrics;
     metrics.norm = scales.norm;
     metrics.row_scales = scales.row;
     metrics.column_scales = scales.column;
@@ -245,13 +245,13 @@ compute_section_vector_validation_metrics(
     }
 
     const auto lhs_scaled =
-        apply_section_vector_validation_scales(lhs, scales);
+        rescale(lhs, scales);
     const auto rhs_scaled =
-        apply_section_vector_validation_scales(rhs, scales);
+        rescale(rhs, scales);
 
     const double denom = std::max(
         {1.0, lhs_scaled.norm(), rhs_scaled.norm()});
-    metrics.relative_gap = (lhs_scaled - rhs_scaled).norm() / denom;
+    metrics.gap = (lhs_scaled - rhs_scaled).norm() / denom;
 
     for (std::size_t i = 0; i < metrics.component_gaps.size(); ++i) {
         const double component_denom = std::max(
@@ -263,7 +263,7 @@ compute_section_vector_validation_metrics(
                      - rhs_scaled[static_cast<Eigen::Index>(i)])
             / component_denom;
     }
-    metrics.max_component_gap =
+    metrics.max_gap =
         *std::max_element(metrics.component_gaps.begin(),
                           metrics.component_gaps.end());
     return metrics;

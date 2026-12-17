@@ -52,42 +52,42 @@ namespace fall_n::fe2 {
 //  "section-local model" is only one realization of the broader subscale-model
 //  architecture.
 
-struct SectionSubproblemDrivingState {
+struct SectionDrive {
     SectionKinematics face_a{};
     SectionKinematics face_b{};
 };
 
-struct SectionEffectiveOperatorRequest {
+struct SectionRequest {
     double width{0.0};
     double height{0.0};
-    double tangent_perturbation{1.0e-6};
+    double h{1.0e-6};
 };
 
 template <typename T>
 concept SectionDrivenSubscaleModel = requires(
     T& t,
-    const SectionSubproblemDrivingState& driving)
+    const SectionDrive& driving)
 {
-    { t.update_kinematics(driving.face_a, driving.face_b) };
+    { t.drive(driving.face_a, driving.face_b) };
 };
 
 template <typename T>
 concept SectionEffectiveOperatorProvider = requires(
     T& t,
-    const SectionEffectiveOperatorRequest& request)
+    const SectionRequest& request)
 {
-    { t.section_tangent(
-          request.width, request.height, request.tangent_perturbation) }
+    { t.tangent(
+          request.width, request.height, request.h) }
         -> std::convertible_to<Eigen::Matrix<double, 6, 6>>;
-    { t.section_forces(request.width, request.height) }
+    { t.resultants(request.width, request.height) }
         -> std::convertible_to<Eigen::Vector<double, 6>>;
-    { t.section_response(
-          request.width, request.height, request.tangent_perturbation) }
+    { t.response(
+          request.width, request.height, request.h) }
         -> std::convertible_to<SectionResponse>;
 };
 
 template <typename T>
-concept LocalModelAdapter =
+concept LocalModel =
     StepSolvableSubscaleModel<T> &&
     CheckpointableSubscaleModel<T> &&
     ObservableSubscaleModel<T> &&
@@ -96,18 +96,18 @@ concept LocalModelAdapter =
 
 template <SectionDrivenSubscaleModel T>
 inline void apply_driving_state(
-    T& model, const SectionSubproblemDrivingState& driving)
+    T& model, const SectionDrive& driving)
 {
-    model.update_kinematics(driving.face_a, driving.face_b);
+    model.drive(driving.face_a, driving.face_b);
 }
 
 template <SectionEffectiveOperatorProvider T>
 [[nodiscard]] inline SectionResponse
 effective_operator(
-    T& model, const SectionEffectiveOperatorRequest& request)
+    T& model, const SectionRequest& request)
 {
-    return model.section_response(
-        request.width, request.height, request.tangent_perturbation);
+    return model.response(
+        request.width, request.height, request.h);
 }
 
 
@@ -146,7 +146,7 @@ class LocalModelHandle {
 
     // ── Inner model (type-specific bridge) ────────────────────────
 
-    template <LocalModelAdapter T>
+    template <LocalModel T>
     struct Model final : Concept {
         T adapter_;
 
@@ -191,7 +191,7 @@ public:
 
     // ── Construct from any LocalModelAdapter ─────────────────────
 
-    template <LocalModelAdapter T>
+    template <LocalModel T>
         requires (!std::same_as<std::remove_cvref_t<T>, LocalModelHandle>)
     LocalModelHandle(T adapter)                                          // NOLINT
         : pimpl_(std::make_unique<Model<std::remove_cvref_t<T>>>(

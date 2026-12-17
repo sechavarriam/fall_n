@@ -10,9 +10,9 @@
 namespace fall_n::fe2::detail {
 
 template <typename ModelT, typename SubModelT>
-class LocalBoundaryConditionApplicator {
+class FaceWriter {
 public:
-    using ImposedValueList =
+    using NodeValues =
         std::vector<std::pair<std::size_t, Eigen::Vector3d>>;
 
 private:
@@ -23,7 +23,7 @@ private:
     //  face lists on every write_imposed_values() call, so perturbation
     //  solves that only rebuild the faces keep the interior clamped at its
     //  current values instead of zeroing it.
-    const std::vector<ImposedValueList>* extra_imposed_{nullptr};
+    const std::vector<NodeValues>* extra_imposed_{nullptr};
 
     void rebuild_face_boundary_conditions_() const
     {
@@ -37,24 +37,24 @@ private:
                 "kinematics are updated.");
         }
 
-        sub_->bc_a = compute_boundary_displacements(
+        sub_->bc_a = boundary_values(
             sub_->face_a, sub_->domain, sub_->nodes_a);
-        sub_->bc_b = compute_boundary_displacements(
+        sub_->bc_b = boundary_values(
             sub_->face_b, sub_->domain, sub_->nodes_b);
     }
 
 public:
-    LocalBoundaryConditionApplicator() = default;
+    FaceWriter() = default;
 
-    LocalBoundaryConditionApplicator(ModelT* model, SubModelT* sub) noexcept
+    FaceWriter(ModelT* model, SubModelT* sub) noexcept
         : model_{model}
         , sub_{sub}
     {}
 
     /// Attach extra imposed-value lists (interior layer planes).  The pointer
     /// must outlive this applicator; pass nullptr to detach.
-    void set_extra_imposed(
-        const std::vector<ImposedValueList>* extra) noexcept
+    void set_layers(
+        const std::vector<NodeValues>* extra) noexcept
     {
         extra_imposed_ = extra;
     }
@@ -71,12 +71,12 @@ public:
         rebuild_face_boundary_conditions_();
     }
 
-    void rebuild_current_boundary_conditions() const
+    void rebuild() const
     {
         rebuild_face_boundary_conditions_();
     }
 
-    void write_imposed_values() const
+    void write_values() const
     {
         if (!model_ || !sub_) {
             return;

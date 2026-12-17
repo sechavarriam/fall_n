@@ -93,13 +93,13 @@ void for_each_table(Visit&& visit)
     visit.template operator()<fall_n::fe2::Regularizer>("fall_n::TwoWayTangentRegularizationMode");
 
     // local models
-    visit.template operator()<fall_n::fe2::LocalModelKind>("fall_n::LocalModelKind");
+    visit.template operator()<fall_n::fe2::LocalKind>("fall_n::LocalModelKind");
     visit.template operator()<fall_n::io::vtk::CrackFilter>("fall_n::LocalVTKCrackFilterMode");
     visit.template operator()<fall_n::io::vtk::FieldSet>("fall_n::LocalVTKGaussFieldProfile");
     visit.template operator()<fall_n::io::vtk::OutputLevel>("fall_n::LocalVTKOutputProfile");
     visit.template operator()<fall_n::io::vtk::Placement>("fall_n::LocalVTKPlacementFrame");
-    visit.template operator()<fall_n::fe2::SubModelFailureCause>("fall_n::SubModelFailureCause");
-    visit.template operator()<fall_n::fe2::SubModelSolveStage>("fall_n::SubModelSolveStage");
+    visit.template operator()<fall_n::fe2::FailureCause>("fall_n::SubModelFailureCause");
+    visit.template operator()<fall_n::fe2::SolveRoute>("fall_n::SubModelSolveStage");
 
     // model, sections and materials
     visit.template operator()<fall_n::mesh::BiasEnd>("fall_n::LongitudinalBiasLocation");

@@ -560,8 +560,8 @@ int main(int argc, char* argv[]) {
         const auto* beam = se.as<BeamElemT>();
         const auto u_e = se.gather(model.displacement());
 
-        auto kin_A = fe2::extract_section_kinematics(*beam, u_e, -1.0);
-        auto kin_B = fe2::extract_section_kinematics(*beam, u_e, +1.0);
+        auto kin_A = fe2::sample_section(*beam, u_e, -1.0);
+        auto kin_B = fe2::sample_section(*beam, u_e, +1.0);
         kin_A.E = EC_COL; kin_A.G = GC_COL; kin_A.nu = NU_RC;
         kin_B.E = EC_COL; kin_B.G = GC_COL; kin_B.nu = NU_RC;
 
@@ -590,21 +590,21 @@ int main(int argc, char* argv[]) {
     const double z0    = -COL_H / 2.0 + cvr + bar_d / 2.0;
     const double z1    =  COL_H / 2.0 - cvr - bar_d / 2.0;
 
-    std::vector<fe2::SubModelSpec::RebarBar> bars = {
+    std::vector<fe2::LocalSpec::Bar> bars = {
         {y0, z0, bar_a, bar_d}, {y1, z0, bar_a, bar_d},
         {y0, z1, bar_a, bar_d}, {y1, z1, bar_a, bar_d},
         {0.0, z0, bar_a, bar_d}, {0.0, z1, bar_a, bar_d},
         {y0, 0.0, bar_a, bar_d}, {y1, 0.0, bar_a, bar_d},
     };
 
-    coordinator.build(fe2::SubModelSpec{
-        .section_width  = COL_B,
-        .section_height = COL_H,
+    coordinator.build(fe2::LocalSpec{
+        .width  = COL_B,
+        .height = COL_H,
         .nx = SUB_NX,
         .ny = SUB_NY,
         .nz = SUB_NZ,
         .hex_order = mesh::Hex::hex27,
-        .rebar_bars = std::move(bars),
+        .bars = std::move(bars),
         .rebar_E  = STEEL_E,
         .rebar_fy = STEEL_FY,
         .rebar_b  = STEEL_B,
@@ -633,7 +633,7 @@ int main(int argc, char* argv[]) {
             sub, COL_FPC,
             make_default_submodel_concrete_factory(
                 COL_FPC,
-                fe2::NonlinearSubModelEvolver::default_local_length_scale_mm(sub),
+                fe2::NonlinearSubModelEvolver::band_length_mm(sub),
                 false,
                 kobathe3d_options_from_environment()),
             make_default_submodel_rebar_factory(),
@@ -654,7 +654,7 @@ int main(int argc, char* argv[]) {
         MacroBridge{model}};
 
     for (auto& ev : nl_evolvers) {
-        const auto eid = ev.parent_element_id();
+        const auto eid = ev.element_id();
         ms_model.add(
             ms_model.bridge().find_site(eid),
             std::move(ev));
@@ -727,7 +727,7 @@ int main(int argc, char* argv[]) {
     rebar_csv << "time";
     for (std::size_t i = 0; i < analysis.model().num_sites(); ++i) {
         auto& ev = analysis.model().locals()[i];
-        auto strains = ev.extract_rebar_strains();
+        auto strains = ev.rebar_strains();
         for (std::size_t b = 0; b < strains.size(); ++b)
             rebar_csv << ",sub" << i << "_bar" << b;
     }
@@ -819,7 +819,7 @@ int main(int argc, char* argv[]) {
         // ── Rebar strain CSV row ────────────────────────────────────
         rebar_csv << std::fixed << std::setprecision(4) << t;
         for (auto& ev : analysis.model().locals()) {
-            auto strains = ev.extract_rebar_strains();
+            auto strains = ev.rebar_strains();
             for (double s : strains)
                 rebar_csv << "," << std::scientific << std::setprecision(6) << s;
         }

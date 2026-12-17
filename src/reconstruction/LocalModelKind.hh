@@ -30,25 +30,25 @@
 
 namespace fall_n::fe2 {
 
-enum class LocalModelKind {
+enum class LocalKind {
     unspecified = 0,
-    continuum_smeared,
-    xfem_shifted_heaviside,
-    external_solver_control,
+    continuum,
+    xfem,
+    external,
 };
 
-[[nodiscard]] constexpr std::array<util::Label<LocalModelKind>, 4> labels(LocalModelKind) noexcept
+[[nodiscard]] constexpr std::array<util::Label<LocalKind>, 4> labels(LocalKind) noexcept
 {
-    using enum LocalModelKind;
+    using enum LocalKind;
     return {{{unspecified, "unspecified"},
-             {continuum_smeared, "continuum_smeared"},
-             {xfem_shifted_heaviside, "xfem_shifted_heaviside"},
-             {external_solver_control, "external_solver_control"}}};
+             {continuum, "continuum_smeared"},
+             {xfem, "xfem_shifted_heaviside"},
+             {external, "external_solver_control"}}};
 }
-static_assert(util::is_complete(labels(LocalModelKind{})));
+static_assert(util::is_complete(labels(LocalKind{})));
 
 [[nodiscard]] constexpr std::string_view
-local_model_kind_label(LocalModelKind k) noexcept
+to_string(LocalKind k) noexcept
 {
     return util::to_string(k);
 }
@@ -56,9 +56,9 @@ local_model_kind_label(LocalModelKind k) noexcept
 /// True iff the kind admits enriched-DOF activation under guarded policy
 /// (the `enriched_fe2_guarded_smoke` path).
 [[nodiscard]] constexpr bool
-local_model_kind_supports_enrichment_activation(LocalModelKind k) noexcept
+is_enrichable(LocalKind k) noexcept
 {
-    return k == LocalModelKind::xfem_shifted_heaviside;
+    return k == LocalKind::xfem;
 }
 
 }  // namespace fall_n::fe2

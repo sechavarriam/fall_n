@@ -121,7 +121,7 @@ template <typename Fn>
     fe2::Coordinator coord;
     coord.add(make_ek(
         0, load_case.u_B, load_case.theta_B));
-    coord.build(fe2::SubModelSpec{width, height, 2, 2, 4});
+    coord.build(fe2::LocalSpec{width, height, 2, 2, 4});
 
     fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
     ev.set_regularization_policy(fe2::Correction::none, 0.0);
@@ -131,37 +131,37 @@ template <typename Fn>
         return BenchmarkResult{load_case.name};
     }
 
-    ev.set_tangent_computation_mode(
+    ev.set_tangent_mode(
         fe2::TangentMode::condensed);
     const double condensed_time = best_of_seconds(3, [&]() {
-        const auto response = ev.section_response(width, height, 1.0e-6);
+        const auto response = ev.response(width, height, 1.0e-6);
         (void)response;
     });
 
-    ev.set_tangent_computation_mode(
+    ev.set_tangent_mode(
         fe2::TangentMode::fd_only);
     const double fd_time = best_of_seconds(2, [&]() {
-        const auto response = ev.section_response(width, height, 1.0e-6);
+        const auto response = ev.response(width, height, 1.0e-6);
         (void)response;
     });
 
-    ev.set_tangent_computation_mode(
+    ev.set_tangent_mode(
         fe2::TangentMode::
             checked);
     ev.set_tangent_validation_relative_tolerance(tolerance);
 
     ev.set_tangent_validation_norm(
         fe2::Norm::relative);
-    const auto frobenius = ev.section_response(width, height, 1.0e-6);
+    const auto frobenius = ev.response(width, height, 1.0e-6);
 
     ev.set_tangent_validation_norm(
         fe2::Norm::state_weighted);
-    const auto state_weighted = ev.section_response(width, height, 1.0e-6);
+    const auto state_weighted = ev.response(width, height, 1.0e-6);
 
     ev.set_tangent_validation_norm(
         fe2::Norm::dual_energy);
     ev.set_tangent_validation_max_column_tolerance(0.75);
-    const auto dual_energy = ev.section_response(width, height, 1.0e-6);
+    const auto dual_energy = ev.response(width, height, 1.0e-6);
 
     BenchmarkResult result;
     result.name = load_case.name;
@@ -197,10 +197,10 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
     fe2::Coordinator coord;
     coord.add(make_ek(
         0, Eigen::Vector3d{-2.0e-4, 0.0, 0.0}, Eigen::Vector3d{0.0, 0.0, 1.0e-3}));
-    fe2::SubModelSpec spec{width, height, 2, 2, 4};
+    fe2::LocalSpec spec{width, height, 2, 2, 4};
     for (const double y : {-0.10, 0.10}) {
         for (const double z : {-0.10, 0.10}) {
-            spec.rebar_bars.push_back({.y = y, .z = z, .area = 2.0e-4, .diameter = 0.016});
+            spec.bars.push_back({.y = y, .z = z, .area = 2.0e-4, .diameter = 0.016});
         }
     }
     coord.build(spec);
@@ -216,8 +216,8 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
         ev.set_penalty_alpha(1.0e3);
         ev.set_penalty_bond_slip_regularization(bond_slip, 1.0e-12, 0.0);
         REQUIRE(ev.solve_step(0.0).converged);
-        ev.set_tangent_computation_mode(mode);
-        return Eigen::MatrixXd(ev.section_response(width, height, 1.0e-6).tangent);
+        ev.set_tangent_mode(mode);
+        return Eigen::MatrixXd(ev.response(width, height, 1.0e-6).tangent);
     };
     const auto condensed = fe2::TangentMode::condensed;
     const auto fd = fe2::TangentMode::fd_only;

@@ -452,7 +452,7 @@ public:
             return false;
         }
 
-        model.restore_checkpoint(*cache_[i].accepted_checkpoint);
+        model.restore(*cache_[i].accepted_checkpoint);
         cache_[i].last_seed_touch_epoch = ++seed_touch_epoch_;
         records_[i].has_seed = true;
         ++records_[i].num_restores;
@@ -498,7 +498,7 @@ public:
 
         if (settings_.seed_state_reuse_enabled) {
             const bool was_empty = !site.accepted_checkpoint.has_value();
-            site.accepted_checkpoint = model.capture_checkpoint();
+            site.accepted_checkpoint = model.checkpoint();
             site.last_seed_touch_epoch = ++seed_touch_epoch_;
             if (was_empty) {
                 ++cached_seed_count_;

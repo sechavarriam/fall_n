@@ -101,9 +101,9 @@ public:
         auto face_A = sub_->grid.face_nodes(mesh::BoxFace::z_min);
         auto face_B = sub_->grid.face_nodes(mesh::BoxFace::z_max);
 
-        sub_->bc_a = fe2::compute_boundary_displacements(
+        sub_->bc_a = fe2::boundary_values(
             kin_A, sub_->domain, face_A);
-        sub_->bc_b = fe2::compute_boundary_displacements(
+        sub_->bc_b = fe2::boundary_values(
             kin_B, sub_->domain, face_B);
     }
 
@@ -111,7 +111,7 @@ public:
     // ── Solve ────────────────────────────────────────────────────────────
 
     /// Solve the sub-model with current BCs and optionally write VTK.
-    fe2::SubModelSolverResult solve_step(double time) {
+    fe2::SolveReport solve_step(double time) {
         fe2::SubModelSolver solver(fc_);
 
         std::string vtk_prefix;

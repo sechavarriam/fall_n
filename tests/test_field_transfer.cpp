@@ -36,10 +36,10 @@ TEST_CASE("pure translation gives a uniform section displacement") {
     kin.theta_local = Eigen::Vector3d::Zero();
 
     // At any (y,z), displacement should be the same
-    auto u_00 = fall_n::fe2::section_displacement_at(kin, 0.0, 0.0);
-    auto u_10 = fall_n::fe2::section_displacement_at(kin, 0.1, 0.0);
-    auto u_01 = fall_n::fe2::section_displacement_at(kin, 0.0, 0.1);
-    auto u_11 = fall_n::fe2::section_displacement_at(kin, 0.1, 0.1);
+    auto u_00 = fall_n::fe2::displacement_at(kin, 0.0, 0.0);
+    auto u_10 = fall_n::fe2::displacement_at(kin, 0.1, 0.0);
+    auto u_01 = fall_n::fe2::displacement_at(kin, 0.0, 0.1);
+    auto u_11 = fall_n::fe2::displacement_at(kin, 0.1, 0.1);
 
     CHECK((u_00 - u_10).norm() < tol);
     CHECK((u_00 - u_01).norm() < tol);
@@ -66,15 +66,15 @@ TEST_CASE("pure bending gives a linear section displacement") {
     kin.theta_local = Eigen::Vector3d{0.0, 0.0, 0.01};  // rotation about z
 
     // At centroid (0,0): no displacement
-    auto u_center = fall_n::fe2::section_displacement_at(kin, 0.0, 0.0);
+    auto u_center = fall_n::fe2::displacement_at(kin, 0.0, 0.0);
     CHECK(u_center.norm() < tol);
 
     // At y=+0.5: u_x = -θz·y = -0.005
-    auto u_top = fall_n::fe2::section_displacement_at(kin, 0.5, 0.0);
+    auto u_top = fall_n::fe2::displacement_at(kin, 0.5, 0.0);
     CHECK(std::abs(u_top[0] - (-0.005)) < tol);
 
     // At y=-0.5: u_x = +0.005
-    auto u_bot = fall_n::fe2::section_displacement_at(kin, -0.5, 0.0);
+    auto u_bot = fall_n::fe2::displacement_at(kin, -0.5, 0.0);
     CHECK(std::abs(u_bot[0] - 0.005) < tol);
 
     // Antisymmetric about the centroid: u_top + u_bot ~ 0
@@ -102,17 +102,17 @@ TEST_CASE("stress and strain reconstruction on the section") {
     kin.gamma_z = 0.0;
 
     // At (y=0, z=0): σ_xx = E·ε₀ and τ_xy = G·γ_y
-    auto sig_00 = fall_n::fe2::section_stress_at(kin, 0.0, 0.0);
+    auto sig_00 = fall_n::fe2::stress_at(kin, 0.0, 0.0);
     CHECK(std::abs(sig_00[0] - 200.0 * 0.001) < tol);
     CHECK(std::abs(sig_00[3] - 80.0 * 0.0005) < tol);
 
     // At (y=0, z=+0.1): ε_xx = 0.001 - 0.1*0.002 = 0.0008, σ_xx linear in z
-    auto sig_z1 = fall_n::fe2::section_stress_at(kin, 0.0, 0.1);
+    auto sig_z1 = fall_n::fe2::stress_at(kin, 0.0, 0.1);
     double expected_eps = 0.001 - 0.1 * 0.002;
     CHECK(std::abs(sig_z1[0] - 200.0 * expected_eps) < tol);
 
     // Strain reconstruction at the centroid: ε_xx = ε₀, γ_xy = γ_y
-    auto eps_00 = fall_n::fe2::section_strain_at(kin, 0.0, 0.0);
+    auto eps_00 = fall_n::fe2::strain_at(kin, 0.0, 0.0);
     CHECK(std::abs(eps_00[0] - 0.001) < tol);
     CHECK(std::abs(eps_00[3] - 0.0005) < tol);
 
@@ -138,10 +138,10 @@ TEST_CASE("displacement at a global point projects onto the section") {
 
     // Point at (1.0, 0.3, 0.0) — offset in global y = local y = +0.3
     Eigen::Vector3d P{1.0, 0.3, 0.0};
-    auto u_gp = fall_n::fe2::displacement_at_global_point(kin, P);
+    auto u_gp = fall_n::fe2::displacement_at(kin, P);
 
     // Should equal section_displacement_at(kin, 0.3, 0.0)
-    auto u_ref = fall_n::fe2::section_displacement_at(kin, 0.3, 0.0);
+    auto u_ref = fall_n::fe2::displacement_at(kin, 0.3, 0.0);
     CHECK((u_gp - u_ref).norm() < tol);
 }
 
@@ -176,7 +176,7 @@ TEST_CASE("boundary displacements map to continuum nodes") {
     kin.theta_local = Eigen::Vector3d::Zero();
 
     auto face_min = grid.face_nodes(fall_n::mesh::BoxFace::z_min);
-    auto bcs = fall_n::fe2::compute_boundary_displacements(kin, domain, face_min);
+    auto bcs = fall_n::fe2::boundary_values(kin, domain, face_min);
 
     // one BC per boundary node
     REQUIRE(bcs.size() == face_min.size());
@@ -290,8 +290,8 @@ TEST_CASE("sub-model pipeline builds the mesh and boundary displacements") {
     auto face_min = grid.face_nodes(fall_n::mesh::BoxFace::z_min);
     auto face_max = grid.face_nodes(fall_n::mesh::BoxFace::z_max);
 
-    auto bc_A = fall_n::fe2::compute_boundary_displacements(kin_A, domain, face_min);
-    auto bc_B = fall_n::fe2::compute_boundary_displacements(kin_B, domain, face_max);
+    auto bc_A = fall_n::fe2::boundary_values(kin_A, domain, face_min);
+    auto bc_B = fall_n::fe2::boundary_values(kin_B, domain, face_max);
 
     CHECK(!bc_A.empty());
     CHECK(!bc_B.empty());
@@ -353,19 +353,19 @@ TEST_CASE("field transfer in a rotated beam frame") {
     kin.theta_local = Eigen::Vector3d::Zero();
 
     // At centroid, global displacement = R^T * (0.01, 0, 0)
-    auto u_cent = fall_n::fe2::section_displacement_at(kin, 0.0, 0.0);
+    auto u_cent = fall_n::fe2::displacement_at(kin, 0.0, 0.0);
     Eigen::Vector3d expected = Rt * Eigen::Vector3d{0.01, 0.0, 0.0};
     CHECK((u_cent - expected).norm() < tol);
 
     // A point offset by 0.1 in local y → global direction (-s2, s2, 0)*0.1
     Eigen::Vector3d P_global = kin.centroid + 0.1 * Rt.col(1);
-    auto u_gp = fall_n::fe2::displacement_at_global_point(kin, P_global);
-    auto u_ref = fall_n::fe2::section_displacement_at(kin, 0.1, 0.0);
+    auto u_gp = fall_n::fe2::displacement_at(kin, P_global);
+    auto u_ref = fall_n::fe2::displacement_at(kin, 0.1, 0.0);
     CHECK((u_gp - u_ref).norm() < tol);
 
     // With rotation θ about local z: u_x_local = -θz*y
     kin.theta_local = Eigen::Vector3d{0.0, 0.0, 0.005};
-    auto u_off = fall_n::fe2::section_displacement_at(kin, 0.2, 0.0);
+    auto u_off = fall_n::fe2::displacement_at(kin, 0.2, 0.0);
     // Expected: u_local = (0.01 - 0.005*0.2, 0, 0) = (0.009, 0, 0)
     // u_global = R^T * (0.009, 0, 0)
     Eigen::Vector3d exp2 = Rt * Eigen::Vector3d{0.009, 0.0, 0.0};
@@ -395,7 +395,7 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
     fall_n::mat::TimoshenkoBeamMaterial3D elastic{E, G, 0.5, 0.2, 0.3, 0.1, 5.0 / 6.0, 5.0 / 6.0};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> one_material{
         &cell, fall_n::Material<fall_n::mat::Timoshenko3D>{elastic, fall_n::mat::ElasticUpdate{}}};
-    const auto homogeneous = fall_n::fe2::extract_section_kinematics(one_material, u, 0.0);
+    const auto homogeneous = fall_n::fe2::sample_section(one_material, u, 0.0);
     CHECK(std::abs(homogeneous.E - E) < tol);
     CHECK(std::abs(homogeneous.G - G) < tol);
     CHECK(std::abs(homogeneous.nu - nu) < tol);
@@ -411,13 +411,13 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
         fall_n::Material<fall_n::mat::Timoshenko3D>{
             fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{std::move(section)},
             fall_n::mat::InelasticUpdate{}}};
-    const auto mixed = fall_n::fe2::extract_section_kinematics(composite, u, 0.0);
+    const auto mixed = fall_n::fe2::sample_section(composite, u, 0.0);
     const double E_section = (Ec * Ac + Es * As) / (Ac + As);
     CHECK(std::abs(mixed.E - E_section) < 1e-9 * E_section);
     CHECK(std::abs(mixed.G - Gc) < tol);
     CHECK(mixed.nu == 0.0);
     // The elastic axial stress integrates to N = EA ε₀.
     const double N = composite.point_resultants(0, u)[0];
-    CHECK(std::abs(fall_n::fe2::section_stress_at(mixed, 0.0, 0.0)[0] * (Ac + As) - N)
+    CHECK(std::abs(fall_n::fe2::stress_at(mixed, 0.0, 0.0)[0] * (Ac + As) - N)
           < 1e-9 * std::abs(N));
 }

@@ -36,29 +36,29 @@
 
 namespace fall_n::fe2 {
 
-struct ManagedXfemAdaptiveTransitionPolicy {
+struct TransitionOptions {
     bool enabled{false};
-    int min_transition_steps{1};
-    int base_transition_steps{2};
-    int max_transition_steps{8};
-    int min_bisections{4};
-    int base_bisections{6};
-    int max_bisections{10};
+    int min_steps{1};
+    int base_steps{2};
+    int max_steps{8};
+    int min_cuts{4};
+    int base_cuts{6};
+    int max_cuts{10};
     double strain_scale{2.0e-4};
     double curvature_scale{2.5e-4};
     double shear_scale{2.0e-4};
     double twist_scale{2.0e-4};
-    double warning_increment_severity{0.65};
-    double critical_increment_severity{1.50};
-    int high_iteration_threshold{10};
-    int failure_rescue_attempts{0};
-    double failure_rescue_step_factor{2.0};
+    double warn_severity{0.65};
+    double max_severity{1.50};
+    int hard_iter{10};
+    int max_rescues{0};
+    double rescue_growth{2.0};
 };
 
-struct ManagedXfemTransitionControl {
-    int transition_steps{1};
-    int max_bisections{0};
-    double increment_severity{0.0};
+struct Transition {
+    int num_steps{1};
+    int max_cuts{0};
+    double severity{0.0};
     bool adaptive{false};
     std::string reason{"fixed"};
 };
@@ -67,26 +67,26 @@ struct ManagedXfemTransitionControl {
 
 namespace fall_n::fe2::detail {
 
-inline void impose_macro_relative_top_translation(
-    ReducedRCManagedLocalBoundarySample& boundary,
+inline void set_top_translation(
+    SiteSample& boundary,
     const Eigen::Vector3d& relative_top_translation) noexcept
 {
     if (!relative_top_translation.allFinite()) {
         return;
     }
-    boundary.tip_drift_m = relative_top_translation.x();
-    boundary.imposed_top_translation_m.x() = relative_top_translation.x();
-    boundary.imposed_top_translation_m.y() = relative_top_translation.y();
-    boundary.imposed_top_translation_m.z() = relative_top_translation.z();
+    boundary.tip_drift = relative_top_translation.x();
+    boundary.top_translation.x() = relative_top_translation.x();
+    boundary.top_translation.y() = relative_top_translation.y();
+    boundary.top_translation.z() = relative_top_translation.z();
 }
 
 }  // namespace fall_n::fe2::detail
 
 namespace fall_n::fe2 {
 
-[[nodiscard]] inline double managed_xfem_control_increment_severity(
+[[nodiscard]] inline double increment_severity(
     const Eigen::Vector<double, 6>& delta,
-    const ManagedXfemAdaptiveTransitionPolicy& policy) noexcept
+    const TransitionOptions& policy) noexcept
 {
     const double strain_scale = std::max(policy.strain_scale, 1.0e-12);
     const double curvature_scale =
@@ -101,9 +101,9 @@ namespace fall_n::fe2 {
                      std::abs(delta[5]) / twist_scale});
 }
 
-[[nodiscard]] inline ManagedXfemTransitionControl
-select_managed_xfem_transition_control(
-    const ManagedXfemAdaptiveTransitionPolicy& policy,
+[[nodiscard]] inline Transition
+transition_control(
+    const TransitionOptions& policy,
     int base_transition_steps,
     int base_max_bisections,
     const Eigen::Vector<double, 6>& control_increment,
@@ -112,73 +112,73 @@ select_managed_xfem_transition_control(
 {
     const int base_steps = std::max(1, base_transition_steps);
     const int base_bis = std::max(0, base_max_bisections);
-    ManagedXfemTransitionControl control{
-        .transition_steps = base_steps,
-        .max_bisections = base_bis,
-        .increment_severity =
-            managed_xfem_control_increment_severity(control_increment, policy),
+    Transition control{
+        .num_steps = base_steps,
+        .max_cuts = base_bis,
+        .severity =
+            increment_severity(control_increment, policy),
         .adaptive = policy.enabled,
         .reason = policy.enabled ? "adaptive_base" : "fixed"};
     if (!policy.enabled) {
         return control;
     }
 
-    const int min_steps = std::clamp(policy.min_transition_steps, 1,
-                                     std::max(1, policy.max_transition_steps));
-    const int max_steps = std::max(min_steps, policy.max_transition_steps);
-    const int min_bis = std::clamp(policy.min_bisections, 0,
-                                   std::max(0, policy.max_bisections));
-    const int max_bis = std::max(min_bis, policy.max_bisections);
+    const int min_steps = std::clamp(policy.min_steps, 1,
+                                     std::max(1, policy.max_steps));
+    const int max_steps = std::max(min_steps, policy.max_steps);
+    const int min_bis = std::clamp(policy.min_cuts, 0,
+                                   std::max(0, policy.max_cuts));
+    const int max_bis = std::max(min_bis, policy.max_cuts);
     const int nominal_steps =
-        std::clamp(policy.base_transition_steps > 0
-                       ? policy.base_transition_steps
+        std::clamp(policy.base_steps > 0
+                       ? policy.base_steps
                        : base_steps,
                    min_steps,
                    max_steps);
     const int nominal_bis =
-        std::clamp(policy.base_bisections >= 0 ? policy.base_bisections
+        std::clamp(policy.base_cuts >= 0 ? policy.base_cuts
                                                : base_bis,
                    min_bis,
                    max_bis);
-    control.transition_steps = nominal_steps;
-    control.max_bisections = nominal_bis;
+    control.num_steps = nominal_steps;
+    control.max_cuts = nominal_bis;
 
     if (previous_local_failed) {
-        control.transition_steps = max_steps;
-        control.max_bisections = max_bis;
+        control.num_steps = max_steps;
+        control.max_cuts = max_bis;
         control.reason = "previous_local_failure";
         return control;
     }
 
     const bool solver_pressure =
-        policy.high_iteration_threshold > 0 &&
-        previous_local_iterations >= policy.high_iteration_threshold;
+        policy.hard_iter > 0 &&
+        previous_local_iterations >= policy.hard_iter;
     const double warning =
-        std::max(0.0, policy.warning_increment_severity);
+        std::max(0.0, policy.warn_severity);
     const double critical =
-        std::max(warning + 1.0e-12, policy.critical_increment_severity);
+        std::max(warning + 1.0e-12, policy.max_severity);
 
-    if (solver_pressure || control.increment_severity >= critical) {
-        control.transition_steps = max_steps;
-        control.max_bisections = max_bis;
+    if (solver_pressure || control.severity >= critical) {
+        control.num_steps = max_steps;
+        control.max_cuts = max_bis;
         control.reason = solver_pressure
             ? "previous_solver_pressure"
             : "critical_control_increment";
         return control;
     }
 
-    if (control.increment_severity >= warning) {
+    if (control.severity >= warning) {
         const double r =
-            std::clamp((control.increment_severity - warning) /
+            std::clamp((control.severity - warning) /
                            (critical - warning),
                        0.0,
                        1.0);
-        control.transition_steps = std::clamp(
+        control.num_steps = std::clamp(
             static_cast<int>(std::lround(nominal_steps +
                                          r * (max_steps - nominal_steps))),
             min_steps,
             max_steps);
-        control.max_bisections = std::clamp(
+        control.max_cuts = std::clamp(
             static_cast<int>(std::lround(nominal_bis +
                                          r * (max_bis - nominal_bis))),
             min_bis,
@@ -187,9 +187,9 @@ select_managed_xfem_transition_control(
         return control;
     }
 
-    if (control.increment_severity < 0.25 && previous_local_iterations <= 3) {
-        control.transition_steps = min_steps;
-        control.max_bisections = min_bis;
+    if (control.severity < 0.25 && previous_local_iterations <= 3) {
+        control.num_steps = min_steps;
+        control.max_cuts = min_bis;
         control.reason = "low_increment_fast_path";
         return control;
     }
@@ -198,62 +198,62 @@ select_managed_xfem_transition_control(
     return control;
 }
 
-class ManagedXfemSubscaleEvolver {
+class XfemLocal {
 public:
     struct checkpoint_type {
-        SectionKinematics kin_A{};
-        SectionKinematics kin_B{};
+        SectionKinematics face_a{};
+        SectionKinematics face_b{};
         SectionState macro_state{};
-        ReducedRCManagedLocalBoundarySample trial_sample{};
-        ReducedRCManagedLocalBoundarySample committed_sample{};
+        SiteSample trial_sample{};
+        SiteSample committed_sample{};
         SectionResponse last_response{};
         SectionResponse committed_response{};
-        ReducedRCManagedLocalStepResult last_step{};
-        SubModelSolverResult last_result{};
+        PatchReport last_step{};
+        SolveReport last_report{};
         mat::CrackReport last_crack_summary{};
-        history::Ledger trial_material_history{};
-        history::Ledger committed_material_history{};
+        history::Ledger trial_history{};
+        history::Ledger committed_history{};
         std::optional<
-            ReducedRCManagedXfemLocalModelAdapter::checkpoint_type>
-            adapter_checkpoint{};
+            XfemPatch::checkpoint_type>
+            adapter{};
         Eigen::Vector<double, 6> committed_control{
             Eigen::Vector<double, 6>::Zero()};
-        ManagedXfemTransitionControl last_transition_control{};
-        ManagedXfemAdaptiveTransitionPolicy adaptive_transition_policy{};
+        Transition last_transition{};
+        TransitionOptions transitions{};
         bool has_macro_state{false};
         bool has_trial_sample{false};
         bool has_committed_sample{false};
-        bool has_trial_material_history{false};
-        bool has_committed_material_history{false};
+        bool has_trial_history{false};
+        bool has_commit_history{false};
         bool has_committed_control{false};
         bool auto_commit{true};
-        int step_count{0};
+        int num_steps{0};
     };
 
-    ManagedXfemSubscaleEvolver(
+    XfemLocal(
         std::size_t parent_element_id,
-        ReducedRCManagedLocalPatchSpec patch,
-        ReducedRCManagedXfemLocalModelAdapterOptions options = {})
+        PatchSpec patch,
+        XfemPatchOptions options = {})
         : parent_element_id_{parent_element_id}
         , patch_{std::move(patch)}
         , options_{options}
     {
-        if (patch_.site_index == 0 && parent_element_id_ != 0 &&
-            !patch_.crack_position_inferred_from_macro &&
+        if (patch_.site == 0 && parent_element_id_ != 0 &&
+            !patch_.inferred_crack &&
             !patch_.vtk_global_placement) {
-            patch_.site_index = parent_element_id_;
+            patch_.site = parent_element_id_;
         }
     }
 
-    ManagedXfemSubscaleEvolver(ManagedXfemSubscaleEvolver&&) noexcept =
+    XfemLocal(XfemLocal&&) noexcept =
         default;
-    ManagedXfemSubscaleEvolver& operator=(
-        ManagedXfemSubscaleEvolver&&) noexcept = default;
-    ManagedXfemSubscaleEvolver(const ManagedXfemSubscaleEvolver&) = delete;
-    ManagedXfemSubscaleEvolver& operator=(
-        const ManagedXfemSubscaleEvolver&) = delete;
+    XfemLocal& operator=(
+        XfemLocal&&) noexcept = default;
+    XfemLocal(const XfemLocal&) = delete;
+    XfemLocal& operator=(
+        const XfemLocal&) = delete;
 
-    void update_kinematics(const SectionKinematics& kin_A,
+    void drive(const SectionKinematics& kin_A,
                            const SectionKinematics& kin_B)
     {
         kin_A_ = kin_A;
@@ -261,78 +261,78 @@ public:
         has_cached_fd_response_ = false;
     }
 
-    void update_macro_section_state(const SectionState& state)
+    void set_macro_state(const SectionState& state)
     {
         macro_state_ = state;
         has_macro_state_ = true;
         has_cached_fd_response_ = false;
     }
 
-    void set_tangent_computation_mode(TangentMode mode) noexcept
+    void set_tangent_mode(TangentMode mode) noexcept
     {
         tangent_mode_ = mode;
     }
 
-    [[nodiscard]] TangentMode tangent_computation_mode()
+    [[nodiscard]] TangentMode tangent_mode()
         const noexcept
     {
         return tangent_mode_;
     }
 
-    void set_finite_difference_tangent_settings(
+    void set_fd_tangent(
         FdTangentOptions settings) noexcept
     {
         fd_settings_ = settings;
     }
 
-    void set_adaptive_transition_policy(
-        ManagedXfemAdaptiveTransitionPolicy policy) noexcept
+    void set_transitions(
+        TransitionOptions policy) noexcept
     {
         adaptive_transition_policy_ = policy;
     }
 
-    [[nodiscard]] ManagedXfemAdaptiveTransitionPolicy
-    adaptive_transition_policy() const noexcept
+    [[nodiscard]] TransitionOptions
+    transitions() const noexcept
     {
         return adaptive_transition_policy_;
     }
 
-    [[nodiscard]] const ManagedXfemTransitionControl&
-    last_transition_control() const noexcept
+    [[nodiscard]] const Transition&
+    last_transition() const noexcept
     {
         return last_transition_control_;
     }
 
-    void set_vtk_output_profile(io::vtk::OutputLevel profile) noexcept
+    void set_vtk_level(io::vtk::OutputLevel profile) noexcept
     {
         vtk_output_profile_ = profile;
         if (adapter_) {
-            adapter_->set_vtk_output_profile(profile);
+            adapter_->set_vtk_level(profile);
         }
     }
 
-    void set_vtk_crack_filter_mode(io::vtk::CrackFilter mode) noexcept
+    void set_crack_filter(io::vtk::CrackFilter mode) noexcept
     {
         vtk_crack_filter_mode_ = mode;
         if (adapter_) {
-            adapter_->set_vtk_crack_filter_mode(mode);
+            adapter_->set_crack_filter(mode);
         }
     }
 
-    void set_vtk_gauss_field_profile(
+    void set_point_fields(
         io::vtk::FieldSet profile) noexcept
     {
         vtk_gauss_field_profile_ = profile;
         if (adapter_) {
-            adapter_->set_vtk_gauss_field_profile(profile);
+            adapter_->set_point_fields(profile);
         }
     }
 
-    void set_vtk_placement_frame(io::vtk::Placement frame) noexcept
+    void set_placement(io::vtk::Placement frame) noexcept
     {
         vtk_placement_frame_ = frame;
         if (adapter_) {
-            adapter_->set_vtk_placement_frame(frame);
+            adapter_->set_placement(frame);
         }
     }
 
@@ -344,38 +344,38 @@ public:
         }
     }
 
-    [[nodiscard]] io::vtk::OutputLevel vtk_output_profile() const noexcept
+    [[nodiscard]] io::vtk::OutputLevel vtk_level() const noexcept
     {
         return vtk_output_profile_;
     }
 
     [[nodiscard]] io::vtk::FieldSet
-    vtk_gauss_field_profile() const noexcept
+    point_fields() const noexcept
     {
         return vtk_gauss_field_profile_;
     }
 
-    [[nodiscard]] io::vtk::Placement vtk_placement_frame() const noexcept
+    [[nodiscard]] io::vtk::Placement placement() const noexcept
     {
         return vtk_placement_frame_;
     }
 
-    [[nodiscard]] SubModelSolverResult solve_step(double time)
+    [[nodiscard]] SolveReport solve_step(double time)
     {
-        SubModelSolverResult result{};
-        result.stage = has_committed_sample_
-            ? SubModelSolveStage::SubsequentFullStep
-            : SubModelSolveStage::FirstSolveSingleStep;
+        SolveReport result{};
+        result.route = has_committed_sample_
+            ? SolveRoute::full_step
+            : SolveRoute::first_single;
         has_cached_fd_response_ = false;
 
         if (!ensure_initialized_()) {
             result.converged = false;
-            result.failure_cause = SubModelFailureCause::FunctionDomain;
+            result.failure = FailureCause::function_domain;
             last_result_ = result;
             return result;
         }
 
-        const auto step_start_checkpoint = capture_checkpoint();
+        const auto step_start_checkpoint = checkpoint();
         trial_sample_ = make_sample_(time);
         has_trial_sample_ = true;
         const auto trial_control = sample_control_vector_(trial_sample_);
@@ -383,50 +383,50 @@ public:
             ? trial_control - sample_control_vector_(committed_sample_)
             : trial_control;
         last_transition_control_ =
-            select_managed_xfem_transition_control(
+            transition_control(
                 adaptive_transition_policy_,
-                options_.local_transition_steps,
-                options_.local_max_bisections,
+                options_.transition_steps,
+                options_.max_cuts,
                 control_increment,
-                last_step_.nonlinear_iterations,
+                last_step_.num_iter,
                 !last_result_.converged &&
-                    last_result_.failure_cause !=
-                        SubModelFailureCause::None);
-        adapter_->set_local_transition_controls(
-            last_transition_control_.transition_steps,
-            last_transition_control_.max_bisections);
+                    last_result_.failure !=
+                        FailureCause::none);
+        adapter_->set_transition(
+            last_transition_control_.num_steps,
+            last_transition_control_.max_cuts);
         const bool boundary_ok =
-            adapter_->apply_macro_boundary_sample(trial_sample_);
+            adapter_->apply_sample(trial_sample_);
         if (!boundary_ok) {
             result.converged = false;
-            result.failure_cause = SubModelFailureCause::FunctionDomain;
+            result.failure = FailureCause::function_domain;
             last_result_ = result;
             return result;
         }
 
         auto step =
-            adapter_->solve_current_pseudo_time_step(trial_sample_);
+            adapter_->solve_sample(trial_sample_);
         if ((!step.converged || step.hard_failure) &&
-            options_.use_incremental_local_transitions &&
-            adaptive_transition_policy_.failure_rescue_attempts > 0) {
+            options_.incremental &&
+            adaptive_transition_policy_.max_rescues > 0) {
             const auto failed_transition_control = last_transition_control_;
             const int max_steps = std::max(
                 1,
-                std::max(adaptive_transition_policy_.max_transition_steps,
-                         failed_transition_control.transition_steps));
+                std::max(adaptive_transition_policy_.max_steps,
+                         failed_transition_control.num_steps));
             const int max_bisections = std::max(
                 0,
-                std::max(adaptive_transition_policy_.max_bisections,
-                         failed_transition_control.max_bisections));
+                std::max(adaptive_transition_policy_.max_cuts,
+                         failed_transition_control.max_cuts));
             const double rescue_factor = std::max(
                 1.0,
-                adaptive_transition_policy_.failure_rescue_step_factor);
+                adaptive_transition_policy_.rescue_growth);
             const int attempts =
-                std::max(0, adaptive_transition_policy_.failure_rescue_attempts);
+                std::max(0, adaptive_transition_policy_.max_rescues);
             for (int rescue = 1;
                  rescue <= attempts && (!step.converged || step.hard_failure);
                  ++rescue) {
-                restore_checkpoint(step_start_checkpoint);
+                restore(step_start_checkpoint);
                 if (!ensure_initialized_()) {
                     break;
                 }
@@ -435,54 +435,54 @@ public:
                 const int target_steps = static_cast<int>(std::ceil(
                     static_cast<double>(
                         std::max(1,
-                                 failed_transition_control.transition_steps)) *
+                                 failed_transition_control.num_steps)) *
                     std::pow(rescue_factor, rescue)));
-                last_transition_control_.transition_steps =
+                last_transition_control_.num_steps =
                     std::clamp(target_steps, 1, max_steps);
-                last_transition_control_.max_bisections = max_bisections;
+                last_transition_control_.max_cuts = max_bisections;
                 last_transition_control_.adaptive = true;
                 last_transition_control_.reason =
                     std::format("failure_rescue_{}", rescue);
-                adapter_->set_local_transition_controls(
-                    last_transition_control_.transition_steps,
-                    last_transition_control_.max_bisections);
-                if (!adapter_->apply_macro_boundary_sample(trial_sample_)) {
+                adapter_->set_transition(
+                    last_transition_control_.num_steps,
+                    last_transition_control_.max_cuts);
+                if (!adapter_->apply_sample(trial_sample_)) {
                     step.converged = false;
                     step.hard_failure = true;
-                    step.status_label =
+                    step.label =
                         "managed_xfem_failure_rescue_boundary_failed";
                     break;
                 }
-                step = adapter_->solve_current_pseudo_time_step(trial_sample_);
+                step = adapter_->solve_sample(trial_sample_);
             }
         }
         result.converged = step.converged && !step.hard_failure;
-        result.failure_cause = result.converged
-            ? SubModelFailureCause::None
-            : SubModelFailureCause::NewtonDiverged;
-        result.snes_iterations =
-            static_cast<PetscInt>(std::max(0, step.nonlinear_iterations));
-        result.function_norm = step.residual_norm;
+        result.failure = result.converged
+            ? FailureCause::none
+            : FailureCause::newton_diverged;
+        result.num_iter =
+            static_cast<PetscInt>(std::max(0, step.num_iter));
+        result.residual_norm = step.residual_norm;
         result.max_displacement =
-            trial_sample_.imposed_top_translation_m.cwiseAbs().maxCoeff();
+            trial_sample_.top_translation.cwiseAbs().maxCoeff();
 
         last_step_ = step;
         last_response_ = make_section_response_from_upscaling_(
-            adapter_->homogenized_section_response());
+            adapter_->response());
         trial_material_history_ =
             make_section_material_history_packet_(trial_sample_, last_response_);
         has_trial_material_history_ = true;
-        const auto crack_state = adapter_->local_crack_state();
+        const auto crack_state = adapter_->cracks();
         if (crack_state.report.num_cracks > 0 ||
             crack_state.report.fracture_history_available) {
             last_crack_summary_ = crack_state.report;
         } else {
             last_crack_summary_.num_cracked_points =
-                step.max_damage_indicator > 0.0 ? 1 : 0;
+                step.macro_damage > 0.0 ? 1 : 0;
             last_crack_summary_.num_cracks =
-                step.max_damage_indicator > 0.0 ? 1 : 0;
+                step.macro_damage > 0.0 ? 1 : 0;
             last_crack_summary_.damage_scalar_available = true;
-            last_crack_summary_.max_damage_scalar = step.max_damage_indicator;
+            last_crack_summary_.max_damage_scalar = step.macro_damage;
             last_crack_summary_.max_opening = 0.0;
         }
 
@@ -494,12 +494,12 @@ public:
     }
 
     [[nodiscard]] SectionResponse
-    section_response(double width, double height, double h_pert = 1.0e-6)
+    response(double width, double height, double h_pert = 1.0e-6)
     {
         auto response = last_response_;
         if (response.status == ResponseStatus::not_ready) {
             response = make_section_response_from_upscaling_(
-                adapter_ ? adapter_->homogenized_section_response()
+                adapter_ ? adapter_->response()
                          : UpscalingReport{});
         }
         response.requested = tangent_mode_;
@@ -559,19 +559,19 @@ public:
     }
 
     [[nodiscard]] Eigen::Matrix<double, 6, 6>
-    section_tangent(double width, double height, double h_pert = 1.0e-6)
+    tangent(double width, double height, double h_pert = 1.0e-6)
     {
-        return section_response(width, height, h_pert).tangent;
+        return response(width, height, h_pert).tangent;
     }
 
     [[nodiscard]] Eigen::Vector<double, 6>
-    section_forces(double width, double height)
+    resultants(double width, double height)
     {
-        return section_response(width, height).forces;
+        return response(width, height).forces;
     }
 
-    void commit_state() { commit_trial_state(); }
-    void revert_state() { restore_checkpoint(capture_checkpoint()); }
+    void commit() { commit_trial_state(); }
+    void revert() { restore(checkpoint()); }
 
     void commit_trial_state()
     {
@@ -584,10 +584,10 @@ public:
         has_committed_control_ = true;
     }
 
-    void end_of_step(double /*time*/)
+    void finish_step(double /*time*/)
     {
         if (adapter_ && has_trial_sample_) {
-            adapter_->activate_automatic_crack_plane_after_accepted_step(
+            adapter_->activate_planes(
                 trial_sample_);
         }
         ++step_count_;
@@ -595,103 +595,103 @@ public:
 
     void set_auto_commit(bool enabled) noexcept { auto_commit_ = enabled; }
 
-    [[nodiscard]] checkpoint_type capture_checkpoint() const
+    [[nodiscard]] checkpoint_type checkpoint() const
     {
         return checkpoint_type{
-            .kin_A = kin_A_,
-            .kin_B = kin_B_,
+            .face_a = kin_A_,
+            .face_b = kin_B_,
             .macro_state = macro_state_,
             .trial_sample = trial_sample_,
             .committed_sample = committed_sample_,
             .last_response = last_response_,
             .committed_response = committed_response_,
             .last_step = last_step_,
-            .last_result = last_result_,
+            .last_report = last_result_,
             .last_crack_summary = last_crack_summary_,
-            .trial_material_history = trial_material_history_,
-            .committed_material_history = committed_material_history_,
-            .adapter_checkpoint =
+            .trial_history = trial_material_history_,
+            .committed_history = committed_material_history_,
+            .adapter =
                 adapter_ ? std::optional<
-                               ReducedRCManagedXfemLocalModelAdapter::
+                               XfemPatch::
                                    checkpoint_type>{
-                               adapter_->capture_checkpoint()}
+                               adapter_->checkpoint()}
                          : std::nullopt,
             .committed_control = committed_control_,
-            .last_transition_control = last_transition_control_,
-            .adaptive_transition_policy = adaptive_transition_policy_,
+            .last_transition = last_transition_control_,
+            .transitions = adaptive_transition_policy_,
             .has_macro_state = has_macro_state_,
             .has_trial_sample = has_trial_sample_,
             .has_committed_sample = has_committed_sample_,
-            .has_trial_material_history = has_trial_material_history_,
-            .has_committed_material_history =
+            .has_trial_history = has_trial_material_history_,
+            .has_commit_history =
                 has_committed_material_history_,
             .has_committed_control = has_committed_control_,
             .auto_commit = auto_commit_,
-            .step_count = step_count_};
+            .num_steps = step_count_};
     }
 
-    void restore_checkpoint(const checkpoint_type& checkpoint)
+    void restore(const checkpoint_type& checkpoint)
     {
-        kin_A_ = checkpoint.kin_A;
-        kin_B_ = checkpoint.kin_B;
+        kin_A_ = checkpoint.face_a;
+        kin_B_ = checkpoint.face_b;
         macro_state_ = checkpoint.macro_state;
         trial_sample_ = checkpoint.trial_sample;
         committed_sample_ = checkpoint.committed_sample;
         committed_response_ = checkpoint.committed_response;
         last_response_ = checkpoint.last_response;
         last_step_ = checkpoint.last_step;
-        last_result_ = checkpoint.last_result;
+        last_result_ = checkpoint.last_report;
         last_crack_summary_ = checkpoint.last_crack_summary;
-        trial_material_history_ = checkpoint.trial_material_history;
-        committed_material_history_ = checkpoint.committed_material_history;
+        trial_material_history_ = checkpoint.trial_history;
+        committed_material_history_ = checkpoint.committed_history;
         committed_control_ = checkpoint.committed_control;
-        last_transition_control_ = checkpoint.last_transition_control;
-        adaptive_transition_policy_ = checkpoint.adaptive_transition_policy;
+        last_transition_control_ = checkpoint.last_transition;
+        adaptive_transition_policy_ = checkpoint.transitions;
         has_macro_state_ = checkpoint.has_macro_state;
         has_trial_sample_ = checkpoint.has_trial_sample;
         has_committed_sample_ = checkpoint.has_committed_sample;
-        has_trial_material_history_ = checkpoint.has_trial_material_history;
+        has_trial_material_history_ = checkpoint.has_trial_history;
         has_committed_material_history_ =
-            checkpoint.has_committed_material_history;
+            checkpoint.has_commit_history;
         has_committed_control_ = checkpoint.has_committed_control;
         auto_commit_ = checkpoint.auto_commit;
-        step_count_ = checkpoint.step_count;
-        if (checkpoint.adapter_checkpoint.has_value()) {
+        step_count_ = checkpoint.num_steps;
+        if (checkpoint.adapter.has_value()) {
             if (!adapter_) {
                 adapter_.emplace(options_);
             }
-            adapter_->set_vtk_output_profile(vtk_output_profile_);
-            adapter_->set_vtk_crack_filter_mode(vtk_crack_filter_mode_);
-            adapter_->set_vtk_gauss_field_profile(vtk_gauss_field_profile_);
-            adapter_->set_vtk_placement_frame(vtk_placement_frame_);
+            adapter_->set_vtk_level(vtk_output_profile_);
+            adapter_->set_crack_filter(vtk_crack_filter_mode_);
+            adapter_->set_point_fields(vtk_gauss_field_profile_);
+            adapter_->set_placement(vtk_placement_frame_);
             adapter_->set_vtk_emit_volume_fields(vtk_emit_volume_fields_);
             adapter_->set_automatic_crack_plane_activation_during_solve(
                 false);
-            adapter_->restore_checkpoint(*checkpoint.adapter_checkpoint);
+            adapter_->restore(*checkpoint.adapter);
             adapter_->set_automatic_crack_plane_activation_during_solve(
                 false);
-            initialized_ = checkpoint.adapter_checkpoint->initialized;
+            initialized_ = checkpoint.adapter->initialized;
         } else {
             adapter_.reset();
             initialized_ = false;
         }
         has_cached_fd_response_ = false;
-        if (!checkpoint.adapter_checkpoint.has_value() &&
+        if (!checkpoint.adapter.has_value() &&
             (has_trial_sample_ || has_committed_sample_) &&
             ensure_initialized_()) {
             const auto& sample =
                 has_trial_sample_ ? trial_sample_ : committed_sample_;
-            (void)adapter_->apply_macro_boundary_sample(sample);
-            (void)adapter_->solve_current_pseudo_time_step(sample);
+            (void)adapter_->apply_sample(sample);
+            (void)adapter_->solve_sample(sample);
         }
     }
 
-    [[nodiscard]] std::size_t parent_element_id() const noexcept
+    [[nodiscard]] std::size_t element_id() const noexcept
     {
         return parent_element_id_;
     }
 
-    [[nodiscard]] int step_count() const noexcept { return step_count_; }
+    [[nodiscard]] int num_steps() const noexcept { return step_count_; }
 
     [[nodiscard]] mat::CrackReport crack_summary() const noexcept
     {
@@ -699,59 +699,59 @@ public:
     }
 
     [[nodiscard]] const std::vector<
-        ReducedRCManagedLocalCrackPlaneSequenceRecord>&
-    crack_plane_sequence_records() const noexcept
+        PlaneRecord>&
+    plane_records() const noexcept
     {
         static const std::vector<
-            ReducedRCManagedLocalCrackPlaneSequenceRecord> empty{};
-        return adapter_ ? adapter_->crack_plane_sequence_records() : empty;
+            PlaneRecord> empty{};
+        return adapter_ ? adapter_->plane_records() : empty;
     }
 
-    void write_crack_plane_sequence_csv(
+    void write_plane_records(
         const std::filesystem::path& path) const
     {
         if (adapter_) {
-            adapter_->write_crack_plane_sequence_csv(path);
+            adapter_->write_plane_records(path);
         }
     }
 
-    void write_enriched_cell_integration_audit_csv(
+    void write_cell_volumes(
         const std::filesystem::path& path) const
     {
         if (adapter_) {
-            adapter_->write_enriched_cell_integration_audit_csv(path);
+            adapter_->write_cell_volumes(path);
         }
     }
 
-    [[nodiscard]] std::size_t active_crack_plane_count() const noexcept
+    [[nodiscard]] std::size_t num_active_planes() const noexcept
     {
-        return adapter_ ? adapter_->active_crack_plane_count() : 0;
+        return adapter_ ? adapter_->num_active_planes() : 0;
     }
 
-    [[nodiscard]] int last_active_crack_plane_id() const noexcept
+    [[nodiscard]] int last_plane_id() const noexcept
     {
-        return adapter_ ? adapter_->last_active_crack_plane_id() : 0;
+        return adapter_ ? adapter_->last_plane_id() : 0;
     }
 
-    [[nodiscard]] const SubModelSolverResult& last_solve_result() const noexcept
+    [[nodiscard]] const SolveReport& last_report() const noexcept
     {
         return last_result_;
     }
 
-    [[nodiscard]] const ReducedRCManagedLocalBoundarySample&
-    last_boundary_sample() const noexcept
+    [[nodiscard]] const SiteSample&
+    last_sample() const noexcept
     {
         return trial_sample_;
     }
 
-    [[nodiscard]] const ReducedRCManagedLocalBoundarySample&
-    committed_boundary_sample() const noexcept
+    [[nodiscard]] const SiteSample&
+    committed_sample() const noexcept
     {
         return committed_sample_;
     }
 
     [[nodiscard]] const SectionResponse&
-    last_section_response() const noexcept
+    last_response() const noexcept
     {
         return last_response_;
     }
@@ -761,29 +761,29 @@ public:
         return has_committed_sample_;
     }
 
-    [[nodiscard]] const ReducedRCManagedLocalPatchSpec& patch() const noexcept
+    [[nodiscard]] const PatchSpec& patch() const noexcept
     {
         return patch_;
     }
 
     [[nodiscard]] const history::Ledger&
-    trial_material_history_packet() const noexcept
+    trial_history() const noexcept
     {
         return trial_material_history_;
     }
 
     [[nodiscard]] const history::Ledger&
-    committed_material_history_packet() const noexcept
+    committed_history() const noexcept
     {
         return committed_material_history_;
     }
 
-    void configure_vtk_output(const std::filesystem::path& output_root)
+    void set_vtk_root(const std::filesystem::path& output_root)
     {
         vtk_output_dir_ =
             output_root /
             std::format("site_{:05}_element_{:05}",
-                        patch_.site_index,
+                        patch_.site,
                         parent_element_id_);
         std::filesystem::create_directories(vtk_output_dir_);
         pvd_mesh_.emplace(
@@ -797,7 +797,7 @@ public:
         vtk_output_configured_ = true;
     }
 
-    [[nodiscard]] ReducedRCManagedXfemLocalVTKSnapshot write_vtk_snapshot(
+    [[nodiscard]] ReducedRCManagedXfemLocalVTKSnapshot write_vtk(
         double time,
         int step_count,
         double min_abs_crack_opening = 0.0)
@@ -812,7 +812,7 @@ public:
             return snapshot;
         }
 
-        snapshot = adapter_->write_vtk_snapshot(
+        snapshot = adapter_->write_vtk(
             vtk_output_dir_,
             time,
             step_count,
@@ -852,7 +852,7 @@ public:
         return snapshot;
     }
 
-    [[nodiscard]] const std::filesystem::path& vtk_output_dir() const noexcept
+    [[nodiscard]] const std::filesystem::path& vtk_dir() const noexcept
     {
         return vtk_output_dir_;
     }
@@ -887,10 +887,10 @@ private:
             return true;
         }
         adapter_.emplace(options_);
-        adapter_->set_vtk_output_profile(vtk_output_profile_);
-        adapter_->set_vtk_crack_filter_mode(vtk_crack_filter_mode_);
-        adapter_->set_vtk_gauss_field_profile(vtk_gauss_field_profile_);
-        adapter_->set_vtk_placement_frame(vtk_placement_frame_);
+        adapter_->set_vtk_level(vtk_output_profile_);
+        adapter_->set_crack_filter(vtk_crack_filter_mode_);
+        adapter_->set_point_fields(vtk_gauss_field_profile_);
+        adapter_->set_placement(vtk_placement_frame_);
         adapter_->set_vtk_emit_volume_fields(vtk_emit_volume_fields_);
         adapter_->set_automatic_crack_plane_activation_during_solve(false);
         initialized_ = adapter_->initialize_managed_local_model(patch_);
@@ -922,7 +922,7 @@ private:
         return (1.0 - z) * a + z * b;
     }
 
-    [[nodiscard]] ReducedRCManagedLocalBoundarySample
+    [[nodiscard]] SiteSample
     make_sample_(double time) const
     {
         return make_sample_from_control_(time, current_control_vector_());
@@ -948,13 +948,13 @@ private:
         return control;
     }
 
-    [[nodiscard]] ReducedRCManagedLocalBoundarySample
+    [[nodiscard]] SiteSample
     make_sample_from_control_(double time,
                               const Eigen::Vector<double, 6>& control) const
     {
         const double z = std::clamp(patch_.crack_z_over_l, 0.0, 1.0);
         ReducedRCStructuralReplaySample sample{};
-        sample.site_index = patch_.site_index;
+        sample.site_index = patch_.site;
         sample.pseudo_time = time;
         sample.physical_time = time;
         sample.z_over_l = z;
@@ -978,7 +978,7 @@ private:
         auto boundary = make_reduced_rc_managed_local_boundary_sample(
             sample, patch_, static_cast<std::size_t>(step_count_),
             axial_strain);
-        detail::impose_macro_relative_top_translation(boundary,
+        detail::set_top_translation(boundary,
                                               relative_top_translation);
         return boundary;
     }
@@ -1006,7 +1006,7 @@ private:
     }
 
     [[nodiscard]] static Eigen::Vector<double, 6> sample_control_vector_(
-        const ReducedRCManagedLocalBoundarySample& sample) noexcept
+        const SiteSample& sample) noexcept
     {
         Eigen::Vector<double, 6> control = Eigen::Vector<double, 6>::Zero();
         control[0] = sample.axial_strain;
@@ -1037,14 +1037,14 @@ private:
         trial_sample_ = make_sample_from_control_(time, control);
         has_trial_sample_ = true;
         if (!ensure_initialized_() ||
-            !adapter_->apply_macro_boundary_sample(trial_sample_)) {
+            !adapter_->apply_sample(trial_sample_)) {
             response.status = ResponseStatus::solve_failed;
             return response;
         }
         const auto step =
-            adapter_->solve_current_pseudo_time_step(trial_sample_);
+            adapter_->solve_sample(trial_sample_);
         response = make_section_response_from_upscaling_(
-            adapter_->homogenized_section_response());
+            adapter_->response());
         if (!step.converged || step.hard_failure) {
             response.status = ResponseStatus::solve_failed;
         }
@@ -1086,7 +1086,7 @@ private:
             select_fd_step(q0, settings);
         fd.perturbation_sizes = perturbations;
 
-        const auto base_checkpoint = capture_checkpoint();
+        const auto base_checkpoint = checkpoint();
         const double time = has_trial_sample_
             ? trial_sample_.physical_time
             : static_cast<double>(step_count_);
@@ -1101,7 +1101,7 @@ private:
             Eigen::Vector<double, 6> qp = q0;
             qp[j] += h;
 
-            restore_checkpoint(base_checkpoint);
+            restore(base_checkpoint);
             const auto plus = evaluate_response_at_control_(time, qp);
             if (plus.status == ResponseStatus::solve_failed) {
                 ++fd.failed_perturbations;
@@ -1114,7 +1114,7 @@ private:
             if (settings.scheme == FdScheme::central) {
                 Eigen::Vector<double, 6> qm = q0;
                 qm[j] -= h;
-                restore_checkpoint(base_checkpoint);
+                restore(base_checkpoint);
                 const auto minus = evaluate_response_at_control_(time, qm);
                 if (minus.status != ResponseStatus::solve_failed) {
                     column = (plus.forces - minus.forces) / (2.0 * h);
@@ -1128,7 +1128,7 @@ private:
                 used_central;
         }
 
-        restore_checkpoint(base_checkpoint);
+        restore(base_checkpoint);
         check_tangent(fd, fd.tangent, settings);
         refresh_spectrum(fd);
         return fd;
@@ -1177,7 +1177,7 @@ private:
 
     [[nodiscard]] history::Ledger
     make_section_material_history_packet_(
-        const ReducedRCManagedLocalBoundarySample& sample,
+        const SiteSample& sample,
         const SectionResponse& response) const
     {
         history::Ledger packet = committed_material_history_;
@@ -1193,7 +1193,7 @@ private:
         key.site.element_id = parent_element_id_;
         key.site.section_point = response.site.section_point;
         key.role = history::Role::section;
-        key.site_index = patch_.site_index;
+        key.site_index = patch_.site;
         key.xi = sample.z_over_l;
         key.y = 0.0;
         key.z = sample.z_over_l;
@@ -1214,7 +1214,7 @@ private:
                 key,
                 std::move(eta),
                 std::move(q),
-                sample.pseudo_time,
+                sample.time,
                 sample.physical_time));
         return packet;
     }
@@ -1224,7 +1224,7 @@ private:
                                          double height) const
     {
         const double E = options_.concrete_elastic_modulus_mpa;
-        const double nu = options_.concrete_poisson_ratio;
+        const double nu = options_.nu;
         const double G = E / (2.0 * (1.0 + nu));
         const double area = width * height;
         constexpr double kappa_s = 5.0 / 6.0;
@@ -1246,18 +1246,18 @@ private:
     }
 
     std::size_t parent_element_id_{0};
-    ReducedRCManagedLocalPatchSpec patch_{};
-    ReducedRCManagedXfemLocalModelAdapterOptions options_{};
-    std::optional<ReducedRCManagedXfemLocalModelAdapter> adapter_{};
+    PatchSpec patch_{};
+    XfemPatchOptions options_{};
+    std::optional<XfemPatch> adapter_{};
     SectionKinematics kin_A_{};
     SectionKinematics kin_B_{};
     SectionState macro_state_{};
-    ReducedRCManagedLocalBoundarySample trial_sample_{};
-    ReducedRCManagedLocalBoundarySample committed_sample_{};
+    SiteSample trial_sample_{};
+    SiteSample committed_sample_{};
     SectionResponse last_response_{};
     SectionResponse committed_response_{};
-    ReducedRCManagedLocalStepResult last_step_{};
-    SubModelSolverResult last_result_{};
+    PatchReport last_step_{};
+    SolveReport last_result_{};
     mat::CrackReport last_crack_summary_{};
     bool initialized_{false};
     bool has_macro_state_{false};
@@ -1278,8 +1278,8 @@ private:
     bool has_cached_fd_response_{false};
     history::Ledger trial_material_history_{};
     history::Ledger committed_material_history_{};
-    ManagedXfemAdaptiveTransitionPolicy adaptive_transition_policy_{};
-    ManagedXfemTransitionControl last_transition_control_{};
+    TransitionOptions adaptive_transition_policy_{};
+    Transition last_transition_control_{};
     int step_count_{0};
     bool has_committed_control_{false};
     bool vtk_output_configured_{false};
@@ -1298,7 +1298,7 @@ private:
     std::optional<io::vtk::PvdWriter> pvd_rebar_{};
 };
 
-static_assert(LocalModelAdapter<ManagedXfemSubscaleEvolver>);
+static_assert(LocalModel<XfemLocal>);
 
 }  // namespace fall_n::fe2
 

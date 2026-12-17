@@ -126,7 +126,7 @@ struct SectionKinematics {
 
 template <typename BeamElementT, typename LocalStateT>
     requires BeamInterpolable<BeamElementT, LocalStateT>
-SectionKinematics extract_section_kinematics(
+SectionKinematics sample_section(
     const BeamElementT& element,
     const LocalStateT& u_loc,
     double xi)
@@ -183,7 +183,7 @@ SectionKinematics extract_section_kinematics(
 //      u_local(y,z) = u_c + θ × (0, y, z)
 //      u_global     = R^T · u_local(y,z)
 
-inline Eigen::Vector3d section_displacement_at(
+inline Eigen::Vector3d displacement_at(
     const SectionKinematics& kin, double y, double z)
 {
     const Eigen::Vector3d offset_local{0.0, y, z};
@@ -200,12 +200,12 @@ inline Eigen::Vector3d section_displacement_at(
 //  Projects the point into the beam's local frame to obtain (y, z),
 //  then evaluates the section displacement.
 
-inline Eigen::Vector3d displacement_at_global_point(
+inline Eigen::Vector3d displacement_at(
     const SectionKinematics& kin, const Eigen::Vector3d& P_global)
 {
     const Eigen::Vector3d offset_global = P_global - kin.centroid;
     const Eigen::Vector3d offset_local  = kin.R * offset_global;
-    return section_displacement_at(kin, offset_local[1], offset_local[2]);
+    return displacement_at(kin, offset_local[1], offset_local[2]);
 }
 
 
@@ -223,7 +223,7 @@ inline Eigen::Vector3d displacement_at_global_point(
 //      τ_xz = G · γ_z
 //      σ_yy = σ_zz = τ_yz = 0   (from beam theory assumptions)
 
-inline Eigen::Vector<double, 6> section_stress_at(
+inline Eigen::Vector<double, 6> stress_at(
     const SectionKinematics& kin, double y, double z)
 {
     Eigen::Vector<double, 6> sig = Eigen::Vector<double, 6>::Zero();
@@ -242,7 +242,7 @@ inline Eigen::Vector<double, 6> section_stress_at(
 //  section_strain_at — strain at local section point (y, z)
 // =============================================================================
 
-inline Eigen::Vector<double, 6> section_strain_at(
+inline Eigen::Vector<double, 6> strain_at(
     const SectionKinematics& kin, double y, double z)
 {
     Eigen::Vector<double, 6> eps = Eigen::Vector<double, 6>::Zero();
@@ -374,7 +374,7 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(
 
 template <typename DomainT>
 std::vector<std::pair<std::size_t, Eigen::Vector3d>>
-compute_boundary_displacements(
+boundary_values(
     const SectionKinematics& kin,
     const DomainT& domain,
     const std::vector<PetscInt>& boundary_node_ids)
@@ -398,7 +398,7 @@ compute_boundary_displacements(
         }
         const auto& node = domain.node(static_cast<std::size_t>(nid));
         const Eigen::Vector3d pos(node.coord(0), node.coord(1), node.coord(2));
-        const auto u_global = displacement_at_global_point(kin, pos);
+        const auto u_global = displacement_at(kin, pos);
         result.emplace_back(static_cast<std::size_t>(nid), u_global);
     }
 
@@ -435,13 +435,13 @@ struct SubModelResult {
 //  The mesh Z-axis is aligned with the beam axis.  The cross-section
 //  spans [-width/2, width/2] × [-height/2, height/2].
 
-struct SubModelSpec {
-    double section_width;
-    double section_height;
+struct LocalSpec {
+    double width;
+    double height;
     int    nx, ny, nz;
     mesh::Hex hex_order = mesh::Hex::hex8;
-    double longitudinal_bias_power = 1.0;
-    mesh::BiasEnd longitudinal_bias_location =
+    double bias_power = 1.0;
+    mesh::BiasEnd bias_end =
         mesh::BiasEnd::z_min;
 
     // ── Rebar configuration (optional — for MixedModel sub-models) ──
@@ -451,7 +451,7 @@ struct SubModelSpec {
     //  (reinforcement).  Each rebar bar is described by its (y,z) position
     //  within the cross-section, its area, and an index into rebar_materials.
 
-    struct RebarBar {
+    struct Bar {
         double y{0};          ///< cross-section y coordinate [m]
         double z{0};          ///< cross-section z coordinate [m]
         double area{0};       ///< bar area [m²]
@@ -460,7 +460,7 @@ struct SubModelSpec {
 
     /// Rebar bar layout within the section.
     /// Empty = homogeneous concrete (no truss elements).
-    std::vector<RebarBar> rebar_bars{};
+    std::vector<Bar> bars{};
 
     /// Rebar Young's modulus [MPa].
     double rebar_E{200000.0};
@@ -481,7 +481,7 @@ struct SubModelSpec {
 
     /// Whether this spec includes rebar.
     [[nodiscard]] bool has_rebar() const noexcept {
-        return !rebar_bars.empty();
+        return !bars.empty();
     }
 };
 
@@ -489,7 +489,7 @@ template <typename BeamElementT, typename LocalStateT>
 SubModelResult build_beam_submodel(
     const BeamElementT& element,
     const LocalStateT& u_loc,
-    const SubModelSpec& spec)
+    const LocalSpec& spec)
 {
     SubModelResult result;
 
@@ -508,24 +508,24 @@ SubModelResult build_beam_submodel(
     // Build prismatic mesh
     auto pspec = mesh::BoxSpec::along(
         A, B, up,
-        {.width = spec.section_width,
-         .height = spec.section_height,
+        {.width = spec.width,
+         .height = spec.height,
          .num_cells_x = spec.nx, .num_cells_y = spec.ny, .num_cells_z = spec.nz,
-         .longitudinal_bias_power = spec.longitudinal_bias_power,
-         .longitudinal_bias_location = spec.longitudinal_bias_location});
+         .longitudinal_bias_power = spec.bias_power,
+         .longitudinal_bias_location = spec.bias_end});
     auto [domain, grid] = mesh::make_box(pspec);
 
     // Extract section kinematics at both ends
-    result.kin_min_z = extract_section_kinematics(element, u_loc, -1.0);
-    result.kin_max_z = extract_section_kinematics(element, u_loc, +1.0);
+    result.kin_min_z = sample_section(element, u_loc, -1.0);
+    result.kin_max_z = sample_section(element, u_loc, +1.0);
 
     // Compute boundary displacements
     auto face_min = grid.face_nodes(mesh::BoxFace::z_min);
     auto face_max = grid.face_nodes(mesh::BoxFace::z_max);
 
-    result.bc_min_z = compute_boundary_displacements(
+    result.bc_min_z = boundary_values(
         result.kin_min_z, domain, face_min);
-    result.bc_max_z = compute_boundary_displacements(
+    result.bc_max_z = boundary_values(
         result.kin_max_z, domain, face_max);
 
     result.domain = std::move(domain);

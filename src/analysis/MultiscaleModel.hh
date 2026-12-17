@@ -10,7 +10,7 @@
 
 namespace fall_n::fe2 {
 
-template <typename MacroBridgeT, LocalModelAdapter LocalModelT>
+template <typename MacroBridgeT, LocalModel LocalModelT>
 class CoupledModel {
     MacroBridgeT macro_bridge_;
     std::vector<Site> sites_{};

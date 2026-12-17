@@ -104,7 +104,7 @@ reference_generalized_state(const BenchmarkCase& load_case)
     fe2::Coordinator coord;
     coord.add(make_ek(
         0, load_case.u_B, load_case.theta_B));
-    coord.build(fe2::SubModelSpec{width, height, 2, 2, 4});
+    coord.build(fe2::LocalSpec{width, height, 2, 2, 4});
 
     fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
     ev.set_regularization_policy(fe2::Correction::none, 0.0);
@@ -114,61 +114,61 @@ reference_generalized_state(const BenchmarkCase& load_case)
         return BenchmarkResult{load_case.name};
     }
 
-    ev.set_tangent_computation_mode(
+    ev.set_tangent_mode(
         fe2::TangentMode::condensed);
-    const auto current = ev.section_response(width, height, 1.0e-6);
+    const auto current = ev.response(width, height, 1.0e-6);
 
-    ev.set_tangent_computation_mode(
+    ev.set_tangent_mode(
         fe2::TangentMode::fd_only);
-    const auto previous = ev.section_response(width, height, 1.0e-6);
+    const auto previous = ev.response(width, height, 1.0e-6);
 
     const auto e_ref = reference_generalized_state(load_case);
-    const auto scales_f = fe2::make_section_operator_validation_scales(
+    const auto scales_f = fe2::make_scales(
         fe2::Norm::relative,
         width,
         height,
         e_ref);
-    const auto scales_sw = fe2::make_section_operator_validation_scales(
+    const auto scales_sw = fe2::make_scales(
         fe2::Norm::state_weighted,
         width,
         height,
         e_ref,
         current.forces);
-    const auto scales_de = fe2::make_section_operator_validation_scales(
+    const auto scales_de = fe2::make_scales(
         fe2::Norm::dual_energy,
         width,
         height,
         e_ref,
         current.forces);
 
-    const auto force_metrics_f = fe2::compute_section_vector_validation_metrics(
+    const auto force_metrics_f = fe2::measure_gap(
         current.forces, previous.forces, scales_f);
-    const auto force_metrics_sw = fe2::compute_section_vector_validation_metrics(
+    const auto force_metrics_sw = fe2::measure_gap(
         current.forces, previous.forces, scales_sw);
-    const auto force_metrics_de = fe2::compute_section_vector_validation_metrics(
+    const auto force_metrics_de = fe2::measure_gap(
         current.forces, previous.forces, scales_de);
-    const auto tangent_metrics_f = fe2::compute_section_operator_validation_metrics(
+    const auto tangent_metrics_f = fe2::measure_gap(
         current.tangent, previous.tangent, scales_f);
-    const auto tangent_metrics_sw = fe2::compute_section_operator_validation_metrics(
+    const auto tangent_metrics_sw = fe2::measure_gap(
         current.tangent, previous.tangent, scales_sw);
-    const auto tangent_metrics_de = fe2::compute_section_operator_validation_metrics(
+    const auto tangent_metrics_de = fe2::measure_gap(
         current.tangent, previous.tangent, scales_de);
 
-    ev.set_tangent_computation_mode(
+    ev.set_tangent_mode(
         fe2::TangentMode::condensed);
     const double iteration_cost = best_of_seconds(3, [&]() {
-        const auto response = ev.section_response(width, height, 1.0e-6);
+        const auto response = ev.response(width, height, 1.0e-6);
         (void)response;
     });
 
     BenchmarkResult result;
     result.name = load_case.name;
-    result.force_gap_f = force_metrics_f.relative_gap;
-    result.force_gap_sw = force_metrics_sw.relative_gap;
-    result.force_gap_de = force_metrics_de.relative_gap;
-    result.tangent_gap_f = tangent_metrics_f.relative_gap;
-    result.tangent_gap_sw = tangent_metrics_sw.relative_gap;
-    result.tangent_gap_de = tangent_metrics_de.relative_gap;
+    result.force_gap_f = force_metrics_f.gap;
+    result.force_gap_sw = force_metrics_sw.gap;
+    result.force_gap_de = force_metrics_de.gap;
+    result.tangent_gap_f = tangent_metrics_f.gap;
+    result.tangent_gap_sw = tangent_metrics_sw.gap;
+    result.tangent_gap_de = tangent_metrics_de.gap;
     result.accepted_f =
         result.force_gap_f <= force_tol && result.tangent_gap_f <= tangent_tol;
     result.accepted_sw =

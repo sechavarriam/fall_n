@@ -14,21 +14,21 @@ int main()
     fixed_site.activation_score = 3.0;
     fixed_site.selected_for_replay = true;
 
-    fe2::ReducedRCManagedLocalPatchSpec base{};
-    base.characteristic_length_m = 0.24;
+    fe2::PatchSpec base{};
+    base.length_m = 0.24;
     base.nx = 3;
     base.ny = 3;
     base.nz = 8;
 
     const auto fixed_patch =
         make_reduced_rc_macro_inferred_xfem_patch(fixed_site, base);
-    assert(fixed_patch.site_index == fixed_site.site_index);
-    assert(fixed_patch.crack_position_inferred_from_macro);
-    assert(fixed_patch.longitudinal_bias_location ==
+    assert(fixed_patch.site == fixed_site.site_index);
+    assert(fixed_patch.inferred_crack);
+    assert(fixed_patch.bias_end ==
            ReducedRCLocalLongitudinalBiasLocation::fixed_end);
     assert(std::abs(fixed_patch.crack_z_over_l - fixed_site.z_over_l) <
            1.0e-14);
-    assert(fixed_patch.longitudinal_bias_power > 1.0);
+    assert(fixed_patch.bias_power > 1.0);
 
     ReducedRCMacroEndpointDemand double_hinge{};
     double_hinge.fixed_end_score = 2.0;
@@ -40,11 +40,11 @@ int main()
             fixed_site,
             base,
             double_hinge);
-    assert(both_patch.longitudinal_bias_location ==
+    assert(both_patch.bias_end ==
            ReducedRCLocalLongitudinalBiasLocation::both_ends);
     assert(both_patch.double_hinge_bias_inferred_from_macro);
-    assert(both_patch.longitudinal_bias_power >
-           fixed_patch.longitudinal_bias_power);
+    assert(both_patch.bias_power >
+           fixed_patch.bias_power);
     assert(std::abs(both_patch.crack_z_over_l - 0.46) < 1.0e-14);
 
     ReducedRCMacroInferredXfemSitePolicy fallback_policy{};
@@ -57,7 +57,7 @@ int main()
                 .fixed_end_score = 0.1,
                 .loaded_end_score = 1.5},
             fallback_policy);
-    assert(loaded_patch.longitudinal_bias_location ==
+    assert(loaded_patch.bias_end ==
            ReducedRCLocalLongitudinalBiasLocation::loaded_end);
     assert(std::abs(loaded_patch.crack_z_over_l -
                     fallback_policy.fallback_loaded_end_crack_z_over_l) <
@@ -79,7 +79,7 @@ int main()
             .activation_time = 1.30});
     assert(macro_plane.source ==
            ReducedRCManagedLocalCrackPlaneSource::macro_inferred);
-    assert(macro_plane.plane_id == 4 && macro_plane.sequence_id == 3);
+    assert(macro_plane.id == 4 && macro_plane.sequence == 3);
     assert(macro_plane.activation_step == 65);
     assert(std::abs(macro_plane.activation_time - 1.30) < 1.0e-14);
     assert(std::abs(macro_plane.point[2] - 0.35) < 1.0e-14);
@@ -88,7 +88,7 @@ int main()
                   macro_plane.normal[1] * macro_plane.normal[1] +
                   macro_plane.normal[2] * macro_plane.normal[2]);
     assert(std::abs(normal_norm - 1.0) < 1.0e-12);
-    assert(macro_plane.criterion_value > 0.0);
+    assert(macro_plane.criterion > 0.0);
 
     const auto contains_z = [](const auto& candidates, double z_over_l) {
         for (const auto& candidate : candidates) {

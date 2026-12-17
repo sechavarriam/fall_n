@@ -114,14 +114,14 @@ int main()
         assert(elastic.is_acceptable(0.03, 6));
 
         // Activation probe.
-        const fe2::EnrichmentActivationProbe probe{
-            .site_kind = fe2::LocalModelKind::xfem_shifted_heaviside,
-            .damage_index = site.max_damage_indicator,
-            .principal_strain_magnitude =
+        const fe2::SiteIndicators probe{
+            .kind = fe2::LocalKind::xfem,
+            .damage = site.max_damage_indicator,
+            .principal_strain =
                 site.peak_abs_curvature_y * 0.5 * 0.100,
-            .macro_load_step = 20,
+            .macro_step = 20,
         };
-        const auto reason = fe2::classify_enrichment_activation(probe, {});
+        const auto reason = fe2::check_activation(probe, {});
 
         // Guarded synthetic.
         fe2::UpscalingReport guarded = elastic;
@@ -134,7 +134,7 @@ int main()
         guarded.num_iter = 3;
         max_guarded_frob = std::max(max_guarded_frob, guarded.residual_norm);
 
-        if (reason == fe2::EnrichmentActivationReason::activated) ++activated_count;
+        if (reason == fe2::Activation::activated) ++activated_count;
         if (guarded.is_acceptable(0.03, 6)) ++passed_gate_count;
     }
     // Top sites (highest demand) must activate. The lowest-demand site at

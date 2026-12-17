@@ -55,7 +55,7 @@ namespace fall_n::fe2::detail {
 //  extracts these values and injects them back into the global beam element's
 //  section constitutive relation.
 
-struct HomogenizedBeamSection {
+struct HomogenizedSection {
     //─── Effective material properties ──────────────────────────────────────
 
     /// Effective axial Young's modulus derived from <σ_xx> / <ε_xx>.
@@ -102,7 +102,7 @@ struct HomogenizedBeamSection {
 //  Rotation: σ_local = R · σ_global_tensor · Rᵀ  (tensor transformation)
 //  where R ∈ ℝ³ˣ³ is the beam rotation matrix (local_row · global_col).
 
-inline Eigen::Vector<double, 6> to_beam_local_stress(
+inline Eigen::Vector<double, 6> rotate_stress(
     const Eigen::Vector<double, 6>& sig_global,
     const Eigen::Matrix3d& R)
 {
@@ -147,12 +147,12 @@ inline Eigen::Vector<double, 6> to_beam_local_stress(
 //  carried in the SectionKinematics (kin_A from the MultiscaleSubModel).
 //  For the uniform-assumption approximation, My ≈ E_eff · I_y · κ_y.
 
-inline HomogenizedBeamSection homogenize(
-    const SubModelSolverResult& result,
+inline HomogenizedSection average_section(
+    const SolveReport& result,
     const LocalDomain&   sub,
     double width, double height)
 {
-    HomogenizedBeamSection hs;
+    HomogenizedSection hs;
     hs.E_eff  = result.E_eff;
     hs.G_eff  = result.G_eff;
     hs.width  = width;
@@ -163,7 +163,7 @@ inline HomogenizedBeamSection homogenize(
 
     // Project global average stress to beam local frame
     const Eigen::Vector<double, 6> sig_local =
-        to_beam_local_stress(result.avg_stress, R);
+        rotate_stress(result.avg_stress, R);
 
     // Section resultants using uniform-stress assumption
     const double A = hs.area();

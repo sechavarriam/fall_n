@@ -55,7 +55,7 @@ constexpr double kWidth = 0.20;
 constexpr double kHeight = 0.20;
 constexpr double kCurvature = 1.0e-4;
 
-using WrappedEvolver = fe2::ConjugateDownscalingLocalModel<fe2::NonlinearSubModelEvolver>;
+using WrappedEvolver = fe2::ConjugateLocal<fe2::NonlinearSubModelEvolver>;
 
 // Pure bending about y with face A clamped: face B rotates by kappa L and
 // moves down by kappa L^2 / 2 in z, so there is no distortion.
@@ -94,12 +94,12 @@ struct LocalRun {
 // One solve through the wrapper with the sequence of MultiscaleAnalysis:
 // checkpoint, kinematics, macro state, solve, homogenization, commit and
 // restore.
-[[nodiscard]] LocalRun run_local(fe2::ConjugateDownscalingSettings settings,
+[[nodiscard]] LocalRun run_local(fe2::ConjugateOptions settings,
                                  double macro_moment)
 {
     fe2::Coordinator coord;
     coord.add(make_ek(kCurvature));
-    coord.build(fe2::SubModelSpec{kWidth, kHeight, 2, 2, 4});
+    coord.build(fe2::LocalSpec{kWidth, kHeight, 2, 2, 4});
 
     fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
     ev.set_regularization_policy(fe2::Correction::none, 0.0);
@@ -116,22 +116,22 @@ struct LocalRun {
 
     LocalRun out;
     model.set_auto_commit(false);
-    const auto checkpoint = model.capture_checkpoint();
-    model.set_tangent_computation_mode(
+    const auto checkpoint = model.checkpoint();
+    model.set_tangent_mode(
         fe2::TangentMode::condensed);
-    model.update_kinematics(ek.face_a, ek.face_b);
-    model.update_macro_section_state(state);
+    model.drive(ek.face_a, ek.face_b);
+    model.set_macro_state(state);
     const auto solve = model.solve_step(0.0);
     out.converged = solve.converged;
     if (!out.converged) {
         return out;
     }
-    out.response = model.section_response(kWidth, kHeight, 1.0e-6);
-    out.applied_curvature = model.sectional_work_sample().applied_curvature;
+    out.response = model.response(kWidth, kHeight, 1.0e-6);
+    out.applied_curvature = model.work().applied_curvature;
     out.secant_before_commit = model.secant_stiffness();
     model.commit_trial_state();
     out.secant_after_commit = model.secant_stiffness();
-    model.restore_checkpoint(checkpoint);
+    model.restore(checkpoint);
     out.secant_after_restore = model.secant_stiffness();
     return out;
 }
@@ -143,7 +143,7 @@ void test_dual_on_real_evolver()
     std::cout << std::setprecision(8);
 
     // 1. Kinematic.
-    const auto kinematic = run_local(fe2::ConjugateDownscalingSettings{}, 0.0);
+    const auto kinematic = run_local(fe2::ConjugateOptions{}, 0.0);
     check(kinematic.converged, "kinematic: the local model converges");
     if (!kinematic.converged) {
         return;
@@ -161,11 +161,11 @@ void test_dual_on_real_evolver()
           "kinematic: the applied curvature is the chord curvature");
 
     // 2. Consistent dual.
-    fe2::ConjugateDownscalingSettings settings;
-    settings.mode = fe2::DownscalingOperator::Dual;
-    settings.elastic_flexural_stiffness = secant;
-    settings.section_width = kWidth;
-    settings.section_height = kHeight;
+    fe2::ConjugateOptions settings;
+    settings.downscaling = fe2::Downscaling::dual;
+    settings.bending_stiffness = secant;
+    settings.width = kWidth;
+    settings.height = kHeight;
 
     const auto dual = run_local(settings, m_kin);
     check(dual.converged, "consistent dual: the local model converges");

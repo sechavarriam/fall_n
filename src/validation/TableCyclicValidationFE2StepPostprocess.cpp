@@ -24,9 +24,9 @@ namespace {
          : std::numeric_limits<double>::quiet_NaN();
 }
 
-[[nodiscard]] bool has_attempted_local_state(const fe2::SubModelSolverResult& solve)
+[[nodiscard]] bool has_attempted_local_state(const fe2::SolveReport& solve)
 {
-    return solve.converged || solve.achieved_fraction > 0.0;
+    return solve.converged || solve.progress > 0.0;
 }
 
 } // namespace
@@ -42,12 +42,12 @@ FE2StepDiagnostics collect_fe2_step_diagnostics(
     diagnostics.submodel_cracks.reserve(analysis.model().num_sites());
 
     for (auto& ev : analysis.model().locals()) {
-        const auto& solve = ev.last_solve_result();
+        const auto& solve = ev.last_report();
         diagnostics.total_active_crack_history_points +=
-            solve.material_points_with_active_cracks;
+            solve.num_cracked;
         diagnostics.max_num_cracks_at_point = std::max(
             diagnostics.max_num_cracks_at_point,
-            solve.max_num_cracks_at_point);
+            solve.max_cracks);
         const auto cs = ev.crack_summary();
         diagnostics.total_cracked_gps += cs.num_cracked_points;
         diagnostics.total_cracks += cs.num_cracks;
@@ -95,18 +95,18 @@ FE2StepDiagnostics collect_fe2_failed_step_diagnostics(
     diagnostics.submodel_cracks.reserve(analysis.model().num_sites());
 
     for (auto& ev : analysis.model().locals()) {
-        const auto& solve = ev.last_solve_result();
+        const auto& solve = ev.last_report();
         diagnostics.total_active_crack_history_points +=
-            solve.material_points_with_active_cracks;
+            solve.num_cracked;
         diagnostics.max_num_cracks_at_point = std::max(
             diagnostics.max_num_cracks_at_point,
-            solve.max_num_cracks_at_point);
+            solve.max_cracks);
         if (!has_attempted_local_state(solve)) {
             diagnostics.submodel_cracks.push_back(0);
             continue;
         }
 
-        const auto cs = ev.last_attempted_crack_summary();
+        const auto cs = ev.trial_cracks();
         diagnostics.total_cracked_gps += cs.num_cracked_points;
         diagnostics.total_cracks += cs.num_cracks;
         if (cs.damage_scalar_available) {

@@ -131,9 +131,9 @@ static void test_fe2_setup_keeps_submodels_alive_after_context_return()
 
         const auto& locals = ctx.analysis->model().locals();
         for (std::size_t i = 0; i < locals.size(); ++i) {
-            assert(&locals[i].sub_model() == &ctx.coordinator->domains()[i]);
-            assert(!locals[i].sub_model().nodes_a.empty());
-            assert(!locals[i].sub_model().nodes_b.empty());
+            assert(&locals[i].domain() == &ctx.coordinator->domains()[i]);
+            assert(!locals[i].domain().nodes_a.empty());
+            assert(!locals[i].domain().nodes_b.empty());
         }
     }
 

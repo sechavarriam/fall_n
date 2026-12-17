@@ -301,7 +301,7 @@ inline void write_fe2_solver_diagnostics_row(
 
     for (std::size_t i = 0; i < locals.size(); ++i) {
         const auto* response = (i < responses.size()) ? &responses[i] : nullptr;
-        const auto& solve = locals[i].last_solve_result();
+        const auto& solve = locals[i].last_report();
         os << ","
            << (response ? to_string(response->status) : "MissingResponse")
            << ","
@@ -318,26 +318,26 @@ inline void write_fe2_solver_diagnostics_row(
            << ","
            << (response ? response->tangent_nonpositive_diagonal_entries : 0)
            << ","
-           << to_string(solve.stage) << ","
-           << to_string(solve.failure_cause) << ","
+           << to_string(solve.route) << ","
+           << to_string(solve.failure) << ","
            << (solve.converged ? 1 : 0) << ","
-           << solve.snes_reason << ","
-           << solve.snes_iterations << ","
-           << solve.function_norm << ","
-           << (solve.used_arc_length ? 1 : 0) << ","
-           << solve.adaptive_substeps << ","
-           << solve.adaptive_bisections << ","
-           << solve.adaptive_tail_rescue_attempts << ","
-           << solve.achieved_fraction << ","
-           << solve.adaptive_tail_rescue_trigger_fraction << ","
-           << solve.failed_target_fraction << ","
-           << solve.failed_step_fraction << ","
-           << solve.minimum_step_fraction << ","
-           << solve.failed_substep_index << ","
-           << solve.material_points_with_active_cracks << ","
-           << solve.max_num_cracks_at_point << ","
+           << solve.reason << ","
+           << solve.num_iter << ","
+           << solve.residual_norm << ","
+           << (solve.substepped ? 1 : 0) << ","
+           << solve.num_substeps << ","
+           << solve.num_cuts << ","
+           << solve.num_rescues << ","
+           << solve.progress << ","
+           << solve.rescue_from << ","
+           << solve.failed_target << ","
+           << solve.failed_step << ","
+           << solve.min_step << ","
+           << solve.failed_index << ","
+           << solve.num_cracked << ","
+           << solve.max_cracks << ","
            << solve.max_displacement << ","
-           << solve.max_stress_vm;
+           << solve.max_von_mises;
     }
     os << "\n";
 }

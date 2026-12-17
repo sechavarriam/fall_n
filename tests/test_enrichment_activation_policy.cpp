@@ -7,93 +7,93 @@
 using namespace fall_n;
 
 TEST_CASE("default activation thresholds") {
-    fe2::EnrichmentActivationThresholds th{};
-    CHECK(th.damage_threshold == 0.20);
-    CHECK(th.activation_macro_step == 10);
+    fe2::EnrichmentOptions th{};
+    CHECK(th.min_damage == 0.20);
+    CHECK(th.first_step == 10);
 }
 
 TEST_CASE("a continuum smeared site is never a candidate") {
     // Rejected even with high damage.
-    fe2::EnrichmentActivationThresholds th{};
-    fe2::EnrichmentActivationProbe p{
-        .site_kind = fe2::LocalModelKind::continuum_smeared,
-        .damage_index = 0.95,
-        .principal_strain_magnitude = 1.0e-2,
-        .macro_load_step = 50};
-    CHECK(!fe2::should_activate_enrichment(p, th));
-    CHECK(fe2::classify_enrichment_activation(p, th) ==
-          fe2::EnrichmentActivationReason::rejected_unsupported_site_kind);
+    fe2::EnrichmentOptions th{};
+    fe2::SiteIndicators p{
+        .kind = fe2::LocalKind::continuum,
+        .damage = 0.95,
+        .principal_strain = 1.0e-2,
+        .macro_step = 50};
+    CHECK(!fe2::can_enrich(p, th));
+    CHECK(fe2::check_activation(p, th) ==
+          fe2::Activation::unsupported);
 }
 
 TEST_CASE("an XFEM site before the activation step is rejected") {
-    fe2::EnrichmentActivationThresholds th{};
-    fe2::EnrichmentActivationProbe p{
-        .site_kind = fe2::LocalModelKind::xfem_shifted_heaviside,
-        .damage_index = 0.5,
-        .principal_strain_magnitude = 1.0e-2,
-        .macro_load_step = 5};
-    CHECK(!fe2::should_activate_enrichment(p, th));
-    CHECK(fe2::classify_enrichment_activation(p, th) ==
-          fe2::EnrichmentActivationReason::rejected_below_macro_step_gate);
+    fe2::EnrichmentOptions th{};
+    fe2::SiteIndicators p{
+        .kind = fe2::LocalKind::xfem,
+        .damage = 0.5,
+        .principal_strain = 1.0e-2,
+        .macro_step = 5};
+    CHECK(!fe2::can_enrich(p, th));
+    CHECK(fe2::check_activation(p, th) ==
+          fe2::Activation::early_step);
 }
 
 TEST_CASE("an undamaged XFEM site is rejected") {
-    fe2::EnrichmentActivationThresholds th{};
-    fe2::EnrichmentActivationProbe p{
-        .site_kind = fe2::LocalModelKind::xfem_shifted_heaviside,
-        .damage_index = 0.05,
-        .principal_strain_magnitude = 1.0e-2,
-        .macro_load_step = 20};
-    CHECK(!fe2::should_activate_enrichment(p, th));
-    CHECK(fe2::classify_enrichment_activation(p, th) ==
-          fe2::EnrichmentActivationReason::rejected_below_damage_threshold);
+    fe2::EnrichmentOptions th{};
+    fe2::SiteIndicators p{
+        .kind = fe2::LocalKind::xfem,
+        .damage = 0.05,
+        .principal_strain = 1.0e-2,
+        .macro_step = 20};
+    CHECK(!fe2::can_enrich(p, th));
+    CHECK(fe2::check_activation(p, th) ==
+          fe2::Activation::low_damage);
 }
 
 TEST_CASE("a damaged XFEM site with a small principal strain is rejected") {
-    fe2::EnrichmentActivationThresholds th{};
-    fe2::EnrichmentActivationProbe p{
-        .site_kind = fe2::LocalModelKind::xfem_shifted_heaviside,
-        .damage_index = 0.5,
-        .principal_strain_magnitude = 1.0e-4,
-        .macro_load_step = 20};
-    CHECK(!fe2::should_activate_enrichment(p, th));
-    CHECK(fe2::classify_enrichment_activation(p, th) ==
-          fe2::EnrichmentActivationReason::
-              rejected_below_principal_strain_threshold);
+    fe2::EnrichmentOptions th{};
+    fe2::SiteIndicators p{
+        .kind = fe2::LocalKind::xfem,
+        .damage = 0.5,
+        .principal_strain = 1.0e-4,
+        .macro_step = 20};
+    CHECK(!fe2::can_enrich(p, th));
+    CHECK(fe2::check_activation(p, th) ==
+          fe2::Activation::
+              low_strain);
 }
 
 TEST_CASE("a site that passes every gate is activated") {
-    fe2::EnrichmentActivationThresholds th{};
-    fe2::EnrichmentActivationProbe p{
-        .site_kind = fe2::LocalModelKind::xfem_shifted_heaviside,
-        .damage_index = 0.30,
-        .principal_strain_magnitude = 5.0e-3,
-        .macro_load_step = 12};
-    CHECK(fe2::should_activate_enrichment(p, th));
-    CHECK(fe2::classify_enrichment_activation(p, th) ==
-          fe2::EnrichmentActivationReason::activated);
+    fe2::EnrichmentOptions th{};
+    fe2::SiteIndicators p{
+        .kind = fe2::LocalKind::xfem,
+        .damage = 0.30,
+        .principal_strain = 5.0e-3,
+        .macro_step = 12};
+    CHECK(fe2::can_enrich(p, th));
+    CHECK(fe2::check_activation(p, th) ==
+          fe2::Activation::activated);
 }
 
 TEST_CASE("values equal to the thresholds pass the gates") {
-    fe2::EnrichmentActivationThresholds th{};
-    fe2::EnrichmentActivationProbe p{
-        .site_kind = fe2::LocalModelKind::xfem_shifted_heaviside,
-        .damage_index = th.damage_threshold,
-        .principal_strain_magnitude = th.principal_strain_threshold,
-        .macro_load_step = th.activation_macro_step};
-    CHECK(fe2::should_activate_enrichment(p, th));
+    fe2::EnrichmentOptions th{};
+    fe2::SiteIndicators p{
+        .kind = fe2::LocalKind::xfem,
+        .damage = th.min_damage,
+        .principal_strain = th.min_strain,
+        .macro_step = th.first_step};
+    CHECK(fe2::can_enrich(p, th));
 }
 
 TEST_CASE("permissive thresholds activate a probe the defaults reject") {
-    fe2::EnrichmentActivationProbe p{
-        .site_kind = fe2::LocalModelKind::xfem_shifted_heaviside,
-        .damage_index = 0.10,
-        .principal_strain_magnitude = 1.0e-3,
-        .macro_load_step = 5};
-    CHECK(!fe2::should_activate_enrichment(p));
-    fe2::EnrichmentActivationThresholds permissive{
-        .damage_threshold = 0.05,
-        .principal_strain_threshold = 5.0e-4,
-        .activation_macro_step = 0};
-    CHECK(fe2::should_activate_enrichment(p, permissive));
+    fe2::SiteIndicators p{
+        .kind = fe2::LocalKind::xfem,
+        .damage = 0.10,
+        .principal_strain = 1.0e-3,
+        .macro_step = 5};
+    CHECK(!fe2::can_enrich(p));
+    fe2::EnrichmentOptions permissive{
+        .min_damage = 0.05,
+        .min_strain = 5.0e-4,
+        .first_step = 0};
+    CHECK(fe2::can_enrich(p, permissive));
 }

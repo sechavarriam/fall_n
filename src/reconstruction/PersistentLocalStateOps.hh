@@ -8,7 +8,7 @@
 namespace fall_n::fe2::detail {
 
 template <typename ModelT>
-class PersistentLocalStateOps {
+class StateOps {
     ModelT* model_{nullptr};
     Vec displacement_{nullptr};
 
@@ -33,14 +33,14 @@ class PersistentLocalStateOps {
     }
 
 public:
-    PersistentLocalStateOps() = default;
+    StateOps() = default;
 
-    PersistentLocalStateOps(ModelT* model, Vec displacement) noexcept
+    StateOps(ModelT* model, Vec displacement) noexcept
         : model_{model}
         , displacement_{displacement}
     {}
 
-    void sync_state_vector() const
+    void sync() const
     {
         with_total_local_displacement_([&](Vec u_local) {
             VecCopy(u_local, model_->displacement());
@@ -57,7 +57,7 @@ public:
         });
     }
 
-    void revert_state() const
+    void revert() const
     {
         if (!model_) {
             return;

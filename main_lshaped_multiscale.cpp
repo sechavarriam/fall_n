@@ -522,8 +522,8 @@ int main(int argc, char* argv[]) {
         const auto* beam = se.as<BeamElemT>();
         const auto u_e = se.gather(model.displacement());
 
-        auto kin_A = fe2::extract_section_kinematics(*beam, u_e, -1.0);
-        auto kin_B = fe2::extract_section_kinematics(*beam, u_e, +1.0);
+        auto kin_A = fe2::sample_section(*beam, u_e, -1.0);
+        auto kin_B = fe2::sample_section(*beam, u_e, +1.0);
         kin_A.E = EC_COL; kin_A.G = GC_COL; kin_A.nu = NU_RC;
         kin_B.E = EC_COL; kin_B.G = GC_COL; kin_B.nu = NU_RC;
 
@@ -543,9 +543,9 @@ int main(int argc, char* argv[]) {
         coordinator.add(extract_beam_kinematics(e_idx));
     }
 
-    coordinator.build(fe2::SubModelSpec{
-        .section_width  = COL_B,
-        .section_height = COL_H,
+    coordinator.build(fe2::LocalSpec{
+        .width  = COL_B,
+        .height = COL_H,
         .nx = SUB_NX,
         .ny = SUB_NY,
         .nz = SUB_NZ,
@@ -576,7 +576,7 @@ int main(int argc, char* argv[]) {
                 sub, COL_FPC,
                 make_default_submodel_concrete_factory(
                     COL_FPC,
-                    fe2::NonlinearSubModelEvolver::default_local_length_scale_mm(sub),
+                    fe2::NonlinearSubModelEvolver::band_length_mm(sub),
                     false,
                     kobathe3d_options_from_environment()),
                 make_default_submodel_rebar_factory(),
@@ -598,7 +598,7 @@ int main(int argc, char* argv[]) {
         MacroBridge{model}};
 
     for (auto& ev : nl_evolvers) {
-        const auto eid = ev.parent_element_id();
+        const auto eid = ev.element_id();
         ms_model.add(
             ms_model.bridge().find_site(eid),
             std::move(ev));

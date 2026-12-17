@@ -18,7 +18,7 @@ struct MockManagedLocalModel {
     fall_n::fe2::UpscalingReport last_response{};
 
     bool initialize_managed_local_model(
-        const fall_n::fe2::ReducedRCManagedLocalPatchSpec& patch)
+        const fall_n::fe2::PatchSpec& patch)
     {
         ++initialize_count;
         last_response.strain_ref = Eigen::VectorXd::Zero(2);
@@ -28,44 +28,44 @@ struct MockManagedLocalModel {
         last_response.resultants = Eigen::VectorXd::Zero(2);
         last_response.converged = true;
         return patch.independent_domain_and_mesh &&
-               patch.characteristic_length_m > 0.0;
+               patch.length_m > 0.0;
     }
 
-    bool apply_macro_boundary_sample(
-        const fall_n::fe2::ReducedRCManagedLocalBoundarySample& sample)
+    bool apply_sample(
+        const fall_n::fe2::SiteSample& sample)
     {
         ++apply_count;
-        last_tip_drift_m = sample.imposed_top_translation_m.x();
+        last_tip_drift_m = sample.top_translation.x();
         last_rotation_y_rad = sample.imposed_top_rotation_rad.y();
-        return sample.site_index == 0;
+        return sample.site == 0;
     }
 
-    fall_n::fe2::ReducedRCManagedLocalStepResult solve_current_pseudo_time_step(
-        const fall_n::fe2::ReducedRCManagedLocalBoundarySample& sample)
+    fall_n::fe2::PatchReport solve_sample(
+        const fall_n::fe2::SiteSample& sample)
     {
         ++solve_count;
         if (fail_on_second_solve && solve_count == 2) {
-            return fall_n::fe2::ReducedRCManagedLocalStepResult{
+            return fall_n::fe2::PatchReport{
                 .converged = false,
                 .hard_failure = true,
-                .status_label = "mock_local_failure"};
+                .label = "mock_local_failure"};
         }
         accumulated_work += std::abs(sample.macro_work_increment_mn_mm);
         last_response.strain_ref(1) = sample.curvature_y;
         last_response.resultants = last_response.tangent * last_response.strain_ref;
-        return fall_n::fe2::ReducedRCManagedLocalStepResult{
+        return fall_n::fe2::PatchReport{
             .converged = true,
-            .nonlinear_iterations = 3,
+            .num_iter = 3,
             .elapsed_seconds = 0.01,
             .residual_norm = 1.0e-8,
-            .local_work_increment_mn_mm =
+            .macro_work =
                 sample.macro_work_increment_mn_mm,
-            .max_damage_indicator = sample.macro_damage_indicator,
-            .peak_abs_steel_stress_mpa =
+            .macro_damage = sample.macro_damage_indicator,
+            .macro_steel =
                 std::abs(sample.macro_steel_stress_mpa)};
     }
 
-    fall_n::fe2::UpscalingReport homogenized_section_response()
+    fall_n::fe2::UpscalingReport response()
     {
         last_response.residual_norm = 1.0e-8;
         last_response.num_iter = 3;
@@ -117,10 +117,10 @@ int main()
     using namespace fall_n;
     static_assert(ReducedRCManagedLocalModelAdapter<MockManagedLocalModel>);
 
-    fe2::ReducedRCManagedLocalPatchSpec patch{};
-    patch.site_index = 0;
+    fe2::PatchSpec patch{};
+    patch.site = 0;
     patch.z_over_l = 0.02;
-    patch.characteristic_length_m = 0.10;
+    patch.length_m = 0.10;
     patch.nx = 3;
     patch.ny = 3;
     patch.nz = 8;
@@ -139,7 +139,7 @@ int main()
     assert(result.total_nonlinear_iterations == 9);
     assert(std::abs(model.last_tip_drift_m + 0.200) < 1.0e-12);
     assert(std::abs(model.last_rotation_y_rad -
-                    history.back().curvature_y * patch.characteristic_length_m)
+                    history.back().curvature_y * patch.length_m)
            < 1.0e-12);
     assert(std::abs(result.accumulated_abs_work_mn_mm - 5.0) < 1.0e-12);
     assert(std::abs(result.peak_abs_steel_stress_mpa - 455.0) < 1.0e-12);
@@ -172,14 +172,14 @@ int main()
 
     const auto boundary = make_reduced_rc_managed_local_boundary_sample(
         history[1], patch, 1, 1.0e-4);
-    assert(std::abs(boundary.imposed_top_translation_m.x() - 0.100) <
+    assert(std::abs(boundary.top_translation.x() - 0.100) <
            1.0e-12);
-    assert(std::abs(boundary.imposed_top_translation_m.z() - 1.0e-5) <
+    assert(std::abs(boundary.top_translation.z() - 1.0e-5) <
            1.0e-12);
     assert(std::abs(boundary.imposed_top_rotation_rad.z() -
-                    history[1].curvature_z * patch.characteristic_length_m) <
+                    history[1].curvature_z * patch.length_m) <
            1.0e-12);
-    assert(boundary.sample_index == 1);
+    assert(boundary.index == 1);
 
     std::printf("[managed-local-model-replay] completed steps=%zu "
                 "model_instances=%zu D11=%.3f\n",

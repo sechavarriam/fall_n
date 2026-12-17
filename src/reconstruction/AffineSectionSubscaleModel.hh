@@ -10,25 +10,25 @@
 
 namespace fall_n::fe2 {
 
-struct AffineSectionSubscaleSolveResult {
+struct AffineReport {
     bool converged{true};
 };
 
-class AffineSectionSubscaleModel {
+class AffineLocal {
 public:
-    using driving_state_type = SectionSubproblemDrivingState;
-    using effective_operator_type = SectionResponse;
+    using drive_type = SectionDrive;
+    using response_type = SectionResponse;
 
     struct checkpoint_type {
-        SectionSubproblemDrivingState applied_driving{};
-        SectionSubproblemDrivingState committed_driving{};
+        SectionDrive applied_driving{};
+        SectionDrive committed_driving{};
         SectionResponse trial_response{};
         SectionResponse committed_response{};
         bool has_trial{false};
         bool auto_commit{true};
-        int solve_calls{0};
-        int commit_trial_calls{0};
-        int end_of_step_calls{0};
+        int num_solves{0};
+        int num_commits{0};
+        int num_finishes{0};
     };
 
 private:
@@ -37,8 +37,8 @@ private:
         Eigen::Matrix<double, 6, 6>::Identity()};
     Eigen::Vector<double, 6> bias_{Eigen::Vector<double, 6>::Zero()};
 
-    SectionSubproblemDrivingState applied_driving_{};
-    SectionSubproblemDrivingState committed_driving_{};
+    SectionDrive applied_driving_{};
+    SectionDrive committed_driving_{};
     SectionResponse trial_response_{};
     SectionResponse committed_response_{};
 
@@ -62,7 +62,7 @@ private:
     }
 
     [[nodiscard]] static Eigen::Vector<double, 6>
-    reduced_driving_strain_(const SectionSubproblemDrivingState& driving)
+    reduced_driving_strain_(const SectionDrive& driving)
     {
         return 0.5 * (
             generalized_strain_(driving.face_a)
@@ -70,7 +70,7 @@ private:
     }
 
     [[nodiscard]] SectionResponse
-    build_response_(const SectionSubproblemDrivingState& driving) const
+    build_response_(const SectionDrive& driving) const
     {
         SectionResponse response;
         response.strain_ref = reduced_driving_strain_(driving);
@@ -101,9 +101,9 @@ private:
     }
 
 public:
-    AffineSectionSubscaleModel() = default;
+    AffineLocal() = default;
 
-    explicit AffineSectionSubscaleModel(
+    explicit AffineLocal(
         std::size_t parent_element_id,
         const Eigen::Matrix<double, 6, 6>& tangent,
         const Eigen::Vector<double, 6>& bias =
@@ -114,19 +114,19 @@ public:
         , committed_response_{build_response_(committed_driving_)}
     {}
 
-    void update_kinematics(const SectionKinematics& kin_A,
+    void drive(const SectionKinematics& kin_A,
                            const SectionKinematics& kin_B)
     {
         applied_driving_.face_a = kin_A;
         applied_driving_.face_b = kin_B;
     }
 
-    void apply_driving_state(const SectionSubproblemDrivingState& driving)
+    void apply_driving_state(const SectionDrive& driving)
     {
-        update_kinematics(driving.face_a, driving.face_b);
+        drive(driving.face_a, driving.face_b);
     }
 
-    [[nodiscard]] AffineSectionSubscaleSolveResult solve_step(double)
+    [[nodiscard]] AffineReport solve_step(double)
     {
         ++solve_calls_;
         trial_response_ = build_response_(applied_driving_);
@@ -138,37 +138,37 @@ public:
     }
 
     [[nodiscard]] Eigen::Matrix<double, 6, 6>
-    section_tangent(double, double, double) const
+    tangent(double, double, double) const
     {
         return active_response_().tangent;
     }
 
     [[nodiscard]] Eigen::Vector<double, 6>
-    section_forces(double, double) const
+    resultants(double, double) const
     {
         return active_response_().forces;
     }
 
     [[nodiscard]] SectionResponse
-    section_response(double, double, double) const
+    response(double, double, double) const
     {
         return active_response_();
     }
 
     [[nodiscard]] SectionResponse
-    effective_operator(const SectionEffectiveOperatorRequest&) const
+    effective_operator(const SectionRequest&) const
     {
         return active_response_();
     }
 
-    void commit_state()
+    void commit()
     {
         committed_response_ = active_response_();
         committed_driving_ = applied_driving_;
         has_trial_ = false;
     }
 
-    void revert_state()
+    void revert()
     {
         applied_driving_ = committed_driving_;
         trial_response_ = committed_response_;
@@ -183,7 +183,7 @@ public:
         ++commit_trial_calls_;
     }
 
-    void end_of_step(double)
+    void finish_step(double)
     {
         ++end_of_step_calls_;
     }
@@ -193,7 +193,7 @@ public:
         auto_commit_ = enabled;
     }
 
-    [[nodiscard]] checkpoint_type capture_checkpoint() const
+    [[nodiscard]] checkpoint_type checkpoint() const
     {
         return {
             applied_driving_,
@@ -208,7 +208,7 @@ public:
         };
     }
 
-    void restore_checkpoint(const checkpoint_type& checkpoint)
+    void restore(const checkpoint_type& checkpoint)
     {
         applied_driving_ = checkpoint.applied_driving;
         committed_driving_ = checkpoint.committed_driving;
@@ -216,22 +216,22 @@ public:
         committed_response_ = checkpoint.committed_response;
         has_trial_ = checkpoint.has_trial;
         auto_commit_ = checkpoint.auto_commit;
-        solve_calls_ = checkpoint.solve_calls;
-        commit_trial_calls_ = checkpoint.commit_trial_calls;
-        end_of_step_calls_ = checkpoint.end_of_step_calls;
+        solve_calls_ = checkpoint.num_solves;
+        commit_trial_calls_ = checkpoint.num_commits;
+        end_of_step_calls_ = checkpoint.num_finishes;
     }
 
-    [[nodiscard]] std::size_t parent_element_id() const
+    [[nodiscard]] std::size_t element_id() const
     {
         return parent_element_id_;
     }
 
-    [[nodiscard]] int solve_calls() const noexcept { return solve_calls_; }
-    [[nodiscard]] int commit_trial_calls() const noexcept
+    [[nodiscard]] int num_solves() const noexcept { return solve_calls_; }
+    [[nodiscard]] int num_commits() const noexcept
     {
         return commit_trial_calls_;
     }
-    [[nodiscard]] int end_of_step_calls() const noexcept
+    [[nodiscard]] int num_finishes() const noexcept
     {
         return end_of_step_calls_;
     }
@@ -240,19 +240,19 @@ public:
 // The affine model is plain Eigen arithmetic on its own members: it makes no PETSc call and
 // shares no state between instances, so OpenMPExecutor may run several of them at once.
 template <>
-inline constexpr bool thread_safe_local<AffineSectionSubscaleModel> = true;
+inline constexpr bool thread_safe_local<AffineLocal> = true;
 
 static_assert(
     RequestedSubscaleModel<
-        AffineSectionSubscaleModel,
-        SectionSubproblemDrivingState,
-        SectionEffectiveOperatorRequest,
+        AffineLocal,
+        SectionDrive,
+        SectionRequest,
         SectionResponse>,
     "AffineSectionSubscaleModel must satisfy the generic requested subscale "
     "contract");
 
 static_assert(
-    LocalModelAdapter<AffineSectionSubscaleModel>,
+    LocalModel<AffineLocal>,
     "AffineSectionSubscaleModel must satisfy the current FE2 section-local "
     "contract");
 

@@ -27,7 +27,7 @@
 
 namespace fall_n::fe2::detail {
 
-class LocalVTKOutputWriter {
+class VtkWriter {
     std::optional<io::vtk::PvdWriter> pvd_mesh_{};
     std::optional<io::vtk::PvdWriter> pvd_gauss_{};
     std::optional<io::vtk::PvdWriter> pvd_cracks_{};
@@ -56,7 +56,7 @@ class LocalVTKOutputWriter {
                profile_ != io::vtk::OutputLevel::minimal;
     }
 
-    struct RebarBondSlipSample {
+    struct BondSample {
         bool valid{false};
         Eigen::Vector3d slip{Eigen::Vector3d::Zero()};
         Eigen::Vector3d force{Eigen::Vector3d::Zero()};
@@ -441,12 +441,12 @@ class LocalVTKOutputWriter {
 
         PetscSection local_section = nullptr;
         DMGetLocalSection(dm, &local_section);
-        std::map<PetscInt, RebarBondSlipSample> bond_slip_samples;
+        std::map<PetscInt, BondSample> bond_slip_samples;
         if (penalty_couplings && local_section) {
             for (const auto& pc : *penalty_couplings) {
                 const auto gap =
                     rc::penalty_coupling_gap(pc, local_section, u_arr);
-                RebarBondSlipSample sample;
+                BondSample sample;
                 sample.valid = true;
                 for (int d = 0; d < 3; ++d) {
                     const auto response = penalty_law.evaluate(
@@ -461,7 +461,7 @@ class LocalVTKOutputWriter {
         }
 
         const auto node_bond_slip_sample =
-            [&](PetscInt sieve_point) -> RebarBondSlipSample {
+            [&](PetscInt sieve_point) -> BondSample {
             const auto it = bond_slip_samples.find(sieve_point);
             if (it == bond_slip_samples.end()) {
                 return {};
@@ -470,8 +470,8 @@ class LocalVTKOutputWriter {
         };
 
         const auto segment_bond_slip =
-            [](const RebarBondSlipSample& a,
-               const RebarBondSlipSample& b) -> RebarBondSlipSegment {
+            [](const BondSample& a,
+               const BondSample& b) -> RebarBondSlipSegment {
             RebarBondSlipSegment segment;
             double weight = 0.0;
             if (a.valid) {
@@ -706,7 +706,7 @@ class LocalVTKOutputWriter {
                 io::vtk::node_ordering_into(1, nn, local_perm.data());
             std::vector<Eigen::Vector3d> coords(vtk_nn);
             std::vector<Eigen::Vector3d> disps(vtk_nn);
-            std::vector<RebarBondSlipSample> bond_slips(vtk_nn);
+            std::vector<BondSample> bond_slips(vtk_nn);
             for (std::size_t vtk_k = 0; vtk_k < vtk_nn; ++vtk_k) {
                 auto& nd = domain.node(
                     geom.node_id(static_cast<std::size_t>(local_perm[vtk_k])));
@@ -789,9 +789,9 @@ class LocalVTKOutputWriter {
     }
 
 public:
-    LocalVTKOutputWriter() = default;
+    VtkWriter() = default;
 
-    LocalVTKOutputWriter(std::string output_dir,
+    VtkWriter(std::string output_dir,
                          std::size_t parent_element_id,
                          io::vtk::OutputLevel profile =
                              io::vtk::OutputLevel::full,
@@ -819,17 +819,17 @@ public:
         profile_ = profile;
     }
 
-    void set_crack_filter_mode(io::vtk::CrackFilter mode) noexcept
+    void set_crack_filter(io::vtk::CrackFilter mode) noexcept
     {
         crack_filter_mode_ = mode;
     }
 
-    void set_gauss_field_profile(io::vtk::FieldSet profile) noexcept
+    void set_point_fields(io::vtk::FieldSet profile) noexcept
     {
         gauss_field_profile_ = profile;
     }
 
-    void set_placement_frame(io::vtk::Placement frame) noexcept
+    void set_placement(io::vtk::Placement frame) noexcept
     {
         placement_frame_ = frame;
     }
@@ -839,7 +839,7 @@ public:
         emit_volume_fields_ = value;
     }
 
-    [[nodiscard]] bool emit_volume_fields() const noexcept
+    [[nodiscard]] bool volume_fields() const noexcept
     {
         return emit_volume_fields_;
     }
@@ -849,18 +849,18 @@ public:
         return profile_;
     }
 
-    [[nodiscard]] io::vtk::CrackFilter crack_filter_mode() const noexcept
+    [[nodiscard]] io::vtk::CrackFilter crack_filter() const noexcept
     {
         return crack_filter_mode_;
     }
 
     [[nodiscard]] io::vtk::FieldSet
-    gauss_field_profile() const noexcept
+    point_fields() const noexcept
     {
         return gauss_field_profile_;
     }
 
-    [[nodiscard]] io::vtk::Placement placement_frame() const noexcept
+    [[nodiscard]] io::vtk::Placement placement() const noexcept
     {
         return placement_frame_;
     }
@@ -880,7 +880,7 @@ public:
         return snapshot_prefix_(step_count) + "_cracks.vtu";
     }
 
-    [[nodiscard]] std::string cracks_visible_path(int step_count) const
+    [[nodiscard]] std::string visible_cracks_path(int step_count) const
     {
         return snapshot_prefix_(step_count) + "_cracks_visible.vtu";
     }
@@ -890,7 +890,7 @@ public:
         return snapshot_prefix_(step_count) + "_rebar.vtu";
     }
 
-    [[nodiscard]] std::string rebar_tubes_path(int step_count) const
+    [[nodiscard]] std::string tubes_path(int step_count) const
     {
         return snapshot_prefix_(step_count) + "_rebar_tubes.vtu";
     }

@@ -69,7 +69,7 @@ TEST_CASE("single-element downscaling") {
     CHECK(coord.num_critical() == 1);
     CHECK(!coord.is_built());
 
-    fall_n::fe2::SubModelSpec spec{0.3, 0.5, 2, 2, 4};
+    fall_n::fe2::LocalSpec spec{0.3, 0.5, 2, 2, 4};
     coord.build(spec);
 
     CHECK(coord.is_built());
@@ -105,7 +105,7 @@ TEST_CASE("multi-element downscaling") {
 
     CHECK(coord.num_critical() == 2);
 
-    fall_n::fe2::SubModelSpec spec{0.4, 0.4, 3, 3, 6};
+    fall_n::fe2::LocalSpec spec{0.4, 0.4, 3, 3, 6};
     coord.build(spec);
 
     REQUIRE(coord.domains().size() == 2);
@@ -130,7 +130,7 @@ TEST_CASE("report statistics") {
         Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero(),
         Eigen::Vector3d(0.0, 0.005, 0.0), Eigen::Vector3d::Zero()));
 
-    fall_n::fe2::SubModelSpec spec{0.2, 0.2, 2, 2, 2};
+    fall_n::fe2::LocalSpec spec{0.2, 0.2, 2, 2, 2};
     coord.build(spec);
 
     auto r = coord.report();
@@ -156,7 +156,7 @@ TEST_CASE("clear and rebuild") {
         Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero(),
         Eigen::Vector3d(0.001, 0.0, 0.0), Eigen::Vector3d::Zero()));
 
-    fall_n::fe2::SubModelSpec spec{0.2, 0.2, 2, 2, 2};
+    fall_n::fe2::LocalSpec spec{0.2, 0.2, 2, 2, 2};
     coord.build(spec);
     CHECK(coord.domains().size() == 1);
 
@@ -195,7 +195,7 @@ TEST_CASE("zero-displacement element gives zero boundary displacements") {
         Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero(),
         Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero()));
 
-    fall_n::fe2::SubModelSpec spec{0.3, 0.3, 2, 2, 3};
+    fall_n::fe2::LocalSpec spec{0.3, 0.3, 2, 2, 3};
     coord.build(spec);
 
     const auto& sub = coord.domains()[0];
@@ -233,7 +233,7 @@ TEST_CASE("mixed deformed and undeformed elements") {
         Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero(),
         Eigen::Vector3d(0.0, 0.01, 0.0), Eigen::Vector3d(0.0, 0.0, 0.005)));
 
-    fall_n::fe2::SubModelSpec spec{0.3, 0.5, 2, 2, 3};
+    fall_n::fe2::LocalSpec spec{0.3, 0.5, 2, 2, 3};
     coord.build(spec);
 
     // Sub-model 0 BCs: all zero
@@ -298,7 +298,7 @@ TEST_CASE("rotated beam element") {
 
     coord.add(std::move(ek));
 
-    fall_n::fe2::SubModelSpec spec{0.3, 0.3, 2, 2, 4};
+    fall_n::fe2::LocalSpec spec{0.3, 0.3, 2, 2, 4};
     coord.build(spec);
 
     REQUIRE(coord.domains().size() == 1);
@@ -348,7 +348,7 @@ TEST_CASE("repeated parent elements keep distinct local site ids") {
     loaded_site.site_z_over_l = 0.95;
     coord.add(std::move(loaded_site));
 
-    fall_n::fe2::SubModelSpec spec{0.3, 0.3, 1, 1, 2};
+    fall_n::fe2::LocalSpec spec{0.3, 0.3, 1, 1, 2};
     coord.build(spec);
 
     // two sub-models for one parent element, each with its own site id and z/L
@@ -374,9 +374,9 @@ TEST_CASE("longitudinal bias reaches the prismatic mesh") {
         Eigen::Vector3d(0.0, 0.002, 0.0), Eigen::Vector3d::Zero());
     coord.add(std::move(ek));
 
-    fall_n::fe2::SubModelSpec spec{0.3, 0.3, 1, 1, 4};
-    spec.longitudinal_bias_power = 2.0;
-    spec.longitudinal_bias_location =
+    fall_n::fe2::LocalSpec spec{0.3, 0.3, 1, 1, 4};
+    spec.bias_power = 2.0;
+    spec.bias_end =
         fall_n::mesh::BiasEnd::both;
     coord.build(spec);
 

@@ -163,24 +163,24 @@ make_run_spec(const Options& o)
     return spec;
 }
 
-[[nodiscard]] fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode
+[[nodiscard]] fall_n::fe2::XfemPatchOptions::PatchDownscaling
 parse_local_downscaling(std::string value)
 {
     std::ranges::replace(value, '-', '_');
-    using Mode = fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode;
+    using Mode = fall_n::fe2::XfemPatchOptions::PatchDownscaling;
     if (value == "tip_drift" || value == "tip_drift_top_face") {
-        return Mode::tip_drift_top_face;
+        return Mode::tip_drift;
     }
     if (value == "section_kinematics" || value == "section_kinematics_only") {
-        return Mode::section_kinematics_only;
+        return Mode::kinematic;
     }
     if (value == "macro_shear_compliance" || value == "shear_compliance") {
-        return Mode::macro_shear_compliance;
+        return Mode::shear_dual;
     }
     if (value == "macro_resultant_compliance" ||
         value == "stress_resultant" ||
         value == "dual_resultant") {
-        return Mode::macro_resultant_compliance;
+        return Mode::resultant_dual;
     }
     throw std::invalid_argument("Unsupported --local-downscaling value.");
 }
@@ -290,23 +290,23 @@ run_real_xfem_staggered(
     const std::vector<fall_n::ReducedRCStructuralReplaySample>& activated_history,
     const Options& o)
 {
-    fall_n::fe2::ReducedRCManagedLocalPatchSpec patch{};
-    patch.site_index = site.site_index;
+    fall_n::fe2::PatchSpec patch{};
+    patch.site = site.site_index;
     patch.z_over_l = site.z_over_l;
-    patch.characteristic_length_m =
+    patch.length_m =
         std::max(o.characteristic_length_mm / 1000.0, 1.0e-6);
-    patch.section_width_m = o.local_section_width_m;
-    patch.section_depth_m = o.local_section_depth_m;
+    patch.width_m = o.local_section_width_m;
+    patch.depth_m = o.local_section_depth_m;
     patch.nx = std::max<std::size_t>(1, o.local_nx);
     patch.ny = std::max<std::size_t>(1, o.local_ny);
     patch.nz = std::max<std::size_t>(1, o.local_nz);
 
-    fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions adapter_options{};
-    adapter_options.downscaling_mode = parse_local_downscaling(o.local_downscaling);
-    adapter_options.local_transition_steps = std::max(1, o.local_transition_steps);
-    adapter_options.local_max_bisections = std::max(0, o.local_max_bisections);
+    fall_n::fe2::XfemPatchOptions adapter_options{};
+    adapter_options.downscaling = parse_local_downscaling(o.local_downscaling);
+    adapter_options.transition_steps = std::max(1, o.local_transition_steps);
+    adapter_options.max_cuts = std::max(0, o.local_max_bisections);
 
-    fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter adapter{adapter_options};
+    fall_n::fe2::XfemPatch adapter{adapter_options};
     const auto replay = fall_n::run_reduced_rc_managed_local_model_replay(
         activated_history, patch, adapter);
 
@@ -371,8 +371,8 @@ trigger_sample_for_site(
         }
     }
 
-    fall_n::fe2::ReducedRCManagedLocalPatchSpec patch{};
-    patch.site_index = site.site_index;
+    fall_n::fe2::PatchSpec patch{};
+    patch.site = site.site_index;
     patch.z_over_l = site.z_over_l;
     const auto packet = fall_n::make_reduced_rc_managed_section_history_packet(
         per_site, patch);

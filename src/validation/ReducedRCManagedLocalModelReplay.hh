@@ -61,38 +61,38 @@ enum class ReducedRCManagedLocalCrackPlaneSource {
 
 namespace fall_n::fe2 {
 
-enum class ReducedRCManagedLocalMultiplaneMode {
-    single_horizontal,
+enum class PlaneMode {
+    single,
     prescribed,
     automatic,
     hybrid
 };
 
-struct ReducedRCManagedLocalCrackPlaneSpec {
+struct PlaneSpec {
     // Local coordinates in the prismatic micromodel frame, in metres.
     std::array<double, 3> point{0.0, 0.0, 0.0};
     std::array<double, 3> normal{0.0, 0.0, 1.0};
-    int plane_id{1};
-    int sequence_id{1};
+    int id{1};
+    int sequence{1};
     ReducedRCManagedLocalCrackPlaneSource source{
         ReducedRCManagedLocalCrackPlaneSource::prescribed};
     int activation_step{0};
     double activation_time{0.0};
-    double criterion_value{0.0};
+    double criterion{0.0};
     bool active{true};
 };
 
-struct ReducedRCManagedLocalCrackPlaneSequenceRecord {
-    std::size_t site_id{0};
-    int plane_id{0};
-    int sequence_id{0};
+struct PlaneRecord {
+    std::size_t site{0};
+    int plane{0};
+    int sequence{0};
     ReducedRCManagedLocalCrackPlaneSource source{
         ReducedRCManagedLocalCrackPlaneSource::legacy};
     int activation_step{0};
     double activation_time{0.0};
     std::array<double, 3> point{0.0, 0.0, 0.0};
     std::array<double, 3> normal{0.0, 0.0, 1.0};
-    double criterion_value{0.0};
+    double criterion{0.0};
     std::string_view status{"unknown"};
 };
 
@@ -149,16 +149,16 @@ namespace fall_n {
 namespace fall_n::fe2 {
 
 [[nodiscard]] constexpr std::string_view to_string(
-    ReducedRCManagedLocalMultiplaneMode mode) noexcept
+    PlaneMode mode) noexcept
 {
     switch (mode) {
-        case ReducedRCManagedLocalMultiplaneMode::single_horizontal:
+        case PlaneMode::single:
             return "single_horizontal";
-        case ReducedRCManagedLocalMultiplaneMode::prescribed:
+        case PlaneMode::prescribed:
             return "prescribed";
-        case ReducedRCManagedLocalMultiplaneMode::automatic:
+        case PlaneMode::automatic:
             return "auto";
-        case ReducedRCManagedLocalMultiplaneMode::hybrid:
+        case PlaneMode::hybrid:
             return "hybrid";
     }
     return "unknown_reduced_rc_managed_local_multiplane_mode";
@@ -198,30 +198,30 @@ enum class ReducedRCManagedLocalReplayStatus {
 
 namespace fall_n::fe2 {
 
-struct ReducedRCManagedLocalPatchSpec {
-    std::size_t site_index{0};
+struct PatchSpec {
+    std::size_t site{0};
     double z_over_l{0.0};
-    double characteristic_length_m{0.10};
-    double section_width_m{0.20};
-    double section_depth_m{0.20};
+    double length_m{0.10};
+    double width_m{0.20};
+    double depth_m{0.20};
     std::size_t nx{2};
     std::size_t ny{2};
     std::size_t nz{4};
     double crack_z_over_l{0.40};
-    std::vector<ReducedRCManagedLocalCrackPlaneSpec> crack_planes{};
-    ReducedRCManagedLocalMultiplaneMode xfem_multiplane_mode{
-        ReducedRCManagedLocalMultiplaneMode::single_horizontal};
+    std::vector<PlaneSpec> crack_planes{};
+    PlaneMode xfem_multiplane_mode{
+        PlaneMode::single};
     int xfem_auto_plane_max_count{3};
     double xfem_auto_plane_onset_multiplier{1.0};
     double xfem_auto_plane_min_angle_deg{10.0};
     double xfem_auto_plane_min_spacing_factor{0.25};
-    double longitudinal_bias_power{1.0};
-    ReducedRCLocalLongitudinalBiasLocation longitudinal_bias_location{
+    double bias_power{1.0};
+    ReducedRCLocalLongitudinalBiasLocation bias_end{
         ReducedRCLocalLongitudinalBiasLocation::fixed_end};
     ReducedRCLocalLongitudinalBiasLocation mesh_refinement_location{
         ReducedRCLocalLongitudinalBiasLocation::fixed_end};
     bool mesh_refinement_location_explicit{false};
-    bool crack_position_inferred_from_macro{false};
+    bool inferred_crack{false};
     bool double_hinge_bias_inferred_from_macro{false};
     ReducedRCManagedLocalBoundaryMode boundary_mode{
         ReducedRCManagedLocalBoundaryMode::affine_section_dirichlet};
@@ -239,13 +239,13 @@ struct ReducedRCManagedLocalPatchSpec {
     double vtk_xi{0.0};
 };
 
-struct ReducedRCManagedLocalBoundarySample {
-    std::size_t site_index{0};
-    std::size_t sample_index{0};
-    double pseudo_time{0.0};
+struct SiteSample {
+    std::size_t site{0};
+    std::size_t index{0};
+    double time{0.0};
     double physical_time{0.0};
     double z_over_l{0.0};
-    double tip_drift_m{0.0};
+    double tip_drift{0.0};
     double curvature_y{0.0};
     double curvature_z{0.0};
     double imposed_rotation_y_rad{0.0};
@@ -257,21 +257,21 @@ struct ReducedRCManagedLocalBoundarySample {
     double macro_steel_stress_mpa{0.0};
     double macro_damage_indicator{0.0};
     double macro_work_increment_mn_mm{0.0};
-    Eigen::Vector3d imposed_top_translation_m{Eigen::Vector3d::Zero()};
+    Eigen::Vector3d top_translation{Eigen::Vector3d::Zero()};
     Eigen::Vector3d imposed_top_rotation_rad{Eigen::Vector3d::Zero()};
 };
 
-struct ReducedRCManagedLocalStepResult {
+struct PatchReport {
     bool converged{true};
     bool hard_failure{false};
-    int nonlinear_iterations{0};
+    int num_iter{0};
     double elapsed_seconds{0.0};
     double residual_norm{0.0};
-    double local_work_increment_mn_mm{
+    double macro_work{
         std::numeric_limits<double>::quiet_NaN()};
-    double max_damage_indicator{0.0};
-    double peak_abs_steel_stress_mpa{0.0};
-    std::string_view status_label{"converged"};
+    double macro_damage{0.0};
+    double macro_steel{0.0};
+    std::string_view label{"converged"};
 };
 
 }  // namespace fall_n::fe2
@@ -289,8 +289,8 @@ struct ReducedRCManagedLocalReplaySettings {
     //  the per-sample (unfiltered) upscaled response.  Used by downscaling
     //  audits to trace the return-moment trajectory; empty by default.
     std::function<void(std::size_t,
-                       const fe2::ReducedRCManagedLocalBoundarySample&,
-                       const fe2::ReducedRCManagedLocalStepResult&,
+                       const fe2::SiteSample&,
+                       const fe2::PatchReport&,
                        const fe2::UpscalingReport&)> on_accepted_step{};
 };
 
@@ -320,38 +320,38 @@ struct ReducedRCManagedLocalReplayResult {
 template <typename Adapter>
 concept ReducedRCManagedLocalModelAdapter =
     requires(Adapter adapter,
-             const fe2::ReducedRCManagedLocalPatchSpec& patch,
-             const fe2::ReducedRCManagedLocalBoundarySample& sample) {
+             const fe2::PatchSpec& patch,
+             const fe2::SiteSample& sample) {
         { adapter.initialize_managed_local_model(patch) } ->
             std::convertible_to<bool>;
-        { adapter.apply_macro_boundary_sample(sample) } ->
+        { adapter.apply_sample(sample) } ->
             std::convertible_to<bool>;
-        { adapter.solve_current_pseudo_time_step(sample) } ->
-            std::same_as<fe2::ReducedRCManagedLocalStepResult>;
-        { adapter.homogenized_section_response() } ->
+        { adapter.solve_sample(sample) } ->
+            std::same_as<fe2::PatchReport>;
+        { adapter.response() } ->
             std::same_as<fe2::UpscalingReport>;
     };
 
-[[nodiscard]] inline fe2::ReducedRCManagedLocalBoundarySample
+[[nodiscard]] inline fe2::SiteSample
 make_reduced_rc_managed_local_boundary_sample(
     const ReducedRCStructuralReplaySample& sample,
-    const fe2::ReducedRCManagedLocalPatchSpec& patch,
+    const fe2::PatchSpec& patch,
     std::size_t sample_index,
     double axial_strain = 0.0)
 {
-    fe2::ReducedRCManagedLocalBoundarySample out{};
-    out.site_index = sample.site_index;
-    out.sample_index = sample_index;
-    out.pseudo_time = sample.pseudo_time;
+    fe2::SiteSample out{};
+    out.site = sample.site_index;
+    out.index = sample_index;
+    out.time = sample.pseudo_time;
     out.physical_time = sample.physical_time;
     out.z_over_l = sample.z_over_l;
-    out.tip_drift_m = sample.drift_mm / 1000.0;
+    out.tip_drift = sample.drift_mm / 1000.0;
     out.curvature_y = sample.curvature_y;
     out.curvature_z = sample.curvature_z;
     out.imposed_rotation_y_rad = sample.curvature_y *
-        std::max(patch.characteristic_length_m, 0.0);
+        std::max(patch.length_m, 0.0);
     out.imposed_rotation_z_rad = sample.curvature_z *
-        std::max(patch.characteristic_length_m, 0.0);
+        std::max(patch.length_m, 0.0);
     out.axial_strain = axial_strain;
     out.macro_moment_y_mn_m = sample.moment_y_mn_m;
     out.macro_moment_z_mn_m = sample.moment_z_mn_m;
@@ -363,9 +363,9 @@ make_reduced_rc_managed_local_boundary_sample(
     // First reduced-column closure: one lateral direction, top-face Dirichlet.
     // Richer adapters may reinterpret the same generalized fields as an affine
     // boundary map over all local boundary nodes.
-    out.imposed_top_translation_m =
-        Eigen::Vector3d{out.tip_drift_m, 0.0,
-                        axial_strain * patch.characteristic_length_m};
+    out.top_translation =
+        Eigen::Vector3d{out.tip_drift, 0.0,
+                        axial_strain * patch.length_m};
     out.imposed_top_rotation_rad =
         Eigen::Vector3d{0.0,
                         out.imposed_rotation_y_rad,
@@ -376,13 +376,13 @@ make_reduced_rc_managed_local_boundary_sample(
 [[nodiscard]] inline fe2::history::Key
 make_reduced_rc_managed_section_history_key(
     const ReducedRCStructuralReplaySample& sample,
-    const fe2::ReducedRCManagedLocalPatchSpec& patch) noexcept
+    const fe2::PatchSpec& patch) noexcept
 {
     fe2::history::Key key{};
     key.site.element_id = sample.site_index;
     key.site.section_point = 0;
     key.role = fe2::history::Role::section;
-    key.site_index = patch.site_index;
+    key.site_index = patch.site;
     key.xi = sample.z_over_l;
     key.y = 0.0;
     key.z = sample.z_over_l;
@@ -392,7 +392,7 @@ make_reduced_rc_managed_section_history_key(
 [[nodiscard]] inline fe2::history::Ledger
 make_reduced_rc_managed_section_history_packet(
     const std::vector<ReducedRCStructuralReplaySample>& site_history,
-    const fe2::ReducedRCManagedLocalPatchSpec& patch,
+    const fe2::PatchSpec& patch,
     fe2::history::Seeding seed_policy =
         fe2::history::Seeding::seed_replay,
     double axial_strain = 0.0)
@@ -421,12 +421,12 @@ template <ReducedRCManagedLocalModelAdapter Adapter>
 [[nodiscard]] ReducedRCManagedLocalReplayResult
 run_reduced_rc_managed_local_model_replay(
     const std::vector<ReducedRCStructuralReplaySample>& site_history,
-    const fe2::ReducedRCManagedLocalPatchSpec& patch,
+    const fe2::PatchSpec& patch,
     Adapter& adapter,
     ReducedRCManagedLocalReplaySettings settings = {})
 {
     ReducedRCManagedLocalReplayResult result{};
-    result.site_index = patch.site_index;
+    result.site_index = patch.site;
     result.input_sample_count = site_history.size();
     if (settings.build_macro_material_history_packet) {
         result.macro_material_history =
@@ -455,16 +455,16 @@ run_reduced_rc_managed_local_model_replay(
         const auto boundary = make_reduced_rc_managed_local_boundary_sample(
             site_history[i], patch, i, settings.default_axial_strain);
         ++result.attempted_step_count;
-        if (!adapter.apply_macro_boundary_sample(boundary)) {
+        if (!adapter.apply_sample(boundary)) {
             result.status = ReducedRCManagedLocalReplayStatus::local_solve_failed;
             result.failure_reason = "managed local model rejected boundary sample";
             return result;
         }
 
-        const auto step = adapter.solve_current_pseudo_time_step(boundary);
+        const auto step = adapter.solve_sample(boundary);
         if (!step.converged || step.hard_failure) {
             result.status = ReducedRCManagedLocalReplayStatus::local_solve_failed;
-            result.failure_reason = step.status_label;
+            result.failure_reason = step.label;
             if (settings.stop_on_first_failure) {
                 return result;
             }
@@ -473,30 +473,30 @@ run_reduced_rc_managed_local_model_replay(
 
         ++result.accepted_step_count;
         if (settings.on_accepted_step) {
-            if constexpr (requires { adapter.current_section_response(); }) {
+            if constexpr (requires { adapter.sample_response(); }) {
                 settings.on_accepted_step(
-                    i, boundary, step, adapter.current_section_response());
+                    i, boundary, step, adapter.sample_response());
             } else {
                 settings.on_accepted_step(
-                    i, boundary, step, adapter.homogenized_section_response());
+                    i, boundary, step, adapter.response());
             }
         }
-        result.total_nonlinear_iterations += step.nonlinear_iterations;
+        result.total_nonlinear_iterations += step.num_iter;
         result.total_elapsed_seconds +=
             std::isfinite(step.elapsed_seconds) ? step.elapsed_seconds : 0.0;
-        const double work = std::isfinite(step.local_work_increment_mn_mm)
-            ? step.local_work_increment_mn_mm
+        const double work = std::isfinite(step.macro_work)
+            ? step.macro_work
             : site_history[i].work_increment_mn_mm;
         result.accumulated_abs_work_mn_mm += std::abs(work);
         result.max_damage_indicator = std::max(
             result.max_damage_indicator,
-            std::clamp(step.max_damage_indicator, 0.0, 1.0));
+            std::clamp(step.macro_damage, 0.0, 1.0));
         result.peak_abs_steel_stress_mpa = std::max(
             result.peak_abs_steel_stress_mpa,
-            std::abs(step.peak_abs_steel_stress_mpa));
+            std::abs(step.macro_steel));
     }
 
-    result.homogenized_response = adapter.homogenized_section_response();
+    result.homogenized_response = adapter.response();
     result.status = ReducedRCManagedLocalReplayStatus::completed;
     return result;
 }

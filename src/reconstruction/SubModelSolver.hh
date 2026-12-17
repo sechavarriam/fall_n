@@ -79,81 +79,81 @@ namespace fall_n::fe2 {
 //  SubModelSolverResult — output of SubModelSolver::solve()
 // =============================================================================
 
-enum class SubModelSolveStage {
-    NotRun,
-    FirstSolveRamp,
-    FirstSolveSingleStep,
-    SubsequentFullStep,
-    SubsequentAdaptiveStep
+enum class SolveRoute {
+    not_run,
+    first_ramp,
+    first_single,
+    full_step,
+    substepped
 };
 
-enum class SubModelFailureCause {
-    None,
-    NewtonDiverged,
-    FunctionDomain,
-    LinearSolveFailed,
-    AdaptiveMinFractionReached,
-    AdaptiveSubstepBudgetExceeded
+enum class FailureCause {
+    none,
+    newton_diverged,
+    function_domain,
+    linear_solve,
+    min_fraction,
+    max_steps
 };
 
-[[nodiscard]] constexpr std::array<util::Label<SubModelSolveStage>, 5> labels(SubModelSolveStage) noexcept
+[[nodiscard]] constexpr std::array<util::Label<SolveRoute>, 5> labels(SolveRoute) noexcept
 {
-    using enum SubModelSolveStage;
-    return {{{NotRun, "not_run"},
-             {FirstSolveRamp, "first_solve_ramp"},
-             {FirstSolveSingleStep, "first_solve_single_step"},
-             {SubsequentFullStep, "subsequent_full_step"},
-             {SubsequentAdaptiveStep, "subsequent_adaptive_step"}}};
+    using enum SolveRoute;
+    return {{{not_run, "not_run"},
+             {first_ramp, "first_solve_ramp"},
+             {first_single, "first_solve_single_step"},
+             {full_step, "subsequent_full_step"},
+             {substepped, "subsequent_adaptive_step"}}};
 }
-static_assert(util::is_complete(labels(SubModelSolveStage{})));
+static_assert(util::is_complete(labels(SolveRoute{})));
 
-[[nodiscard]] constexpr std::string_view to_string(SubModelSolveStage stage) noexcept
+[[nodiscard]] constexpr std::string_view to_string(SolveRoute stage) noexcept
 {
     return util::to_string(stage);
 }
 
-[[nodiscard]] constexpr std::array<util::Label<SubModelFailureCause>, 6> labels(SubModelFailureCause) noexcept
+[[nodiscard]] constexpr std::array<util::Label<FailureCause>, 6> labels(FailureCause) noexcept
 {
-    using enum SubModelFailureCause;
-    return {{{None, "none"},
-             {NewtonDiverged, "newton_diverged"},
-             {FunctionDomain, "function_domain"},
-             {LinearSolveFailed, "linear_solve_failed"},
-             {AdaptiveMinFractionReached, "adaptive_min_fraction_reached"},
-             {AdaptiveSubstepBudgetExceeded, "adaptive_substep_budget_exceeded"}}};
+    using enum FailureCause;
+    return {{{none, "none"},
+             {newton_diverged, "newton_diverged"},
+             {function_domain, "function_domain"},
+             {linear_solve, "linear_solve_failed"},
+             {min_fraction, "adaptive_min_fraction_reached"},
+             {max_steps, "adaptive_substep_budget_exceeded"}}};
 }
-static_assert(util::is_complete(labels(SubModelFailureCause{})));
+static_assert(util::is_complete(labels(FailureCause{})));
 
-[[nodiscard]] constexpr std::string_view to_string(SubModelFailureCause cause) noexcept
+[[nodiscard]] constexpr std::string_view to_string(FailureCause cause) noexcept
 {
     return util::to_string(cause);
 }
 
-struct SubModelSolverResult {
+struct SolveReport {
     bool converged{false};
-    SubModelSolveStage stage{SubModelSolveStage::NotRun};
-    SubModelFailureCause failure_cause{SubModelFailureCause::None};
-    int snes_reason{0};
-    PetscInt snes_iterations{0};
-    double function_norm{0.0};
-    int adaptive_substeps{0};
-    int adaptive_bisections{0};
-    int adaptive_tail_rescue_attempts{0};
-    double achieved_fraction{0.0};
-    double adaptive_tail_rescue_trigger_fraction{0.0};
-    bool used_arc_length{false};
-    double failed_target_fraction{0.0};
-    double failed_step_fraction{0.0};
-    double minimum_step_fraction{0.0};
-    int failed_substep_index{0};
-    int material_points_with_active_cracks{0};
-    int max_num_cracks_at_point{0};
+    SolveRoute route{SolveRoute::not_run};
+    FailureCause failure{FailureCause::none};
+    int reason{0};
+    PetscInt num_iter{0};
+    double residual_norm{0.0};
+    int num_substeps{0};
+    int num_cuts{0};
+    int num_rescues{0};
+    double progress{0.0};
+    double rescue_from{0.0};
+    bool substepped{false};
+    double failed_target{0.0};
+    double failed_step{0.0};
+    double min_step{0.0};
+    int failed_index{0};
+    int num_cracked{0};
+    int max_cracks{0};
 
     /// Maximum absolute value of any displacement DOF in the state vector.
     double max_displacement{0.0};
 
     /// Maximum von Mises stress over all Gauss points.
-    double max_stress_vm{0.0};
+    double max_von_mises{0.0};
 
     /// Volume-averaged Voigt stress (global frame) after convergence.
     /// Ordering: [σ_xx, σ_yy, σ_zz, τ_yz, τ_xz, τ_xy]
@@ -169,7 +169,7 @@ struct SubModelSolverResult {
     double G_eff{0.0};
 
     /// Number of Gauss points used for the volume average.
-    std::size_t num_gp{0};
+    std::size_t num_points{0};
 };
 
 enum class EmbeddedLinePenaltyMode {
@@ -302,7 +302,7 @@ public:
     ///
     /// If vtk_prefix is non-empty, the deformed mesh and Gauss-point stress
     /// cloud are written to {vtk_prefix}_mesh.vtu and {vtk_prefix}_gauss.vtu.
-    SubModelSolverResult solve(LocalDomain& sub,
+    SolveReport solve(LocalDomain& sub,
                                const std::string& vtk_prefix = "") {
 
         using Policy  = mat::Solid3D;
@@ -358,7 +358,7 @@ public:
         VecDestroy(&u_full);
 
         // ── 5. Extract results ─────────────────────────────────────────
-        SubModelSolverResult result;
+        SolveReport result;
         result.converged = ok;
 
         // Max displacement component
@@ -400,16 +400,16 @@ public:
                     ));
                 max_vm = std::max(max_vm, vm);
 
-                ++result.num_gp;
+                ++result.num_points;
             }
         }
 
-        if (result.num_gp > 0) {
-            const double inv = 1.0 / static_cast<double>(result.num_gp);
+        if (result.num_points > 0) {
+            const double inv = 1.0 / static_cast<double>(result.num_points);
             result.avg_stress = sum_stress * inv;
             result.avg_strain = sum_strain * inv;
         }
-        result.max_stress_vm = max_vm;
+        result.max_von_mises = max_vm;
 
         // Effective moduli (avoid division by near-zero values)
         constexpr double eps_tol = 1e-15;
@@ -446,7 +446,7 @@ public:
     /// rebar_areas:  cross-section area per rebar bar (one per bar in
     ///               RebarSpec, each bar generating nz line elements).
     /// nz:           number of elements along z-axis (line elems per bar).
-    SubModelSolverResult solve_reinforced(
+    SolveReport solve_reinforced(
             LocalDomain& sub,
             const RebarSteelConfig& steel,
             const rc::ElementRange& rebar_range,
@@ -544,7 +544,7 @@ public:
         //  not exposed.  Instead, compute effective moduli from internal
         //  forces (reactions) at the constrained boundary nodes.
 
-        SubModelSolverResult result;
+        SolveReport result;
         result.converged = ok;
 
         // Max displacement

@@ -78,9 +78,9 @@ enum class SeismicFE2ContinuumKinematics {
 
 namespace fall_n::fe2 {
 
-class SeismicFE2LocalModel {
+class LocalVariant {
 public:
-    using ManagedCheckpoint = ManagedXfemSubscaleEvolver::checkpoint_type;
+    using ManagedCheckpoint = XfemLocal::checkpoint_type;
     using ContinuumCheckpoint = NonlinearSubModelEvolver::checkpoint_type;
     using ContinuumTLCheckpoint =
         TotalLagrangianNonlinearSubModelEvolver::checkpoint_type;
@@ -96,15 +96,15 @@ public:
                      ContinuumULCheckpoint,
                      ContinuumCRCheckpoint> local{};
         SectionResponse last_response{};
-        ReducedRCManagedLocalBoundarySample audit_boundary_sample{};
-        ReducedRCManagedLocalPatchSpec audit_patch{};
-        ManagedXfemTransitionControl audit_transition_control{};
+        SiteSample sample{};
+        PatchSpec patch{};
+        Transition transition{};
         bool has_last_response{false};
-        bool has_audit_sample{false};
+        bool has_sample{false};
     };
 
 private:
-    std::variant<ManagedXfemSubscaleEvolver,
+    std::variant<XfemLocal,
                  NonlinearSubModelEvolver,
                  TotalLagrangianNonlinearSubModelEvolver,
                  UpdatedLagrangianNonlinearSubModelEvolver,
@@ -114,26 +114,26 @@ private:
         SeismicFE2ContinuumKinematics::small_strain};
     SectionResponse last_response_{};
     bool has_last_response_{false};
-    ReducedRCManagedLocalBoundarySample audit_boundary_sample_{};
-    ReducedRCManagedLocalPatchSpec audit_patch_{};
-    ManagedXfemTransitionControl audit_transition_control_{};
+    SiteSample audit_boundary_sample_{};
+    PatchSpec audit_patch_{};
+    Transition audit_transition_control_{};
     bool has_audit_sample_{false};
 
 public:
-    explicit SeismicFE2LocalModel(ManagedXfemSubscaleEvolver model)
+    explicit LocalVariant(XfemLocal model)
         : model_{std::move(model)}
         , family_{SeismicFE2LocalFamily::managed_xfem}
         , continuum_kinematics_{SeismicFE2ContinuumKinematics::small_strain}
     {}
 
-    SeismicFE2LocalModel(NonlinearSubModelEvolver model,
+    LocalVariant(NonlinearSubModelEvolver model,
                          SeismicFE2LocalFamily family)
         : model_{std::move(model)}
         , family_{family}
         , continuum_kinematics_{SeismicFE2ContinuumKinematics::small_strain}
     {}
 
-    SeismicFE2LocalModel(TotalLagrangianNonlinearSubModelEvolver model,
+    LocalVariant(TotalLagrangianNonlinearSubModelEvolver model,
                          SeismicFE2LocalFamily family)
         : model_{std::move(model)}
         , family_{family}
@@ -141,7 +141,7 @@ public:
               SeismicFE2ContinuumKinematics::total_lagrangian}
     {}
 
-    SeismicFE2LocalModel(UpdatedLagrangianNonlinearSubModelEvolver model,
+    LocalVariant(UpdatedLagrangianNonlinearSubModelEvolver model,
                          SeismicFE2LocalFamily family)
         : model_{std::move(model)}
         , family_{family}
@@ -149,7 +149,7 @@ public:
               SeismicFE2ContinuumKinematics::updated_lagrangian}
     {}
 
-    SeismicFE2LocalModel(CorotationalNonlinearSubModelEvolver model,
+    LocalVariant(CorotationalNonlinearSubModelEvolver model,
                          SeismicFE2LocalFamily family)
         : model_{std::move(model)}
         , family_{family}
@@ -157,11 +157,11 @@ public:
               SeismicFE2ContinuumKinematics::corotational}
     {}
 
-    SeismicFE2LocalModel(SeismicFE2LocalModel&&) noexcept = default;
-    SeismicFE2LocalModel& operator=(SeismicFE2LocalModel&&) noexcept =
+    LocalVariant(LocalVariant&&) noexcept = default;
+    LocalVariant& operator=(LocalVariant&&) noexcept =
         default;
-    SeismicFE2LocalModel(const SeismicFE2LocalModel&) = delete;
-    SeismicFE2LocalModel& operator=(const SeismicFE2LocalModel&) = delete;
+    LocalVariant(const LocalVariant&) = delete;
+    LocalVariant& operator=(const LocalVariant&) = delete;
 
     [[nodiscard]] SeismicFE2LocalFamily family() const noexcept
     {
@@ -169,12 +169,12 @@ public:
     }
 
     [[nodiscard]] SeismicFE2ContinuumKinematics
-    continuum_kinematics() const noexcept
+    kinematics() const noexcept
     {
         return continuum_kinematics_;
     }
 
-    void update_kinematics(const SectionKinematics& kin_A,
+    void drive(const SectionKinematics& kin_A,
                            const SectionKinematics& kin_B)
     {
         audit_boundary_sample_.curvature_y =
@@ -189,13 +189,13 @@ public:
             kin_B.kappa_z - kin_A.kappa_z;
         has_audit_sample_ = true;
         std::visit([&](auto& model) {
-            model.update_kinematics(kin_A, kin_B);
+            model.drive(kin_A, kin_B);
         }, model_);
     }
 
-    void update_macro_section_state(const SectionState& state)
+    void set_macro_state(const SectionState& state)
     {
-        audit_boundary_sample_.site_index = state.site.element_id;
+        audit_boundary_sample_.site = state.site.element_id;
         audit_boundary_sample_.z_over_l = std::clamp(
             0.5 * (state.site.xi + 1.0), 0.0, 1.0);
         audit_boundary_sample_.axial_strain = state.strain[0];
@@ -209,86 +209,86 @@ public:
             std::hypot(state.forces[3], state.forces[4]);
         has_audit_sample_ = true;
         std::visit([&](auto& model) {
-            if constexpr (requires { model.update_macro_section_state(state); }) {
-                model.update_macro_section_state(state);
+            if constexpr (requires { model.set_macro_state(state); }) {
+                model.set_macro_state(state);
             }
         }, model_);
     }
 
-    void set_tangent_computation_mode(TangentMode mode) noexcept
+    void set_tangent_mode(TangentMode mode) noexcept
     {
         std::visit([&](auto& model) {
-            model.set_tangent_computation_mode(mode);
+            model.set_tangent_mode(mode);
         }, model_);
     }
 
-    void set_finite_difference_tangent_settings(
+    void set_fd_tangent(
         FdTangentOptions settings) noexcept
     {
         std::visit([&](auto& model) {
             if constexpr (requires {
-                              model.set_finite_difference_tangent_settings(
+                              model.set_fd_tangent(
                                   settings);
                           }) {
-                model.set_finite_difference_tangent_settings(settings);
+                model.set_fd_tangent(settings);
             }
         }, model_);
     }
 
-    [[nodiscard]] SubModelSolverResult solve_step(double time)
+    [[nodiscard]] SolveReport solve_step(double time)
     {
-        audit_boundary_sample_.pseudo_time = time;
+        audit_boundary_sample_.time = time;
         audit_boundary_sample_.physical_time = time;
-        audit_boundary_sample_.sample_index =
-            static_cast<std::size_t>(std::max(step_count(), 0));
+        audit_boundary_sample_.index =
+            static_cast<std::size_t>(std::max(num_steps(), 0));
         return std::visit([&](auto& model) {
             return model.solve_step(time);
         }, model_);
     }
 
     [[nodiscard]] SectionResponse
-    section_response(double width, double height, double h_pert = 1.0e-6)
+    response(double width, double height, double h_pert = 1.0e-6)
     {
         last_response_ = std::visit([&](auto& model) {
-            return model.section_response(width, height, h_pert);
+            return model.response(width, height, h_pert);
         }, model_);
         has_last_response_ = true;
         return last_response_;
     }
 
     [[nodiscard]] Eigen::Matrix<double, 6, 6>
-    section_tangent(double width, double height, double h_pert = 1.0e-6)
+    tangent(double width, double height, double h_pert = 1.0e-6)
     {
-        return section_response(width, height, h_pert).tangent;
+        return response(width, height, h_pert).tangent;
     }
 
     [[nodiscard]] Eigen::Vector<double, 6>
-    section_forces(double width, double height)
+    resultants(double width, double height)
     {
-        return section_response(width, height).forces;
+        return response(width, height).forces;
     }
 
-    [[nodiscard]] SectionResponse last_section_response() const
+    [[nodiscard]] SectionResponse last_response() const
     {
         return has_last_response_ ? last_response_
                                   : SectionResponse{};
     }
 
-    [[nodiscard]] const SubModelSolverResult& last_solve_result() const noexcept
+    [[nodiscard]] const SolveReport& last_report() const noexcept
     {
         return std::visit([](const auto& model)
-            -> const SubModelSolverResult& {
-            return model.last_solve_result();
+            -> const SolveReport& {
+            return model.last_report();
         }, model_);
     }
 
-    [[nodiscard]] const ReducedRCManagedLocalBoundarySample&
-    last_boundary_sample() const noexcept
+    [[nodiscard]] const SiteSample&
+    last_sample() const noexcept
     {
         return std::visit([&](const auto& model)
-            -> const ReducedRCManagedLocalBoundarySample& {
-            if constexpr (requires { model.last_boundary_sample(); }) {
-                return model.last_boundary_sample();
+            -> const SiteSample& {
+            if constexpr (requires { model.last_sample(); }) {
+                return model.last_sample();
             } else {
                 return audit_boundary_sample_;
             }
@@ -306,10 +306,10 @@ public:
         }, model_);
     }
 
-    [[nodiscard]] const ReducedRCManagedLocalPatchSpec& patch() const noexcept
+    [[nodiscard]] const PatchSpec& patch() const noexcept
     {
         return std::visit([&](const auto& model)
-            -> const ReducedRCManagedLocalPatchSpec& {
+            -> const PatchSpec& {
             if constexpr (requires { model.patch(); }) {
                 return model.patch();
             } else {
@@ -318,27 +318,27 @@ public:
         }, model_);
     }
 
-    [[nodiscard]] const ManagedXfemTransitionControl&
-    last_transition_control() const noexcept
+    [[nodiscard]] const Transition&
+    last_transition() const noexcept
     {
         return std::visit([&](const auto& model)
-            -> const ManagedXfemTransitionControl& {
-            if constexpr (requires { model.last_transition_control(); }) {
-                return model.last_transition_control();
+            -> const Transition& {
+            if constexpr (requires { model.last_transition(); }) {
+                return model.last_transition();
             } else {
                 return audit_transition_control_;
             }
         }, model_);
     }
 
-    void commit_state()
+    void commit()
     {
-        std::visit([](auto& model) { model.commit_state(); }, model_);
+        std::visit([](auto& model) { model.commit(); }, model_);
     }
 
-    void revert_state()
+    void revert()
     {
-        std::visit([](auto& model) { model.revert_state(); }, model_);
+        std::visit([](auto& model) { model.revert(); }, model_);
     }
 
     void commit_trial_state()
@@ -346,9 +346,9 @@ public:
         std::visit([](auto& model) { model.commit_trial_state(); }, model_);
     }
 
-    void end_of_step(double time)
+    void finish_step(double time)
     {
-        std::visit([&](auto& model) { model.end_of_step(time); }, model_);
+        std::visit([&](auto& model) { model.finish_step(time); }, model_);
     }
 
     void set_auto_commit(bool enabled) noexcept
@@ -357,51 +357,51 @@ public:
                    model_);
     }
 
-    [[nodiscard]] checkpoint_type capture_checkpoint() const
+    [[nodiscard]] checkpoint_type checkpoint() const
     {
         checkpoint_type checkpoint{};
         checkpoint.last_response = last_response_;
         checkpoint.has_last_response = has_last_response_;
-        checkpoint.audit_boundary_sample = audit_boundary_sample_;
-        checkpoint.audit_patch = audit_patch_;
-        checkpoint.audit_transition_control = audit_transition_control_;
-        checkpoint.has_audit_sample = has_audit_sample_;
+        checkpoint.sample = audit_boundary_sample_;
+        checkpoint.patch = audit_patch_;
+        checkpoint.transition = audit_transition_control_;
+        checkpoint.has_sample = has_audit_sample_;
         std::visit([&](const auto& model) {
-            checkpoint.local = model.capture_checkpoint();
+            checkpoint.local = model.checkpoint();
         }, model_);
         return checkpoint;
     }
 
-    void restore_checkpoint(const checkpoint_type& checkpoint)
+    void restore(const checkpoint_type& checkpoint)
     {
         last_response_ = checkpoint.last_response;
         has_last_response_ = checkpoint.has_last_response;
-        audit_boundary_sample_ = checkpoint.audit_boundary_sample;
-        audit_patch_ = checkpoint.audit_patch;
-        audit_transition_control_ = checkpoint.audit_transition_control;
-        has_audit_sample_ = checkpoint.has_audit_sample;
+        audit_boundary_sample_ = checkpoint.sample;
+        audit_patch_ = checkpoint.patch;
+        audit_transition_control_ = checkpoint.transition;
+        has_audit_sample_ = checkpoint.has_sample;
         std::visit([&](auto& model) {
             using ModelT = std::remove_cvref_t<decltype(model)>;
             using CheckpointT = typename ModelT::checkpoint_type;
             if (const auto* cp = std::get_if<CheckpointT>(
                     &checkpoint.local))
             {
-                model.restore_checkpoint(*cp);
+                model.restore(*cp);
             }
         }, model_);
     }
 
-    [[nodiscard]] std::size_t parent_element_id() const noexcept
+    [[nodiscard]] std::size_t element_id() const noexcept
     {
         return std::visit([](const auto& model) {
-            return model.parent_element_id();
+            return model.element_id();
         }, model_);
     }
 
-    [[nodiscard]] int step_count() const noexcept
+    [[nodiscard]] int num_steps() const noexcept
     {
         return std::visit([](const auto& model) {
-            return model.step_count();
+            return model.num_steps();
         }, model_);
     }
 
@@ -413,105 +413,105 @@ public:
     }
 
     [[nodiscard]] const std::vector<
-        ReducedRCManagedLocalCrackPlaneSequenceRecord>&
-    crack_plane_sequence_records() const noexcept
+        PlaneRecord>&
+    plane_records() const noexcept
     {
         static const std::vector<
-            ReducedRCManagedLocalCrackPlaneSequenceRecord> empty{};
+            PlaneRecord> empty{};
         return std::visit([](const auto& model)
             -> const std::vector<
-                ReducedRCManagedLocalCrackPlaneSequenceRecord>& {
-            if constexpr (requires { model.crack_plane_sequence_records(); }) {
-                return model.crack_plane_sequence_records();
+                PlaneRecord>& {
+            if constexpr (requires { model.plane_records(); }) {
+                return model.plane_records();
             } else {
                 return empty;
             }
         }, model_);
     }
 
-    void write_enriched_cell_integration_audit_csv(
+    void write_cell_volumes(
         const std::filesystem::path& path) const
     {
         std::visit([&](const auto& model) {
             if constexpr (requires {
-                              model.write_enriched_cell_integration_audit_csv(
+                              model.write_cell_volumes(
                                   path);
                           }) {
-                model.write_enriched_cell_integration_audit_csv(path);
+                model.write_cell_volumes(path);
             }
         }, model_);
     }
 
-    [[nodiscard]] std::size_t active_crack_plane_count() const noexcept
+    [[nodiscard]] std::size_t num_active_planes() const noexcept
     {
         return std::visit([](const auto& model) -> std::size_t {
-            if constexpr (requires { model.active_crack_plane_count(); }) {
-                return model.active_crack_plane_count();
+            if constexpr (requires { model.num_active_planes(); }) {
+                return model.num_active_planes();
             } else {
                 return 0;
             }
         }, model_);
     }
 
-    [[nodiscard]] int last_active_crack_plane_id() const noexcept
+    [[nodiscard]] int last_plane_id() const noexcept
     {
         return std::visit([](const auto& model) -> int {
-            if constexpr (requires { model.last_active_crack_plane_id(); }) {
-                return model.last_active_crack_plane_id();
+            if constexpr (requires { model.last_plane_id(); }) {
+                return model.last_plane_id();
             } else {
                 return 0;
             }
         }, model_);
     }
 
-    [[nodiscard]] mat::CrackReport last_attempted_crack_summary() const noexcept
+    [[nodiscard]] mat::CrackReport trial_cracks() const noexcept
     {
         return std::visit([](const auto& model) {
             if constexpr (requires {
-                              model.last_attempted_crack_summary();
+                              model.trial_cracks();
                           }) {
-                return model.last_attempted_crack_summary();
+                return model.trial_cracks();
             } else {
                 return model.crack_summary();
             }
         }, model_);
     }
 
-    void configure_vtk_output(const std::filesystem::path& root)
+    void set_vtk_root(const std::filesystem::path& root)
     {
         std::visit([&](auto& model) {
-            if constexpr (requires { model.configure_vtk_output(root); }) {
-                model.configure_vtk_output(root);
+            if constexpr (requires { model.set_vtk_root(root); }) {
+                model.set_vtk_root(root);
             }
         }, model_);
     }
 
-    void set_vtk_crack_filter_mode(io::vtk::CrackFilter mode) noexcept
+    void set_crack_filter(io::vtk::CrackFilter mode) noexcept
     {
         std::visit([&](auto& model) {
-            if constexpr (requires { model.set_vtk_crack_filter_mode(mode); }) {
-                model.set_vtk_crack_filter_mode(mode);
+            if constexpr (requires { model.set_crack_filter(mode); }) {
+                model.set_crack_filter(mode);
             }
         }, model_);
     }
 
-    void set_vtk_gauss_field_profile(
+    void set_point_fields(
         io::vtk::FieldSet profile) noexcept
     {
         std::visit([&](auto& model) {
             if constexpr (requires {
-                              model.set_vtk_gauss_field_profile(profile);
+                              model.set_point_fields(profile);
                           }) {
-                model.set_vtk_gauss_field_profile(profile);
+                model.set_point_fields(profile);
             }
         }, model_);
     }
 
-    void set_vtk_placement_frame(io::vtk::Placement frame) noexcept
+    void set_placement(io::vtk::Placement frame) noexcept
     {
         std::visit([&](auto& model) {
-            if constexpr (requires { model.set_vtk_placement_frame(frame); }) {
-                model.set_vtk_placement_frame(frame);
+            if constexpr (requires { model.set_placement(frame); }) {
+                model.set_placement(frame);
             }
         }, model_);
     }
@@ -527,13 +527,13 @@ public:
         }, model_);
     }
 
-    [[nodiscard]] ReducedRCManagedXfemLocalVTKSnapshot write_vtk_snapshot(
+    [[nodiscard]] ReducedRCManagedXfemLocalVTKSnapshot write_vtk(
         double time,
         int step,
         double visual_scale = 0.0)
     {
         return std::visit([&](auto& model) {
-            return model.write_vtk_snapshot(time, step, visual_scale);
+            return model.write_vtk(time, step, visual_scale);
         }, model_);
     }
 

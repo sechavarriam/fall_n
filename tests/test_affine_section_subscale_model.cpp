@@ -232,16 +232,16 @@ TEST_CASE("affine subscale model exposes the requested operator contract")
         (Eigen::Vector<double, 6>() << 1.0, -2.0, 3.0, -4.0, 5.0, -6.0)
             .finished();
 
-    fe2::AffineSectionSubscaleModel model{7, tangent, bias};
+    fall_n::fe2::AffineLocal model{7, tangent, bias};
 
-    fe2::SectionSubproblemDrivingState driving;
+    fall_n::fe2::SectionDrive driving;
     driving.face_a = make_section_kinematics(generalized_vector(0.5));
     driving.face_b = make_section_kinematics(generalized_vector(1.5));
     fall_n::fe2::apply_driving_state(model, driving);
 
     const auto solve = model.solve_step(0.0);
     const auto response = fall_n::fe2::effective_operator(
-        model, fe2::SectionEffectiveOperatorRequest{.width = 0.30, .height = 0.40});
+        model, fall_n::fe2::SectionRequest{.width = 0.30, .height = 0.40});
 
     const auto expected_strain = generalized_vector(1.0);
     const auto expected_forces = bias + tangent * expected_strain;
@@ -261,25 +261,25 @@ TEST_CASE("affine subscale model checkpoint restores the response state")
         (Eigen::Vector<double, 6>() << 11.0, 12.0, 13.0, 14.0, 15.0, 16.0)
             .finished()
             .asDiagonal();
-    fe2::AffineSectionSubscaleModel model{3, tangent};
+    fall_n::fe2::AffineLocal model{3, tangent};
 
-    fe2::SectionSubproblemDrivingState first;
+    fall_n::fe2::SectionDrive first;
     first.face_a = make_section_kinematics(generalized_vector(1.0));
     first.face_b = make_section_kinematics(generalized_vector(3.0));
     fall_n::fe2::apply_driving_state(model, first);
     [[maybe_unused]] const auto first_solve = model.solve_step(0.0);
-    const auto checkpoint = model.capture_checkpoint();
-    const auto first_response = model.section_response(0.3, 0.3, 1.0e-6);
+    const auto checkpoint = model.checkpoint();
+    const auto first_response = model.response(0.3, 0.3, 1.0e-6);
 
-    fe2::SectionSubproblemDrivingState second;
+    fall_n::fe2::SectionDrive second;
     second.face_a = make_section_kinematics(generalized_vector(2.0));
     second.face_b = make_section_kinematics(generalized_vector(6.0));
     fall_n::fe2::apply_driving_state(model, second);
     [[maybe_unused]] const auto second_solve = model.solve_step(0.1);
-    const auto second_response = model.section_response(0.3, 0.3, 1.0e-6);
+    const auto second_response = model.response(0.3, 0.3, 1.0e-6);
 
-    model.restore_checkpoint(checkpoint);
-    const auto restored_response = model.section_response(0.3, 0.3, 1.0e-6);
+    model.restore(checkpoint);
+    const auto restored_response = model.response(0.3, 0.3, 1.0e-6);
 
     // changing the driving state changes the affine effective operator
     CHECK(!approx_equal(first_response.forces, second_response.forces));
@@ -290,9 +290,9 @@ TEST_CASE("affine subscale model checkpoint restores the response state")
 TEST_CASE("multiscale analysis runs with the affine operator subscale model")
 {
     using BridgeT = AffineBridge;
-    using ModelT = fall_n::fe2::CoupledModel<BridgeT, fe2::AffineSectionSubscaleModel>;
+    using ModelT = fall_n::fe2::CoupledModel<BridgeT, fall_n::fe2::AffineLocal>;
     using AnalysisT =
-        fall_n::fe2::Analysis<HarnessSolver, BridgeT, fe2::AffineSectionSubscaleModel>;
+        fall_n::fe2::Analysis<HarnessSolver, BridgeT, fall_n::fe2::AffineLocal>;
 
     HarnessSolver solver;
     const Eigen::Matrix<double, 6, 6> tangent =
@@ -306,7 +306,7 @@ TEST_CASE("multiscale analysis runs with the affine operator subscale model")
     ModelT model{BridgeT{&solver, tangent, bias, 1}};
     model.add(
         fall_n::fe2::Site{.element_id = 0, .section_point = 0, .xi = 0.0},
-        fe2::AffineSectionSubscaleModel{0, tangent, bias});
+        fall_n::fe2::AffineLocal{0, tangent, bias});
 
     AnalysisT analysis(
         solver,
@@ -328,7 +328,7 @@ TEST_CASE("multiscale analysis runs with the affine operator subscale model")
         analysis.model().bridge().injected[0]->forces,
         expected_forces));
     // the affine subscale model goes through the standard FE2 lifecycle
-    CHECK(analysis.model().locals()[0].end_of_step_calls() == 1);
+    CHECK(analysis.model().locals()[0].num_finishes() == 1);
 }
 
 // OpenMPExecutor runs the local models of a coupled step concurrently. It accepts only local
@@ -338,7 +338,7 @@ TEST_CASE("multiscale analysis runs with the affine operator subscale model")
 // neither the arithmetic of a site nor which site a response lands on.
 TEST_CASE("OpenMP executor reproduces the serial coupled steps on thread-safe local models")
 {
-    static_assert(fe2::thread_safe_local<fe2::AffineSectionSubscaleModel>);
+    static_assert(fe2::thread_safe_local<fall_n::fe2::AffineLocal>);
     constexpr std::size_t num_sites = 8;
     constexpr int num_steps = 3;
     const Eigen::Matrix<double, 6, 6> macro_tangent =
@@ -358,16 +358,16 @@ TEST_CASE("OpenMP executor reproduces the serial coupled steps on thread-safe lo
     };
 
     const auto run = [&]<typename Executor>(Executor executor) {
-        using ModelT = fall_n::fe2::CoupledModel<AffineBridge, fe2::AffineSectionSubscaleModel>;
+        using ModelT = fall_n::fe2::CoupledModel<AffineBridge, fall_n::fe2::AffineLocal>;
         using AnalysisT = fall_n::fe2::Analysis<HarnessSolver, AffineBridge,
-                                             fe2::AffineSectionSubscaleModel, Executor>;
+                                             fall_n::fe2::AffineLocal, Executor>;
         HarnessSolver solver;
         ModelT model{AffineBridge{&solver, macro_tangent, bias, num_sites}};
         for (std::size_t s = 0; s < num_sites; ++s) {
             model.add(
                 fall_n::fe2::Site{.element_id = 0, .section_point = s,
                              .xi = -1.0 + 2.0 * static_cast<double>(s) / (num_sites - 1)},
-                fe2::AffineSectionSubscaleModel{0, local_tangent(s), bias});
+                fall_n::fe2::AffineLocal{0, local_tangent(s), bias});
         }
         AnalysisT analysis(
             solver,

@@ -54,20 +54,20 @@ concept CheckpointableSubscaleModel = requires(
     double pseudo_time,
     const typename std::remove_cvref_t<T>::checkpoint_type& checkpoint)
 {
-    { t.commit_state() };
-    { t.revert_state() };
+    { t.commit() };
+    { t.revert() };
     { t.commit_trial_state() };
-    { t.end_of_step(pseudo_time) };
+    { t.finish_step(pseudo_time) };
     { t.set_auto_commit(auto_commit) };
-    { t.capture_checkpoint() }
+    { t.checkpoint() }
         -> std::same_as<typename std::remove_cvref_t<T>::checkpoint_type>;
-    { t.restore_checkpoint(checkpoint) } -> std::same_as<void>;
+    { t.restore(checkpoint) } -> std::same_as<void>;
 };
 
 template <typename T>
 concept ObservableSubscaleModel = requires(const T& t)
 {
-    { t.parent_element_id() } -> std::convertible_to<std::size_t>;
+    { t.element_id() } -> std::convertible_to<std::size_t>;
 };
 
 template <typename T>

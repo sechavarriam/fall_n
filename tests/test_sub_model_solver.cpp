@@ -85,7 +85,7 @@ static fall_n::fe2::Coordinator build_coordinator(
     fall_n::fe2::BeamEnds ek_copy = ek;
     coord.add(std::move(ek_copy));
 
-    fall_n::fe2::SubModelSpec spec{width, height, 2, 2, 4};
+    fall_n::fe2::LocalSpec spec{width, height, 2, 2, 4};
     coord.build(spec);
 
     return coord;
@@ -103,7 +103,7 @@ TEST_CASE("to_beam_local_stress with the identity leaves the stress unchanged") 
     sig_in << 10.0, 2.0, 3.0, 0.5, -0.5, 1.0;   // arbitrary Voigt stress
 
     const auto sig_out =
-        fall_n::fe2::detail::to_beam_local_stress(sig_in, Eigen::Matrix3d::Identity());
+        fall_n::fe2::detail::rotate_stress(sig_in, Eigen::Matrix3d::Identity());
 
     CHECK((sig_in - sig_out).norm() < tol_tight);
 }
@@ -129,7 +129,7 @@ TEST_CASE("to_beam_local_stress with a 90 degree rotation swaps the normal stres
          1.0,  0.0, 0.0,
          0.0,  0.0, 1.0;
 
-    const auto sig_out = fall_n::fe2::detail::to_beam_local_stress(sig_in, R);
+    const auto sig_out = fall_n::fe2::detail::rotate_stress(sig_in, R);
 
     // Local x = global y → σ_xx_local = σ_yy_global = 3
     // local y = -global x → σ_yy_local = σ_xx_global = 10
@@ -150,7 +150,7 @@ TEST_CASE("homogenize computes Vy and Vz from the shear stresses") {
     const double tau_xz = 2.0;   // artificial shear stress τ_xz (Voigt [4])
 
     // A fake result with only shear components non-zero
-    fall_n::fe2::SubModelSolverResult fake;
+    fall_n::fe2::SolveReport fake;
     fake.converged = true;
     fake.avg_stress = Eigen::Vector<double, 6>::Zero();
     fake.avg_stress[4] = tau_xz;   // τ_xz (Voigt index 4)
@@ -158,13 +158,13 @@ TEST_CASE("homogenize computes Vy and Vz from the shear stresses") {
     fake.avg_strain = Eigen::Vector<double, 6>::Zero();
     fake.E_eff = 0.0;
     fake.G_eff = 0.0;
-    fake.num_gp = 1;
+    fake.num_points = 1;
 
     // A sub-model with Identity R (beam aligned with global x)
     fall_n::fe2::LocalDomain sub;
     sub.face_a.R = Eigen::Matrix3d::Identity();
 
-    const auto hs = fall_n::fe2::detail::homogenize(fake, sub, W, H);
+    const auto hs = fall_n::fe2::detail::average_section(fake, sub, W, H);
 
     CHECK(std::abs(hs.Vy - A * tau_xy) < tol_tight);
     CHECK(std::abs(hs.Vz - A * tau_xz) < tol_tight);
@@ -191,9 +191,9 @@ TEST_CASE("zero-displacement boundary conditions give the trivial solution") {
     CHECK(res.max_displacement < tol_tight);
     CHECK(res.avg_stress.norm() < tol_tight);
     CHECK(res.avg_strain.norm() < tol_tight);
-    CHECK(res.max_stress_vm < tol_tight);
+    CHECK(res.max_von_mises < tol_tight);
     // Gauss points were visited.
-    CHECK(res.num_gp > 0);
+    CHECK(res.num_points > 0);
 }
 
 
@@ -246,12 +246,12 @@ TEST_CASE("homogenized axial force equals area times sigma_xx") {
 
     // The beam rotation R is Identity for an x-aligned element
     Eigen::Vector<double, 6> sig_local =
-        fall_n::fe2::detail::to_beam_local_stress(res.avg_stress,
+        fall_n::fe2::detail::rotate_stress(res.avg_stress,
                                      Eigen::Matrix3d::Identity());
 
     const double N_expected = A * sig_local[0];
 
-    auto hs = fall_n::fe2::detail::homogenize(res, sub, W, H);
+    auto hs = fall_n::fe2::detail::average_section(res, sub, W, H);
 
     CHECK(std::abs(hs.N - N_expected) < tol);
     // The section area is width × height.
@@ -268,7 +268,7 @@ TEST_CASE("two-phase build of sub-models for identical elements") {
     coord.add(make_axial_ek(0, 0.0, 0.001));
     coord.add(make_axial_ek(1, 0.0, 0.001));
 
-    fall_n::fe2::SubModelSpec spec{0.2, 0.2, 2, 2, 4};
+    fall_n::fe2::LocalSpec spec{0.2, 0.2, 2, 2, 4};
     coord.build(spec);
 
     CHECK(coord.is_built());

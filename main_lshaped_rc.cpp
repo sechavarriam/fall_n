@@ -172,16 +172,16 @@ static void sep(char c = '=', int n = 72) {
 }
 
 static void print_sub_model_result(std::size_t idx,
-                                   const fe2::SubModelSolverResult& res,
-                                   const fe2::detail::HomogenizedBeamSection& hs)
+                                   const fe2::SolveReport& res,
+                                   const fe2::detail::HomogenizedSection& hs)
 {
     sep('-', 60);
     std::cout << "Sub-model " << idx << "\n";
     std::cout << "  Converged            : " << (res.converged ? "YES" : "NO") << "\n";
-    std::cout << "  Gauss points         : " << res.num_gp << "\n";
+    std::cout << "  Gauss points         : " << res.num_points << "\n";
     std::cout << std::fixed << std::setprecision(4);
     std::cout << "  Max |u|        [mm]  : " << std::setw(12) << res.max_displacement * 1e3 << "\n";
-    std::cout << "  Max sigma_VM   [MPa] : " << std::setw(12) << res.max_stress_vm << "\n";
+    std::cout << "  Max sigma_VM   [MPa] : " << std::setw(12) << res.max_von_mises << "\n";
     std::cout << "  N              [kN]  : " << std::setw(12) << hs.N  * 1e3 << "\n";
     std::cout << "  Vy             [kN]  : " << std::setw(12) << hs.Vy * 1e3 << "\n";
     std::cout << "  Mz           [kN*m]  : " << std::setw(12) << hs.Mz * 1e3 << "\n";
@@ -242,9 +242,9 @@ static std::vector<fe2::LocalDomain> build_reinforced_sub_models(
         auto face_A = sub.grid.face_nodes(mesh::BoxFace::z_min);
         auto face_B = sub.grid.face_nodes(mesh::BoxFace::z_max);
 
-        sub.bc_a = fe2::compute_boundary_displacements(
+        sub.bc_a = fe2::boundary_values(
             ek.face_a, sub.domain, face_A);
-        sub.bc_b = fe2::compute_boundary_displacements(
+        sub.bc_b = fe2::boundary_values(
             ek.face_b, sub.domain, face_B);
     }
 
@@ -596,8 +596,8 @@ int main(int argc, char* argv[]) {
         const auto* beam_ptr = se.as<BeamElemT>();
 
         const auto u_e  = se.gather(model.displacement());
-        auto kin_A = fe2::extract_section_kinematics(*beam_ptr, u_e, -1.0);
-        auto kin_B = fe2::extract_section_kinematics(*beam_ptr, u_e, +1.0);
+        auto kin_A = fe2::sample_section(*beam_ptr, u_e, -1.0);
+        auto kin_B = fe2::sample_section(*beam_ptr, u_e, +1.0);
 
         kin_A.E = EC_COL; kin_A.G = GC_COL; kin_A.nu = NU_RC;
         kin_B.E = EC_COL; kin_B.G = GC_COL; kin_B.nu = NU_RC;
@@ -689,7 +689,7 @@ int main(int argc, char* argv[]) {
 
     for (auto& ev : evolvers) {
         auto result = ev.solve_step(transition_report->time);
-        auto hs = fe2::detail::homogenize(result, ev.sub_model(), COL_B, COL_H);
+        auto hs = fe2::detail::average_section(result, ev.sub_model(), COL_B, COL_H);
         print_sub_model_result(ev.parent_element_id(), result, hs);
     }
 

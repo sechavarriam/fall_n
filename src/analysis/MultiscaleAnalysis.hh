@@ -48,7 +48,7 @@ namespace fall_n::fe2 {
 
 template <solve::Checkpointable MacroSolverT,
           typename MacroBridgeT,
-          LocalModelAdapter LocalModelT,
+          LocalModel LocalModelT,
           typename ExecutorT = SerialExecutor>
 class Analysis {
     static_assert(!std::is_same_v<std::remove_cvref_t<ExecutorT>, OpenMPExecutor>
@@ -349,10 +349,10 @@ private:
         }
 
         const auto scales = residual_scales_(force_residual_norm_, macro_state);
-        const auto metrics = compute_section_vector_validation_metrics(
+        const auto metrics = measure_gap(
             macro_state.forces, response.forces, scales);
         const double gap =
-            std::max(metrics.relative_gap, metrics.max_component_gap);
+            std::max(metrics.gap, metrics.max_gap);
         if (!std::isfinite(gap) || gap <= limit) {
             return;
         }
@@ -394,11 +394,11 @@ private:
         refresh_spectrum(response);
     }
 
-    [[nodiscard]] SectionOperatorValidationScales residual_scales_(
+    [[nodiscard]] GapScales residual_scales_(
         Norm norm,
         const SectionState& macro_state) const
     {
-        return make_section_operator_validation_scales(
+        return make_scales(
             norm,
             section_width_,
             section_height_,
@@ -485,15 +485,15 @@ private:
         double* max_component_gap = nullptr) const
     {
         const auto scales = residual_scales_(force_residual_norm_, macro_state);
-        const auto metrics = compute_section_vector_validation_metrics(
+        const auto metrics = measure_gap(
             macro_state.forces, response.forces, scales);
         if (component_scales) {
             *component_scales = metrics.component_scales;
         }
         if (max_component_gap) {
-            *max_component_gap = metrics.max_component_gap;
+            *max_component_gap = metrics.max_gap;
         }
-        return metrics.relative_gap;
+        return metrics.gap;
     }
 
     [[nodiscard]] double tangent_residual_metric_(
@@ -506,7 +506,7 @@ private:
     {
         const auto scales =
             residual_scales_(tangent_residual_norm_, macro_state);
-        const auto metrics = compute_section_operator_validation_metrics(
+        const auto metrics = measure_gap(
             current.tangent, previous.tangent, scales);
         if (row_scales) {
             *row_scales = metrics.row_scales;
@@ -515,9 +515,9 @@ private:
             *column_scales = metrics.column_scales;
         }
         if (max_column_gap) {
-            *max_column_gap = metrics.max_column_gap;
+            *max_column_gap = metrics.max_gap;
         }
-        return metrics.relative_gap;
+        return metrics.gap;
     }
 
     [[nodiscard]] static bool is_hard_failure_(ResponseStatus status)
@@ -715,7 +715,7 @@ private:
             auto& local_model = model_.locals()[i];
             local_model.commit_trial_state();
             local_model.set_auto_commit(true);
-            local_model.end_of_step(time);
+            local_model.finish_step(time);
             if (accepted_responses != nullptr &&
                 i < accepted_responses->size())
             {
@@ -749,17 +749,17 @@ private:
     void configure_local_tangent_policy_(LocalModelT& local_model) const
     {
         if constexpr (requires(LocalModelT& lm, TangentMode mode) {
-                          lm.set_tangent_computation_mode(mode);
+                          lm.set_tangent_mode(mode);
                       }) {
-            local_model.set_tangent_computation_mode(
+            local_model.set_tangent_mode(
                 local_tangent_computation_mode_);
         }
         if constexpr (requires(
                           LocalModelT& lm,
                           FdTangentOptions settings) {
-                          lm.set_finite_difference_tangent_settings(settings);
+                          lm.set_fd_tangent(settings);
                       }) {
-            local_model.set_finite_difference_tangent_settings(
+            local_model.set_fd_tangent(
                 local_fd_tangent_settings_);
         }
     }
@@ -778,11 +778,11 @@ private:
         if constexpr (
             requires(LocalModelT& lm,
                      std::span<const SectionKinematics> kins) {
-                { lm.uses_interior_kinematics() }
+                { lm.has_layers() }
                     -> std::convertible_to<bool>;
-                { lm.kinematic_sample_stations() }
+                { lm.stations() }
                     -> std::convertible_to<std::vector<double>>;
-                lm.update_kinematics_profile(kins);
+                lm.drive_profile(kins);
             }
             && requires(MacroBridgeT& bridge,
                         std::span<const double> stations) {
@@ -791,12 +791,12 @@ private:
                     -> std::convertible_to<std::vector<SectionKinematics>>;
             })
         {
-            if (local_model.uses_interior_kinematics()) {
-                const auto stations = local_model.kinematic_sample_stations();
+            if (local_model.has_layers()) {
+                const auto stations = local_model.stations();
                 const auto kins =
                     model_.bridge().extract_profile(
                         element_id, std::span<const double>{stations});
-                local_model.update_kinematics_profile(
+                local_model.drive_profile(
                     std::span<const SectionKinematics>{kins});
                 return;
             }
@@ -804,7 +804,7 @@ private:
 
         const auto ek =
             model_.bridge().extract_ends(element_id);
-        local_model.update_kinematics(ek.face_a, ek.face_b);
+        local_model.drive(ek.face_a, ek.face_b);
     }
 
     [[nodiscard]] bool macro_solver_supports_increment_control_() const
@@ -908,15 +908,15 @@ private:
                 update_local_model_kinematics_(local_model, i);
                 if constexpr (requires(LocalModelT& lm,
                                         const SectionState& state) {
-                                  lm.update_macro_section_state(state);
+                                  lm.set_macro_state(state);
                               }) {
-                    local_model.update_macro_section_state(macro_state);
+                    local_model.set_macro_state(macro_state);
                 }
 
                 const auto solve_t0 = std::chrono::steady_clock::now();
                 auto result = local_model.solve_step(time);
                 const auto solve_t1 = std::chrono::steady_clock::now();
-                response = local_model.section_response(
+                response = local_model.response(
                     section_width_, section_height_, tangent_perturbation_);
                 response.site = model_.site(i);
                 refresh_spectrum(response);
@@ -1008,7 +1008,7 @@ private:
         std::vector<LocalCheckpointT> local_step_checkpoints;
         local_step_checkpoints.reserve(model_.num_sites());
         for (auto& local_model : model_.locals()) {
-            local_step_checkpoints.push_back(local_model.capture_checkpoint());
+            local_step_checkpoints.push_back(local_model.checkpoint());
         }
 
         const double nominal_increment = macro_solver_current_increment_();
@@ -1031,7 +1031,7 @@ private:
                  i < local_step_checkpoints.size();
                  ++i)
             {
-                model_.locals()[i].restore_checkpoint(
+                model_.locals()[i].restore(
                     local_step_checkpoints[i]);
                 model_.locals()[i].set_auto_commit(true);
             }
@@ -1120,7 +1120,7 @@ private:
                 std::max(failed_submodels_before_retry,
                          last_report_.num_failed);
             for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-                model_.locals()[i].restore_checkpoint(
+                model_.locals()[i].restore(
                     local_step_checkpoints[i]);
                 model_.locals()[i].set_auto_commit(true);
             }
@@ -1298,7 +1298,7 @@ private:
         local_checkpoints.reserve(model_.num_sites());
         for (auto& local_model : model_.locals()) {
             local_model.set_auto_commit(false);
-            local_checkpoints.push_back(local_model.capture_checkpoint());
+            local_checkpoints.push_back(local_model.checkpoint());
         }
 
         std::vector<SectionResponse> predictor = last_converged_responses_;
@@ -1482,22 +1482,22 @@ private:
                     }
 
                     auto& local_model = model_.locals()[i];
-                    local_model.restore_checkpoint(local_checkpoints[i]);
+                    local_model.restore(local_checkpoints[i]);
                     configure_local_tangent_policy_(local_model);
 
                     update_local_model_kinematics_(local_model, i);
                     if constexpr (requires(LocalModelT& lm,
                                             const SectionState& state) {
-                                      lm.update_macro_section_state(state);
+                                      lm.set_macro_state(state);
                                   }) {
-                        local_model.update_macro_section_state(macro_state);
+                        local_model.set_macro_state(macro_state);
                     }
 
                     const auto solve_t0 = std::chrono::steady_clock::now();
                     auto result =
                         local_model.solve_step(macro_solver_->time());
                     const auto solve_t1 = std::chrono::steady_clock::now();
-                    current[i] = local_model.section_response(
+                    current[i] = local_model.response(
                         section_width_, section_height_, tangent_perturbation_);
                     current[i].site = model_.site(i);
                     refresh_spectrum(current[i]);
@@ -1781,7 +1781,7 @@ private:
 
             macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-                model_.locals()[i].restore_checkpoint(
+                model_.locals()[i].restore(
                     local_checkpoints[i]);
                 model_.locals()[i].set_auto_commit(true);
             }
@@ -1906,7 +1906,7 @@ private:
                     for (std::size_t i = 0;
                          i < model_.num_sites(); ++i)
                     {
-                        model_.locals()[i].restore_checkpoint(
+                        model_.locals()[i].restore(
                             local_checkpoints[i]);
                         model_.locals()[i].set_auto_commit(true);
                     }
@@ -1956,7 +1956,7 @@ private:
 
             macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-                model_.locals()[i].restore_checkpoint(local_checkpoints[i]);
+                model_.locals()[i].restore(local_checkpoints[i]);
                 model_.locals()[i].set_auto_commit(true);
             }
             restore_previous_injection_();
@@ -1990,7 +1990,7 @@ private:
         {
             macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-                model_.locals()[i].restore_checkpoint(local_checkpoints[i]);
+                model_.locals()[i].restore(local_checkpoints[i]);
                 model_.locals()[i].set_auto_commit(true);
             }
             restore_previous_injection_();
@@ -2247,7 +2247,7 @@ public:
         bundle.locals.reserve(model_.num_sites());
         for (const auto& local_model : model_.locals()) {
             bundle.locals.push_back(
-                local_model.capture_checkpoint());
+                local_model.checkpoint());
         }
         bundle.responses = last_responses_;
         bundle.accepted = last_converged_responses_;
@@ -2267,7 +2267,7 @@ public:
              i < model_.num_sites() && i < bundle.locals.size();
              ++i)
         {
-            model_.locals()[i].restore_checkpoint(
+            model_.locals()[i].restore(
                 bundle.locals[i]);
             model_.locals()[i].set_auto_commit(true);
         }
