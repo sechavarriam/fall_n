@@ -1,26 +1,9 @@
 #pragma once
 
-// Runtime LocalModelKind enum.
-//
-// Lightweight tag consumable in the multiscale hot path (e.g.
-// `MultiscaleAnalysis::step()`) to dispatch behaviour for guarded
-// activation of XFEM enrichment, external solver control, or plain
-// continuum smearing without runtime type queries on the evolver.
-//
-// This is an additive primitive: it does NOT yet replace the existing
-// concept-based `LocalModelAdapter` template machinery used at the
-// type-erasure boundary. It complements it by offering an
-// O(1) enum-tag the orchestrator can consult before deciding which
-// upscaling/downscaling path to invoke.
-//
-// The taxonomy mirrors the catalog disposition language already used in
-// `ReducedRCLocalModelPromotionCatalog.hh`:
-//   - `continuum_smeared`            — TL/UL solid kernel, no enrichment.
-//   - `xfem_shifted_heaviside`       — XFEM with shifted-Heaviside basis +
-//                                      bounded dowel-x bridging law.
-//   - `external_solver_control`      — opaque external driver
-//                                      (e.g. OpenSees) used as oracle.
-//   - `unspecified`                  — sentinel used during construction.
+/// \file
+/// Kind of the local model of a two-scale (FE²) site, fe2::LocalKind, with its label table and
+/// the predicate fe2::is_enrichable that gates the activation of XFEM enrichment
+/// (fe2/Activation.hh). The XFEM kind follows [XFEM_Original_Moes1999].
 
 #include <array>
 #include <string_view>
@@ -29,13 +12,21 @@
 
 namespace fall_n::fe2 {
 
+/// Kind of the local model that represents a two-scale site.
+///
+/// A plain tag that a driver reads without a query of the dynamic type of the local model. The
+/// values written to files are the labels of labels(LocalKind).
 enum class LocalKind {
-    unspecified = 0,
-    continuum,
-    xfem,
-    external,
+    unspecified = 0,  ///< not set; the value of a default-constructed SiteIndicators
+    continuum,        ///< smeared-crack continuum block without enrichment
+    xfem,             ///< continuum block with shifted-Heaviside XFEM enrichment
+    external,         ///< local response computed by an external program, used as a reference
 };
 
+/// Label table of LocalKind, found by argument-dependent lookup (util::Label).
+///
+/// The labels are an output schema: "unspecified", "continuum_smeared",
+/// "xfem_shifted_heaviside" and "external_solver_control".
 [[nodiscard]] constexpr std::array<util::Label<LocalKind>, 4> labels(LocalKind) noexcept
 {
     using enum LocalKind;
@@ -46,14 +37,22 @@ enum class LocalKind {
 }
 static_assert(util::is_complete(labels(LocalKind{})));
 
+/// Label of a LocalKind from labels(LocalKind).
+///
+/// \param k  kind of the local model
+/// \return the label, a view of a string literal
 [[nodiscard]] constexpr std::string_view
 to_string(LocalKind k) noexcept
 {
     return util::to_string(k);
 }
 
-/// True iff the kind admits enriched-DOF activation under guarded policy
-/// (the `enriched_fe2_guarded_smoke` path).
+/// Whether a local model of kind k can receive XFEM enriched degrees of freedom.
+///
+/// Only LocalKind::xfem can; can_enrich and check_activation reject every other kind first.
+///
+/// \param k  kind of the local model
+/// \return true for LocalKind::xfem
 [[nodiscard]] constexpr bool
 is_enrichable(LocalKind k) noexcept
 {
