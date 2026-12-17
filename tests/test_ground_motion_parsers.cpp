@@ -1,11 +1,12 @@
 // Tests for the K-NET and COSMOS V2 ground-motion parsers, trim() and format auto-detection.
 //
-// Earthquake records under data/input/earthquakes/:
+// Recorded ground motions are not distributed with the repository. The K-NET and COSMOS V2
+// cases read them from data/input/earthquakes/ when present and return without checks
+// otherwise:
 //   - Japan2011/Shiogama-MYG012/MYG0121103111446.EW   (K-NET)
 //   - Chile2010/angol1002271.v2                        (COSMOS V2)
-//   - el_centro_1940_ns.dat                            (two-column)
-// A test case whose K-NET or COSMOS record is absent returns without checks;
-// the El Centro record is required.
+// The two-column cases write a synthetic pulse (tests/support/records.hh) in the build
+// directory and always run.
 
 #include <cmath>
 #include <filesystem>
@@ -18,6 +19,7 @@
 #include "doctest.h"
 
 #include "header_files.hh"
+#include "records.hh"
 
 namespace {
 
@@ -184,9 +186,9 @@ TEST_CASE("COSMOS V2 parse of the Chile 2010 Angol record") {
 }
 
 
-TEST_CASE("trim extracts a time window from El Centro") {
-    auto path = eq_dir() / "el_centro_1940_ns.dat";
-    auto record = fall_n::bc::Accelerogram::from_file(path, 1.0);
+TEST_CASE("trim extracts a time window from a two-column record") {
+    const auto synthetic = fall_n::test::two_column_record("parsers_two_column.dat");
+    auto record = fall_n::bc::Accelerogram::from_file(synthetic.path, 1.0);
 
     auto trimmed = record.trim(2.0, 8.0);
 
@@ -226,9 +228,9 @@ TEST_CASE("trim edge cases") {
 
 TEST_CASE("from_auto detects the record format") {
     // Two-column → from_file
-    auto path_tc = eq_dir() / "el_centro_1940_ns.dat";
-    auto rec_tc = fall_n::bc::Accelerogram::from_auto(path_tc, 1.0);
-    CHECK(rec_tc.num_samples() > 100);
+    const auto synthetic = fall_n::test::two_column_record("parsers_two_column.dat");
+    auto rec_tc = fall_n::bc::Accelerogram::from_auto(synthetic.path, 1.0);
+    CHECK(rec_tc.num_samples() == synthetic.a.size());
 
     // K-NET → detected by "Origin Time"
     auto path_knet = eq_dir() / "Japan2011" / "Shiogama-MYG012" / "MYG0121103111446.EW";

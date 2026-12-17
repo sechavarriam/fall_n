@@ -1,6 +1,7 @@
 // Tests GroundMotionRecord, the damage criteria, section_snapshots() and the ground-motion boundary condition.
 //
-// Reads data/input/earthquakes/el_centro_1940_ns.dat from the source tree.
+// The record cases write a synthetic two-column pulse (tests/support/records.hh) in the build
+// directory.
 
 #include <cmath>
 #include <filesystem>
@@ -9,6 +10,7 @@
 #include "doctest.h"
 
 #include "header_files.hh"
+#include "records.hh"
 
 namespace {
 
@@ -39,27 +41,20 @@ struct ShellFixture3D {
     ShellFixture3D() { geom.set_plex_id(0); }
 };
 
-std::filesystem::path el_centro_path() {
-#ifdef FALL_N_SOURCE_DIR
-    return std::filesystem::path(FALL_N_SOURCE_DIR) / "data/input/earthquakes/el_centro_1940_ns.dat";
-#else
-    return "data/input/earthquakes/el_centro_1940_ns.dat";
-#endif
-}
-
 } // namespace
 
 
-TEST_CASE("GroundMotionRecord parses the El Centro two-column file") {
-    auto record = fall_n::bc::Accelerogram::from_file(el_centro_path(), 1.0);
+TEST_CASE("GroundMotionRecord parses a two-column file") {
+    const auto synthetic = fall_n::test::two_column_record("seismic_two_column.dat");
+    auto record = fall_n::bc::Accelerogram::from_file(synthetic.path, 1.0);
 
     INFO("PGA = " << record.pga() << " g at t = " << record.pga_time()
          << " s (" << record.num_samples() << " points)");
-    CHECK(record.num_samples() >= 400);
-    CHECK(std::abs(record.dt() - 0.02) < 0.001);
-    CHECK(std::abs(record.duration() - 10.0) < 0.1);
-    CHECK(std::abs(record.pga() - 0.3194) < 0.02);
-    CHECK(std::abs(record.pga_time() - 4.80) < 0.1);
+    CHECK(record.num_samples() == synthetic.a.size());
+    CHECK(std::abs(record.dt() - synthetic.dt) < 1e-12);
+    CHECK(std::abs(record.duration() - 10.0) < 1e-12);
+    CHECK(std::abs(record.pga() - synthetic.pga) < 1e-12);
+    CHECK(std::abs(record.pga_time() - synthetic.pga_time) < 1e-12);
 }
 
 
@@ -81,9 +76,10 @@ TEST_CASE("GroundMotionRecord time function is piecewise linear") {
 
 
 TEST_CASE("GroundMotionRecord scale factor converts g to m/s^2") {
-    auto record = fall_n::bc::Accelerogram::from_file(el_centro_path(), 9.81);
+    const auto synthetic = fall_n::test::two_column_record("seismic_two_column.dat");
+    auto record = fall_n::bc::Accelerogram::from_file(synthetic.path, 9.81);
     INFO("PGA (scaled) = " << record.pga() << " m/s^2");
-    CHECK(std::abs(record.pga() - 0.3194 * 9.81) < 0.2);
+    CHECK(std::abs(record.pga() - 9.81 * synthetic.pga) < 1e-12);
 }
 
 
@@ -191,16 +187,17 @@ TEST_CASE("CallableDamageCriterion injects a user criterion") {
 
 
 TEST_CASE("ground motion from file enters a BoundaryConditionSet") {
-    const auto record = fall_n::bc::Accelerogram::from_file(el_centro_path(), 9.81);
+    const auto synthetic = fall_n::test::two_column_record("seismic_two_column.dat");
+    const auto record = fall_n::bc::Accelerogram::from_file(synthetic.path, 9.81);
     fall_n::bc::UniformExcitation gm{0, record.as_time_function()};
 
     CHECK(gm.axis == 0);
     CHECK(gm.acceleration != nullptr);
 
-    double a_peak = gm.acceleration(4.80);
-    INFO("a(4.80) = " << a_peak << " m/s^2");
-    // Near the PGA time the scaled acceleration is large.
-    CHECK(std::abs(a_peak) > 2.0);
+    // At the time of the peak the excitation returns the scaled peak.
+    double a_peak = gm.acceleration(synthetic.pga_time);
+    INFO("a(" << synthetic.pga_time << ") = " << a_peak << " m/s^2");
+    CHECK(std::abs(std::abs(a_peak) - 9.81 * synthetic.pga) < 1e-9);
 
     fall_n::bc::Pattern<3> bcs;
     bcs.add_excitation(std::move(gm));
