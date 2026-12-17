@@ -28,7 +28,7 @@
 
 // Type-erasure + strategies
 #include <fall_n/Material.hh>
-#include "../src/materials/update_strategy/IntegrationStrategy.hh"
+#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/LinearSolver.hh>
 #include <fall_n/mat/StepControl.hh>
 #include <fall_n/mat/PointProblem.hh>

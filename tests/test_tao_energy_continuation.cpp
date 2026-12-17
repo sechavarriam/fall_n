@@ -7,7 +7,9 @@
 //   step gains over a residual-driven one at a softening reversal.
 
 #include <fall_n/solve/EnergyMinimizer.hh>
-#include "src/petsc/PetscRaii.hh"
+#include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/DMLocalVector.hh>
+#include <fall_n/petsc/OwnedHandle.hh>
 
 #include <petsc.h>
 

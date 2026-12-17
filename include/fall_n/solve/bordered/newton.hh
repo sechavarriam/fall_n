@@ -20,7 +20,9 @@
 #include <petscksp.h>
 
 #include <fall_n/solve/bordered/detail/dense.hh>
-#include "src/petsc/PetscRaii.hh"
+#include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/DMLocalVector.hh>
+#include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/util/DomainError.hh>
 
 namespace fall_n::solve::bordered {

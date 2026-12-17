@@ -10,7 +10,7 @@
 
 #include <fall_n/Material.hh>
 #include <fall_n/mat/Instance.hh>
-#include "src/materials/update_strategy/IntegrationStrategy.hh"
+#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/MenegottoPinto.hh>

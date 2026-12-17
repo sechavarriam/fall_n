@@ -11,7 +11,9 @@
 
 #include <fall_n/Model.hh>
 #include <fall_n/petsc/ksp.hh>
-#include "src/petsc/PetscRaii.hh"
+#include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/DMLocalVector.hh>
+#include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/util/Timer.hh>
 #include <fall_n/solve/Route.hh>
 #include <fall_n/solve/Profile.hh>

@@ -7,7 +7,9 @@
 // checked as well.
 
 #include <fall_n/solve/RegularizedNewton.hh>
-#include "src/petsc/PetscRaii.hh"
+#include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/DMLocalVector.hh>
+#include <fall_n/petsc/OwnedHandle.hh>
 
 #include <petsc.h>
 

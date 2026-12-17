@@ -13,7 +13,7 @@
 
 // For the MaterialSection tests we need a concrete material
 #include <fall_n/mat/Instance.hh>
-#include "src/materials/update_strategy/IntegrationStrategy.hh"
+#include <fall_n/mat/StressUpdate.hh>
 
 // Passes when |a - b| <= tol, the rule the original assertions used.
 #define CHECK_WITHIN(a, b, tol)                                                   \

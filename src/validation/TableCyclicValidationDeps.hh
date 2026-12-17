@@ -34,7 +34,7 @@
 #include <fall_n/rc/sections.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
-#include "src/materials/update_strategy/IntegrationStrategy.hh"
+#include <fall_n/mat/StressUpdate.hh>
 
 #include <fall_n/Model.hh>
 #include <fall_n/mesh/box.hh>

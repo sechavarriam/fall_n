@@ -10,7 +10,9 @@
 #include <cstddef>
 #include <optional>
 
-#include "src/petsc/PetscRaii.hh"
+#include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/DMLocalVector.hh>
+#include <fall_n/petsc/OwnedHandle.hh>
 #include <array>
 #include <vector>
 #include <concepts>

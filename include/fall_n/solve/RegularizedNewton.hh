@@ -19,7 +19,8 @@
 #include <utility>
 #include <vector>
 
-#include "src/petsc/PetscRaii.hh"
+#include <fall_n/petsc/DMLocalVector.hh>
+#include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/util/DomainError.hh>
 

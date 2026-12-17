@@ -17,7 +17,7 @@
 
 #include <fall_n/solve/RegularizedNewton.hh>  // Backend, ContinuationReport
 #include <fall_n/petsc/OwnedHandle.hh>
-#include "src/petsc/PetscRaii.hh"
+#include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/util/DomainError.hh>
 

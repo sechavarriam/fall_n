@@ -151,7 +151,6 @@
 #include <fall_n/mat/Instance.hh>
 
 // --- Integration strategies (ElasticUpdate, InelasticUpdate) ---
-#include "src/materials/update_strategy/IntegrationStrategy.hh"
 
 // --- Type-erased wrapper (Material<Policy>) ---
 #include <fall_n/Material.hh>

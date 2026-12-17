@@ -13,7 +13,9 @@
 #include <fall_n/optim/BoxSpace.hh>
 #include <fall_n/optim/CulturalAlgorithm.hh>
 #include <fall_n/optim/KnowledgeSource.hh>
-#include "src/petsc/PetscRaii.hh"
+#include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/DMLocalVector.hh>
+#include <fall_n/petsc/OwnedHandle.hh>
 
 #include <petsc.h>
 

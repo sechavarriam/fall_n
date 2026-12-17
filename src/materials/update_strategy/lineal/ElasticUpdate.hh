@@ -3,6 +3,6 @@
 
 // ElasticUpdate is now defined in ConstitutiveIntegrator.hh
 // This header is kept for backward compatibility.
-#include "../IntegrationStrategy.hh"
+#include <fall_n/mat/StressUpdate.hh>
 
 #endif // ELASTIC_UPDATE_HH

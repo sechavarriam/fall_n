@@ -9,7 +9,7 @@
 #include <fall_n/elem/MaterialPoint.hh>
 #include <fall_n/elem/MaterialSection.hh>
 #include <fall_n/mat/Instance.hh>
-#include "src/materials/update_strategy/IntegrationStrategy.hh"
+#include <fall_n/mat/StressUpdate.hh>
 
 namespace {
 

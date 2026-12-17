@@ -6,12 +6,14 @@
 #include <fall_n/Material.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/mat/Instance.hh>
-#include "src/materials/update_strategy/IntegrationStrategy.hh"
+#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/rc/ColumnSpec.hh>
 #include <fall_n/rc/reinforced_box.hh>
 #include <fall_n/Model.hh>
-#include "src/petsc/PetscRaii.hh"
+#include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/DMLocalVector.hh>
+#include <fall_n/petsc/OwnedHandle.hh>
 
 #include <petsc.h>
 
