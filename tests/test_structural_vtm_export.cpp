@@ -123,10 +123,10 @@ TEST_CASE("beam structural multiblock writer contract") {
     std::filesystem::create_directories("test_output");
     const auto output_path = std::filesystem::path{"test_output"} / "test_structural_beam.vtm";
 
-    fall_n::io::vtk::StructuralVTMExporter exporter(
+    fall_n::io::vtk::FrameExporter exporter(
         model,
-        fall_n::io::vtk::RectangularSectionProfile<1>{0.4, 0.8});
-    exporter.write_with_local_states(output_path.string(), [&](const auto&) { return u_loc; });
+        fall_n::io::vtk::RectangleOutline<1>{0.4, 0.8});
+    exporter.write(output_path.string(), [&](const auto&) { return u_loc; });
 
     vtkNew<vtkXMLMultiBlockDataReader> reader;
     reader->SetFileName(output_path.string().c_str());
@@ -203,8 +203,8 @@ TEST_CASE("shell structural multiblock writer contract") {
     std::filesystem::create_directories("test_output");
     const auto output_path = std::filesystem::path{"test_output"} / "test_structural_shell.vtm";
 
-    fall_n::io::vtk::StructuralVTMExporter exporter(model);
-    exporter.write_with_local_states(output_path.string(), [&](const auto&) { return u_loc; });
+    fall_n::io::vtk::FrameExporter exporter(model);
+    exporter.write(output_path.string(), [&](const auto&) { return u_loc; });
 
     vtkNew<vtkXMLMultiBlockDataReader> reader;
     reader->SetFileName(output_path.string().c_str());

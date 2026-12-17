@@ -60,11 +60,11 @@ namespace fall_n::io {
 //    [step  120]  t =   0.1200 s   max|ux| = 1.23e-04 m   max|uz| = 5.67e-05 m
 
 template <typename ModelT>
-class ConsoleProgressObserver : public solve::Observer<ModelT> {
+class Progress : public solve::Observer<ModelT> {
     int interval_;
 
 public:
-    explicit ConsoleProgressObserver(int interval = 10) noexcept
+    explicit Progress(int interval = 10) noexcept
         : interval_{interval} {}
 
     void on_start([[maybe_unused]] const ModelT& model) override {
@@ -77,8 +77,8 @@ public:
     {
         if (ev.step % interval_ != 0) return;
 
-        const double max_ux = max_component_abs(model, 0);
-        const double max_uz = max_component_abs(model, 2);
+        const double max_ux = max_component(model, 0);
+        const double max_uz = max_component(model, 2);
 
         std::println("  [step {:4d}]  t = {:8.4f} s   max|ux| = {:10.4e} m   max|uz| = {:10.4e} m",
                      static_cast<int>(ev.step), ev.time, max_ux, max_uz);
@@ -102,11 +102,11 @@ public:
 namespace fall_n::io::vtk {
 
 template <typename ModelT, typename ExporterFactory>
-class VTKSnapshotObserver : public solve::Observer<ModelT> {
+class Recorder : public solve::Observer<ModelT> {
     std::string output_dir_;
     std::string base_name_;
     int         interval_;
-    PVDWriter   pvd_;
+    PvdWriter   pvd_;
     ExporterFactory factory_;
 
 public:
@@ -114,7 +114,7 @@ public:
     /// @param base_name    Base name for snapshot files and PVD collection.
     /// @param interval     Write every N steps.
     /// @param factory      Callable: factory(model) → exporter with write(filename).
-    VTKSnapshotObserver(std::string output_dir,
+    Recorder(std::string output_dir,
                         std::string base_name,
                         int interval,
                         ExporterFactory factory)
@@ -142,7 +142,7 @@ public:
 
         auto exporter = factory_(model);
         exporter.write(filename);
-        pvd_.add_timestep(ev.time, filename);
+        pvd_.add(ev.time, filename);
     }
 
     void on_end(const ModelT& model) override {
@@ -154,10 +154,10 @@ public:
 
         pvd_.write();
         std::println("  ── VTKSnapshot: {} snapshots written, PVD at {}/{}.pvd ──",
-                     pvd_.num_timesteps(), output_dir_, base_name_);
+                     pvd_.num_steps(), output_dir_, base_name_);
     }
 
-    [[nodiscard]] const PVDWriter& pvd() const noexcept { return pvd_; }
+    [[nodiscard]] const PvdWriter& pvd() const noexcept { return pvd_; }
 };
 
 
@@ -181,7 +181,7 @@ auto make_vtk_observer(std::string output_dir,
                        std::string base_name,
                        int interval,
                        ExporterFactory factory) {
-    return vtk::VTKSnapshotObserver<ModelT, ExporterFactory>(
+    return vtk::Recorder<ModelT, ExporterFactory>(
         std::move(output_dir),
         std::move(base_name),
         interval,
@@ -190,7 +190,7 @@ auto make_vtk_observer(std::string output_dir,
 
 
 // Schema id of the NodeRecorder CSV file.
-inline constexpr std::string_view recorder_csv_schema_id{"fall_n.csv.recorder/1"};
+inline constexpr std::string_view recorder_schema{"fall_n.csv.recorder/1"};
 
 // Name of a nodal DOF in the NodeRecorder header: translations, then
 // rotations, in the local DOF order of a node.
@@ -235,7 +235,7 @@ template <typename ModelT>
 class NodeRecorder : public solve::Observer<ModelT> {
 public:
     struct Channel {
-        std::size_t node_id;
+        std::size_t node;
         std::size_t dof;       // local DOF index (0=ux, 1=uy, 2=uz, 3=rx, …)
     };
 
@@ -254,7 +254,7 @@ public:
     {}
 
     /// Add a recording channel after construction.
-    void record(std::size_t node, std::size_t dof) {
+    void add(std::size_t node, std::size_t dof) {
         channels_.push_back({node, dof});
         data_.emplace_back();
     }
@@ -278,7 +278,7 @@ public:
 
         for (std::size_t i = 0; i < channels_.size(); ++i) {
             const auto& ch = channels_[i];
-            const auto& node = model.domain().node(ch.node_id);
+            const auto& node = model.domain().node(ch.node);
             const auto  dofs = node.dofs();
 
             double val = 0.0;
@@ -299,7 +299,7 @@ public:
 
     // ── Accessors ────────────────────────────────────────────────────
 
-    [[nodiscard]] std::span<const double> time_axis() const noexcept {
+    [[nodiscard]] std::span<const double> times() const noexcept {
         return times_;
     }
 
@@ -324,7 +324,7 @@ public:
         // Header
         ofs << "time";
         for (const auto& ch : channels_)
-            ofs << ',' << node_recorder_column(ch.node_id, ch.dof);
+            ofs << ',' << node_recorder_column(ch.node, ch.dof);
         ofs << '\n';
 
         // Data rows
@@ -418,7 +418,7 @@ public:
                      times_.size(), element_indices_.size());
     }
 
-    [[nodiscard]] std::span<const double> time_axis() const noexcept { return times_; }
+    [[nodiscard]] std::span<const double> times() const noexcept { return times_; }
     [[nodiscard]] std::span<const SectionRecord> history(std::size_t elem) const { return data_.at(elem); }
 
     void write_csv(const std::string& filename) const {
@@ -533,23 +533,23 @@ public:
 //  Useful for checking drift ratios, peak accelerations, etc.
 
 template <typename ModelT>
-class MaxResponseTracker : public solve::Observer<ModelT> {
+class PeakTracker : public solve::Observer<ModelT> {
 public:
-    struct PeakRecord {
-        double max_displacement_norm{0.0};
-        double max_ux{0.0};
-        double max_uy{0.0};
-        double max_uz{0.0};
+    struct Peaks {
+        double norm{0.0};
+        double ux{0.0};
+        double uy{0.0};
+        double uz{0.0};
         double time_of_max_ux{0.0};
         double time_of_max_uz{0.0};
     };
 
 private:
-    PeakRecord peak_;
+    Peaks peak_;
     int interval_;
 
 public:
-    explicit MaxResponseTracker(int interval = 1) noexcept
+    explicit PeakTracker(int interval = 1) noexcept
         : interval_{interval} {}
 
     void on_step(const solve::StepEvent& ev,
@@ -557,38 +557,38 @@ public:
     {
         if (ev.step % interval_ != 0) return;
 
-        const double u_norm = max_translation_norm(model);
-        const double ux = max_component_abs(model, 0);
-        const double uy = max_component_abs(model, 1);
-        const double uz = max_component_abs(model, 2);
+        const double u_norm = max_translation(model);
+        const double ux = max_component(model, 0);
+        const double uy = max_component(model, 1);
+        const double uz = max_component(model, 2);
 
-        if (u_norm > peak_.max_displacement_norm)
-            peak_.max_displacement_norm = u_norm;
+        if (u_norm > peak_.norm)
+            peak_.norm = u_norm;
 
-        if (ux > peak_.max_ux) {
-            peak_.max_ux = ux;
+        if (ux > peak_.ux) {
+            peak_.ux = ux;
             peak_.time_of_max_ux = ev.time;
         }
 
-        if (uy > peak_.max_uy)
-            peak_.max_uy = uy;
+        if (uy > peak_.uy)
+            peak_.uy = uy;
 
-        if (uz > peak_.max_uz) {
-            peak_.max_uz = uz;
+        if (uz > peak_.uz) {
+            peak_.uz = uz;
             peak_.time_of_max_uz = ev.time;
         }
     }
 
     void on_end([[maybe_unused]] const ModelT& model) override {
         std::println("  ── MaxResponseTracker ──");
-        std::println("    Peak |u|  = {:.6e} m", peak_.max_displacement_norm);
+        std::println("    Peak |u|  = {:.6e} m", peak_.norm);
         std::println("    Peak |ux| = {:.6e} m  (at t = {:.4f} s)",
-                     peak_.max_ux, peak_.time_of_max_ux);
+                     peak_.ux, peak_.time_of_max_ux);
         std::println("    Peak |uz| = {:.6e} m  (at t = {:.4f} s)",
-                     peak_.max_uz, peak_.time_of_max_uz);
+                     peak_.uz, peak_.time_of_max_uz);
     }
 
-    [[nodiscard]] const PeakRecord& peak() const noexcept { return peak_; }
+    [[nodiscard]] const Peaks& peaks() const noexcept { return peak_; }
 };
 
 

@@ -591,9 +591,9 @@ void write_summary(const std::filesystem::path& path,
     out << "  \"xfem_multiplane_mode\": \""
         << fall_n::to_string(patch.xfem_multiplane_mode) << "\",\n";
     out << "  \"active_crack_plane_count\": "
-        << vtk.active_crack_plane_count << ",\n";
+        << vtk.num_planes << ",\n";
     out << "  \"last_active_crack_plane_id\": "
-        << vtk.last_active_crack_plane_id << ",\n";
+        << vtk.last_plane_id << ",\n";
     out << "  \"crack_plane_sequence_records\": "
         << sequence_record_count << ",\n";
     out << "  \"max_opening_m\": " << crack_summary.max_opening << ",\n";
@@ -685,13 +685,13 @@ int main(int argc, char* argv[])
         }
 
         fall_n::ReducedRCManagedXfemLocalModelAdapter adapter{options};
-        adapter.set_vtk_output_profile(fall_n::io::vtk::LocalVTKOutputProfile::
-                                           Publication);
-        adapter.set_vtk_crack_filter_mode(fall_n::io::vtk::LocalVTKCrackFilterMode::
-                                              Both);
-        adapter.set_vtk_gauss_field_profile(fall_n::io::vtk::LocalVTKGaussFieldProfile::
-                                                Minimal);
-        adapter.set_vtk_placement_frame(fall_n::io::vtk::LocalVTKPlacementFrame::Both);
+        adapter.set_vtk_output_profile(fall_n::io::vtk::OutputLevel::
+                                           padded);
+        adapter.set_vtk_crack_filter_mode(fall_n::io::vtk::CrackFilter::
+                                              both);
+        adapter.set_vtk_gauss_field_profile(fall_n::io::vtk::FieldSet::
+                                                compact);
+        adapter.set_vtk_placement_frame(fall_n::io::vtk::Placement::both);
         adapter.set_local_transition_controls(args.transition_steps,
                                               args.max_bisections);
 
@@ -767,8 +767,8 @@ int main(int argc, char* argv[])
                 static_cast<int>(accepted),
                 args.crack_opening_threshold_m);
         } else {
-            vtk.active_crack_plane_count = adapter.active_crack_plane_count();
-            vtk.last_active_crack_plane_id =
+            vtk.num_planes = adapter.active_crack_plane_count();
+            vtk.last_plane_id =
                 adapter.last_active_crack_plane_id();
         }
 

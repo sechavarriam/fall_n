@@ -105,7 +105,7 @@ namespace fall_n::io::vtk::detail {
 //  cannot deserialise all key types, producing parse errors.  Clearing the
 //  information objects before writing removes these optional metadata blocks
 //  without affecting the actual data.
-inline void strip_array_information(vtkDataSetAttributes* dsa) {
+inline void strip_info(vtkDataSetAttributes* dsa) {
     if (dsa == nullptr) return;
     for (int i = 0; i < dsa->GetNumberOfArrays(); ++i) {
         if (auto* arr = dsa->GetAbstractArray(i)) {
@@ -121,9 +121,9 @@ inline void strip_array_information(vtkDataSetAttributes* dsa) {
 namespace fall_n::io::vtk {
 
 // ── Helper: write a vtkUnstructuredGrid to .vtu file ─────────────────────
-inline void write_vtu(vtkUnstructuredGrid* grid, const std::string& filename) {
-    detail::strip_array_information(grid->GetPointData());
-    detail::strip_array_information(grid->GetCellData());
+inline void write_grid(vtkUnstructuredGrid* grid, const std::string& filename) {
+    detail::strip_info(grid->GetPointData());
+    detail::strip_info(grid->GetCellData());
     vtkNew<vtkXMLUnstructuredGridWriter> writer;
     writer->SetFileName(filename.c_str());
     writer->SetInputData(grid);
@@ -134,30 +134,30 @@ inline void write_vtu(vtkUnstructuredGrid* grid, const std::string& filename) {
 // Transfer of quadrature-point fields to mesh nodes. A request without a
 // value (std::nullopt) lets the exporter choose: lumped L2 when every nodal
 // lump weight is positive, otherwise polynomial patch recovery.
-enum class MaterialFieldProjection {
-    LumpedL2,
-    PolynomialPatchRecovery,
-    VolumeWeightedAveraging,
+enum class Projection {
+    lumped_l2,
+    patch_recovery,
+    volume_average,
 };
 
-[[nodiscard]] constexpr std::array<util::Label<MaterialFieldProjection>, 3>
-labels(MaterialFieldProjection) noexcept
+[[nodiscard]] constexpr std::array<util::Label<Projection>, 3>
+labels(Projection) noexcept
 {
-    using enum MaterialFieldProjection;
-    return {{{LumpedL2, "lumped_l2"},
-             {PolynomialPatchRecovery, "patch_recovery"},
-             {VolumeWeightedAveraging, "volume_average"}}};
+    using enum Projection;
+    return {{{lumped_l2, "lumped_l2"},
+             {patch_recovery, "patch_recovery"},
+             {volume_average, "volume_average"}}};
 }
-static_assert(util::is_complete(labels(MaterialFieldProjection{})));
+static_assert(util::is_complete(labels(Projection{})));
 
 [[nodiscard]] constexpr std::string_view
-to_string(MaterialFieldProjection strategy) noexcept
+to_string(Projection strategy) noexcept
 {
     return util::to_string(strategy);
 }
 
 template <typename GeometryLike>
-std::size_t lumped_projection_weights_into(const GeometryLike& geom, double* out) {
+std::size_t lumped_weights(const GeometryLike& geom, double* out) {
     const auto nn = geom.num_nodes();
     for (std::size_t i = 0; i < nn; ++i) out[i] = 0.0;
 
@@ -177,7 +177,7 @@ std::size_t lumped_projection_weights_into(const GeometryLike& geom, double* out
 namespace fall_n::io::vtk::detail {
 
 template <typename GeometryLike>
-bool has_strictly_positive_lumped_projection_weights(
+bool has_positive_lumping(
     const GeometryLike& geom,
     double tol = 1.0e-12) noexcept
 {
@@ -187,7 +187,7 @@ bool has_strictly_positive_lumped_projection_weights(
     }
 
     std::array<double, max_local_nodes> lump{};
-    const auto nn = lumped_projection_weights_into(geom, lump.data());
+    const auto nn = lumped_weights(geom, lump.data());
     for (std::size_t i = 0; i < nn; ++i) {
         if (!(lump[i] > tol)) {
             return false;
@@ -197,14 +197,14 @@ bool has_strictly_positive_lumped_projection_weights(
 }
 
 template <std::size_t dim>
-struct PatchRecoveryObservation {
+struct PatchSample {
     std::array<double, dim> coord{};
     double                  weight{1.0};
-    std::size_t             value_index{};
+    std::size_t             index{};
 };
 
 template <std::size_t dim>
-constexpr int patch_basis_size(int degree) noexcept {
+constexpr int basis_size(int degree) noexcept {
     if (degree <= 0) return 1;
     if constexpr (dim == 1) {
         return degree == 1 ? 2 : 3;
@@ -265,8 +265,8 @@ void fill_patch_basis(const std::array<double, dim>& x,
 }
 
 template <std::size_t dim>
-bool polynomial_patch_recover_to_point(
-    std::span<const detail::PatchRecoveryObservation<dim>> observations,
+bool patch_recover(
+    std::span<const detail::PatchSample<dim>> observations,
     std::span<const double> flat_values,
     int num_components,
     const std::array<double, dim>& eval_coord,
@@ -279,7 +279,7 @@ bool polynomial_patch_recover_to_point(
         for (const auto& obs : observations) {
             const double w = std::max(std::abs(obs.weight), 1.0e-14);
             const double* values =
-                flat_values.data() + obs.value_index * num_components;
+                flat_values.data() + obs.index * num_components;
             total_weight += w;
             for (int c = 0; c < num_components; ++c) {
                 out[c] += w * values[c];
@@ -314,7 +314,7 @@ bool polynomial_patch_recover_to_point(
         return weighted_average();
     }
 
-    constexpr int max_terms = detail::patch_basis_size<dim>(2);
+    constexpr int max_terms = detail::basis_size<dim>(2);
     constexpr int max_components = 6;
     if (num_components > max_components) {
         return weighted_average();
@@ -326,7 +326,7 @@ bool polynomial_patch_recover_to_point(
     using RHSMatrix = Eigen::Matrix<double, max_terms, max_components>;
 
     for (int degree = 2; degree >= 1; --degree) {
-        const int terms = detail::patch_basis_size<dim>(degree);
+        const int terms = detail::basis_size<dim>(degree);
         if (observations.size() < static_cast<std::size_t>(terms)) {
             continue;
         }
@@ -344,7 +344,7 @@ bool polynomial_patch_recover_to_point(
 
             const double weight = std::max(std::abs(observation.weight), 1.0e-14);
             const double* values =
-                flat_values.data() + observation.value_index * num_components;
+                flat_values.data() + observation.index * num_components;
 
             for (int i = 0; i < terms; ++i) {
                 const double bi = basis_buffer[i];
@@ -381,13 +381,13 @@ bool polynomial_patch_recover_to_point(
 // ═════════════════════════════════════════════════════════════════════════
 
 template <typename ModelT>
-class VTKModelExporter {
+class ModelExporter {
 public:
     using element_type = typename ModelT::element_type;
     static constexpr std::size_t dim = ModelT::dim;
 
     // Voigt component count:  1D→1,  2D→3,  3D→6
-    static constexpr int nvoigt = static_cast<int>(dim * (dim + 1) / 2);
+    static constexpr int num_components = static_cast<int>(dim * (dim + 1) / 2);
 
 private:
     ModelT* model_;
@@ -474,12 +474,12 @@ private:
     std::vector<FieldBuffer> nodal_fields_;   // fields on mesh grid
     std::vector<FieldBuffer> cell_fields_;    // fields per cell (e.g. local axes)
 
-    std::optional<MaterialFieldProjection> last_material_field_projection_{};
+    std::optional<Projection> last_material_field_projection_{};
     std::vector<std::string> attached_mesh_point_field_names_;
     std::vector<std::string> attached_mesh_cell_field_names_;
     std::vector<std::string> attached_gauss_point_field_names_;
-    LocalVTKGaussFieldProfile gauss_field_profile_{
-        LocalVTKGaussFieldProfile::Full};
+    FieldSet gauss_field_profile_{
+        FieldSet::full};
     bool point_transform_enabled_{false};
     Eigen::Vector3d point_transform_origin_{Eigen::Vector3d::Zero()};
     Eigen::Matrix3d point_transform_basis_{Eigen::Matrix3d::Identity()};
@@ -588,7 +588,7 @@ private:
 
         for (auto& elem : domain.cells()) {
             auto nn = ordered_node_ids(elem, ordered_ids);
-            auto ct = cell_type_from(
+            auto ct = cell_type(
                 elem.tdim(), elem.num_nodes());
             mesh_grid_->InsertNextCell(
                 ct, static_cast<vtkIdType>(nn), ordered_ids);
@@ -745,7 +745,7 @@ private:
     [[nodiscard]] bool should_write_gauss_field_(
         std::string_view name) const noexcept
     {
-        if (gauss_field_profile_ == LocalVTKGaussFieldProfile::Full) {
+        if (gauss_field_profile_ == FieldSet::full) {
             return true;
         }
 
@@ -766,7 +766,7 @@ private:
                    field == "qp_max_shear_peak";
         };
 
-        if (gauss_field_profile_ == LocalVTKGaussFieldProfile::Visual) {
+        if (gauss_field_profile_ == FieldSet::damage) {
             return name == "qp_equivalent_plastic_strain" ||
                    name == "qp_damage" ||
                    is_crack_field(name);
@@ -921,7 +921,7 @@ private:
                                                std::string_view prefix,
                                                const std::vector<double>& data)
     {
-        constexpr auto suffixes = detail::voigt_component_suffixes<dim>();
+        constexpr auto suffixes = detail::suffixes<dim>();
         constexpr std::size_t ncomp = suffixes.size();
         const auto num_tuples = data.size() / ncomp;
 
@@ -950,7 +950,7 @@ private:
                                           const std::vector<double>& data)
     {
         constexpr std::size_t ncomp =
-            detail::voigt_components<dim>();
+            detail::num_components<dim>();
         const auto num_tuples = data.size() / ncomp;
 
         append_tensor_component_fields(storage, prefix, data);
@@ -966,17 +966,17 @@ private:
 
         for (std::size_t tuple = 0; tuple < num_tuples; ++tuple) {
             const auto scalars =
-                detail::derive_stress_field_scalars<dim>(
+                detail::stress_scalars<dim>(
                     data.data() + tuple * ncomp);
 
             trace[tuple] = scalars.trace;
-            mean_stress[tuple] = scalars.mean_stress;
+            mean_stress[tuple] = scalars.mean;
             pressure[tuple] = scalars.pressure;
             deviatoric_norm[tuple] = scalars.deviatoric_norm;
-            J2[tuple] = scalars.J2;
+            J2[tuple] = scalars.j2;
             von_mises[tuple] = scalars.von_mises;
             triaxiality[tuple] = scalars.triaxiality;
-            octahedral_shear[tuple] = scalars.octahedral_shear_stress;
+            octahedral_shear[tuple] = scalars.octahedral_shear;
         }
 
         push_scalar_field_buffer(
@@ -1008,7 +1008,7 @@ private:
                                           const std::vector<double>& data)
     {
         constexpr std::size_t ncomp =
-            detail::voigt_components<dim>();
+            detail::num_components<dim>();
         const auto num_tuples = data.size() / ncomp;
 
         append_tensor_component_fields(storage, prefix, data);
@@ -1020,13 +1020,13 @@ private:
 
         for (std::size_t tuple = 0; tuple < num_tuples; ++tuple) {
             const auto scalars =
-                detail::derive_strain_field_scalars<dim>(
+                detail::strain_scalars<dim>(
                     data.data() + tuple * ncomp);
 
             trace[tuple] = scalars.trace;
-            volumetric[tuple] = scalars.volumetric_strain;
+            volumetric[tuple] = scalars.volumetric;
             deviatoric_norm[tuple] = scalars.deviatoric_norm;
-            equivalent[tuple] = scalars.equivalent_strain;
+            equivalent[tuple] = scalars.equivalent;
         }
 
         push_scalar_field_buffer(
@@ -1292,7 +1292,7 @@ private:
             }
         }
 
-        std::vector<std::vector<detail::PatchRecoveryObservation<dim>>> patches(num_nodes);
+        std::vector<std::vector<detail::PatchSample<dim>>> patches(num_nodes);
         for (std::size_t node = 0; node < num_nodes; ++node) {
             patches[node].reserve(patch_sizes[node]);
         }
@@ -1309,10 +1309,10 @@ private:
                 const double sample_weight =
                     std::abs(geom->weight(g) * geom->measure_density(xi));
 
-                detail::PatchRecoveryObservation<dim> observation{
+                detail::PatchSample<dim> observation{
                     .coord = x,
                     .weight = sample_weight,
-                    .value_index = gp_offset + g,
+                    .index = gp_offset + g,
                 };
 
                 for (std::size_t i = 0; i < nn; ++i) {
@@ -1327,14 +1327,14 @@ private:
         fb.num_components = ncomp;
         fb.data.resize(num_nodes * ncomp, 0.0);
 
-        std::array<double, nvoigt> recovered{};
+        std::array<double, num_components> recovered{};
         for (std::size_t node = 0; node < num_nodes; ++node) {
             recovered.fill(0.0);
             const auto& eval_coord = domain.vertex(node).coord();
-            const std::span<const detail::PatchRecoveryObservation<dim>> patch{
+            const std::span<const detail::PatchSample<dim>> patch{
                 patches[node].data(), patches[node].size()};
 
-            if (!polynomial_patch_recover_to_point<dim>(
+            if (!patch_recover<dim>(
                     patch,
                     gauss_data,
                     ncomp,
@@ -1352,8 +1352,8 @@ private:
         nodal_fields_.push_back(std::move(fb));
     }
 
-    MaterialFieldProjection resolve_material_field_projection(
-        std::optional<MaterialFieldProjection> requested) const
+    Projection resolve_material_field_projection(
+        std::optional<Projection> requested) const
     {
         if (requested.has_value()) {
             return *requested;
@@ -1363,24 +1363,24 @@ private:
             for (const auto& element : model_->elements()) {
                 const auto* geom = element.cell();
                 if (geom == nullptr) {
-                    return MaterialFieldProjection::VolumeWeightedAveraging;
+                    return Projection::volume_average;
                 }
-                if (!detail::has_strictly_positive_lumped_projection_weights(*geom)) {
-                    return MaterialFieldProjection::PolynomialPatchRecovery;
+                if (!detail::has_positive_lumping(*geom)) {
+                    return Projection::patch_recovery;
                 }
             }
-            return MaterialFieldProjection::LumpedL2;
+            return Projection::lumped_l2;
         } else {
-            return MaterialFieldProjection::VolumeWeightedAveraging;
+            return Projection::volume_average;
         }
     }
 
 public:
 
-    explicit VTKModelExporter(ModelT& model)
+    explicit ModelExporter(ModelT& model)
         : model_(std::addressof(model)) {}
 
-    void set_point_transform(const Eigen::Vector3d& origin,
+    void set_transform(const Eigen::Vector3d& origin,
                              const Eigen::Matrix3d& local_to_global)
     {
         point_transform_origin_ = origin;
@@ -1388,20 +1388,20 @@ public:
         point_transform_enabled_ = true;
     }
 
-    void clear_point_transform() noexcept
+    void clear_transform() noexcept
     {
         point_transform_enabled_ = false;
         point_transform_origin_.setZero();
         point_transform_basis_.setIdentity();
     }
 
-    void set_displacement_offset(const Eigen::Vector3d& offset) noexcept
+    void set_offset(const Eigen::Vector3d& offset) noexcept
     {
         displacement_offset_ = offset;
         displacement_offset_enabled_ = true;
     }
 
-    void clear_displacement_offset() noexcept
+    void clear_offset() noexcept
     {
         displacement_offset_.setZero();
         displacement_offset_enabled_ = false;
@@ -1412,13 +1412,13 @@ public:
         current_point_coordinates_ = enabled;
     }
 
-    void set_gauss_field_profile(LocalVTKGaussFieldProfile profile) noexcept
+    void set_point_fields(FieldSet profile) noexcept
     {
         gauss_field_profile_ = profile;
     }
 
-    [[nodiscard]] LocalVTKGaussFieldProfile
-    gauss_field_profile() const noexcept
+    [[nodiscard]] FieldSet
+    point_fields() const noexcept
     {
         return gauss_field_profile_;
     }
@@ -1448,7 +1448,7 @@ public:
     //  ParaView (arrow glyphs oriented by each vector).
     //
 
-    void ensure_gauss_damage_crack_diagnostics()
+    void add_crack_defaults()
     {
         const auto n_gp = model_->domain().num_integration_points();
 
@@ -1620,7 +1620,7 @@ public:
     //
 
     void compute_material_fields(
-        std::optional<MaterialFieldProjection> requested_strategy =
+        std::optional<Projection> requested_strategy =
             std::nullopt)
     {
         if constexpr (requires(element_type e) { e.material_points(); }) {
@@ -1639,8 +1639,8 @@ public:
             std::vector<double> eps_bar_p_buf;
             std::vector<double> damage_buf;
 
-            strain_buf.reserve(total_gp * nvoigt);
-            stress_buf.reserve(total_gp * nvoigt);
+            strain_buf.reserve(total_gp * num_components);
+            stress_buf.reserve(total_gp * num_components);
 
             bool has_plastic_strain = false;
             bool has_eps_bar_p      = false;
@@ -1677,13 +1677,13 @@ public:
                     // ── Strain (always available) ────────────────────────
                     const auto& state = mp.strain();
                     const auto* sdata = state.data();
-                    for (int c = 0; c < nvoigt; ++c)
+                    for (int c = 0; c < num_components; ++c)
                         strain_buf.push_back(sdata[c]);
 
                     // ── Stress (always available) ────────────────────────
                     auto push_stress = [&stress_buf](const auto& stress) {
                         const auto* sigma = stress.data();
-                        for (int c = 0; c < nvoigt; ++c)
+                        for (int c = 0; c < num_components; ++c)
                             stress_buf.push_back(sigma[c]);
                     };
                     if constexpr (reports)
@@ -1777,9 +1777,9 @@ public:
 
             auto register_gauss_strain_tensor =
                 [&](std::string raw_name, std::vector<double>&& data) {
-                    gauss_fields_.reserve(gauss_fields_.size() + 2 * nvoigt + 8);
+                    gauss_fields_.reserve(gauss_fields_.size() + 2 * num_components + 8);
                     push_field_buffer(
-                        gauss_fields_, std::move(raw_name), std::move(data), nvoigt);
+                        gauss_fields_, std::move(raw_name), std::move(data), num_components);
                     append_strain_field_views(
                         gauss_fields_,
                         field_prefix_from_raw_name(gauss_fields_.back().name),
@@ -1788,9 +1788,9 @@ public:
 
             auto register_gauss_stress_tensor =
                 [&](std::string raw_name, std::vector<double>&& data) {
-                    gauss_fields_.reserve(gauss_fields_.size() + 2 * nvoigt + 16);
+                    gauss_fields_.reserve(gauss_fields_.size() + 2 * num_components + 16);
                     push_field_buffer(
-                        gauss_fields_, std::move(raw_name), std::move(data), nvoigt);
+                        gauss_fields_, std::move(raw_name), std::move(data), num_components);
                     append_stress_field_views(
                         gauss_fields_,
                         field_prefix_from_raw_name(gauss_fields_.back().name),
@@ -1873,14 +1873,14 @@ public:
 
                 const auto target_name = nodal_name_for(gf.name);
                 switch (resolved_strategy) {
-                    case MaterialFieldProjection::LumpedL2:
+                    case Projection::lumped_l2:
                         l2_project_to_nodes(target_name, gf.data, gf.num_components);
                         break;
-                    case MaterialFieldProjection::PolynomialPatchRecovery:
+                    case Projection::patch_recovery:
                         patch_recover_to_nodes(
                             target_name, gf.data, gf.num_components);
                         break;
-                    case MaterialFieldProjection::VolumeWeightedAveraging:
+                    case Projection::volume_average:
                         spr_average_to_nodes(
                             target_name, gf.data, gf.num_components);
                         break;
@@ -1901,7 +1901,7 @@ public:
 
                 if (name == "nodal_stress_voigt") {
                     nodal_fields_.reserve(
-                        nodal_fields_.size() + 2 * nvoigt + 16);
+                        nodal_fields_.size() + 2 * num_components + 16);
                     const auto& field = nodal_fields_[field_index];
                     append_stress_field_views(
                         nodal_fields_,
@@ -1910,7 +1910,7 @@ public:
                 } else if (name == "nodal_strain_voigt" ||
                            name == "nodal_plastic_strain_voigt") {
                     nodal_fields_.reserve(
-                        nodal_fields_.size() + 2 * nvoigt + 8);
+                        nodal_fields_.size() + 2 * num_components + 8);
                     const auto& field = nodal_fields_[field_index];
                     append_strain_field_views(
                         nodal_fields_,
@@ -1942,8 +1942,8 @@ public:
             std::vector<double> eps_bar_p_buf;
             std::vector<double> damage_buf;
 
-            strain_buf.reserve(total_gp * nvoigt);
-            stress_buf.reserve(total_gp * nvoigt);
+            strain_buf.reserve(total_gp * num_components);
+            stress_buf.reserve(total_gp * num_components);
 
             bool has_plastic_strain = false;
             bool has_eps_bar_p      = false;
@@ -1981,7 +1981,7 @@ public:
                 if (records.empty()) {
                     // Zero-fill for elements without export data
                     for (std::size_t g = 0; g < ngp_geom; ++g) {
-                        for (int c = 0; c < nvoigt; ++c) {
+                        for (int c = 0; c < num_components; ++c) {
                             strain_buf.push_back(0.0);
                             stress_buf.push_back(0.0);
                         }
@@ -2001,13 +2001,13 @@ public:
 
                 for (auto& rec : records) {
                     // Strain
-                    for (int c = 0; c < nvoigt; ++c)
+                    for (int c = 0; c < num_components; ++c)
                         strain_buf.push_back(
                             c < static_cast<int>(rec.strain.size())
                                 ? rec.strain[c] : 0.0);
 
                     // Stress
-                    for (int c = 0; c < nvoigt; ++c)
+                    for (int c = 0; c < num_components; ++c)
                         stress_buf.push_back(
                             c < static_cast<int>(rec.stress.size())
                                 ? rec.stress[c] : 0.0);
@@ -2090,7 +2090,7 @@ public:
                 buf.resize(total_gp * 3, 0.0);
             };
             auto pad_voigt = [&](std::vector<double>& buf) {
-                buf.resize(total_gp * nvoigt, 0.0);
+                buf.resize(total_gp * num_components, 0.0);
             };
 
             if (has_plastic_strain) pad_voigt(eps_p_buf);
@@ -2118,10 +2118,10 @@ public:
             auto register_gauss_strain_tensor =
                 [&](std::string raw_name, std::vector<double>&& data) {
                     gauss_fields_.reserve(
-                        gauss_fields_.size() + 2 * nvoigt + 8);
+                        gauss_fields_.size() + 2 * num_components + 8);
                     push_field_buffer(
                         gauss_fields_, std::move(raw_name),
-                        std::move(data), nvoigt);
+                        std::move(data), num_components);
                     append_strain_field_views(
                         gauss_fields_,
                         field_prefix_from_raw_name(
@@ -2132,10 +2132,10 @@ public:
             auto register_gauss_stress_tensor =
                 [&](std::string raw_name, std::vector<double>&& data) {
                     gauss_fields_.reserve(
-                        gauss_fields_.size() + 2 * nvoigt + 16);
+                        gauss_fields_.size() + 2 * num_components + 16);
                     push_field_buffer(
                         gauss_fields_, std::move(raw_name),
-                        std::move(data), nvoigt);
+                        std::move(data), num_components);
                     append_stress_field_views(
                         gauss_fields_,
                         field_prefix_from_raw_name(
@@ -2230,7 +2230,7 @@ public:
 
                 if (name == "nodal_stress_voigt") {
                     nodal_fields_.reserve(
-                        nodal_fields_.size() + 2 * nvoigt + 16);
+                        nodal_fields_.size() + 2 * num_components + 16);
                     const auto& field = nodal_fields_[field_index];
                     append_stress_field_views(
                         nodal_fields_,
@@ -2239,7 +2239,7 @@ public:
                 } else if (name == "nodal_strain_voigt" ||
                            name == "nodal_plastic_strain_voigt") {
                     nodal_fields_.reserve(
-                        nodal_fields_.size() + 2 * nvoigt + 8);
+                        nodal_fields_.size() + 2 * num_components + 8);
                     const auto& field = nodal_fields_[field_index];
                     append_strain_field_views(
                         nodal_fields_,
@@ -2251,11 +2251,11 @@ public:
     }
 
     void compute_material_fields_l2() {
-        compute_material_fields(MaterialFieldProjection::LumpedL2);
+        compute_material_fields(Projection::lumped_l2);
     }
 
     void compute_material_fields_patch() {
-        compute_material_fields(MaterialFieldProjection::PolynomialPatchRecovery);
+        compute_material_fields(Projection::patch_recovery);
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -2268,10 +2268,10 @@ public:
     // ══════════════════════════════════════════════════════════════════════
 
     void compute_material_fields_spr() {
-        compute_material_fields(MaterialFieldProjection::VolumeWeightedAveraging);
+        compute_material_fields(Projection::volume_average);
     }
 
-    [[nodiscard]] MaterialFieldProjection
+    [[nodiscard]] Projection
     recommended_material_field_projection() const
     {
         return resolve_material_field_projection(std::nullopt);
@@ -2279,7 +2279,7 @@ public:
 
     // The projection applied by the last compute_material_fields call;
     // empty before the first call.
-    [[nodiscard]] std::optional<MaterialFieldProjection>
+    [[nodiscard]] std::optional<Projection>
     last_material_field_projection() const noexcept
     {
         return last_material_field_projection_;
@@ -2313,7 +2313,7 @@ public:
 
         set_active_mesh_point_fields(mesh_grid_);
         add_schema(mesh_grid_->GetFieldData(), model_schema_id);
-        write_vtu(mesh_grid_, filename);
+        write_grid(mesh_grid_, filename);
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -2390,7 +2390,7 @@ public:
 
         set_active_gauss_point_fields(gauss_grid_);
         add_schema(gauss_grid_->GetFieldData(), model_schema_id);
-        write_vtu(gauss_grid_, filename);
+        write_grid(gauss_grid_, filename);
     }
 
     // ══════════════════════════════════════════════════════════════════════

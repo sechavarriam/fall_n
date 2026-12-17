@@ -30,10 +30,10 @@ namespace fall_n::io::vtk {
 // Schema id of the CSV files of the curve writer (series tables and index).
 inline constexpr std::string_view curve_csv_schema_id{"fall_n.csv.curve/1"};
 
-struct ConstitutiveCurveSeries {
+struct Curve {
     std::string name;
-    std::string abscissa_name{"strain"};
-    std::string ordinate_name{"stress"};
+    std::string x_name{"strain"};
+    std::string y_name{"stress"};
     std::vector<mat::CurveSample> samples;
 };
 
@@ -76,7 +76,7 @@ inline std::string escape_curve_xml(std::string_view value) {
     return out;
 }
 
-inline std::string escape_python_string(std::string_view value) {
+inline std::string escape_python(std::string_view value) {
     std::string out;
     out.reserve(value.size());
     for (const char ch : value) {
@@ -92,15 +92,15 @@ inline std::string escape_python_string(std::string_view value) {
     return out;
 }
 
-inline vtkSmartPointer<vtkPolyData> build_curve_polydata(
-    const ConstitutiveCurveSeries& series)
+inline vtkSmartPointer<vtkPolyData> curve_line(
+    const Curve& series)
 {
     auto poly = vtkSmartPointer<vtkPolyData>::New();
     auto points = vtkSmartPointer<vtkPoints>::New();
     auto lines = vtkSmartPointer<vtkCellArray>::New();
 
-    auto abscissa = make_curve_series_array(series.abscissa_name);
-    auto ordinate = make_curve_series_array(series.ordinate_name);
+    auto abscissa = make_curve_series_array(series.x_name);
+    auto ordinate = make_curve_series_array(series.y_name);
     auto step = make_curve_series_array("step");
     auto path_parameter = make_curve_series_array("path_parameter");
 
@@ -125,17 +125,17 @@ inline vtkSmartPointer<vtkPolyData> build_curve_polydata(
     poly->GetPointData()->AddArray(ordinate);
     poly->GetPointData()->AddArray(step);
     poly->GetPointData()->AddArray(path_parameter);
-    poly->GetPointData()->SetActiveScalars(series.ordinate_name.c_str());
+    poly->GetPointData()->SetActiveScalars(series.y_name.c_str());
     add_schema(poly->GetFieldData(), curve_schema_id);
     return poly;
 }
 
-inline vtkSmartPointer<vtkTable> build_curve_table(
-    const ConstitutiveCurveSeries& series)
+inline vtkSmartPointer<vtkTable> curve_table(
+    const Curve& series)
 {
     auto table = vtkSmartPointer<vtkTable>::New();
-    auto abscissa = make_curve_series_array(series.abscissa_name);
-    auto ordinate = make_curve_series_array(series.ordinate_name);
+    auto abscissa = make_curve_series_array(series.x_name);
+    auto ordinate = make_curve_series_array(series.y_name);
     auto step = make_curve_series_array("step");
     auto path_parameter = make_curve_series_array("path_parameter");
 
@@ -197,8 +197,8 @@ inline void write_curve_multiblock_index(
     vtm << "</VTKFile>\n";
 }
 
-inline void write_curve_csv(
-    const ConstitutiveCurveSeries& series,
+inline void write_table(
+    const Curve& series,
     const std::filesystem::path& filename)
 {
     if (!filename.parent_path().empty()) {
@@ -211,8 +211,8 @@ inline void write_curve_csv(
             "VTKConstitutiveCurveWriter: failed to open '" + filename.string() + "' for writing.");
     }
 
-    out << series.abscissa_name << ","
-        << series.ordinate_name << ",step,path_parameter\n";
+    out << series.x_name << ","
+        << series.y_name << ",step,path_parameter\n";
     for (const auto& sample : series.samples) {
         out << sample.abscissa << ","
             << sample.ordinate << ","
@@ -222,8 +222,8 @@ inline void write_curve_csv(
 }
 
 // Lists the tables of a bundle: one row per series with its .vtt file.
-inline void write_curve_index_csv(
-    std::span<const ConstitutiveCurveSeries> series,
+inline void write_curve_index(
+    std::span<const Curve> series,
     const std::filesystem::path& filename,
     std::string_view stem)
 {
@@ -243,14 +243,14 @@ inline void write_curve_index_csv(
             sanitize_curve_series_name(entry.name) + ".vtt";
         out << entry.name << ","
             << sidecar << ","
-            << entry.abscissa_name << ","
-            << entry.ordinate_name << ","
+            << entry.x_name << ","
+            << entry.y_name << ","
             << entry.samples.size() << "\n";
     }
 }
 
-inline void write_paraview_chart_script(
-    std::span<const ConstitutiveCurveSeries> series,
+inline void write_chart(
+    std::span<const Curve> series,
     const std::filesystem::path& filename,
     std::string_view stem)
 {
@@ -275,10 +275,10 @@ inline void write_paraview_chart_script(
         const auto sidecar =
             std::string(stem) + "_" + sanitize_curve_series_name(entry.name) + ".vtt";
         out << "    {\n";
-        out << "        \"name\": \"" << escape_python_string(entry.name) << "\",\n";
-        out << "        \"file\": \"" << escape_python_string(sidecar) << "\",\n";
-        out << "        \"x\": \"" << escape_python_string(entry.abscissa_name) << "\",\n";
-        out << "        \"y\": \"" << escape_python_string(entry.ordinate_name) << "\",\n";
+        out << "        \"name\": \"" << escape_python(entry.name) << "\",\n";
+        out << "        \"file\": \"" << escape_python(sidecar) << "\",\n";
+        out << "        \"x\": \"" << escape_python(entry.x_name) << "\",\n";
+        out << "        \"y\": \"" << escape_python(entry.y_name) << "\",\n";
         out << "    },\n";
     }
     out << "]\n\n";
@@ -306,9 +306,9 @@ inline void write_paraview_chart_script(
 
 } // namespace detail
 
-class VTKConstitutiveCurveWriter {
+class CurveWriter {
 public:
-    void write_curve(const ConstitutiveCurveSeries& series,
+    void write(const Curve& series,
                      const std::string& filename) const
     {
         namespace fs = std::filesystem;
@@ -319,7 +319,7 @@ public:
         const auto ext = path.extension().string();
 
         if (ext == ".vtp") {
-            auto poly = detail::build_curve_polydata(series);
+            auto poly = detail::curve_line(series);
             vtkNew<vtkXMLPolyDataWriter> writer;
             writer->SetFileName(filename.c_str());
             writer->SetInputData(poly);
@@ -329,7 +329,7 @@ public:
         }
 
         if (ext == ".vtt") {
-            auto table = detail::build_curve_table(series);
+            auto table = detail::curve_table(series);
             vtkNew<vtkXMLTableWriter> writer;
             writer->SetFileName(filename.c_str());
             writer->SetInputData(table);
@@ -339,7 +339,7 @@ public:
         }
 
         if (ext == ".csv") {
-            detail::write_curve_csv(series, path);
+            detail::write_table(series, path);
             return;
         }
 
@@ -349,7 +349,7 @@ public:
     }
 
     void write_multiblock(
-        const std::vector<ConstitutiveCurveSeries>& series,
+        const std::vector<Curve>& series,
         const std::string& filename) const
     {
         // Auxiliary geometric export: useful when the protocol itself should be
@@ -359,7 +359,7 @@ public:
         std::vector<std::pair<std::string, vtkSmartPointer<vtkPolyData>>> blocks;
         blocks.reserve(series.size());
         for (const auto& entry : series) {
-            blocks.emplace_back(entry.name, detail::build_curve_polydata(entry));
+            blocks.emplace_back(entry.name, detail::curve_line(entry));
         }
         detail::write_curve_multiblock_index(filename, blocks);
     }
@@ -369,8 +369,8 @@ public:
     // Python helper.
     // vtkTable is the right data carrier for a 2D chart, while the companion
     // script reconstructs an XYChartView directly inside ParaView.
-    void write_table_bundle(
-        const std::vector<ConstitutiveCurveSeries>& series,
+    void write_all(
+        const std::vector<Curve>& series,
         const std::string& filename_prefix) const
     {
         namespace fs = std::filesystem;
@@ -386,14 +386,14 @@ public:
         for (const auto& entry : series) {
             const fs::path sidecar =
                 directory / (stem + "_" + detail::sanitize_curve_series_name(entry.name) + ".vtt");
-            write_curve(entry, sidecar.string());
+            write(entry, sidecar.string());
         }
 
-        detail::write_curve_index_csv(
+        detail::write_curve_index(
             series,
             directory / (stem + "_index.csv"),
             stem);
-        detail::write_paraview_chart_script(
+        detail::write_chart(
             series,
             directory / (stem + "_paraview_chart.py"),
             stem);

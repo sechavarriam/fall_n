@@ -495,7 +495,7 @@ public:
     }
 
     /// Indices in model.elements() of the first top_n elements of the envelope.
-    [[nodiscard]] std::vector<std::size_t> top_damaged_elements() const {
+    [[nodiscard]] std::vector<std::size_t> top_elements() const {
         std::vector<std::size_t> indices;
         const std::size_t n = std::min(top_n_, peak_ranking_.size());
         indices.reserve(n);

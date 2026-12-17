@@ -325,10 +325,10 @@ static void run_seismic(Formulation formulation) {
 
     // VTK factory
     auto vtk_factory = [](const StructuralModel& m) {
-        return fall_n::io::vtk::StructuralVTMExporter(
+        return fall_n::io::vtk::FrameExporter(
             m,
-            fall_n::io::vtk::RectangularSectionProfile<2>{BEAM_B, BEAM_H},
-            fall_n::io::vtk::ShellThicknessProfile<5>{});
+            fall_n::io::vtk::RectangleOutline<2>{BEAM_B, BEAM_H},
+            fall_n::io::vtk::ThicknessSamples<5>{});
     };
 
     // ── Damage criterion (injection point) ──────────────────────
@@ -353,7 +353,7 @@ static void run_seismic(Formulation formulation) {
 
     // ── Compose observers ───────────────────────────────────────
     auto observers = fall_n::solve::make_composite_observer<StructuralModel>(
-        fall_n::io::ConsoleProgressObserver<StructuralModel>{20},
+        fall_n::io::Progress<StructuralModel>{20},
         fall_n::io::make_vtk_observer<StructuralModel>(
             OUT, "seismic_building", VTK_INTERVAL, vtk_factory),
         fall_n::io::NodeRecorder<StructuralModel>{
@@ -362,9 +362,9 @@ static void run_seismic(Formulation formulation) {
              {static_cast<std::size_t>(roof_node), 2}},   // uz
             1  // every step
         },
-        fall_n::io::MaxResponseTracker<StructuralModel>{1},
+        fall_n::io::PeakTracker<StructuralModel>{1},
         fall_n::io::DamageTracker<StructuralModel>{damage_criterion, DAMAGE_INTERVAL, 10},
-        fall_n::io::FiberHysteresisRecorder<StructuralModel>{
+        fall_n::io::FiberRecorder<StructuralModel>{
             damage_criterion, fiber_classifier, {}, 5, 1}
     );
 
@@ -406,12 +406,12 @@ static void run_seismic(Formulation formulation) {
     // ─────────────────────────────────────────────────────────────────────
     //  11. Final report
     // ─────────────────────────────────────────────────────────────────────
-    const auto roof_corner = fall_n::io::nodal_translation(
+    const auto roof_corner = fall_n::io::translation(
         model,
         grid.node_id(NUM_AXES_X - 1, NUM_AXES_Y - 1, NUM_STORIES));
 
-    const double max_u  = fall_n::io::max_translation_norm(model);
-    const double max_ux = fall_n::io::max_component_abs(model, 0);
+    const double max_u  = fall_n::io::max_translation(model);
+    const double max_ux = fall_n::io::max_component(model, 0);
     const double roof_drift_ratio = roof_corner[0] / grid.z_levels.back();
 
     std::println("\n════════════════════════════════════════════════════════════════");

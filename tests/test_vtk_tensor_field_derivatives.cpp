@@ -18,13 +18,13 @@
 
 TEST_CASE("Voigt component suffixes") {
     constexpr auto suffixes3 =
-        fall_n::io::vtk::detail::voigt_component_suffixes<3>();
+        fall_n::io::vtk::detail::suffixes<3>();
     static_assert(suffixes3.size() == 6);
     static_assert(suffixes3[0] == "xx");
     static_assert(suffixes3[5] == "xy");
 
     constexpr auto suffixes2 =
-        fall_n::io::vtk::detail::voigt_component_suffixes<2>();
+        fall_n::io::vtk::detail::suffixes<2>();
     static_assert(suffixes2.size() == 3);
     static_assert(suffixes2[2] == "xy");
 }
@@ -32,45 +32,45 @@ TEST_CASE("Voigt component suffixes") {
 TEST_CASE("stress scalars for uniaxial stress") {
     const double sigma[6] = {100.0, 0.0, 0.0, 0.0, 0.0, 0.0};
     const auto scalars =
-        fall_n::io::vtk::detail::derive_stress_field_scalars<3>(sigma);
+        fall_n::io::vtk::detail::stress_scalars<3>(sigma);
 
     CHECK_WITHIN(scalars.trace, 100.0);
-    CHECK_WITHIN(scalars.mean_stress, 100.0 / 3.0);
+    CHECK_WITHIN(scalars.mean, 100.0 / 3.0);
     CHECK_WITHIN(scalars.pressure, -100.0 / 3.0);
     CHECK_WITHIN(scalars.von_mises, 100.0);
-    CHECK_WITHIN(scalars.J2, 10000.0 / 3.0);
-    CHECK_WITHIN(scalars.octahedral_shear_stress,
+    CHECK_WITHIN(scalars.j2, 10000.0 / 3.0);
+    CHECK_WITHIN(scalars.octahedral_shear,
                  std::sqrt(2.0 / 9.0) * 100.0);
 }
 
 TEST_CASE("stress scalars for hydrostatic stress") {
     const double sigma[6] = {80.0, 80.0, 80.0, 0.0, 0.0, 0.0};
     const auto scalars =
-        fall_n::io::vtk::detail::derive_stress_field_scalars<3>(sigma);
+        fall_n::io::vtk::detail::stress_scalars<3>(sigma);
 
     CHECK_WITHIN(scalars.von_mises, 0.0);
     CHECK_WITHIN(scalars.triaxiality, 0.0);
-    CHECK_WITHIN(scalars.mean_stress, 80.0);
+    CHECK_WITHIN(scalars.mean, 80.0);
 }
 
 TEST_CASE("strain scalars use engineering Voigt notation") {
     const double strain[6] = {0.06, 0.00, 0.00, 0.00, 0.00, 0.00};
     const auto scalars =
-        fall_n::io::vtk::detail::derive_strain_field_scalars<3>(strain);
+        fall_n::io::vtk::detail::strain_scalars<3>(strain);
 
     CHECK_WITHIN(scalars.trace, 0.06);
-    CHECK_WITHIN(scalars.volumetric_strain, 0.06);
+    CHECK_WITHIN(scalars.volumetric, 0.06);
     CHECK_WITHIN(scalars.deviatoric_norm,
                  std::sqrt(2.0 / 3.0) * 0.06);
-    CHECK_WITHIN(scalars.equivalent_strain, 0.04);
+    CHECK_WITHIN(scalars.equivalent, 0.04);
 }
 
 TEST_CASE("strain scalars for pure hydrostatic strain") {
     const double strain[6] = {0.02, 0.02, 0.02, 0.0, 0.0, 0.0};
     const auto scalars =
-        fall_n::io::vtk::detail::derive_strain_field_scalars<3>(strain);
+        fall_n::io::vtk::detail::strain_scalars<3>(strain);
 
     CHECK_WITHIN(scalars.trace, 0.06);
     CHECK_WITHIN(scalars.deviatoric_norm, 0.0);
-    CHECK_WITHIN(scalars.equivalent_strain, 0.0);
+    CHECK_WITHIN(scalars.equivalent, 0.0);
 }

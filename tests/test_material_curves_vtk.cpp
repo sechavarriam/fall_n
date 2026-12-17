@@ -146,23 +146,23 @@ TEST_CASE("VTK curve writer round trip") {
         output_dir / "material_hysteresis_curves_paraview_chart.py";
     const auto geometric_bundle_path = output_dir / "material_hysteresis_curves.vtm";
 
-    std::vector<fall_n::io::vtk::ConstitutiveCurveSeries> curves;
+    std::vector<fall_n::io::vtk::Curve> curves;
     curves.push_back({
         .name = "menegotto_cyclic",
-        .abscissa_name = "strain",
-        .ordinate_name = "stress",
+        .x_name = "strain",
+        .y_name = "stress",
         .samples = sample_menegotto_curve(),
     });
     curves.push_back({
         .name = "kent_park_cyclic",
-        .abscissa_name = "strain",
-        .ordinate_name = "stress",
+        .x_name = "strain",
+        .y_name = "stress",
         .samples = sample_kent_park_curve(),
     });
     curves.push_back({
         .name = "j2_backbone",
-        .abscissa_name = "strain",
-        .ordinate_name = "stress",
+        .x_name = "strain",
+        .y_name = "stress",
         .samples = sample_j2_curve(),
     });
 
@@ -178,8 +178,8 @@ TEST_CASE("VTK curve writer round trip") {
     std::filesystem::remove(index_path);
     std::filesystem::remove(chart_script_path);
 
-    fall_n::io::vtk::VTKConstitutiveCurveWriter writer;
-    writer.write_table_bundle(curves, prefix.string());
+    fall_n::io::vtk::CurveWriter writer;
+    writer.write_all(curves, prefix.string());
 
     CHECK(std::filesystem::exists(index_path));
     CHECK(std::filesystem::exists(chart_script_path));

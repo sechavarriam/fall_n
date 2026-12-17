@@ -575,10 +575,10 @@ int main(int argc, char* argv[]) {
     std::filesystem::create_directories(OUT + "sub_models/");
 
     {
-        io::vtk::StructuralVTMExporter vtm{
+        io::vtk::FrameExporter vtm{
             model,
-            io::vtk::RectangularSectionProfile<2>{COL_B, COL_H},
-            io::vtk::ShellThicknessProfile<5>{}
+            io::vtk::RectangleOutline<2>{COL_B, COL_H},
+            io::vtk::ThicknessSamples<5>{}
         };
         vtm.set_displacement(model.displacement());
         vtm.set_yield_strain(EPS_YIELD);
@@ -702,10 +702,10 @@ int main(int argc, char* argv[]) {
 
     const std::string evol_frame_dir = OUT + "evolution";
     std::filesystem::create_directories(evol_frame_dir);
-    io::vtk::PVDWriter pvd_global(evol_frame_dir + "/frame");
+    io::vtk::PvdWriter pvd_global(evol_frame_dir + "/frame");
 
-    auto beam_profile  = io::vtk::RectangularSectionProfile<2>{COL_B, COL_H};
-    auto shell_profile = io::vtk::ShellThicknessProfile<5>{};
+    auto beam_profile  = io::vtk::RectangleOutline<2>{COL_B, COL_H};
+    auto shell_profile = io::vtk::ThicknessSamples<5>{};
 
     int    evol_step       = 0;
     double evol_max_damage = peak_damage_global;
@@ -755,12 +755,12 @@ int main(int argc, char* argv[]) {
         if (evol_step % EVOL_VTK_INTERVAL == 0) {
             const auto vtm_file = std::format("{}/frame_{:06d}.vtm",
                                               evol_frame_dir, evol_step);
-            io::vtk::StructuralVTMExporter vtm_exp{
+            io::vtk::FrameExporter vtm_exp{
                 model, beam_profile, shell_profile};
             vtm_exp.set_displacement(model.displacement());
             vtm_exp.set_yield_strain(EPS_YIELD);
             vtm_exp.write(vtm_file);
-            pvd_global.add_timestep(t, vtm_file);
+            pvd_global.add(t, vtm_file);
         }
 
         // Progress

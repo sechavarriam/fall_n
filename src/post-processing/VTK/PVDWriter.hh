@@ -59,7 +59,7 @@
 
 namespace fall_n::io::vtk {
 
-class PVDWriter {
+class PvdWriter {
 public:
 
     /// Construct with a base path (without extension).
@@ -67,7 +67,7 @@ public:
     /// The .pvd file will be written to base_path + ".pvd".
     /// Snapshot .vtu files will be placed in the same directory
     /// with names like base_path_0000.vtu.
-    explicit PVDWriter(std::string base_path)
+    explicit PvdWriter(std::string base_path)
         : base_path_{std::move(base_path)} {}
 
 
@@ -84,7 +84,7 @@ public:
 
 
     /// Register a timestep → filename mapping.
-    void add_timestep(double time, const std::string& vtu_filename) {
+    void add(double time, const std::string& vtu_filename) {
         entries_.push_back({time, vtu_filename});
     }
 
@@ -131,7 +131,7 @@ public:
 
 
     /// Number of registered timesteps.
-    std::size_t num_timesteps() const { return entries_.size(); }
+    std::size_t num_steps() const { return entries_.size(); }
 
     /// Clear all registered timesteps (for reuse).
     void clear() { entries_.clear(); }

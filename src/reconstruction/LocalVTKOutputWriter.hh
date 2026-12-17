@@ -28,18 +28,18 @@
 namespace fall_n {
 
 class LocalVTKOutputWriter {
-    std::optional<io::vtk::PVDWriter> pvd_mesh_{};
-    std::optional<io::vtk::PVDWriter> pvd_gauss_{};
-    std::optional<io::vtk::PVDWriter> pvd_cracks_{};
-    std::optional<io::vtk::PVDWriter> pvd_rebar_{};
+    std::optional<io::vtk::PvdWriter> pvd_mesh_{};
+    std::optional<io::vtk::PvdWriter> pvd_gauss_{};
+    std::optional<io::vtk::PvdWriter> pvd_cracks_{};
+    std::optional<io::vtk::PvdWriter> pvd_rebar_{};
     std::string output_dir_{};
     std::size_t parent_element_id_{0};
     std::size_t site_id_{0};
-    io::vtk::LocalVTKOutputProfile profile_{io::vtk::LocalVTKOutputProfile::Debug};
-    io::vtk::LocalVTKCrackFilterMode crack_filter_mode_{io::vtk::LocalVTKCrackFilterMode::Both};
-    io::vtk::LocalVTKGaussFieldProfile gauss_field_profile_{
-        io::vtk::LocalVTKGaussFieldProfile::Full};
-    io::vtk::LocalVTKPlacementFrame placement_frame_{io::vtk::LocalVTKPlacementFrame::Reference};
+    io::vtk::OutputLevel profile_{io::vtk::OutputLevel::full};
+    io::vtk::CrackFilter crack_filter_mode_{io::vtk::CrackFilter::both};
+    io::vtk::FieldSet gauss_field_profile_{
+        io::vtk::FieldSet::full};
+    io::vtk::Placement placement_frame_{io::vtk::Placement::reference};
     // When false, the reconstructed continuum volume fields (per-Gauss stress,
     // strain and reconstructed material fields on the mesh, plus the separate
     // gauss-point stream) are suppressed.  The mesh geometry, the crack planes
@@ -53,7 +53,7 @@ class LocalVTKOutputWriter {
     [[nodiscard]] bool emits_volume_fields_() const noexcept
     {
         return emit_volume_fields_ &&
-               profile_ != io::vtk::LocalVTKOutputProfile::Minimal;
+               profile_ != io::vtk::OutputLevel::minimal;
     }
 
     struct RebarBondSlipSample {
@@ -270,7 +270,7 @@ class LocalVTKOutputWriter {
             grid->GetFieldData(), "crack_source");
         io::vtk::add_schema(grid->GetFieldData(),
                                 io::vtk::local_schema_id);
-        io::vtk::write_vtu(grid, filename);
+        io::vtk::write_grid(grid, filename);
     }
 
     template <typename ModelT>
@@ -357,7 +357,7 @@ class LocalVTKOutputWriter {
             }
 
             grid->InsertNextCell(
-                io::vtk::cell_type_from(1, vtk_nn),
+                io::vtk::cell_type(1, vtk_nn),
                 static_cast<vtkIdType>(vtk_nn),
                 ids.data());
             area_arr->InsertNextValue(area);
@@ -409,7 +409,7 @@ class LocalVTKOutputWriter {
         }
         io::vtk::add_schema(grid->GetFieldData(),
                                 io::vtk::local_schema_id);
-        io::vtk::write_vtu(grid, filename);
+        io::vtk::write_grid(grid, filename);
     }
 
     template <typename ModelT>
@@ -785,7 +785,7 @@ class LocalVTKOutputWriter {
         }
         io::vtk::add_schema(grid->GetFieldData(),
                                 io::vtk::local_schema_id);
-        io::vtk::write_vtu(grid, filename);
+        io::vtk::write_grid(grid, filename);
     }
 
 public:
@@ -793,8 +793,8 @@ public:
 
     LocalVTKOutputWriter(std::string output_dir,
                          std::size_t parent_element_id,
-                         io::vtk::LocalVTKOutputProfile profile =
-                             io::vtk::LocalVTKOutputProfile::Debug,
+                         io::vtk::OutputLevel profile =
+                             io::vtk::OutputLevel::full,
                          std::size_t site_id =
                              std::numeric_limits<std::size_t>::max())
         : output_dir_{std::move(output_dir)}
@@ -814,22 +814,22 @@ public:
                            + std::to_string(site_id_) + "_rebar");
     }
 
-    void set_profile(io::vtk::LocalVTKOutputProfile profile) noexcept
+    void set_profile(io::vtk::OutputLevel profile) noexcept
     {
         profile_ = profile;
     }
 
-    void set_crack_filter_mode(io::vtk::LocalVTKCrackFilterMode mode) noexcept
+    void set_crack_filter_mode(io::vtk::CrackFilter mode) noexcept
     {
         crack_filter_mode_ = mode;
     }
 
-    void set_gauss_field_profile(io::vtk::LocalVTKGaussFieldProfile profile) noexcept
+    void set_gauss_field_profile(io::vtk::FieldSet profile) noexcept
     {
         gauss_field_profile_ = profile;
     }
 
-    void set_placement_frame(io::vtk::LocalVTKPlacementFrame frame) noexcept
+    void set_placement_frame(io::vtk::Placement frame) noexcept
     {
         placement_frame_ = frame;
     }
@@ -844,23 +844,23 @@ public:
         return emit_volume_fields_;
     }
 
-    [[nodiscard]] io::vtk::LocalVTKOutputProfile profile() const noexcept
+    [[nodiscard]] io::vtk::OutputLevel profile() const noexcept
     {
         return profile_;
     }
 
-    [[nodiscard]] io::vtk::LocalVTKCrackFilterMode crack_filter_mode() const noexcept
+    [[nodiscard]] io::vtk::CrackFilter crack_filter_mode() const noexcept
     {
         return crack_filter_mode_;
     }
 
-    [[nodiscard]] io::vtk::LocalVTKGaussFieldProfile
+    [[nodiscard]] io::vtk::FieldSet
     gauss_field_profile() const noexcept
     {
         return gauss_field_profile_;
     }
 
-    [[nodiscard]] io::vtk::LocalVTKPlacementFrame placement_frame() const noexcept
+    [[nodiscard]] io::vtk::Placement placement_frame() const noexcept
     {
         return placement_frame_;
     }
@@ -914,15 +914,15 @@ public:
     {
         const auto prefix = snapshot_prefix_(step_count);
 
-        io::vtk::VTKModelExporter exporter{model};
-        exporter.set_gauss_field_profile(gauss_field_profile_);
+        io::vtk::ModelExporter exporter{model};
+        exporter.set_point_fields(gauss_field_profile_);
         exporter.set_current_point_coordinates(
-            placement_frame_ == io::vtk::LocalVTKPlacementFrame::Current);
+            placement_frame_ == io::vtk::Placement::current);
         exporter.set_displacement();
         if (emits_volume_fields_()) {
             exporter.compute_material_fields();
-            if (profile_ == io::vtk::LocalVTKOutputProfile::Publication) {
-                exporter.ensure_gauss_damage_crack_diagnostics();
+            if (profile_ == io::vtk::OutputLevel::padded) {
+                exporter.add_crack_defaults();
             }
         }
         exporter.set_gauss_metadata(
@@ -935,15 +935,15 @@ public:
             exporter.write_gauss_points(prefix + "_gauss.vtu");
         }
 
-        if (placement_frame_ == io::vtk::LocalVTKPlacementFrame::Both) {
-            io::vtk::VTKModelExporter current_exporter{model};
-            current_exporter.set_gauss_field_profile(gauss_field_profile_);
+        if (placement_frame_ == io::vtk::Placement::both) {
+            io::vtk::ModelExporter current_exporter{model};
+            current_exporter.set_point_fields(gauss_field_profile_);
             current_exporter.set_current_point_coordinates(true);
             current_exporter.set_displacement();
             if (emits_volume_fields_()) {
                 current_exporter.compute_material_fields();
-                if (profile_ == io::vtk::LocalVTKOutputProfile::Publication) {
-                    current_exporter.ensure_gauss_damage_crack_diagnostics();
+                if (profile_ == io::vtk::OutputLevel::padded) {
+                    current_exporter.add_crack_defaults();
                 }
             }
             current_exporter.set_gauss_metadata(
@@ -959,19 +959,19 @@ public:
         }
 
         if (pvd_mesh_) {
-            pvd_mesh_->add_timestep(time, prefix + "_mesh.vtu");
+            pvd_mesh_->add(time, prefix + "_mesh.vtu");
         }
         if (pvd_gauss_ && emits_volume_fields_()) {
-            pvd_gauss_->add_timestep(time, prefix + "_gauss.vtu");
+            pvd_gauss_->add(time, prefix + "_gauss.vtu");
         }
 
-        if (profile_ != io::vtk::LocalVTKOutputProfile::Minimal) {
+        if (profile_ != io::vtk::OutputLevel::minimal) {
             const bool write_raw =
-                crack_filter_mode_ == io::vtk::LocalVTKCrackFilterMode::All ||
-                crack_filter_mode_ == io::vtk::LocalVTKCrackFilterMode::Both;
+                crack_filter_mode_ == io::vtk::CrackFilter::all ||
+                crack_filter_mode_ == io::vtk::CrackFilter::both;
             const bool write_visible =
-                crack_filter_mode_ == io::vtk::LocalVTKCrackFilterMode::Visible ||
-                crack_filter_mode_ == io::vtk::LocalVTKCrackFilterMode::Both;
+                crack_filter_mode_ == io::vtk::CrackFilter::visible ||
+                crack_filter_mode_ == io::vtk::CrackFilter::both;
             if (write_raw) {
                 write_crack_planes_vtu_(prefix + "_cracks.vtu",
                                         sub,
@@ -988,16 +988,16 @@ public:
             }
             if (pvd_cracks_) {
                 if (write_raw) {
-                    pvd_cracks_->add_timestep(time, prefix + "_cracks.vtu");
+                    pvd_cracks_->add(time, prefix + "_cracks.vtu");
                 }
                 if (write_visible) {
-                    pvd_cracks_->add_timestep(
+                    pvd_cracks_->add(
                         time, prefix + "_cracks_visible.vtu");
                 }
             }
         }
 
-        if (profile_ != io::vtk::LocalVTKOutputProfile::Minimal && sub.has_rebar()) {
+        if (profile_ != io::vtk::OutputLevel::minimal && sub.has_rebar()) {
             write_rebar_vtu_(prefix + "_rebar.vtu", model, displacement, sub);
             write_rebar_tubes_vtu_(
                 prefix + "_rebar_tubes.vtu",
@@ -1008,8 +1008,8 @@ public:
                 penalty_alpha,
                 penalty_law);
             if (pvd_rebar_) {
-                pvd_rebar_->add_timestep(time, prefix + "_rebar.vtu");
-                pvd_rebar_->add_timestep(time, prefix + "_rebar_tubes.vtu");
+                pvd_rebar_->add(time, prefix + "_rebar.vtu");
+                pvd_rebar_->add(time, prefix + "_rebar_tubes.vtu");
             }
         }
     }

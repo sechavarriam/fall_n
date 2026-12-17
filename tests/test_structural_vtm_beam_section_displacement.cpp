@@ -108,13 +108,13 @@ double max_error(vtkPolyData* poly,
 void export_state(const SingleBeamModel& model,
                   const Eigen::Vector<double, 24>& u_loc,
                   const std::filesystem::path& path) {
-    fall_n::io::vtk::StructuralVTMExporter exporter(
+    fall_n::io::vtk::FrameExporter exporter(
         model,
-        fall_n::io::vtk::RectangularSectionProfile<2>{0.4, 0.8},
-        fall_n::io::vtk::ShellThicknessProfile<5>{});
+        fall_n::io::vtk::RectangleOutline<2>{0.4, 0.8},
+        fall_n::io::vtk::ThicknessSamples<5>{});
     // The dispatcher instantiates the accessor for every supported element
     // type; only BeamN4 is present in the model.
-    exporter.write_with_local_states(path.string(), [&](const auto& element) {
+    exporter.write(path.string(), [&](const auto& element) {
         using ElementT = std::remove_cvref_t<decltype(element)>;
         if constexpr (std::same_as<ElementT, BeamN4>) {
             return u_loc;
@@ -122,7 +122,7 @@ void export_state(const SingleBeamModel& model,
             return Eigen::Vector<double, 12>::Zero().eval();
         } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeam<3>>) {
             return Eigen::Vector<double, 18>::Zero().eval();
-        } else if constexpr (fall_n::io::vtk::detail::is_beam_element<ElementT>::value) {
+        } else if constexpr (fall_n::io::vtk::detail::is_beam<ElementT>::value) {
             return Eigen::Vector<double, 12>::Zero().eval();
         } else {
             constexpr int N = ElementT::num_dofs;

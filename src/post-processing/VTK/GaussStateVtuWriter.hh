@@ -34,7 +34,7 @@ namespace fall_n::io::vtk {
 inline constexpr std::string_view gauss_state_schema_id{"fall_n.vtk.model/1"};
 
 template <typename ModelT>
-bool write_gauss_state_vtu(const std::string& path, const ModelT& model)
+bool write_point_fields(const std::string& path, const ModelT& model)
 {
     struct Row {
         Eigen::Vector3d position;

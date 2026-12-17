@@ -206,7 +206,7 @@ TEST_CASE("two-dimensional selectors") {
 TEST_CASE("ModelState data structure") {
     fall_n::ModelState<3> s;
     CHECK(s.empty());
-    CHECK(!s.has_element_data());
+    CHECK(!s.has_elements());
     CHECK(s.num_nodes() == 0);
     CHECK(s.num_elements() == 0);
 
@@ -214,11 +214,11 @@ TEST_CASE("ModelState data structure") {
     CHECK(!s.empty());
     CHECK(s.num_nodes() == 1);
 
-    fall_n::ModelState<3>::GaussPointData gp;
+    fall_n::ModelState<3>::PointValues gp;
     gp.stress = {100.0, 200.0, 300.0, 0.0, 0.0, 0.0};
     gp.strain = {0.001, 0.002, 0.003, 0.0, 0.0, 0.0};
     s.elements.push_back({0, {gp}});
-    CHECK(s.has_element_data());
+    CHECK(s.has_elements());
 
     // Copies are independent values.
     auto s2 = s;
@@ -735,12 +735,12 @@ TEST_CASE("ModelState capture after a linear solve") {
     solver.solve();
     M.update_strains();
 
-    auto state = M.capture_state();
+    auto state = M.snapshot();
 
     CHECK(!state.empty());
     CHECK(state.num_nodes() == D.num_nodes());
     CHECK(state.num_elements() == M.num_elements());
-    CHECK(state.has_element_data());
+    CHECK(state.has_elements());
 
     // Some displacement is non-zero (the beam deflects).
     bool has_nonzero_disp = false;
@@ -755,7 +755,7 @@ TEST_CASE("ModelState capture after a linear solve") {
     // Some stress is non-zero.
     bool has_nonzero_stress = false;
     for (const auto& ed : state.elements) {
-        for (const auto& gp : ed.gauss_points) {
+        for (const auto& gp : ed.points) {
             for (double s : gp.stress) {
                 if (std::abs(s) > 1e-12) { has_nonzero_stress = true; break; }
             }
@@ -768,7 +768,7 @@ TEST_CASE("ModelState capture after a linear solve") {
     // Node IDs are sequential and match the domain.
     bool ids_match = true;
     for (std::size_t i = 0; i < state.nodes.size(); ++i) {
-        if (state.nodes[i].node_id != D.nodes()[i].id()) {
+        if (state.nodes[i].node != D.nodes()[i].id()) {
             ids_match = false;
             break;
         }

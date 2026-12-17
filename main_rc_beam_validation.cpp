@@ -331,7 +331,7 @@ std::vector<StepRecord> run_case(
     // ── VTK export at final state ──────────────────────────────────
     if (!vtk_dir.empty()) {
         std::filesystem::create_directories(vtk_dir);
-        io::vtk::VTKModelExporter exporter{model};
+        io::vtk::ModelExporter exporter{model};
         exporter.set_displacement();
         exporter.compute_material_fields();
         exporter.write_mesh(vtk_dir + "/" + label + "_mesh.vtu");

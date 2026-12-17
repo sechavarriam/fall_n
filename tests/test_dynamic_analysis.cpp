@@ -535,7 +535,7 @@ TEST_CASE("PVD writer") {
     auto tmp = std::filesystem::temp_directory_path() / "fall_n_test_dynamics";
     auto base = (tmp / "simulation").string();
 
-    fall_n::io::vtk::PVDWriter pvd(base);
+    fall_n::io::vtk::PvdWriter pvd(base);
 
     auto snap0  = (tmp / "simulation_000000.vtu").string();
     auto snap42 = (tmp / "simulation_000042.vtu").string();
@@ -545,11 +545,11 @@ TEST_CASE("PVD writer") {
     CHECK(pvd.snapshot_filename(0) == snap0);
     CHECK(pvd.snapshot_filename(42) == snap42);
 
-    pvd.add_timestep(0.0, snap0);
-    pvd.add_timestep(0.001, snap1);
-    pvd.add_timestep(0.002, snap2);
+    pvd.add(0.0, snap0);
+    pvd.add(0.001, snap1);
+    pvd.add(0.002, snap2);
 
-    CHECK(pvd.num_timesteps() == 3);
+    CHECK(pvd.num_steps() == 3);
 
     pvd.write();
 

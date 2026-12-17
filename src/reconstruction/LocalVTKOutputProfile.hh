@@ -19,86 +19,86 @@ namespace fall_n::io::vtk {
 //            neutral values where a law does not provide them, so every
 //            site writes the same quadrature-point arrays
 //   full     everything a law provides, without padding
-enum class LocalVTKOutputProfile {
-    Minimal,
-    Publication,
-    Debug
+enum class OutputLevel {
+    minimal,
+    padded,
+    full
 };
 
-enum class LocalVTKCrackFilterMode {
-    All,
-    Visible,
-    Both
+enum class CrackFilter {
+    all,
+    visible,
+    both
 };
 
 // Quadrature-point arrays written by the local-model VTK writer.
 //   damage   equivalent plastic strain, damage and crack arrays
 //   compact  the damage set plus the main stress and strain scalars
 //   full     every quadrature-point array
-enum class LocalVTKGaussFieldProfile {
-    Visual,
-    Minimal,
-    Full
+enum class FieldSet {
+    damage,
+    compact,
+    full
 };
 
-enum class LocalVTKPlacementFrame {
-    Reference,
-    Current,
-    Both
+enum class Placement {
+    reference,
+    current,
+    both
 };
 
-[[nodiscard]] constexpr std::array<util::Label<LocalVTKOutputProfile>, 3> labels(LocalVTKOutputProfile) noexcept
+[[nodiscard]] constexpr std::array<util::Label<OutputLevel>, 3> labels(OutputLevel) noexcept
 {
-    using enum LocalVTKOutputProfile;
-    return {{{Minimal, "minimal"},
-             {Publication, "padded"},
-             {Debug, "full"}}};
+    using enum OutputLevel;
+    return {{{minimal, "minimal"},
+             {padded, "padded"},
+             {full, "full"}}};
 }
-static_assert(util::is_complete(labels(LocalVTKOutputProfile{})));
+static_assert(util::is_complete(labels(OutputLevel{})));
 
-[[nodiscard]] constexpr std::string_view to_string(LocalVTKOutputProfile profile) noexcept
+[[nodiscard]] constexpr std::string_view to_string(OutputLevel profile) noexcept
 {
     return util::to_string(profile);
 }
 
-[[nodiscard]] constexpr std::array<util::Label<LocalVTKCrackFilterMode>, 3> labels(LocalVTKCrackFilterMode) noexcept
+[[nodiscard]] constexpr std::array<util::Label<CrackFilter>, 3> labels(CrackFilter) noexcept
 {
-    using enum LocalVTKCrackFilterMode;
-    return {{{All, "all"},
-             {Visible, "visible"},
-             {Both, "both"}}};
+    using enum CrackFilter;
+    return {{{all, "all"},
+             {visible, "visible"},
+             {both, "both"}}};
 }
-static_assert(util::is_complete(labels(LocalVTKCrackFilterMode{})));
+static_assert(util::is_complete(labels(CrackFilter{})));
 
-[[nodiscard]] constexpr std::string_view to_string(LocalVTKCrackFilterMode mode) noexcept
+[[nodiscard]] constexpr std::string_view to_string(CrackFilter mode) noexcept
 {
     return util::to_string(mode);
 }
 
-[[nodiscard]] constexpr std::array<util::Label<LocalVTKGaussFieldProfile>, 3> labels(LocalVTKGaussFieldProfile) noexcept
+[[nodiscard]] constexpr std::array<util::Label<FieldSet>, 3> labels(FieldSet) noexcept
 {
-    using enum LocalVTKGaussFieldProfile;
-    return {{{Visual, "damage"},
-             {Minimal, "compact"},
-             {Full, "full"}}};
+    using enum FieldSet;
+    return {{{damage, "damage"},
+             {compact, "compact"},
+             {full, "full"}}};
 }
-static_assert(util::is_complete(labels(LocalVTKGaussFieldProfile{})));
+static_assert(util::is_complete(labels(FieldSet{})));
 
-[[nodiscard]] constexpr std::string_view to_string(LocalVTKGaussFieldProfile profile) noexcept
+[[nodiscard]] constexpr std::string_view to_string(FieldSet profile) noexcept
 {
     return util::to_string(profile);
 }
 
-[[nodiscard]] constexpr std::array<util::Label<LocalVTKPlacementFrame>, 3> labels(LocalVTKPlacementFrame) noexcept
+[[nodiscard]] constexpr std::array<util::Label<Placement>, 3> labels(Placement) noexcept
 {
-    using enum LocalVTKPlacementFrame;
-    return {{{Reference, "reference"},
-             {Current, "current"},
-             {Both, "both"}}};
+    using enum Placement;
+    return {{{reference, "reference"},
+             {current, "current"},
+             {both, "both"}}};
 }
-static_assert(util::is_complete(labels(LocalVTKPlacementFrame{})));
+static_assert(util::is_complete(labels(Placement{})));
 
-[[nodiscard]] constexpr std::string_view to_string(LocalVTKPlacementFrame frame) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Placement frame) noexcept
 {
     return util::to_string(frame);
 }
@@ -107,7 +107,7 @@ namespace detail {
 
 // Lower case, '-' read as '_'; then exactly one of the labels of E.
 template <class E>
-[[nodiscard]] E parse_local_vtk_label(std::string_view raw, const char* option)
+[[nodiscard]] E parse_label(std::string_view raw, const char* option)
 {
     std::string value{raw};
     std::ranges::transform(value, value.begin(), [](unsigned char c) {
@@ -130,31 +130,31 @@ template <class E>
 
 } // namespace detail
 
-[[nodiscard]] inline LocalVTKOutputProfile
+[[nodiscard]] inline OutputLevel
 parse_local_vtk_output_profile(std::string_view raw)
 {
-    return detail::parse_local_vtk_label<LocalVTKOutputProfile>(
+    return detail::parse_label<OutputLevel>(
         raw, "--local-vtk-profile");
 }
 
-[[nodiscard]] inline LocalVTKCrackFilterMode
+[[nodiscard]] inline CrackFilter
 parse_local_vtk_crack_filter_mode(std::string_view raw)
 {
-    return detail::parse_local_vtk_label<LocalVTKCrackFilterMode>(
+    return detail::parse_label<CrackFilter>(
         raw, "--local-vtk-crack-filter-mode");
 }
 
-[[nodiscard]] inline LocalVTKGaussFieldProfile
+[[nodiscard]] inline FieldSet
 parse_local_vtk_gauss_field_profile(std::string_view raw)
 {
-    return detail::parse_local_vtk_label<LocalVTKGaussFieldProfile>(
+    return detail::parse_label<FieldSet>(
         raw, "--local-vtk-gauss-fields");
 }
 
-[[nodiscard]] inline LocalVTKPlacementFrame
+[[nodiscard]] inline Placement
 parse_local_vtk_placement_frame(std::string_view raw)
 {
-    return detail::parse_local_vtk_label<LocalVTKPlacementFrame>(
+    return detail::parse_label<Placement>(
         raw, "--local-vtk-placement-frame");
 }
 

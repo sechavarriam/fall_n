@@ -63,7 +63,7 @@ static_assert(util::is_complete(labels(FiberMaterialClass{})));
 
 // Schema id of the fiber hysteresis CSV files (long format, one row per
 // time and fiber).
-inline constexpr std::string_view fiber_csv_schema_id{"fall_n.csv.fiber/1"};
+inline constexpr std::string_view fiber_schema{"fall_n.csv.fiber/1"};
 
 // Columns of the fiber hysteresis CSV files; role is the label of
 // FiberMaterialClass.
@@ -86,17 +86,17 @@ using FiberClassifier = std::function<FiberMaterialClass(
 // =============================================================================
 
 template <typename ModelT>
-class FiberHysteresisRecorder {
+class FiberRecorder {
 
     // ── Per-fiber history ────────────────────────────────────────
 
     struct FiberTrack {
-        std::size_t       element_index{0};
-        std::size_t       gp_index{0};
-        std::size_t       fiber_index{0};
+        std::size_t       element{0};
+        std::size_t       point_id{0};
+        std::size_t       fiber{0};
         double            y{0.0}, z{0.0}, area{0.0};
-        FiberMaterialClass material_class{FiberMaterialClass::Unknown};
-        double            peak_damage{0.0};  // envelope damage index
+        FiberMaterialClass role{FiberMaterialClass::Unknown};
+        double            peak{0.0};  // envelope damage index
         std::vector<double> times{};
         std::vector<double> strains{};
         std::vector<double> stresses{};
@@ -122,7 +122,7 @@ public:
     /// @param target_elements Element indices to monitor (empty = all beam elements).
     /// @param top_n           Number of extreme fibers per material class.
     /// @param interval        Recording interval (every N converged steps).
-    FiberHysteresisRecorder(
+    FiberRecorder(
         const solve::FailureCriterion& criterion,
         FiberClassifier classifier,
         std::vector<std::size_t> target_elements = {},
@@ -170,8 +170,8 @@ public:
         // Update peak damage from the final state
         update_peak_damage(model.elements());
 
-        auto concrete = top_fibers(FiberMaterialClass::Concrete);
-        auto steel    = top_fibers(FiberMaterialClass::Steel);
+        auto concrete = top(FiberMaterialClass::Concrete);
+        auto steel    = top(FiberMaterialClass::Steel);
 
         std::println("\n  ── FiberHysteresisRecorder: final report ──");
         std::println("    Tracked {} fibers total", all_tracks_.size());
@@ -183,16 +183,16 @@ public:
 
     /// Top-N fibers for a given material class, sorted by peak damage.
     [[nodiscard]] std::vector<const FiberTrack*>
-    top_fibers(FiberMaterialClass mat) const
+    top(FiberMaterialClass mat) const
     {
         std::vector<const FiberTrack*> result;
         for (const auto& t : all_tracks_)
-            if (t.material_class == mat)
+            if (t.role == mat)
                 result.push_back(&t);
 
         std::sort(result.begin(), result.end(),
                   [](const auto* a, const auto* b) {
-                      return a->peak_damage > b->peak_damage;
+                      return a->peak > b->peak;
                   });
 
         if (result.size() > top_n_)
@@ -201,7 +201,7 @@ public:
         return result;
     }
 
-    [[nodiscard]] const std::vector<FiberTrack>& all_tracks() const noexcept {
+    [[nodiscard]] const std::vector<FiberTrack>& tracks() const noexcept {
         return all_tracks_;
     }
 
@@ -224,13 +224,13 @@ private:
                 for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
                     const auto& f = fibers[fi];
                     FiberTrack track;
-                    track.element_index  = idx;
-                    track.gp_index       = gp;
-                    track.fiber_index    = fi;
+                    track.element  = idx;
+                    track.point_id       = gp;
+                    track.fiber    = fi;
                     track.y              = f.y;
                     track.z              = f.z;
                     track.area           = f.area;
-                    track.material_class = classifier_(idx, gp, fi, f.y, f.z, f.area);
+                    track.role = classifier_(idx, gp, fi, f.y, f.z, f.area);
                     all_tracks_.push_back(std::move(track));
                 }
             }
@@ -255,12 +255,12 @@ private:
 
             // Find the snapshot for this track's element
             for (const auto& es : snap_cache) {
-                if (es.elem_idx != track.element_index) continue;
-                if (track.gp_index < es.snaps.size()) {
-                    const auto& fibers = es.snaps[track.gp_index].fibers;
-                    if (track.fiber_index < fibers.size()) {
-                        strain = fibers[track.fiber_index].strain_xx;
-                        stress = fibers[track.fiber_index].stress_xx;
+                if (es.elem_idx != track.element) continue;
+                if (track.point_id < es.snaps.size()) {
+                    const auto& fibers = es.snaps[track.point_id].fibers;
+                    if (track.fiber < fibers.size()) {
+                        strain = fibers[track.fiber].strain_xx;
+                        stress = fibers[track.fiber].stress_xx;
                     }
                 }
                 break;
@@ -277,19 +277,19 @@ private:
 
     void update_peak_damage(const auto& elements) {
         for (auto& track : all_tracks_) {
-            if (track.element_index >= elements.size()) continue;
+            if (track.element >= elements.size()) continue;
 
             auto fiber_infos = criterion_->evaluate_fibers(
-                elements[track.element_index],
-                track.element_index,
+                elements[track.element],
+                track.element,
                 nullptr  // not needed for snapshot-based criteria
             );
 
             for (const auto& fi : fiber_infos) {
-                if (fi.point_id == track.gp_index &&
-                    fi.fiber == track.fiber_index)
+                if (fi.point_id == track.point_id &&
+                    fi.fiber == track.fiber)
                 {
-                    track.peak_damage = fi.ratio;
+                    track.peak = fi.ratio;
                     break;
                 }
             }
@@ -304,15 +304,15 @@ private:
             const auto* t = fibers[i];
             std::println("      #{}: elem {} GP {} fiber {} (y={:.4f}, z={:.4f}) "
                          "damage={:.4f}",
-                         i + 1, t->element_index, t->gp_index, t->fiber_index,
-                         t->y, t->z, t->peak_damage);
+                         i + 1, t->element, t->point_id, t->fiber,
+                         t->y, t->z, t->peak);
         }
     }
 
     void write_material_csv(const std::string& filename,
                             FiberMaterialClass mat) const
     {
-        auto fibers = top_fibers(mat);
+        auto fibers = top(mat);
         if (fibers.empty()) return;
 
         std::ofstream ofs(filename);
@@ -327,8 +327,8 @@ private:
         for (std::size_t s = 0; s < n_steps; ++s) {
             for (const auto* t : fibers) {
                 ofs << std::format("{:.8e},{},{},{},{},{:.6e},{:.6e},{:.6e},{:.8e},{:.8e}\n",
-                                   t->times[s], t->element_index, t->gp_index,
-                                   t->fiber_index, to_string(t->material_class),
+                                   t->times[s], t->element, t->point_id,
+                                   t->fiber, to_string(t->role),
                                    t->y, t->z, t->area,
                                    t->strains[s], t->stresses[s]);
             }

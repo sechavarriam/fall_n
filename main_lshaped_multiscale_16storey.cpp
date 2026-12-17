@@ -136,7 +136,7 @@ struct LocalSiteTransformRecord {
     double xi{0.0};
     std::string local_family;
     bool global_placement_applied{false};
-    io::vtk::LocalVTKPlacementFrame placement_frame{io::vtk::LocalVTKPlacementFrame::Reference};
+    io::vtk::Placement placement_frame{io::vtk::Placement::reference};
     Eigen::Vector3d origin{Eigen::Vector3d::Zero()};
     Eigen::Vector3d origin_displacement{Eigen::Vector3d::Zero()};
     Eigen::Vector3d origin_current{Eigen::Vector3d::Zero()};
@@ -186,7 +186,7 @@ struct LocalSiteTransformRecord {
     std::size_t local_site_index,
     std::string local_family,
     bool global_placement_applied,
-    io::vtk::LocalVTKPlacementFrame placement_frame)
+    io::vtk::Placement placement_frame)
 {
     const Eigen::Vector3d origin = as_vec3(ek.endpoint_A);
     const Eigen::Vector3d endpoint_b = as_vec3(ek.endpoint_B);
@@ -1056,7 +1056,7 @@ static void write_linear_newmark_audit(ModelT& model,
     std::ofstream csv(csv_path);
     csv << "time";
     for (const auto& ch : channels) {
-        csv << ",node" << ch.node_id << "_dof" << ch.dof;
+        csv << ",node" << ch.node << "_dof" << ch.dof;
     }
     csv << "\n";
     csv << std::scientific << std::setprecision(12);
@@ -1079,7 +1079,7 @@ static void write_linear_newmark_audit(ModelT& model,
         FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_arr));
         csv << time;
         for (const auto& ch : channels) {
-            const auto& node = model.domain().node(ch.node_id);
+            const auto& node = model.domain().node(ch.node);
             const auto dofs = node.dofs();
             const double value =
                 (ch.dof < dofs.size()) ? static_cast<double>(u_arr[dofs[ch.dof]]) : 0.0;
@@ -1165,7 +1165,7 @@ static void write_linear_newmark_audit(ModelT& model,
             if (ch.dof > 2) {
                 continue;
             }
-            const auto& node = model.domain().node(ch.node_id);
+            const auto& node = model.domain().node(ch.node);
             const auto dofs = node.dofs();
             if (ch.dof < dofs.size()) {
                 peak_abs_roof = std::max(
@@ -1838,14 +1838,14 @@ int main(int argc, char* argv[]) {
     double xfem_auto_plane_onset_multiplier = 1.0;
     double xfem_auto_plane_min_angle_deg = 10.0;
     double xfem_auto_plane_min_spacing_factor = 0.25;
-    io::vtk::LocalVTKOutputProfile local_vtk_profile =
-        io::vtk::LocalVTKOutputProfile::Debug;
-    io::vtk::LocalVTKCrackFilterMode local_vtk_crack_filter_mode =
-        io::vtk::LocalVTKCrackFilterMode::Both;
-    io::vtk::LocalVTKGaussFieldProfile local_vtk_gauss_field_profile =
-        io::vtk::LocalVTKGaussFieldProfile::Minimal;
-    io::vtk::LocalVTKPlacementFrame local_vtk_placement_frame =
-        io::vtk::LocalVTKPlacementFrame::Reference;
+    io::vtk::OutputLevel local_vtk_profile =
+        io::vtk::OutputLevel::full;
+    io::vtk::CrackFilter local_vtk_crack_filter_mode =
+        io::vtk::CrackFilter::both;
+    io::vtk::FieldSet local_vtk_gauss_field_profile =
+        io::vtk::FieldSet::compact;
+    io::vtk::Placement local_vtk_placement_frame =
+        io::vtk::Placement::reference;
     bool local_vtk_emit_volume_fields = true;
     TwoWayFailureRecoveryPolicy fe2_recovery_policy{};
     std::string local_family = "managed-xfem";
@@ -3276,7 +3276,7 @@ int main(int argc, char* argv[]) {
         return (area < 0.001) ? io::FiberMaterialClass::Steel
                               : io::FiberMaterialClass::Concrete;
     };
-    io::FiberHysteresisRecorder<StructModel> hysteresis_rec{
+    io::FiberRecorder<StructModel> hysteresis_rec{
         damage_crit, fiber_classifier, {}, 5, 1};
 
     const int top_level = NUM_STORIES;
@@ -3361,7 +3361,7 @@ int main(int argc, char* argv[]) {
     std::ofstream roof_csv(OUT + "recorders/roof_displacement.csv");
     roof_csv << "time";
     for (const auto& ch : disp_channels) {
-        roof_csv << ",node" << ch.node_id << "_dof" << ch.dof;
+        roof_csv << ",node" << ch.node << "_dof" << ch.dof;
     }
     roof_csv << "\n";
 
@@ -3395,7 +3395,7 @@ int main(int argc, char* argv[]) {
 
         roof_csv << std::scientific << std::setprecision(8) << time;
         for (const auto& ch : disp_channels) {
-            const auto& node = m.domain().node(ch.node_id);
+            const auto& node = m.domain().node(ch.node);
             const auto dofs = node.dofs();
             double value = 0.0;
             if (ch.dof < dofs.size()) {
@@ -3602,21 +3602,21 @@ int main(int argc, char* argv[]) {
         std::println("    Peak damage = {:.4f} — try larger scale.", peak_damage_global);
         if (global_only) {
             const auto beam_profile =
-                io::vtk::RectangularSectionProfile<2>{
+                io::vtk::RectangleOutline<2>{
                     COL_B[0], COL_H[0]};
             const auto shell_profile =
-                io::vtk::ShellThicknessProfile<5>{};
-            io::vtk::PVDWriter pvd_global(OUT + "evolution/frame_global_reference");
+                io::vtk::ThicknessSamples<5>{};
+            io::vtk::PvdWriter pvd_global(OUT + "evolution/frame_global_reference");
             PetscReal t_end;
             TSGetTime(solver.ts(), &t_end);
             const auto vtm_rel = "evolution/frame_global_reference_final.vtm";
             const auto vtm_file = OUT + vtm_rel;
-            io::vtk::StructuralVTMExporter vtm{
+            io::vtk::FrameExporter vtm{
                 model, beam_profile, shell_profile};
             vtm.set_displacement(model.displacement());
             vtm.set_yield_strain(EPS_YIELD);
             vtm.write(vtm_file);
-            pvd_global.add_timestep(static_cast<double>(t_end), vtm_file);
+            pvd_global.add(static_cast<double>(t_end), vtm_file);
             pvd_global.write();
 
             const std::string rec_dir = OUT + "recorders/";
@@ -3813,10 +3813,10 @@ int main(int argc, char* argv[]) {
     std::println("\n[11] Exporting global frame VTK at first yield...");
 
     {
-        io::vtk::StructuralVTMExporter vtm{
+        io::vtk::FrameExporter vtm{
             model,
-            io::vtk::RectangularSectionProfile<2>{COL_B[0], COL_H[0]},
-            io::vtk::ShellThicknessProfile<5>{}
+            io::vtk::RectangleOutline<2>{COL_B[0], COL_H[0]},
+            io::vtk::ThicknessSamples<5>{}
         };
         vtm.set_displacement(model.displacement());
         vtm.set_yield_strain(EPS_YIELD);
@@ -3977,12 +3977,12 @@ int main(int argc, char* argv[]) {
         };
 
         const auto beam_profile =
-            io::vtk::RectangularSectionProfile<2>{
+            io::vtk::RectangleOutline<2>{
                 COL_B[0], COL_H[0]};
         const auto shell_profile =
-            io::vtk::ShellThicknessProfile<5>{};
-        io::vtk::PVDWriter pvd_global(OUT + "evolution/frame_global_reference");
-        io::vtk::PVDWriter pvd_census(OUT + "evolution/site_census");
+            io::vtk::ThicknessSamples<5>{};
+        io::vtk::PvdWriter pvd_global(OUT + "evolution/frame_global_reference");
+        io::vtk::PvdWriter pvd_census(OUT + "evolution/site_census");
 
         bool global_reference_failed = false;
         int global_reference_evol_step = 0;
@@ -4131,12 +4131,12 @@ int main(int argc, char* argv[]) {
                     "evolution/frame_global_reference_{:06d}.vtm",
                     global_reference_evol_step);
                 const auto vtm_file = OUT + vtm_rel;
-                io::vtk::StructuralVTMExporter vtm{
+                io::vtk::FrameExporter vtm{
                     model, beam_profile, shell_profile};
                 vtm.set_displacement(model.displacement());
                 vtm.set_yield_strain(EPS_YIELD);
                 vtm.write(vtm_file);
-                pvd_global.add_timestep(static_cast<double>(t), vtm_file);
+                pvd_global.add(static_cast<double>(t), vtm_file);
                 vtk_time_index.push_back(fall_n::MultiscaleVTKTimeIndexRow{
                     .case_kind = fall_n::SeismicFE2CampaignCaseKind::global_falln,
                     .role = fall_n::SeismicFE2VisualizationRole::global_frame,
@@ -4156,7 +4156,7 @@ int main(int argc, char* argv[]) {
                     write_site_census_vtp(census_file, site_census_geom,
                                           site_census_records,
                                           site_census_now);
-                    pvd_census.add_timestep(static_cast<double>(t),
+                    pvd_census.add(static_cast<double>(t),
                                             census_file);
                 }
             }
@@ -4229,12 +4229,12 @@ int main(int argc, char* argv[]) {
         TSGetTime(solver.ts(), &t_end);
         const auto vtm_rel = "evolution/frame_global_reference_final.vtm";
         const auto vtm_file = OUT + vtm_rel;
-        io::vtk::StructuralVTMExporter vtm{
+        io::vtk::FrameExporter vtm{
             model, beam_profile, shell_profile};
         vtm.set_displacement(model.displacement());
         vtm.set_yield_strain(EPS_YIELD);
         vtm.write(vtm_file);
-        pvd_global.add_timestep(static_cast<double>(t_end), vtm_file);
+        pvd_global.add(static_cast<double>(t_end), vtm_file);
         pvd_global.write();
 
         vtk_time_index.push_back(fall_n::MultiscaleVTKTimeIndexRow{
@@ -4298,7 +4298,7 @@ int main(int argc, char* argv[]) {
             const auto census_final = OUT + "evolution/site_census_final.vtp";
             write_site_census_vtp(census_final, site_census_geom,
                                   site_census_records, site_census_now);
-            pvd_census.add_timestep(static_cast<double>(t_end), census_final);
+            pvd_census.add(static_cast<double>(t_end), census_final);
             pvd_census.write();
 
             // Full per-element table
@@ -5539,11 +5539,11 @@ int main(int argc, char* argv[]) {
             ? output_relative_path(local_vtk_snapshot.gauss_path)
             : std::string{};
         const auto local_current_mesh_rel =
-            local_vtk_placement_frame == io::vtk::LocalVTKPlacementFrame::Both
+            local_vtk_placement_frame == io::vtk::Placement::both
                 ? current_frame_path_for(local_mesh_rel, "_mesh.vtu")
                 : std::string{};
         const auto local_current_gauss_rel =
-            local_vtk_placement_frame == io::vtk::LocalVTKPlacementFrame::Both
+            local_vtk_placement_frame == io::vtk::Placement::both
                 ? current_frame_path_for(local_gauss_rel, "_gauss.vtu")
                 : std::string{};
         const auto local_cracks_rel = local_vtk_snapshot.written
@@ -5570,7 +5570,7 @@ int main(int argc, char* argv[]) {
             .notes = std::format(
                 "{} initial local VTK status={} gauss={} current_mesh={} current_gauss={} crack_surface={} crack_visible_surface={} site_transform=recorders/local_site_transform.csv gauss_profile={} placement_frame={} crack_records={} cracked_gps={} cracks={} active_planes={} last_plane_id={}",
                 local_family,
-                local_vtk_snapshot.status_label,
+                local_vtk_snapshot.status,
                 local_gauss_rel,
                 local_current_mesh_rel,
                 local_current_gauss_rel,
@@ -5578,11 +5578,11 @@ int main(int argc, char* argv[]) {
                 local_cracks_visible_rel,
                 to_string(local_vtk_gauss_field_profile),
                 to_string(local_vtk_placement_frame),
-                local_vtk_snapshot.crack_record_count,
+                local_vtk_snapshot.num_cracks,
                 cs.num_cracked_points,
                 cs.num_cracks,
-                local_vtk_snapshot.active_crack_plane_count,
-                local_vtk_snapshot.last_active_crack_plane_id)});
+                local_vtk_snapshot.num_planes,
+                local_vtk_snapshot.last_plane_id)});
         last_indexed_local_steps[i] = local_step;
     }
     (void)flush_vtk_time_index();
@@ -5604,10 +5604,10 @@ int main(int argc, char* argv[]) {
     }
 
     const std::string evol_frame_dir = OUT + "evolution";
-    io::vtk::PVDWriter pvd_global(evol_frame_dir + "/frame");
+    io::vtk::PvdWriter pvd_global(evol_frame_dir + "/frame");
 
-    auto beam_profile  = io::vtk::RectangularSectionProfile<2>{COL_B[0], COL_H[0]};
-    auto shell_profile = io::vtk::ShellThicknessProfile<5>{};
+    auto beam_profile  = io::vtk::RectangleOutline<2>{COL_B[0], COL_H[0]};
+    auto shell_profile = io::vtk::ThicknessSamples<5>{};
 
     int    evol_step       = 0;
     double evol_max_damage = peak_damage_global;
@@ -6170,11 +6170,11 @@ int main(int argc, char* argv[]) {
         if (global_vtk_interval > 0 && evol_step % global_vtk_interval == 0) {
             const auto vtm_rel = global_frame_vtk_rel_path(evol_step);
             const auto vtm_file = OUT + vtm_rel;
-            io::vtk::StructuralVTMExporter vtm{model, beam_profile, shell_profile};
+            io::vtk::FrameExporter vtm{model, beam_profile, shell_profile};
             vtm.set_displacement(model.displacement());
             vtm.set_yield_strain(EPS_YIELD);
             vtm.write(vtm_file);
-            pvd_global.add_timestep(t, vtm_file);
+            pvd_global.add(t, vtm_file);
             last_global_vtk_rel_path = vtm_rel;
             vtk_time_index.push_back(fall_n::MultiscaleVTKTimeIndexRow{
                 .case_kind = fe2_case_kind,
@@ -6218,11 +6218,11 @@ int main(int argc, char* argv[]) {
                     ? output_relative_path(local_vtk_snapshot.gauss_path)
                     : std::string{};
                 const auto local_current_mesh_rel =
-                    local_vtk_placement_frame == io::vtk::LocalVTKPlacementFrame::Both
+                    local_vtk_placement_frame == io::vtk::Placement::both
                         ? current_frame_path_for(local_mesh_rel, "_mesh.vtu")
                         : std::string{};
                 const auto local_current_gauss_rel =
-                    local_vtk_placement_frame == io::vtk::LocalVTKPlacementFrame::Both
+                    local_vtk_placement_frame == io::vtk::Placement::both
                         ? current_frame_path_for(local_gauss_rel, "_gauss.vtu")
                         : std::string{};
                 const auto local_cracks_rel = local_vtk_snapshot.written
@@ -6250,7 +6250,7 @@ int main(int argc, char* argv[]) {
                     .notes = std::format(
                         "{} local VTK status={} gauss={} current_mesh={} current_gauss={} crack_surface={} crack_visible_surface={} site_transform=recorders/local_site_transform.csv gauss_profile={} placement_frame={} crack_records={} cracked_gps={} cracks={} active_planes={} last_plane_id={} nearest_global_frame=throttled",
                         local_family,
-                        local_vtk_snapshot.status_label,
+                        local_vtk_snapshot.status,
                         local_gauss_rel,
                         local_current_mesh_rel,
                         local_current_gauss_rel,
@@ -6258,11 +6258,11 @@ int main(int argc, char* argv[]) {
                         local_cracks_visible_rel,
                         to_string(local_vtk_gauss_field_profile),
                         to_string(local_vtk_placement_frame),
-                        local_vtk_snapshot.crack_record_count,
+                        local_vtk_snapshot.num_cracks,
                         cs.num_cracked_points,
                         cs.num_cracks,
-                        local_vtk_snapshot.active_crack_plane_count,
-                        local_vtk_snapshot.last_active_crack_plane_id)});
+                        local_vtk_snapshot.num_planes,
+                        local_vtk_snapshot.last_plane_id)});
                 last_indexed_local_steps[i] = local_step;
                 local_vtk_index_updated = true;
             }
@@ -6395,11 +6395,11 @@ int main(int argc, char* argv[]) {
         TSGetTime(solver.ts(), &t_end);
         const auto vtm_rel = global_final_vtk_rel_path();
         const auto vtm_file = OUT + vtm_rel;
-        io::vtk::StructuralVTMExporter vtm{model, beam_profile, shell_profile};
+        io::vtk::FrameExporter vtm{model, beam_profile, shell_profile};
         vtm.set_displacement(model.displacement());
         vtm.set_yield_strain(EPS_YIELD);
         vtm.write(vtm_file);
-        pvd_global.add_timestep(static_cast<double>(t_end), vtm_file);
+        pvd_global.add(static_cast<double>(t_end), vtm_file);
         last_global_vtk_rel_path = vtm_rel;
         vtk_time_index.push_back(fall_n::MultiscaleVTKTimeIndexRow{
             .case_kind = fe2_case_kind,
@@ -6439,11 +6439,11 @@ int main(int argc, char* argv[]) {
                 ? output_relative_path(local_vtk_snapshot.gauss_path)
                 : std::string{};
             const auto local_current_mesh_rel =
-                local_vtk_placement_frame == io::vtk::LocalVTKPlacementFrame::Both
+                local_vtk_placement_frame == io::vtk::Placement::both
                     ? current_frame_path_for(local_mesh_rel, "_mesh.vtu")
                     : std::string{};
             const auto local_current_gauss_rel =
-                local_vtk_placement_frame == io::vtk::LocalVTKPlacementFrame::Both
+                local_vtk_placement_frame == io::vtk::Placement::both
                     ? current_frame_path_for(local_gauss_rel, "_gauss.vtu")
                     : std::string{};
             const auto local_cracks_rel = local_vtk_snapshot.written
@@ -6469,7 +6469,7 @@ int main(int argc, char* argv[]) {
                 .notes = std::format(
                     "final {} local VTK status={} gauss={} current_mesh={} current_gauss={} crack_surface={} crack_visible_surface={} site_transform=recorders/local_site_transform.csv gauss_profile={} placement_frame={} crack_records={} cracked_gps={} cracks={} active_planes={} last_plane_id={}",
                     local_family,
-                    local_vtk_snapshot.status_label,
+                    local_vtk_snapshot.status,
                     local_gauss_rel,
                     local_current_mesh_rel,
                     local_current_gauss_rel,
@@ -6477,11 +6477,11 @@ int main(int argc, char* argv[]) {
                     local_cracks_visible_rel,
                     to_string(local_vtk_gauss_field_profile),
                     to_string(local_vtk_placement_frame),
-                    local_vtk_snapshot.crack_record_count,
+                    local_vtk_snapshot.num_cracks,
                     cs.num_cracked_points,
                     cs.num_cracks,
-                    local_vtk_snapshot.active_crack_plane_count,
-                    local_vtk_snapshot.last_active_crack_plane_id)});
+                    local_vtk_snapshot.num_planes,
+                    local_vtk_snapshot.last_plane_id)});
             last_indexed_local_steps[i] = local_step;
         }
     }

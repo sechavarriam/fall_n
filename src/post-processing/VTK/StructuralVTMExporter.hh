@@ -45,22 +45,22 @@ namespace fall_n::io::vtk {
 namespace detail {
 
 template <typename T>
-struct is_beam_element : std::false_type {};
+struct is_beam : std::false_type {};
 
 template <typename BeamPolicy, typename AsmPolicy>
-struct is_beam_element<elem::Beam<BeamPolicy, 3, AsmPolicy>> : std::true_type {};
+struct is_beam<elem::Beam<BeamPolicy, 3, AsmPolicy>> : std::true_type {};
 
 template <std::size_t N, typename BeamPolicy, typename AsmPolicy>
-struct is_beam_element<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> : std::true_type {};
+struct is_beam<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> : std::true_type {};
 
 template <typename T>
-struct is_shell_element : std::false_type {};
+struct is_shell : std::false_type {};
 
 template <typename ShellPolicy, typename AsmPolicy>
-struct is_shell_element<ShellElement<ShellPolicy, AsmPolicy>> : std::true_type {};
+struct is_shell<ShellElement<ShellPolicy, AsmPolicy>> : std::true_type {};
 
 template <std::size_t N, typename SP, typename MP, typename KP, typename AP>
-struct is_shell_element<elem::Shell<N, SP, MP, KP, AP>> : std::true_type {};
+struct is_shell<elem::Shell<N, SP, MP, KP, AP>> : std::true_type {};
 
 inline vtkSmartPointer<vtkDoubleArray> make_array(std::string_view name,
                                                   int num_components = 1) {
@@ -70,11 +70,11 @@ inline vtkSmartPointer<vtkDoubleArray> make_array(std::string_view name,
     return arr;
 }
 
-inline void push_scalar(vtkDoubleArray* arr, double value) {
+inline void push(vtkDoubleArray* arr, double value) {
     arr->InsertNextValue(value);
 }
 
-inline void push_vec3(vtkDoubleArray* arr, const Eigen::Vector3d& value) {
+inline void push(vtkDoubleArray* arr, const Eigen::Vector3d& value) {
     arr->InsertNextTuple3(value[0], value[1], value[2]);
 }
 
@@ -82,14 +82,14 @@ inline void push_vec3(vtkDoubleArray* arr, const Eigen::Vector3d& value) {
 
 struct ShellGrid {
     std::vector<std::array<double, 2>>  points;     // parametric (ξ, η) coords
-    std::vector<std::array<int, 4>>     sub_quads;  // connectivity: indices into points
+    std::vector<std::array<int, 4>>     quads;  // connectivity: indices into points
     std::vector<std::array<int, 2>>     edges;      // boundary edges
     int side;                                        // grid side length
 };
 
 /// Build a n_side × n_side parametric grid for shell visualization.
 /// n_nodes = 4 → side=2, 9 → side=3, 16 → side=4.
-inline ShellGrid make_shell_grid(std::size_t n_nodes) {
+inline ShellGrid make_grid(std::size_t n_nodes) {
     int side = 2;
     if (n_nodes >= 9) side = 3;
     if (n_nodes >= 16) side = 4;
@@ -113,7 +113,7 @@ inline ShellGrid make_shell_grid(std::size_t n_nodes) {
             int i10 = j * side + (i + 1);
             int i01 = (j + 1) * side + i;
             int i11 = (j + 1) * side + (i + 1);
-            g.sub_quads.push_back({i00, i10, i11, i01});
+            g.quads.push_back({i00, i10, i11, i01});
         }
     }
 
@@ -128,7 +128,7 @@ inline ShellGrid make_shell_grid(std::size_t n_nodes) {
     return g;
 }
 
-inline vtkSmartPointer<vtkPolyData> make_empty_block() {
+inline vtkSmartPointer<vtkPolyData> empty_block() {
     auto poly = vtkSmartPointer<vtkPolyData>::New();
     auto pts = vtkSmartPointer<vtkPoints>::New();
     auto marker = vtkSmartPointer<vtkDoubleArray>::New();
@@ -140,7 +140,7 @@ inline vtkSmartPointer<vtkPolyData> make_empty_block() {
 }
 
 template <typename BeamProfileT>
-BeamProfileT profile_from_snapshot(const mat::SectionSnapshot& snapshot,
+BeamProfileT fit_outline(const mat::SectionSnapshot& snapshot,
                                    const BeamProfileT& fallback) {
     if constexpr (is_rectangular_section_profile_v<BeamProfileT>) {
         if (snapshot.has_beam()) {
@@ -188,7 +188,7 @@ inline void set_block(vtkMultiBlockDataSet* mb,
     mb->GetMetaData(idx)->Set(vtkCompositeDataSet::NAME(), name);
 }
 
-inline std::string sanitize_block_suffix(std::string_view name) {
+inline std::string sanitize(std::string_view name) {
     std::string out;
     out.reserve(name.size());
     for (const char ch : name) {
@@ -218,7 +218,7 @@ inline std::string escape_xml(std::string_view value) {
     return out;
 }
 
-inline void write_multiblock_index(
+inline void write_index(
     const std::string& filename,
     std::span<const std::pair<std::string, vtkSmartPointer<vtkPolyData>>> blocks)
 {
@@ -233,7 +233,7 @@ inline void write_multiblock_index(
 
     for (const auto& [name, poly] : blocks) {
         const fs::path sidecar = vtm_path.parent_path()
-            / (stem + "_" + sanitize_block_suffix(name) + ".vtp");
+            / (stem + "_" + sanitize(name) + ".vtp");
         // Strip InformationKey metadata (L2_NORM_RANGE) that causes
         // parse errors in some VTK reader builds.
         for (auto* dsa : {static_cast<vtkDataSetAttributes*>(poly->GetPointData()),
@@ -264,7 +264,7 @@ inline void write_multiblock_index(
     vtm << "  <vtkMultiBlockDataSet>\n";
     for (std::size_t i = 0; i < blocks.size(); ++i) {
         const auto& [name, _poly] = blocks[i];
-        const std::string sidecar = stem + "_" + sanitize_block_suffix(name) + ".vtp";
+        const std::string sidecar = stem + "_" + sanitize(name) + ".vtp";
         vtm << "    <DataSet index=\"" << i << "\" name=\""
             << escape_xml(name) << "\" file=\"" << escape_xml(sidecar) << "\"/>\n";
     }
@@ -273,7 +273,7 @@ inline void write_multiblock_index(
 }
 
 template <typename BeamElementT, typename LocalStateT>
-BeamFieldPoint3D reconstruct_beam_point(
+BeamPoint reconstruct_beam_point(
     const BeamElementT& element,
     const LocalStateT& u_loc,
     double xi,
@@ -282,7 +282,7 @@ BeamFieldPoint3D reconstruct_beam_point(
     const mat::SectionSnapshot& snapshot,
     Vec u_petsc = nullptr)
 {
-    BeamFieldPoint3D out;
+    BeamPoint out;
     const auto& geom = element.geometry();
     const auto& R = element.rotation();
 
@@ -309,18 +309,18 @@ BeamFieldPoint3D reconstruct_beam_point(
     } else {
         out.displacement = R.transpose() * u_local;
     }
-    out.section_y = y;
-    out.section_z = z;
+    out.y = y;
+    out.z = z;
     out.strain_xx = e[0] - z * e[1] + y * e[2];
-    out.shear_xy = e[3];
-    out.shear_xz = e[4];
+    out.gamma_xy = e[3];
+    out.gamma_xz = e[4];
 
     if (snapshot.has_beam()) {
         const auto& sec = *snapshot.beam;
         out.stress_xx = sec.young_modulus * out.strain_xx;
         if (sec.shear_modulus > 0.0) {
-            out.stress_xy = sec.shear_modulus * out.shear_xy;
-            out.stress_xz = sec.shear_modulus * out.shear_xz;
+            out.stress_xy = sec.shear_modulus * out.gamma_xy;
+            out.stress_xz = sec.shear_modulus * out.gamma_xz;
         }
     }
 
@@ -332,10 +332,10 @@ template <typename ModelT,
           typename ThicknessProfileT>
 class StructuralVTMExporterImpl {
     using ElementT = typename ModelT::element_type;
-    using ReductionPolicy = StructuralReductionPolicy<ElementT>;
+    using ReductionPolicy = Reduction<ElementT>;
 
-    static constexpr bool is_beam_model = is_beam_element<ElementT>::value;
-    static constexpr bool is_shell_model = is_shell_element<ElementT>::value;
+    static constexpr bool is_beam_model = is_beam<ElementT>::value;
+    static constexpr bool is_shell_model = is_shell<ElementT>::value;
 
     const ModelT*          model_;
     BeamProfileT           beam_profile_;
@@ -345,9 +345,9 @@ class StructuralVTMExporterImpl {
 
     static_assert(is_beam_model || is_shell_model,
                   "StructuralVTMExporter supports 3D beam and shell elements only.");
-    static_assert(BeamSectionProfileLike<BeamProfileT>,
+    static_assert(Outline<BeamProfileT>,
                   "BeamProfileT must satisfy BeamSectionProfileLike.");
-    static_assert(ShellThicknessProfileLike<ThicknessProfileT>,
+    static_assert(Thickness<ThicknessProfileT>,
                   "ThicknessProfileT must satisfy ShellThicknessProfileLike.");
 
 public:
@@ -371,11 +371,11 @@ public:
         const auto accessor = [&](const auto& element) {
             return ReductionPolicy::local_state(element, displacement_);
         };
-        write_with_local_states(filename, accessor);
+        write(filename, accessor);
     }
 
     template <typename StateAccessor>
-    void write_with_local_states(const std::string& filename,
+    void write(const std::string& filename,
                                  StateAccessor&& accessor) const {
         const std::array<std::pair<std::string, vtkSmartPointer<vtkPolyData>>, 5> blocks{{
             {"axis", build_axis_block(accessor)},
@@ -384,7 +384,7 @@ public:
             {"material_sites", build_material_sites_block(accessor)},
             {"fibers", build_fibers_block(accessor)}
         }};
-        write_multiblock_index(filename, blocks);
+        write_index(filename, blocks);
     }
 
 protected:
@@ -429,7 +429,7 @@ protected:
         if constexpr (is_beam_model) {
             return build_beam_fibers_block(std::forward<StateAccessor>(accessor));
         } else {
-            return make_empty_block();
+            return empty_block();
         }
     }
 
@@ -484,29 +484,29 @@ protected:
                 const vtkIdType id = points->InsertNextPoint(x[0], x[1], x[2]);
                 ids.push_back(id);
 
-                push_vec3(displacement, u);
-                push_scalar(axial_strain, e[0]);
-                push_scalar(curvature_y, e[1]);
-                push_scalar(curvature_z, e[2]);
-                push_scalar(shear_y, e[3]);
-                push_scalar(shear_z, e[4]);
-                push_scalar(twist_rate, e[5]);
+                push(displacement, u);
+                push(axial_strain, e[0]);
+                push(curvature_y, e[1]);
+                push(curvature_z, e[2]);
+                push(shear_y, e[3]);
+                push(shear_z, e[4]);
+                push(twist_rate, e[5]);
 
                 if (gp_index.has_value()) {
                     const auto s = element.point_resultants(*gp_index, u_loc);
-                    push_scalar(axial_force, s[0]);
-                    push_scalar(moment_y, s[1]);
-                    push_scalar(moment_z, s[2]);
-                    push_scalar(shear_force_y, s[3]);
-                    push_scalar(shear_force_z, s[4]);
-                    push_scalar(torque, s[5]);
+                    push(axial_force, s[0]);
+                    push(moment_y, s[1]);
+                    push(moment_z, s[2]);
+                    push(shear_force_y, s[3]);
+                    push(shear_force_z, s[4]);
+                    push(torque, s[5]);
                 } else {
-                    push_scalar(axial_force, nan_value());
-                    push_scalar(moment_y, nan_value());
-                    push_scalar(moment_z, nan_value());
-                    push_scalar(shear_force_y, nan_value());
-                    push_scalar(shear_force_z, nan_value());
-                    push_scalar(torque, nan_value());
+                    push(axial_force, missing());
+                    push(moment_y, missing());
+                    push(moment_z, missing());
+                    push(shear_force_y, missing());
+                    push(shear_force_z, missing());
+                    push(torque, missing());
                 }
                 push_code(station_role, role);
             };
@@ -590,12 +590,12 @@ protected:
             rings.reserve(stations.size());
 
             for (const auto& [xi, sec_snapshot] : stations) {
-                const auto profile = profile_from_snapshot(sec_snapshot, beam_profile_);
-                const auto ring_size = profile.num_boundary_points();
+                const auto profile = fit_outline(sec_snapshot, beam_profile_);
+                const auto ring_size = profile.num_points();
                 std::vector<vtkIdType> ring;
                 ring.reserve(ring_size);
                 for (std::size_t i = 0; i < ring_size; ++i) {
-                    const auto yz = profile.boundary_point(i);
+                    const auto yz = profile.point(i);
                     const auto field = reconstruct_beam_point(
                         element, u_loc, xi, yz[0], yz[1], sec_snapshot, displacement_);
                     const vtkIdType id = points->InsertNextPoint(
@@ -603,15 +603,15 @@ protected:
                         field.reference_position[1],
                         field.reference_position[2]);
                     ring.push_back(id);
-                    push_vec3(displacement, field.displacement);
-                    push_scalar(section_y, field.section_y);
-                    push_scalar(section_z, field.section_z);
-                    push_scalar(strain_xx, field.strain_xx);
-                    push_scalar(gamma_xy, field.shear_xy);
-                    push_scalar(gamma_xz, field.shear_xz);
-                    push_scalar(stress_xx, field.stress_xx);
-                    push_scalar(stress_xy, field.stress_xy);
-                    push_scalar(stress_xz, field.stress_xz);
+                    push(displacement, field.displacement);
+                    push(section_y, field.y);
+                    push(section_z, field.z);
+                    push(strain_xx, field.strain_xx);
+                    push(gamma_xy, field.gamma_xy);
+                    push(gamma_xz, field.gamma_xz);
+                    push(stress_xx, field.stress_xx);
+                    push(stress_xy, field.stress_xy);
+                    push(stress_xz, field.stress_xz);
                 }
                 rings.push_back(std::move(ring));
             }
@@ -661,12 +661,12 @@ protected:
             const auto u_loc = accessor(element);
 
             auto append_ring = [&](double xi, SectionRole role, const mat::SectionSnapshot& sec_snapshot) {
-                const auto profile = profile_from_snapshot(sec_snapshot, beam_profile_);
-                const auto ring_size = profile.num_boundary_points();
+                const auto profile = fit_outline(sec_snapshot, beam_profile_);
+                const auto ring_size = profile.num_points();
                 std::vector<vtkIdType> ring;
                 ring.reserve(ring_size);
                 for (std::size_t i = 0; i < ring_size; ++i) {
-                    const auto yz = profile.boundary_point(i);
+                    const auto yz = profile.point(i);
                     const auto field = reconstruct_beam_point(
                         element, u_loc, xi, yz[0], yz[1], sec_snapshot, displacement_);
                     const vtkIdType id = points->InsertNextPoint(
@@ -674,12 +674,12 @@ protected:
                         field.reference_position[1],
                         field.reference_position[2]);
                     ring.push_back(id);
-                    push_vec3(displacement, field.displacement);
+                    push(displacement, field.displacement);
                     push_code(section_role, role);
-                    push_scalar(section_y, field.section_y);
-                    push_scalar(section_z, field.section_z);
-                    push_scalar(strain_xx, field.strain_xx);
-                    push_scalar(stress_xx, field.stress_xx);
+                    push(section_y, field.y);
+                    push(section_z, field.z);
+                    push(strain_xx, field.strain_xx);
+                    push(stress_xx, field.stress_xx);
                 }
 
                 polys->InsertNextCell(static_cast<vtkIdType>(ring.size()));
@@ -743,7 +743,7 @@ protected:
         for (const auto& element : model_->elements()) {
             const auto u_loc = accessor(element);
             for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
-                const auto sample = ReductionPolicy::material_site(element, u_loc, gp);
+                const auto sample = ReductionPolicy::sample(element, u_loc, gp);
                 const vtkIdType id = points->InsertNextPoint(
                     sample.reference_position[0],
                     sample.reference_position[1],
@@ -751,38 +751,38 @@ protected:
                 verts->InsertNextCell(1);
                 verts->InsertCellPoint(id);
 
-                push_vec3(displacement, sample.displacement);
-                push_scalar(axial_strain, sample.generalized_strain[0]);
-                push_scalar(curvature_y, sample.generalized_strain[1]);
-                push_scalar(curvature_z, sample.generalized_strain[2]);
-                push_scalar(shear_y, sample.generalized_strain[3]);
-                push_scalar(shear_z, sample.generalized_strain[4]);
-                push_scalar(twist_rate, sample.generalized_strain[5]);
-                push_scalar(axial_force, sample.generalized_resultant[0]);
-                push_scalar(moment_y, sample.generalized_resultant[1]);
-                push_scalar(moment_z, sample.generalized_resultant[2]);
-                push_scalar(shear_force_y, sample.generalized_resultant[3]);
-                push_scalar(shear_force_z, sample.generalized_resultant[4]);
-                push_scalar(torque, sample.generalized_resultant[5]);
+                push(displacement, sample.displacement);
+                push(axial_strain, sample.strain[0]);
+                push(curvature_y, sample.strain[1]);
+                push(curvature_z, sample.strain[2]);
+                push(shear_y, sample.strain[3]);
+                push(shear_z, sample.strain[4]);
+                push(twist_rate, sample.strain[5]);
+                push(axial_force, sample.resultants[0]);
+                push(moment_y, sample.resultants[1]);
+                push(moment_z, sample.resultants[2]);
+                push(shear_force_y, sample.resultants[3]);
+                push(shear_force_z, sample.resultants[4]);
+                push(torque, sample.resultants[5]);
 
-                if (has_yield && sample.section_snapshot.has_fibers()) {
+                if (has_yield && sample.section.has_fibers()) {
                     double max_eps = -1e30, min_eps = 1e30;
                     int n_yielded = 0;
-                    for (const auto& f : sample.section_snapshot.fibers) {
+                    for (const auto& f : sample.section.fibers) {
                         max_eps = std::max(max_eps, f.strain_xx);
                         min_eps = std::min(min_eps, f.strain_xx);
                         if (std::abs(f.strain_xx) >= yield_strain_) ++n_yielded;
                     }
                     const double abs_max = std::max(std::abs(max_eps), std::abs(min_eps));
-                    push_scalar(yield_ratio, abs_max / yield_strain_);
-                    push_scalar(max_fiber_strain, max_eps);
-                    push_scalar(min_fiber_strain, min_eps);
-                    push_scalar(num_yielded_fibers, static_cast<double>(n_yielded));
+                    push(yield_ratio, abs_max / yield_strain_);
+                    push(max_fiber_strain, max_eps);
+                    push(min_fiber_strain, min_eps);
+                    push(num_yielded_fibers, static_cast<double>(n_yielded));
                 } else if (has_yield) {
-                    push_scalar(yield_ratio, 0.0);
-                    push_scalar(max_fiber_strain, 0.0);
-                    push_scalar(min_fiber_strain, 0.0);
-                    push_scalar(num_yielded_fibers, 0.0);
+                    push(yield_ratio, 0.0);
+                    push(max_fiber_strain, 0.0);
+                    push(min_fiber_strain, 0.0);
+                    push(num_yielded_fibers, 0.0);
                 }
             }
         }
@@ -838,8 +838,8 @@ protected:
         for (const auto& element : model_->elements()) {
             const auto u_loc = accessor(element);
             for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
-                const auto site = ReductionPolicy::material_site(element, u_loc, gp);
-                if (!site.section_snapshot.has_fibers()) {
+                const auto site = ReductionPolicy::sample(element, u_loc, gp);
+                if (!site.section.has_fibers()) {
                     continue;
                 }
 
@@ -848,7 +848,7 @@ protected:
                 const auto u_center = element.local_translation(xi, u_loc);
                 const auto& R = element.rotation();
 
-                for (const auto& fiber : site.section_snapshot.fibers) {
+                for (const auto& fiber : site.section.fibers) {
                     const Eigen::Vector3d offset_local{0.0, fiber.y, fiber.z};
                     const Eigen::Vector3d u_local = u_center + theta.cross(offset_local);
                     const Eigen::Vector3d x = site.reference_position + R.transpose() * offset_local;
@@ -868,19 +868,19 @@ protected:
                     const vtkIdType id = points->InsertNextPoint(x[0], x[1], x[2]);
                     verts->InsertNextCell(1);
                     verts->InsertCellPoint(id);
-                    push_vec3(displacement, u_disp);
-                    push_scalar(fiber_y, fiber.y);
-                    push_scalar(fiber_z, fiber.z);
-                    push_scalar(fiber_area, fiber.area);
-                    push_scalar(fiber_strain_xx, fiber.strain_xx);
-                    push_scalar(fiber_stress_xx, fiber.stress_xx);
+                    push(displacement, u_disp);
+                    push(fiber_y, fiber.y);
+                    push(fiber_z, fiber.z);
+                    push(fiber_area, fiber.area);
+                    push(fiber_strain_xx, fiber.strain_xx);
+                    push(fiber_stress_xx, fiber.stress_xx);
 
                     if (has_yield) {
                         const double di = std::abs(fiber.strain_xx) / yield_strain_;
-                        push_scalar(yield_ratio, di);
-                        push_scalar(yielded, di >= 1.0 ? 1.0 : 0.0);
-                        push_scalar(element_id, static_cast<double>(elem_counter));
-                        push_scalar(integration_point_id, static_cast<double>(gp));
+                        push(yield_ratio, di);
+                        push(yielded, di >= 1.0 ? 1.0 : 0.0);
+                        push(element_id, static_cast<double>(elem_counter));
+                        push(integration_point_id, static_cast<double>(gp));
                     }
                 }
             }
@@ -914,7 +914,7 @@ protected:
 
         for (const auto& element : model_->elements()) {
             const auto u_loc = accessor(element);
-            const auto grid = make_shell_grid(element.num_nodes());
+            const auto grid = make_grid(element.num_nodes());
 
             std::vector<vtkIdType> ids(grid.points.size());
             for (std::size_t i = 0; i < grid.points.size(); ++i) {
@@ -935,7 +935,7 @@ protected:
                 }
 
                 ids[i] = points->InsertNextPoint(x[0], x[1], x[2]);
-                push_vec3(displacement, u);
+                push(displacement, u);
             }
             for (const auto& edge : grid.edges) {
                 lines->InsertNextCell(2);
@@ -968,20 +968,20 @@ protected:
 
         for (const auto& element : model_->elements()) {
             const auto u_loc = accessor(element);
-            const auto grid = make_shell_grid(element.num_nodes());
+            const auto grid = make_grid(element.num_nodes());
 
             for (const double zeta : {-0.5, 0.5}) {
                 std::vector<vtkIdType> ids(grid.points.size());
                 for (std::size_t i = 0; i < grid.points.size(); ++i) {
                     auto field =
-                        ReductionPolicy::reconstruct_thickness_point(element, u_loc, grid.points[i], zeta);
+                        ReductionPolicy::thickness_point(element, u_loc, grid.points[i], zeta);
 
                     // Override displacement with total global displacement so
                     // that WarpByVector works correctly for corotational shells.
                     if constexpr (requires { element.global_displacement(grid.points[0], displacement_); }) {
                         if (displacement_) {
                             const auto theta = element.local_rotation(grid.points[i], u_loc);
-                            const Eigen::Vector3d offset{0.0, 0.0, field.thickness_offset};
+                            const Eigen::Vector3d offset{0.0, 0.0, field.offset};
                             field.displacement =
                                 element.global_displacement(grid.points[i], displacement_)
                                 + element.rotation().transpose() * theta.cross(offset);
@@ -992,17 +992,17 @@ protected:
                         field.reference_position[0],
                         field.reference_position[1],
                         field.reference_position[2]);
-                    push_vec3(displacement, field.displacement);
-                    push_scalar(thickness_offset, field.thickness_offset);
-                    push_scalar(strain_xx, field.strain_xx);
-                    push_scalar(strain_yy, field.strain_yy);
-                    push_scalar(gamma_xy, field.strain_xy);
-                    push_scalar(stress_xx, field.stress_xx);
-                    push_scalar(stress_yy, field.stress_yy);
-                    push_scalar(stress_xy, field.stress_xy);
+                    push(displacement, field.displacement);
+                    push(thickness_offset, field.offset);
+                    push(strain_xx, field.strain_xx);
+                    push(strain_yy, field.strain_yy);
+                    push(gamma_xy, field.gamma_xy);
+                    push(stress_xx, field.stress_xx);
+                    push(stress_yy, field.stress_yy);
+                    push(stress_xy, field.stress_xy);
                 }
 
-                for (const auto& quad : grid.sub_quads) {
+                for (const auto& quad : grid.quads) {
                     polys->InsertNextCell(4);
                     polys->InsertCellPoint(ids[quad[0]]);
                     polys->InsertCellPoint(ids[quad[1]]);
@@ -1045,17 +1045,17 @@ protected:
 
                 for (std::size_t k = 0; k < ThicknessProfileT::num_offsets(); ++k) {
                     const auto field = ReductionPolicy::reconstruct_thickness_point_at_material_site(
-                        element, u_loc, ReductionPolicy::material_site(element, u_loc, gp),
+                        element, u_loc, ReductionPolicy::sample(element, u_loc, gp),
                         thickness_profile_.offset(k));
                     const vtkIdType id = points->InsertNextPoint(
                         field.reference_position[0],
                         field.reference_position[1],
                         field.reference_position[2]);
                     ids.push_back(id);
-                    push_vec3(displacement, field.displacement);
-                    push_scalar(thickness_offset, field.thickness_offset);
-                    push_scalar(strain_xx, field.strain_xx);
-                    push_scalar(stress_xx, field.stress_xx);
+                    push(displacement, field.displacement);
+                    push(thickness_offset, field.offset);
+                    push(strain_xx, field.strain_xx);
+                    push(stress_xx, field.stress_xx);
                 }
 
                 lines->InsertNextCell(static_cast<vtkIdType>(ids.size()));
@@ -1094,22 +1094,22 @@ protected:
         for (const auto& element : model_->elements()) {
             const auto u_loc = accessor(element);
             for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
-                const auto sample = ReductionPolicy::material_site(element, u_loc, gp);
+                const auto sample = ReductionPolicy::sample(element, u_loc, gp);
                 const vtkIdType id = points->InsertNextPoint(
                     sample.reference_position[0],
                     sample.reference_position[1],
                     sample.reference_position[2]);
                 verts->InsertNextCell(1);
                 verts->InsertCellPoint(id);
-                push_vec3(displacement, sample.displacement);
-                push_scalar(membrane_11, sample.generalized_strain[0]);
-                push_scalar(membrane_22, sample.generalized_strain[1]);
-                push_scalar(membrane_12, sample.generalized_strain[2]);
-                push_scalar(curvature_11, sample.generalized_strain[3]);
-                push_scalar(curvature_22, sample.generalized_strain[4]);
-                push_scalar(curvature_12, sample.generalized_strain[5]);
-                push_scalar(shear_13, sample.generalized_strain[6]);
-                push_scalar(shear_23, sample.generalized_strain[7]);
+                push(displacement, sample.displacement);
+                push(membrane_11, sample.strain[0]);
+                push(membrane_22, sample.strain[1]);
+                push(membrane_12, sample.strain[2]);
+                push(curvature_11, sample.strain[3]);
+                push(curvature_22, sample.strain[4]);
+                push(curvature_12, sample.strain[5]);
+                push(shear_13, sample.strain[6]);
+                push(shear_23, sample.strain[7]);
             }
         }
 
@@ -1130,7 +1130,7 @@ protected:
 };
 
 template <typename F>
-void dispatch_supported_structural(const elem::StructuralElement& element, F&& visitor) {
+void dispatch(const elem::StructuralElement& element, F&& visitor) {
     if (const auto* beam = element.template as<elem::Beam<mat::Timoshenko3D, 3>>()) {
         visitor(*beam);
         return;
@@ -1170,14 +1170,14 @@ void dispatch_supported_structural(const elem::StructuralElement& element, F&& v
 } // namespace detail
 
 template <typename ModelT,
-          typename BeamProfileT = RectangularSectionProfile<1>,
-          typename ThicknessProfileT = ShellThicknessProfile<3>>
-class StructuralVTMExporter
+          typename BeamProfileT = RectangleOutline<1>,
+          typename ThicknessProfileT = ThicknessSamples<3>>
+class FrameExporter
     : public detail::StructuralVTMExporterImpl<ModelT, BeamProfileT, ThicknessProfileT> {
     using Base = detail::StructuralVTMExporterImpl<ModelT, BeamProfileT, ThicknessProfileT>;
 
 public:
-    explicit StructuralVTMExporter(
+    explicit FrameExporter(
         const ModelT& model,
         BeamProfileT beam_profile = {},
         ThicknessProfileT thickness_profile = {})
@@ -1189,7 +1189,7 @@ template <typename ModelT,
           typename BeamProfileT,
           typename ThicknessProfileT>
     requires std::same_as<typename ModelT::element_type, elem::StructuralElement>
-class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
+class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
     const ModelT* model_{nullptr};
     BeamProfileT beam_profile_{};
     ThicknessProfileT thickness_profile_{};
@@ -1235,11 +1235,11 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         auto station_role = make_code_array("station_role");
 
         for (const auto& wrapped : model_->elements()) {
-            detail::dispatch_supported_structural(wrapped, [&](const auto& element) {
+            detail::dispatch(wrapped, [&](const auto& element) {
                 using ElementT = std::remove_cvref_t<decltype(element)>;
                 const auto u_loc = accessor(element);
 
-                if constexpr (detail::is_beam_element<ElementT>::value) {
+                if constexpr (detail::is_beam<ElementT>::value) {
                     std::vector<vtkIdType> ids;
                     ids.reserve(element.num_points() + 2);
 
@@ -1273,29 +1273,29 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         const vtkIdType id = points->InsertNextPoint(x[0], x[1], x[2]);
                         ids.push_back(id);
 
-                        detail::push_vec3(displacement, u);
+                        detail::push(displacement, u);
                         push_code(structural_family, StructuralFamily::beam);
-                        detail::push_scalar(axial_strain, e[0]);
-                        detail::push_scalar(curvature_y, e[1]);
-                        detail::push_scalar(curvature_z, e[2]);
-                        detail::push_scalar(shear_y, e[3]);
-                        detail::push_scalar(shear_z, e[4]);
-                        detail::push_scalar(twist_rate, e[5]);
+                        detail::push(axial_strain, e[0]);
+                        detail::push(curvature_y, e[1]);
+                        detail::push(curvature_z, e[2]);
+                        detail::push(shear_y, e[3]);
+                        detail::push(shear_z, e[4]);
+                        detail::push(twist_rate, e[5]);
                         if (gp_index.has_value()) {
                             const auto s = element.point_resultants(*gp_index, u_loc);
-                            detail::push_scalar(axial_force, s[0]);
-                            detail::push_scalar(moment_y, s[1]);
-                            detail::push_scalar(moment_z, s[2]);
-                            detail::push_scalar(shear_force_y, s[3]);
-                            detail::push_scalar(shear_force_z, s[4]);
-                            detail::push_scalar(torque, s[5]);
+                            detail::push(axial_force, s[0]);
+                            detail::push(moment_y, s[1]);
+                            detail::push(moment_z, s[2]);
+                            detail::push(shear_force_y, s[3]);
+                            detail::push(shear_force_z, s[4]);
+                            detail::push(torque, s[5]);
                         } else {
-                            detail::push_scalar(axial_force, detail::nan_value());
-                            detail::push_scalar(moment_y, detail::nan_value());
-                            detail::push_scalar(moment_z, detail::nan_value());
-                            detail::push_scalar(shear_force_y, detail::nan_value());
-                            detail::push_scalar(shear_force_z, detail::nan_value());
-                            detail::push_scalar(torque, detail::nan_value());
+                            detail::push(axial_force, detail::missing());
+                            detail::push(moment_y, detail::missing());
+                            detail::push(moment_z, detail::missing());
+                            detail::push(shear_force_y, detail::missing());
+                            detail::push(shear_force_z, detail::missing());
+                            detail::push(torque, detail::missing());
                         }
                         push_code(station_role, role);
                     };
@@ -1310,7 +1310,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                     lines->InsertNextCell(static_cast<vtkIdType>(ids.size()));
                     for (const auto id : ids) lines->InsertCellPoint(id);
                 } else {
-                    const auto grid = detail::make_shell_grid(element.num_nodes());
+                    const auto grid = detail::make_grid(element.num_nodes());
 
                     std::vector<vtkIdType> ids(grid.points.size());
                     for (std::size_t i = 0; i < grid.points.size(); ++i) {
@@ -1332,20 +1332,20 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         }
 
                         ids[i] = points->InsertNextPoint(x[0], x[1], x[2]);
-                        detail::push_vec3(displacement, u);
+                        detail::push(displacement, u);
                         push_code(structural_family, StructuralFamily::shell);
-                        detail::push_scalar(axial_strain, detail::nan_value());
-                        detail::push_scalar(curvature_y, detail::nan_value());
-                        detail::push_scalar(curvature_z, detail::nan_value());
-                        detail::push_scalar(shear_y, detail::nan_value());
-                        detail::push_scalar(shear_z, detail::nan_value());
-                        detail::push_scalar(twist_rate, detail::nan_value());
-                        detail::push_scalar(axial_force, detail::nan_value());
-                        detail::push_scalar(moment_y, detail::nan_value());
-                        detail::push_scalar(moment_z, detail::nan_value());
-                        detail::push_scalar(shear_force_y, detail::nan_value());
-                        detail::push_scalar(shear_force_z, detail::nan_value());
-                        detail::push_scalar(torque, detail::nan_value());
+                        detail::push(axial_strain, detail::missing());
+                        detail::push(curvature_y, detail::missing());
+                        detail::push(curvature_z, detail::missing());
+                        detail::push(shear_y, detail::missing());
+                        detail::push(shear_z, detail::missing());
+                        detail::push(twist_rate, detail::missing());
+                        detail::push(axial_force, detail::missing());
+                        detail::push(moment_y, detail::missing());
+                        detail::push(moment_z, detail::missing());
+                        detail::push(shear_force_y, detail::missing());
+                        detail::push(shear_force_z, detail::missing());
+                        detail::push(torque, detail::missing());
                         push_code(station_role, StationRole::none);
                     }
                     for (const auto& edge : grid.edges) {
@@ -1401,11 +1401,11 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         auto stress_xz = detail::make_array("elastic_stress_xz");
 
         for (const auto& wrapped : model_->elements()) {
-            detail::dispatch_supported_structural(wrapped, [&](const auto& element) {
+            detail::dispatch(wrapped, [&](const auto& element) {
                 using ElementT = std::remove_cvref_t<decltype(element)>;
                 const auto u_loc = accessor(element);
 
-                if constexpr (detail::is_beam_element<ElementT>::value) {
+                if constexpr (detail::is_beam<ElementT>::value) {
                     auto first_snapshot = element.sections().empty()
                         ? mat::SectionSnapshot{}
                         : element.sections().front().snapshot();
@@ -1428,13 +1428,13 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
 
                     for (const auto& [xi, sec_snapshot] : stations) {
                         const auto profile =
-                            detail::profile_from_snapshot(sec_snapshot, beam_profile_);
-                        const auto ring_size = profile.num_boundary_points();
+                            detail::fit_outline(sec_snapshot, beam_profile_);
+                        const auto ring_size = profile.num_points();
                         std::vector<vtkIdType> ring;
                         ring.reserve(ring_size);
 
                         for (std::size_t i = 0; i < ring_size; ++i) {
-                            const auto yz = profile.boundary_point(i);
+                            const auto yz = profile.point(i);
                             const auto field = detail::reconstruct_beam_point(
                                 element, u_loc, xi, yz[0], yz[1], sec_snapshot, displacement_);
                             const vtkIdType id = points->InsertNextPoint(
@@ -1442,19 +1442,19 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                 field.reference_position[1],
                                 field.reference_position[2]);
                             ring.push_back(id);
-                            detail::push_vec3(displacement, field.displacement);
+                            detail::push(displacement, field.displacement);
                             push_code(structural_family, StructuralFamily::beam);
-                            detail::push_scalar(section_y, field.section_y);
-                            detail::push_scalar(section_z, field.section_z);
-                            detail::push_scalar(thickness_offset, detail::nan_value());
-                            detail::push_scalar(strain_xx, field.strain_xx);
-                            detail::push_scalar(strain_yy, detail::nan_value());
-                            detail::push_scalar(gamma_xy, field.shear_xy);
-                            detail::push_scalar(gamma_xz, field.shear_xz);
-                            detail::push_scalar(stress_xx, field.stress_xx);
-                            detail::push_scalar(stress_yy, detail::nan_value());
-                            detail::push_scalar(stress_xy, field.stress_xy);
-                            detail::push_scalar(stress_xz, field.stress_xz);
+                            detail::push(section_y, field.y);
+                            detail::push(section_z, field.z);
+                            detail::push(thickness_offset, detail::missing());
+                            detail::push(strain_xx, field.strain_xx);
+                            detail::push(strain_yy, detail::missing());
+                            detail::push(gamma_xy, field.gamma_xy);
+                            detail::push(gamma_xz, field.gamma_xz);
+                            detail::push(stress_xx, field.stress_xx);
+                            detail::push(stress_yy, detail::missing());
+                            detail::push(stress_xy, field.stress_xy);
+                            detail::push(stress_xz, field.stress_xz);
                         }
                         rings.push_back(std::move(ring));
                     }
@@ -1471,20 +1471,20 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         }
                     }
                 } else {
-                    const auto grid = detail::make_shell_grid(element.num_nodes());
+                    const auto grid = detail::make_grid(element.num_nodes());
 
                     for (const double zeta : {-0.5, 0.5}) {
                         std::vector<vtkIdType> ids(grid.points.size());
                         for (std::size_t i = 0; i < grid.points.size(); ++i) {
                             auto field =
-                                StructuralReductionPolicy<ElementT>
-                                    ::reconstruct_thickness_point(element, u_loc, grid.points[i], zeta);
+                                Reduction<ElementT>
+                                    ::thickness_point(element, u_loc, grid.points[i], zeta);
 
                             // Override displacement with total global for correct WarpByVector
                             if constexpr (requires { element.global_displacement(grid.points[0], displacement_); }) {
                                 if (displacement_) {
                                     const auto theta = element.local_rotation(grid.points[i], u_loc);
-                                    const Eigen::Vector3d offset{0.0, 0.0, field.thickness_offset};
+                                    const Eigen::Vector3d offset{0.0, 0.0, field.offset};
                                     field.displacement =
                                         element.global_displacement(grid.points[i], displacement_)
                                         + element.rotation().transpose() * theta.cross(offset);
@@ -1495,22 +1495,22 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                 field.reference_position[0],
                                 field.reference_position[1],
                                 field.reference_position[2]);
-                            detail::push_vec3(displacement, field.displacement);
+                            detail::push(displacement, field.displacement);
                             push_code(structural_family, StructuralFamily::shell);
-                            detail::push_scalar(section_y, detail::nan_value());
-                            detail::push_scalar(section_z, detail::nan_value());
-                            detail::push_scalar(thickness_offset, field.thickness_offset);
-                            detail::push_scalar(strain_xx, field.strain_xx);
-                            detail::push_scalar(strain_yy, field.strain_yy);
-                            detail::push_scalar(gamma_xy, field.strain_xy);
-                            detail::push_scalar(gamma_xz, detail::nan_value());
-                            detail::push_scalar(stress_xx, field.stress_xx);
-                            detail::push_scalar(stress_yy, field.stress_yy);
-                            detail::push_scalar(stress_xy, field.stress_xy);
-                            detail::push_scalar(stress_xz, detail::nan_value());
+                            detail::push(section_y, detail::missing());
+                            detail::push(section_z, detail::missing());
+                            detail::push(thickness_offset, field.offset);
+                            detail::push(strain_xx, field.strain_xx);
+                            detail::push(strain_yy, field.strain_yy);
+                            detail::push(gamma_xy, field.gamma_xy);
+                            detail::push(gamma_xz, detail::missing());
+                            detail::push(stress_xx, field.stress_xx);
+                            detail::push(stress_yy, field.stress_yy);
+                            detail::push(stress_xy, field.stress_xy);
+                            detail::push(stress_xz, detail::missing());
                         }
 
-                        for (const auto& quad : grid.sub_quads) {
+                        for (const auto& quad : grid.quads) {
                             polys->InsertNextCell(4);
                             polys->InsertCellPoint(ids[quad[0]]);
                             polys->InsertCellPoint(ids[quad[1]]);
@@ -1559,11 +1559,11 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         auto stress_xx = detail::make_array("elastic_stress_xx");
 
         for (const auto& wrapped : model_->elements()) {
-            detail::dispatch_supported_structural(wrapped, [&](const auto& element) {
+            detail::dispatch(wrapped, [&](const auto& element) {
                 using ElementT = std::remove_cvref_t<decltype(element)>;
                 const auto u_loc = accessor(element);
 
-                if constexpr (detail::is_beam_element<ElementT>::value) {
+                if constexpr (detail::is_beam<ElementT>::value) {
                     auto first_snapshot = element.sections().empty()
                         ? mat::SectionSnapshot{}
                         : element.sections().front().snapshot();
@@ -1575,13 +1575,13 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                            SectionRole role,
                                            const mat::SectionSnapshot& snapshot) {
                         const auto profile =
-                            detail::profile_from_snapshot(snapshot, beam_profile_);
-                        const auto ring_size = profile.num_boundary_points();
+                            detail::fit_outline(snapshot, beam_profile_);
+                        const auto ring_size = profile.num_points();
                         std::vector<vtkIdType> ring;
                         ring.reserve(ring_size);
 
                         for (std::size_t i = 0; i < ring_size; ++i) {
-                            const auto yz = profile.boundary_point(i);
+                            const auto yz = profile.point(i);
                             const auto field = detail::reconstruct_beam_point(
                                 element, u_loc, xi, yz[0], yz[1], snapshot, displacement_);
                             const vtkIdType id = points->InsertNextPoint(
@@ -1589,14 +1589,14 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                 field.reference_position[1],
                                 field.reference_position[2]);
                             ring.push_back(id);
-                            detail::push_vec3(displacement, field.displacement);
+                            detail::push(displacement, field.displacement);
                             push_code(structural_family, StructuralFamily::beam);
                             push_code(section_role, role);
-                            detail::push_scalar(section_y, field.section_y);
-                            detail::push_scalar(section_z, field.section_z);
-                            detail::push_scalar(thickness_offset, detail::nan_value());
-                            detail::push_scalar(strain_xx, field.strain_xx);
-                            detail::push_scalar(stress_xx, field.stress_xx);
+                            detail::push(section_y, field.y);
+                            detail::push(section_z, field.z);
+                            detail::push(thickness_offset, detail::missing());
+                            detail::push(strain_xx, field.strain_xx);
+                            detail::push(stress_xx, field.stress_xx);
                         }
 
                         polys->InsertNextCell(static_cast<vtkIdType>(ring.size()));
@@ -1615,12 +1615,12 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         std::vector<vtkIdType> ids;
                         ids.reserve(ThicknessProfileT::num_offsets());
                         const auto site =
-                            StructuralReductionPolicy<ElementT>::material_site(
+                            Reduction<ElementT>::sample(
                                 element, u_loc, gp);
 
                         for (std::size_t k = 0; k < ThicknessProfileT::num_offsets(); ++k) {
                             const auto field =
-                                StructuralReductionPolicy<ElementT>
+                                Reduction<ElementT>
                                     ::reconstruct_thickness_point_at_material_site(
                                         element, u_loc, site, thickness_profile_.offset(k));
                             const vtkIdType id = points->InsertNextPoint(
@@ -1628,14 +1628,14 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                 field.reference_position[1],
                                 field.reference_position[2]);
                             ids.push_back(id);
-                            detail::push_vec3(displacement, field.displacement);
+                            detail::push(displacement, field.displacement);
                             push_code(structural_family, StructuralFamily::shell);
                             push_code(section_role, SectionRole::integration_point);
-                            detail::push_scalar(section_y, detail::nan_value());
-                            detail::push_scalar(section_z, detail::nan_value());
-                            detail::push_scalar(thickness_offset, field.thickness_offset);
-                            detail::push_scalar(strain_xx, field.strain_xx);
-                            detail::push_scalar(stress_xx, field.stress_xx);
+                            detail::push(section_y, detail::missing());
+                            detail::push(section_z, detail::missing());
+                            detail::push(thickness_offset, field.offset);
+                            detail::push(strain_xx, field.strain_xx);
+                            detail::push(stress_xx, field.stress_xx);
                         }
 
                         lines->InsertNextCell(static_cast<vtkIdType>(ids.size()));
@@ -1702,13 +1702,13 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         const bool has_yield = yield_strain_ > 0.0;
 
         for (const auto& wrapped : model_->elements()) {
-            detail::dispatch_supported_structural(wrapped, [&](const auto& element) {
+            detail::dispatch(wrapped, [&](const auto& element) {
                 using ElementT = std::remove_cvref_t<decltype(element)>;
                 const auto u_loc = accessor(element);
 
                 for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                     const auto sample =
-                        StructuralReductionPolicy<ElementT>::material_site(
+                        Reduction<ElementT>::sample(
                             element, u_loc, gp);
                     const vtkIdType id = points->InsertNextPoint(
                         sample.reference_position[0],
@@ -1716,78 +1716,78 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         sample.reference_position[2]);
                     verts->InsertNextCell(1);
                     verts->InsertCellPoint(id);
-                    detail::push_vec3(displacement, sample.displacement);
+                    detail::push(displacement, sample.displacement);
 
-                    if constexpr (detail::is_beam_element<ElementT>::value) {
+                    if constexpr (detail::is_beam<ElementT>::value) {
                         push_code(structural_family, StructuralFamily::beam);
-                        detail::push_scalar(axial_strain, sample.generalized_strain[0]);
-                        detail::push_scalar(curvature_y, sample.generalized_strain[1]);
-                        detail::push_scalar(curvature_z, sample.generalized_strain[2]);
-                        detail::push_scalar(shear_y, sample.generalized_strain[3]);
-                        detail::push_scalar(shear_z, sample.generalized_strain[4]);
-                        detail::push_scalar(twist_rate, sample.generalized_strain[5]);
-                        detail::push_scalar(axial_force, sample.generalized_resultant[0]);
-                        detail::push_scalar(moment_y, sample.generalized_resultant[1]);
-                        detail::push_scalar(moment_z, sample.generalized_resultant[2]);
-                        detail::push_scalar(shear_force_y, sample.generalized_resultant[3]);
-                        detail::push_scalar(shear_force_z, sample.generalized_resultant[4]);
-                        detail::push_scalar(torque, sample.generalized_resultant[5]);
-                        detail::push_scalar(membrane_11, detail::nan_value());
-                        detail::push_scalar(membrane_22, detail::nan_value());
-                        detail::push_scalar(membrane_12, detail::nan_value());
-                        detail::push_scalar(curvature_11, detail::nan_value());
-                        detail::push_scalar(curvature_22, detail::nan_value());
-                        detail::push_scalar(curvature_12, detail::nan_value());
-                        detail::push_scalar(shear_13, detail::nan_value());
-                        detail::push_scalar(shear_23, detail::nan_value());
+                        detail::push(axial_strain, sample.strain[0]);
+                        detail::push(curvature_y, sample.strain[1]);
+                        detail::push(curvature_z, sample.strain[2]);
+                        detail::push(shear_y, sample.strain[3]);
+                        detail::push(shear_z, sample.strain[4]);
+                        detail::push(twist_rate, sample.strain[5]);
+                        detail::push(axial_force, sample.resultants[0]);
+                        detail::push(moment_y, sample.resultants[1]);
+                        detail::push(moment_z, sample.resultants[2]);
+                        detail::push(shear_force_y, sample.resultants[3]);
+                        detail::push(shear_force_z, sample.resultants[4]);
+                        detail::push(torque, sample.resultants[5]);
+                        detail::push(membrane_11, detail::missing());
+                        detail::push(membrane_22, detail::missing());
+                        detail::push(membrane_12, detail::missing());
+                        detail::push(curvature_11, detail::missing());
+                        detail::push(curvature_22, detail::missing());
+                        detail::push(curvature_12, detail::missing());
+                        detail::push(shear_13, detail::missing());
+                        detail::push(shear_23, detail::missing());
 
-                        if (has_yield && sample.section_snapshot.has_fibers()) {
+                        if (has_yield && sample.section.has_fibers()) {
                             double max_eps = -1e30, min_eps = 1e30;
                             int n_yielded = 0;
-                            for (const auto& f : sample.section_snapshot.fibers) {
+                            for (const auto& f : sample.section.fibers) {
                                 max_eps = std::max(max_eps, f.strain_xx);
                                 min_eps = std::min(min_eps, f.strain_xx);
                                 if (std::abs(f.strain_xx) >= yield_strain_) ++n_yielded;
                             }
                             const double abs_max = std::max(std::abs(max_eps), std::abs(min_eps));
-                            detail::push_scalar(yield_ratio, abs_max / yield_strain_);
-                            detail::push_scalar(max_fiber_strain, max_eps);
-                            detail::push_scalar(min_fiber_strain, min_eps);
-                            detail::push_scalar(num_yielded_fibers, static_cast<double>(n_yielded));
+                            detail::push(yield_ratio, abs_max / yield_strain_);
+                            detail::push(max_fiber_strain, max_eps);
+                            detail::push(min_fiber_strain, min_eps);
+                            detail::push(num_yielded_fibers, static_cast<double>(n_yielded));
                         } else if (has_yield) {
-                            detail::push_scalar(yield_ratio, 0.0);
-                            detail::push_scalar(max_fiber_strain, 0.0);
-                            detail::push_scalar(min_fiber_strain, 0.0);
-                            detail::push_scalar(num_yielded_fibers, 0.0);
+                            detail::push(yield_ratio, 0.0);
+                            detail::push(max_fiber_strain, 0.0);
+                            detail::push(min_fiber_strain, 0.0);
+                            detail::push(num_yielded_fibers, 0.0);
                         }
                     } else {
                         push_code(structural_family, StructuralFamily::shell);
-                        detail::push_scalar(axial_strain, detail::nan_value());
-                        detail::push_scalar(curvature_y, detail::nan_value());
-                        detail::push_scalar(curvature_z, detail::nan_value());
-                        detail::push_scalar(shear_y, detail::nan_value());
-                        detail::push_scalar(shear_z, detail::nan_value());
-                        detail::push_scalar(twist_rate, detail::nan_value());
-                        detail::push_scalar(axial_force, detail::nan_value());
-                        detail::push_scalar(moment_y, detail::nan_value());
-                        detail::push_scalar(moment_z, detail::nan_value());
-                        detail::push_scalar(shear_force_y, detail::nan_value());
-                        detail::push_scalar(shear_force_z, detail::nan_value());
-                        detail::push_scalar(torque, detail::nan_value());
-                        detail::push_scalar(membrane_11, sample.generalized_strain[0]);
-                        detail::push_scalar(membrane_22, sample.generalized_strain[1]);
-                        detail::push_scalar(membrane_12, sample.generalized_strain[2]);
-                        detail::push_scalar(curvature_11, sample.generalized_strain[3]);
-                        detail::push_scalar(curvature_22, sample.generalized_strain[4]);
-                        detail::push_scalar(curvature_12, sample.generalized_strain[5]);
-                        detail::push_scalar(shear_13, sample.generalized_strain[6]);
-                        detail::push_scalar(shear_23, sample.generalized_strain[7]);
+                        detail::push(axial_strain, detail::missing());
+                        detail::push(curvature_y, detail::missing());
+                        detail::push(curvature_z, detail::missing());
+                        detail::push(shear_y, detail::missing());
+                        detail::push(shear_z, detail::missing());
+                        detail::push(twist_rate, detail::missing());
+                        detail::push(axial_force, detail::missing());
+                        detail::push(moment_y, detail::missing());
+                        detail::push(moment_z, detail::missing());
+                        detail::push(shear_force_y, detail::missing());
+                        detail::push(shear_force_z, detail::missing());
+                        detail::push(torque, detail::missing());
+                        detail::push(membrane_11, sample.strain[0]);
+                        detail::push(membrane_22, sample.strain[1]);
+                        detail::push(membrane_12, sample.strain[2]);
+                        detail::push(curvature_11, sample.strain[3]);
+                        detail::push(curvature_22, sample.strain[4]);
+                        detail::push(curvature_12, sample.strain[5]);
+                        detail::push(shear_13, sample.strain[6]);
+                        detail::push(shear_23, sample.strain[7]);
 
                         if (has_yield) {
-                            detail::push_scalar(yield_ratio, 0.0);
-                            detail::push_scalar(max_fiber_strain, 0.0);
-                            detail::push_scalar(min_fiber_strain, 0.0);
-                            detail::push_scalar(num_yielded_fibers, 0.0);
+                            detail::push(yield_ratio, 0.0);
+                            detail::push(max_fiber_strain, 0.0);
+                            detail::push(min_fiber_strain, 0.0);
+                            detail::push(num_yielded_fibers, 0.0);
                         }
                     }
                 }
@@ -1854,24 +1854,24 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
 
         std::size_t elem_counter = 0;
         for (const auto& wrapped : model_->elements()) {
-            detail::dispatch_supported_structural(wrapped, [&](const auto& element) {
+            detail::dispatch(wrapped, [&](const auto& element) {
                 using ElementT = std::remove_cvref_t<decltype(element)>;
-                if constexpr (!detail::is_beam_element<ElementT>::value) {
+                if constexpr (!detail::is_beam<ElementT>::value) {
                     return;
                 } else {
                     const auto u_loc = accessor(element);
                     for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                         const auto site =
-                            StructuralReductionPolicy<ElementT>::material_site(
+                            Reduction<ElementT>::sample(
                                 element, u_loc, gp);
-                        if (!site.section_snapshot.has_fibers()) continue;
+                        if (!site.section.has_fibers()) continue;
 
                         const auto xi = element.geometry().xi(gp)[0];
                         const auto theta = element.local_rotation(xi, u_loc);
                         const auto u_center = element.local_translation(xi, u_loc);
                         const auto& R = element.rotation();
 
-                        for (const auto& fiber : site.section_snapshot.fibers) {
+                        for (const auto& fiber : site.section.fibers) {
                             const Eigen::Vector3d offset_local{0.0, fiber.y, fiber.z};
                             const Eigen::Vector3d u_local = u_center + theta.cross(offset_local);
                             const Eigen::Vector3d x =
@@ -1892,20 +1892,20 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                             const vtkIdType id = points->InsertNextPoint(x[0], x[1], x[2]);
                             verts->InsertNextCell(1);
                             verts->InsertCellPoint(id);
-                            detail::push_vec3(displacement, u_disp);
+                            detail::push(displacement, u_disp);
                             push_code(structural_family, StructuralFamily::beam);
-                            detail::push_scalar(fiber_y, fiber.y);
-                            detail::push_scalar(fiber_z, fiber.z);
-                            detail::push_scalar(fiber_area, fiber.area);
-                            detail::push_scalar(fiber_strain_xx, fiber.strain_xx);
-                            detail::push_scalar(fiber_stress_xx, fiber.stress_xx);
+                            detail::push(fiber_y, fiber.y);
+                            detail::push(fiber_z, fiber.z);
+                            detail::push(fiber_area, fiber.area);
+                            detail::push(fiber_strain_xx, fiber.strain_xx);
+                            detail::push(fiber_stress_xx, fiber.stress_xx);
 
                             if (has_yield) {
                                 const double di = std::abs(fiber.strain_xx) / yield_strain_;
-                                detail::push_scalar(yield_ratio, di);
-                                detail::push_scalar(yielded, di >= 1.0 ? 1.0 : 0.0);
-                                detail::push_scalar(element_id, static_cast<double>(elem_counter));
-                                detail::push_scalar(integration_point_id, static_cast<double>(gp));
+                                detail::push(yield_ratio, di);
+                                detail::push(yielded, di >= 1.0 ? 1.0 : 0.0);
+                                detail::push(element_id, static_cast<double>(elem_counter));
+                                detail::push(integration_point_id, static_cast<double>(gp));
                             }
                         }
                     }
@@ -1915,7 +1915,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         }
 
         if (points->GetNumberOfPoints() == 0) {
-            return detail::make_empty_block();
+            return detail::empty_block();
         }
 
         poly->SetPoints(points);
@@ -1939,7 +1939,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
     }
 
 public:
-    explicit StructuralVTMExporter(
+    explicit FrameExporter(
         const ModelT& model,
         BeamProfileT beam_profile = {},
         ThicknessProfileT thickness_profile = {})
@@ -1959,14 +1959,14 @@ public:
         const auto accessor = [&](const auto& concrete_element) {
             using ConcreteElementT = std::remove_cvref_t<decltype(concrete_element)>;
             using ReductionPolicy =
-                StructuralReductionPolicy<ConcreteElementT>;
+                Reduction<ConcreteElementT>;
             return ReductionPolicy::local_state(concrete_element, displacement_);
         };
-        write_with_local_states(filename, accessor);
+        write(filename, accessor);
     }
 
     template <typename StateAccessor>
-    void write_with_local_states(const std::string& filename,
+    void write(const std::string& filename,
                                  StateAccessor&& accessor) const {
         auto&& state_accessor = accessor;
 
@@ -1999,7 +1999,7 @@ public:
             {"material_sites", material_sites},
             {"fibers", fibers}
         }};
-        detail::write_multiblock_index(filename, blocks);
+        detail::write_index(filename, blocks);
     }
 };
 

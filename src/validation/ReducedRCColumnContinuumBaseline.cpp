@@ -1614,7 +1614,7 @@ void write_crack_planes_snapshot(
     crack_grid->GetCellData()->AddArray(crack_family_arr);
     crack_grid->GetCellData()->AddArray(element_arr);
     crack_grid->GetCellData()->AddArray(gauss_arr);
-    io::vtk::write_vtu(crack_grid, filename);
+    io::vtk::write_grid(crack_grid, filename);
 }
 
 template <typename ModelT>
@@ -1693,7 +1693,7 @@ void write_rebar_tubes_snapshot(
         tube_grid->GetCellData()->AddArray(axial_stress_arr);
         tube_grid->GetCellData()->AddArray(yield_ratio_arr);
         tube_grid->GetCellData()->AddArray(slip_arr);
-        io::vtk::write_vtu(tube_grid, filename);
+        io::vtk::write_grid(tube_grid, filename);
         return;
     }
 
@@ -1887,7 +1887,7 @@ void write_rebar_tubes_snapshot(
     tube_grid->GetCellData()->AddArray(bond_slip_axial_arr);
     tube_grid->GetCellData()->AddArray(bond_slip_transverse_arr);
     tube_grid->GetCellData()->AddArray(bond_slip_vector_arr);
-    io::vtk::write_vtu(tube_grid, filename);
+    io::vtk::write_grid(tube_grid, filename);
 }
 
 void write_hysteresis_csv(
@@ -3449,11 +3449,11 @@ run_reduced_rc_column_continuum_case_result_impl(
         });
     }
 
-    std::optional<io::vtk::PVDWriter> pvd_mesh{};
-    std::optional<io::vtk::PVDWriter> pvd_gauss{};
-    std::optional<io::vtk::PVDWriter> pvd_cracks{};
-    std::optional<io::vtk::PVDWriter> pvd_cracks_visible{};
-    std::optional<io::vtk::PVDWriter> pvd_rebar_tubes{};
+    std::optional<io::vtk::PvdWriter> pvd_mesh{};
+    std::optional<io::vtk::PvdWriter> pvd_gauss{};
+    std::optional<io::vtk::PvdWriter> pvd_cracks{};
+    std::optional<io::vtk::PvdWriter> pvd_cracks_visible{};
+    std::optional<io::vtk::PvdWriter> pvd_rebar_tubes{};
     const auto vtk_dir = std::filesystem::path(out_dir) / "vtk";
     if (spec.write_vtk) {
         std::filesystem::create_directories(vtk_dir);
@@ -3705,7 +3705,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                 return;
             }
 
-            io::vtk::VTKModelExporter exporter{active_model};
+            io::vtk::ModelExporter exporter{active_model};
             exporter.set_displacement();
             exporter.compute_material_fields();
 
@@ -3740,20 +3740,20 @@ run_reduced_rc_column_continuum_case_result_impl(
                 spec.reference_spec.steel_fy_mpa);
 
             if (pvd_mesh) {
-                pvd_mesh->add_timestep(runtime_p, mesh_path);
+                pvd_mesh->add(runtime_p, mesh_path);
             }
             if (pvd_gauss) {
-                pvd_gauss->add_timestep(runtime_p, gauss_path);
+                pvd_gauss->add(runtime_p, gauss_path);
             }
             if (pvd_cracks) {
-                pvd_cracks->add_timestep(runtime_p, cracks_path);
+                pvd_cracks->add(runtime_p, cracks_path);
             }
             if (pvd_cracks_visible) {
-                pvd_cracks_visible->add_timestep(
+                pvd_cracks_visible->add(
                     runtime_p, cracks_visible_path);
             }
             if (pvd_rebar_tubes) {
-                pvd_rebar_tubes->add_timestep(runtime_p, rebar_tubes_path);
+                pvd_rebar_tubes->add(runtime_p, rebar_tubes_path);
             }
         };
 

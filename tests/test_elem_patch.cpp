@@ -394,17 +394,17 @@ void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh) {
         sig_scale = std::max(sig_scale, std::abs(sig[c]));
     }
 
-    const auto state = model.capture_state();
+    const auto state = model.snapshot();
     REQUIRE(state.num_elements() == D.num_cells());
     Worst strain_err;
     Worst stress_err;
     std::size_t n_points = 0;
     for (const auto& element : state.elements) {
-        for (std::size_t g = 0; g < element.gauss_points.size(); ++g) {
-            const auto& gp = element.gauss_points[g];
+        for (std::size_t g = 0; g < element.points.size(); ++g) {
+            const auto& gp = element.points[g];
             for (std::size_t c = 0; c < 6; ++c) {
-                strain_err.update(std::abs(gp.strain[c] - eps[c]), element.element_index, g, c);
-                stress_err.update(std::abs(gp.stress[c] - sig[c]), element.element_index, g, c);
+                strain_err.update(std::abs(gp.strain[c] - eps[c]), element.element, g, c);
+                stress_err.update(std::abs(gp.stress[c] - sig[c]), element.element, g, c);
             }
             ++n_points;
         }

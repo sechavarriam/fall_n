@@ -481,8 +481,8 @@ static std::vector<StepRecord> run_v2_continuum_impl(
     }
 
     std::filesystem::create_directories(out_dir + "/vtk");
-    io::vtk::PVDWriter pvd_mesh{out_dir + "/vtk/mesh"};
-    io::vtk::PVDWriter pvd_gauss{out_dir + "/vtk/gauss"};
+    io::vtk::PvdWriter pvd_mesh{out_dir + "/vtk/mesh"};
+    io::vtk::PvdWriter pvd_gauss{out_dir + "/vtk/gauss"};
 
     nl.set_step_callback([&](int step, double p, const MixedModel& m) {
         const double d = cfg.displacement(p);
@@ -490,7 +490,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
         records.push_back({step, p, d, shear});
 
         if (step % 5 == 0 || step == cfg.total_steps()) {
-            io::vtk::VTKModelExporter exporter{const_cast<MixedModel&>(m)};
+            io::vtk::ModelExporter exporter{const_cast<MixedModel&>(m)};
             exporter.set_displacement();
             exporter.compute_material_fields();
 
@@ -500,8 +500,8 @@ static std::vector<StepRecord> run_v2_continuum_impl(
                 std::format("{}/vtk/gauss_{:04d}.vtu", out_dir, step);
             exporter.write_mesh(mesh_file);
             exporter.write_gauss_points(gauss_file);
-            pvd_mesh.add_timestep(p, mesh_file);
-            pvd_gauss.add_timestep(p, gauss_file);
+            pvd_mesh.add(p, mesh_file);
+            pvd_gauss.add(p, gauss_file);
         }
 
         if (step % 20 == 0 || step == cfg.total_steps()) {

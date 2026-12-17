@@ -295,7 +295,7 @@ public:
         return last_transition_control_;
     }
 
-    void set_vtk_output_profile(io::vtk::LocalVTKOutputProfile profile) noexcept
+    void set_vtk_output_profile(io::vtk::OutputLevel profile) noexcept
     {
         vtk_output_profile_ = profile;
         if (adapter_) {
@@ -303,7 +303,7 @@ public:
         }
     }
 
-    void set_vtk_crack_filter_mode(io::vtk::LocalVTKCrackFilterMode mode) noexcept
+    void set_vtk_crack_filter_mode(io::vtk::CrackFilter mode) noexcept
     {
         vtk_crack_filter_mode_ = mode;
         if (adapter_) {
@@ -312,7 +312,7 @@ public:
     }
 
     void set_vtk_gauss_field_profile(
-        io::vtk::LocalVTKGaussFieldProfile profile) noexcept
+        io::vtk::FieldSet profile) noexcept
     {
         vtk_gauss_field_profile_ = profile;
         if (adapter_) {
@@ -320,7 +320,7 @@ public:
         }
     }
 
-    void set_vtk_placement_frame(io::vtk::LocalVTKPlacementFrame frame) noexcept
+    void set_vtk_placement_frame(io::vtk::Placement frame) noexcept
     {
         vtk_placement_frame_ = frame;
         if (adapter_) {
@@ -336,18 +336,18 @@ public:
         }
     }
 
-    [[nodiscard]] io::vtk::LocalVTKOutputProfile vtk_output_profile() const noexcept
+    [[nodiscard]] io::vtk::OutputLevel vtk_output_profile() const noexcept
     {
         return vtk_output_profile_;
     }
 
-    [[nodiscard]] io::vtk::LocalVTKGaussFieldProfile
+    [[nodiscard]] io::vtk::FieldSet
     vtk_gauss_field_profile() const noexcept
     {
         return vtk_gauss_field_profile_;
     }
 
-    [[nodiscard]] io::vtk::LocalVTKPlacementFrame vtk_placement_frame() const noexcept
+    [[nodiscard]] io::vtk::Placement vtk_placement_frame() const noexcept
     {
         return vtk_placement_frame_;
     }
@@ -796,11 +796,11 @@ public:
     {
         ReducedRCManagedXfemLocalVTKSnapshot snapshot{};
         if (!vtk_output_configured_) {
-            snapshot.status_label = "managed_xfem_vtk_output_not_configured";
+            snapshot.status = "managed_xfem_vtk_output_not_configured";
             return snapshot;
         }
         if (!ensure_initialized_()) {
-            snapshot.status_label = "managed_xfem_model_not_initialized";
+            snapshot.status = "managed_xfem_model_not_initialized";
             return snapshot;
         }
 
@@ -811,31 +811,31 @@ public:
             min_abs_crack_opening);
         if (snapshot.written) {
             if (pvd_mesh_) {
-                pvd_mesh_->add_timestep(time, snapshot.mesh_path);
+                pvd_mesh_->add(time, snapshot.mesh_path);
             }
             if (pvd_gauss_ && !snapshot.gauss_path.empty()) {
-                pvd_gauss_->add_timestep(time, snapshot.gauss_path);
+                pvd_gauss_->add(time, snapshot.gauss_path);
             }
             if (pvd_cracks_ && !snapshot.cracks_path.empty()) {
-                pvd_cracks_->add_timestep(time, snapshot.cracks_path);
+                pvd_cracks_->add(time, snapshot.cracks_path);
             }
             if (pvd_cracks_ && !snapshot.cracks_visible_path.empty()) {
-                pvd_cracks_->add_timestep(time,
+                pvd_cracks_->add(time,
                                           snapshot.cracks_visible_path);
             }
             if (pvd_rebar_ && !snapshot.rebar_tubes_path.empty()) {
-                pvd_rebar_->add_timestep(time, snapshot.rebar_tubes_path);
+                pvd_rebar_->add(time, snapshot.rebar_tubes_path);
             }
             if (pvd_rebar_ && !snapshot.rebar_path.empty()) {
-                pvd_rebar_->add_timestep(time, snapshot.rebar_path);
+                pvd_rebar_->add(time, snapshot.rebar_path);
             }
             if (pvd_rebar_ && !snapshot.current_rebar_tubes_path.empty()) {
-                pvd_rebar_->add_timestep(
+                pvd_rebar_->add(
                     time,
                     snapshot.current_rebar_tubes_path);
             }
             if (pvd_rebar_ && !snapshot.current_rebar_path.empty()) {
-                pvd_rebar_->add_timestep(
+                pvd_rebar_->add(
                     time,
                     snapshot.current_rebar_path);
             }
@@ -1275,19 +1275,19 @@ private:
     int step_count_{0};
     bool has_committed_control_{false};
     bool vtk_output_configured_{false};
-    io::vtk::LocalVTKOutputProfile vtk_output_profile_{io::vtk::LocalVTKOutputProfile::Debug};
-    io::vtk::LocalVTKCrackFilterMode vtk_crack_filter_mode_{
-        io::vtk::LocalVTKCrackFilterMode::Both};
-    io::vtk::LocalVTKGaussFieldProfile vtk_gauss_field_profile_{
-        io::vtk::LocalVTKGaussFieldProfile::Full};
-    io::vtk::LocalVTKPlacementFrame vtk_placement_frame_{
-        io::vtk::LocalVTKPlacementFrame::Reference};
+    io::vtk::OutputLevel vtk_output_profile_{io::vtk::OutputLevel::full};
+    io::vtk::CrackFilter vtk_crack_filter_mode_{
+        io::vtk::CrackFilter::both};
+    io::vtk::FieldSet vtk_gauss_field_profile_{
+        io::vtk::FieldSet::full};
+    io::vtk::Placement vtk_placement_frame_{
+        io::vtk::Placement::reference};
     bool vtk_emit_volume_fields_{true};
     std::filesystem::path vtk_output_dir_{};
-    std::optional<io::vtk::PVDWriter> pvd_mesh_{};
-    std::optional<io::vtk::PVDWriter> pvd_gauss_{};
-    std::optional<io::vtk::PVDWriter> pvd_cracks_{};
-    std::optional<io::vtk::PVDWriter> pvd_rebar_{};
+    std::optional<io::vtk::PvdWriter> pvd_mesh_{};
+    std::optional<io::vtk::PvdWriter> pvd_gauss_{};
+    std::optional<io::vtk::PvdWriter> pvd_cracks_{};
+    std::optional<io::vtk::PvdWriter> pvd_rebar_{};
 };
 
 static_assert(LocalModelAdapter<ManagedXfemSubscaleEvolver>);

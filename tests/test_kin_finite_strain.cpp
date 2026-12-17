@@ -539,11 +539,11 @@ BlockResult solve_block(Law law, const Mat3& F) {
                                : to_engineering(0.5 * (I - F_inv.transpose() * F_inv));
     const Voigt stress = total ? to_voigt(S) : to_voigt(cauchy(S, F));
 
-    const auto state = model.capture_state();
+    const auto state = model.snapshot();
     REQUIRE(state.elements.size() == 8);
     for (const auto& element : state.elements) {
-        REQUIRE(element.gauss_points.size() == 8);
-        for (const auto& gp : element.gauss_points) {
+        REQUIRE(element.points.size() == 8);
+        for (const auto& gp : element.points) {
             for (std::size_t c = 0; c < 6; ++c) {
                 const auto ci = static_cast<Eigen::Index>(c);
                 keep_largest(r.strain, std::abs(gp.strain[c] - strain[ci]));

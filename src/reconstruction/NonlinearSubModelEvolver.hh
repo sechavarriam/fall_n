@@ -1041,7 +1041,7 @@ public:
         , rebar_factory_{make_default_submodel_rebar_factory()}
         , output_writer_{std::move(output_dir),
                          sub.parent_element_id,
-                         io::vtk::LocalVTKOutputProfile::Debug,
+                         io::vtk::OutputLevel::full,
                          sub.vtk_site_id()}
         , vtk_interval_{vtk_interval}
     {}
@@ -1059,7 +1059,7 @@ public:
         , rebar_factory_{std::move(rebar_factory)}
         , output_writer_{std::move(output_dir),
                          sub.parent_element_id,
-                         io::vtk::LocalVTKOutputProfile::Debug,
+                         io::vtk::OutputLevel::full,
                          sub.vtk_site_id()}
         , vtk_interval_{vtk_interval}
     {}
@@ -1081,23 +1081,23 @@ public:
 
     [[nodiscard]] int vtk_interval() const noexcept { return vtk_interval_; }
 
-    void set_vtk_output_profile(io::vtk::LocalVTKOutputProfile profile) noexcept
+    void set_vtk_output_profile(io::vtk::OutputLevel profile) noexcept
     {
         output_writer_.set_profile(profile);
     }
 
-    void set_vtk_crack_filter_mode(io::vtk::LocalVTKCrackFilterMode mode) noexcept
+    void set_vtk_crack_filter_mode(io::vtk::CrackFilter mode) noexcept
     {
         output_writer_.set_crack_filter_mode(mode);
     }
 
     void set_vtk_gauss_field_profile(
-        io::vtk::LocalVTKGaussFieldProfile profile) noexcept
+        io::vtk::FieldSet profile) noexcept
     {
         output_writer_.set_gauss_field_profile(profile);
     }
 
-    void set_vtk_placement_frame(io::vtk::LocalVTKPlacementFrame frame) noexcept
+    void set_vtk_placement_frame(io::vtk::Placement frame) noexcept
     {
         output_writer_.set_placement_frame(frame);
     }
@@ -1107,18 +1107,18 @@ public:
         output_writer_.set_emit_volume_fields(value);
     }
 
-    [[nodiscard]] io::vtk::LocalVTKOutputProfile vtk_output_profile() const noexcept
+    [[nodiscard]] io::vtk::OutputLevel vtk_output_profile() const noexcept
     {
         return output_writer_.profile();
     }
 
-    [[nodiscard]] io::vtk::LocalVTKGaussFieldProfile
+    [[nodiscard]] io::vtk::FieldSet
     vtk_gauss_field_profile() const noexcept
     {
         return output_writer_.gauss_field_profile();
     }
 
-    [[nodiscard]] io::vtk::LocalVTKPlacementFrame vtk_placement_frame() const noexcept
+    [[nodiscard]] io::vtk::Placement vtk_placement_frame() const noexcept
     {
         return output_writer_.placement_frame();
     }
@@ -1759,14 +1759,14 @@ public:
         ++step_count_;
     }
 
-    [[nodiscard]] fe2::LocalModelVTKSnapshot write_vtk_snapshot(
+    [[nodiscard]] fe2::VtkReport write_vtk_snapshot(
         double time,
         int step,
         double /*visual_scale*/ = 0.0)
     {
-        fe2::LocalModelVTKSnapshot snapshot{};
+        fe2::VtkReport snapshot{};
         if (!model_ready_ || !model_ || !U_) {
-            snapshot.status_label = "not_initialized";
+            snapshot.status = "not_initialized";
             return snapshot;
         }
 
@@ -1775,25 +1775,25 @@ public:
         snapshot.written = true;
         snapshot.mesh_path = output_writer_.mesh_path(step);
         snapshot.gauss_path =
-            output_writer_.profile() != io::vtk::LocalVTKOutputProfile::Minimal
+            output_writer_.profile() != io::vtk::OutputLevel::minimal
                 ? output_writer_.gauss_path(step)
                 : std::string{};
-        if (output_writer_.profile() != io::vtk::LocalVTKOutputProfile::Minimal) {
+        if (output_writer_.profile() != io::vtk::OutputLevel::minimal) {
             const auto mode = output_writer_.crack_filter_mode();
-            if (mode == io::vtk::LocalVTKCrackFilterMode::All ||
-                mode == io::vtk::LocalVTKCrackFilterMode::Both)
+            if (mode == io::vtk::CrackFilter::all ||
+                mode == io::vtk::CrackFilter::both)
             {
                 snapshot.cracks_path = output_writer_.cracks_path(step);
             }
-            if (mode == io::vtk::LocalVTKCrackFilterMode::Visible ||
-                mode == io::vtk::LocalVTKCrackFilterMode::Both)
+            if (mode == io::vtk::CrackFilter::visible ||
+                mode == io::vtk::CrackFilter::both)
             {
                 snapshot.cracks_visible_path =
                     output_writer_.cracks_visible_path(step);
             }
         }
-        snapshot.crack_record_count = latest_cracks_.size();
-        snapshot.status_label = "written";
+        snapshot.num_cracks = latest_cracks_.size();
+        snapshot.status = "written";
         return snapshot;
     }
 

@@ -828,14 +828,14 @@ TEST_CASE("VTK cell type dispatch") {
     using namespace fall_n::io::vtk;
     using namespace fall_n::io::vtk::detail;
 
-    CHECK(cell_type_from(2, 3)  == VTK_TRIANGLE);
-    CHECK(cell_type_from(2, 6)  == VTK_QUADRATIC_TRIANGLE);
-    CHECK(cell_type_from(3, 4)  == VTK_TETRA);
-    CHECK(cell_type_from(3, 10) == VTK_QUADRATIC_TETRA);
+    CHECK(cell_type(2, 3)  == VTK_TRIANGLE);
+    CHECK(cell_type(2, 6)  == VTK_QUADRATIC_TRIANGLE);
+    CHECK(cell_type(3, 4)  == VTK_TETRA);
+    CHECK(cell_type(3, 10) == VTK_QUADRATIC_TETRA);
 
     // Hexahedral types
-    CHECK(cell_type_from(3, 8)  == VTK_HEXAHEDRON);
-    CHECK(cell_type_from(3, 27) == VTK_TRIQUADRATIC_HEXAHEDRON);
+    CHECK(cell_type(3, 8)  == VTK_HEXAHEDRON);
+    CHECK(cell_type(3, 27) == VTK_TRIQUADRATIC_HEXAHEDRON);
 }
 
 TEST_CASE("hex27 node ordering matches the VTK triquadratic hexahedron") {
@@ -895,7 +895,7 @@ TEST_CASE("tet10 lumped weights are signed even with positive quadrature weights
         }
 
         std::array<double, 64> lump{};
-        lumped_projection_weights_into(geom, lump.data());
+        lumped_weights(geom, lump.data());
 
         for (std::size_t i = 0; i < 4; ++i) {
             CHECK(approx(lump[i], -1.0 / 120.0, 1e-12));
@@ -903,7 +903,7 @@ TEST_CASE("tet10 lumped weights are signed even with positive quadrature weights
         for (std::size_t i = 4; i < 10; ++i) {
             CHECK(approx(lump[i], 1.0 / 30.0, 1e-12));
         }
-        CHECK(!has_strictly_positive_lumped_projection_weights(geom));
+        CHECK(!has_positive_lumping(geom));
     }
 
     {
@@ -915,7 +915,7 @@ TEST_CASE("tet10 lumped weights are signed even with positive quadrature weights
         }
 
         std::array<double, 64> lump{};
-        lumped_projection_weights_into(geom, lump.data());
+        lumped_weights(geom, lump.data());
 
         for (std::size_t i = 0; i < 4; ++i) {
             CHECK(lump[i] < 0.0);
@@ -923,7 +923,7 @@ TEST_CASE("tet10 lumped weights are signed even with positive quadrature weights
         for (std::size_t i = 4; i < 10; ++i) {
             CHECK(lump[i] > 0.0);
         }
-        CHECK(!has_strictly_positive_lumped_projection_weights(geom));
+        CHECK(!has_positive_lumping(geom));
     }
 }
 
@@ -952,9 +952,9 @@ TEST_CASE("hex27 lumped projection weights are positive") {
     fall_n::mesh::Cell<3> geom(elem, integrator);
 
     std::array<double, 64> lump{};
-    lumped_projection_weights_into(geom, lump.data());
+    lumped_weights(geom, lump.data());
 
-    CHECK(has_strictly_positive_lumped_projection_weights(geom));
+    CHECK(has_positive_lumping(geom));
     for (std::size_t i = 0; i < geom.num_nodes(); ++i) {
         CHECK(lump[i] > 0.0);
     }
@@ -963,7 +963,7 @@ TEST_CASE("hex27 lumped projection weights are positive") {
 TEST_CASE("tet10 patch recovery reproduces a linear field on one element") {
     using Tet10 = fall_n::mesh::Simplex<3, 3, 2>;
     using Integrator = fall_n::gauss::SimplexRule<3, 2>;
-    using Observation = fall_n::io::vtk::detail::PatchRecoveryObservation<3>;
+    using Observation = fall_n::io::vtk::detail::PatchSample<3>;
     using namespace fall_n::io::vtk;
     using namespace fall_n::io::vtk::detail;
 
@@ -1013,14 +1013,14 @@ TEST_CASE("tet10 patch recovery reproduces a linear field on one element") {
         observations.push_back(Observation{
             .coord = x,
             .weight = std::abs(geom.weight(g) * geom.measure_density(xi)),
-            .value_index = values.size(),
+            .index = values.size(),
         });
         values.push_back(linear_field(x));
     }
 
     std::array<double, 1> recovered{};
     const std::array<double, 3> eval_coord{0.0, 0.0, 0.0};
-    const bool ok = polynomial_patch_recover_to_point<3>(
+    const bool ok = patch_recover<3>(
         std::span<const Observation>(observations.data(), observations.size()),
         std::span<const double>(values.data(), values.size()),
         1,
@@ -1034,7 +1034,7 @@ TEST_CASE("tet10 patch recovery reproduces a linear field on one element") {
 TEST_CASE("tet10 patch recovery reproduces a quadratic field on a patch") {
     using Tet10 = fall_n::mesh::Simplex<3, 3, 2>;
     using Integrator = fall_n::gauss::SimplexRule<3, 2>;
-    using Observation = fall_n::io::vtk::detail::PatchRecoveryObservation<3>;
+    using Observation = fall_n::io::vtk::detail::PatchSample<3>;
     using namespace fall_n::io::vtk;
     using namespace fall_n::io::vtk::detail;
 
@@ -1100,7 +1100,7 @@ TEST_CASE("tet10 patch recovery reproduces a quadratic field on a patch") {
             observations.push_back(Observation{
                 .coord = x,
                 .weight = std::abs(geom.weight(g) * geom.measure_density(xi)),
-                .value_index = values.size(),
+                .index = values.size(),
             });
             values.push_back(quadratic_field(x));
         }
@@ -1108,7 +1108,7 @@ TEST_CASE("tet10 patch recovery reproduces a quadratic field on a patch") {
 
     std::array<double, 1> recovered{};
     const std::array<double, 3> eval_coord{0.0, 0.0, 0.0};
-    const bool ok = polynomial_patch_recover_to_point<3>(
+    const bool ok = patch_recover<3>(
         std::span<const Observation>(observations.data(), observations.size()),
         std::span<const double>(values.data(), values.size()),
         1,

@@ -94,10 +94,10 @@ void for_each_table(Visit&& visit)
 
     // local models
     visit.template operator()<fall_n::LocalModelKind>("fall_n::LocalModelKind");
-    visit.template operator()<fall_n::io::vtk::LocalVTKCrackFilterMode>("fall_n::LocalVTKCrackFilterMode");
-    visit.template operator()<fall_n::io::vtk::LocalVTKGaussFieldProfile>("fall_n::LocalVTKGaussFieldProfile");
-    visit.template operator()<fall_n::io::vtk::LocalVTKOutputProfile>("fall_n::LocalVTKOutputProfile");
-    visit.template operator()<fall_n::io::vtk::LocalVTKPlacementFrame>("fall_n::LocalVTKPlacementFrame");
+    visit.template operator()<fall_n::io::vtk::CrackFilter>("fall_n::LocalVTKCrackFilterMode");
+    visit.template operator()<fall_n::io::vtk::FieldSet>("fall_n::LocalVTKGaussFieldProfile");
+    visit.template operator()<fall_n::io::vtk::OutputLevel>("fall_n::LocalVTKOutputProfile");
+    visit.template operator()<fall_n::io::vtk::Placement>("fall_n::LocalVTKPlacementFrame");
     visit.template operator()<fall_n::SubModelFailureCause>("fall_n::SubModelFailureCause");
     visit.template operator()<fall_n::SubModelSolveStage>("fall_n::SubModelSolveStage");
 
@@ -118,7 +118,7 @@ void for_each_table(Visit&& visit)
 
     // VTK
     visit.template operator()<fall_n::io::vtk::CrackState>("fall_n::vtk::CrackState");
-    visit.template operator()<fall_n::io::vtk::MaterialFieldProjection>("fall_n::vtk::MaterialFieldProjection");
+    visit.template operator()<fall_n::io::vtk::Projection>("fall_n::vtk::MaterialFieldProjection");
     visit.template operator()<fall_n::io::vtk::SectionRole>("fall_n::vtk::SectionRole");
     visit.template operator()<fall_n::io::vtk::StationRole>("fall_n::vtk::StationRole");
     visit.template operator()<fall_n::io::vtk::StructuralFamily>("fall_n::vtk::StructuralFamily");
@@ -174,8 +174,8 @@ std::vector<Line> schema_lines()
                        .linear_tuning.prefix});
 
     out.push_back({"schema", "csv.curve", std::string(fall_n::io::vtk::curve_csv_schema_id)});
-    out.push_back({"schema", "csv.fiber", std::string(fall_n::io::fiber_csv_schema_id)});
-    out.push_back({"schema", "csv.recorder", std::string(fall_n::io::recorder_csv_schema_id)});
+    out.push_back({"schema", "csv.fiber", std::string(fall_n::io::fiber_schema)});
+    out.push_back({"schema", "csv.recorder", std::string(fall_n::io::recorder_schema)});
     out.push_back({"schema", "vtk.curve", std::string(fall_n::io::vtk::curve_schema_id)});
     out.push_back({"schema", "vtk.frame", std::string(fall_n::io::vtk::frame_schema_id)});
     out.push_back({"schema", "vtk.local", std::string(fall_n::io::vtk::local_schema_id)});
@@ -255,7 +255,7 @@ TEST_CASE("every label table converts both ways without aliases")
     CHECK(util::code_of(static_cast<fall_n::CouplingTerminationReason>(99)) == -1);
     // Parsers accept the labels and nothing else.
     CHECK(fall_n::io::vtk::parse_local_vtk_output_profile("padded") ==
-          fall_n::io::vtk::LocalVTKOutputProfile::Publication);
+          fall_n::io::vtk::OutputLevel::padded);
     CHECK_THROWS_AS(static_cast<void>(fall_n::io::vtk::parse_local_vtk_output_profile("publication")),
                     std::invalid_argument);
 }

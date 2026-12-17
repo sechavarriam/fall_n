@@ -77,12 +77,12 @@ template <std::size_t dim>
 struct ModelState {
 
     /// Number of Voigt components of a symmetric tensor of dimension dim: 6 in 3D, 3 in 2D.
-    static constexpr std::size_t nvoigt = dim * (dim + 1) / 2;
+    static constexpr std::size_t num_components = dim * (dim + 1) / 2;
 
     /// Values at one node.
-    struct NodalData {
+    struct NodeValues {
         /// User id of the node, the key of Domain::node(id).
-        std::size_t node_id{};
+        std::size_t node{};
         /// The first dim displacement components of the node, its translations [L].
         std::array<double, dim> displacement{};
         /// Velocity of the node [L/T]; capture_state leaves it zero.
@@ -90,24 +90,24 @@ struct ModelState {
     };
 
     /// Values at one integration point.
-    struct GaussPointData {
-        std::array<double, nvoigt> stress{};  ///< stress in Voigt order [F/L²]
-        std::array<double, nvoigt> strain{};  ///< strain in Voigt order, engineering shear [-]
+    struct PointValues {
+        std::array<double, num_components> stress{};  ///< stress in Voigt order [F/L²]
+        std::array<double, num_components> strain{};  ///< strain in Voigt order, engineering shear [-]
     };
 
     /// Values at the integration points of one element.
-    struct ElementData {
+    struct ElementValues {
         /// Position of the element in Model::elements().
-        std::size_t element_index{};
+        std::size_t element{};
         /// One entry per material point, in the order of the element.
-        std::vector<GaussPointData> gauss_points;
+        std::vector<PointValues> points;
     };
 
     /// One entry per node, in the order of Domain::nodes().
-    std::vector<NodalData>   nodes;
+    std::vector<NodeValues>   nodes;
     /// One entry per element, in the order of Model::elements(); empty when the elements have no
     /// material points.
-    std::vector<ElementData> elements;
+    std::vector<ElementValues> elements;
 
     /// True when the state holds neither nodes nor elements.
     [[nodiscard]] bool empty() const noexcept {
@@ -115,7 +115,7 @@ struct ModelState {
     }
 
     /// True when the state holds integration-point data.
-    [[nodiscard]] bool has_element_data() const noexcept {
+    [[nodiscard]] bool has_elements() const noexcept {
         return !elements.empty();
     }
 
@@ -782,7 +782,7 @@ public:
     ///
     /// \return the state; its element list is empty for elements without material points
     /// \pre a solve has written displacement() (not checked)
-    [[nodiscard]] ModelState<dim> capture_state() const {
+    [[nodiscard]] ModelState<dim> snapshot() const {
         ModelState<dim> state;
 
         // Nodal displacements.
@@ -791,8 +791,8 @@ public:
 
         state.nodes.reserve(domain_->nodes().size());
         for (const auto& node : domain_->nodes()) {
-            typename ModelState<dim>::NodalData nd;
-            nd.node_id = node.id();
+            typename ModelState<dim>::NodeValues nd;
+            nd.node = node.id();
             auto dofs = node.dofs();
             for (std::size_t d = 0; d < dim && d < dofs.size(); ++d)
                 nd.displacement[d] = u_arr[dofs[d]];
@@ -805,10 +805,10 @@ public:
         if constexpr (requires { elements_.front().material_points(); }) {
             state.elements.reserve(elements_.size());
             for (std::size_t e = 0; e < elements_.size(); ++e) {
-                typename ModelState<dim>::ElementData ed;
-                ed.element_index = e;
+                typename ModelState<dim>::ElementValues ed;
+                ed.element = e;
                 const auto& mps = elements_[e].material_points();
-                ed.gauss_points.reserve(mps.size());
+                ed.points.reserve(mps.size());
                 // Elements that know their reported stress (the updated Lagrangian
                 // continuum reports σ from the current configuration) read it from the
                 // element displacements; the others evaluate the law at the stored strain.
@@ -820,21 +820,21 @@ public:
                     u_e = elements_[e].reported_stress_input(state_.get());
                 std::size_t gp = 0;
                 for (const auto& mp : mps) {
-                    typename ModelState<dim>::GaussPointData gpd;
+                    typename ModelState<dim>::PointValues gpd;
                     const auto& strain_state = mp.strain();
                     // Copy the strain in Voigt order; num_components is a compile-time
                     // constant.
                     constexpr std::size_t nc = std::remove_cvref_t<
                         decltype(strain_state)>::num_components;
                     for (std::size_t v = 0;
-                         v < ModelState<dim>::nvoigt && v < nc; ++v)
+                         v < ModelState<dim>::num_components && v < nc; ++v)
                         gpd.strain[v] = strain_state[v];
                     // Copy the stress.
                     auto copy_stress = [&gpd](const auto& stress) {
                         constexpr std::size_t sc = std::remove_cvref_t<
                             decltype(stress)>::num_components;
                         for (std::size_t v = 0;
-                             v < ModelState<dim>::nvoigt && v < sc; ++v)
+                             v < ModelState<dim>::num_components && v < sc; ++v)
                             gpd.stress[v] = stress[v];
                     };
                     if constexpr (reports)
@@ -842,7 +842,7 @@ public:
                     else
                         copy_stress(mp.stress(strain_state));
                     ++gp;
-                    ed.gauss_points.push_back(gpd);
+                    ed.points.push_back(gpd);
                 }
                 state.elements.push_back(std::move(ed));
             }

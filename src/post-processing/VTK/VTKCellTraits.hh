@@ -23,7 +23,7 @@ namespace fall_n::io::vtk {
 
 // ── Cell type lookup: (topological_dim, num_nodes) → VTK enum ───────────
 
-inline constexpr unsigned int cell_type_from(std::size_t top_dim, std::size_t num_nodes) {
+inline constexpr unsigned int cell_type(std::size_t top_dim, std::size_t num_nodes) {
     if (top_dim == 1) {
         if (num_nodes == 2) return VTK_LINE;
         if (num_nodes == 3) return VTK_QUADRATIC_EDGE;

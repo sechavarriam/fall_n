@@ -9,13 +9,13 @@
 namespace fall_n::io::vtk::detail {
 
 template <std::size_t dim>
-consteval std::size_t voigt_components() noexcept {
+consteval std::size_t num_components() noexcept {
     return dim * (dim + 1) / 2;
 }
 
 template <std::size_t dim>
-consteval auto voigt_component_suffixes()
-    -> std::array<std::string_view, voigt_components<dim>()>
+consteval auto suffixes()
+    -> std::array<std::string_view, num_components<dim>()>
 {
     if constexpr (dim == 1) {
         return {"xx"};
@@ -27,29 +27,29 @@ consteval auto voigt_component_suffixes()
 }
 
 template <std::size_t dim>
-struct StressFieldScalars {
-    std::array<double, voigt_components<dim>()> components{};
+struct StressScalars {
+    std::array<double, num_components<dim>()> components{};
     double trace{0.0};
-    double mean_stress{0.0};
+    double mean{0.0};
     double pressure{0.0};
     double deviatoric_norm{0.0};
-    double J2{0.0};
+    double j2{0.0};
     double von_mises{0.0};
     double triaxiality{0.0};
-    double octahedral_shear_stress{0.0};
+    double octahedral_shear{0.0};
 };
 
 template <std::size_t dim>
-struct StrainFieldScalars {
-    std::array<double, voigt_components<dim>()> components{};
+struct StrainScalars {
+    std::array<double, num_components<dim>()> components{};
     double trace{0.0};
-    double volumetric_strain{0.0};
+    double volumetric{0.0};
     double deviatoric_norm{0.0};
-    double equivalent_strain{0.0};
+    double equivalent{0.0};
 };
 
 template <std::size_t dim>
-inline double trace_from_voigt(const double* voigt) noexcept {
+inline double trace(const double* voigt) noexcept {
     double trace = 0.0;
     for (std::size_t i = 0; i < dim; ++i) {
         trace += voigt[i];
@@ -66,14 +66,14 @@ inline double off_diagonal_tensor_component(const double* voigt,
 }
 
 template <std::size_t dim>
-inline double deviatoric_norm_sq_from_voigt(const double* voigt,
+inline double squared_deviator_norm(const double* voigt,
                                             bool engineering_shear) noexcept
 {
     if constexpr (dim == 1) {
         return 0.0;
     }
 
-    const double mean = trace_from_voigt<dim>(voigt) / static_cast<double>(dim);
+    const double mean = trace<dim>(voigt) / static_cast<double>(dim);
 
     double norm_sq = 0.0;
     for (std::size_t i = 0; i < dim; ++i) {
@@ -81,7 +81,7 @@ inline double deviatoric_norm_sq_from_voigt(const double* voigt,
         norm_sq += dev * dev;
     }
 
-    constexpr std::size_t nvoigt = voigt_components<dim>();
+    constexpr std::size_t nvoigt = num_components<dim>();
     for (std::size_t k = dim; k < nvoigt; ++k) {
         const double shear =
             off_diagonal_tensor_component<dim>(voigt, k, engineering_shear);
@@ -92,65 +92,65 @@ inline double deviatoric_norm_sq_from_voigt(const double* voigt,
 }
 
 template <std::size_t dim>
-inline auto derive_stress_field_scalars(const double* voigt) noexcept
-    -> StressFieldScalars<dim>
+inline auto stress_scalars(const double* voigt) noexcept
+    -> StressScalars<dim>
 {
-    StressFieldScalars<dim> result;
-    constexpr std::size_t nvoigt = voigt_components<dim>();
+    StressScalars<dim> result;
+    constexpr std::size_t nvoigt = num_components<dim>();
     for (std::size_t k = 0; k < nvoigt; ++k) {
         result.components[k] = voigt[k];
     }
 
-    result.trace = trace_from_voigt<dim>(voigt);
-    result.mean_stress = result.trace / static_cast<double>(dim);
-    result.pressure = -result.mean_stress;
+    result.trace = trace<dim>(voigt);
+    result.mean = result.trace / static_cast<double>(dim);
+    result.pressure = -result.mean;
 
     if constexpr (dim == 1) {
         result.deviatoric_norm = std::abs(voigt[0]);
-        result.J2 = 0.0;
+        result.j2 = 0.0;
         result.von_mises = std::abs(voigt[0]);
         result.triaxiality = result.von_mises > 1.0e-30
-            ? result.mean_stress / result.von_mises
+            ? result.mean / result.von_mises
             : 0.0;
-        result.octahedral_shear_stress = 0.0;
+        result.octahedral_shear = 0.0;
         return result;
     }
 
     const double dev_norm_sq =
-        deviatoric_norm_sq_from_voigt<dim>(voigt, false);
+        squared_deviator_norm<dim>(voigt, false);
     result.deviatoric_norm = std::sqrt(dev_norm_sq);
-    result.J2 = 0.5 * dev_norm_sq;
+    result.j2 = 0.5 * dev_norm_sq;
     result.von_mises = std::sqrt(1.5 * dev_norm_sq);
     result.triaxiality = result.von_mises > 1.0e-30
-        ? result.mean_stress / result.von_mises
+        ? result.mean / result.von_mises
         : 0.0;
-    result.octahedral_shear_stress = std::sqrt(dev_norm_sq / 3.0);
+    result.octahedral_shear = std::sqrt(dev_norm_sq / 3.0);
     return result;
 }
 
 template <std::size_t dim>
-inline auto derive_strain_field_scalars(const double* voigt) noexcept
-    -> StrainFieldScalars<dim>
+inline auto strain_scalars(const double* voigt) noexcept
+    -> StrainScalars<dim>
 {
-    StrainFieldScalars<dim> result;
-    constexpr std::size_t nvoigt = voigt_components<dim>();
+    StrainScalars<dim> result;
+    constexpr std::size_t nvoigt = num_components<dim>();
     for (std::size_t k = 0; k < nvoigt; ++k) {
         result.components[k] = voigt[k];
     }
 
-    result.trace = trace_from_voigt<dim>(voigt);
-    result.volumetric_strain = result.trace;
+    result.trace = trace<dim>(voigt);
+    result.volumetric = result.trace;
 
     if constexpr (dim == 1) {
         result.deviatoric_norm = std::abs(voigt[0]);
-        result.equivalent_strain = std::abs(voigt[0]);
+        result.equivalent = std::abs(voigt[0]);
         return result;
     }
 
     const double dev_norm_sq =
-        deviatoric_norm_sq_from_voigt<dim>(voigt, true);
+        squared_deviator_norm<dim>(voigt, true);
     result.deviatoric_norm = std::sqrt(dev_norm_sq);
-    result.equivalent_strain = std::sqrt((2.0 / 3.0) * dev_norm_sq);
+    result.equivalent = std::sqrt((2.0 / 3.0) * dev_norm_sq);
     return result;
 }
 

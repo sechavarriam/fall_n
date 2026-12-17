@@ -421,7 +421,7 @@ public:
 
         // ── Optional VTK export ────────────────────────────────────────────
         if (!vtk_prefix.empty()) {
-            io::vtk::VTKModelExporter exporter{M};
+            io::vtk::ModelExporter exporter{M};
             exporter.set_displacement();
             exporter.compute_material_fields();
             exporter.write_mesh(vtk_prefix + "_mesh.vtu");
@@ -620,7 +620,7 @@ public:
 
         // ── Optional VTK export ────────────────────────────────────
         if (!vtk_prefix.empty()) {
-            io::vtk::VTKModelExporter exporter{M};
+            io::vtk::ModelExporter exporter{M};
             exporter.set_displacement();
             exporter.compute_material_fields();
             exporter.write_mesh(vtk_prefix + "_mesh.vtu");

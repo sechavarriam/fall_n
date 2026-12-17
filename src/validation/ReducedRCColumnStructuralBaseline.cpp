@@ -1489,20 +1489,20 @@ run_reduced_rc_column_small_strain_beam_case_impl(
         reference_spec.steel_E_mpa > 0.0
             ? reference_spec.steel_fy_mpa / reference_spec.steel_E_mpa
             : 0.0;
-    auto vtk_beam_profile = io::vtk::RectangularSectionProfile<2>{
+    auto vtk_beam_profile = io::vtk::RectangleOutline<2>{
         reference_spec.section_b_m, reference_spec.section_h_m};
-    auto vtk_shell_profile = io::vtk::ShellThicknessProfile<3>{};
-    std::unique_ptr<io::vtk::PVDWriter> vtk_pvd;
+    auto vtk_shell_profile = io::vtk::ThicknessSamples<3>{};
+    std::unique_ptr<io::vtk::PvdWriter> vtk_pvd;
     if (vtk_enabled) {
         std::filesystem::create_directories(
             spec.vtk_output_directory + "/vtk");
-        vtk_pvd = std::make_unique<io::vtk::PVDWriter>(
+        vtk_pvd = std::make_unique<io::vtk::PvdWriter>(
             spec.vtk_output_directory + "/vtk/column");
     }
     const auto write_vtk_snapshot = [&](const BeamModel& m,
                                         int runtime_step,
                                         double runtime_p) {
-        io::vtk::StructuralVTMExporter vtm{
+        io::vtk::FrameExporter vtm{
             const_cast<BeamModel&>(m), vtk_beam_profile, vtk_shell_profile};
         vtm.set_displacement(m.displacement());
         vtm.set_yield_strain(vtk_yield_strain);
@@ -1510,7 +1510,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
             "{}/vtk/column_{:06d}.vtm", spec.vtk_output_directory,
             runtime_step);
         vtm.write(file);
-        vtk_pvd->add_timestep(runtime_p, file);
+        vtk_pvd->add(runtime_p, file);
     };
 
     nl.set_step_callback([&](

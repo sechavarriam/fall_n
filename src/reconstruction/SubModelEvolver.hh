@@ -40,8 +40,8 @@ class SubModelEvolver {
     MultiscaleSubModel* sub_;      // non-owning — lives in MultiscaleCoordinator
     double              fc_;       // f'c [MPa]
 
-    io::vtk::PVDWriter           pvd_mesh_;
-    io::vtk::PVDWriter           pvd_gauss_;
+    io::vtk::PvdWriter           pvd_mesh_;
+    io::vtk::PvdWriter           pvd_gauss_;
     std::string         output_dir_;
     int                 vtk_interval_;
     int                 step_count_{0};
@@ -128,8 +128,8 @@ public:
             : solver.solve(*sub_, vtk_prefix);
 
         if (!vtk_prefix.empty()) {
-            pvd_mesh_.add_timestep(time,  vtk_prefix + "_mesh.vtu");
-            pvd_gauss_.add_timestep(time, vtk_prefix + "_gauss.vtu");
+            pvd_mesh_.add(time,  vtk_prefix + "_mesh.vtu");
+            pvd_gauss_.add(time, vtk_prefix + "_gauss.vtu");
         }
 
         ++step_count_;

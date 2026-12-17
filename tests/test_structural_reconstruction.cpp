@@ -71,13 +71,13 @@ TEST_CASE("beam reconstruction matches section theory") {
     u[10] = 0.04;  // theta_y at node 2 -> curvature_y = 0.02
 
     using Policy =
-        fall_n::io::vtk::StructuralReductionPolicy<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>>;
-    const auto site = Policy::material_site(beam, u, 0);
-    const auto field = Policy::reconstruct_section_point(beam, u, site, 0.0, 0.5);
+        fall_n::io::vtk::Reduction<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>>;
+    const auto site = Policy::sample(beam, u, 0);
+    const auto field = Policy::section_point(beam, u, site, 0.0, 0.5);
 
-    CHECK(site.section_snapshot.has_beam());
-    CHECK(approx(site.generalized_strain[0], 0.01));
-    CHECK(approx(site.generalized_strain[1], 0.02));
+    CHECK(site.section.has_beam());
+    CHECK(approx(site.strain[0], 0.01));
+    CHECK(approx(site.strain[1], 0.02));
     CHECK(approx(field.strain_xx, 0.0));
     CHECK(approx(field.stress_xx, 0.0));
 }
@@ -110,14 +110,14 @@ TEST_CASE("a fiber section of one elastic material reconstructs the stresses of 
     u[11] = 0.05;   // curvature about z
 
     using Policy =
-        fall_n::io::vtk::StructuralReductionPolicy<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>>;
-    const auto exact_site = Policy::material_site(exact, u, 0);
-    const auto fiber_site = Policy::material_site(fiber_beam, u, 0);
-    const auto a = Policy::reconstruct_section_point(exact, u, exact_site, 0.3, -0.4);
-    const auto b = Policy::reconstruct_section_point(fiber_beam, u, fiber_site, 0.3, -0.4);
+        fall_n::io::vtk::Reduction<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>>;
+    const auto exact_site = Policy::sample(exact, u, 0);
+    const auto fiber_site = Policy::sample(fiber_beam, u, 0);
+    const auto a = Policy::section_point(exact, u, exact_site, 0.3, -0.4);
+    const auto b = Policy::section_point(fiber_beam, u, fiber_site, 0.3, -0.4);
 
     for (int i = 0; i < 6; ++i) {
-        CHECK(approx(exact_site.generalized_resultant[i], fiber_site.generalized_resultant[i]));
+        CHECK(approx(exact_site.resultants[i], fiber_site.resultants[i]));
     }
     REQUIRE(std::abs(a.stress_xx) > 1.0e-3);
     REQUIRE(std::abs(a.stress_xy) > 1.0e-3);
@@ -126,9 +126,9 @@ TEST_CASE("a fiber section of one elastic material reconstructs the stresses of 
     CHECK(approx(a.stress_xy, b.stress_xy));
     CHECK(approx(a.stress_xz, b.stress_xz));
     // V = k A τ, with the shear factor and area of the snapshot
-    const auto& beam = *fiber_site.section_snapshot.beam;
-    CHECK(approx(fiber_site.generalized_resultant[3], beam.shear_factor_y * beam.area * b.stress_xy));
-    CHECK(approx(fiber_site.generalized_resultant[4], beam.shear_factor_z * beam.area * b.stress_xz));
+    const auto& beam = *fiber_site.section.beam;
+    CHECK(approx(fiber_site.resultants[3], beam.shear_factor_y * beam.area * b.stress_xy));
+    CHECK(approx(fiber_site.resultants[4], beam.shear_factor_z * beam.area * b.stress_xz));
 }
 
 TEST_CASE("a fiber section without shear stiffness reconstructs zero shear stress") {
@@ -144,9 +144,9 @@ TEST_CASE("a fiber section without shear stiffness reconstructs zero shear stres
     Eigen::Vector<double, 12> u = Eigen::Vector<double, 12>::Zero();
     u[7] = 0.03;
     using Policy =
-        fall_n::io::vtk::StructuralReductionPolicy<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>>;
-    const auto site = Policy::material_site(beam, u, 0);
-    const auto field = Policy::reconstruct_section_point(beam, u, site, 0.1, 0.1);
+        fall_n::io::vtk::Reduction<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>>;
+    const auto site = Policy::sample(beam, u, 0);
+    const auto field = Policy::section_point(beam, u, site, 0.1, 0.1);
     CHECK(field.stress_xy == 0.0);
     CHECK(field.stress_xz == 0.0);
 }
@@ -166,9 +166,9 @@ TEST_CASE("shell through-thickness reconstruction is linear") {
     u[22] = 0.1;
 
     using Policy =
-        fall_n::io::vtk::StructuralReductionPolicy<ShellElement<fall_n::mat::Shell3D>>;
-    const auto top = Policy::reconstruct_thickness_point(shell, u, {0.0, 0.0}, 0.5);
-    const auto bottom = Policy::reconstruct_thickness_point(shell, u, {0.0, 0.0}, -0.5);
+        fall_n::io::vtk::Reduction<ShellElement<fall_n::mat::Shell3D>>;
+    const auto top = Policy::thickness_point(shell, u, {0.0, 0.0}, 0.5);
+    const auto bottom = Policy::thickness_point(shell, u, {0.0, 0.0}, -0.5);
 
     CHECK(approx(top.strain_xx, 0.02));
     CHECK(approx(bottom.strain_xx, 0.0));

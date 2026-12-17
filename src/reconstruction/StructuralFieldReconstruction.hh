@@ -18,7 +18,7 @@
 
 namespace fall_n::io::vtk::detail {
 
-inline constexpr double nan_value() noexcept {
+inline constexpr double missing() noexcept {
     return std::numeric_limits<double>::quiet_NaN();
 }
 
@@ -27,81 +27,81 @@ inline constexpr double nan_value() noexcept {
 namespace fall_n::io::vtk {
 
 template <typename StateT, typename ResultantT>
-struct StructuralMaterialSiteSample3D {
+struct SectionSample {
     Eigen::Vector3d reference_position = Eigen::Vector3d::Zero();
     Eigen::Vector3d displacement       = Eigen::Vector3d::Zero();
     Eigen::Matrix3d frame              = Eigen::Matrix3d::Identity();
-    StateT          generalized_strain{};
-    ResultantT      generalized_resultant{};
-    mat::SectionSnapshot section_snapshot{};
-    std::size_t     site_index{0};
+    StateT          strain{};
+    ResultantT      resultants{};
+    mat::SectionSnapshot section{};
+    std::size_t     point_id{0};
     double          weight{0.0};
 };
 
-struct BeamFieldPoint3D {
+struct BeamPoint {
     Eigen::Vector3d reference_position = Eigen::Vector3d::Zero();
     Eigen::Vector3d displacement       = Eigen::Vector3d::Zero();
-    double          section_y{0.0};
-    double          section_z{0.0};
-    double          strain_xx{detail::nan_value()};
-    double          shear_xy{detail::nan_value()};
-    double          shear_xz{detail::nan_value()};
-    double          stress_xx{detail::nan_value()};
-    double          stress_xy{detail::nan_value()};
-    double          stress_xz{detail::nan_value()};
+    double          y{0.0};
+    double          z{0.0};
+    double          strain_xx{detail::missing()};
+    double          gamma_xy{detail::missing()};
+    double          gamma_xz{detail::missing()};
+    double          stress_xx{detail::missing()};
+    double          stress_xy{detail::missing()};
+    double          stress_xz{detail::missing()};
 };
 
-struct FiberFieldPoint3D {
+struct FiberPoint {
     Eigen::Vector3d reference_position = Eigen::Vector3d::Zero();
     Eigen::Vector3d displacement       = Eigen::Vector3d::Zero();
-    double          section_y{0.0};
-    double          section_z{0.0};
+    double          y{0.0};
+    double          z{0.0};
     double          area{0.0};
-    double          strain_xx{detail::nan_value()};
-    double          stress_xx{detail::nan_value()};
+    double          strain_xx{detail::missing()};
+    double          stress_xx{detail::missing()};
 };
 
-struct ShellFieldPoint3D {
+struct ShellPoint {
     Eigen::Vector3d reference_position = Eigen::Vector3d::Zero();
     Eigen::Vector3d displacement       = Eigen::Vector3d::Zero();
-    double          thickness_offset{0.0};
-    double          strain_xx{detail::nan_value()};
-    double          strain_yy{detail::nan_value()};
-    double          strain_xy{detail::nan_value()};
-    double          strain_xz{detail::nan_value()};
-    double          strain_yz{detail::nan_value()};
-    double          stress_xx{detail::nan_value()};
-    double          stress_yy{detail::nan_value()};
-    double          stress_xy{detail::nan_value()};
-    double          stress_xz{detail::nan_value()};
-    double          stress_yz{detail::nan_value()};
+    double          offset{0.0};
+    double          strain_xx{detail::missing()};
+    double          strain_yy{detail::missing()};
+    double          gamma_xy{detail::missing()};
+    double          gamma_xz{detail::missing()};
+    double          gamma_yz{detail::missing()};
+    double          stress_xx{detail::missing()};
+    double          stress_yy{detail::missing()};
+    double          stress_xy{detail::missing()};
+    double          stress_xz{detail::missing()};
+    double          stress_yz{detail::missing()};
 };
 
 template <typename ElementT>
-struct StructuralReductionPolicy;
+struct Reduction;
 
 template <typename BeamPolicy, typename AsmPolicy>
-struct StructuralReductionPolicy<elem::Beam<BeamPolicy, 3, AsmPolicy>> {
-    using ElementT      = elem::Beam<BeamPolicy, 3, AsmPolicy>;
-    using StateT        = typename BeamPolicy::StateVariableT;
-    using ResultantT    = typename BeamPolicy::stress_type;
-    using LocalStateT   = Eigen::Vector<double, 12>;
-    using SiteSampleT   = StructuralMaterialSiteSample3D<StateT, ResultantT>;
+struct Reduction<elem::Beam<BeamPolicy, 3, AsmPolicy>> {
+    using element_type      = elem::Beam<BeamPolicy, 3, AsmPolicy>;
+    using strain_type        = typename BeamPolicy::StateVariableT;
+    using resultants_type    = typename BeamPolicy::stress_type;
+    using dofs_type   = Eigen::Vector<double, 12>;
+    using sample_type   = SectionSample<strain_type, resultants_type>;
 
     static Eigen::Vector3d to_global(const Eigen::Matrix3d& R,
                                      const Eigen::Vector3d& v_local) {
         return R.transpose() * v_local;
     }
 
-    static LocalStateT local_state(const ElementT& element, Vec state) {
+    static dofs_type local_state(const element_type& element, Vec state) {
         return element.local_dofs(state);
     }
 
-    static SiteSampleT material_site(const ElementT& element,
-                                     const LocalStateT& u_loc,
+    static sample_type sample(const element_type& element,
+                                     const dofs_type& u_loc,
                                      std::size_t gp)
     {
-        SiteSampleT sample;
+        sample_type sample;
         const auto& geom = element.geometry();
         const auto xi = geom.xi(gp);
         const auto& R = element.rotation();
@@ -111,26 +111,26 @@ struct StructuralReductionPolicy<elem::Beam<BeamPolicy, 3, AsmPolicy>> {
         sample.displacement = to_global(
             R, element.local_translation(xi[0], u_loc));
         sample.frame = R.transpose();
-        sample.generalized_strain = element.point_strain(gp, u_loc);
-        sample.generalized_resultant = element.point_resultants(gp, u_loc);
-        sample.section_snapshot = element.sections()[gp].snapshot();
-        sample.site_index = gp;
+        sample.strain = element.point_strain(gp, u_loc);
+        sample.resultants = element.point_resultants(gp, u_loc);
+        sample.section = element.sections()[gp].snapshot();
+        sample.point_id = gp;
         sample.weight = geom.weight(gp);
         return sample;
     }
 
-    static BeamFieldPoint3D reconstruct_section_point(
-        const ElementT& element,
-        const LocalStateT& u_loc,
-        const SiteSampleT& site,
+    static BeamPoint section_point(
+        const element_type& element,
+        const dofs_type& u_loc,
+        const sample_type& site,
         double y,
         double z)
     {
-        BeamFieldPoint3D out;
+        BeamPoint out;
         const auto& R = element.rotation();
         const Eigen::Vector3d offset_local{0.0, y, z};
         const auto theta = element.local_rotation(
-            element.geometry().xi(site.site_index)[0], u_loc);
+            element.geometry().xi(site.point_id)[0], u_loc);
         //  Tipo EXPLICITO, no auto. Con auto, u_local era una expresion de
         //  Eigen (CwiseBinaryOp) que guardaba referencias a dos temporales,
         //  el vector devuelto por sample_centerline_translation_local y el
@@ -139,32 +139,32 @@ struct StructuralReductionPolicy<elem::Beam<BeamPolicy, 3, AsmPolicy>> {
         //  lo marcaba con -Wdangling-pointer en test_structural_reconstruction.
         const Eigen::Vector3d u_local =
             element.local_translation(
-                element.geometry().xi(site.site_index)[0], u_loc)
+                element.geometry().xi(site.point_id)[0], u_loc)
             + theta.cross(offset_local);
 
         out.reference_position = site.reference_position + to_global(R, offset_local);
         out.displacement = to_global(R, u_local);
-        out.section_y = y;
-        out.section_z = z;
+        out.y = y;
+        out.z = z;
 
-        const auto& e = site.generalized_strain;
+        const auto& e = site.strain;
         out.strain_xx = e[0] - z * e[1] + y * e[2];
-        out.shear_xy = e[3];
-        out.shear_xz = e[4];
+        out.gamma_xy = e[3];
+        out.gamma_xz = e[4];
 
-        if (site.section_snapshot.has_beam()) {
-            const auto& sec = *site.section_snapshot.beam;
+        if (site.section.has_beam()) {
+            const auto& sec = *site.section.beam;
             out.stress_xx = sec.young_modulus * out.strain_xx;
 
             if (sec.shear_modulus > 0.0) {
-                out.stress_xy = sec.shear_modulus * out.shear_xy;
-                out.stress_xz = sec.shear_modulus * out.shear_xz;
+                out.stress_xy = sec.shear_modulus * out.gamma_xy;
+                out.stress_xz = sec.shear_modulus * out.gamma_xz;
             } else {
                 if (sec.shear_factor_y > 0.0 && sec.area > 0.0) {
-                    out.stress_xy = site.generalized_resultant[3] / (sec.shear_factor_y * sec.area);
+                    out.stress_xy = site.resultants[3] / (sec.shear_factor_y * sec.area);
                 }
                 if (sec.shear_factor_z > 0.0 && sec.area > 0.0) {
-                    out.stress_xz = site.generalized_resultant[4] / (sec.shear_factor_z * sec.area);
+                    out.stress_xz = site.resultants[4] / (sec.shear_factor_z * sec.area);
                 }
             }
         }
@@ -174,27 +174,27 @@ struct StructuralReductionPolicy<elem::Beam<BeamPolicy, 3, AsmPolicy>> {
 };
 
 template <std::size_t N, typename BeamPolicy, typename AsmPolicy>
-struct StructuralReductionPolicy<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> {
-    using ElementT      = elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>;
-    using StateT        = typename BeamPolicy::StateVariableT;
-    using ResultantT    = typename BeamPolicy::stress_type;
-    using LocalStateT   = Eigen::Vector<double, 6 * N>;
-    using SiteSampleT   = StructuralMaterialSiteSample3D<StateT, ResultantT>;
+struct Reduction<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> {
+    using element_type      = elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>;
+    using strain_type        = typename BeamPolicy::StateVariableT;
+    using resultants_type    = typename BeamPolicy::stress_type;
+    using dofs_type   = Eigen::Vector<double, 6 * N>;
+    using sample_type   = SectionSample<strain_type, resultants_type>;
 
     static Eigen::Vector3d to_global(const Eigen::Matrix3d& R,
                                      const Eigen::Vector3d& v_local) {
         return R.transpose() * v_local;
     }
 
-    static LocalStateT local_state(const ElementT& element, Vec state) {
+    static dofs_type local_state(const element_type& element, Vec state) {
         return element.local_dofs(state);
     }
 
-    static SiteSampleT material_site(const ElementT& element,
-                                     const LocalStateT& u_loc,
+    static sample_type sample(const element_type& element,
+                                     const dofs_type& u_loc,
                                      std::size_t gp)
     {
-        SiteSampleT sample;
+        sample_type sample;
         const auto& geom = element.geometry();
         const auto xi = geom.xi(gp);
         const auto& R = element.rotation();
@@ -204,22 +204,22 @@ struct StructuralReductionPolicy<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>>
         sample.displacement = to_global(
             R, element.local_translation(xi[0], u_loc));
         sample.frame = R.transpose();
-        sample.generalized_strain = element.point_strain(gp, u_loc);
-        sample.generalized_resultant = element.point_resultants(gp, u_loc);
-        sample.section_snapshot = element.sections()[gp].snapshot();
-        sample.site_index = gp;
+        sample.strain = element.point_strain(gp, u_loc);
+        sample.resultants = element.point_resultants(gp, u_loc);
+        sample.section = element.sections()[gp].snapshot();
+        sample.point_id = gp;
         sample.weight = geom.weight(gp);
         return sample;
     }
 
-    static BeamFieldPoint3D reconstruct_section_point(
-        const ElementT& element,
-        const LocalStateT& u_loc,
-        const SiteSampleT& site,
+    static BeamPoint section_point(
+        const element_type& element,
+        const dofs_type& u_loc,
+        const sample_type& site,
         double y,
         double z)
     {
-        BeamFieldPoint3D out;
+        BeamPoint out;
         const auto& R = element.rotation();
         const auto xi = element.geometry().xi(site.site_index);
         const Eigen::Vector3d offset_local{0.0, y, z};
@@ -230,27 +230,27 @@ struct StructuralReductionPolicy<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>>
 
         out.reference_position = site.reference_position + to_global(R, offset_local);
         out.displacement = to_global(R, u_local);
-        out.section_y = y;
-        out.section_z = z;
+        out.y = y;
+        out.z = z;
 
         const auto& e = site.generalized_strain;
         out.strain_xx = e[0] - z * e[1] + y * e[2];
-        out.shear_xy = e[3];
-        out.shear_xz = e[4];
+        out.gamma_xy = e[3];
+        out.gamma_xz = e[4];
 
         if (site.section_snapshot.has_beam()) {
             const auto& sec = *site.section_snapshot.beam;
             out.stress_xx = sec.young_modulus * out.strain_xx;
 
             if (sec.shear_modulus > 0.0) {
-                out.stress_xy = sec.shear_modulus * out.shear_xy;
-                out.stress_xz = sec.shear_modulus * out.shear_xz;
+                out.stress_xy = sec.shear_modulus * out.gamma_xy;
+                out.stress_xz = sec.shear_modulus * out.gamma_xz;
             } else {
                 if (sec.shear_factor_y > 0.0 && sec.area > 0.0) {
-                    out.stress_xy = site.generalized_resultant[3] / (sec.shear_factor_y * sec.area);
+                    out.stress_xy = site.resultants[3] / (sec.shear_factor_y * sec.area);
                 }
                 if (sec.shear_factor_z > 0.0 && sec.area > 0.0) {
-                    out.stress_xz = site.generalized_resultant[4] / (sec.shear_factor_z * sec.area);
+                    out.stress_xz = site.resultants[4] / (sec.shear_factor_z * sec.area);
                 }
             }
         }
@@ -258,13 +258,13 @@ struct StructuralReductionPolicy<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>>
         return out;
     }
 
-    static FiberFieldPoint3D reconstruct_fiber_point(
-        const ElementT& element,
-        const LocalStateT& u_loc,
-        const SiteSampleT& site,
+    static FiberPoint fiber_point(
+        const element_type& element,
+        const dofs_type& u_loc,
+        const sample_type& site,
         const mat::FiberSample& fiber)
     {
-        FiberFieldPoint3D out;
+        FiberPoint out;
         const auto& R = element.rotation();
         const auto xi = element.geometry().xi(site.site_index);
         const Eigen::Vector3d offset_local{0.0, fiber.y, fiber.z};
@@ -275,8 +275,8 @@ struct StructuralReductionPolicy<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>>
 
         out.reference_position = site.reference_position + to_global(R, offset_local);
         out.displacement = to_global(R, u_local);
-        out.section_y = fiber.y;
-        out.section_z = fiber.z;
+        out.y = fiber.y;
+        out.z = fiber.z;
         out.area = fiber.area;
 
         const auto& e = site.generalized_strain;
@@ -286,27 +286,27 @@ struct StructuralReductionPolicy<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>>
 };
 
 template <typename ShellPolicy, typename AsmPolicy>
-struct StructuralReductionPolicy<ShellElement<ShellPolicy, AsmPolicy>> {
-    using ElementT      = ShellElement<ShellPolicy, AsmPolicy>;
-    using StateT        = typename ShellPolicy::StateVariableT;
-    using ResultantT    = typename ShellPolicy::stress_type;
-    using LocalStateT   = Eigen::Vector<double, 24>;
-    using SiteSampleT   = StructuralMaterialSiteSample3D<StateT, ResultantT>;
+struct Reduction<ShellElement<ShellPolicy, AsmPolicy>> {
+    using element_type      = ShellElement<ShellPolicy, AsmPolicy>;
+    using strain_type        = typename ShellPolicy::StateVariableT;
+    using resultants_type    = typename ShellPolicy::stress_type;
+    using dofs_type   = Eigen::Vector<double, 24>;
+    using sample_type   = SectionSample<strain_type, resultants_type>;
 
     static Eigen::Vector3d to_global(const Eigen::Matrix3d& R,
                                      const Eigen::Vector3d& v_local) {
         return R.transpose() * v_local;
     }
 
-    static LocalStateT local_state(const ElementT& element, Vec state) {
+    static dofs_type local_state(const element_type& element, Vec state) {
         return element.local_dofs(state);
     }
 
-    static SiteSampleT material_site(const ElementT& element,
-                                     const LocalStateT& u_loc,
+    static sample_type sample(const element_type& element,
+                                     const dofs_type& u_loc,
                                      std::size_t gp)
     {
-        SiteSampleT sample;
+        sample_type sample;
         const auto& geom = element.geometry();
         const auto xi = geom.xi(gp);
         const auto& R = element.rotation();
@@ -316,21 +316,21 @@ struct StructuralReductionPolicy<ShellElement<ShellPolicy, AsmPolicy>> {
         sample.displacement = to_global(
             R, element.local_translation({xi[0], xi[1]}, u_loc));
         sample.frame = R.transpose();
-        sample.generalized_strain = element.point_strain(gp, u_loc);
-        sample.generalized_resultant = element.point_resultants(gp, u_loc);
-        sample.section_snapshot = element.sections()[gp].snapshot();
-        sample.site_index = gp;
+        sample.strain = element.point_strain(gp, u_loc);
+        sample.resultants = element.point_resultants(gp, u_loc);
+        sample.section = element.sections()[gp].snapshot();
+        sample.point_id = gp;
         sample.weight = geom.weight(gp);
         return sample;
     }
 
-    static ShellFieldPoint3D reconstruct_thickness_point(
-        const ElementT& element,
-        const LocalStateT& u_loc,
+    static ShellPoint thickness_point(
+        const element_type& element,
+        const dofs_type& u_loc,
         const std::array<double, 2>& xi,
         double thickness_factor)
     {
-        ShellFieldPoint3D out;
+        ShellPoint out;
         const auto& geom = element.geometry();
         const auto& R = element.rotation();
 
@@ -358,34 +358,34 @@ struct StructuralReductionPolicy<ShellElement<ShellPolicy, AsmPolicy>> {
         const Eigen::Vector3d offset_local{0.0, 0.0, z};
         out.reference_position += to_global(R, offset_local);
         out.displacement = to_global(R, mid_u + theta.cross(offset_local));
-        out.thickness_offset = z;
+        out.offset = z;
 
         out.strain_xx = membrane[0] + z * membrane[3];
         out.strain_yy = membrane[1] + z * membrane[4];
-        out.strain_xy = membrane[2] + z * membrane[5];
-        out.strain_xz = membrane[6];
-        out.strain_yz = membrane[7];
+        out.gamma_xy = membrane[2] + z * membrane[5];
+        out.gamma_xz = membrane[6];
+        out.gamma_yz = membrane[7];
 
         if (thickness > 0.0 && E > 0.0) {
             const double coeff = E / (1.0 - nu * nu);
             out.stress_xx = coeff * (out.strain_xx + nu * out.strain_yy);
             out.stress_yy = coeff * (nu * out.strain_xx + out.strain_yy);
-            out.stress_xy = G * out.strain_xy;
-            out.stress_xz = G * out.strain_xz;
-            out.stress_yz = G * out.strain_yz;
+            out.stress_xy = G * out.gamma_xy;
+            out.stress_xz = G * out.gamma_xz;
+            out.stress_yz = G * out.gamma_yz;
         }
 
         return out;
     }
 
-    static ShellFieldPoint3D reconstruct_thickness_point_at_material_site(
-        const ElementT& element,
-        const LocalStateT& u_loc,
-        const SiteSampleT& site,
+    static ShellPoint reconstruct_thickness_point_at_material_site(
+        const element_type& element,
+        const dofs_type& u_loc,
+        const sample_type& site,
         double thickness_factor)
     {
-        const auto xi = element.geometry().xi(site.site_index);
-        return reconstruct_thickness_point(element, u_loc, {xi[0], xi[1]}, thickness_factor);
+        const auto xi = element.geometry().xi(site.point_id);
+        return thickness_point(element, u_loc, {xi[0], xi[1]}, thickness_factor);
     }
 };
 
@@ -393,29 +393,29 @@ struct StructuralReductionPolicy<ShellElement<ShellPolicy, AsmPolicy>> {
 
 template <std::size_t NNodes, typename ShellPolicy, typename MITCPolicy,
           typename KinematicPolicy, typename AsmPolicy>
-struct StructuralReductionPolicy<
+struct Reduction<
     elem::Shell<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>>
 {
-    using ElementT      = elem::Shell<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>;
-    using StateT        = typename ShellPolicy::StateVariableT;
-    using ResultantT    = typename ShellPolicy::stress_type;
-    using LocalStateT   = Eigen::Vector<double, 6 * NNodes>;
-    using SiteSampleT   = StructuralMaterialSiteSample3D<StateT, ResultantT>;
+    using element_type      = elem::Shell<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>;
+    using strain_type        = typename ShellPolicy::StateVariableT;
+    using resultants_type    = typename ShellPolicy::stress_type;
+    using dofs_type   = Eigen::Vector<double, 6 * NNodes>;
+    using sample_type   = SectionSample<strain_type, resultants_type>;
 
     static Eigen::Vector3d to_global(const Eigen::Matrix3d& R,
                                      const Eigen::Vector3d& v_local) {
         return R.transpose() * v_local;
     }
 
-    static LocalStateT local_state(const ElementT& element, Vec state) {
+    static dofs_type local_state(const element_type& element, Vec state) {
         return element.local_dofs(state);
     }
 
-    static SiteSampleT material_site(const ElementT& element,
-                                     const LocalStateT& u_loc,
+    static sample_type sample(const element_type& element,
+                                     const dofs_type& u_loc,
                                      std::size_t gp)
     {
-        SiteSampleT sample;
+        sample_type sample;
         const auto& geom = element.geometry();
         const auto xi = geom.xi(gp);
         const auto& R = element.rotation();
@@ -425,21 +425,21 @@ struct StructuralReductionPolicy<
         sample.displacement = to_global(
             R, element.local_translation({xi[0], xi[1]}, u_loc));
         sample.frame = R.transpose();
-        sample.generalized_strain = element.point_strain(gp, u_loc);
-        sample.generalized_resultant = element.point_resultants(gp, u_loc);
-        sample.section_snapshot = element.sections()[gp].snapshot();
-        sample.site_index = gp;
+        sample.strain = element.point_strain(gp, u_loc);
+        sample.resultants = element.point_resultants(gp, u_loc);
+        sample.section = element.sections()[gp].snapshot();
+        sample.point_id = gp;
         sample.weight = geom.weight(gp);
         return sample;
     }
 
-    static ShellFieldPoint3D reconstruct_thickness_point(
-        const ElementT& element,
-        const LocalStateT& u_loc,
+    static ShellPoint thickness_point(
+        const element_type& element,
+        const dofs_type& u_loc,
         const std::array<double, 2>& xi,
         double thickness_factor)
     {
-        ShellFieldPoint3D out;
+        ShellPoint out;
         const auto& geom = element.geometry();
         const auto& R = element.rotation();
 
@@ -467,34 +467,34 @@ struct StructuralReductionPolicy<
         const Eigen::Vector3d offset_local{0.0, 0.0, z};
         out.reference_position += to_global(R, offset_local);
         out.displacement = to_global(R, mid_u + theta.cross(offset_local));
-        out.thickness_offset = z;
+        out.offset = z;
 
         out.strain_xx = membrane[0] + z * membrane[3];
         out.strain_yy = membrane[1] + z * membrane[4];
-        out.strain_xy = membrane[2] + z * membrane[5];
-        out.strain_xz = membrane[6];
-        out.strain_yz = membrane[7];
+        out.gamma_xy = membrane[2] + z * membrane[5];
+        out.gamma_xz = membrane[6];
+        out.gamma_yz = membrane[7];
 
         if (thickness > 0.0 && E > 0.0) {
             const double coeff = E / (1.0 - nu * nu);
             out.stress_xx = coeff * (out.strain_xx + nu * out.strain_yy);
             out.stress_yy = coeff * (nu * out.strain_xx + out.strain_yy);
-            out.stress_xy = G * out.strain_xy;
-            out.stress_xz = G * out.strain_xz;
-            out.stress_yz = G * out.strain_yz;
+            out.stress_xy = G * out.gamma_xy;
+            out.stress_xz = G * out.gamma_xz;
+            out.stress_yz = G * out.gamma_yz;
         }
 
         return out;
     }
 
-    static ShellFieldPoint3D reconstruct_thickness_point_at_material_site(
-        const ElementT& element,
-        const LocalStateT& u_loc,
-        const SiteSampleT& site,
+    static ShellPoint reconstruct_thickness_point_at_material_site(
+        const element_type& element,
+        const dofs_type& u_loc,
+        const sample_type& site,
         double thickness_factor)
     {
-        const auto xi = element.geometry().xi(site.site_index);
-        return reconstruct_thickness_point(element, u_loc, {xi[0], xi[1]}, thickness_factor);
+        const auto xi = element.geometry().xi(site.point_id);
+        return thickness_point(element, u_loc, {xi[0], xi[1]}, thickness_factor);
     }
 };
 

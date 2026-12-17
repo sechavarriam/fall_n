@@ -18,7 +18,7 @@
 
 namespace fall_n::fe2 {
 
-struct LocalModelVTKSnapshot {
+struct VtkReport {
     bool written{false};
     std::string mesh_path{};
     std::string gauss_path{};
@@ -28,11 +28,11 @@ struct LocalModelVTKSnapshot {
     std::string current_rebar_path{};
     std::string rebar_tubes_path{};
     std::string current_rebar_tubes_path{};
-    std::size_t crack_record_count{0};
-    std::size_t visible_crack_record_count{0};
-    std::size_t active_crack_plane_count{0};
-    int last_active_crack_plane_id{0};
-    std::string status_label{"not_written"};
+    std::size_t num_cracks{0};
+    std::size_t num_visible{0};
+    std::size_t num_planes{0};
+    int last_plane_id{0};
+    std::string status{"not_written"};
 };
 
 }  // namespace fall_n::fe2

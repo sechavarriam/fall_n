@@ -43,16 +43,16 @@ run_case_fe2(bool two_way, const std::string& out_dir,
     }
     std::filesystem::create_directories(out_dir + "/recorders");
     solve::MaxStrain damage_crit{EPS_YIELD};
-    io::FiberHysteresisRecorder<StructModel> hysteresis_rec{
+    io::FiberRecorder<StructModel> hysteresis_rec{
         damage_crit, classify_table_fiber, {}, 5, 1};
     FE2RecorderBuffers recorder_buffers =
         initialize_fe2_recorders(out_dir, analysis);
-    io::vtk::PVDWriter pvd_fe2{out_dir + "/vtk/table_fe2"};
+    io::vtk::PvdWriter pvd_fe2{out_dir + "/vtk/table_fe2"};
 
     auto beam_profile =
-        io::vtk::RectangularSectionProfile<2>{COL_B, COL_H};
+        io::vtk::RectangleOutline<2>{COL_B, COL_H};
     auto shell_profile =
-        io::vtk::ShellThicknessProfile<3>{};
+        io::vtk::ThicknessSamples<3>{};
 
     auto scheme = solve::make_control(
         [&slab_corners, &cfg]
@@ -138,14 +138,14 @@ run_case_fe2(bool two_way, const std::string& out_dir,
         if (write_global_vtk
             && ((step - 1) % cfg.global_output_interval == 0))
         {
-            io::vtk::StructuralVTMExporter vtm{
+            io::vtk::FrameExporter vtm{
                 model, beam_profile, shell_profile};
             vtm.set_displacement(model.displacement());
             vtm.set_yield_strain(EPS_YIELD);
             const auto vtm_file = std::format(
                 "{}/vtk/table_fe2_{:04d}.vtm", out_dir, step);
             vtm.write(vtm_file);
-            pvd_fe2.add_timestep(p, vtm_file);
+            pvd_fe2.add(p, vtm_file);
         }
 
         if (step % 5 == 0 || step == executed_steps) {

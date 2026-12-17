@@ -32,7 +32,7 @@ namespace fall_n::io {
 
 /// Extract the translational displacement at a node (first 3 DOFs).
 template <typename ModelT>
-Eigen::Vector3d nodal_translation(const ModelT& model, std::size_t node_id) {
+Eigen::Vector3d translation(const ModelT& model, std::size_t node_id) {
     const auto& node = model.domain().node(node_id);
     const auto  dofs = node.dofs();
 
@@ -67,21 +67,21 @@ double nodal_dof_value(const ModelT& model, Vec vec, std::size_t node_id, std::s
 
 /// Maximum Euclidean norm of the translational displacement over all nodes.
 template <typename ModelT>
-double max_translation_norm(const ModelT& model) {
+double max_translation(const ModelT& model) {
     double max_u = 0.0;
     for (const auto& node : model.domain().nodes())
-        max_u = std::max(max_u, nodal_translation(model, node.id()).norm());
+        max_u = std::max(max_u, translation(model, node.id()).norm());
     return max_u;
 }
 
 /// Maximum absolute value of a single displacement component over all nodes.
 template <typename ModelT>
-double max_component_abs(const ModelT& model, std::size_t comp) {
+double max_component(const ModelT& model, std::size_t comp) {
     double max_u = 0.0;
     for (const auto& node : model.domain().nodes()) {
         max_u = std::max(
             max_u,
-            std::abs(nodal_translation(model, node.id())[static_cast<Eigen::Index>(comp)]));
+            std::abs(translation(model, node.id())[static_cast<Eigen::Index>(comp)]));
     }
     return max_u;
 }
