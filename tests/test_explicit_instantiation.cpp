@@ -18,6 +18,14 @@
 #include "header_files.hh"
 
 #include <fall_n/mat/KoBathePlaneStress.hh>
+#include <fall_n/solve/ArcLength.hh>
+#include <fall_n/io/ElementRecorder.hh>
+#include <fall_n/io/EnergyRecorder.hh>
+#include <fall_n/io/FiberRecorder.hh>
+#include <fall_n/io/NodeRecorder.hh>
+#include <fall_n/io/PeakTracker.hh>
+#include <fall_n/io/Progress.hh>
+#include <fall_n/io/vtk/Recovery.hh>
 
 namespace fall_n::elem {
 
@@ -55,6 +63,25 @@ template class fall_n::mat::detail::Holder<fall_n::mat::Instance<fall_n::mat::Ko
                                            fall_n::mat::InelasticUpdate>;
 template class fall_n::mat::detail::Holder<fall_n::mat::Instance<fall_n::mat::MenegottoPinto>,
                                            fall_n::mat::InelasticUpdate>;
+
+// Analyses, solvers and observers. Several of their members have no caller in the library or
+// its tests (the three-argument DynamicAnalysis::solve, ArcLength::solve_n_steps, the element
+// and energy recorders, the beam recovery that the frame exporter does not use), so a name a
+// rename leaves stale in them fails here and not at the first user.
+using FrameModelT = fall_n::Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, 6,
+                                  SingleElementPolicy<fall_n::elem::StructuralElement>>;
+template class fall_n::LinearAnalysis<fall_n::mat::Solid3D>;
+template class fall_n::NonlinearAnalysis<fall_n::mat::Solid3D>;
+template class fall_n::DynamicAnalysis<fall_n::mat::Solid3D>;
+template class fall_n::solve::ArcLength<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>;
+template class fall_n::io::Progress<FrameModelT>;
+template class fall_n::io::NodeRecorder<FrameModelT>;
+template class fall_n::io::ElementRecorder<FrameModelT>;
+template class fall_n::io::EnergyRecorder<FrameModelT>;
+template class fall_n::io::PeakTracker<FrameModelT>;
+template class fall_n::io::FiberRecorder<FrameModelT>;
+template class fall_n::io::DamageTracker<FrameModelT>;
+template struct fall_n::io::vtk::Reduction<fall_n::elem::TimoshenkoBeam<2>>;
 
 namespace {
 
