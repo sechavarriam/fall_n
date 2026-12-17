@@ -812,7 +812,7 @@ private:
         if constexpr (requires(MacroSolverT& solver, double dp) {
                           { solver.get_increment_size() }
                               -> std::convertible_to<double>;
-                          solver.set_increment_size(dp);
+                          solver.set_increment_size(dp); solver.get_snes();
                       }) {
             return true;
         } else {
@@ -825,7 +825,7 @@ private:
         if constexpr (requires(MacroSolverT& solver, double dt) {
                           { solver.get_time_step() }
                               -> std::convertible_to<double>;
-                          solver.set_time_step(dt);
+                          solver.set_time_step(dt); solver.get_ts();
                       }) {
             return true;
         } else {
@@ -837,12 +837,12 @@ private:
     {
         if constexpr (requires(MacroSolverT& solver) {
                           { solver.get_time_step() }
-                              -> std::convertible_to<double>;
+                              -> std::convertible_to<double>; solver.get_ts();
                       }) {
             return macro_solver_->get_time_step();
         } else if constexpr (requires(MacroSolverT& solver) {
                                  { solver.get_increment_size() }
-                                     -> std::convertible_to<double>;
+                                     -> std::convertible_to<double>; solver.get_snes();
                              }) {
             return macro_solver_->get_increment_size();
         } else {
@@ -856,11 +856,11 @@ private:
             return;
         }
         if constexpr (requires(MacroSolverT& solver, double dt) {
-                          solver.set_time_step(dt);
+                          solver.set_time_step(dt); solver.get_ts();
                       }) {
             macro_solver_->set_time_step(increment);
         } else if constexpr (requires(MacroSolverT& solver, double dp) {
-                                 solver.set_increment_size(dp);
+                                 solver.set_increment_size(dp); solver.get_snes();
                              }) {
             macro_solver_->set_increment_size(increment);
         }
@@ -1283,7 +1283,7 @@ private:
         bool macro_trial_increment_available = false;
         if constexpr (requires(MacroSolverT& solver) {
                           { solver.get_increment_size() }
-                              -> std::convertible_to<double>;
+                              -> std::convertible_to<double>; solver.get_snes();
                       }) {
             macro_trial_increment = macro_solver_->get_increment_size();
             macro_trial_increment_available = macro_trial_increment > 0.0;
@@ -1330,7 +1330,7 @@ private:
                                       double requested_increment) -> bool {
                 macro_solver_->restore_checkpoint(macro_checkpoint);
                 if constexpr (requires(MacroSolverT& solver, double dp) {
-                                  solver.set_increment_size(dp);
+                                  solver.set_increment_size(dp); solver.get_snes();
                               }) {
                     if (requested_increment > 0.0) {
                         macro_solver_->set_increment_size(requested_increment);
@@ -1342,7 +1342,7 @@ private:
                 if constexpr (requires(MacroSolverT& solver, double dp) {
                                   { solver.get_increment_size() }
                                       -> std::convertible_to<double>;
-                                  solver.set_increment_size(dp);
+                                  solver.set_increment_size(dp); solver.get_snes();
                               }) {
                     if (requested_increment > 0.0
                         && macro_step_target_time > macro_step_start_time)
@@ -1804,7 +1804,7 @@ private:
                 if constexpr (requires(MacroSolverT& solver, double dp) {
                                   { solver.get_increment_size() }
                                       -> std::convertible_to<double>;
-                                  solver.set_increment_size(dp);
+                                  solver.set_increment_size(dp); solver.get_snes();
                               }) {
                     if (macro_trial_increment > 0.0) {
                         macro_solver_->set_increment_size(
