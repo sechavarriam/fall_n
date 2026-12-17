@@ -1,5 +1,13 @@
 #pragma once
 
+/// \file
+/// fall_n::fe2::detail::ReactionHomogenizer, the boundary-reaction homogenization of a continuum
+/// local block driven by rigid motions of its end faces: section resultants from the internal
+/// forces at the face-B nodes, and the 6 × 6 section tangent by static condensation of the
+/// assembled stiffness onto the rigid motions of face B or by finite differences of the
+/// resultants, optionally checked against each other (TangentReport)
+/// [Kouznetsova2001_MicroMacroHeterogeneous] [GolubVanLoan2013_MatrixComputations].
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -24,83 +32,154 @@
 
 namespace fall_n::fe2::detail {
 
+/// Homogenizer that reads the section resultants and the section tangent of a continuum local
+/// block from the boundary reactions of its face B.
+///
+/// The block is driven by rigid motions of its end faces A and B (FaceWriter). Resultants and
+/// tangent are those of face B, ordered s_B = [N, M_y, M_z, V_y, V_z, M_x] with moments about the
+/// centroid of face B, and the tangent D_B = ∂s_B/∂e_B is taken with respect to the face-B DOFs
+/// per unit length e_B = (q_B − q_A) / L with face A held fixed (q ordered as
+/// [u_x, θ_y, θ_z, u_y, u_z, θ_x], L the distance between the face centroids).
+///
+/// - resultants(): s_B from the internal nodal forces of the face-B nodes, s_B = Tᵀ r_B.
+/// - Condensed route: D_B = L Tᵀ (K_cc − K_cf K_ff⁻¹ K_fc) T, with T the transfer of the six
+///   rigid motions of face B to the constrained DOFs [Kouznetsova2001_MicroMacroHeterogeneous].
+/// - Finite-difference route: central differences of s_B under perturbations ±h_j L of the
+///   face-B DOFs, one-sided where only one perturbed solve converges.
+///
+/// TangentMode chooses the route and whether the condensed tangent is checked against the
+/// finite-difference one. Every tangent is symmetrized and corrected as the Correction says
+/// (finalize_tangent_). The object is a light view: it owns none of the pointers and PETSc
+/// handles it holds, and ContinuumLocal builds one per request.
+///
+/// \tparam ModelT     assembled local model: dm(), displacement() and prescribed() (local PETSc
+///                    vectors), elements() with gather, K_T, dofs, add_internal_force, revert,
+///                    and is_constrained(node, dof)
+/// \tparam SubModelT  local domain (LocalDomain): face_a and face_b (SectionKinematics), the
+///                    face-B node list nodes_b and imposed values bc_b, domain, and grid with
+///                    width and height
 template <typename ModelT, typename SubModelT>
 class ReactionHomogenizer {
 public:
+    /// Sparse matrix type of the assembled local stiffness and of its blocks.
     using sparse_type = Eigen::SparseMatrix<double>;
 
+    /// Section tangent produced by one of the routes, with its diagnostics.
+    ///
+    /// The tangent entries are in [F], [F·L] and [F·L²]; finite-difference steps are in
+    /// generalized strain ([-] for ε and γ, [1/L] for κ and φ').
     struct TangentReport {
+        /// Section tangent D_B after symmetrization and correction.
         Eigen::Matrix<double, 6, 6> tangent{
             Eigen::Matrix<double, 6, 6>::Zero()};
+        /// Finite-difference steps h_j; zero for the condensed route.
         std::array<double, 6> perturbation_sizes{};
+        /// Column j was formed (condensed: transfer column nonzero and the column finite;
+        /// finite differences: at least one perturbed solve converged).
         std::array<bool, 6> column_valid{};
+        /// Condensed: same as column_valid. Finite differences: column j used central
+        /// differences.
         std::array<bool, 6> column_central{};
+        /// Column gaps between the condensed and the finite-difference tangent [-].
         std::array<double, 6> validation_column_gaps{};
+        /// Row weights of the gap norm (GapScales).
         std::array<double, 6> validation_row_scales{
             {1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
+        /// Column weights of the gap norm (GapScales).
         std::array<double, 6> validation_column_scales{
             {1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
+        /// ‖D − Dᵀ‖_F before symmetrization, in the units of D.
         double asymmetry{0.0};
+        /// Relative residual of the K_ff solve of the condensed route [-].
         double condensed_solve_residual{0.0};
+        /// The symbolic factorization of K_ff was reused from the workspace.
         bool condensed_pattern_reused{false};
+        /// Symbolic factorizations counted by the workspace.
         std::size_t condensed_symbolic_factorizations{0};
+        /// Tolerance of the relative gap applied by the check [-].
         double validation_relative_tolerance{0.0};
+        /// Tolerance of the largest column gap applied by the check [-].
         double validation_max_column_tolerance{0.0};
+        /// Relative gap between the condensed and the finite-difference tangent [-].
         double validation_relative_gap{0.0};
+        /// Largest column gap between the condensed and the finite-difference tangent [-].
         double validation_max_column_gap{0.0};
+        /// Perturbed solves that did not converge.
         int num_failed{0};
+        /// The correction changed the symmetric tangent by more than 10⁻¹² in Frobenius norm.
         bool regularized{false};
+        /// Route that produced `tangent`.
         TangentScheme scheme{
             TangentScheme::unknown};
+        /// Tangent mode that was requested.
         TangentMode mode{
             TangentMode::condensed};
+        /// Outcome of the condensed route (forced_fd when it was skipped, rejected when the
+        /// check replaced it).
         CondensationStatus condensed_status{
             CondensationStatus::not_attempted};
+        /// Outcome of the check (TangentMode::checked only).
         CheckStatus validation_status{
             CheckStatus::not_requested};
+        /// Norm of the check.
         Norm validation_norm{
             Norm::state_weighted};
     };
 
 private:
+    /// Outcome of the condensed route: the report when it succeeded, the status and the
+    /// residual of the K_ff solve.
     struct CondensedAttemptResult {
-        std::optional<TangentReport> diagnostics{};
+        std::optional<TangentReport> diagnostics{};   ///< report; empty when the route failed
         CondensationStatus status{
-            CondensationStatus::not_attempted};
-        double solve_residual{0.0};
+            CondensationStatus::not_attempted};       ///< outcome of the route
+        double solve_residual{0.0};                   ///< relative residual of the K_ff solve
     };
 
+    /// Outcome of the assembly of the local stiffness K.
     struct LocalAssemblyResult {
-        std::optional<sparse_type> tangent{};
+        std::optional<sparse_type> tangent{};         ///< K; empty when the assembly failed
         CondensationStatus status{
-            CondensationStatus::not_attempted};
+            CondensationStatus::not_attempted};       ///< outcome of the assembly
     };
 
-    ModelT* model_{nullptr};
-    SubModelT* sub_{nullptr};
+    ModelT* model_{nullptr};      ///< assembled local model (not owned)
+    SubModelT* sub_{nullptr};     ///< local domain with the face data (not owned)
+    /// Solution vector of the local nonlinear solver, global layout without the imposed values
+    /// (PETSc handle, not owned).
     Vec displacement_{nullptr};
-    Vec displacement_work_{nullptr};
+    Vec displacement_work_{nullptr};   ///< scratch copy of displacement_ (not owned, overwritten)
+    /// Scratch copy of the imposed values of the model (not owned, overwritten).
     Vec imposed_work_{nullptr};
-    SNES snes_{nullptr};
+    SNES snes_{nullptr};          ///< nonlinear solver of the block, used for the perturbed solves
+    /// Correction applied to every symmetrized tangent (finalize_tangent_).
     Correction regularization_policy_{
         Correction::diagonal_floor};
+    /// Floor of the correction, in the units of the tangent entries it is compared with.
     double diagonal_floor_{1.0};
+    /// Route of the tangent (condensed, checked or finite differences only).
     TangentMode tangent_mode_{
         TangentMode::condensed};
+    /// Largest accepted relative gap of the check [-].
     double tangent_validation_relative_tolerance_{1.0e-1};
+    /// Largest accepted column gap of the check [-].
     double tangent_validation_max_column_tolerance_{5.0e-1};
+    /// Norm of the check (GapScales).
     Norm tangent_validation_norm_{
         Norm::state_weighted};
-    double section_width_{0.0};
-    double section_height_{0.0};
+    double section_width_{0.0};    ///< section width for the gap weights [L]; 0 uses the grid
+    double section_height_{0.0};   ///< section height for the gap weights [L]; 0 uses the grid
+    /// Rebar–host ties of the block (not owned, may be null).
     const std::vector<rc::Tie>* penalty_couplings_{nullptr};
-    double alpha_penalty_{0.0};
-    rc::BondSlip penalty_coupling_law_{};
-    FaceWriter<ModelT, SubModelT> bc_applicator_{};
-    StateOps<ModelT> state_ops_{};
+    double alpha_penalty_{0.0};    ///< penalty stiffness α of the ties [F/L]
+    rc::BondSlip penalty_coupling_law_{};   ///< bond law of the ties
+    FaceWriter<ModelT, SubModelT> bc_applicator_{};   ///< writes the face motions as imposed values
+    StateOps<ModelT> state_ops_{};   ///< revert and synchronization of the model state
+    /// Workspace that keeps the factorization pattern of K_ff (not owned, may be null).
     math::SchurWorkspace<sparse_type>*
         condensed_workspace_{nullptr};
 
+    /// Relative face DOFs q_B − q_A, ordered [u_x, θ_y, θ_z, u_y, u_z, θ_x] ([L], [rad]).
     [[nodiscard]] static Eigen::Vector<double, 6>
     relative_generalized_dofs_(const SectionKinematics& kin_A,
                                const SectionKinematics& kin_B)
@@ -115,6 +194,8 @@ private:
         return q;
     }
 
+    /// Span length L = max(|c_B − c_A|, ε) between the face centroids [L], ε the machine
+    /// epsilon, so that dividing by L stays finite.
     [[nodiscard]] static double characteristic_length_(
         const SectionKinematics& kin_A,
         const SectionKinematics& kin_B)
@@ -124,6 +205,19 @@ private:
             std::numeric_limits<double>::epsilon());
     }
 
+    /// Finite-difference step h_j of face-B DOF j, as a generalized strain.
+    ///
+    /// The face DOF moves by Δq_j = h_j L = max(Δ₀, 10⁻³ max(|q_B,j − q_A,j|, Δ₀)) with
+    /// Δ₀ = max(h_pert L, 10⁻⁹ max(1, L)): at least h_pert L, and at least 10⁻³ of the current
+    /// relative face DOF. In the units of the strain, h_j = h_pert for a small state. Δ₀ is a
+    /// length and is applied to the rotations as radians, so the rotational steps, and the
+    /// curvature and twist steps h_j = Δθ / L, depend on the unit of length.
+    ///
+    /// \param component              DOF index j, ordered as q
+    /// \param reference_dofs         relative face DOFs q_B − q_A ([L], [rad])
+    /// \param characteristic_length  span length L [L]
+    /// \param requested_h_pert       base step h_pert [-]
+    /// \return h_j ([-] or [1/L])
     [[nodiscard]] static double adaptive_generalized_step_(
         int component,
         const Eigen::Vector<double, 6>& reference_dofs,
@@ -140,6 +234,8 @@ private:
              / characteristic_length;
     }
 
+    /// Adds `delta_dof` to DOF `component` of face B (ordered as q: u_x, θ_y, θ_z, u_y, u_z,
+    /// θ_x; [L] or [rad]). An index outside 0..5 is ignored.
     static void apply_generalized_perturbation_(SectionKinematics& kin_B,
                                                 int component,
                                                 double delta_dof)
@@ -155,6 +251,7 @@ private:
         }
     }
 
+    /// Relative gap ‖a − b‖ / max(1, ‖a‖, ‖b‖) of two resultant vectors [-].
     [[nodiscard]] static double relative_vector_gap_(
         const Eigen::Vector<double, 6>& lhs,
         const Eigen::Vector<double, 6>& rhs)
@@ -163,6 +260,8 @@ private:
         return (lhs - rhs).norm() / denom;
     }
 
+    /// Section width for the gap weights [L]: section_width_ when positive and finite, else the
+    /// width of the block grid, else 0.
     [[nodiscard]] double validation_width_() const
     {
         if (std::isfinite(section_width_) && section_width_ > 0.0) {
@@ -174,6 +273,7 @@ private:
         return 0.0;
     }
 
+    /// Section height for the gap weights [L], chosen like validation_width_().
     [[nodiscard]] double validation_height_() const
     {
         if (std::isfinite(section_height_) && section_height_ > 0.0) {
@@ -185,6 +285,9 @@ private:
         return 0.0;
     }
 
+    /// Row and column weights of the check (make_scales) for the configured norm, the section
+    /// size and a reference state: the relative face DOFs per unit length and the resultants of
+    /// the base state.
     [[nodiscard]] GapScales validation_scales_(
         const Eigen::Vector<double, 6>& reference_generalized_state =
             Eigen::Vector<double, 6>::Zero(),
@@ -199,6 +302,11 @@ private:
             reference_generalized_force);
     }
 
+    /// Returns the block to the base state after a perturbed solve.
+    ///
+    /// Reverts the material state of every element to its last committed state, copies the
+    /// saved solution and imposed values back and synchronizes the model displacement. The next
+    /// evaluation computes the trial state again from the restored displacement.
     void restore_tangent_baseline_state_() const
     {
         if (!model_) {
@@ -211,13 +319,15 @@ private:
         state_ops_.sync();
     }
 
+    /// Split of the local DOFs of the block into free and constrained ones.
     struct ConstraintPartition {
-        std::vector<Eigen::Index> free_dofs{};
-        std::vector<Eigen::Index> constrained_dofs{};
-        std::vector<int> local_to_free{};
-        std::vector<int> local_to_constrained{};
+        std::vector<Eigen::Index> free_dofs{};          ///< local indices of the free DOFs
+        std::vector<Eigen::Index> constrained_dofs{};   ///< local indices of the constrained DOFs
+        std::vector<int> local_to_free{};          ///< local index → free position, or −1
+        std::vector<int> local_to_constrained{};   ///< local index → constrained position, or −1
     };
 
+    /// Whether the index range [offset, offset + width) lies inside [0, size).
     [[nodiscard]] static bool valid_local_range_(PetscInt offset,
                                                  PetscInt width,
                                                  Eigen::Index size)
@@ -227,6 +337,8 @@ private:
             && static_cast<Eigen::Index>(offset + width) <= size;
     }
 
+    /// Splits the local DOFs of the domain nodes into free and constrained ones by
+    /// Model::is_constrained, in node order. Empty when there is no model or no local DOF.
     [[nodiscard]] ConstraintPartition build_constraint_partition_() const
     {
         ConstraintPartition partition;
@@ -272,6 +384,19 @@ private:
         return partition;
     }
 
+    /// Transfer T (n_c × 6) of the six rigid motions of face B, the z_max face of the block, to
+    /// the constrained DOFs.
+    ///
+    /// A face-B node at offset (y, z) from the face-B centroid, in the face frame, moves under a
+    /// unit face DOF by the linearized rigid motion
+    ///
+    ///     u_x: (1, 0, 0),  θ_y: (z, 0, 0),  θ_z: (−y, 0, 0),
+    ///     u_y: (0, 1, 0),  u_z: (0, 0, 1),  θ_x: (0, −z, y),
+    ///
+    /// rotated to the global frame by Rᵀ. Row k of T holds the component of that motion at
+    /// constrained DOF k; the rows of the other constrained DOFs (face A and any further
+    /// constraint) are zero, so face A stays fixed. The same lever arms give s_B = Tᵀ r_B for the
+    /// reactions r_B of resultants().
     [[nodiscard]] Eigen::MatrixXd
     build_max_face_transfer_(const ConstraintPartition& partition) const
     {
@@ -343,6 +468,7 @@ private:
         return T;
     }
 
+    /// Appends (row, col, value) to `triplets` when the value is not zero.
     static void append_triplet_(std::vector<Eigen::Triplet<double>>& triplets,
                                 Eigen::Index row,
                                 Eigen::Index col,
@@ -353,10 +479,17 @@ private:
         }
     }
 
-    // Adds the stiffness of the rebar-host couplings. Each direction of a
-    // coupling takes the tangent of the coupling law at its current gap, as
-    // the SNES Jacobian does, so the condensed operator linearizes the same
-    // residual. Without bond slip the tangent is the penalty alpha.
+    /// Adds the stiffness of the rebar–host ties to `triplets`.
+    ///
+    /// A tie couples a bar point r to host points h_i with weights N_i. Each direction d takes
+    /// the tangent k_d of the bond law at its current gap, as the Jacobian of the nonlinear
+    /// solver does, so the condensed operator linearizes the same residual; without bond slip
+    /// k_d = α. The contributions are K_rr += k_d, K_rh_i = K_h_ir −= k_d N_i and
+    /// K_h_ih_j += k_d N_i N_j. Points without DOFs or outside the local range are skipped.
+    ///
+    /// \param triplets    triplet list of the local stiffness (appended to)
+    /// \param local_size  number of local DOFs
+    /// \param u_local     total local displacement at which the gaps are read
     void append_penalty_coupling_triplets_(
         std::vector<Eigen::Triplet<double>>& triplets,
         Eigen::Index local_size,
@@ -458,6 +591,12 @@ private:
         FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_arr));
     }
 
+    /// Assembles the local stiffness K = Σ_e K_T,e(u_e) + K_ties at the current displacement.
+    ///
+    /// Synchronizes the model displacement first and sums duplicate entries. Fails with
+    /// missing_model, assembly_failed (no local DOF), missing_tangent (an empty element
+    /// stiffness), size_mismatch (element stiffness and DOF list disagree) or bad_index (a DOF
+    /// outside the local range).
     [[nodiscard]] LocalAssemblyResult
     assemble_sparse_local_tangent_() const
     {
@@ -528,6 +667,14 @@ private:
         return result;
     }
 
+    /// Symmetrizes the tangent of `diagnostics` and applies the configured correction.
+    ///
+    /// Records asymmetry = ‖D − Dᵀ‖_F, then D ← ½(D + Dᵀ). Correction::spd_projection raises the
+    /// eigenvalues of D below diagonal_floor_ to it; Correction::diagonal_floor raises the
+    /// diagonal entries below diagonal_floor_ to it; any other value leaves D as it is. The floor
+    /// is one number compared with eigenvalues or entries of mixed units ([F], [F·L²]), so its
+    /// effect depends on the unit system. regularized records whether D changed by more than
+    /// 10⁻¹² in Frobenius norm.
     void finalize_tangent_(TangentReport& diagnostics) const
     {
         diagnostics.asymmetry =
@@ -564,6 +711,8 @@ private:
             > 1.0e-12;
     }
 
+    /// Status of the condensed route for an outcome of math::apply_condensed_operator;
+    /// invalid_input maps to assembly_failed.
     [[nodiscard]] static CondensationStatus
     condensed_status_from_sparse_schur_(
         math::SchurStatus status)
@@ -583,6 +732,19 @@ private:
         return CondensationStatus::assembly_failed;
     }
 
+    /// Condensed route: D_B = L Tᵀ (K_cc − K_cf K_ff⁻¹ K_fc) T at the current state.
+    ///
+    /// Assembles K (assemble_sparse_local_tangent_), splits it into free (f) and constrained (c)
+    /// blocks, builds T (build_max_face_transfer_) and forms S T = K_cc T − K_cf K_ff⁻¹ K_fc T by
+    /// a sparse LU solve with K_ff (math::apply_condensed_operator, relative residual tolerance
+    /// 10⁻⁸) [GolubVanLoan2013_MatrixComputations]; without free DOFs S T = K_cc T. The factor
+    /// L turns the stiffness with respect to q into the derivative with respect to e_B = q / L
+    /// [Kouznetsova2001_MicroMacroHeterogeneous]. A column is valid when its transfer column
+    /// has norm above 10⁻¹⁴ and the tangent column is finite. The tangent is then finalized
+    /// (finalize_tangent_).
+    ///
+    /// \return the report on success; otherwise the status (missing_model, the assembly
+    ///         statuses, no_constraints, zero_transfer or the outcome of the K_ff solve)
     [[nodiscard]] CondensedAttemptResult
     compute_linearized_condensed_tangent_() const
     {
@@ -711,12 +873,10 @@ private:
             tangent_validation_max_column_tolerance_;
         diagnostics.condensed_status = CondensationStatus::success;
         diagnostics.condensed_solve_residual = attempt.solve_residual;
-        // T^T K_cond T es la rigidez respecto de los grados de libertad
-        // generalizados de la cara (desplazamiento y rotacion unitarios).
-        // La tangente seccional es la derivada respecto de la deformacion
-        // generalizada e = q / L, igual que en la ruta por diferencias
-        // finitas, que perturba q en h * L y divide por h. Sin este factor
-        // las dos rutas solo coinciden con tramos de longitud unitaria.
+        // Tᵀ S T is the stiffness with respect to the face DOFs q (unit displacement and unit
+        // rotation). The section tangent is the derivative with respect to the generalized
+        // strain e = q / L, as in the finite-difference route, which perturbs q by h L and
+        // divides by h. Without the factor L the two routes agree only for a unit span.
         const double beam_length =
             sub_ ? characteristic_length_(sub_->face_a, sub_->face_b) : 1.0;
         diagnostics.tangent =
@@ -738,6 +898,24 @@ private:
         return attempt;
     }
 
+    /// Finite-difference route: D_B by perturbed solves of the block.
+    ///
+    /// Reads the base resultants s_0, saves the solution and the imposed values, and for each
+    /// face-B DOF j moves face B by +h_j L and by −h_j L (h_j of adaptive_generalized_step_),
+    /// with face A fixed. Each perturbed state is solved by the nonlinear solver from the base
+    /// solution; a converged solve gives s_± = resultants(), and every solve is followed by
+    /// restore_tangent_baseline_state_(). Column j is
+    ///
+    ///     (s_+ − s_−) / (2 h_j)   when both solves converge (central),
+    ///     (s_+ − s_0) / h_j       or   (s_0 − s_−) / h_j   when only one does,
+    ///
+    /// and stays zero and invalid when neither does; each failed solve counts in num_failed.
+    /// The faces, the solution and the imposed values of the base state are written back at
+    /// the end, and the tangent is finalized (finalize_tangent_).
+    ///
+    /// \param h_pert  base step [-] (adaptive_generalized_step_)
+    /// \return the report; a zero tangent with every column invalid and status missing_model
+    ///         when the model, the domain, a vector or the solver is missing
     [[nodiscard]] TangentReport
     compute_adaptive_fd_tangent_(double h_pert) const
     {
@@ -827,6 +1005,8 @@ private:
         return diagnostics;
     }
 
+    /// Whether a finite-difference report can serve as the reference of the check: every
+    /// column valid and central and the tangent finite.
     [[nodiscard]] static bool fd_validation_reference_available_(
         const TangentReport& diagnostics)
     {
@@ -845,6 +1025,20 @@ private:
             && diagnostics.tangent.allFinite();
     }
 
+    /// TangentMode::checked: condensed tangent checked against the finite-difference tangent.
+    ///
+    /// If the condensed route fails, returns the finite-difference report with the failure
+    /// status and the check left not_requested. Otherwise measures the weighted gaps between
+    /// the two tangents (measure_gap with the weights of validation_scales_()) and returns the
+    /// condensed report with CheckStatus::no_reference when the finite-difference tangent is
+    /// not a full central reference, CheckStatus::accepted when the relative gap and the largest
+    /// column gap are within their tolerances, and CheckStatus::no_reference again when the
+    /// resultants after the perturbed solves differ from the base ones by more than 10⁻¹⁰
+    /// (relative_vector_gap_). In the remaining case it returns the finite-difference report
+    /// with CheckStatus::rejected, condensed_status rejected and the gaps of the check.
+    ///
+    /// \param h_pert  base step of the finite-difference route [-]
+    /// \return the report chosen by the check
     [[nodiscard]] TangentReport
     compute_validated_condensed_tangent_(double h_pert) const
     {
@@ -947,8 +1141,40 @@ private:
     }
 
 public:
+    /// Empty homogenizer: resultants() returns zero and response() reports not_ready.
     ReactionHomogenizer() = default;
 
+    /// Homogenizer of one block in its current state.
+    ///
+    /// \param model                                    assembled local model (not owned)
+    /// \param sub                                      local domain with the face data (not
+    ///                                                 owned); its faces are moved and restored
+    ///                                                 by the finite-difference route
+    /// \param displacement                             solution vector of the block's solver
+    ///                                                 (PETSc handle, not owned)
+    /// \param displacement_work                        scratch vector of the same layout (not
+    ///                                                 owned, overwritten)
+    /// \param imposed_work                             scratch vector of the imposed-value layout
+    ///                                                 (not owned, overwritten)
+    /// \param snes                                     nonlinear solver of the block (not owned)
+    /// \param regularization_policy                    correction of every tangent
+    /// \param diagonal_floor                           floor of the correction, in the units of
+    ///                                                 the tangent entries
+    /// \param tangent_mode                             route of the tangent
+    /// \param tangent_validation_relative_tolerance    largest accepted relative gap [-]
+    /// \param tangent_validation_max_column_tolerance  largest accepted column gap [-]
+    /// \param tangent_validation_norm                  norm of the check
+    /// \param section_width                            section width for the gap weights [L];
+    ///                                                 0 uses the grid width
+    /// \param section_height                           section height for the gap weights [L];
+    ///                                                 0 uses the grid height
+    /// \param penalty_couplings                        rebar–host ties (not owned, may be null)
+    /// \param alpha_penalty                            penalty stiffness α of the ties [F/L]
+    /// \param penalty_coupling_law                     bond law of the ties
+    /// \param bc_applicator                            writer of the face motions (copied)
+    /// \param state_ops                                revert and synchronization (copied)
+    /// \param condensed_workspace                      workspace of the K_ff factorization (not
+    ///                                                 owned, may be null)
     ReactionHomogenizer(
         ModelT* model,
         SubModelT* sub,
@@ -995,6 +1221,20 @@ public:
         , condensed_workspace_{condensed_workspace}
     {}
 
+    /// Section resultants of face B from the internal forces of the block.
+    ///
+    /// With the total displacement u = solution + imposed values, f = Σ_e f_int,e(u) and the
+    /// face-B nodes n of the imposed list:
+    ///
+    ///     F = Σ_n f_n,      M = Σ_n (X_n − c_B) × f_n,
+    ///
+    /// with X_n the reference coordinates and c_B the reference centroid of face B (small-
+    /// displacement lever arms). With F' = R F and M' = R M in the face frame,
+    /// s_B = [F'_x, M'_y, M'_z, F'_y, F'_z, M'_x]. The forces of the rebar–host ties are not
+    /// added. Return codes of the PETSc calls are not checked here.
+    ///
+    /// \return s_B = [N, M_y, M_z, V_y, V_z, M_x] ([F], [F·L]); zero when the model, the domain or
+    ///         the solution vector is missing
     [[nodiscard]] Eigen::Vector<double, 6> resultants() const
     {
         if (!model_ || !sub_ || !displacement_) {
@@ -1058,6 +1298,15 @@ public:
         return section_forces;
     }
 
+    /// Section tangent D_B by the route of the tangent mode.
+    ///
+    /// TangentMode::fd_only: the finite-difference route, with condensed_status forced_fd.
+    /// TangentMode::checked: compute_validated_condensed_tangent_. TangentMode::condensed: the
+    /// condensed route, or the finite-difference route with the failure status of the
+    /// condensed one when it fails.
+    ///
+    /// \param h_pert  base step of the finite-difference route [-]
+    /// \return the report of the route used
     [[nodiscard]] TangentReport compute_tangent(double h_pert) const
     {
         if (tangent_mode_
@@ -1091,17 +1340,33 @@ public:
         return diagnostics;
     }
 
+    /// Section tangent D_B of compute_tangent() without its diagnostics.
+    ///
+    /// \param h_pert  base step of the finite-difference route [-]
+    /// \return D_B ([F], [F·L], [F·L²])
     [[nodiscard]] Eigen::Matrix<double, 6, 6>
     compute_homogenized_tangent(double h_pert = 1.0e-6) const
     {
         return compute_tangent(h_pert).tangent;
     }
 
+    /// Section resultants s_B; the same as resultants().
     [[nodiscard]] Eigen::Vector<double, 6> compute_homogenized_forces() const
     {
         return resultants();
     }
 
+    /// Section response of the block: s_B, D_B and the diagnostics of the tangent.
+    ///
+    /// Reads the resultants before the tangent. consistent is true when every column is valid,
+    /// the correction changed nothing and the tangent is condensed or fully central. status is
+    /// not_ready without model, domain or solution vector; solve_failed when the tangent and the
+    /// forces are both exactly zero; invalid_operator when a column is invalid; degraded when
+    /// the check had no reference; ok for a condensed tangent that the correction did not
+    /// change; degraded otherwise. strain_ref and the spectral diagnostics are not set.
+    ///
+    /// \param h_pert  base step of the finite-difference route [-]
+    /// \return the response with homogenization reaction
     [[nodiscard]] SectionResponse
     response(double h_pert = 1.0e-6) const
     {
