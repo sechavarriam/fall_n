@@ -1,124 +1,12 @@
 #pragma once
 
-// =============================================================================
-//  ConjugateDownscalingLocalModel — downscaling-operator wrapper for FE² local
-//  models
-// =============================================================================
-//
-//  Wraps any LocalModelAdapter and selects, at run time, how the macro beam
-//  state is transferred down to it:
-//
-//    Kinematic : the wrapped model receives exactly the calls it would receive
-//                without the wrapper, with the same arguments and in the same
-//                order (shut-off property).  The wrapper only keeps a copy of
-//                what went through it.
-//
-//    Dual      : conjugate (moment-controlled) transfer.  The macro bending
-//                moment M_y is the controlled quantity and the curvature
-//                imposed on the local model is inferred from the latest
-//                admissible local secant,
-//
-//                    kappa_dual = M_macro / D_hat,
-//
-//                with D_hat bounded between `secant_floor_ratio` and
-//                `secant_ceiling_ratio` times the elastic stiffness.  This is
-//                the total-secant map of the managed XFEM adapter
-//                (ReducedRCManagedXfemLocalModelAdapter::imposed_curvature_y_),
-//                one substitution per solve, no residual is driven to zero.
-//
-//  The dual curvature is imposed by remapping the face-B section plane before
-//  the wrapped solve (face A is left where the macro scale put it):
-//
-//      L      = |centroid_B - centroid_A|
-//      k_kin  = (theta_y,B - theta_y,A) / L
-//      d      = L * (kappa_dual - k_kin)
-//      theta_y,B += d
-//      u_z,B     -= L * d / 2
-//
-//  The translation correction keeps the mid-span shear distortion
-//  gamma_z = du_z/ds + theta_y of the two-node Timoshenko interpolation, so
-//  the remap changes the bending demand only.
-//
-//  DUAL FORMS.  The total-secant map loses the sign of the stiffness: after a
-//  plastic excursion the local section carries a residual curvature at zero
-//  moment, moment and curvature have opposite signs over part of the
-//  unloading, and kappa = M / D_hat drives the curvature to zero with the
-//  moment.  The incremental form advances from the last accepted state,
-//
-//      kappa = kappa_c + (M_macro - M_c) / D,
-//
-//  where M_c is the local moment of the last accepted solve (so the defect
-//  left by one step enters the next increment) and D is the incremental
-//  secant (M_c - M_cc) / (kappa_c - kappa_cc) of the last accepted increment,
-//  bounded like D_hat and set to the floor when it is not positive.  When the
-//  demanded moment increment opposes the last accepted curvature increment
-//  (a reversal) the predictor is at least the elastic stiffness, which
-//  undershoots the curvature instead of overshooting it.  With
-//  incremental_max_solves > 1 the wrapper repeats the local solve from the
-//  step-start state with secant corrections of the curvature.
-//
-//  ANCHOR OF THE INJECTED LAW.  The two-way loop injects the affine law
-//  S(e) = S_ref + D (e - e_ref) and sets e_ref to the macro strain after the
-//  local model answers.  In Kinematic mode the local model was solved at that
-//  strain.  In Dual mode it was solved at the dual curvature, so handing its
-//  resultants up unchanged anchors the local moment at a curvature the local
-//  model never saw: the injected moment then equals the macro moment at the
-//  macro curvature, the force gate of the loop closes by construction and the
-//  curvature gap between the scales is never fed back.  With
-//  DualAnchor::AppliedStrain the wrapper hands up
-//
-//      S_ref = S_loc + D (e_macro - e_applied),
-//
-//  where the two strains differ in kappa_y only.  The loop then injects
-//  S(e) = S_loc + D (e - e_applied), the linearization of the local response
-//  about the state it was solved at, without any change to the loop.  The
-//  fixed point of the two-way iteration becomes M_macro = M_loc with equal
-//  curvatures, which is the fixed point of the kinematic operator, and the
-//  force gate measures D (kappa_macro - kappa_dual) + (M_loc - M_macro).  The
-//  moment the dual map controls is always the unshifted local moment.
-//
-//  SECANT AND ROLLBACK.  D_hat belongs to the checkpoint.  A staggered
-//  iteration that restores the step-start checkpoint therefore solves again
-//  with the secant of the last accepted step, and the secant is promoted only
-//  when the trial state is committed (commit_trial_state / commit_state).
-//
-//  CONCEPT SURFACE.  MultiscaleAnalysis detects optional capabilities of the
-//  local model with requires-expressions.  Every optional member below is
-//  constrained on the wrapped type having it, so the analysis compiles the
-//  same branches as with the bare model.  The one deliberate exception is
-//  update_macro_section_state(), which the wrapper always offers because the
-//  dual map needs the macro moment.
-//
-//  SECTIONAL WORK.  The wrapper keeps the last face kinematics it imposed and
-//  the last face-B resultants it returned (SectionalWorkSample, also in the
-//  checkpoint).  With rigid faces the boundary work of the local model is
-//  S_B . dq_B + S_A . dq_A; only the face-B term is measured here.
-//
-//  SECTION STATION.  A boundary-reaction local model returns the resultants
-//  of face B, with moments about the centroid of that face, and a tangent
-//  with respect to the face-B DOFs per unit length, e_B = q_B / L.  A two-node
-//  macro element with one section point reads both at mid-span, in terms of
-//  the mid-span generalized strain e.  The two descriptions are related by
-//
-//      e_B = J e,      u_y,B / L = gamma_y + kappa_z L / 2,
-//                      u_z,B / L = gamma_z - kappa_y L / 2,
-//
-//  and virtual work gives the mid-span quantities S = J^T S_B (that is,
-//  M_y = M_y,B - V_z L / 2 and M_z = M_z,B + V_y L / 2) and D = J^T D_B J.
-//  SectionStation::FaceB (default) hands the wrapped response up untouched
-//  (historical behaviour, part of the shut-off property).  MidSpan applies the
-//  reduction to everything the wrapper returns.  In Dual mode the controlled
-//  local moment is always the one the wrapper returns, so with MidSpan it is
-//  the moment work-conjugate to the curvature shift of the face remap.
-//
-//  HOLD.  set_dual_hold(true) makes the dual operator hand the macro
-//  kinematics through, like the kinematic operator, while it keeps recording
-//  the accepted (curvature, moment) pair and its secants.  A driver uses it to
-//  run a one-way warm-up on the kinematic path and release the dual map at the
-//  first coupled step, so the dual map starts from the state the kinematic
-//  operator would have.  The hold is a driving input, outside the checkpoint.
-//
-// =============================================================================
+/// \file
+/// fall_n::fe2::ConjugateLocal, a local model that wraps another fe2::LocalModel and chooses how
+/// the macro section state reaches it: the macro face kinematics as they are (kinematic) or a
+/// curvature inferred from the macro bending moment through a bounded secant (dual), with the
+/// resultants and the tangent read at face B or reduced to mid-span. Also the face remap, the
+/// secant bounds, the mid-span reduction and the sectional-work bookkeeping that it uses
+/// [FeyelChaboche2000_FE2] [Timoshenko1921].
 
 #include <algorithm>
 #include <cmath>
@@ -138,11 +26,20 @@
 
 namespace fall_n::fe2 {
 
+/// Operator that transfers the macro section state to the local model wrapped by ConjugateLocal.
 enum class Downscaling {
-    kinematic,   ///< impose the macro section planes (historical behaviour)
-    dual         ///< control the macro moment, infer the curvature
+    /// The wrapped model receives the macro face kinematics unchanged; the wrapper only
+    /// records them.
+    kinematic,
+    /// The macro bending moment M_y is controlled: the wrapper infers a curvature from it
+    /// (DualForm) and moves face B to that curvature before the solve (remap_faces).
+    dual
 };
 
+/// Label of a Downscaling value.
+///
+/// \param op  operator
+/// \return "kinematic" or "dual"; "unknown" for a value outside the enumeration
 [[nodiscard]] constexpr std::string_view
 to_string(Downscaling op) noexcept
 {
@@ -153,11 +50,25 @@ to_string(Downscaling op) noexcept
     return "unknown";
 }
 
+/// Section at which ConjugateLocal hands the resultants and the tangent up to the macro scale.
+///
+/// A boundary-reaction local model returns the resultants s_B of face B, with moments about the
+/// centroid of that face, and the tangent D_B with respect to the face-B DOFs per unit length
+/// e_B = (q_B − q_A) / L. A two-node macro element with one section point reads both at mid-span,
+/// in terms of the mid-span generalized strain e. midspan_transport, reduce_resultants and
+/// reduce_tangent relate the two descriptions.
 enum class Station {
-    face_b,     ///< resultants and tangent as the wrapped model returns them
-    midspan    ///< reduced to the mid-span section of the two-node span
+    /// s_B and D_B as the wrapped model returns them (Downscaling::kinematic then leaves the
+    /// response untouched).
+    face_b,
+    /// s = Jᵀ s_B and D = Jᵀ D_B J at the mid-span section of the two-node span.
+    midspan
 };
 
+/// Label of a Station value.
+///
+/// \param station  station
+/// \return "face-b" or "midspan"; "unknown" for a value outside the enumeration
 [[nodiscard]] constexpr std::string_view
 to_string(Station station) noexcept
 {
@@ -168,16 +79,32 @@ to_string(Station station) noexcept
     return "unknown";
 }
 
+/// Map from the macro moment M to the curvature κ imposed on the wrapped model in
+/// Downscaling::dual.
 enum class DualForm {
-    /// kappa = M / D_hat, with D_hat = |M_loc / kappa| of the last accepted
-    /// solve.  The map of the managed XFEM adapter.
+    /// κ = M / D̂, with D̂ = |M_loc / κ| of the last accepted solve bounded by bounded_secant;
+    /// the total-secant map that XfemPatch applies. One substitution per solve: no residual is
+    /// driven to zero. The map loses the sign of the stiffness: after a plastic excursion the
+    /// section carries a residual curvature at zero moment, moment and curvature have opposite
+    /// signs over part of the unloading, and κ = M / D̂ drives the curvature to zero with the
+    /// moment.
     total_secant,
-    /// kappa = kappa_c + (M - M_c) / D, from the last accepted curvature
-    /// kappa_c and local moment M_c, with D the incremental secant of the
-    /// last accepted increment.
+    /// κ = κ_c + (M − M_c) / D_Δ from the last accepted curvature κ_c and local moment M_c,
+    /// with D_Δ the incremental secant (M_c − M_cc) / (κ_c − κ_cc) of the last accepted
+    /// increment bounded by bounded_increment (the floor when it is not positive). Because M_c
+    /// is the local moment of the accepted solve, the moment defect left by one step enters the
+    /// next increment. Once two solves have been accepted, a demanded moment increment M − M_c
+    /// that opposes the last accepted curvature increment κ_c − κ_cc (a reversal) raises the
+    /// predictor stiffness to at least EI_e, which undershoots the curvature instead of
+    /// overshooting it. With ConjugateOptions::max_solves > 1 the solve is repeated with secant
+    /// corrections of the curvature (ConjugateLocal::solve_step).
     incremental
 };
 
+/// Label of a DualForm value.
+///
+/// \param form  dual form
+/// \return "total-secant" or "incremental"; "unknown" for a value outside the enumeration
 [[nodiscard]] constexpr std::string_view to_string(DualForm form) noexcept
 {
     switch (form) {
@@ -187,19 +114,33 @@ enum class DualForm {
     return "unknown";
 }
 
+/// Strain at which the affine law handed up in Downscaling::dual is anchored.
+///
+/// The two-way loop injects the affine law s(e) = s_ref + D (e − e_ref) and sets e_ref to the
+/// macro strain after the local model answers. In Downscaling::kinematic the local model was
+/// solved at that strain; in Downscaling::dual it was solved at the dual curvature.
 enum class DualAnchor {
-    /// The local resultants go up as they are.  The coupling loop references
-    /// them to the macro strain, so the injected law takes the local moment
-    /// at the macro curvature although the local model was solved at the dual
-    /// curvature.
+    /// The local resultants go up as they are. The loop references them to the macro strain,
+    /// so the injected law takes the local moment at the macro curvature although the local
+    /// model was solved at the dual curvature: the injected moment equals the macro moment at
+    /// the macro curvature, the force gate of the loop closes by construction, and the
+    /// curvature gap between the scales is never fed back.
     macro_strain,
-    /// The resultants are extrapolated with the local tangent from the
-    /// strain applied to the local model to the macro strain,
-    /// S = S_loc + D (e_macro - e_applied), so the injected law is the
-    /// linearization of the local response about the state it was solved at.
+    /// The resultants are shifted with the local tangent from the strain applied to the local
+    /// model to the macro strain, s_ref = s_loc + D (e_macro − e_applied); the two strains
+    /// differ in κ_y only. The loop then injects s(e) = s_loc + D (e − e_applied), the
+    /// linearization of the local response about the state it was solved at, with no change
+    /// to the loop. The fixed point of the two-way iteration becomes M_macro = M_loc with equal
+    /// curvatures, the fixed point of the kinematic operator, and the force gate measures
+    /// D (e_macro − e_applied) + (s_loc − s_macro). The dual map always controls the unshifted
+    /// local moment. ConjugateLocal::response states the shift that the code applies.
     applied_strain
 };
 
+/// Label of a DualAnchor value.
+///
+/// \param anchor  anchor
+/// \return "macro" or "applied"; "unknown" for a value outside the enumeration
 [[nodiscard]] constexpr std::string_view to_string(DualAnchor anchor) noexcept
 {
     switch (anchor) {
@@ -209,40 +150,47 @@ enum class DualAnchor {
     return "unknown";
 }
 
+/// Options of ConjugateLocal: transfer operator, anchor, station, dual form and secant bounds.
 struct ConjugateOptions {
+    /// Transfer operator; Downscaling::kinematic passes the macro kinematics through.
     Downscaling downscaling{Downscaling::kinematic};
 
-    /// Dual mode: strain at which the law handed up is anchored (see ANCHOR
-    /// OF THE INJECTED LAW above).
+    /// Downscaling::dual: strain at which the law handed up is anchored.
     DualAnchor anchor{DualAnchor::macro_strain};
 
-    /// Station of the resultants and of the tangent handed up to the macro
-    /// scale (see SECTION STATION above).
+    /// Section at which the resultants and the tangent are handed up to the macro scale.
     Station station{Station::face_b};
 
-    /// Form of the dual map (see DUAL FORMS above).
+    /// Downscaling::dual: map from the macro moment to the imposed curvature.
     DualForm form{DualForm::total_secant};
-    /// Incremental form: local solves allowed per solve_step().  With 1 the
-    /// map is one substitution per solve and the moment defect of a step is
-    /// corrected by the next one.  With more, the wrapper restores the
-    /// wrapped model and corrects the curvature until the defect is below
-    /// the tolerance or the solves run out.
+    /// DualForm::incremental: local solves allowed per solve_step() [-]. With 1 the map is one
+    /// substitution per solve and the moment defect of a step is corrected by the next one.
+    /// With more, the wrapper restores the wrapped model to the start of the step and corrects
+    /// the curvature until the defect is within moment_rtol or the solves run out. Must be at
+    /// least 1 in every mode (checked by the constructor).
     int max_solves{1};
-    /// Incremental form: the inner corrections stop when
-    /// |M_loc - M_macro| <= tolerance * (largest |M_macro| handed down so far).
+    /// DualForm::incremental: the inner corrections stop when
+    /// |M_loc − M_macro| ≤ moment_rtol · max |M_macro|, the largest |M_macro| handed down so
+    /// far [-].
     double moment_rtol{1.0e-3};
 
-    /// Elastic flexural stiffness EI_e about the local y axis.  Initial value
-    /// of the secant, fallback when the imposed curvature vanishes, and
-    /// reference of the two bounds.  Must be positive in Dual mode.
+    /// Elastic flexural stiffness EI_e about the local y axis [F·L²]: initial value of both
+    /// secants, fallback when the curvature or its increment vanishes, least predictor
+    /// stiffness at a reversal, and reference of the two bounds. Must be positive and finite in
+    /// Downscaling::dual (checked by the constructor).
     double bending_stiffness{0.0};
+    /// Lower bound of the admitted secants as a fraction of EI_e [-]; the bound is
+    /// max(10⁻¹⁰, secant_floor · EI_e) [F·L²].
     double secant_floor{0.02};
+    /// Upper bound of the admitted secants as a fraction of EI_e [-]; the bound is
+    /// max(lower bound, secant_ceiling · EI_e) [F·L²].
     double secant_ceiling{25.0};
 
-    /// Section passed to the wrapped model when the wrapper itself has to ask
-    /// for the local moment (a commit that was not preceded by a
-    /// section_response() call).  Unused inside MultiscaleAnalysis.
+    /// Section width [L] passed to the resultants() of the wrapped model when the wrapper asks
+    /// for the local moment itself: at a commit not preceded by a response() call, and in the
+    /// inner corrections of DualForm::incremental with max_solves > 1.
     double width{0.0};
+    /// Section height [L], used like width.
     double height{0.0};
 };
 
@@ -250,9 +198,13 @@ struct ConjugateOptions {
 //  Face algebra
 // =============================================================================
 
-/// Generalized DOFs of a rigid section face in the beam local frame, in the
-/// order of the conjugate resultants [N, My, Mz, Vy, Vz, T]:
-///     q = [u_x, theta_y, theta_z, u_y, u_z, theta_x].
+/// Generalized DOFs q of a rigid section face in the beam local frame.
+///
+/// The order follows the conjugate resultants [N, M_y, M_z, V_y, V_z, M_x]:
+///     q = [u_x, θ_y, θ_z, u_y, u_z, θ_x].
+///
+/// \param kin  face kinematics (u_local [L], theta_local [rad])
+/// \return q, translations [L] and rotations [rad]
 [[nodiscard]] inline Eigen::Vector<double, 6>
 face_dofs(const SectionKinematics& kin)
 {
@@ -266,22 +218,39 @@ face_dofs(const SectionKinematics& kin)
     return q;
 }
 
+/// Faces produced by remap_faces and the chord curvatures before and after the remap.
 struct FaceRemap {
+    /// Face A after the remap: section plane as received, sampled κ_y and γ_z shifted.
     SectionKinematics face_a{};
+    /// Face B after the remap: θ_y and u_z moved, sampled κ_y and γ_z shifted.
     SectionKinematics face_b{};
+    /// Chord length L = |c_B − c_A| between the face centroids [L], as computed; when it is
+    /// not positive or not finite nothing else is set.
     double length{0.0};
-    double kinematic_curvature{0.0};   ///< chord curvature received
-    double applied_curvature{0.0};     ///< chord curvature of the output
-    double rotation_shift{0.0};        ///< d added to theta_y of face B
-    bool   remapped{false};
+    double kinematic_curvature{0.0};   ///< chord curvature (θ_y,B − θ_y,A) / L received [1/L]
+    double applied_curvature{0.0};     ///< chord curvature of the faces handed out [1/L]
+    double rotation_shift{0.0};        ///< d added to θ_y of face B [rad]; 0 without a remap
+    bool   remapped{false};            ///< face B was moved (a nonzero finite shift)
 };
 
-/// Move face B so that the chord curvature about local y equals
-/// `target_curvature`, keeping the mid-span shear distortion.  A zero shift
-/// returns both faces bit for bit.  The sampled generalized strains carried
-/// by the faces are shifted consistently (kappa_y on both faces, gamma_z by
-/// -/+ d/2), so models that read them see the same remap as models that read
-/// the section planes.
+/// Moves face B so that the chord curvature about local y equals `target_curvature`.
+///
+/// With L = |c_B − c_A|, κ_kin = (θ_y,B − θ_y,A) / L and d = L (κ_target − κ_kin):
+///
+///     θ_y,B ← θ_y,B + d,      u_z,B ← u_z,B − L d / 2.
+///
+/// Face A keeps its section plane. The translation correction keeps the mid-span shear
+/// distortion γ_z = du_z/ds + θ_y of the two-node Timoshenko interpolation [Timoshenko1921], so
+/// the remap changes the bending demand only. The sampled generalized strains carried by the
+/// faces are shifted consistently (κ_y by κ_target − κ_kin on both faces, γ_z by −d/2 on face A
+/// and +d/2 on face B), so models that read them see the same remap as models that read the
+/// section planes. A length that is not positive or not finite, a target that is not finite, or
+/// a shift d that is zero or not finite returns both faces bit for bit with remapped = false.
+///
+/// \param kin_A             macro face A
+/// \param kin_B             macro face B
+/// \param target_curvature  κ_target, chord curvature about local y after the remap [1/L]
+/// \return the faces and the curvatures before and after the remap
 [[nodiscard]] inline FaceRemap remap_faces(
     const SectionKinematics& kin_A,
     const SectionKinematics& kin_B,
@@ -326,9 +295,16 @@ struct FaceRemap {
     return out;
 }
 
-/// Secant flexural stiffness admitted by the dual map: |M / kappa| bounded
-/// between the floor and the ceiling, the elastic value when the curvature
-/// vanishes or the quotient is not finite.
+/// Total secant flexural stiffness admitted by the dual map: D̂ = clamp(|M / κ|, D_min, D_max).
+///
+/// D_min = max(10⁻¹⁰, secant_floor · EI_e) and D_max = max(D_min, secant_ceiling · EI_e). EI_e
+/// replaces |M / κ| when |κ| ≤ 10⁻¹⁴, M is not finite or the quotient is not finite. Both
+/// absolute thresholds are numbers in the caller's units.
+///
+/// \param curvature  κ [1/L]
+/// \param moment     M [F·L]
+/// \param settings   EI_e (bending_stiffness), secant_floor and secant_ceiling
+/// \return D̂ [F·L²]
 [[nodiscard]] inline double bounded_secant(
     double curvature,
     double moment,
@@ -350,11 +326,19 @@ struct FaceRemap {
     return std::clamp(candidate, floor, ceiling);
 }
 
-/// Incremental flexural stiffness admitted by the incremental dual map: the
-/// signed quotient dM / dkappa bounded between the floor and the ceiling.  A
-/// quotient that is not positive (softening, or a reversal inside the
-/// increment) gives the floor.  A vanishing curvature increment or a quotient
-/// that is not finite keeps `previous` (the elastic value if there is none).
+/// Incremental flexural stiffness admitted by the incremental dual map:
+/// D_Δ = clamp(ΔM / Δκ, D_min, D_max).
+///
+/// The bounds are those of bounded_secant. A signed quotient ΔM / Δκ ≤ 0 (softening, or a
+/// reversal inside the increment) gives D_min. When |Δκ| ≤ 10⁻¹⁴, Δκ or ΔM is not finite, or the
+/// quotient is not finite, the result is `previous` clamped to the bounds, or EI_e clamped when
+/// `previous` is not positive and finite.
+///
+/// \param curvature_increment  Δκ [1/L]
+/// \param moment_increment     ΔM [F·L]
+/// \param previous             incremental stiffness in force [F·L²]; 0 if there is none
+/// \param settings             EI_e (bending_stiffness), secant_floor and secant_ceiling
+/// \return D_Δ [F·L²]
 [[nodiscard]] inline double bounded_increment(
     double curvature_increment,
     double moment_increment,
@@ -389,21 +373,39 @@ struct FaceRemap {
 //  Section station
 // =============================================================================
 
-/// Change of basis e_B = J e between the mid-span generalized strain
-/// e = [eps, kappa_y, kappa_z, gamma_y, gamma_z, twist] of a two-node span of
-/// length L (gamma_y = du_y/ds - theta_z, gamma_z = du_z/ds + theta_y) and the
-/// relative face-B DOFs per unit length e_B = (q_B - q_A) / L.
+/// Change of basis e_B = J e between the mid-span strain and the face-B DOFs per unit length.
+///
+/// e = [ε, κ_y, κ_z, γ_y, γ_z, φ'] is the mid-span generalized strain of a two-node span of
+/// length L (γ_y = du_y/ds − θ_z, γ_z = du_z/ds + θ_y) [Timoshenko1921], and
+/// e_B = (q_B − q_A) / L the relative face DOFs of face_dofs per unit length. J is the identity
+/// except for (zero-based indices)
+///
+///     u_y,B / L = γ_y + κ_z L / 2   (J₃₂ = L/2),     u_z,B / L = γ_z − κ_y L / 2   (J₄₁ = −L/2).
+///
+/// The relation holds for increments with face A fixed, which is how a boundary-reaction model
+/// measures D_B, and for totals when face A does not rotate. Virtual work then gives
+/// s = Jᵀ s_B and D = Jᵀ D_B J (reduce_resultants, reduce_tangent).
+///
+/// \param length  span length L [L]
+/// \return J, entries [-] and [L]
 [[nodiscard]] inline Eigen::Matrix<double, 6, 6>
 midspan_transport(double length)
 {
     Eigen::Matrix<double, 6, 6> J = Eigen::Matrix<double, 6, 6>::Identity();
-    J(3, 2) = +0.5 * length;   // u_y,B / L = gamma_y + kappa_z L / 2
-    J(4, 1) = -0.5 * length;   // u_z,B / L = gamma_z - kappa_y L / 2
+    J(3, 2) = +0.5 * length;   // u_y,B / L = γ_y + κ_z L / 2
+    J(4, 1) = -0.5 * length;   // u_z,B / L = γ_z − κ_y L / 2
     return J;
 }
 
-/// Face-B resultants (moments about the centroid of face B) reduced to the
-/// mid-span section: S = J^T S_B.
+/// Face-B resultants reduced to the mid-span section: s = Jᵀ s_B.
+///
+/// Only the bending moments change, by the moments of the face-B shear forces about the
+/// mid-span centroid: M_y = M_y,B − V_z L / 2 and M_z = M_z,B + V_y L / 2.
+///
+/// \param face_b_resultants  s_B = [N, M_y, M_z, V_y, V_z, M_x], moments about the centroid of
+///                           face B ([F], [F·L])
+/// \param length             span length L [L]
+/// \return s at mid-span ([F], [F·L])
 [[nodiscard]] inline Eigen::Vector<double, 6> reduce_resultants(
     const Eigen::Vector<double, 6>& face_b_resultants, double length)
 {
@@ -413,7 +415,11 @@ midspan_transport(double length)
     return s;
 }
 
-/// Tangent with respect to e_B reduced to the mid-span strain: D = J^T D_B J.
+/// Tangent with respect to e_B reduced to the mid-span strain: D = Jᵀ D_B J.
+///
+/// \param face_b_tangent  D_B = ∂s_B/∂e_B ([F], [F·L], [F·L²])
+/// \param length          span length L [L]
+/// \return D = ∂s/∂e at mid-span, in the same units
 [[nodiscard]] inline Eigen::Matrix<double, 6, 6> reduce_tangent(
     const Eigen::Matrix<double, 6, 6>& face_b_tangent, double length)
 {
@@ -425,61 +431,81 @@ midspan_transport(double length)
 //  Sectional work
 // =============================================================================
 
-/// What went through the wrapper at its last solve.  Lives in the checkpoint,
-/// so after a rollback it describes the last accepted solve again.
+/// What went through ConjugateLocal at its last solve: faces, macro state and local resultants.
+///
+/// Part of the checkpoint, so after a rollback it describes the last accepted solve again.
+/// Resultant vectors are ordered [N, M_y, M_z, V_y, V_z, M_x] ([F], [F·L]); strains
+/// [ε, κ_y, κ_z, γ_y, γ_z, φ'] ([-], [1/L]); face DOFs as in face_dofs ([L], [rad]).
 struct WorkSample {
-    long long solve_serial{0};       ///< solves seen (rolled back with the rest)
-    bool has_faces{false};
-    bool has_macro_state{false};
-    bool has_local_forces{false};
-    double length{0.0};
-    double kinematic_curvature{0.0};   ///< chord curvature of the macro faces
-    double applied_curvature{0.0};     ///< chord curvature imposed on the model
-    double secant_stiffness{0.0};      ///< D_hat used by that solve (Dual mode)
-    /// Macro section state handed down before the solve.
+    long long solve_serial{0};       ///< solves seen, rolled back with the rest of the checkpoint
+    bool has_faces{false};           ///< faces and curvatures of this solve are recorded
+    bool has_macro_state{false};     ///< a macro section state was handed down before the solve
+    bool has_local_forces{false};    ///< a response() after this solve recorded the resultants
+    double length{0.0};              ///< chord length L of the faces [L]
+    double kinematic_curvature{0.0};   ///< chord curvature of the macro faces [1/L]
+    double applied_curvature{0.0};     ///< chord curvature imposed on the wrapped model [1/L]
+    /// Stiffness the dual map used for this solve (D̂, or D_Δ in DualForm::incremental)
+    /// [F·L²]; 0 in Downscaling::kinematic.
+    double secant_stiffness{0.0};
+    /// Macro generalized strain e handed down before the solve.
     Eigen::Vector<double, 6> macro_strain{Eigen::Vector<double, 6>::Zero()};
+    /// Macro resultants s handed down before the solve; entry 1 is the controlled M_y.
     Eigen::Vector<double, 6> macro_forces{Eigen::Vector<double, 6>::Zero()};
-    /// Face DOFs imposed on the wrapped model (section_face_generalized_dofs).
+    /// DOFs q_A of face A imposed on the wrapped model.
     Eigen::Vector<double, 6> face_a_dofs{Eigen::Vector<double, 6>::Zero()};
+    /// DOFs q_B of face B imposed on the wrapped model.
     Eigen::Vector<double, 6> face_b_dofs{Eigen::Vector<double, 6>::Zero()};
-    /// Face-B resultants of the last section_response(), as the wrapped model
-    /// returned them: [N, My, Mz, Vy, Vz, T], moments about the face centroid.
+    /// Face-B resultants s_B of the last response(), as the wrapped model returned them, with
+    /// moments about the centroid of face B.
     Eigen::Vector<double, 6> local_forces{Eigen::Vector<double, 6>::Zero()};
-    /// The same resultants at the section station (equal to local_forces with
-    /// SectionStation::FaceB, reduced to mid-span otherwise).  Entry 1 is the
-    /// local moment the dual map controls.
+    /// The same resultants at the station: local_forces with Station::face_b, Jᵀ s_B with
+    /// Station::midspan. Entry 1 is the local moment that the dual map controls.
     Eigen::Vector<double, 6> station_forces{Eigen::Vector<double, 6>::Zero()};
-    /// What the wrapper handed up: station_forces, plus the anchor shift
-    /// D (e_macro - e_applied) with DualAnchor::AppliedStrain.
+    /// What the wrapper handed up: station_forces plus, with DualAnchor::applied_strain, the
+    /// anchor shift of ConjugateLocal::response.
     Eigen::Vector<double, 6> returned_forces{Eigen::Vector<double, 6>::Zero()};
-    /// Local solves spent by the last solve_step() (more than one only with
-    /// the inner corrections of the incremental dual form) and the moment
-    /// defect M_loc - M_macro seen by the last correction test.
+    /// Local solves spent by the last solve_step(); more than one only in the inner
+    /// corrections of DualForm::incremental.
     int num_solves{0};
+    /// Moment defect M_loc − M_macro seen by the last correction test [F·L]; 0 if none ran.
     double moment_defect{0.0};
 };
 
-/// State a recorder keeps per coupling site between two accepted steps.
+/// State a work recorder keeps per coupling site between two accepted steps.
 struct WorkState {
-    /// Macro generalized strain and resultants at the site, read by the
-    /// recorder itself once the step is accepted.
+    /// Macro generalized strain e at the site, read by the recorder once the step is accepted.
     Eigen::Vector<double, 6> macro_strain{Eigen::Vector<double, 6>::Zero()};
+    /// Macro resultants s at the site, read with macro_strain.
     Eigen::Vector<double, 6> macro_forces{Eigen::Vector<double, 6>::Zero()};
+    /// The wrapper's WorkSample at that step.
     WorkSample local{};
 };
 
+/// Work increments between two accepted states (work_increment).
 struct WorkIncrement {
-    double sectional{0.0};        ///< dW_sec = <S> . de, per unit length
-    double sectional_span{0.0};   ///< L * dW_sec
-    double local_face_b{0.0};     ///< <S_B> . dq_B
-    double face_a_motion{0.0};    ///< |dq_A|: nonzero => face-A term missing
-    bool   local_fresh{false};    ///< the local model was solved in between
+    /// ΔW_sec = ½(s_n + s_n+1) · (e_n+1 − e_n), work per unit length [F].
+    double sectional{0.0};
+    double sectional_span{0.0};   ///< L ΔW_sec, with L of the later state [F·L]
+    /// ½(s_B,n + s_B,n+1) · (q_B,n+1 − q_B,n), boundary work of face B [F·L]; 0 unless both
+    /// states recorded faces and local forces.
+    double local_face_b{0.0};
+    /// ‖q_A,n+1 − q_A,n‖ (translations [L] and rotations [rad] summed as numbers); nonzero means
+    /// that the face-A term s_A · Δq_A is missing from local_face_b.
+    double face_a_motion{0.0};
+    bool   local_fresh{false};    ///< the wrapped model was solved between the two states
 };
 
-/// Trapezoidal work increments between two accepted states.  `sectional_span`
-/// and `local_face_b` are the two sides of the scale-transition identity: with
-/// face A at rest and local resultants in equilibrium with the section ones
-/// they coincide.
+/// Trapezoidal work increments between two accepted states.
+///
+/// sectional_span and local_face_b are the two sides of the scale-transition identity
+/// L s · Δe = s_B · Δq_B, the section form of the macro-homogeneity condition
+/// [Hill1963_ElasticPropertiesReinforcedSolids]: with face A at rest and local resultants in
+/// equilibrium with the section ones they coincide. With rigid faces the boundary work of the
+/// local model is s_B · Δq_B + s_A · Δq_A; only the face-B term is measured.
+///
+/// \param previous  earlier accepted state n
+/// \param current   later accepted state n+1
+/// \return the increments
 [[nodiscard]] inline WorkIncrement work_increment(
     const WorkState& previous,
     const WorkState& current)
@@ -504,69 +530,101 @@ struct WorkIncrement {
     return out;
 }
 
-/// Secant bookkeeping of the dual map (checkpointed).
+/// Secant bookkeeping of the dual map.
+///
+/// Part of the checkpoint: a staggered iteration that restores the step-start checkpoint solves
+/// again with the secants of the last accepted step, and the secants are promoted only when the
+/// trial state is committed.
 struct DualState {
-    double secant_stiffness{0.0};    ///< D_hat in force, promoted on commit
-    double trial_curvature{0.0};     ///< curvature imposed by the last solve
-    double trial_moment{0.0};        ///< local My returned after that solve
-    bool   has_trial_curvature{false};
-    bool   has_trial_moment{false};
+    double secant_stiffness{0.0};    ///< D̂ in force, promoted on commit [F·L²]
+    double trial_curvature{0.0};     ///< curvature imposed by the last solve [1/L]
+    double trial_moment{0.0};        ///< local M_y at the station after that solve [F·L]
+    bool   has_trial_curvature{false};   ///< trial_curvature belongs to a solve not committed yet
+    bool   has_trial_moment{false};      ///< a response() recorded trial_moment after that solve
 
     //  Incremental form.
-    double committed_curvature{0.0};            ///< kappa_c
-    double committed_moment{0.0};               ///< M_c
-    double previous_committed_curvature{0.0};   ///< kappa_cc
-    int    num_commits{0};                 ///< accepted solves, saturates at 2
-    double incremental_stiffness{0.0}; ///< D in force, promoted on commit
-    double moment_scale{0.0};          ///< largest |M_macro| handed down
+    double committed_curvature{0.0};            ///< κ_c, last accepted curvature [1/L]
+    double committed_moment{0.0};               ///< M_c, last accepted local moment [F·L]
+    double previous_committed_curvature{0.0};   ///< κ_cc, accepted curvature before κ_c [1/L]
+    int    num_commits{0};                 ///< accepted solves, counted up to 2
+    double incremental_stiffness{0.0}; ///< D_Δ in force, promoted on commit [F·L²]
+    double moment_scale{0.0};          ///< largest |M_macro| handed down so far [F·L]
 };
 
 // =============================================================================
-//  ConjugateDownscalingLocalModel
+//  ConjugateLocal
 // =============================================================================
 
+/// Local model that wraps another and transfers the macro section state to it by a chosen
+/// operator.
+///
+/// With Downscaling::kinematic the wrapped model receives exactly the calls it would receive
+/// without the wrapper, with the same arguments and in the same order, and at Station::face_b
+/// its response goes up untouched (shut-off property); the wrapper only records what went
+/// through it (work()). With Downscaling::dual the macro moment M_y is controlled: before each
+/// solve the wrapper infers a curvature from M_y (DualForm), moves face B to it (remap_faces)
+/// and drives the wrapped model with the remapped faces, face A staying where the macro scale
+/// put it. The secants live in the checkpoint and are promoted when the trial state is
+/// committed (commit_trial_state, commit).
+///
+/// fe2::Analysis detects optional capabilities of a local model with requires-expressions.
+/// Every optional member is constrained on the wrapped type having it, so the analysis compiles
+/// the same branches as with the bare model. The exception is set_macro_state(), which the
+/// wrapper always offers because the dual map needs the macro moment.
+///
+/// \tparam Inner  wrapped local model, a model of fe2::LocalModel, owned by value
 template <LocalModel Inner>
 class ConjugateLocal {
 public:
+    /// Type of the wrapped local model.
     using inner_type = Inner;
+    /// Options of the wrapper.
     using options_type = ConjugateOptions;
 
+    /// Checkpoint of the wrapper: the wrapped model's checkpoint plus the dual bookkeeping and
+    /// the last work sample. The driving inputs (kinematics, macro state, hold) are not in it.
     struct checkpoint_type {
-        typename Inner::checkpoint_type inner{};
-        DualState dual{};
-        WorkSample work{};
+        typename Inner::checkpoint_type inner{};   ///< checkpoint of the wrapped model
+        DualState dual{};                          ///< secants and accepted states of the dual map
+        WorkSample work{};                         ///< what went through the last solve
     };
 
 private:
+    /// Wrapped local model.
     Inner inner_;
+    /// Options fixed at construction.
     options_type settings_{};
 
-    //  Inputs of the next solve.  They are not part of the checkpoint: every
-    //  solve is preceded by update_kinematics() and
-    //  update_macro_section_state(), and a restore invalidates them.
-    SectionKinematics macro_kin_A_{};
-    SectionKinematics macro_kin_B_{};
-    SectionState macro_state_{};
-    bool has_macro_kinematics_{false};
-    bool has_macro_state_{false};
+    //  Inputs of the next solve. They are not part of the checkpoint: every solve is preceded
+    //  by drive() and set_macro_state(), and a restore invalidates them.
+    SectionKinematics macro_kin_A_{};   ///< macro face A of the last drive()
+    SectionKinematics macro_kin_B_{};   ///< macro face B of the last drive()
+    SectionState macro_state_{};        ///< macro section state of the last set_macro_state()
+    bool has_macro_kinematics_{false};  ///< macro faces were set since the last restore
+    bool has_macro_state_{false};       ///< a macro state was set since the last restore
 
-    //  Reference length of the span (distance between the face centroids).
-    //  Geometry, so it survives a restore.
+    /// Reference length of the span, the distance between the face centroids [L]. Geometry, so
+    /// it survives a restore.
     double span_length_{0.0};
 
+    /// Dual bookkeeping (checkpointed).
     DualState dual_{};
+    /// Record of the last solve (checkpointed).
     WorkSample work_{};
 
+    /// Whether the operator is Downscaling::dual.
     [[nodiscard]] bool dual_mode_() const noexcept
     {
         return settings_.downscaling == Downscaling::dual;
     }
 
+    /// Whether the station is Station::midspan.
     [[nodiscard]] bool midspan_station_() const noexcept
     {
         return settings_.station == Station::midspan;
     }
 
+    /// Stores |c_B − c_A| as the span length when it is positive and finite.
     void remember_span_(const SectionKinematics& kin_A,
                         const SectionKinematics& kin_B)
     {
@@ -576,6 +634,8 @@ private:
         }
     }
 
+    /// Span length L used by the mid-span reduction [L].
+    /// \throws std::logic_error if no drive() or drive_profile() has given a positive length
     [[nodiscard]] double station_span_() const
     {
         if (!(span_length_ > 0.0)) {
@@ -586,7 +646,7 @@ private:
         return span_length_;
     }
 
-    //  Resultants as the wrapper hands them up.
+    /// Face-B resultants read at the station: s_B, or Jᵀ s_B at mid-span (no anchor shift).
     [[nodiscard]] Eigen::Vector<double, 6>
     station_forces_(const Eigen::Vector<double, 6>& face_b_forces) const
     {
@@ -595,6 +655,7 @@ private:
             : face_b_forces;
     }
 
+    /// Records the faces handed to the wrapped model, their length and both chord curvatures.
     void record_faces_(const SectionKinematics& kin_A,
                        const SectionKinematics& kin_B,
                        double length,
@@ -609,8 +670,18 @@ private:
         work_.face_b_dofs = face_dofs(kin_B);
     }
 
-    //  Everything the wrapper does before handing the solve to the wrapped
-    //  model.  In Kinematic mode it touches the wrapper's own members only.
+    /// Everything the wrapper does before handing the solve to the wrapped model.
+    ///
+    /// Opens a WorkSample (solve_serial + 1, the macro state copied, the trial flags cleared).
+    /// In Downscaling::kinematic it records the macro faces and touches the wrapper's own
+    /// members only. Held, it records the macro faces, takes their chord curvature as the trial
+    /// curvature and updates the moment scale. Otherwise it infers the target curvature from
+    /// the macro moment M = s_macro[1] by the dual form and imposes it (impose_curvature_):
+    /// κ = κ_c + (M − M_c) / D_Δ in DualForm::incremental, κ = M / D̂ in
+    /// DualForm::total_secant. A moment that is not finite, or a total secant that is not
+    /// positive and finite, keeps the chord curvature of the macro faces (kinematic fallback).
+    /// \throws std::logic_error in the unheld dual operator when drive() or set_macro_state()
+    ///         has not been called since the last restore
     void begin_solve_()
     {
         ++work_.solve_serial;
@@ -710,14 +781,15 @@ private:
         impose_curvature_(target, secant);
     }
 
+    /// Whether the operator is Downscaling::dual with DualForm::incremental.
     [[nodiscard]] bool incremental_form_() const noexcept
     {
         return dual_mode_() && settings_.form == DualForm::incremental;
     }
 
-    //  Stiffness of the incremental predictor: the incremental secant in
-    //  force, raised to the elastic value when the demanded moment increment
-    //  opposes the last accepted curvature increment (reversal).
+    /// Stiffness of the incremental predictor [F·L²]: D_Δ in force, raised to at least EI_e
+    /// when two solves have been accepted and the demanded moment increment opposes the last
+    /// accepted curvature increment, (M − M_c)(κ_c − κ_cc) < 0 (a reversal).
     [[nodiscard]] double
     incremental_predictor_stiffness_(double moment_increment) const noexcept
     {
@@ -733,8 +805,8 @@ private:
         return stiffness;
     }
 
-    //  Remap face B to `target_curvature`, hand the faces to the wrapped
-    //  model and record them as the trial of this solve.
+    /// Remaps face B to `target_curvature`, drives the wrapped model with the remapped faces
+    /// and records them, `stiffness_used` and the applied curvature as the trial of this solve.
     void impose_curvature_(double target_curvature, double stiffness_used)
     {
         const auto remap = remap_faces(
@@ -752,10 +824,19 @@ private:
         dual_.has_trial_moment = false;
     }
 
-    //  Incremental form with more than one local solve per step: repeat the
-    //  solve from the step-start state of the wrapped model, correcting the
-    //  curvature with the secant through the two latest (curvature, moment)
-    //  points, until the moment defect is below the tolerance.
+    /// DualForm::incremental with max_solves > 1: solves, then repeats the solve from the
+    /// step-start state of the wrapped model with corrected curvatures.
+    ///
+    /// After each solve it reads the station moment M_loc from resultants(width, height) and
+    /// the defect δ = M_loc − M_macro. It stops when the result exposes `converged` and it is
+    /// false, when |δ| ≤ moment_rtol · max(moment_scale, 10⁻³⁰⁰) or δ is not finite, or when
+    /// max_solves solves were spent (the defect of the last solve is then not measured).
+    /// Otherwise it restores the wrapped model to the step start, re-applies the auto-commit
+    /// flag and imposes κ ← κ − δ / D_Δ, with D_Δ = bounded_increment through the two latest
+    /// (κ, M) points, the first being the accepted (κ_c, M_c).
+    ///
+    /// \param time  pseudo-time of the step
+    /// \return the result of the last solve of the wrapped model
     auto solve_with_inner_corrections_(double time)
     {
         const auto step_start = inner_.checkpoint();
@@ -801,9 +882,10 @@ private:
         return result;
     }
 
-    //  `face_b_forces` is what the wrapped model returned, `station_forces`
-    //  the same resultants at the section station and `returned_forces` what
-    //  the wrapper hands up.  The dual map controls the station moment.
+    /// Records the resultants of a response() and takes the station moment as the trial moment.
+    /// `face_b_forces` is what the wrapped model returned, `station_forces` the same resultants
+    /// at the station and `returned_forces` what the wrapper hands up. The dual map controls
+    /// the station moment.
     void record_local_forces_(const Eigen::Vector<double, 6>& face_b_forces,
                               const Eigen::Vector<double, 6>& station_forces,
                               const Eigen::Vector<double, 6>& returned_forces)
@@ -816,14 +898,21 @@ private:
         dual_.has_trial_moment = true;
     }
 
+    /// Whether the operator is Downscaling::dual with DualAnchor::applied_strain.
     [[nodiscard]] bool applied_anchor_() const noexcept
     {
         return dual_mode_()
             && settings_.anchor == DualAnchor::applied_strain;
     }
 
-    //  Promote the secant of the solve that is being committed.  A second
-    //  commit without a new solve leaves it alone.
+    /// Promotes the secants of the solve that is being committed (Downscaling::dual only).
+    ///
+    /// The moment M is the recorded trial moment, or the station moment of
+    /// resultants(width, height) when no response() followed the solve. Then
+    /// D̂ ← bounded_secant(κ_trial, M), D_Δ ← bounded_increment(κ_trial − κ_c, M − M_c, D_Δ),
+    /// κ_cc ← κ_c, κ_c ← κ_trial, M_c ← M, and num_commits counts up to 2. Both secants are kept
+    /// in both forms; only the incremental form reads D_Δ. The trial flags are cleared, so a
+    /// second commit without a solve in between changes nothing.
     void promote_secant_()
     {
         if (!dual_mode_() || !dual_.has_trial_curvature) {
@@ -853,14 +942,23 @@ private:
         dual_.has_trial_moment = false;
     }
 
-    //  Last value handed to set_auto_commit(), restored on the wrapped model
-    //  after the inner corrections roll it back.
+    /// Last value handed to set_auto_commit(), applied again to the wrapped model after the
+    /// inner corrections restore it.
     bool auto_commit_{true};
 
-    //  Driving input, like the kinematics: not part of the checkpoint.
+    /// Hold of the dual operator (set_dual_hold); a driving input, like the kinematics, and not
+    /// part of the checkpoint.
     bool dual_hold_{false};
 
 public:
+    /// Wraps `inner` with the given options.
+    ///
+    /// In Downscaling::dual both secants start at EI_e clamped to the bounds.
+    ///
+    /// \param inner     local model to wrap, moved into the wrapper
+    /// \param settings  options of the wrapper
+    /// \throws std::invalid_argument in Downscaling::dual if bending_stiffness is not positive
+    ///         and finite, and in every mode if max_solves < 1
     explicit ConjugateLocal(Inner inner,
                                             options_type settings = {})
         : inner_{std::move(inner)}
@@ -890,58 +988,70 @@ public:
 
     // ── Wrapper state ────────────────────────────────────────────────────
 
+    /// Wrapped local model.
     [[nodiscard]] Inner& inner() noexcept { return inner_; }
+    /// Wrapped local model, read-only.
     [[nodiscard]] const Inner& inner() const noexcept { return inner_; }
 
+    /// Options fixed at construction.
     [[nodiscard]] const options_type& options() const noexcept
     {
         return settings_;
     }
 
+    /// Transfer operator of the options.
     [[nodiscard]] Downscaling downscaling() const noexcept
     {
         return settings_.downscaling;
     }
 
+    /// Station at which the resultants and the tangent are handed up.
     [[nodiscard]] Station station() const noexcept
     {
         return settings_.station;
     }
 
-    /// Stiffness the next dual solve starts from: the total secant D_hat, or
-    /// the incremental secant D in the incremental form (before the reversal
-    /// rule of the predictor).
+    /// Stiffness the next dual solve starts from [F·L²]: the total secant D̂, or the
+    /// incremental secant D_Δ in DualForm::incremental (before the reversal rule of the
+    /// predictor). In Downscaling::kinematic the stored D̂, which stays 0.
     [[nodiscard]] double secant_stiffness() const noexcept
     {
         return incremental_form_() ? dual_.incremental_stiffness
                                    : dual_.secant_stiffness;
     }
 
+    /// Dual form of the options.
     [[nodiscard]] DualForm form() const noexcept
     {
         return settings_.form;
     }
 
+    /// Anchor of the options.
     [[nodiscard]] DualAnchor anchor() const noexcept
     {
         return settings_.anchor;
     }
 
+    /// Record of the last solve: faces, macro state, resultants and curvatures.
     [[nodiscard]] const WorkSample&
     work() const noexcept
     {
         return work_;
     }
 
-    /// Holds the dual operator.  While held it hands the macro kinematics
-    /// through, like the kinematic operator, and keeps its accepted
-    /// (curvature, moment) pair and its secants current, so the dual map
-    /// starts from the kinematic state when the hold is released.  Meant for
-    /// a one-way warm-up before the dual operator enters the coupled steps.
-    /// A driving input: it is not part of the checkpoint, and it has no
-    /// effect in Kinematic mode.
+    /// Holds or releases the dual operator.
+    ///
+    /// While held, the dual operator hands the macro kinematics through, like the kinematic
+    /// operator, and keeps its accepted (curvature, moment) pair and its secants current, so
+    /// the dual map starts from the state of the kinematic operator when the hold is released.
+    /// A driver uses it for a one-way warm-up on the kinematic path before the first coupled
+    /// step. A driving input: it is not part of the checkpoint, and it has no effect in
+    /// Downscaling::kinematic.
+    ///
+    /// \param held  true to hold, false to release
     void set_dual_hold(bool held) noexcept { dual_hold_ = held; }
 
+    /// Whether the dual operator is held (always false in Downscaling::kinematic).
     [[nodiscard]] bool is_held() const noexcept
     {
         return dual_mode_() && dual_hold_;
@@ -949,6 +1059,13 @@ public:
 
     // ── Driving state ────────────────────────────────────────────────────
 
+    /// Sets the macro faces of the next solve and forwards them unchanged to the wrapped model.
+    ///
+    /// Stores the span length |c_B − c_A| when it is positive and finite. In the unheld dual
+    /// operator, solve_step() drives the wrapped model again with face B remapped.
+    ///
+    /// \param kin_A  macro face A
+    /// \param kin_B  macro face B
     void drive(const SectionKinematics& kin_A,
                            const SectionKinematics& kin_B)
     {
@@ -959,6 +1076,10 @@ public:
         inner_.drive(kin_A, kin_B);
     }
 
+    /// Sets the macro section state of the next solve; s_macro[1] is the moment M_y that the
+    /// dual map controls. Forwarded to the wrapped model when it accepts one.
+    ///
+    /// \param state  macro generalized strain and resultants at the coupling site
     void set_macro_state(const SectionState& state)
     {
         macro_state_ = state;
@@ -971,15 +1092,25 @@ public:
     }
 
     // ── Optional capabilities, mirrored from the wrapped model ──────────
-    //  Declared non-const on purpose: MultiscaleAnalysis probes them on a
-    //  mutable local model, and so do these constraints.
+    //  Declared non-const on purpose: fe2::Analysis probes them on a mutable local model, and
+    //  so do these constraints.
 
+    /// Forwards the tangent mode (condensed, checked or finite differences) to the wrapped
+    /// model. Present only if the wrapped model has set_tangent_mode.
+    ///
+    /// \param mode  tangent mode requested from the wrapped model
     void set_tangent_mode(TangentMode mode)
         requires requires(Inner& m) { m.set_tangent_mode(mode); }
     {
         inner_.set_tangent_mode(mode);
     }
 
+    /// Forwards the finite-difference tangent options to the wrapped model. Present only if the
+    /// wrapped model has set_fd_tangent.
+    ///
+    /// \tparam SettingsT  options type accepted by the wrapped model's set_fd_tangent
+    ///                    (FdTangentOptions in the library's local models)
+    /// \param settings    options, moved to the wrapped model
     template <typename SettingsT>
         requires requires(Inner& m, SettingsT s) {
             m.set_fd_tangent(s);
@@ -989,18 +1120,31 @@ public:
         inner_.set_fd_tangent(std::move(settings));
     }
 
+    /// Whether the wrapped model is driven by interior element-layer kinematics
+    /// (drive_profile) instead of two faces. Present only if the wrapped model has has_layers.
     [[nodiscard]] decltype(auto) has_layers()
         requires requires(Inner& m) { m.has_layers(); }
     {
         return inner_.has_layers();
     }
 
+    /// Stations at which the wrapped model samples the macro kinematics. Present only if the
+    /// wrapped model has stations.
     [[nodiscard]] decltype(auto) stations()
         requires requires(Inner& m) { m.stations(); }
     {
         return inner_.stations();
     }
 
+    /// Forwards interior element-layer kinematics to the wrapped model, kinematic operator at
+    /// Station::face_b only. Present only if the wrapped model has drive_profile.
+    ///
+    /// The first and the last entries are recorded as the macro faces A and B, and their
+    /// distance as the span length, when there are at least two.
+    ///
+    /// \param kins  section kinematics from face A to face B
+    /// \throws std::logic_error in Downscaling::dual or at Station::midspan, both defined for
+    ///         the two-face transfer only
     void drive_profile(std::span<const SectionKinematics> kins)
         requires requires(Inner& m) { m.drive_profile(kins); }
     {
@@ -1027,6 +1171,16 @@ public:
 
     // ── Solve and effective operator ─────────────────────────────────────
 
+    /// Solves the wrapped model for the current macro state.
+    ///
+    /// Runs the pre-solve work of the operator (the face remap in the unheld dual operator),
+    /// then one solve of the wrapped model, or the inner corrections of DualForm::incremental
+    /// when max_solves > 1 and the operator is not held.
+    ///
+    /// \param time  pseudo-time of the step
+    /// \return the result of the (last) solve of the wrapped model
+    /// \throws std::logic_error in the unheld dual operator without drive() and
+    ///         set_macro_state() since the last restore
     decltype(auto) solve_step(double time)
     {
         begin_solve_();
@@ -1037,6 +1191,15 @@ public:
         return inner_.solve_step(time);
     }
 
+    /// Section tangent of the wrapped model at the station: D_B, or Jᵀ D_B J at mid-span.
+    ///
+    /// No anchor shift and nothing is recorded.
+    ///
+    /// \param width   section width [L]
+    /// \param height  section height [L]
+    /// \param h_pert  finite-difference step forwarded to the wrapped model
+    /// \return the tangent ([F], [F·L], [F·L²])
+    /// \throws std::logic_error at Station::midspan before the first drive()
     [[nodiscard]] Eigen::Matrix<double, 6, 6>
     tangent(double width, double height, double h_pert = 1.0e-6)
     {
@@ -1047,6 +1210,15 @@ public:
             inner_.tangent(width, height, h_pert), station_span_());
     }
 
+    /// Section resultants of the wrapped model at the station: s_B, or Jᵀ s_B at mid-span.
+    ///
+    /// No anchor shift and nothing is recorded; response() is the call that hands the anchored
+    /// law up.
+    ///
+    /// \param width   section width [L]
+    /// \param height  section height [L]
+    /// \return [N, M_y, M_z, V_y, V_z, M_x] ([F], [F·L])
+    /// \throws std::logic_error at Station::midspan before the first drive()
     [[nodiscard]] Eigen::Vector<double, 6>
     resultants(double width, double height)
     {
@@ -1056,6 +1228,28 @@ public:
         return station_forces_(inner_.resultants(width, height));
     }
 
+    /// Effective section response handed up to the macro scale, recorded in work().
+    ///
+    /// Starts from the wrapped model's response (s_B, D_B and diagnostics). At Station::midspan
+    /// it reduces the forces and the tangent (s = Jᵀ s_B, D = Jᵀ D_B J), marks a bending column
+    /// valid (or central) only when the shear column of the same plane is too (κ_y with γ_z,
+    /// κ_z with γ_y), and refreshes the spectral diagnostics (refresh_spectrum). With
+    /// DualAnchor::applied_strain and recorded faces it then adds the anchor shift
+    ///
+    ///     s ← s + g D_{:,1},      g = κ_kin − κ_app,
+    ///
+    /// when g is nonzero and finite and the κ_y column D_{:,1} is finite (zero-based column
+    /// index). At Station::midspan the remap changes only κ_y of the mid-span strain, so this is
+    /// the full first-order shift D (e_macro − e_applied). At Station::face_b the tangent is
+    /// D_B with respect to e_B, in which the remap also moves u_z,B / L by −(L/2)(κ_app − κ_kin);
+    /// the full shift would be g (D_B,{:,1} − (L/2) D_B,{:,4}), and the code omits the shear
+    /// term −(L/2) g D_B,{:,4}. strain_ref is not changed.
+    ///
+    /// \param width   section width [L]
+    /// \param height  section height [L]
+    /// \param h_pert  finite-difference step forwarded to the wrapped model
+    /// \return the response at the station, anchored as the options say
+    /// \throws std::logic_error at Station::midspan before the first drive()
     [[nodiscard]] SectionResponse
     response(double width, double height, double h_pert = 1.0e-6)
     {
@@ -1074,10 +1268,9 @@ public:
                 reduce_resultants(face_b_forces, length);
             response.tangent =
                 reduce_tangent(response.tangent, length);
-            //  The congruence mixes the bending column of each plane with
-            //  the shear column of the same plane (kappa_y with gamma_z,
-            //  kappa_z with gamma_y), so a bending column is as good as the
-            //  worse of the two.
+            //  The congruence mixes the bending column of each plane with the shear column of
+            //  the same plane (κ_y with γ_z, κ_z with γ_y), so a bending column is as good as
+            //  the worse of the two.
             response.tangent_column_valid[1] =
                 response.tangent_column_valid[1]
                 && response.tangent_column_valid[4];
@@ -1094,9 +1287,9 @@ public:
         }
         const Eigen::Vector<double, 6> station_forces = response.forces;
 
-        //  Anchor at the strain the local model was solved at.  The remap
-        //  changes kappa_y only, so the shift is the kappa_y column of the
-        //  tangent times the curvature gap between the scales.
+        //  Anchor at the strain the local model was solved at: the κ_y column of the station
+        //  tangent times the curvature gap between the scales. Complete at mid-span; at face B
+        //  the shear term −(L/2) g D_B,{:,4} of the moved u_z,B is not added.
         if (applied_anchor_() && work_.has_faces) {
             const double gap =
                 work_.kinematic_curvature - work_.applied_curvature;
@@ -1111,12 +1304,16 @@ public:
 
     // ── Commit / rollback ────────────────────────────────────────────────
 
+    /// Commits the wrapped model through its commit_state() member and promotes the secants of
+    /// the last solve (Downscaling::dual).
     void commit()
     {
         inner_.commit_state();
         promote_secant_();
     }
 
+    /// Reverts the wrapped model and drops the trial of the last solve; the secants in force
+    /// are kept.
     void revert()
     {
         inner_.revert();
@@ -1124,25 +1321,41 @@ public:
         dual_.has_trial_moment = false;
     }
 
+    /// Commits the trial state of the wrapped model and promotes the secants of the last solve
+    /// (Downscaling::dual).
     void commit_trial_state()
     {
         inner_.commit_trial_state();
         promote_secant_();
     }
 
+    /// Forwards the end of the step to the wrapped model.
+    ///
+    /// \param time  pseudo-time of the finished step
     void finish_step(double time) { inner_.finish_step(time); }
 
+    /// Sets whether the wrapped model commits its state after every solve, and remembers the
+    /// value for the inner corrections, which restore the wrapped model.
+    ///
+    /// \param enabled  true to commit after every solve
     void set_auto_commit(bool enabled)
     {
         auto_commit_ = enabled;
         inner_.set_auto_commit(enabled);
     }
 
+    /// Captures the wrapped model's checkpoint, the dual bookkeeping and the last work sample.
     [[nodiscard]] checkpoint_type checkpoint() const
     {
         return checkpoint_type{inner_.checkpoint(), dual_, work_};
     }
 
+    /// Restores a checkpoint of checkpoint().
+    ///
+    /// The macro kinematics and the macro state are invalidated, so the next solve needs
+    /// drive() and set_macro_state() again. The span length and the hold are kept.
+    ///
+    /// \param checkpoint  state to restore
     void restore(const checkpoint_type& checkpoint)
     {
         inner_.restore(checkpoint.inner);
@@ -1154,11 +1367,15 @@ public:
 
     // ── Observation ──────────────────────────────────────────────────────
 
+    /// Macro element that the wrapped model belongs to, read through the wrapped model's
+    /// parent_element_id() member.
     [[nodiscard]] std::size_t element_id() const
     {
         return inner_.parent_element_id();
     }
 
+    /// Forwards the end of the run to the wrapped model. Present only if the wrapped model has
+    /// finalize.
     void finalize()
         requires requires(Inner& m) { m.finalize(); }
     {
