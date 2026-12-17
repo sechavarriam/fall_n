@@ -34,7 +34,7 @@
 #include "src/analysis/MultiscaleMaterialHistoryTransfer.hh"
 #include "src/analysis/MultiscaleTypes.hh"
 #include <fall_n/solve/Profile.hh>
-#include "src/analysis/Observers.hh"
+#include "src/analysis/NodeRecorder.hh"
 #include <fall_n/kin/StrainMeasure.hh>
 #include <fall_n/mat/ShearRetention.hh>
 #include <fall_n/mat/Branch.hh>

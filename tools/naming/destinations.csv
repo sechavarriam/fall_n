@@ -44,7 +44,12 @@ analysis/MultiscaleModel.hh,fe2/CoupledModel.hh,fe2,public
 analysis/MultiscaleTypes.hh,fe2/SectionResponse.hh,fe2,public
 analysis/NLAnalysis.hh,NonlinearAnalysis.hh,solve,public
 analysis/NonlinearSolvePolicy.hh,solve/Profile.hh,solve,public
-analysis/Observers.hh,io/*.hh,io,public
+analysis/ElementRecorder.hh,io/ElementRecorder.hh,io,public
+analysis/EnergyRecorder.hh,io/EnergyRecorder.hh,io,public
+analysis/NodeRecorder.hh,io/NodeRecorder.hh,io,public
+analysis/PeakTracker.hh,io/PeakTracker.hh,io,public
+analysis/Progress.hh,io/Progress.hh,io,public
+analysis/VtkRecorder.hh,io/vtk/Recorder.hh,io,public
 analysis/PenaltyCoupling.hh,rc/BondSlip.hh,rc,public
 analysis/PetscBorderedMixedControlNewton.hh,solve/bordered/newton.hh,solve,public
 analysis/PetscNonlinearAnalysisBorderedAdapter.hh,solve/bordered/linearize.hh,solve,public

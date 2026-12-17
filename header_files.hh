@@ -217,7 +217,12 @@
 
 #include <fall_n/solve.hh>
 #include "src/analysis/LocalSubproblemRuntime.hh"
-#include "src/analysis/Observers.hh"
+#include "src/analysis/Progress.hh"
+#include "src/analysis/VtkRecorder.hh"
+#include "src/analysis/NodeRecorder.hh"
+#include "src/analysis/ElementRecorder.hh"
+#include "src/analysis/EnergyRecorder.hh"
+#include "src/analysis/PeakTracker.hh"
 #include "src/analysis/FiberHysteresisRecorder.hh"
 
 // --- Multiscale coordinator (Phase 5) ---
