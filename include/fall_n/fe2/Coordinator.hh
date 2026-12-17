@@ -1,41 +1,11 @@
 #pragma once
 
-// =============================================================================
-//  MultiscaleCoordinator — Global-to-local downscaling orchestrator
-// =============================================================================
-//
-//  Orchestrates the creation of continuum sub-models from structural beam
-//  analysis results.  The coordinator receives kinematic snapshots for
-//  "critical" beam elements (those exceeding a damage/displacement threshold)
-//  and builds prismatic hex sub-models with displacement boundary conditions
-//  derived from the beam state.
-//
-//  This is a ONE-WAY downscaling tool: it transfers information from the
-//  global (beam) scale to the local (continuum) scale.  No coupling back
-//  to the global model is performed.
-//
-//  Typical workflow:
-//
-//    1.  Run global structural analysis (e.g. DynamicAnalysis)
-//    2.  Evaluate damage/threshold criteria (TransitionDirector, etc.)
-//    3.  For each critical element, extract kinematics at both ends
-//    4.  Feed the coordinator with ElementKinematics descriptors
-//    5.  Call build_sub_models(spec) to generate the prismatic meshes + BCs
-//    6.  Access sub_models() for visualization or further local analysis
-//
-//  ─── Design decisions ──────────────────────────────────────────────────────
-//
-//  •  Works with SectionKinematics (from FieldTransfer.hh), not with
-//     concrete beam element types → no template dependency on Model or
-//     element policy.
-//
-//  •  Each sub-model is fully self-contained: Domain<3> + PrismaticGrid +
-//     boundary conditions at both end faces.
-//
-//  •  The coordinator is stateless w.r.t. the global model — it receives
-//     pre-extracted data.  This keeps it testable without PETSc solves.
-//
-// =============================================================================
+/// \file
+/// fall_n::fe2::Coordinator, which builds the local continuum domains of a two-scale model from
+/// the end kinematics of critical macro beams: one prismatic box of hexahedra per beam, with
+/// embedded longitudinal bars when requested, and on both end faces the displacement of the
+/// Timoshenko end section [Timoshenko1921]. Also BeamEnds (its input), LocalDomain (its output)
+/// and BuildReport. The transfer is one-way: nothing returns to the macro model.
 
 #include <algorithm>
 #include <cmath>
@@ -54,74 +24,91 @@
 namespace fall_n::fe2 {
 
 
-// =============================================================================
-//  ElementKinematics — kinematic snapshot of a beam element at both ends
-// =============================================================================
-
+/// Kinematics of one macro beam at both end sections, with the geometry that places its box.
+///
+/// fe2::BeamBridge::extract_ends fills it from the current displacement of the macro model.
 struct BeamEnds {
+    /// Index of the macro beam element in the macro model [-].
     std::size_t element_id{0};
+    /// Index of the coupling site that the box serves [-]; the largest std::size_t when not set,
+    /// and LocalDomain::output_id then falls back to element_id.
     std::size_t local_site_index{std::numeric_limits<std::size_t>::max()};
+    /// Position of the site along the beam as the fraction z/L of its length [-]; NaN when not
+    /// set. The coordinator copies it to LocalDomain and does not read it.
     double site_z_over_l{std::numeric_limits<double>::quiet_NaN()};
 
-    SectionKinematics face_a;   ///< Kinematics at end A (ξ=-1)
-    SectionKinematics face_b;   ///< Kinematics at end B (ξ=+1)
+    SectionKinematics face_a;   ///< kinematics of end section A, at ξ = −1 of the beam
+    SectionKinematics face_b;   ///< kinematics of end section B, at ξ = +1 of the beam
 
-    std::array<double, 3> point_a{};
-    std::array<double, 3> point_b{};
+    std::array<double, 3> point_a{};  ///< global position of the centroid of end A [L]
+    std::array<double, 3> point_b{};  ///< global position of the centroid of end B [L]
+    /// Global direction of the local y axis of the beam [-]: the height of the box runs along
+    /// its part normal to the axis (mesh::BoxSpec::along); (0, 1, 0) by default.
     std::array<double, 3> up{0.0, 1.0, 0.0};
 };
 
 
-// =============================================================================
-//  MultiscaleSubModel — sub-model produced by the coordinator
-// =============================================================================
-
+/// Local continuum domain of one critical beam, built by Coordinator::build.
+///
+/// The box spans local z ∈ [0, L] from face A (z_min, at end A of the beam) to face B (z_max, at
+/// end B). bc_a and bc_b hold the displacement that the end sections of the beam prescribe at the
+/// nodes of those faces, the end nodes of the bars included.
 struct LocalDomain {
-    std::size_t element_id{0};
+    std::size_t element_id{0};  ///< index of the macro beam element [-]
+    /// Index of the coupling site [-], copied from BeamEnds::local_site_index.
     std::size_t local_site_index{std::numeric_limits<std::size_t>::max()};
+    /// Position of the site along the beam, z/L [-], copied from BeamEnds::site_z_over_l.
     double site_z_over_l{std::numeric_limits<double>::quiet_NaN()};
+    /// Domain of the box: the host hexahedra, then the bar cells when bars were requested.
     Domain<3>     domain;
-    mesh::BoxGrid grid{};
+    mesh::BoxGrid grid{};  ///< grid of the host box
 
-    SectionKinematics face_a;
-    SectionKinematics face_b;
+    SectionKinematics face_a;  ///< kinematics of end A, imposed through bc_a
+    SectionKinematics face_b;  ///< kinematics of end B, imposed through bc_b
 
+    /// (node id, global displacement u [L]) of every node of nodes_a, in that order.
     std::vector<std::pair<std::size_t, Eigen::Vector3d>> bc_a;
+    /// (node id, global displacement u [L]) of every node of nodes_b, in that order.
     std::vector<std::pair<std::size_t, Eigen::Vector3d>> bc_b;
 
-    /// Cached face node IDs (constant for the sub-model lifetime).
-    /// Populated once by cache_face_nodes(); avoids repeated allocation
-    /// in update_kinematics() and compute_homogenized_tangent().
+    /// Ids of the nodes of face A: the active grid nodes of face z_min, then the first node of
+    /// every bar. Set once by Coordinator::build and constant for the life of the domain.
     std::vector<PetscInt> nodes_a;
+    /// Ids of the nodes of face B: the active grid nodes of face z_max, then the last node of
+    /// every bar. Set once by Coordinator::build and constant for the life of the domain.
     std::vector<PetscInt> nodes_b;
 
+    /// Sets nodes_a and nodes_b to the active grid nodes of faces z_min and z_max; bar nodes
+    /// appended before are dropped.
     void cache_faces() {
         nodes_a = grid.face_nodes(mesh::BoxFace::z_min);
         nodes_b = grid.face_nodes(mesh::BoxFace::z_max);
     }
 
-    /// Rebar element range within Domain::elements().
-    /// If first == last, no rebar elements (homogeneous concrete).
+    /// Range of the bar cells in Domain::cells(); empty (first == end) without bars.
     rc::ElementRange rebar_range{0, 0};
 
-    /// Rebar bar areas — one per RebarBar, in the same order as SubModelSpec.
+    /// Area of every longitudinal bar [L²], in the order of LocalSpec::bars.
     std::vector<double> rebar_areas;
 
-    /// Rebar bar diameters — one per bar (for VTK tube visualisation).
+    /// Diameter of every bar [L], in the same order; output files draw the bars as tubes of it.
     std::vector<double> rebar_diameters;
 
-    /// Number of interpolation nodes per longitudinal rebar element.
-    /// Hex20 defaults to 2-node bars; Hex27 promotes to 3-node bars.
+    /// Number of nodes of a bar cell [-]: 3 on a hex27 host, 2 otherwise
+    /// (rc::make_reinforced_box).
     std::size_t num_bar_nodes{2};
 
-    /// Embedding info: maps each rebar node to its host hex element +
-    /// parent coordinates for shape-function interpolation coupling.
+    /// Host cell and natural coordinates (ξ, η, ζ) of every bar node, bar by bar, with
+    /// step · num_cells_z + 1 nodes per bar; rc::RebarTie uses them to tie every bar node to
+    /// the displacement of its host cell.
     std::vector<rc::Embedding> rebar_embeddings;
 
+    /// True when the domain has bar cells.
     [[nodiscard]] bool has_rebar() const noexcept {
         return rebar_range.first != rebar_range.end;
     }
 
+    /// Identifier of the domain in output files: local_site_index when set, else element_id.
     [[nodiscard]] std::size_t output_id() const noexcept {
         return local_site_index == std::numeric_limits<std::size_t>::max()
             ? element_id
@@ -130,70 +117,99 @@ struct LocalDomain {
 };
 
 
-// =============================================================================
-//  MultiscaleReport — summary of the downscaling operation
-// =============================================================================
-
+/// Counts and boundary-displacement statistics of the domains of a Coordinator.
+///
+/// Coordinator::report fills it; read the notes there on num_critical and num_elements.
 struct BuildReport {
-    std::size_t num_critical{0};         ///< Number of critical elements
-    std::size_t num_domains{0};       ///< Sub-models successfully built
-    std::size_t num_nodes{0};          ///< Total nodes across all sub-models
-    std::size_t num_elements{0};       ///< Total elements across all sub-models
-    double      max_displacement{0};     ///< Max |u| across all BC nodes
-    double      mean_displacement{0};    ///< Mean |u| across all BC nodes
+    /// Number of registered critical beams [-]. Coordinator::report leaves it at 0.
+    std::size_t num_critical{0};
+    std::size_t num_domains{0};   ///< number of domains built [-]
+    /// Grid positions of all host boxes [-] (mesh::BoxGrid::num_nodes: the unused hex20
+    /// positions counted, the bar nodes not).
+    std::size_t num_nodes{0};
+    /// Host cells of all boxes [-], bar cells not counted. Coordinator::report also adds the
+    /// number of registered beams to it.
+    std::size_t num_elements{0};
+    double      max_displacement{0};   ///< largest |u| over the nodes of bc_a and bc_b [L]
+    double      mean_displacement{0};  ///< mean |u| over the same nodes [L]; 0 without nodes
 };
 
 
-// =============================================================================
-//  MultiscaleCoordinator
-// =============================================================================
-
+/// Builds the local continuum domains of the critical macro beams of a two-scale model.
+///
+/// The caller registers the end kinematics of every critical beam (add), builds the domains
+/// (build) and reads them (domains). The coordinator holds no reference to the macro model and
+/// works on the BeamEnds it receives, so it can be tested without a PETSc solve. The transfer is
+/// one-way, from the beam scale to the continuum scale.
 class Coordinator {
 
-    std::vector<BeamEnds>  critical_elements_;
+    std::vector<BeamEnds>  critical_elements_;  ///< registered end kinematics, in add order
+    /// Built domains; sub_models_[i] belongs to critical_elements_[i] after build.
     std::vector<LocalDomain> sub_models_;
-    bool built_{false};
+    bool built_{false};  ///< true after build and until the next add or clear
 
 public:
 
+    /// Coordinator with no registered beam and no domain.
     Coordinator() = default;
 
-    // ── Input: register critical elements ────────────────────────────────
-
+    /// Registers the end kinematics of one critical beam.
+    ///
+    /// The coordinator is then not built; the domains of the last build stay in domains() until
+    /// the next build or clear.
+    ///
+    /// \param ek  end kinematics and placement of the beam, moved in
     void add(BeamEnds ek) {
         built_ = false;
         critical_elements_.push_back(std::move(ek));
     }
 
+    /// Removes every registered beam and every built domain.
     void clear() {
         critical_elements_.clear();
         sub_models_.clear();
         built_ = false;
     }
 
+    /// Number of registered critical beams [-].
     [[nodiscard]] std::size_t num_critical() const noexcept {
         return critical_elements_.size();
     }
 
-    // ── Build sub-models ─────────────────────────────────────────────────
-    //
-    //  Two-phase strategy:
-    //
-    //    Phase 1 (sequential): Build prismatic Domain<3> + PrismaticGrid for
-    //      every critical element.  DMPlex mesh creation is not thread-safe,
-    //      so this must remain sequential.
-    //
-    //    Phase 2 (parallel): Compute boundary displacements on each face by
-    //      evaluating the Timoshenko displacement field at each boundary node.
-    //      This is pure Eigen arithmetic with no shared state — trivially
-    //      parallelisable via OpenMP.
-
+    /// Builds one LocalDomain per registered beam, in registration order, replacing the domains
+    /// of the last build.
+    ///
+    /// First, on the calling thread, it builds the box of every beam: mesh::BoxSpec::along lays a
+    /// spec.width × spec.height section with spec.nx × spec.ny × spec.nz cells of kind
+    /// spec.hex_order, graded toward spec.bias_end with exponent spec.bias_power, on the segment
+    /// from point_a to point_b, the height along `up`. With spec.bars not empty,
+    /// rc::make_reinforced_box adds one embedded longitudinal bar per entry at its section
+    /// position (y, z); otherwise mesh::make_box builds the plain box. Every box builds a PETSc
+    /// DMPlex (Domain::build), and PETSc is not thread safe, so this pass runs on one thread.
+    ///
+    /// Then, across OpenMP threads when OpenMP is enabled, it sets the face nodes of every domain
+    /// (cache_faces), appends the first and last node of every bar to nodes_a and nodes_b, and
+    /// evaluates at every such node the displacement of the Timoshenko end section, a rigid
+    /// section with its rotation linearized,
+    ///     u = Rᵀ (u_c + θ × (0, y, z)),
+    /// with u_c, θ and R the translation, rotation vector and rotation (global to local) of
+    /// face_a or face_b, and (y, z) the section coordinates of the node, the components of
+    /// R (X − x_c) across the axis [Timoshenko1921]. This pass reads only critical_elements_ and
+    /// the domain at hand, and writes only its own LocalDomain.
+    ///
+    /// \param spec  section size [L], cell counts [-], cell kind, grading and bars (position [L],
+    ///              area [L²], diameter [L]) of the boxes; its bar material fields are not read
+    /// \post is_built() and domains().size() == num_critical() (not checked)
+    /// \throws std::invalid_argument from mesh::BoxSpec::along when point_a = point_b or `up` is
+    ///         parallel to the axis. With OpenMP, an exception in the parallel pass (such as the
+    ///         std::runtime_error of boundary_values for a node id outside the domain) terminates
+    ///         the program.
     void build(const LocalSpec& spec) {
         const std::size_t n = critical_elements_.size();
         sub_models_.clear();
         sub_models_.reserve(n);
 
-        // ── Phase 1: sequential mesh creation ────────────────────────────
+        // Boxes and bars, on the calling thread.
         for (const auto& ek : critical_elements_) {
             LocalDomain sub;
             sub.element_id = ek.element_id;
@@ -212,8 +228,8 @@ public:
                  .longitudinal_bias_location = spec.bias_end});
 
             if (spec.has_rebar()) {
-                // Pass physical (y,z) bar positions directly — the rebar
-                // builder creates independent nodes at exact positions.
+                // The bars keep their section positions (y, z): the rebar builder creates
+                // their nodes at those exact positions, independent of the host grid.
                 rc::LongitudinalBars rebar;
                 for (const auto& bar : spec.bars) {
                     rebar.bars.push_back(
@@ -238,11 +254,8 @@ public:
             sub_models_.push_back(std::move(sub));
         }
 
-        // ── Phase 2: parallel BC computation ─────────────────────────────
-        //
-        //  Each sub-model is independent: reads its own domain nodes (no
-        //  shared writes) and stores results in its own bc_min_z / bc_max_z.
-        //  The critical_elements_ vector is read-only in this phase.
+        // Boundary displacements, one domain per iteration. Each iteration reads its own
+        // domain and critical_elements_ (read-only) and writes only its own LocalDomain.
 
         #ifdef _OPENMP
         #pragma omp parallel for schedule(static)
@@ -251,10 +264,11 @@ public:
             const auto& ek  = critical_elements_[i];
             auto&       sub = sub_models_[i];
 
-            // Cache face node IDs once (constant for sub-model lifetime)
+            // Face nodes of the host grid, fixed for the life of the domain.
             sub.cache_faces();
 
-            // Append rebar face-end nodes so they receive Dirichlet BCs
+            // The end nodes of every bar receive the displacement of their end face too:
+            // embeddings hold step · num_cells_z + 1 nodes per bar, bar by bar.
             if (sub.has_rebar() && !sub.rebar_embeddings.empty()) {
                 const std::size_t rpb = static_cast<std::size_t>(
                     sub.grid.step * sub.grid.num_cells_z + 1);
@@ -277,21 +291,28 @@ public:
         built_ = true;
     }
 
-    // ── Access ───────────────────────────────────────────────────────────
-
+    /// Domains of the last build, in registration order; they do not reflect beams added since.
     [[nodiscard]] const std::vector<LocalDomain>& domains() const noexcept {
         return sub_models_;
     }
 
-    /// Non-const accessor — needed when passing sub-model domains to Model<>.
+    /// Domains of the last build, mutable, so that their Domain<3> can be handed to a Model.
     [[nodiscard]] std::vector<LocalDomain>& domains() noexcept {
         return sub_models_;
     }
 
+    /// True after build and until the next add or clear.
     [[nodiscard]] bool is_built() const noexcept { return built_; }
 
-    // ── Report ───────────────────────────────────────────────────────────
-
+    /// Counts and boundary-displacement statistics of the domains held.
+    ///
+    /// num_domains is the number of domains, num_nodes and num_elements add up the grid
+    /// positions and the host cells of every box, and the displacement statistics run over every
+    /// node of bc_a and bc_b. The count of registered beams is written into num_elements, which
+    /// then also accumulates the host cells: num_critical stays 0, and num_elements equals
+    /// num_critical() plus the host cells of all boxes.
+    ///
+    /// \return the report; all zero without domains, except num_elements = num_critical()
     [[nodiscard]] BuildReport report() const {
         BuildReport r;
         r.num_critical   = critical_elements_.size();
