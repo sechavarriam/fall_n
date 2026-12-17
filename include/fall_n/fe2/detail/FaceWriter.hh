@@ -1,5 +1,11 @@
 #pragma once
 
+/// \file
+/// fe2::detail::FaceWriter, which writes the displacements that the macro section kinematics
+/// impose on the two end faces of a continuum local block (and on optional interior planes)
+/// into the vector of imposed values of the local model. The face map is fe2::boundary_values
+/// of fe2/SectionKinematics.hh, Timoshenko kinematics [Timoshenko1921].
+
 #include <stdexcept>
 
 #include <petsc.h>
@@ -8,22 +14,47 @@
 
 namespace fall_n::fe2::detail {
 
+/// Writer of the Dirichlet values of the end faces of a local block.
+///
+/// face_a is the face z_min of the block, at the macro station ξ = −1, and face_b the face
+/// z_max, at ξ = +1. Each face node X receives the displacement of the rigid section of its face,
+/// u(X) = Rᵀ [u_c + θ × (0, y, z)] with (y, z) the transverse local components of X − x_c
+/// (see fe2::displacement_at). The object holds non-owning pointers and is cheap to build for
+/// each call. Known limitation: the PETSc return codes are not checked.
+///
+/// \tparam ModelT     model with prescribed() (local Vec of imposed values) and dm()
+/// \tparam SubModelT  block description with the fields of fe2::LocalDomain: domain, face_a,
+///                    face_b, nodes_a, nodes_b, bc_a and bc_b
 template <typename ModelT, typename SubModelT>
 class FaceWriter {
 public:
+    /// Imposed displacements of a set of nodes: pairs (node id in the domain, u [L] in global
+    /// components).
     using NodeValues =
         std::vector<std::pair<std::size_t, Eigen::Vector3d>>;
 
 private:
+    /// Model whose imposed-value vector is written; not owned, may be null.
     ModelT* model_{nullptr};
+    /// Block with the face kinematics, the cached face nodes and the face values; not owned,
+    /// may be null.
     SubModelT* sub_{nullptr};
-    //  Optional extra Dirichlet planes (e.g. interior element-layer levels in
-    //  the evolver's layers mode).  They are written verbatim after the two
-    //  face lists on every write_imposed_values() call, so perturbation
-    //  solves that only rebuild the faces keep the interior clamped at its
-    //  current values instead of zeroing it.
+    /// Extra imposed-value lists, such as the interior element-layer planes of a local model
+    /// that clamps its interior to macro kinematics; not owned, may be null.
+    ///
+    /// write_values() writes them after the two face lists, so a solve that rebuilds only the
+    /// faces (a tangent perturbation, for instance) keeps the interior at its current values
+    /// instead of zeroing it.
     const std::vector<NodeValues>* extra_imposed_{nullptr};
 
+    /// Recomputes sub_->bc_a and sub_->bc_b from sub_->face_a and sub_->face_b.
+    ///
+    /// Does nothing without a block.
+    ///
+    /// \throws std::runtime_error  when nodes_a or nodes_b is empty, that is, the face nodes
+    ///                             were not cached (LocalDomain::cache_faces)
+    /// \throws std::runtime_error  from boundary_values, when a cached node id is outside the
+    ///                             domain
     void rebuild_face_boundary_conditions_() const
     {
         if (!sub_) {
@@ -43,21 +74,35 @@ private:
     }
 
 public:
+    /// Writer of no model; every call does nothing.
     FaceWriter() = default;
 
+    /// Writer of a model and its block.
+    ///
+    /// \param model  local model, not owned; must outlive the writer
+    /// \param sub    block of the local model, not owned; must outlive the writer
     FaceWriter(ModelT* model, SubModelT* sub) noexcept
         : model_{model}
         , sub_{sub}
     {}
 
-    /// Attach extra imposed-value lists (interior layer planes).  The pointer
-    /// must outlive this applicator; pass nullptr to detach.
+    /// Attaches extra imposed-value lists, written after the faces by write_values().
+    ///
+    /// \param extra  lists of interior planes, not owned; must outlive the writer; nullptr
+    ///               detaches them
     void set_layers(
         const std::vector<NodeValues>* extra) noexcept
     {
         extra_imposed_ = extra;
     }
 
+    /// Stores the kinematics of the two end faces and recomputes their imposed displacements.
+    ///
+    /// The values reach the model at the next write_values(). Does nothing without a block.
+    ///
+    /// \param kin_A  macro section kinematics at ξ = −1, imposed on face_a (z_min)
+    /// \param kin_B  macro section kinematics at ξ = +1, imposed on face_b (z_max)
+    /// \throws std::runtime_error  as rebuild_face_boundary_conditions_
     void update_kinematics(const SectionKinematics& kin_A,
                            const SectionKinematics& kin_B) const
     {
@@ -70,11 +115,23 @@ public:
         rebuild_face_boundary_conditions_();
     }
 
+    /// Recomputes the imposed displacements of the faces from the stored face kinematics.
+    ///
+    /// \throws std::runtime_error  as rebuild_face_boundary_conditions_
     void rebuild() const
     {
         rebuild_face_boundary_conditions_();
     }
 
+    /// Writes the face values, then the extra lists, into model->prescribed().
+    ///
+    /// The vector is zeroed first, so it holds nonzero values only at the listed nodes. For each
+    /// node the three components of u go to the first three entries of its DMPlex point in the
+    /// local section; a node listed twice keeps the last value. Does nothing without a model or
+    /// a block.
+    ///
+    /// \pre every listed node has a DMPlex point (not checked; std::bad_optional_access
+    ///      otherwise) whose first three DOFs are its displacement components (not checked)
     void write_values() const
     {
         if (!model_ || !sub_) {
