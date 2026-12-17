@@ -170,7 +170,17 @@
 // Model Module
 // =================================================================================
 
-#include "src/continuum/Continuum.hh"
+#include <fall_n/math/Tensor2.hh>
+#include <fall_n/math/SymmetricTensor2.hh>
+#include <fall_n/math/Tensor4.hh>
+#include <fall_n/math/stress.hh>
+#include <fall_n/math/strain.hh>
+#include <fall_n/kin/StrainMeasure.hh>
+#include <fall_n/kin/detail/scope.hh>
+#include <fall_n/kin/Measures.hh>
+#include <fall_n/mat/StoredEnergy.hh>
+#include <fall_n/mat/DamageProblem.hh>
+#include <fall_n/mat/FiniteStrainDamage.hh>
 
 #include <fall_n/mesh/DofStorage.hh>
 #include <fall_n/bc/Selector.hh>

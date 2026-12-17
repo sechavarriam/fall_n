@@ -13,7 +13,7 @@
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
-#include "src/materials/update_strategy/lineal/ElasticUpdate.hh"
+#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/gauss/Legendre.hh>
 
