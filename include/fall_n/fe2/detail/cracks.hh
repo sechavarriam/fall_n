@@ -1,5 +1,10 @@
 #pragma once
 
+/// \file
+/// fe2::CrackReport, the collector of the smeared cracks of a continuum local model at one
+/// state: one mat::CrackRecord per cracked material point and the summary mat::CrackReport,
+/// both carried by fe2::CrackSnapshot. Smeared cracks after [RotsBlaauwendraad1989_CrackModels].
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -12,14 +17,45 @@
 
 namespace fall_n::fe2 {
 
+/// Collector of the smeared cracks of a continuum local model.
+///
+/// An opening of these records is a crack strain [-], the unit of the material point snapshots,
+/// not a displacement jump.
+///
+/// \tparam ModelT  model with dm(), prescribed(), domain() (cells(), node(id), num_cells()) and
+///                 elements(), whose point_snapshots(Vec) return the material points in the
+///                 order of the integration points of their cells
 template <typename ModelT>
 class CrackReport {
+    /// Position and displacement of one integration point of a continuum cell.
     struct GaussInfo {
+        /// Position of the integration point in global coordinates [L].
         Eigen::Vector3d pos{Eigen::Vector3d::Zero()};
+        /// Displacement at the point, Σ_i N_i(ξ_g) u_i of the cell nodes [L].
         Eigen::Vector3d disp{Eigen::Vector3d::Zero()};
     };
 
 public:
+    /// Crack records and summary of a local model at the total displacement u_free + u_imposed.
+    ///
+    /// Every material point with at least one crack yields a record with its damage, fracture
+    /// history and up to three cracks (normal, opening, largest opening, closure). The summary
+    /// counts a point when its largest opening, the maximum over its cracks of |opening| and
+    /// |largest opening|, exceeds min_crack_opening. With retain_detail every cracked point,
+    /// below the threshold too, is kept in CrackSnapshot::cracks with the position and the
+    /// interpolated displacement of its integration point. Positions are matched by a running
+    /// index over the continuum cells, which come before the reinforcement cells
+    /// (sub.rebar_range); points of reinforcement cells receive no position. Known limitation:
+    /// the PETSc return codes are not checked.
+    ///
+    /// \param model              local model; its elements are queried, not changed
+    /// \param sub                block of the model, for the range of the reinforcement cells
+    /// \param displacement       global solver vector of the free displacements [L], not owned
+    /// \param min_crack_opening  visibility threshold of the summary, a crack strain [-]
+    /// \param retain_detail      true to return the per-point records with positions
+    /// \return the records (empty unless retain_detail) and the summary
+    /// \pre the elements of the model follow the order of domain().cells() and each returns
+    ///      one snapshot per integration point (not checked)
     [[nodiscard]] static fe2::CrackSnapshot collect(
         ModelT& model,
         const LocalDomain& sub,
