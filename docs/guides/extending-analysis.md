@@ -86,9 +86,7 @@ Modeling all five makes a type a valid local model — the existing continuum
 evolver and the managed-XFEM adapter both do. The seam is deliberate
 (→ {doc}`../adr/0009-materials-factory-seam`): the coordinator depends on this
 concept, never on a concrete RC-continuum model. A future enriched/XFEM or DG
-local formulation joins by modeling the same five capabilities. An experimental
-`LocalModelHandle` provides a value-semantic type-erased wrapper for storing
-heterogeneous local models.
+local formulation joins by modeling the same five capabilities.
 
 ## See also
 
