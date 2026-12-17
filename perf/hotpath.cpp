@@ -23,7 +23,7 @@
 //  Run:    build-release2/fall_n_bench_hotpath.exe [repetitions]
 // =============================================================================
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 #include <Eigen/Dense>
 

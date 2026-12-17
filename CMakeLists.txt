@@ -24,10 +24,6 @@ include(FallNLegacy)
 # fall_n_example() and fall_n_bench().
 include(FallNTargets)
 
-# Campaign drivers and the validation library. Some tests link the validation library, so
-# this directory comes before tests/.
-add_subdirectory(campaign)
-
 if(BUILD_TESTING)
   add_subdirectory(tests)
 endif()

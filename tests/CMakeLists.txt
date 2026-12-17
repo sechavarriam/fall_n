@@ -252,11 +252,6 @@ fall_n_add_test(TARGET fall_n_ko_bathe_analytical_tangent_test
     SOURCE tests/test_ko_bathe_analytical_tangent.cpp
     LIBS FULL  LABEL unit  DOCTEST)
 
-fall_n_add_test(TARGET fall_n_tensile_crack_band_damage_concrete_proxy_3d_test
-    NAME tensile_crack_band_damage_concrete_proxy_3d
-    SOURCE tests/test_tensile_crack_band_damage_concrete_proxy_3d.cpp
-    LIBS FULL LABEL unit  DOCTEST)
-
 fall_n_add_test(TARGET fall_n_cyclic_crack_band_concrete_3d_test
     NAME cyclic_crack_band_concrete_3d
     SOURCE tests/test_cyclic_crack_band_concrete_3d.cpp
@@ -271,16 +266,6 @@ fall_n_add_test(TARGET fall_n_crack_shear_transfer_law_test
     NAME crack_shear_transfer_law
     SOURCE tests/test_crack_shear_transfer_law.cpp
     LIBS NONE LABEL unit  DOCTEST)
-
-fall_n_add_test(TARGET fall_n_componentwise_kent_park_concrete_3d_test
-    NAME componentwise_kent_park_concrete_3d
-    SOURCE tests/test_componentwise_kent_park_concrete_3d.cpp
-    LIBS FULL LABEL unit  DOCTEST)
-
-fall_n_add_test(TARGET fall_n_orthotropic_bilinear_concrete_proxy_test
-    NAME orthotropic_bilinear_concrete_proxy
-    SOURCE tests/test_orthotropic_bilinear_concrete_proxy.cpp
-    LIBS FULL LABEL unit  DOCTEST)
 
 fall_n_add_test(TARGET fall_n_state_injection_test
     NAME state_injection  SOURCE tests/test_state_injection.cpp
@@ -345,18 +330,6 @@ fall_n_add_test(TARGET fall_n_point_test
 fall_n_add_test(TARGET fall_n_cyclic_protocol_test
     NAME cyclic_protocol  SOURCE tests/test_cyclic_protocol.cpp
     LIBS NONE  LABEL unit  DOCTEST)
-
-fall_n_add_test(TARGET fall_n_cyclic_validation_api_test
-    NAME cyclic_validation_api  SOURCE tests/test_cyclic_validation_api.cpp
-    LIBS FULL  LABEL unit)
-target_link_libraries(fall_n_cyclic_validation_api_test PRIVATE fall_n_validation)
-
-fall_n_add_test(TARGET fall_n_case5_frontier_probe_test
-    NAME case5_frontier_probe  SOURCE tests/test_case5_frontier_probe.cpp
-    LIBS FULL  LABEL slow)
-set_target_properties(fall_n_case5_frontier_probe_test PROPERTIES
-    DISABLE_PRECOMPILE_HEADERS ON)
-target_link_libraries(fall_n_case5_frontier_probe_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_node_test
     NAME node_dof_storage  SOURCE tests/test_node_dof.cpp
@@ -494,185 +467,10 @@ fall_n_add_test(TARGET fall_n_steppable_solver_test
     NAME steppable_solver  SOURCE tests/test_steppable_solver.cpp
     LIBS FULL  LABEL unit  DOCTEST)
 
-fall_n_add_test(TARGET fall_n_computational_variational_slice_catalog_test
-    NAME computational_variational_slice_catalog
-    SOURCE tests/test_computational_variational_slice_catalog.cpp
-    LIBS FULL  LABEL unit)
-
-fall_n_add_test(TARGET fall_n_computational_claim_trace_catalog_test
-    NAME computational_claim_trace_catalog
-    SOURCE tests/test_computational_claim_trace_catalog.cpp
-    LIBS FULL  LABEL unit)
-
-fall_n_add_test(TARGET fall_n_computational_validation_readiness_catalog_test
-    NAME computational_validation_readiness_catalog
-    SOURCE tests/test_computational_validation_readiness_catalog.cpp
-    LIBS FULL  LABEL unit)
-
-fall_n_add_test(TARGET fall_n_validation_campaign_catalog_test
-    NAME validation_campaign_catalog
-    SOURCE tests/test_validation_campaign_catalog.cpp
-    LIBS NONE  LABEL unit)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_column_structural_matrix_test
-    NAME reduced_rc_column_structural_matrix
-    SOURCE tests/test_reduced_rc_column_structural_matrix.cpp
-    LIBS FULL  LABEL integration)
-set_target_properties(fall_n_reduced_rc_column_structural_matrix_test PROPERTIES
-    DISABLE_PRECOMPILE_HEADERS ON)
-target_link_libraries(fall_n_reduced_rc_column_structural_matrix_test PRIVATE fall_n_validation)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_column_section_baseline_test
-    NAME reduced_rc_column_section_baseline
-    SOURCE tests/test_reduced_rc_column_section_baseline.cpp
-    LIBS FULL  LABEL integration)
-set_target_properties(fall_n_reduced_rc_column_section_baseline_test PROPERTIES
-    DISABLE_PRECOMPILE_HEADERS ON)
-target_link_libraries(fall_n_reduced_rc_column_section_baseline_test PRIVATE fall_n_validation)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_column_material_baseline_test
-    NAME reduced_rc_column_material_baseline
-    SOURCE tests/test_reduced_rc_column_material_baseline.cpp
-    LIBS FULL  LABEL integration)
-set_target_properties(fall_n_reduced_rc_column_material_baseline_test PROPERTIES
-    DISABLE_PRECOMPILE_HEADERS ON)
-target_link_libraries(fall_n_reduced_rc_column_material_baseline_test PRIVATE fall_n_validation)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_column_continuum_baseline_test
-    NAME reduced_rc_column_continuum_baseline
-    SOURCE tests/test_reduced_rc_column_continuum_baseline.cpp
-    LIBS FULL  LABEL integration)
-set_target_properties(fall_n_reduced_rc_column_continuum_baseline_test PROPERTIES
-    DISABLE_PRECOMPILE_HEADERS ON)
-target_link_libraries(fall_n_reduced_rc_column_continuum_baseline_test PRIVATE fall_n_validation)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_column_moment_curvature_closure_test
-    NAME reduced_rc_column_moment_curvature_closure
-    SOURCE tests/test_reduced_rc_column_moment_curvature_closure.cpp
-    LIBS FULL  LABEL integration)
-set_target_properties(fall_n_reduced_rc_column_moment_curvature_closure_test PROPERTIES
-    DISABLE_PRECOMPILE_HEADERS ON)
-target_link_libraries(fall_n_reduced_rc_column_moment_curvature_closure_test PRIVATE fall_n_validation)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_column_moment_curvature_closure_matrix_test
-    NAME reduced_rc_column_moment_curvature_closure_matrix
-    SOURCE tests/test_reduced_rc_column_moment_curvature_closure_matrix.cpp
-    LIBS FULL  LABEL integration)
-set_target_properties(fall_n_reduced_rc_column_moment_curvature_closure_matrix_test PROPERTIES
-    DISABLE_PRECOMPILE_HEADERS ON)
-target_link_libraries(fall_n_reduced_rc_column_moment_curvature_closure_matrix_test PRIVATE fall_n_validation)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_column_node_refinement_study_test
-    NAME reduced_rc_column_node_refinement_study
-    SOURCE tests/test_reduced_rc_column_node_refinement_study.cpp
-    LIBS FULL  LABEL integration)
-set_target_properties(fall_n_reduced_rc_column_node_refinement_study_test PROPERTIES
-    DISABLE_PRECOMPILE_HEADERS ON)
-target_link_libraries(fall_n_reduced_rc_column_node_refinement_study_test PRIVATE fall_n_validation)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_column_cyclic_node_refinement_study_test
-    NAME reduced_rc_column_cyclic_node_refinement_study
-    SOURCE tests/test_reduced_rc_column_cyclic_node_refinement_study.cpp
-    LIBS FULL  LABEL integration)
-set_target_properties(fall_n_reduced_rc_column_cyclic_node_refinement_study_test PROPERTIES
-    DISABLE_PRECOMPILE_HEADERS ON)
-target_link_libraries(fall_n_reduced_rc_column_cyclic_node_refinement_study_test PRIVATE fall_n_validation)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_column_cyclic_continuation_sensitivity_study_test
-    NAME reduced_rc_column_cyclic_continuation_sensitivity_study
-    SOURCE tests/test_reduced_rc_column_cyclic_continuation_sensitivity_study.cpp
-    LIBS FULL  LABEL integration)
-set_target_properties(fall_n_reduced_rc_column_cyclic_continuation_sensitivity_study_test PROPERTIES
-    DISABLE_PRECOMPILE_HEADERS ON)
-target_link_libraries(fall_n_reduced_rc_column_cyclic_continuation_sensitivity_study_test PRIVATE fall_n_validation)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_column_quadrature_sensitivity_study_test
-    NAME reduced_rc_column_quadrature_sensitivity_study
-    SOURCE tests/test_reduced_rc_column_quadrature_sensitivity_study.cpp
-    LIBS FULL  LABEL integration)
-set_target_properties(fall_n_reduced_rc_column_quadrature_sensitivity_study_test PROPERTIES
-    DISABLE_PRECOMPILE_HEADERS ON)
-target_link_libraries(fall_n_reduced_rc_column_quadrature_sensitivity_study_test PRIVATE fall_n_validation)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_column_cyclic_quadrature_sensitivity_study_test
-    NAME reduced_rc_column_cyclic_quadrature_sensitivity_study
-    SOURCE tests/test_reduced_rc_column_cyclic_quadrature_sensitivity_study.cpp
-    LIBS FULL  LABEL integration)
-set_target_properties(fall_n_reduced_rc_column_cyclic_quadrature_sensitivity_study_test PROPERTIES
-    DISABLE_PRECOMPILE_HEADERS ON)
-target_link_libraries(fall_n_reduced_rc_column_cyclic_quadrature_sensitivity_study_test PRIVATE fall_n_validation)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_column_validation_claim_catalog_test
-    NAME reduced_rc_column_validation_claim_catalog
-    SOURCE tests/test_reduced_rc_column_validation_claim_catalog.cpp
-    LIBS FULL  LABEL unit)
-set_target_properties(fall_n_reduced_rc_column_validation_claim_catalog_test PROPERTIES
-    DISABLE_PRECOMPILE_HEADERS ON)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_column_benchmark_trace_catalog_test
-    NAME reduced_rc_column_benchmark_trace_catalog
-    SOURCE tests/test_reduced_rc_column_benchmark_trace_catalog.cpp
-    LIBS EIGEN  LABEL unit)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_column_evidence_closure_catalog_test
-    NAME reduced_rc_column_evidence_closure_catalog
-    SOURCE tests/test_reduced_rc_column_evidence_closure_catalog.cpp
-    LIBS EIGEN  LABEL unit)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_local_model_promotion_catalog_test
-    NAME reduced_rc_local_model_promotion_catalog
-    SOURCE tests/test_reduced_rc_local_model_promotion_catalog.cpp
-    LIBS EIGEN  LABEL unit)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_local_mesh_scale_audit_test
-    NAME reduced_rc_local_mesh_scale_audit
-    SOURCE tests/test_reduced_rc_local_mesh_scale_audit.cpp
-    LIBS EIGEN  LABEL unit)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_petsc_matrix_storage_audit_test
-    NAME reduced_rc_petsc_matrix_storage_audit
-    SOURCE tests/test_reduced_rc_petsc_matrix_storage_audit.cpp
-    LIBS EIGEN  LABEL unit)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_multiscale_validation_start_catalog_test
-    NAME reduced_rc_multiscale_validation_start_catalog
-    SOURCE tests/test_reduced_rc_multiscale_validation_start_catalog.cpp
-    LIBS EIGEN  LABEL unit)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_multiscale_replay_plan_test
-    NAME reduced_rc_multiscale_replay_plan
-    SOURCE tests/test_reduced_rc_multiscale_replay_plan.cpp
-    LIBS EIGEN  LABEL unit)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_multiscale_runtime_policy_test
-    NAME reduced_rc_multiscale_runtime_policy
-    SOURCE tests/test_reduced_rc_multiscale_runtime_policy.cpp
-    LIBS EIGEN  LABEL unit)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_local_site_batch_plan_test
-    NAME reduced_rc_local_site_batch_plan
-    SOURCE tests/test_reduced_rc_local_site_batch_plan.cpp
-    LIBS EIGEN  LABEL unit)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_local_site_replay_runner_test
-    NAME reduced_rc_local_site_replay_runner
-    SOURCE tests/test_reduced_rc_local_site_replay_runner.cpp
-    LIBS EIGEN  LABEL unit)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_managed_local_model_replay_test
-    NAME reduced_rc_managed_local_model_replay
-    SOURCE tests/test_reduced_rc_managed_local_model_replay.cpp
-    LIBS EIGEN  LABEL unit)
-
 fall_n_add_test(TARGET fall_n_reduced_rc_managed_xfem_local_model_adapter_test
     NAME reduced_rc_managed_xfem_local_model_adapter
     SOURCE tests/test_reduced_rc_managed_xfem_local_model_adapter.cpp
     LIBS FULL  LABEL unit  DOCTEST)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_macro_inferred_xfem_site_policy_test
-    NAME reduced_rc_macro_inferred_xfem_site_policy
-    SOURCE tests/test_reduced_rc_macro_inferred_xfem_site_policy.cpp
-    LIBS EIGEN  LABEL unit)
 
 fall_n_add_test(TARGET fall_n_managed_xfem_subscale_evolver_test
     NAME managed_xfem_subscale_evolver
@@ -684,22 +482,10 @@ fall_n_add_test(TARGET fall_n_multiscale_material_history_transfer_test
     SOURCE tests/test_multiscale_material_history_transfer.cpp
     LIBS FULL  LABEL unit  DOCTEST)
 
-fall_n_add_test(TARGET fall_n_reduced_rc_multiscale_readiness_gate_test
-    NAME reduced_rc_multiscale_readiness_gate
-    SOURCE tests/test_reduced_rc_multiscale_readiness_gate.cpp
-    LIBS EIGEN  LABEL unit)
-
 fall_n_add_test(TARGET fall_n_nonlinear_solve_policy_test
     NAME nonlinear_solve_policy
     SOURCE tests/test_nonlinear_solve_policy.cpp
     LIBS CORE  LABEL unit  DOCTEST)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_benchmark_surface_test
-    NAME reduced_rc_benchmark_surface
-    SOURCE tests/test_reduced_rc_benchmark_surface.cpp
-    LIBS FULL  LABEL unit)
-set_target_properties(fall_n_reduced_rc_benchmark_surface_test PROPERTIES
-    DISABLE_PRECOMPILE_HEADERS ON)
 
 fall_n_add_test(TARGET fall_n_mixed_control_arc_length_test
     NAME mixed_control_arc_length
@@ -720,14 +506,6 @@ fall_n_add_test(TARGET fall_n_petsc_nonlinear_analysis_bordered_adapter_test
     NAME petsc_nonlinear_analysis_bordered_adapter
     SOURCE tests/test_petsc_nonlinear_analysis_bordered_adapter.cpp
     LIBS FULL LABEL unit  DOCTEST)
-
-fall_n_add_test(TARGET fall_n_reduced_rc_column_truss_baseline_test
-    NAME reduced_rc_column_truss_baseline
-    SOURCE tests/test_reduced_rc_column_truss_baseline.cpp
-    LIBS FULL  LABEL integration)
-set_target_properties(fall_n_reduced_rc_column_truss_baseline_test PROPERTIES
-    DISABLE_PRECOMPILE_HEADERS ON)
-target_link_libraries(fall_n_reduced_rc_column_truss_baseline_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_rc_section_layout_test
     NAME rc_section_layout
@@ -811,11 +589,6 @@ fall_n_add_test(TARGET fall_n_bench_assembly
     SOURCE tests/benchmarks/bench_assembly.cpp
     LIBS NONE  LABEL unit  DOCTEST)
 
-fall_n_add_test(TARGET fall_n_phase3_xfem_closure_audit_test
-    NAME phase3_xfem_closure_audit
-    SOURCE tests/test_phase3_xfem_closure_audit.cpp
-    LIBS FULL  LABEL unit)
-
 fall_n_add_test(TARGET fall_n_multiscale_types_upscaling_result_test
     NAME multiscale_types_upscaling_result
     SOURCE tests/test_multiscale_types_upscaling_result.cpp
@@ -841,173 +614,13 @@ fall_n_add_test(TARGET fall_n_cyclic_crack_band_damage_driver_test
     SOURCE tests/test_cyclic_crack_band_damage_driver.cpp
     LIBS FULL  LABEL unit  DOCTEST)
 
-fall_n_add_test(TARGET fall_n_phase3_xfem_vtk_field_coverage_test
-    NAME phase3_xfem_vtk_field_coverage
-    SOURCE tests/test_phase3_xfem_vtk_field_coverage.cpp
-    LIBS FULL  LABEL unit)
-
-fall_n_add_test(TARGET fall_n_phase4_multiscale_stage_manifest_emitter_test
-    NAME phase4_multiscale_stage_manifest_emitter
-    SOURCE tests/test_phase4_multiscale_stage_manifest_emitter.cpp
-    LIBS FULL  LABEL unit)
-
 fall_n_add_test(TARGET fall_n_phase4bis_schur_vs_bordered_diagnostic_test
     NAME phase4bis_schur_vs_bordered_diagnostic
     SOURCE tests/test_phase4bis_schur_vs_bordered_diagnostic.cpp
     LIBS EIGEN  LABEL unit  DOCTEST)
 
-# Plan v2 §Fase 4A — multiscale one-way replay PLAN smoke (header-only).
-fall_n_add_test(TARGET fall_n_multiscale_one_way_replay_plan_smoke_test
-    NAME multiscale_one_way_replay_plan_smoke
-    SOURCE tests/test_multiscale_one_way_replay_plan_smoke.cpp
-    LIBS EIGEN  LABEL unit)
-
-# Plan v2 §Fase 4 chain smoke — exercises 4A→4B→4C→4D in-memory.
-fall_n_add_test(TARGET fall_n_multiscale_fase4_chain_smoke_test
-    NAME multiscale_fase4_chain_smoke
-    SOURCE tests/test_multiscale_fase4_chain_smoke.cpp
-    LIBS EIGEN  LABEL unit)
-
-# Plan v2 §Fase 5.3 stepping stone — multi-site replay smoke.
-fall_n_add_test(TARGET fall_n_multiscale_multi_site_replay_smoke_test
-    NAME multiscale_multi_site_replay_smoke
-    SOURCE tests/test_multiscale_multi_site_replay_smoke.cpp
-    LIBS EIGEN  LABEL unit)
-
-# Plan v2 §Fase 5.3 multi-site chain smoke — 4A→4D with 3 cantilever sites.
-fall_n_add_test(TARGET fall_n_multiscale_fase5_multi_site_chain_smoke_test
-    NAME multiscale_fase5_multi_site_chain_smoke
-    SOURCE tests/test_multiscale_fase5_multi_site_chain_smoke.cpp
-    LIBS EIGEN  LABEL unit)
-
-# Plan v2 §Fase 5.4 cyclic two-way large-amplitude smoke (144-sample protocol).
-fall_n_add_test(TARGET fall_n_multiscale_fase5_cyclic_two_way_smoke_test
-    NAME multiscale_fase5_cyclic_two_way_smoke
-    SOURCE tests/test_multiscale_fase5_cyclic_two_way_smoke.cpp
-    LIBS EIGEN  LABEL unit)
-
-# Plan v2 §Fase 6 — 16-storey L-shape staging policy smoke.
-fall_n_add_test(TARGET fall_n_lshaped_multiscale_16storey_staging_policy_smoke_test
-    NAME lshaped_multiscale_16storey_staging_policy_smoke
-    SOURCE tests/test_lshaped_multiscale_16storey_staging_policy_smoke.cpp
-    LIBS EIGEN  LABEL unit)
-
-# Plan v2 §Stage A — FirstInelasticFiberCriterion unit test.
-fall_n_add_test(TARGET fall_n_first_inelastic_fiber_criterion_test
-    NAME first_inelastic_fiber_criterion
-    SOURCE tests/test_first_inelastic_fiber_criterion.cpp
-    LIBS EIGEN  LABEL unit)
-
-# Plan v2 §Stage A — FE² ONE-WAY cyclic 200 mm column smoke.
-fall_n_add_test(TARGET fall_n_fe2_column_cyclic_one_way_smoke_test
-    NAME fe2_column_cyclic_one_way_smoke
-    SOURCE tests/test_fe2_column_cyclic_one_way_smoke.cpp
-    LIBS EIGEN  LABEL unit)
-
-# Plan v2 §Stage B — FE² TWO-WAY cyclic 200 mm column smoke.
-fall_n_add_test(TARGET fall_n_fe2_column_cyclic_two_way_smoke_test
-    NAME fe2_column_cyclic_two_way_smoke
-    SOURCE tests/test_fe2_column_cyclic_two_way_smoke.cpp
-    LIBS EIGEN  LABEL unit)
-
-# Stage C -- 16-storey seismic FE2 campaign contract and synchronized VTK index.
-fall_n_add_test(TARGET fall_n_seismic_fe2_validation_campaign_test
-    NAME seismic_fe2_validation_campaign
-    SOURCE tests/test_seismic_fe2_validation_campaign.cpp
-    LIBS EIGEN  LABEL unit)
-
 # ── Timeout guards for slow tests ───────────────────────────────────────────
 set_tests_properties(
     serendipity_family  dynamic_analysis  nonlinear_validation
     phase5_dynamic_verification  vertical_slice_gate  boundary_conditions
-    case5_frontier_probe
     PROPERTIES TIMEOUT 600)
-
-# ── Long-running validation_reboot studies (Phase 3 sweeps) ──────────────────
-# These are intentionally exhaustive (36-case structural matrix × cyclic +
-# monotonic protocols × quadrature/node sweeps). They legitimately need >180 s
-# headroom and are skipped from the default `unit` lane.
-set_tests_properties(
-    reduced_rc_column_moment_curvature_closure_matrix
-    reduced_rc_column_node_refinement_study
-    reduced_rc_column_cyclic_node_refinement_study
-    reduced_rc_column_cyclic_continuation_sensitivity_study
-    reduced_rc_column_quadrature_sensitivity_study
-    reduced_rc_column_cyclic_quadrature_sensitivity_study
-    PROPERTIES TIMEOUT 1800)
-
-# ── Plan-v2 phase / workstream labels (additive, do not displace `unit`/`integration`/`slow`) ──
-# These reflect the canonical workstream table in
-# `src/validation/ValidationCampaignCatalog.hh` and the matrix axis frozen in
-# `src/validation/ReducedRCColumnStructuralMatrixCatalog.hh`. They allow:
-#   ctest -L validation_reboot          → full reboot suite
-#   ctest -L phase3_structural_matrix   → 36-case 𝔅_phase3 sweep + matrix
-#   ctest -L phaseN                     → tests gating workstream phase N
-
-# validation_reboot : the whole reboot harness (catalogs + baselines + closures + studies)
-set(_FN_VALIDATION_REBOOT_TESTS
-    validation_campaign_catalog
-    reduced_rc_column_structural_matrix
-    reduced_rc_column_section_baseline
-    reduced_rc_column_material_baseline
-    reduced_rc_column_continuum_baseline
-    reduced_rc_column_moment_curvature_closure
-    reduced_rc_column_moment_curvature_closure_matrix
-    reduced_rc_column_node_refinement_study
-    reduced_rc_column_cyclic_node_refinement_study
-    reduced_rc_column_cyclic_continuation_sensitivity_study
-    reduced_rc_column_quadrature_sensitivity_study
-    reduced_rc_column_cyclic_quadrature_sensitivity_study
-    reduced_rc_column_validation_claim_catalog
-    reduced_rc_column_benchmark_trace_catalog
-    reduced_rc_column_evidence_closure_catalog
-    reduced_rc_local_model_promotion_catalog
-    reduced_rc_local_mesh_scale_audit
-    reduced_rc_petsc_matrix_storage_audit
-    reduced_rc_multiscale_validation_start_catalog
-    reduced_rc_multiscale_replay_plan
-    reduced_rc_multiscale_runtime_policy
-    reduced_rc_local_site_batch_plan
-    reduced_rc_local_site_replay_runner
-    reduced_rc_multiscale_readiness_gate
-    reduced_rc_benchmark_surface
-    reduced_rc_column_truss_baseline)
-foreach(_t IN LISTS _FN_VALIDATION_REBOOT_TESTS)
-    set_property(TEST ${_t} APPEND PROPERTY LABELS validation_reboot)
-endforeach()
-
-# phase3_structural_matrix : 36-case 𝔅_phase3 + sweep studies
-set(_FN_PHASE3_MATRIX_TESTS
-    reduced_rc_column_structural_matrix
-    reduced_rc_column_moment_curvature_closure_matrix
-    reduced_rc_column_node_refinement_study
-    reduced_rc_column_cyclic_node_refinement_study
-    reduced_rc_column_cyclic_continuation_sensitivity_study
-    reduced_rc_column_quadrature_sensitivity_study
-    reduced_rc_column_cyclic_quadrature_sensitivity_study)
-foreach(_t IN LISTS _FN_PHASE3_MATRIX_TESTS)
-    set_property(TEST ${_t} APPEND PROPERTY LABELS phase3_structural_matrix)
-endforeach()
-
-# Per-phase labels (canonical workstream gating, plan v2 §Fase 0)
-# Phase semantics follow `ValidationRebootPhaseKind` in
-# `src/validation/ValidationCampaignCatalog.hh`:
-#   phase0 = governance_and_legacy_quarantine
-#   phase1 = formulation_and_solver_audit
-#   phase2 = material_and_section_baseline
-#   phase3 = reduced_order_rc_column (matrix + sweeps)
-#   phase4 = continuum_rc_column
-#   phase5 = cross_model_equivalence
-#   phase6 = full_structure_escalation
-set_property(TEST validation_campaign_catalog           APPEND PROPERTY LABELS phase0)
-set_property(TEST reduced_rc_column_material_baseline   APPEND PROPERTY LABELS phase2)
-set_property(TEST reduced_rc_column_section_baseline    APPEND PROPERTY LABELS phase2)
-foreach(_t IN LISTS _FN_PHASE3_MATRIX_TESTS)
-    set_property(TEST ${_t} APPEND PROPERTY LABELS phase3)
-endforeach()
-set_property(TEST reduced_rc_column_continuum_baseline  APPEND PROPERTY LABELS phase4)
-set_property(TEST reduced_rc_column_truss_baseline      APPEND PROPERTY LABELS phase4)
-set_property(TEST phase4_hysteretic_cycles              APPEND PROPERTY LABELS phase4)
-set_property(TEST reduced_rc_column_moment_curvature_closure APPEND PROPERTY LABELS phase5)
-set_property(TEST phase5_dynamic_verification           APPEND PROPERTY LABELS phase5)
-set_property(TEST phase6_mpi_scalability                APPEND PROPERTY LABELS phase6)

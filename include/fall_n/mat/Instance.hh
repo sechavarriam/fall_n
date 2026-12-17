@@ -15,15 +15,11 @@
 #include <fall_n/mat/StateStorage.hh>
 
 #include <fall_n/mat/LinearElastic3D.hh>
-#include "src/materials/constitutive_models/lineal/OrthotropicBimodularConcreteProxy.hh"
-#include "src/materials/constitutive_models/lineal/OrthotropicBilinearConcreteProxy.hh"
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/Plasticity.hh>
-#include "src/materials/constitutive_models/non_lineal/ComponentwiseKentParkConcrete3D.hh"
 #include <fall_n/mat/CyclicCrackBand3D.hh>
 #include <fall_n/mat/FixedCrackBand3D.hh>
-#include "src/materials/constitutive_models/non_lineal/TensileCrackBandDamageConcreteProxy3D.hh"
 #include <fall_n/mat/FiniteStrainDamage.hh>
 
 namespace fall_n::mat {
@@ -379,24 +375,12 @@ using CircularHistoryInelasticMaterial = CircularHistoryConstitutiveSite<R, Capa
 
 /// Instance of the isotropic linear elastic law for 3D solids.
 using ContinuumIsotropicElasticMaterial = ElasticMaterial<LinearElastic3D>;
-/// Instance of the orthotropic bimodular concrete proxy, a path-independent 3D law.
-using ContinuumOrthotropicBimodularConcreteProxyMaterial =
-    ConstitutiveSite<OrthotropicBimodularConcreteProxy, LastStrain>;
-/// Instance of the orthotropic bilinear concrete proxy, a path-independent 3D law.
-using ContinuumOrthotropicBilinearConcreteProxyMaterial =
-    ConstitutiveSite<OrthotropicBilinearConcreteProxy, LastStrain>;
-/// Instance of the 3D tensile crack-band damage concrete proxy.
-using ContinuumTensileCrackBandDamageConcreteProxyMaterial =
-    InelasticMaterial<TensileCrackBandDamageConcreteProxy3D>;
 /// Instance of the 3D cyclic crack-band concrete law.
 using ContinuumCyclicCrackBandConcreteMaterial =
     InelasticMaterial<CyclicCrackBand3D>;
 /// Instance of the 3D fixed crack-band concrete law.
 using ContinuumFixedCrackBandConcreteMaterial =
     InelasticMaterial<FixedCrackBand3D>;
-/// Instance of the 3D componentwise Kent–Park concrete law.
-using ContinuumComponentwiseKentParkConcreteMaterial =
-    InelasticMaterial<ComponentwiseKentParkConcrete3D>;
 /// Instance of the uniaxial isotropic linear elastic law.
 using UniaxialIsotropicElasticMaterial  = ElasticMaterial<UniaxialIsotropicRelation>;
 

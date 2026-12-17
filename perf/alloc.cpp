@@ -22,7 +22,7 @@
 //  Build: cmake --build build-release2 --target fall_n_bench_alloc
 // =============================================================================
 
-#include "header_files.hh"
+#include "tests/support/library.hh"
 
 #include <Eigen/Dense>
 
