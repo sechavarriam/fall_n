@@ -113,12 +113,10 @@ TEST_CASE("structural multiblock writer emits the axis, surface, section and mat
     shell_u[10] = 0.1;
     shell_u[22] = 0.1;
 
-    const auto output_path = std::filesystem::path(
-#ifdef FALL_N_SOURCE_DIR
-        std::string(FALL_N_SOURCE_DIR) + "/build/test_structural_mixed.vtm");
-#else
-        "build/test_structural_mixed.vtm");
-#endif
+    // CTest runs the test in the build directory; the output stays there.
+    const auto output_dir = std::filesystem::path{"test_output"};
+    std::filesystem::create_directories(output_dir);
+    const auto output_path = output_dir / "test_structural_mixed.vtm";
 
     fall_n::vtk::StructuralVTMExporter exporter(
         model,

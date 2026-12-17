@@ -119,12 +119,9 @@ TEST_CASE("beam structural multiblock writer contract") {
     u_loc[6] = 0.02;
     u_loc[10] = 0.04;
 
-    const auto output_path =
-#ifdef FALL_N_SOURCE_DIR
-        std::filesystem::path(FALL_N_SOURCE_DIR) / "build" / "test_structural_beam.vtm";
-#else
-        std::filesystem::path("build/test_structural_beam.vtm");
-#endif
+    // CTest runs the test in the build directory; the output stays there.
+    std::filesystem::create_directories("test_output");
+    const auto output_path = std::filesystem::path{"test_output"} / "test_structural_beam.vtm";
 
     fall_n::vtk::StructuralVTMExporter exporter(
         model,
@@ -203,12 +200,8 @@ TEST_CASE("shell structural multiblock writer contract") {
     u_loc[10] = 0.1;
     u_loc[22] = 0.1;
 
-    const auto output_path =
-#ifdef FALL_N_SOURCE_DIR
-        std::filesystem::path(FALL_N_SOURCE_DIR) / "build" / "test_structural_shell.vtm";
-#else
-        std::filesystem::path("build/test_structural_shell.vtm");
-#endif
+    std::filesystem::create_directories("test_output");
+    const auto output_path = std::filesystem::path{"test_output"} / "test_structural_shell.vtm";
 
     fall_n::vtk::StructuralVTMExporter exporter(model);
     exporter.write_with_local_states(output_path.string(), [&](const auto&) { return u_loc; });

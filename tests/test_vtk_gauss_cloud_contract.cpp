@@ -95,12 +95,10 @@ vtkSmartPointer<vtkUnstructuredGrid> make_gauss_cloud_grid() {
 } // namespace
 
 TEST_CASE("Gauss cloud round trip keeps point fields") {
-    const auto output_path = std::filesystem::path(
-#ifdef FALL_N_SOURCE_DIR
-        std::string(FALL_N_SOURCE_DIR) + "/build/test_vtk_gauss_cloud.vtu");
-#else
-        "build/test_vtk_gauss_cloud.vtu");
-#endif
+    // CTest runs the test in the build directory; the output stays there.
+    const auto output_dir = std::filesystem::path{"test_output"};
+    std::filesystem::create_directories(output_dir);
+    const auto output_path = output_dir / "test_vtk_gauss_cloud.vtu";
 
     auto grid = make_gauss_cloud_grid();
 
