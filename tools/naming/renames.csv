@@ -305,7 +305,7 @@ elem-model:413,B8,member,copy_if_both_,copy_into,class:Model,code,rename,yes
 elem-model:414,B8,member,set_num_dofs_in_elements,declare_dofs,class:Model,code,rename,yes
 elem-model:415,B8,member,apply_dof_layout_hook,run_hook,class:Model,code,rename,yes
 elem-model:416,B8,member,set_dof_index,index_dofs,class:Model,code,rename,yes
-fe2-analysis:31,B12aw,type,MultiscaleAnalysis,fall_n::fe2::MultiscaleAnalysis,fall_n,code,staggered FE2 driver; knobs move to fe2::AnalysisOptions,yes
+fe2-analysis:31,B12w,type,MultiscaleAnalysis,fall_n::fe2::MultiscaleAnalysis,fall_n,code,staggered FE2 driver; knobs move to fe2::AnalysisOptions,yes
 fe2-analysis:31,B12a,type,MultiscaleAnalysis,fall_n::fe2::Analysis,fall_n::fe2,code,staggered FE2 driver; knobs move to fe2::AnalysisOptions,yes
 fe2-analysis:33,B12a,member,RestartBundle,Checkpoint,class:MultiscaleAnalysis,code,nested; depends on Macro and Local checkpoint types,yes
 fe2-analysis:34,B12a,member,macro_checkpoint,macro,class:RestartBundle,code,,yes
@@ -319,32 +319,32 @@ fe2-analysis:65,B12a,member,relaxation_policy_name,relaxation_name,class:Multisc
 fe2-analysis:67,B12a,member,analysis_step,num_steps,class:MultiscaleAnalysis,code,count of accepted steps,yes
 fe2-analysis:69,B12a,member,capture_restart_bundle,checkpoint,class:MultiscaleAnalysis,code,,yes
 fe2-analysis:70,B12a,member,restore_restart_bundle,restore,class:MultiscaleAnalysis,code,,yes
-fe2-analysis:73,B12aw,enum,CouplingMode,fall_n::fe2::CouplingMode,fall_n,code,,yes
+fe2-analysis:73,B12w,enum,CouplingMode,fall_n::fe2::CouplingMode,fall_n,code,,yes
 fe2-analysis:73,B12a,enum,CouplingMode,fall_n::fe2::Coupling,fall_n::fe2,code,,yes
 fe2-analysis:74,B12a,enumerator,OneWayDownscaling,one_way,enum:CouplingMode,code,labels frozen separately (N29),yes
 fe2-analysis:74,B12a,enumerator,LaggedFeedbackCoupling,lagged,enum:CouplingMode,code,labels frozen separately (N29),yes
 fe2-analysis:74,B12a,enumerator,IteratedTwoWayFE2,two_way,enum:CouplingMode,code,labels frozen separately (N29),yes
-fe2-analysis:75,B12aw,enum,HomogenizationOperator,fall_n::fe2::HomogenizationOperator,fall_n,code,,yes
+fe2-analysis:75,B12w,enum,HomogenizationOperator,fall_n::fe2::HomogenizationOperator,fall_n,code,,yes
 fe2-analysis:75,B12a,enum,HomogenizationOperator,fall_n::fe2::Homogenization,fall_n::fe2,code,,yes
 fe2-analysis:76,B12a,enumerator,BoundaryReaction,reaction,enum:HomogenizationOperator,code,boundary_reaction would exceed 16 characters,yes
 fe2-analysis:76,B12a,enumerator,VolumeAverage,volume_average,enum:HomogenizationOperator,code,boundary_reaction would exceed 16 characters,yes
-fe2-analysis:77,B12aw,enum,ResponseStatus,fall_n::fe2::ResponseStatus,fall_n,code,leaf kept,yes
+fe2-analysis:77,B12w,enum,ResponseStatus,fall_n::fe2::ResponseStatus,fall_n,code,leaf kept,yes
 fe2-analysis:78,B12a,enumerator,Ok,ok,enum:ResponseStatus,code,,yes
 fe2-analysis:78,B12a,enumerator,Degraded,degraded,enum:ResponseStatus,code,,yes
 fe2-analysis:78,B12a,enumerator,NotReady,not_ready,enum:ResponseStatus,code,,yes
 fe2-analysis:78,B12a,enumerator,SolveFailed,solve_failed,enum:ResponseStatus,code,,yes
 fe2-analysis:78,B12a,enumerator,InvalidOperator,invalid_operator,enum:ResponseStatus,code,,yes
-fe2-analysis:79,B12aw,enum,TangentLinearizationScheme,fall_n::fe2::TangentLinearizationScheme,fall_n,code,how the returned tangent was obtained,yes
+fe2-analysis:79,B12w,enum,TangentLinearizationScheme,fall_n::fe2::TangentLinearizationScheme,fall_n,code,how the returned tangent was obtained,yes
 fe2-analysis:79,B12a,enum,TangentLinearizationScheme,fall_n::fe2::TangentScheme,fall_n::fe2,code,how the returned tangent was obtained,yes
 fe2-analysis:80,B12a,enumerator,Unknown,unknown,enum:TangentLinearizationScheme,code,,yes
 fe2-analysis:80,B12a,enumerator,LinearizedCondensation,condensed,enum:TangentLinearizationScheme,code,,yes
 fe2-analysis:80,B12a,enumerator,AdaptiveFiniteDifference,adaptive_fd,enum:TangentLinearizationScheme,code,,yes
-fe2-analysis:81,B12aw,enum,TangentComputationMode,fall_n::fe2::TangentComputationMode,fall_n,code,how the tangent is requested,yes
+fe2-analysis:81,B12w,enum,TangentComputationMode,fall_n::fe2::TangentComputationMode,fall_n,code,how the tangent is requested,yes
 fe2-analysis:81,B12a,enum,TangentComputationMode,fall_n::fe2::TangentMode,fall_n::fe2,code,how the tangent is requested,yes
 fe2-analysis:82,B12a,enumerator,PreferLinearizedCondensation,condensed,enum:TangentComputationMode,code,,yes
 fe2-analysis:82,B12a,enumerator,ValidateCondensationAgainstAdaptiveFiniteDifference,checked,enum:TangentComputationMode,code,,yes
 fe2-analysis:82,B12a,enumerator,ForceAdaptiveFiniteDifference,fd_only,enum:TangentComputationMode,code,,yes
-fe2-analysis:83,B12aw,enum,CondensedTangentStatus,fall_n::fe2::CondensedTangentStatus,fall_n,code,,yes
+fe2-analysis:83,B12w,enum,CondensedTangentStatus,fall_n::fe2::CondensedTangentStatus,fall_n,code,,yes
 fe2-analysis:83,B12a,enum,CondensedTangentStatus,fall_n::fe2::CondensationStatus,fall_n::fe2,code,,yes
 fe2-analysis:84,B12a,enumerator,NotAttempted,not_attempted,enum:CondensedTangentStatus,code,,yes
 fe2-analysis:84,B12a,enumerator,Success,success,enum:CondensedTangentStatus,code,,yes
@@ -360,19 +360,19 @@ fe2-analysis:84,B12a,enumerator,SolveFailed,solve_failed,enum:CondensedTangentSt
 fe2-analysis:84,B12a,enumerator,ResidualTooLarge,large_residual,enum:CondensedTangentStatus,code,,yes
 fe2-analysis:84,B12a,enumerator,ValidationRejected,rejected,enum:CondensedTangentStatus,code,,yes
 fe2-analysis:84,B12a,enumerator,ForcedAdaptiveFiniteDifference,forced_fd,enum:CondensedTangentStatus,code,,yes
-fe2-analysis:85,B12aw,enum,TangentValidationStatus,fall_n::fe2::TangentValidationStatus,fall_n,code,,yes
+fe2-analysis:85,B12w,enum,TangentValidationStatus,fall_n::fe2::TangentValidationStatus,fall_n,code,,yes
 fe2-analysis:85,B12a,enum,TangentValidationStatus,fall_n::fe2::CheckStatus,fall_n::fe2,code,,yes
 fe2-analysis:86,B12a,enumerator,NotRequested,not_requested,enum:TangentValidationStatus,code,,yes
 fe2-analysis:86,B12a,enumerator,ReferenceUnavailable,no_reference,enum:TangentValidationStatus,code,,yes
 fe2-analysis:86,B12a,enumerator,Accepted,accepted,enum:TangentValidationStatus,code,,yes
 fe2-analysis:86,B12a,enumerator,Rejected,rejected,enum:TangentValidationStatus,code,,yes
-fe2-analysis:87,B12aw,enum,TangentValidationNormKind,fall_n::fe2::TangentValidationNormKind,fall_n,code,scales tangent checks and force/tangent residuals alike,yes
+fe2-analysis:87,B12w,enum,TangentValidationNormKind,fall_n::fe2::TangentValidationNormKind,fall_n,code,scales tangent checks and force/tangent residuals alike,yes
 fe2-analysis:87,B12a,enum,TangentValidationNormKind,fall_n::fe2::Norm,fall_n::fe2,code,scales tangent checks and force/tangent residuals alike,yes
 fe2-analysis:88,B12a,enumerator,RelativeFrobenius,relative,enum:TangentValidationNormKind,code,,yes
 fe2-analysis:88,B12a,enumerator,StateWeightedFrobenius,state_weighted,enum:TangentValidationNormKind,code,,yes
 fe2-analysis:88,B12a,enumerator,SectionPowerScaledFrobenius,power_scaled,enum:TangentValidationNormKind,code,,yes
 fe2-analysis:88,B12a,enumerator,DualEnergyScaled,dual_energy,enum:TangentValidationNormKind,code,,yes
-fe2-analysis:89,B12aw,enum,CouplingTerminationReason,fall_n::fe2::CouplingTerminationReason,fall_n,code,,yes
+fe2-analysis:89,B12w,enum,CouplingTerminationReason,fall_n::fe2::CouplingTerminationReason,fall_n,code,,yes
 fe2-analysis:89,B12a,enum,CouplingTerminationReason,fall_n::fe2::StopReason,fall_n::fe2,code,,yes
 fe2-analysis:90,B12a,enumerator,NotRun,not_run,enum:CouplingTerminationReason,code,max_iter is also reported for jump-gate rejection (:1997),yes
 fe2-analysis:90,B12a,enumerator,UncoupledMacroStep,uncoupled,enum:CouplingTerminationReason,code,max_iter is also reported for jump-gate rejection (:1997),yes
@@ -384,18 +384,18 @@ fe2-analysis:90,B12a,enumerator,MacroSolveFailed,macro_failed,enum:CouplingTermi
 fe2-analysis:90,B12a,enumerator,MicroSolveFailed,local_failed,enum:CouplingTerminationReason,code,max_iter is also reported for jump-gate rejection (:1997),yes
 fe2-analysis:90,B12a,enumerator,MaxIterationsReached,max_iter,enum:CouplingTerminationReason,code,max_iter is also reported for jump-gate rejection (:1997),yes
 fe2-analysis:90,B12a,enumerator,InitializationFailed,init_failed,enum:CouplingTerminationReason,code,max_iter is also reported for jump-gate rejection (:1997),yes
-fe2-analysis:93,B12aw,enum,CouplingRegime,fall_n::fe2::CouplingRegime,fall_n,code,,yes
+fe2-analysis:93,B12w,enum,CouplingRegime,fall_n::fe2::CouplingRegime,fall_n,code,,yes
 fe2-analysis:93,B12a,enum,CouplingRegime,fall_n::fe2::Regime,fall_n::fe2,code,,yes
 fe2-analysis:94,B12a,enumerator,StrictTwoWay,strict,enum:CouplingRegime,code,,yes
 fe2-analysis:94,B12a,enumerator,HybridObservationWindow,hybrid,enum:CouplingRegime,code,,yes
 fe2-analysis:94,B12a,enumerator,OneWayOnly,one_way,enum:CouplingRegime,code,,yes
-fe2-analysis:95,B12aw,enum,CouplingFeedbackSource,fall_n::fe2::CouplingFeedbackSource,fall_n,code,feedback injected at the sites,yes
+fe2-analysis:95,B12w,enum,CouplingFeedbackSource,fall_n::fe2::CouplingFeedbackSource,fall_n,code,feedback injected at the sites,yes
 fe2-analysis:95,B12a,enum,CouplingFeedbackSource,fall_n::fe2::Feedback,fall_n::fe2,code,feedback injected at the sites,yes
 fe2-analysis:96,B12a,enumerator,CurrentHomogenized,current,enum:CouplingFeedbackSource,code,,yes
 fe2-analysis:96,B12a,enumerator,LastConvergedHomogenized,last_accepted,enum:CouplingFeedbackSource,code,,yes
 fe2-analysis:96,B12a,enumerator,ClearedOneWay,cleared,enum:CouplingFeedbackSource,code,,yes
 fe2-analysis:96,B12a,enumerator,None,none,enum:CouplingFeedbackSource,code,,yes
-fe2-analysis:97,B12aw,enum,RegularizationPolicyKind,fall_n::fe2::RegularizationPolicyKind,fall_n,code,correction applied to the returned operator,yes
+fe2-analysis:97,B12w,enum,RegularizationPolicyKind,fall_n::fe2::RegularizationPolicyKind,fall_n,code,correction applied to the returned operator,yes
 fe2-analysis:97,B12a,enum,RegularizationPolicyKind,fall_n::fe2::Correction,fall_n::fe2,code,correction applied to the returned operator,yes
 fe2-analysis:98,B12a,enumerator,None,none,enum:RegularizationPolicyKind,code,"WorkGapLimiter limits a relative force jump, not work",yes
 fe2-analysis:98,B12a,enumerator,SPDProjection,spd_projection,enum:RegularizationPolicyKind,code,"WorkGapLimiter limits a relative force jump, not work",yes
@@ -406,14 +406,14 @@ fe2-analysis:98,B12a,enumerator,TwoWayTangentBlendSpectral,blend_spectral,enum:R
 fe2-analysis:98,B12a,enumerator,TwoWayTangentSecantColumnFloor,secant_column,enum:RegularizationPolicyKind,code,"WorkGapLimiter limits a relative force jump, not work",yes
 fe2-analysis:98,B12a,enumerator,TwoWayFeedbackWorkGapLimiter,jump_limiter,enum:RegularizationPolicyKind,code,"WorkGapLimiter limits a relative force jump, not work",yes
 fe2-analysis:98,B12a,enumerator,TwoWayFeedbackForceGapLimiter,gap_limiter,enum:RegularizationPolicyKind,code,"WorkGapLimiter limits a relative force jump, not work",yes
-fe2-analysis:99,B12aw,enum,TwoWayTangentRegularizationMode,fall_n::fe2::TwoWayTangentRegularizationMode,fall_n,code,requested two-way tangent regularization,yes
+fe2-analysis:99,B12w,enum,TwoWayTangentRegularizationMode,fall_n::fe2::TwoWayTangentRegularizationMode,fall_n,code,requested two-way tangent regularization,yes
 fe2-analysis:99,B12a,enum,TwoWayTangentRegularizationMode,fall_n::fe2::Regularizer,fall_n::fe2,code,requested two-way tangent regularization,yes
 fe2-analysis:100,B12a,enumerator,None,none,enum:TwoWayTangentRegularizationMode,code,,yes
 fe2-analysis:100,B12a,enumerator,Blend,blend,enum:TwoWayTangentRegularizationMode,code,,yes
 fe2-analysis:100,B12a,enumerator,SpectralFloor,spectral_floor,enum:TwoWayTangentRegularizationMode,code,,yes
 fe2-analysis:100,B12a,enumerator,BlendSpectral,blend_spectral,enum:TwoWayTangentRegularizationMode,code,,yes
 fe2-analysis:100,B12a,enumerator,SecantColumnFloor,secant_column,enum:TwoWayTangentRegularizationMode,code,,yes
-fe2-analysis:101,B12aw,type,TwoWayFailureRecoveryPolicy,fall_n::fe2::TwoWayFailureRecoveryPolicy,fall_n,code,"plain data, not a policy",yes
+fe2-analysis:101,B12w,type,TwoWayFailureRecoveryPolicy,fall_n::fe2::TwoWayFailureRecoveryPolicy,fall_n,code,"plain data, not a policy",yes
 fe2-analysis:101,B12a,type,TwoWayFailureRecoveryPolicy,fall_n::fe2::Recovery,fall_n::fe2,code,"plain data, not a policy",yes
 fe2-analysis:103,B12a,member,return_success_steps,return_steps,class:TwoWayFailureRecoveryPolicy,code,,yes
 fe2-analysis:104,B12a,member,work_gap_tolerance,jump_rtol,class:TwoWayFailureRecoveryPolicy,code,gates max relative force jump; no work involved,yes
@@ -421,24 +421,24 @@ fe2-analysis:105,B12a,member,force_jump_tolerance,residual_rtol,class:TwoWayFail
 fe2-analysis:106,B12a,member,strict_work_gap_gate,strict_jump,class:TwoWayFailureRecoveryPolicy,code,strict regime rejects steps above jump_rtol,yes
 fe2-analysis:107,B12a,member,evolve_locals_in_hybrid,evolve_locals,class:TwoWayFailureRecoveryPolicy,code,,yes
 fe2-analysis:108,B12a,member,clear_feedback_on_hybrid_macro_failure,clear_on_failure,class:TwoWayFailureRecoveryPolicy,code,,yes
-fe2-analysis:109,B12aw,type,TwoWayTangentRegularizationSettings,fall_n::fe2::TwoWayTangentRegularizationSettings,fall_n,code,,yes
+fe2-analysis:109,B12w,type,TwoWayTangentRegularizationSettings,fall_n::fe2::TwoWayTangentRegularizationSettings,fall_n,code,,yes
 fe2-analysis:109,B12a,type,TwoWayTangentRegularizationSettings,fall_n::fe2::Regularization,fall_n::fe2,code,,yes
 fe2-analysis:110,B12a,member,negative_eigen_floor_ratio,negative_floor,class:TwoWayTangentRegularizationSettings,code,ratio of the spectral scale,yes
 fe2-analysis:111,B12a,member,positive_eigen_floor_ratio,positive_floor,class:TwoWayTangentRegularizationSettings,code,ratio of the spectral scale,yes
-fe2-analysis:112,B12aw,type,TwoWayFeedbackLimiterSettings,fall_n::fe2::TwoWayFeedbackLimiterSettings,fall_n,code,held as std::optional in AnalysisOptions,yes
+fe2-analysis:112,B12w,type,TwoWayFeedbackLimiterSettings,fall_n::fe2::TwoWayFeedbackLimiterSettings,fall_n,code,held as std::optional in AnalysisOptions,yes
 fe2-analysis:112,B12a,type,TwoWayFeedbackLimiterSettings,fall_n::fe2::JumpLimit,fall_n::fe2,code,held as std::optional in AnalysisOptions,yes
 fe2-analysis:114,B12a,member,work_gap_limit,limit,class:TwoWayFeedbackLimiterSettings,code,"limit on relative force jump, not on work",yes
-fe2-analysis:115,B12aw,type,TwoWayForceFeedbackLimiterSettings,fall_n::fe2::TwoWayForceFeedbackLimiterSettings,fall_n,code,held as std::optional in AnalysisOptions,yes
+fe2-analysis:115,B12w,type,TwoWayForceFeedbackLimiterSettings,fall_n::fe2::TwoWayForceFeedbackLimiterSettings,fall_n,code,held as std::optional in AnalysisOptions,yes
 fe2-analysis:115,B12a,type,TwoWayForceFeedbackLimiterSettings,fall_n::fe2::GapLimit,fall_n::fe2,code,held as std::optional in AnalysisOptions,yes
 fe2-analysis:117,B12a,member,force_gap_limit,limit,class:TwoWayForceFeedbackLimiterSettings,code,limit on relative gap to macro forces,yes
-fe2-analysis:118,B12aw,type,CouplingSite,fall_n::fe2::CouplingSite,fall_n,code,,yes
+fe2-analysis:118,B12w,type,CouplingSite,fall_n::fe2::CouplingSite,fall_n,code,,yes
 fe2-analysis:118,B12a,type,CouplingSite,fall_n::fe2::Site,fall_n::fe2,code,,yes
 fe2-analysis:119,B12a,member,macro_element_id,element_id,class:CouplingSite,code,,yes
 fe2-analysis:120,B12a,member,section_gp,section_point,class:CouplingSite,code,index of the section integration point; GP banned,yes
 fe2-analysis:121,B12a,member,local_frame,frame,class:CouplingSite,code,,yes
-fe2-analysis:122,B12aw,type,MacroSectionState,fall_n::fe2::MacroSectionState,fall_n,code,macro strain and work-conjugate forces at a site,yes
+fe2-analysis:122,B12w,type,MacroSectionState,fall_n::fe2::MacroSectionState,fall_n,code,macro strain and work-conjugate forces at a site,yes
 fe2-analysis:122,B12a,type,MacroSectionState,fall_n::fe2::SectionState,fall_n::fe2,code,macro strain and work-conjugate forces at a site,yes
-fe2-analysis:123,B12aw,type,SectionHomogenizedResponse,fall_n::fe2::SectionHomogenizedResponse,fall_n,code,affine section law plus diagnostics,yes
+fe2-analysis:123,B12w,type,SectionHomogenizedResponse,fall_n::fe2::SectionHomogenizedResponse,fall_n,code,affine section law plus diagnostics,yes
 fe2-analysis:123,B12a,type,SectionHomogenizedResponse,fall_n::fe2::SectionResponse,fall_n::fe2,code,affine section law plus diagnostics,yes
 fe2-analysis:124,B12a,member,operator_used,homogenization,class:SectionHomogenizedResponse,code,,yes
 fe2-analysis:125,B12a,member,regularization,correction,class:SectionHomogenizedResponse,code,type fe2::Correction,yes
@@ -447,7 +447,7 @@ fe2-analysis:127,B12a,member,tangent_regularized,regularized,class:SectionHomoge
 fe2-analysis:128,B12a,member,forces_consistent_with_tangent,consistent,class:SectionHomogenizedResponse,code,forces lie on the affine law at strain_ref,yes
 fe2-analysis:129,B12a,member,tangent_scheme,scheme,class:SectionHomogenizedResponse,code,,yes
 fe2-analysis:130,B12a,member,tangent_mode_requested,requested,class:SectionHomogenizedResponse,code,,yes
-fe2-analysis:158,B12aw,type,CouplingSiteIterationRecord,fall_n::fe2::CouplingSiteIterationRecord,fall_n,code,one row per site and staggered iteration,yes
+fe2-analysis:158,B12w,type,CouplingSiteIterationRecord,fall_n::fe2::CouplingSiteIterationRecord,fall_n,code,one row per site and staggered iteration,yes
 fe2-analysis:158,B12a,type,CouplingSiteIterationRecord,fall_n::fe2::SiteRecord,fall_n::fe2,code,one row per site and staggered iteration,yes
 fe2-analysis:159,B12a,member,local_site_index,site_index,class:CouplingSiteIterationRecord,code,,yes
 fe2-analysis:160,B12a,member,operator_used,homogenization,class:CouplingSiteIterationRecord,code,,yes
@@ -459,7 +459,7 @@ fe2-analysis:182,B12a,member,relaxation_omega,omega,class:CouplingSiteIterationR
 fe2-analysis:183,B12a,member,previous_force_residual_rel,prior_force,class:CouplingSiteIterationRecord,code,[R92] force residual of the previous iteration,yes
 fe2-analysis:184,B12a,member,response_strain_ref,strain_ref,class:CouplingSiteIterationRecord,code,,yes
 fe2-analysis:185,B12a,member,response_forces,resultants,class:CouplingSiteIterationRecord,code,[R96] ,yes
-fe2-analysis:186,B12aw,type,CouplingIterationReport,fall_n::fe2::CouplingIterationReport,fall_n,code,returned by Analysis::step,yes
+fe2-analysis:186,B12w,type,CouplingIterationReport,fall_n::fe2::CouplingIterationReport,fall_n,code,returned by Analysis::step,yes
 fe2-analysis:186,B12a,type,CouplingIterationReport,fall_n::fe2::CouplingReport,fall_n::fe2,code,[R57] returned by Analysis::step,yes
 fe2-analysis:187,B12a,member,mode,coupling,class:CouplingIterationReport,code,,yes
 fe2-analysis:188,B12a,member,termination_reason,stop_reason,class:CouplingIterationReport,code,,yes
@@ -483,9 +483,9 @@ fe2-analysis:260,B12a,member,tangent_residual_row_scales,row_scales,class:Coupli
 fe2-analysis:261,B12a,member,tangent_residual_column_scales,column_scales,class:CouplingIterationReport,code,,yes
 fe2-analysis:266,B12a,member,local_failure_messages,failure_messages,class:CouplingIterationReport,code,,yes
 fe2-analysis:268,B12a,member,site_iteration_records,records,class:CouplingIterationReport,code,,yes
-fe2-analysis:270,B12aw,function,refresh_section_operator_diagnostics,fall_n::fe2::refresh_section_operator_diagnostics,fall_n,code,"recomputes eigen bounds, trace, nonpositive count",yes
+fe2-analysis:270,B12w,function,refresh_section_operator_diagnostics,fall_n::fe2::refresh_section_operator_diagnostics,fall_n,code,"recomputes eigen bounds, trace, nonpositive count",yes
 fe2-analysis:270,B12a,function,refresh_section_operator_diagnostics,fall_n::fe2::refresh_spectrum,fall_n::fe2,code,"recomputes eigen bounds, trace, nonpositive count",yes
-fe2-analysis:285,B12aw,type,UpscalingResult,fall_n::fe2::UpscalingResult,fall_n,code,returned by XfemPatch and smoke drivers,yes
+fe2-analysis:285,B12w,type,UpscalingResult,fall_n::fe2::UpscalingResult,fall_n,code,returned by XfemPatch and smoke drivers,yes
 fe2-analysis:285,B12a,type,UpscalingResult,fall_n::fe2::UpscalingReport,fall_n::fe2,code,[R96] returned by XfemPatch and smoke drivers,yes
 fe2-analysis:286,B12a,member,eps_ref,strain_ref,class:UpscalingResult,code,,yes
 fe2-analysis:287,B12a,member,f_hom,resultants,class:UpscalingResult,code,[R96] ,yes
@@ -497,25 +497,25 @@ fe2-analysis:292,B12a,member,condensed_status,condensation,class:UpscalingResult
 fe2-analysis:293,B12a,member,is_well_formed,is_valid,class:UpscalingResult,code,,yes
 fe2-analysis:294,B12a,member,passes_guarded_smoke_gate,is_acceptable,class:UpscalingResult,code,banned word guarded; defaults 0.03 and 6 kept,yes
 fe2-analysis:302,B12a,member,converged,is_converged,class:CouplingConvergence,code,checks StepReport::worst against Tolerances,yes
-fe2-analysis:303,B12aw,type,ForceAndTangentConvergence,fall_n::fe2::ForceAndTangentConvergence,fall_n,code,[R27] value type; -1 sentinels become std::optional,yes
+fe2-analysis:303,B12w,type,ForceAndTangentConvergence,fall_n::fe2::ForceAndTangentConvergence,fall_n,code,[R27] value type; -1 sentinels become std::optional,yes
 fe2-analysis:303,B12a,type,ForceAndTangentConvergence,fall_n::fe2::Tolerances,fall_n::fe2,code,[R27] value type; -1 sentinels become std::optional,yes
-fe2-analysis:306,B12aw,type,RelaxationPolicy,fall_n::fe2::detail::RelaxationPolicy,fall_n,code,per-site state; users pick RelaxationVariant,yes
+fe2-analysis:306,B12w,type,RelaxationPolicy,fall_n::fe2::detail::RelaxationPolicy,fall_n,code,per-site state; users pick RelaxationVariant,yes
 fe2-analysis:306,B12a,type,RelaxationPolicy,fall_n::fe2::detail::Relaxer,fall_n::fe2::detail,code,per-site state; users pick RelaxationVariant,yes
 fe2-analysis:310,B12a,member,last_omega,omega,class:RelaxationPolicy,code,factor of the last relax call,yes
-fe2-analysis:311,B12aw,function,affine_force_at,fall_n::fe2::detail::affine_force_at,fall_n,code,forces + tangent (strain - strain_ref),yes
+fe2-analysis:311,B12w,function,affine_force_at,fall_n::fe2::detail::affine_force_at,fall_n,code,forces + tangent (strain - strain_ref),yes
 fe2-analysis:311,B12a,function,affine_force_at,fall_n::fe2::detail::affine_force,fall_n::fe2::detail,code,forces + tangent (strain - strain_ref),yes
-fe2-analysis:312,B12aw,function,blend_section_response,fall_n::fe2::detail::blend_section_response,fall_n,code,,yes
+fe2-analysis:312,B12w,function,blend_section_response,fall_n::fe2::detail::blend_section_response,fall_n,code,,yes
 fe2-analysis:312,B12a,function,blend_section_response,fall_n::fe2::detail::blend,fall_n::fe2::detail,code,,yes
-fe2-analysis:313,B12aw,type,ConstantRelaxation,fall_n::fe2::ConstantRelaxation,fall_n,code,alternative of RelaxationVariant,yes
+fe2-analysis:313,B12w,type,ConstantRelaxation,fall_n::fe2::ConstantRelaxation,fall_n,code,alternative of RelaxationVariant,yes
 fe2-analysis:313,B12a,type,ConstantRelaxation,fall_n::fe2::FixedRelaxation,fall_n::fe2,code,[N7] alternative of RelaxationVariant,yes
-fe2-analysis:316,B12aw,type,AitkenRelaxation,fall_n::fe2::AitkenRelaxation,fall_n,code,Kuttler-Wall dynamic relaxation; state moves to detail::Relaxer,yes
+fe2-analysis:316,B12w,type,AitkenRelaxation,fall_n::fe2::AitkenRelaxation,fall_n,code,Kuttler-Wall dynamic relaxation; state moves to detail::Relaxer,yes
 fe2-analysis:316,B12a,type,AitkenRelaxation,fall_n::fe2::Aitken,fall_n::fe2,code,Kuttler-Wall dynamic relaxation; state moves to detail::Relaxer,yes
-fe2-analysis:318,B12aw,type,SiteAdaptiveRelaxationSettings,fall_n::fe2::SiteAdaptiveRelaxationSettings,fall_n,code,held as std::optional in AnalysisOptions,yes
+fe2-analysis:318,B12w,type,SiteAdaptiveRelaxationSettings,fall_n::fe2::SiteAdaptiveRelaxationSettings,fall_n,code,held as std::optional in AnalysisOptions,yes
 fe2-analysis:318,B12a,type,SiteAdaptiveRelaxationSettings,fall_n::fe2::AdaptiveRelaxation,fall_n::fe2,code,held as std::optional in AnalysisOptions,yes
 fe2-analysis:320,B12a,member,residual_growth_limit,growth_limit,class:SiteAdaptiveRelaxationSettings,code,,yes
 fe2-analysis:321,B12a,member,max_backtracking_attempts,max_cuts,class:SiteAdaptiveRelaxationSettings,code,,yes
 fe2-analysis:322,B12a,member,backtracking_factor,factor,class:SiteAdaptiveRelaxationSettings,code,,yes
-fe2-analysis:323,B12aw,type,MultiscaleModel,fall_n::fe2::MultiscaleModel,fall_n,code,"bridge, sites and local models",yes
+fe2-analysis:323,B12w,type,MultiscaleModel,fall_n::fe2::MultiscaleModel,fall_n,code,"bridge, sites and local models",yes
 fe2-analysis:323,B12a,type,MultiscaleModel,fall_n::fe2::CoupledModel,fall_n::fe2,code,"bridge, sites and local models",yes
 fe2-analysis:325,B12a,member,macro_bridge_type,bridge_type,class:MultiscaleModel,code,,yes
 fe2-analysis:326,B12a,member,local_model_type,local_type,class:MultiscaleModel,code,,yes
@@ -523,7 +523,7 @@ fe2-analysis:327,B12a,member,register_local_model,add,class:MultiscaleModel,code
 fe2-analysis:328,B12a,member,num_local_models,num_sites,class:MultiscaleModel,code,,yes
 fe2-analysis:329,B12a,member,macro_bridge,bridge,class:MultiscaleModel,code,,yes
 fe2-analysis:330,B12a,member,local_models,locals,class:MultiscaleModel,code,,yes
-fe2-analysis:331,B12aw,type,BeamMacroBridge,fall_n::fe2::BeamMacroBridge,fall_n,code,satisfies fe2::MacroBridge,yes
+fe2-analysis:331,B12w,type,BeamMacroBridge,fall_n::fe2::BeamMacroBridge,fall_n,code,satisfies fe2::MacroBridge,yes
 fe2-analysis:331,B12a,type,BeamMacroBridge,fall_n::fe2::BeamBridge,fall_n::fe2,code,satisfies fe2::MacroBridge,yes
 fe2-analysis:333,B12a,member,default_site,find_site,class:BeamMacroBridge,code,section point nearest a station xi,yes
 fe2-analysis:334,B12a,member,extract_element_kinematics,extract_ends,class:BeamMacroBridge,code,returns fe2::BeamEnds,yes
@@ -532,15 +532,15 @@ fe2-analysis:336,B12a,member,extract_section_state,extract,class:BeamMacroBridge
 fe2-analysis:337,B12a,member,inject_response,inject,class:BeamMacroBridge,code,,yes
 fe2-analysis:338,B12a,member,clear_response,clear,class:BeamMacroBridge,code,,yes
 fe2-analysis:338+1,B12a,member,beam_for_,beam_for,class:BeamMacroBridge,code,[R121] uncovered declaration (BeamMacroBridge.hh:41); N12,yes
-fe2-analysis:340,B12aw,type,SerialExecutor,fall_n::fe2::SerialExecutor,fall_n,code,satisfies fe2::SiteExecutor,yes
-fe2-analysis:341,B12aw,type,OpenMPExecutor,fall_n::fe2::OpenMPExecutor,fall_n,code,satisfies fe2::SiteExecutor,yes
-fe2-analysis:344,B12aw,enum,LocalSubproblemInactiveResponseKind,fall_n::fe2::LocalSubproblemInactiveResponseKind,fall_n,code,,yes
+fe2-analysis:340,B12w,type,SerialExecutor,fall_n::fe2::SerialExecutor,fall_n,code,satisfies fe2::SiteExecutor,yes
+fe2-analysis:341,B12w,type,OpenMPExecutor,fall_n::fe2::OpenMPExecutor,fall_n,code,satisfies fe2::SiteExecutor,yes
+fe2-analysis:344,B12w,enum,LocalSubproblemInactiveResponseKind,fall_n::fe2::LocalSubproblemInactiveResponseKind,fall_n,code,,yes
 fe2-analysis:344,B12a,enum,LocalSubproblemInactiveResponseKind,fall_n::fe2::InactiveResponse,fall_n::fe2,code,,yes
 fe2-analysis:345,B12a,enumerator,reuse_last_accepted,last_accepted,enum:LocalSubproblemInactiveResponseKind,code,,yes
-fe2-analysis:346,B12aw,type,LocalSubproblemRuntimeSettings,fall_n::fe2::LocalSubproblemRuntimeSettings,fall_n,code,,yes
+fe2-analysis:346,B12w,type,LocalSubproblemRuntimeSettings,fall_n::fe2::LocalSubproblemRuntimeSettings,fall_n,code,,yes
 fe2-analysis:346,B12a,type,LocalSubproblemRuntimeSettings,fall_n::fe2::RuntimeOptions,fall_n::fe2,code,,yes
 fe2-analysis:347,B12a,member,profiling_enabled,timing,class:LocalSubproblemRuntimeSettings,code,[R97] ,yes
-fe2-analysis:360,B12aw,type,LocalSubproblemSiteRuntimeRecord,fall_n::fe2::LocalSubproblemSiteRuntimeRecord,fall_n,code,per-site runtime counters,yes
+fe2-analysis:360,B12w,type,LocalSubproblemSiteRuntimeRecord,fall_n::fe2::LocalSubproblemSiteRuntimeRecord,fall_n,code,per-site runtime counters,yes
 fe2-analysis:360,B12a,type,LocalSubproblemSiteRuntimeRecord,fall_n::fe2::SiteCounters,fall_n::fe2,code,per-site runtime counters,yes
 fe2-analysis:361,B12a,member,last_activation_metric,activation,class:LocalSubproblemSiteRuntimeRecord,code,,yes
 fe2-analysis:362,B12a,member,has_cached_seed,has_seed,class:LocalSubproblemSiteRuntimeRecord,code,,yes
@@ -552,7 +552,7 @@ fe2-analysis:367,B12a,member,seed_evictions,num_evictions,class:LocalSubproblemS
 fe2-analysis:368,B12a,member,checkpoints_saved,num_saves,class:LocalSubproblemSiteRuntimeRecord,code,,yes
 fe2-analysis:369,B12a,member,total_solve_seconds,total_seconds,class:LocalSubproblemSiteRuntimeRecord,code,,yes
 fe2-analysis:370,B12a,member,last_solve_seconds,last_seconds,class:LocalSubproblemSiteRuntimeRecord,code,,yes
-fe2-analysis:371,B12aw,type,LocalSubproblemRuntimeSummary,fall_n::fe2::LocalSubproblemRuntimeSummary,fall_n,code,Summary retired; embedded as StepReport::runtime,yes
+fe2-analysis:371,B12w,type,LocalSubproblemRuntimeSummary,fall_n::fe2::LocalSubproblemRuntimeSummary,fall_n,code,Summary retired; embedded as StepReport::runtime,yes
 fe2-analysis:371,B12a,type,LocalSubproblemRuntimeSummary,fall_n::fe2::RuntimeReport,fall_n::fe2,code,Summary retired; embedded as StepReport::runtime,yes
 fe2-analysis:372,B12a,member,site_count,num_sites,class:LocalSubproblemRuntimeSummary,code,,yes
 fe2-analysis:373,B12a,member,active_sites,num_active,class:LocalSubproblemRuntimeSummary,code,,yes
@@ -568,10 +568,10 @@ fe2-analysis:382,B12a,member,max_cached_seed_states,capacity,class:LocalSubprobl
 fe2-analysis:384,B12a,member,total_solve_seconds,total_seconds,class:LocalSubproblemRuntimeSummary,code,,yes
 fe2-analysis:385,B12a,member,mean_site_solve_seconds,mean_seconds,class:LocalSubproblemRuntimeSummary,code,total over sites with at least one solve,yes
 fe2-analysis:386,B12a,member,max_site_solve_seconds,max_seconds,class:LocalSubproblemRuntimeSummary,code,"max over sites of per-site total, not single solve",yes
-fe2-analysis:387,B12aw,function,safe_norm,fall_n::fe2::detail::safe_norm,fall_n::detail,code,,yes
-fe2-analysis:388,B12aw,function,operator_degradation_metric,fall_n::fe2::detail::operator_degradation_metric,fall_n::detail,code,"0, 0.5 or 1 from status and flags",yes
+fe2-analysis:387,B12w,function,safe_norm,fall_n::fe2::detail::safe_norm,fall_n::detail,code,,yes
+fe2-analysis:388,B12w,function,operator_degradation_metric,fall_n::fe2::detail::operator_degradation_metric,fall_n::detail,code,"0, 0.5 or 1 from status and flags",yes
 fe2-analysis:388,B12a,function,operator_degradation_metric,fall_n::fe2::detail::degradation,fall_n::fe2::detail,code,"0, 0.5 or 1 from status and flags",yes
-fe2-analysis:389,B12aw,type,LocalSubproblemRuntimeManager,fall_n::fe2::detail::LocalSubproblemRuntimeManager,fall_n,code,owned by Analysis; accessor has 0 callers,yes
+fe2-analysis:389,B12w,type,LocalSubproblemRuntimeManager,fall_n::fe2::detail::LocalSubproblemRuntimeManager,fall_n,code,owned by Analysis; accessor has 0 callers,yes
 fe2-analysis:389,B12a,type,LocalSubproblemRuntimeManager,fall_n::fe2::detail::Runtime,fall_n::fe2::detail,code,owned by Analysis; accessor has 0 callers,yes
 fe2-analysis:391,B12a,member,set_settings,set_options,class:LocalSubproblemRuntimeManager,code,,yes
 fe2-analysis:392,B12a,member,settings,options,class:LocalSubproblemRuntimeManager,code,,yes
@@ -579,11 +579,11 @@ fe2-analysis:393,B12a,member,site_records,counters,class:LocalSubproblemRuntimeM
 fe2-analysis:394,B12a,member,restore_seed_before_solve,restore_seed,class:LocalSubproblemRuntimeManager,code,returned bool is discarded by the caller,yes
 fe2-analysis:396,B12a,member,save_accepted_state,save_accepted,class:LocalSubproblemRuntimeManager,code,,yes
 fe2-analysis:397,B12a,member,summary,report,class:LocalSubproblemRuntimeManager,code,returns fe2::RuntimeReport,yes
-fe2-analysis:399,B12aw,enum,HomogenizedFiniteDifferenceScheme,fall_n::fe2::HomogenizedFiniteDifferenceScheme,fall_n,code,,yes
+fe2-analysis:399,B12w,enum,HomogenizedFiniteDifferenceScheme,fall_n::fe2::HomogenizedFiniteDifferenceScheme,fall_n,code,,yes
 fe2-analysis:399,B12a,enum,HomogenizedFiniteDifferenceScheme,fall_n::fe2::FdScheme,fall_n::fe2,code,,yes
 fe2-analysis:400,B12a,enumerator,Forward,forward,enum:HomogenizedFiniteDifferenceScheme,code,,yes
 fe2-analysis:400,B12a,enumerator,Central,central,enum:HomogenizedFiniteDifferenceScheme,code,,yes
-fe2-analysis:401,B12aw,type,HomogenizedTangentFiniteDifferenceSettings,fall_n::fe2::HomogenizedTangentFiniteDifferenceSettings,fall_n,code,FD step rule and check tolerances,yes
+fe2-analysis:401,B12w,type,HomogenizedTangentFiniteDifferenceSettings,fall_n::fe2::HomogenizedTangentFiniteDifferenceSettings,fall_n,code,FD step rule and check tolerances,yes
 fe2-analysis:401,B12a,type,HomogenizedTangentFiniteDifferenceSettings,fall_n::fe2::FdTangentOptions,fall_n::fe2,code,FD step rule and check tolerances,yes
 fe2-analysis:402,B12a,member,relative_perturbation,h_rel,class:HomogenizedTangentFiniteDifferenceSettings,code,[R95] ,yes
 fe2-analysis:403,B12a,member,absolute_perturbation_floor,min_h,class:HomogenizedTangentFiniteDifferenceSettings,code,,yes
@@ -591,22 +591,22 @@ fe2-analysis:404,B12a,member,max_perturbation,max_h,class:HomogenizedTangentFini
 fe2-analysis:405,B12a,member,validation_relative_tolerance,check_rtol,class:HomogenizedTangentFiniteDifferenceSettings,code,,yes
 fe2-analysis:406,B12a,member,validation_column_tolerance,column_rtol,class:HomogenizedTangentFiniteDifferenceSettings,code,,yes
 fe2-analysis:407,B12a,member,reuse_control_relative_tolerance,reuse_rtol,class:HomogenizedTangentFiniteDifferenceSettings,code,,yes
-fe2-analysis:408,B12aw,function,homogenized_tangent_perturbation_size,fall_n::fe2::homogenized_tangent_perturbation_size,fall_n,code,"h = clamp(relative_h * max(1, abs(x)), min_h, max_h)",yes
+fe2-analysis:408,B12w,function,homogenized_tangent_perturbation_size,fall_n::fe2::homogenized_tangent_perturbation_size,fall_n,code,"h = clamp(relative_h * max(1, abs(x)), min_h, max_h)",yes
 fe2-analysis:408,B12a,function,homogenized_tangent_perturbation_size,fall_n::fe2::select_fd_step,fall_n::fe2,code,"h = clamp(relative_h * max(1, abs(x)), min_h, max_h)",yes
-fe2-analysis:409,B12aw,function,homogenized_tangent_perturbation_sizes,fall_n::fe2::homogenized_tangent_perturbation_sizes,fall_n,code,overload on math::Vector6,yes
+fe2-analysis:409,B12w,function,homogenized_tangent_perturbation_sizes,fall_n::fe2::homogenized_tangent_perturbation_sizes,fall_n,code,overload on math::Vector6,yes
 fe2-analysis:409,B12a,function,homogenized_tangent_perturbation_sizes,fall_n::fe2::select_fd_step,fall_n::fe2,code,overload on math::Vector6,yes
-fe2-analysis:410,B12aw,function,relative_matrix_gap,fall_n::fe2::relative_matrix_gap,fall_n,code,plain relative Frobenius gap,yes
+fe2-analysis:410,B12w,function,relative_matrix_gap,fall_n::fe2::relative_matrix_gap,fall_n,code,plain relative Frobenius gap,yes
 fe2-analysis:410,B12a,function,relative_matrix_gap,fall_n::fe2::relative_gap,fall_n::fe2,code,plain relative Frobenius gap,yes
-fe2-analysis:412,B12aw,function,populate_tangent_validation_diagnostics,fall_n::fe2::populate_tangent_validation_diagnostics,fall_n,code,records norm but computes plain Frobenius,yes
+fe2-analysis:412,B12w,function,populate_tangent_validation_diagnostics,fall_n::fe2::populate_tangent_validation_diagnostics,fall_n,code,records norm but computes plain Frobenius,yes
 fe2-analysis:412,B12a,function,populate_tangent_validation_diagnostics,fall_n::fe2::check_tangent,fall_n::fe2,code,records norm but computes plain Frobenius,yes
-fe2-analysis:437,B12aw,type,ElementKinematics,fall_n::fe2::ElementKinematics,fall_n,code,kinematics at both ends of one macro beam,yes
+fe2-analysis:437,B12w,type,ElementKinematics,fall_n::fe2::ElementKinematics,fall_n,code,kinematics at both ends of one macro beam,yes
 fe2-analysis:437,B12a,type,ElementKinematics,fall_n::fe2::BeamEnds,fall_n::fe2,code,kinematics at both ends of one macro beam,yes
 fe2-analysis:440,B12a,member,kin_A,face_a,class:ElementKinematics,code,end at xi = -1,yes
 fe2-analysis:441,B12a,member,kin_B,face_b,class:ElementKinematics,code,end at xi = +1,yes
 fe2-analysis:442,B12a,member,endpoint_A,point_a,class:ElementKinematics,code,,yes
 fe2-analysis:443,B12a,member,endpoint_B,point_b,class:ElementKinematics,code,,yes
 fe2-analysis:444,B12a,member,up_direction,up,class:ElementKinematics,code,,yes
-fe2-analysis:445,B12aw,type,MultiscaleSubModel,fall_n::fe2::MultiscaleSubModel,fall_n,code,"box domain, faces, BCs and rebar of one site",yes
+fe2-analysis:445,B12w,type,MultiscaleSubModel,fall_n::fe2::MultiscaleSubModel,fall_n,code,"box domain, faces, BCs and rebar of one site",yes
 fe2-analysis:445,B12a,type,MultiscaleSubModel,fall_n::fe2::LocalDomain,fall_n::fe2,code,"box domain, faces, BCs and rebar of one site",yes
 fe2-analysis:446,B12a,member,parent_element_id,element_id,class:MultiscaleSubModel,code,,yes
 fe2-analysis:449,B12a,member,kin_A,face_a,class:MultiscaleSubModel,code,,yes
@@ -618,23 +618,23 @@ fe2-analysis:454,B12a,member,face_max_z_ids,nodes_b,class:MultiscaleSubModel,cod
 fe2-analysis:455,B12a,member,cache_face_nodes,cache_faces,class:MultiscaleSubModel,code,,yes
 fe2-analysis:456,B12a,member,rebar_line_num_nodes,num_bar_nodes,class:MultiscaleSubModel,code,[R100] nodes per longitudinal rebar element,yes
 fe2-analysis:457,B12a,member,vtk_site_id,output_id,class:MultiscaleSubModel,code,backend name removed (N7),yes
-fe2-analysis:458,B12aw,type,MultiscaleReport,fall_n::fe2::MultiscaleReport,fall_n,code,result of Coordinator::build,yes
+fe2-analysis:458,B12w,type,MultiscaleReport,fall_n::fe2::MultiscaleReport,fall_n,code,result of Coordinator::build,yes
 fe2-analysis:458,B12a,type,MultiscaleReport,fall_n::fe2::BuildReport,fall_n::fe2,code,result of Coordinator::build,yes
 fe2-analysis:459,B12a,member,num_elements,num_critical,class:MultiscaleReport,code,critical macro elements,yes
 fe2-analysis:460,B12a,member,num_sub_models,num_domains,class:MultiscaleReport,code,,yes
 fe2-analysis:461,B12a,member,total_nodes,num_nodes,class:MultiscaleReport,code,,yes
 fe2-analysis:462,B12a,member,total_elements,num_elements,class:MultiscaleReport,code,elements over all local domains,yes
-fe2-analysis:463,B12aw,type,MultiscaleCoordinator,fall_n::fe2::MultiscaleCoordinator,fall_n,code,builds local box domains from beam ends,yes
+fe2-analysis:463,B12w,type,MultiscaleCoordinator,fall_n::fe2::MultiscaleCoordinator,fall_n,code,builds local box domains from beam ends,yes
 fe2-analysis:463,B12a,type,MultiscaleCoordinator,fall_n::fe2::Coordinator,fall_n::fe2,code,builds local box domains from beam ends,yes
 fe2-analysis:464,B12a,member,add_critical_element,add,class:MultiscaleCoordinator,code,,yes
 fe2-analysis:465,B12a,member,build_sub_models,build,class:MultiscaleCoordinator,code,,yes
 fe2-analysis:466,B12a,member,sub_models,domains,class:MultiscaleCoordinator,code,,yes
-fe2-analysis:467,B12aw,enum,MaterialHistoryTransferDirection,fall_n::fe2::history::MaterialHistoryTransferDirection,fall_n,code,,yes
+fe2-analysis:467,B12w,enum,MaterialHistoryTransferDirection,fall_n::fe2::history::MaterialHistoryTransferDirection,fall_n,code,,yes
 fe2-analysis:467,B12a,enum,MaterialHistoryTransferDirection,fall_n::fe2::history::Direction,fall_n::fe2::history,code,,yes
 fe2-analysis:468,B12a,enumerator,MacroToLocal,down,enum:MaterialHistoryTransferDirection,code,_to_ and audit banned; labels frozen,yes
 fe2-analysis:468,B12a,enumerator,LocalToMacro,up,enum:MaterialHistoryTransferDirection,code,_to_ and audit banned; labels frozen,yes
 fe2-analysis:468,B12a,enumerator,BidirectionalAudit,both,enum:MaterialHistoryTransferDirection,code,_to_ and audit banned; labels frozen,yes
-fe2-analysis:469,B12aw,enum,MaterialHistorySiteRole,fall_n::fe2::history::MaterialHistorySiteRole,fall_n,code,site is reserved for FE2 coupling sites,yes
+fe2-analysis:469,B12w,enum,MaterialHistorySiteRole,fall_n::fe2::history::MaterialHistorySiteRole,fall_n,code,site is reserved for FE2 coupling sites,yes
 fe2-analysis:469,B12a,enum,MaterialHistorySiteRole,fall_n::fe2::history::Role,fall_n::fe2::history,code,site is reserved for FE2 coupling sites,yes
 fe2-analysis:470,B12a,enumerator,Unknown,unknown,enum:MaterialHistorySiteRole,code,,yes
 fe2-analysis:470,B12a,enumerator,StructuralFiber,fiber,enum:MaterialHistorySiteRole,code,,yes
@@ -643,69 +643,69 @@ fe2-analysis:470,B12a,enumerator,TrussRebar,truss_rebar,enum:MaterialHistorySite
 fe2-analysis:470,B12a,enumerator,ContinuumMaterialPoint,continuum_point,enum:MaterialHistorySiteRole,code,,yes
 fe2-analysis:470,B12a,enumerator,XfemCohesiveBridge,cohesive_bridge,enum:MaterialHistorySiteRole,code,,yes
 fe2-analysis:470,B12a,enumerator,SectionResultant,section,enum:MaterialHistorySiteRole,code,,yes
-fe2-analysis:471,B12aw,enum,MaterialHistoryMeasureKind,fall_n::fe2::history::MaterialHistoryMeasureKind,fall_n,code,,yes
+fe2-analysis:471,B12w,enum,MaterialHistoryMeasureKind,fall_n::fe2::history::MaterialHistoryMeasureKind,fall_n,code,,yes
 fe2-analysis:471,B12a,enum,MaterialHistoryMeasureKind,fall_n::fe2::history::Measure,fall_n::fe2::history,code,,yes
 fe2-analysis:472,B12a,enumerator,Unknown,unknown,enum:MaterialHistoryMeasureKind,code,,yes
 fe2-analysis:472,B12a,enumerator,UniaxialStrainStress,uniaxial,enum:MaterialHistoryMeasureKind,code,,yes
 fe2-analysis:472,B12a,enumerator,SectionGeneralized,section,enum:MaterialHistoryMeasureKind,code,,yes
 fe2-analysis:472,B12a,enumerator,ContinuumVoigt,voigt,enum:MaterialHistoryMeasureKind,code,,yes
 fe2-analysis:472,B12a,enumerator,CrackOpeningTraction,crack_opening,enum:MaterialHistoryMeasureKind,code,,yes
-fe2-analysis:473,B12aw,enum,MaterialHistorySeedPolicy,fall_n::fe2::history::MaterialHistorySeedPolicy,fall_n,code,,yes
+fe2-analysis:473,B12w,enum,MaterialHistorySeedPolicy,fall_n::fe2::history::MaterialHistorySeedPolicy,fall_n,code,,yes
 fe2-analysis:473,B12a,enum,MaterialHistorySeedPolicy,fall_n::fe2::history::Seeding,fall_n::fe2::history,code,,yes
 fe2-analysis:474,B12a,enumerator,None,none,enum:MaterialHistorySeedPolicy,code,,yes
 fe2-analysis:474,B12a,enumerator,SeedLastAcceptedState,last_accepted,enum:MaterialHistorySeedPolicy,code,,yes
 fe2-analysis:474,B12a,enumerator,ReplayFullHistory,full_replay,enum:MaterialHistorySeedPolicy,code,,yes
 fe2-analysis:474,B12a,enumerator,SeedThenReplayIncrement,seed_replay,enum:MaterialHistorySeedPolicy,code,,yes
-fe2-analysis:479,B12aw,function,material_history_roles_are_transfer_compatible,fall_n::fe2::history::material_history_roles_are_transfer_compatible,fall_n,code,"same role, both rebar-like, or both concrete-like",yes
+fe2-analysis:479,B12w,function,material_history_roles_are_transfer_compatible,fall_n::fe2::history::material_history_roles_are_transfer_compatible,fall_n,code,"same role, both rebar-like, or both concrete-like",yes
 fe2-analysis:479,B12a,function,material_history_roles_are_transfer_compatible,fall_n::fe2::history::is_compatible,fall_n::fe2::history,code,"same role, both rebar-like, or both concrete-like",yes
-fe2-analysis:480,B12aw,type,MaterialHistorySiteKey,fall_n::fe2::history::MaterialHistorySiteKey,fall_n,code,locates a material point inside a site,yes
+fe2-analysis:480,B12w,type,MaterialHistorySiteKey,fall_n::fe2::history::MaterialHistorySiteKey,fall_n,code,locates a material point inside a site,yes
 fe2-analysis:480,B12a,type,MaterialHistorySiteKey,fall_n::fe2::history::Key,fall_n::fe2::history,code,locates a material point inside a site,yes
 fe2-analysis:481,B12a,member,local_site_index,site_index,class:MaterialHistorySiteKey,code,,yes
 fe2-analysis:482,B12a,member,same_discrete_site,is_same,class:MaterialHistorySiteKey,code,"identical indices, role and position",yes
 fe2-analysis:483,B12a,member,same_physical_site,is_colocated,class:MaterialHistorySiteKey,code,"same position, compatible role",yes
-fe2-analysis:484,B12aw,type,MaterialHistoryStateBlob,fall_n::fe2::history::MaterialHistoryStateBlob,fall_n,code,serialized internal state with a type tag,yes
+fe2-analysis:484,B12w,type,MaterialHistoryStateBlob,fall_n::fe2::history::MaterialHistoryStateBlob,fall_n,code,serialized internal state with a type tag,yes
 fe2-analysis:484,B12a,type,MaterialHistoryStateBlob,fall_n::fe2::history::StateBytes,fall_n::fe2::history,code,serialized internal state with a type tag,yes
 fe2-analysis:485,B12a,member,type_tag,tag,class:MaterialHistoryStateBlob,code,,yes
-fe2-analysis:486,B12aw,type,MaterialHistorySample,fall_n::fe2::history::MaterialHistorySample,fall_n,code,,yes
+fe2-analysis:486,B12w,type,MaterialHistorySample,fall_n::fe2::history::MaterialHistorySample,fall_n,code,,yes
 fe2-analysis:486,B12a,type,MaterialHistorySample,fall_n::fe2::history::Sample,fall_n::fe2::history,code,,yes
 fe2-analysis:487,B12a,member,site_key,key,class:MaterialHistorySample,code,,yes
 fe2-analysis:488,B12a,member,measure_kind,measure,class:MaterialHistorySample,code,,yes
 fe2-analysis:489,B12a,member,pseudo_time,time,class:MaterialHistorySample,code,vocabulary: time is the pseudo-time,yes
 fe2-analysis:490,B12a,member,has_compatible_measures,has_measures,class:MaterialHistorySample,code,,yes
-fe2-analysis:492,B12aw,type,MaterialHistoryTransferPacket,fall_n::fe2::history::MaterialHistoryTransferPacket,fall_n,code,,yes
+fe2-analysis:492,B12w,type,MaterialHistoryTransferPacket,fall_n::fe2::history::MaterialHistoryTransferPacket,fall_n,code,,yes
 fe2-analysis:492,B12a,type,MaterialHistoryTransferPacket,fall_n::fe2::history::Ledger,fall_n::fe2::history,code,,yes
 fe2-analysis:493,B12a,member,seed_policy,seeding,class:MaterialHistoryTransferPacket,code,,yes
 fe2-analysis:494,B12a,member,source_label,source,class:MaterialHistoryTransferPacket,code,,yes
 fe2-analysis:495,B12a,member,target_label,target,class:MaterialHistoryTransferPacket,code,,yes
 fe2-analysis:496,B12a,member,last_committed_sample,last_committed,class:MaterialHistoryTransferPacket,code,,yes
-fe2-analysis:498,B12aw,type,MaterialHistoryTransferAudit,fall_n::fe2::history::MaterialHistoryTransferAudit,fall_n,code,result of compare(); audit is banned,yes
+fe2-analysis:498,B12w,type,MaterialHistoryTransferAudit,fall_n::fe2::history::MaterialHistoryTransferAudit,fall_n,code,result of compare(); audit is banned,yes
 fe2-analysis:498,B12a,type,MaterialHistoryTransferAudit,fall_n::fe2::history::Comparison,fall_n::fe2::history,code,result of compare(); audit is banned,yes
 fe2-analysis:499,B12a,member,site_mapping_compatible,sites_match,class:MaterialHistoryTransferAudit,code,,yes
 fe2-analysis:500,B12a,member,state_available,has_state,class:MaterialHistoryTransferAudit,code,,yes
 fe2-analysis:501,B12a,member,sample_count,num_samples,class:MaterialHistoryTransferAudit,code,,yes
 fe2-analysis:502,B12a,member,relative_work_gap,work_gap,class:MaterialHistoryTransferAudit,code,a true relative work gap (trapezoidal work),yes
-fe2-analysis:503,B12aw,function,make_material_history_state_blob,fall_n::fe2::history::make_material_history_state_blob,fall_n,code,,yes
+fe2-analysis:503,B12w,function,make_material_history_state_blob,fall_n::fe2::history::make_material_history_state_blob,fall_n,code,,yes
 fe2-analysis:503,B12a,function,make_material_history_state_blob,fall_n::fe2::history::pack,fall_n::fe2::history,code,,yes
-fe2-analysis:505,B12aw,function,make_uniaxial_material_history_sample,fall_n::fe2::history::make_uniaxial_material_history_sample,fall_n,code,2 overloads; interface: times grouped in history::Stamp,yes
+fe2-analysis:505,B12w,function,make_uniaxial_material_history_sample,fall_n::fe2::history::make_uniaxial_material_history_sample,fall_n,code,2 overloads; interface: times grouped in history::Stamp,yes
 fe2-analysis:505,B12a,function,make_uniaxial_material_history_sample,fall_n::fe2::history::make_uniaxial,fall_n::fe2::history,code,2 overloads; interface: times grouped in history::Stamp,yes
-fe2-analysis:507,B12aw,function,make_section_generalized_material_history_sample,fall_n::fe2::history::make_section_generalized_material_history_sample,fall_n,code,,yes
+fe2-analysis:507,B12w,function,make_section_generalized_material_history_sample,fall_n::fe2::history::make_section_generalized_material_history_sample,fall_n,code,,yes
 fe2-analysis:507,B12a,function,make_section_generalized_material_history_sample,fall_n::fe2::history::make_section,fall_n::fe2::history,code,,yes
-fe2-analysis:508,B12aw,function,trapezoidal_material_history_work,fall_n::fe2::history::trapezoidal_material_history_work,fall_n,code,trapezoid work between two samples,yes
+fe2-analysis:508,B12w,function,trapezoidal_material_history_work,fall_n::fe2::history::trapezoidal_material_history_work,fall_n,code,trapezoid work between two samples,yes
 fe2-analysis:508,B12a,function,trapezoidal_material_history_work,fall_n::fe2::history::integrate_work,fall_n::fe2::history,code,trapezoid work between two samples,yes
-fe2-analysis:509,B12aw,function,accumulated_material_history_work,fall_n::fe2::history::accumulated_material_history_work,fall_n,code,overload on a span of samples,yes
+fe2-analysis:509,B12w,function,accumulated_material_history_work,fall_n::fe2::history::accumulated_material_history_work,fall_n,code,overload on a span of samples,yes
 fe2-analysis:509,B12a,function,accumulated_material_history_work,fall_n::fe2::history::integrate_work,fall_n::fe2::history,code,overload on a span of samples,yes
-fe2-analysis:510,B12aw,function,audit_material_history_transfer,fall_n::fe2::history::audit_material_history_transfer,fall_n,code,"seed map said check; it returns metrics, not a verdict",yes
+fe2-analysis:510,B12w,function,audit_material_history_transfer,fall_n::fe2::history::audit_material_history_transfer,fall_n,code,"seed map said check; it returns metrics, not a verdict",yes
 fe2-analysis:510,B12a,function,audit_material_history_transfer,fall_n::fe2::history::compare,fall_n::fe2::history,code,"seed map said check; it returns metrics, not a verdict",yes
-fe2-local:10,B12bw,type,SectionSubproblemDrivingState,fall_n::fe2::SectionSubproblemDrivingState,fall_n,code,"face_a, face_b kinematics handed to one site",yes
+fe2-local:10,B12w,type,SectionSubproblemDrivingState,fall_n::fe2::SectionSubproblemDrivingState,fall_n,code,"face_a, face_b kinematics handed to one site",yes
 fe2-local:10,B12b,type,SectionSubproblemDrivingState,fall_n::fe2::SectionDrive,fall_n::fe2,code,"face_a, face_b kinematics handed to one site",yes
-fe2-local:11,B12bw,type,SectionEffectiveOperatorRequest,fall_n::fe2::SectionEffectiveOperatorRequest,fall_n,code,"width, height, FD step of a response query",yes
+fe2-local:11,B12w,type,SectionEffectiveOperatorRequest,fall_n::fe2::SectionEffectiveOperatorRequest,fall_n,code,"width, height, FD step of a response query",yes
 fe2-local:11,B12b,type,SectionEffectiveOperatorRequest,fall_n::fe2::SectionRequest,fall_n::fe2,code,"width, height, FD step of a response query",yes
 fe2-local:12,B12b,member,tangent_perturbation,h,class:SectionEffectiveOperatorRequest,code,FD step h (section F),yes
-fe2-local:15,B12bw,concept,LocalModelAdapter,fall_n::fe2::LocalModelAdapter,fall_n,code,"a concept, not an adapter; absorbs SubscaleModel (seed)",yes
+fe2-local:15,B12w,concept,LocalModelAdapter,fall_n::fe2::LocalModelAdapter,fall_n,code,"a concept, not an adapter; absorbs SubscaleModel (seed)",yes
 fe2-local:15,B12b,concept,LocalModelAdapter,fall_n::fe2::LocalModel,fall_n::fe2,code,"a concept, not an adapter; absorbs SubscaleModel (seed)",yes
-fe2-local:21,B12bw,type,AffineSectionSubscaleSolveResult,fall_n::fe2::AffineSectionSubscaleSolveResult,fall_n,code,a step returns Report,yes
+fe2-local:21,B12w,type,AffineSectionSubscaleSolveResult,fall_n::fe2::AffineSectionSubscaleSolveResult,fall_n,code,a step returns Report,yes
 fe2-local:21,B12b,type,AffineSectionSubscaleSolveResult,fall_n::fe2::AffineReport,fall_n::fe2,code,a step returns Report,yes
-fe2-local:22,B12bw,type,AffineSectionSubscaleModel,fall_n::fe2::AffineSectionSubscaleModel,fall_n,code,analytic local model S = b + D e,yes
+fe2-local:22,B12w,type,AffineSectionSubscaleModel,fall_n::fe2::AffineSectionSubscaleModel,fall_n,code,analytic local model S = b + D e,yes
 fe2-local:22,B12b,type,AffineSectionSubscaleModel,fall_n::fe2::AffineLocal,fall_n::fe2,code,analytic local model S = b + D e,yes
 fe2-local:23,B12b,member,driving_state_type,drive_type,class:AffineSectionSubscaleModel,code,,yes
 fe2-local:24,B12b,member,effective_operator_type,response_type,class:AffineSectionSubscaleModel,code,,yes
@@ -724,7 +724,7 @@ fe2-local:41,B12b,member,end_of_step_calls,num_finishes,class:AffineSectionSubsc
 fe2-local:42,B12b,member,solve_calls,num_solves,class:AffineSectionSubscaleModel::checkpoint_type,code,[w9 d] owner-qualified scope,yes
 fe2-local:43,B12b,member,commit_trial_calls,num_commits,class:AffineSectionSubscaleModel::checkpoint_type,code,[w9 d] owner-qualified scope,yes
 fe2-local:44,B12b,member,end_of_step_calls,num_finishes,class:AffineSectionSubscaleModel::checkpoint_type,code,[w9 d] owner-qualified scope,yes
-fe2-local:46,B12bw,type,BoundaryReactionHomogenizer,fall_n::fe2::detail::BoundaryReactionHomogenizer,fall_n,code,seed public; only ContinuumLocal builds it,yes
+fe2-local:46,B12w,type,BoundaryReactionHomogenizer,fall_n::fe2::detail::BoundaryReactionHomogenizer,fall_n,code,seed public; only ContinuumLocal builds it,yes
 fe2-local:46,B12b,type,BoundaryReactionHomogenizer,fall_n::fe2::detail::ReactionHomogenizer,fall_n::fe2::detail,code,seed public; only ContinuumLocal builds it,yes
 fe2-local:48,B12b,member,SparseMatrixT,sparse_type,class:BoundaryReactionHomogenizer,code,N19,yes
 fe2-local:49,B12b,member,TangentDiagnostics,TangentReport,class:BoundaryReactionHomogenizer,code,hoisted (N20),yes
@@ -734,44 +734,44 @@ fe2-local:66,B12b,member,tangent_regularized,regularized,class:TangentDiagnostic
 fe2-local:67,B12b,member,requested_mode,mode,class:TangentDiagnostics,code,,yes
 fe2-local:69,B12b,member,section_forces_from_reactions,resultants,class:BoundaryReactionHomogenizer,code,face-B reactions about face-B centroid,yes
 fe2-local:73,B12b,member,section_response,response,class:BoundaryReactionHomogenizer,code,,yes
-fe2-local:75,B12bw,type,EnrichmentActivationThresholds,fall_n::fe2::EnrichmentActivationThresholds,fall_n,code,thresholds of the XFEM activation gate,yes
+fe2-local:75,B12w,type,EnrichmentActivationThresholds,fall_n::fe2::EnrichmentActivationThresholds,fall_n,code,thresholds of the XFEM activation gate,yes
 fe2-local:75,B12b,type,EnrichmentActivationThresholds,fall_n::fe2::EnrichmentOptions,fall_n::fe2,code,thresholds of the XFEM activation gate,yes
 fe2-local:76,B12b,member,damage_threshold,min_damage,class:EnrichmentActivationThresholds,code,,yes
 fe2-local:77,B12b,member,principal_strain_threshold,min_strain,class:EnrichmentActivationThresholds,code,,yes
 fe2-local:78,B12b,member,activation_macro_step,first_step,class:EnrichmentActivationThresholds,code,,yes
-fe2-local:79,B12bw,type,EnrichmentActivationProbe,fall_n::fe2::EnrichmentActivationProbe,fall_n,code,probe is banned,yes
+fe2-local:79,B12w,type,EnrichmentActivationProbe,fall_n::fe2::EnrichmentActivationProbe,fall_n,code,probe is banned,yes
 fe2-local:79,B12b,type,EnrichmentActivationProbe,fall_n::fe2::SiteIndicators,fall_n::fe2,code,probe is banned,yes
 fe2-local:80,B12b,member,site_kind,kind,class:EnrichmentActivationProbe,code,,yes
 fe2-local:81,B12b,member,damage_index,damage,class:EnrichmentActivationProbe,code,,yes
 fe2-local:82,B12b,member,principal_strain_magnitude,principal_strain,class:EnrichmentActivationProbe,code,,yes
 fe2-local:83,B12b,member,macro_load_step,macro_step,class:EnrichmentActivationProbe,code,,yes
-fe2-local:84,B12bw,function,should_activate_enrichment,fall_n::fe2::should_activate_enrichment,fall_n,code,N9 predicate,yes
+fe2-local:84,B12w,function,should_activate_enrichment,fall_n::fe2::should_activate_enrichment,fall_n,code,N9 predicate,yes
 fe2-local:84,B12b,function,should_activate_enrichment,fall_n::fe2::can_enrich,fall_n::fe2,code,N9 predicate,yes
-fe2-local:85,B12bw,enum,EnrichmentActivationReason,fall_n::fe2::EnrichmentActivationReason,fall_n,code,,yes
+fe2-local:85,B12w,enum,EnrichmentActivationReason,fall_n::fe2::EnrichmentActivationReason,fall_n,code,,yes
 fe2-local:85,B12b,enum,EnrichmentActivationReason,fall_n::fe2::Activation,fall_n::fe2,code,,yes
 fe2-local:86,B12b,enumerator,rejected_unsupported_site_kind,unsupported,enum:EnrichmentActivationReason,code,labels frozen (N29),yes
 fe2-local:86,B12b,enumerator,rejected_below_macro_step_gate,early_step,enum:EnrichmentActivationReason,code,labels frozen (N29),yes
 fe2-local:86,B12b,enumerator,rejected_below_damage_threshold,low_damage,enum:EnrichmentActivationReason,code,labels frozen (N29),yes
 fe2-local:86,B12b,enumerator,rejected_below_principal_strain_threshold,low_strain,enum:EnrichmentActivationReason,code,labels frozen (N29),yes
-fe2-local:87,B12bw,function,classify_enrichment_activation,fall_n::fe2::classify_enrichment_activation,fall_n,code,,yes
+fe2-local:87,B12w,function,classify_enrichment_activation,fall_n::fe2::classify_enrichment_activation,fall_n,code,,yes
 fe2-local:87,B12b,function,classify_enrichment_activation,fall_n::fe2::check_activation,fall_n::fe2,code,,yes
-fe2-local:88,B12bw,function,enrichment_activation_reason_label,fall_n::fe2::enrichment_activation_reason_label,fall_n,code,overload; labels unchanged,yes
+fe2-local:88,B12w,function,enrichment_activation_reason_label,fall_n::fe2::enrichment_activation_reason_label,fall_n,code,overload; labels unchanged,yes
 fe2-local:88,B12b,function,enrichment_activation_reason_label,fall_n::fe2::to_string,fall_n::fe2,code,overload; labels unchanged,yes
-fe2-local:90,B12bw,concept,BeamInterpolable,fall_n::fe2::BeamInterpolable,fall_n,code,beam sampling contract of sample_section,yes
-fe2-local:92,B12bw,type,SectionKinematics,fall_n::fe2::SectionKinematics,fall_n,code,"beam section snapshot at a station; also E, nu, G",yes
-fe2-local:93,B12bw,function,extract_section_kinematics,fall_n::fe2::extract_section_kinematics,fall_n,code,,yes
+fe2-local:90,B12w,concept,BeamInterpolable,fall_n::fe2::BeamInterpolable,fall_n,code,beam sampling contract of sample_section,yes
+fe2-local:92,B12w,type,SectionKinematics,fall_n::fe2::SectionKinematics,fall_n,code,"beam section snapshot at a station; also E, nu, G",yes
+fe2-local:93,B12w,function,extract_section_kinematics,fall_n::fe2::extract_section_kinematics,fall_n,code,,yes
 fe2-local:93,B12b,function,extract_section_kinematics,fall_n::fe2::sample_section,fall_n::fe2,code,,yes
-fe2-local:95,B12bw,function,section_displacement_at,fall_n::fe2::section_displacement_at,fall_n,code,"overload (kin, y, z)",yes
+fe2-local:95,B12w,function,section_displacement_at,fall_n::fe2::section_displacement_at,fall_n,code,"overload (kin, y, z)",yes
 fe2-local:95,B12b,function,section_displacement_at,fall_n::fe2::displacement_at,fall_n::fe2,code,"overload (kin, y, z)",yes
-fe2-local:96,B12bw,function,displacement_at_global_point,fall_n::fe2::displacement_at_global_point,fall_n,code,"overload (kin, point)",yes
+fe2-local:96,B12w,function,displacement_at_global_point,fall_n::fe2::displacement_at_global_point,fall_n,code,"overload (kin, point)",yes
 fe2-local:96,B12b,function,displacement_at_global_point,fall_n::fe2::displacement_at,fall_n::fe2,code,"overload (kin, point)",yes
-fe2-local:97,B12bw,function,section_stress_at,fall_n::fe2::section_stress_at,fall_n,code,"Voigt [xx,yy,zz,xy,xz,yz], not library order (fix)",yes
+fe2-local:97,B12w,function,section_stress_at,fall_n::fe2::section_stress_at,fall_n,code,"Voigt [xx,yy,zz,xy,xz,yz], not library order (fix)",yes
 fe2-local:97,B12b,function,section_stress_at,fall_n::fe2::stress_at,fall_n::fe2,code,"Voigt [xx,yy,zz,xy,xz,yz], not library order (fix)",yes
-fe2-local:98,B12bw,function,section_strain_at,fall_n::fe2::section_strain_at,fall_n,code,same Voigt mismatch,yes
+fe2-local:98,B12w,function,section_strain_at,fall_n::fe2::section_strain_at,fall_n,code,same Voigt mismatch,yes
 fe2-local:98,B12b,function,section_strain_at,fall_n::fe2::strain_at,fall_n::fe2,code,same Voigt mismatch,yes
-fe2-local:101,B12bw,function,compute_boundary_displacements,fall_n::fe2::compute_boundary_displacements,fall_n,code,"(node, displacement) pairs for faces and layers",yes
+fe2-local:101,B12w,function,compute_boundary_displacements,fall_n::fe2::compute_boundary_displacements,fall_n,code,"(node, displacement) pairs for faces and layers",yes
 fe2-local:101,B12b,function,compute_boundary_displacements,fall_n::fe2::boundary_values,fall_n::fe2,code,"(node, displacement) pairs for faces and layers",yes
-fe2-local:105,B12bw,type,SubModelSpec,fall_n::fe2::SubModelSpec,fall_n,code,physical spec of a continuum site,yes
+fe2-local:105,B12w,type,SubModelSpec,fall_n::fe2::SubModelSpec,fall_n,code,physical spec of a continuum site,yes
 fe2-local:105,B12b,type,SubModelSpec,fall_n::fe2::LocalSpec,fall_n::fe2,code,physical spec of a continuum site,yes
 fe2-local:106,B12b,member,section_width,width,class:SubModelSpec,code,,yes
 fe2-local:107,B12b,member,section_height,height,class:SubModelSpec,code,,yes
@@ -779,28 +779,28 @@ fe2-local:108,B12b,member,longitudinal_bias_power,bias_power,class:SubModelSpec,
 fe2-local:109,B12b,member,longitudinal_bias_location,bias_end,class:SubModelSpec,code,,yes
 fe2-local:110,B12b,member,RebarBar,Bar,class:SubModelSpec,code,,yes
 fe2-local:111,B12b,member,rebar_bars,bars,class:SubModelSpec,code,,yes
-fe2-local:122,B12bw,type,HomogenizedBeamSection,fall_n::fe2::detail::HomogenizedBeamSection,fall_n,code,"My, Mz are E_eff·I·κ, not integrated",yes
+fe2-local:122,B12w,type,HomogenizedBeamSection,fall_n::fe2::detail::HomogenizedBeamSection,fall_n,code,"My, Mz are E_eff·I·κ, not integrated",yes
 fe2-local:122,B12b,type,HomogenizedBeamSection,fall_n::fe2::detail::HomogenizedSection,fall_n::fe2::detail,code,"My, Mz are E_eff·I·κ, not integrated",yes
-fe2-local:123,B12bw,function,to_beam_local_stress,fall_n::fe2::detail::to_beam_local_stress,fall_n,code,rotates Voigt stress into the beam frame,yes
+fe2-local:123,B12w,function,to_beam_local_stress,fall_n::fe2::detail::to_beam_local_stress,fall_n,code,rotates Voigt stress into the beam frame,yes
 fe2-local:123,B12b,function,to_beam_local_stress,fall_n::fe2::detail::rotate_stress,fall_n::fe2::detail,code,rotates Voigt stress into the beam frame,yes
-fe2-local:124,B12bw,function,homogenize,fall_n::fe2::detail::homogenize,fall_n,code,uniform-stress estimate; no torsion,yes
+fe2-local:124,B12w,function,homogenize,fall_n::fe2::detail::homogenize,fall_n,code,uniform-stress estimate; no torsion,yes
 fe2-local:124,B12b,function,homogenize,fall_n::fe2::detail::average_section,fall_n::fe2::detail,code,uniform-stress estimate; no torsion,yes
-fe2-local:126,B12bw,type,LocalBoundaryConditionApplicator,fall_n::fe2::detail::LocalBoundaryConditionApplicator,fall_n,code,,yes
+fe2-local:126,B12w,type,LocalBoundaryConditionApplicator,fall_n::fe2::detail::LocalBoundaryConditionApplicator,fall_n,code,,yes
 fe2-local:126,B12b,type,LocalBoundaryConditionApplicator,fall_n::fe2::detail::FaceWriter,fall_n::fe2::detail,code,,yes
 fe2-local:128,B12b,member,ImposedValueList,NodeValues,class:LocalBoundaryConditionApplicator,code,hoisted (N20),yes
 fe2-local:129,B12b,member,set_extra_imposed,set_layers,class:LocalBoundaryConditionApplicator,code,,yes
 fe2-local:131,B12b,member,rebuild_current_boundary_conditions,rebuild,class:LocalBoundaryConditionApplicator,code,,yes
 fe2-local:132,B12b,member,write_imposed_values,write_values,class:LocalBoundaryConditionApplicator,code,,yes
-fe2-local:138,B12bw,enum,LocalModelKind,fall_n::fe2::LocalModelKind,fall_n,code,seed,yes
+fe2-local:138,B12w,enum,LocalModelKind,fall_n::fe2::LocalModelKind,fall_n,code,seed,yes
 fe2-local:138,B12b,enum,LocalModelKind,fall_n::fe2::LocalKind,fall_n::fe2,code,seed,yes
 fe2-local:139,B12b,enumerator,continuum_smeared,continuum,enum:LocalModelKind,code,labels frozen; enumerators were >16 chars,yes
 fe2-local:139,B12b,enumerator,xfem_shifted_heaviside,xfem,enum:LocalModelKind,code,labels frozen; enumerators were >16 chars,yes
 fe2-local:139,B12b,enumerator,external_solver_control,external,enum:LocalModelKind,code,labels frozen; enumerators were >16 chars,yes
-fe2-local:140,B12bw,function,local_model_kind_label,fall_n::fe2::local_model_kind_label,fall_n,code,,yes
+fe2-local:140,B12w,function,local_model_kind_label,fall_n::fe2::local_model_kind_label,fall_n,code,,yes
 fe2-local:140,B12b,function,local_model_kind_label,fall_n::fe2::to_string,fall_n::fe2,code,overload,yes
-fe2-local:141,B12bw,function,local_model_kind_supports_enrichment_activation,fall_n::fe2::local_model_kind_supports_enrichment_activation,fall_n,code,,yes
+fe2-local:141,B12w,function,local_model_kind_supports_enrichment_activation,fall_n::fe2::local_model_kind_supports_enrichment_activation,fall_n,code,,yes
 fe2-local:141,B12b,function,local_model_kind_supports_enrichment_activation,fall_n::fe2::is_enrichable,fall_n::fe2,code,,yes
-fe2-local:143,B12bw,type,LocalVTKOutputWriter,fall_n::fe2::detail::LocalVTKOutputWriter,fall_n,code,seed public; only ContinuumLocal uses it,yes
+fe2-local:143,B12w,type,LocalVTKOutputWriter,fall_n::fe2::detail::LocalVTKOutputWriter,fall_n,code,seed public; only ContinuumLocal uses it,yes
 fe2-local:143,B12b,type,LocalVTKOutputWriter,fall_n::fe2::detail::VtkWriter,fall_n::fe2::detail,code,seed public; only ContinuumLocal uses it,yes
 fe2-local:144,B12b,member,set_crack_filter_mode,set_crack_filter,class:LocalVTKOutputWriter,code,,yes
 fe2-local:145,B12b,member,set_gauss_field_profile,set_point_fields,class:LocalVTKOutputWriter,code,[R98] ,yes
@@ -812,11 +812,11 @@ fe2-local:151,B12b,member,placement_frame,placement,class:LocalVTKOutputWriter,c
 fe2-local:152,B12b,member,cracks_visible_path,visible_cracks_path,class:LocalVTKOutputWriter,code,,yes
 fe2-local:153,B12b,member,rebar_tubes_path,tubes_path,class:LocalVTKOutputWriter,code,,yes
 fe2-local:155,B12b,member,RebarBondSlipSample,BondSample,class:LocalVTKOutputWriter,code,,yes
-fe2-local:159,B12bw,enum,LocalSolveEngine,fall_n::fe2::LocalSolveEngine,fall_n,code,seed,yes
+fe2-local:159,B12w,enum,LocalSolveEngine,fall_n::fe2::LocalSolveEngine,fall_n,code,seed,yes
 fe2-local:159,B12b,enum,LocalSolveEngine,fall_n::fe2::LocalEngine,fall_n::fe2,code,seed,yes
 fe2-local:160,B12b,enumerator,Snes,snes,enum:LocalSolveEngine,code,LM abbreviation banned,yes
 fe2-local:160,B12b,enumerator,EnergyLM,regularized,enum:LocalSolveEngine,code,LM abbreviation banned,yes
-fe2-local:161,B12bw,type,BasicNonlinearSubModelEvolver,fall_n::fe2::BasicNonlinearSubModelEvolver,fall_n,code,persistent continuum site (seed),yes
+fe2-local:161,B12w,type,BasicNonlinearSubModelEvolver,fall_n::fe2::BasicNonlinearSubModelEvolver,fall_n,code,persistent continuum site (seed),yes
 fe2-local:161,B12b,type,BasicNonlinearSubModelEvolver,fall_n::fe2::ContinuumLocal,fall_n::fe2,code,persistent continuum site (seed),yes
 fe2-local:168,B12b,member,default_local_length_scale_mm,band_length_mm,class:BasicNonlinearSubModelEvolver,code,"returns 1e3·max(dx,dy,dz), mm for KoBathe factory",yes
 fe2-local:169,B12b,member,set_vtk_output_profile,set_vtk_level,class:BasicNonlinearSubModelEvolver,code,[R97] ,yes
@@ -862,39 +862,39 @@ fe2-local:245,B12b,member,sync_state_vector_,sync,class:BasicNonlinearSubModelEv
 fe2-local:246,B12b,member,commit_state,commit,class:BasicNonlinearSubModelEvolver,code,,yes
 fe2-local:247,B12b,member,revert_state,revert,class:BasicNonlinearSubModelEvolver,code,,yes
 fe2-local:248,B12b,member,extract_rebar_strains,rebar_strains,class:BasicNonlinearSubModelEvolver,code,N9 noun accessor,yes
-fe2-local:250,B12bw,type,PersistentLocalStateOps,fall_n::fe2::detail::PersistentLocalStateOps,fall_n,code,,yes
+fe2-local:250,B12w,type,PersistentLocalStateOps,fall_n::fe2::detail::PersistentLocalStateOps,fall_n,code,,yes
 fe2-local:250,B12b,type,PersistentLocalStateOps,fall_n::fe2::detail::StateOps,fall_n::fe2::detail,code,,yes
 fe2-local:252,B12b,member,sync_state_vector,sync,class:PersistentLocalStateOps,code,,yes
 fe2-local:254,B12b,member,revert_state,revert,class:PersistentLocalStateOps,code,,yes
-fe2-local:256,B12bw,type,SectionOperatorValidationScales,fall_n::fe2::SectionOperatorValidationScales,fall_n,code,row and column weights for tangent gaps,yes
+fe2-local:256,B12w,type,SectionOperatorValidationScales,fall_n::fe2::SectionOperatorValidationScales,fall_n,code,row and column weights for tangent gaps,yes
 fe2-local:256,B12b,type,SectionOperatorValidationScales,fall_n::fe2::GapScales,fall_n::fe2,code,row and column weights for tangent gaps,yes
 fe2-local:257,B12b,member,valid_geometry,has_geometry,class:SectionOperatorValidationScales,code,,yes
-fe2-local:258,B12bw,type,SectionOperatorValidationMetrics,fall_n::fe2::SectionOperatorValidationMetrics,fall_n,code,,yes
+fe2-local:258,B12w,type,SectionOperatorValidationMetrics,fall_n::fe2::SectionOperatorValidationMetrics,fall_n,code,,yes
 fe2-local:258,B12b,type,SectionOperatorValidationMetrics,fall_n::fe2::MatrixGap,fall_n::fe2,code,,yes
 fe2-local:259,B12b,member,relative_gap,gap,class:SectionOperatorValidationMetrics,code,,yes
 fe2-local:260,B12b,member,max_column_gap,max_gap,class:SectionOperatorValidationMetrics,code,,yes
-fe2-local:261,B12bw,type,SectionVectorValidationMetrics,fall_n::fe2::SectionVectorValidationMetrics,fall_n,code,,yes
+fe2-local:261,B12w,type,SectionVectorValidationMetrics,fall_n::fe2::SectionVectorValidationMetrics,fall_n,code,,yes
 fe2-local:261,B12b,type,SectionVectorValidationMetrics,fall_n::fe2::VectorGap,fall_n::fe2,code,,yes
 fe2-local:262,B12b,member,relative_gap,gap,class:SectionVectorValidationMetrics,code,,yes
 fe2-local:263,B12b,member,max_component_gap,max_gap,class:SectionVectorValidationMetrics,code,,yes
-fe2-local:264,B12bw,function,make_section_operator_validation_scales,fall_n::fe2::make_section_operator_validation_scales,fall_n,code,,yes
+fe2-local:264,B12w,function,make_section_operator_validation_scales,fall_n::fe2::make_section_operator_validation_scales,fall_n,code,,yes
 fe2-local:264,B12b,function,make_section_operator_validation_scales,fall_n::fe2::make_scales,fall_n::fe2,code,,yes
-fe2-local:265,B12bw,function,apply_section_operator_validation_scales,fall_n::fe2::apply_section_operator_validation_scales,fall_n,code,overload (matrix),yes
+fe2-local:265,B12w,function,apply_section_operator_validation_scales,fall_n::fe2::apply_section_operator_validation_scales,fall_n,code,overload (matrix),yes
 fe2-local:265,B12b,function,apply_section_operator_validation_scales,fall_n::fe2::rescale,fall_n::fe2,code,overload (matrix),yes
-fe2-local:266,B12bw,function,apply_section_vector_validation_scales,fall_n::fe2::apply_section_vector_validation_scales,fall_n,code,overload (vector),yes
+fe2-local:266,B12w,function,apply_section_vector_validation_scales,fall_n::fe2::apply_section_vector_validation_scales,fall_n,code,overload (vector),yes
 fe2-local:266,B12b,function,apply_section_vector_validation_scales,fall_n::fe2::rescale,fall_n::fe2,code,overload (vector),yes
-fe2-local:267,B12bw,function,compute_section_operator_validation_metrics,fall_n::fe2::compute_section_operator_validation_metrics,fall_n,code,"overload, returns MatrixGap",yes
+fe2-local:267,B12w,function,compute_section_operator_validation_metrics,fall_n::fe2::compute_section_operator_validation_metrics,fall_n,code,"overload, returns MatrixGap",yes
 fe2-local:267,B12b,function,compute_section_operator_validation_metrics,fall_n::fe2::measure_gap,fall_n::fe2,code,"overload, returns MatrixGap",yes
-fe2-local:268,B12bw,function,compute_section_vector_validation_metrics,fall_n::fe2::compute_section_vector_validation_metrics,fall_n,code,"overload, returns VectorGap",yes
+fe2-local:268,B12w,function,compute_section_vector_validation_metrics,fall_n::fe2::compute_section_vector_validation_metrics,fall_n,code,"overload, returns VectorGap",yes
 fe2-local:268,B12b,function,compute_section_vector_validation_metrics,fall_n::fe2::measure_gap,fall_n::fe2,code,"overload, returns VectorGap",yes
-fe2-local:273,B12bw,enum,SubModelSolveStage,fall_n::fe2::SubModelSolveStage,fall_n,code,stage banned; which solve branch ran,yes
+fe2-local:273,B12w,enum,SubModelSolveStage,fall_n::fe2::SubModelSolveStage,fall_n,code,stage banned; which solve branch ran,yes
 fe2-local:273,B12b,enum,SubModelSolveStage,fall_n::fe2::SolveRoute,fall_n::fe2,code,stage banned; which solve branch ran,yes
 fe2-local:274,B12b,enumerator,NotRun,not_run,enum:SubModelSolveStage,code,"labels frozen (JSON, CSV)",yes
 fe2-local:274,B12b,enumerator,FirstSolveRamp,first_ramp,enum:SubModelSolveStage,code,"labels frozen (JSON, CSV)",yes
 fe2-local:274,B12b,enumerator,FirstSolveSingleStep,first_single,enum:SubModelSolveStage,code,"labels frozen (JSON, CSV)",yes
 fe2-local:274,B12b,enumerator,SubsequentFullStep,full_step,enum:SubModelSolveStage,code,"labels frozen (JSON, CSV)",yes
 fe2-local:274,B12b,enumerator,SubsequentAdaptiveStep,substepped,enum:SubModelSolveStage,code,"labels frozen (JSON, CSV)",yes
-fe2-local:275,B12bw,enum,SubModelFailureCause,fall_n::fe2::SubModelFailureCause,fall_n,code,,yes
+fe2-local:275,B12w,enum,SubModelFailureCause,fall_n::fe2::SubModelFailureCause,fall_n,code,,yes
 fe2-local:275,B12b,enum,SubModelFailureCause,fall_n::fe2::FailureCause,fall_n::fe2,code,,yes
 fe2-local:276,B12b,enumerator,None,none,enum:SubModelFailureCause,code,labels frozen,yes
 fe2-local:276,B12b,enumerator,NewtonDiverged,newton_diverged,enum:SubModelFailureCause,code,labels frozen,yes
@@ -902,7 +902,7 @@ fe2-local:276,B12b,enumerator,FunctionDomain,function_domain,enum:SubModelFailur
 fe2-local:276,B12b,enumerator,LinearSolveFailed,linear_solve,enum:SubModelFailureCause,code,labels frozen,yes
 fe2-local:276,B12b,enumerator,AdaptiveMinFractionReached,min_fraction,enum:SubModelFailureCause,code,labels frozen,yes
 fe2-local:276,B12b,enumerator,AdaptiveSubstepBudgetExceeded,max_steps,enum:SubModelFailureCause,code,labels frozen,yes
-fe2-local:279,B12bw,type,SubModelSolverResult,fall_n::fe2::SubModelSolverResult,fall_n,code,seed; report of one local step,yes
+fe2-local:279,B12w,type,SubModelSolverResult,fall_n::fe2::SubModelSolverResult,fall_n,code,seed; report of one local step,yes
 fe2-local:279,B12b,type,SubModelSolverResult,fall_n::fe2::SolveReport,fall_n::fe2,code,seed; report of one local step,yes
 fe2-local:280,B12b,member,stage,route,class:SubModelSolverResult,code,,yes
 fe2-local:281,B12b,member,failure_cause,failure,class:SubModelSolverResult,code,,yes
@@ -923,21 +923,21 @@ fe2-local:300,B12b,member,material_points_with_active_cracks,num_cracked,class:S
 fe2-local:301,B12b,member,max_num_cracks_at_point,max_cracks,class:SubModelSolverResult,code,,yes
 fe2-local:302,B12b,member,max_stress_vm,max_von_mises,class:SubModelSolverResult,code,,yes
 fe2-local:305,B12b,member,num_gp,num_points,class:SubModelSolverResult,code,GP abbreviation banned,yes
-fe2-local:311,B12bw,enum,DownscalingOperator,fall_n::fe2::DownscalingOperator,fall_n,code,,yes
+fe2-local:311,B12w,enum,DownscalingOperator,fall_n::fe2::DownscalingOperator,fall_n,code,,yes
 fe2-local:311,B12b,enum,DownscalingOperator,fall_n::fe2::Downscaling,fall_n::fe2,code,,yes
 fe2-local:312,B12b,enumerator,Kinematic,kinematic,enum:DownscalingOperator,code,labels frozen,yes
 fe2-local:312,B12b,enumerator,Dual,dual,enum:DownscalingOperator,code,labels frozen,yes
-fe2-local:314,B12bw,enum,SectionStation,fall_n::fe2::SectionStation,fall_n,code,,yes
+fe2-local:314,B12w,enum,SectionStation,fall_n::fe2::SectionStation,fall_n,code,,yes
 fe2-local:314,B12b,enum,SectionStation,fall_n::fe2::Station,fall_n::fe2,code,,yes
 fe2-local:315,B12b,enumerator,FaceB,face_b,enum:SectionStation,code,labels frozen,yes
 fe2-local:315,B12b,enumerator,MidSpan,midspan,enum:SectionStation,code,labels frozen,yes
-fe2-local:317,B12bw,enum,DualForm,fall_n::fe2::DualForm,fall_n,code,,yes
+fe2-local:317,B12w,enum,DualForm,fall_n::fe2::DualForm,fall_n,code,,yes
 fe2-local:318,B12b,enumerator,TotalSecant,total_secant,enum:DualForm,code,labels frozen,yes
 fe2-local:318,B12b,enumerator,Incremental,incremental,enum:DualForm,code,labels frozen,yes
-fe2-local:320,B12bw,enum,DualAnchor,fall_n::fe2::DualAnchor,fall_n,code,,yes
+fe2-local:320,B12w,enum,DualAnchor,fall_n::fe2::DualAnchor,fall_n,code,,yes
 fe2-local:321,B12b,enumerator,MacroStrain,macro_strain,enum:DualAnchor,code,labels frozen,yes
 fe2-local:321,B12b,enumerator,AppliedStrain,applied_strain,enum:DualAnchor,code,labels frozen,yes
-fe2-local:323,B12bw,type,ConjugateDownscalingSettings,fall_n::fe2::ConjugateDownscalingSettings,fall_n,code,Settings become Options (vocabulary),yes
+fe2-local:323,B12w,type,ConjugateDownscalingSettings,fall_n::fe2::ConjugateDownscalingSettings,fall_n,code,Settings become Options (vocabulary),yes
 fe2-local:323,B12b,type,ConjugateDownscalingSettings,fall_n::fe2::ConjugateOptions,fall_n::fe2,code,Settings become Options (vocabulary),yes
 fe2-local:324,B12b,member,mode,downscaling,class:ConjugateDownscalingSettings,code,,yes
 fe2-local:325,B12b,member,dual_anchor,anchor,class:ConjugateDownscalingSettings,code,,yes
@@ -949,34 +949,34 @@ fe2-local:330,B12b,member,secant_floor_ratio,secant_floor,class:ConjugateDownsca
 fe2-local:331,B12b,member,secant_ceiling_ratio,secant_ceiling,class:ConjugateDownscalingSettings,code,,yes
 fe2-local:332,B12b,member,section_width,width,class:ConjugateDownscalingSettings,code,,yes
 fe2-local:333,B12b,member,section_height,height,class:ConjugateDownscalingSettings,code,,yes
-fe2-local:334,B12bw,function,section_face_generalized_dofs,fall_n::fe2::section_face_generalized_dofs,fall_n,code,"q = [ux, θy, θz, uy, uz, θx]",yes
+fe2-local:334,B12w,function,section_face_generalized_dofs,fall_n::fe2::section_face_generalized_dofs,fall_n,code,"q = [ux, θy, θz, uy, uz, θx]",yes
 fe2-local:334,B12b,function,section_face_generalized_dofs,fall_n::fe2::face_dofs,fall_n::fe2,code,"q = [ux, θy, θz, uy, uz, θx]",yes
-fe2-local:335,B12bw,type,ConjugateFaceRemap,fall_n::fe2::ConjugateFaceRemap,fall_n,code,,yes
+fe2-local:335,B12w,type,ConjugateFaceRemap,fall_n::fe2::ConjugateFaceRemap,fall_n,code,,yes
 fe2-local:335,B12b,type,ConjugateFaceRemap,fall_n::fe2::FaceRemap,fall_n::fe2,code,,yes
-fe2-local:336,B12bw,function,remap_faces_to_curvature_y,fall_n::fe2::remap_faces_to_curvature_y,fall_n,code,_to_ sentence; only y is supported,yes
+fe2-local:336,B12w,function,remap_faces_to_curvature_y,fall_n::fe2::remap_faces_to_curvature_y,fall_n,code,_to_ sentence; only y is supported,yes
 fe2-local:336,B12b,function,remap_faces_to_curvature_y,fall_n::fe2::remap_faces,fall_n::fe2,code,_to_ sentence; only y is supported,yes
-fe2-local:337,B12bw,function,bounded_secant_flexural_stiffness,fall_n::fe2::bounded_secant_flexural_stiffness,fall_n,code,,yes
+fe2-local:337,B12w,function,bounded_secant_flexural_stiffness,fall_n::fe2::bounded_secant_flexural_stiffness,fall_n,code,,yes
 fe2-local:337,B12b,function,bounded_secant_flexural_stiffness,fall_n::fe2::bounded_secant,fall_n::fe2,code,,yes
-fe2-local:339,B12bw,function,midspan_station_transport,fall_n::fe2::midspan_station_transport,fall_n,code,matrix J with e_B = J e,yes
+fe2-local:339,B12w,function,midspan_station_transport,fall_n::fe2::midspan_station_transport,fall_n,code,matrix J with e_B = J e,yes
 fe2-local:339,B12b,function,midspan_station_transport,fall_n::fe2::midspan_transport,fall_n::fe2,code,matrix J with e_B = J e,yes
-fe2-local:340,B12bw,function,reduce_resultants_to_midspan,fall_n::fe2::reduce_resultants_to_midspan,fall_n,code,,yes
+fe2-local:340,B12w,function,reduce_resultants_to_midspan,fall_n::fe2::reduce_resultants_to_midspan,fall_n,code,,yes
 fe2-local:340,B12b,function,reduce_resultants_to_midspan,fall_n::fe2::reduce_resultants,fall_n::fe2,code,,yes
-fe2-local:341,B12bw,function,reduce_tangent_to_midspan,fall_n::fe2::reduce_tangent_to_midspan,fall_n,code,,yes
+fe2-local:341,B12w,function,reduce_tangent_to_midspan,fall_n::fe2::reduce_tangent_to_midspan,fall_n,code,,yes
 fe2-local:341,B12b,function,reduce_tangent_to_midspan,fall_n::fe2::reduce_tangent,fall_n::fe2,code,,yes
-fe2-local:342,B12bw,type,SectionalWorkSample,fall_n::fe2::SectionalWorkSample,fall_n,code,,yes
+fe2-local:342,B12w,type,SectionalWorkSample,fall_n::fe2::SectionalWorkSample,fall_n,code,,yes
 fe2-local:342,B12b,type,SectionalWorkSample,fall_n::fe2::WorkSample,fall_n::fe2,code,,yes
 fe2-local:343,B12b,member,inner_solves,num_solves,class:SectionalWorkSample,code,N10,yes
 fe2-local:344,B12b,member,inner_moment_defect,moment_defect,class:SectionalWorkSample,code,,yes
-fe2-local:345,B12bw,type,SectionalWorkState,fall_n::fe2::SectionalWorkState,fall_n,code,,yes
+fe2-local:345,B12w,type,SectionalWorkState,fall_n::fe2::SectionalWorkState,fall_n,code,,yes
 fe2-local:345,B12b,type,SectionalWorkState,fall_n::fe2::WorkState,fall_n::fe2,code,,yes
-fe2-local:346,B12bw,type,SectionalWorkIncrement,fall_n::fe2::SectionalWorkIncrement,fall_n,code,,yes
+fe2-local:346,B12w,type,SectionalWorkIncrement,fall_n::fe2::SectionalWorkIncrement,fall_n,code,,yes
 fe2-local:346,B12b,type,SectionalWorkIncrement,fall_n::fe2::WorkIncrement,fall_n::fe2,code,,yes
-fe2-local:347,B12bw,function,sectional_work_increment,fall_n::fe2::sectional_work_increment,fall_n,code,,yes
+fe2-local:347,B12w,function,sectional_work_increment,fall_n::fe2::sectional_work_increment,fall_n,code,,yes
 fe2-local:347,B12b,function,sectional_work_increment,fall_n::fe2::work_increment,fall_n::fe2,code,,yes
-fe2-local:348,B12bw,type,ConjugateDownscalingDualState,fall_n::fe2::ConjugateDownscalingDualState,fall_n,code,,yes
+fe2-local:348,B12w,type,ConjugateDownscalingDualState,fall_n::fe2::ConjugateDownscalingDualState,fall_n,code,,yes
 fe2-local:348,B12b,type,ConjugateDownscalingDualState,fall_n::fe2::DualState,fall_n::fe2,code,,yes
 fe2-local:349,B12b,member,commits,num_commits,class:ConjugateDownscalingDualState,code,N10; saturates at 2,yes
-fe2-local:350,B12bw,type,ConjugateDownscalingLocalModel,fall_n::fe2::ConjugateDownscalingLocalModel,fall_n,code,seed ConjugateDownscaling; the object is a local model,yes
+fe2-local:350,B12w,type,ConjugateDownscalingLocalModel,fall_n::fe2::ConjugateDownscalingLocalModel,fall_n,code,seed ConjugateDownscaling; the object is a local model,yes
 fe2-local:350,B12b,type,ConjugateDownscalingLocalModel,fall_n::fe2::ConjugateLocal,fall_n::fe2,code,seed ConjugateDownscaling; the object is a local model,yes
 fe2-local:352,B12b,member,settings_type,options_type,class:ConjugateDownscalingLocalModel,code,,yes
 fe2-local:353,B12b,member,settings,options,class:ConjugateDownscalingLocalModel,code,,yes
@@ -1001,7 +1001,7 @@ fe2-local:374,B12b,member,end_of_step,finish_step,class:ConjugateDownscalingLoca
 fe2-local:376,B12b,member,capture_checkpoint,checkpoint,class:ConjugateDownscalingLocalModel,code,,yes
 fe2-local:377,B12b,member,restore_checkpoint,restore,class:ConjugateDownscalingLocalModel,code,,yes
 fe2-local:378,B12b,member,parent_element_id,element_id,class:ConjugateDownscalingLocalModel,code,,yes
-fe2-local:380,B12bw,type,ReducedRCManagedXfemLocalModelAdapterOptions,fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions,fall_n,code,I4: namespace scope plus alias Options,yes
+fe2-local:380,B12w,type,ReducedRCManagedXfemLocalModelAdapterOptions,fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions,fall_n,code,I4: namespace scope plus alias Options,yes
 fe2-local:380,B12b,type,ReducedRCManagedXfemLocalModelAdapterOptions,fall_n::fe2::XfemPatchOptions,fall_n::fe2,code,I4: namespace scope plus alias Options,yes
 fe2-local:381,B12b,member,HomogenizationMode,PatchHomogenization,class:ReducedRCManagedXfemLocalModelAdapterOptions,code,[R102] hoisted (N20),yes
 fe2-local:382,B12b,enumerator,top_face_reaction,reaction,enum:HomogenizationMode,code,,yes
@@ -1023,7 +1023,7 @@ fe2-local:399,B12b,member,use_incremental_local_transitions,incremental,class:Re
 fe2-local:400,B12b,member,incremental_local_logging,log_steps,class:ReducedRCManagedXfemLocalModelAdapterOptions,code,becomes a util::Log level,yes
 fe2-local:401,B12b,member,local_transition_steps,transition_steps,class:ReducedRCManagedXfemLocalModelAdapterOptions,code,,yes
 fe2-local:402,B12b,member,local_max_bisections,max_cuts,class:ReducedRCManagedXfemLocalModelAdapterOptions,code,,yes
-fe2-local:409,B12bw,type,ReducedRCManagedXfemLocalModelAdapter,fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter,fall_n,code,seed; persistent XFEM patch of one site,yes
+fe2-local:409,B12w,type,ReducedRCManagedXfemLocalModelAdapter,fall_n::fe2::ReducedRCManagedXfemLocalModelAdapter,fall_n,code,seed; persistent XFEM patch of one site,yes
 fe2-local:409,B12b,type,ReducedRCManagedXfemLocalModelAdapter,fall_n::fe2::XfemPatch,fall_n::fe2,code,seed; persistent XFEM patch of one site,yes
 fe2-local:410,B12b,member,XFEMElement,element_type,class:ReducedRCManagedXfemLocalModelAdapter,code,N19,yes
 fe2-local:412,B12b,member,XFEMModel,model_type,class:ReducedRCManagedXfemLocalModelAdapter,code,,yes
@@ -1071,7 +1071,7 @@ fe2-local:456,B12b,member,initialization_count,num_initializations,class:Reduced
 fe2-local:457,B12b,member,plane_sequence_records,plane_records,class:ReducedRCManagedXfemLocalModelAdapter::checkpoint_type,code,[w9 d] owner-qualified scope,yes
 fe2-local:458,B12b,member,automatic_activation_during_solve,plane_activation,class:ReducedRCManagedXfemLocalModelAdapter::checkpoint_type,code,[w9 d] owner-qualified scope,yes
 fe2-local:459,B12b,member,model_checkpoint,model,class:ReducedRCManagedXfemLocalModelAdapter::checkpoint_type,code,[w9 d] owner-qualified scope,yes
-fe2-local:461,B12bw,type,ManagedXfemAdaptiveTransitionPolicy,fall_n::fe2::ManagedXfemAdaptiveTransitionPolicy,fall_n,code,knobs of the adaptive load transitions,yes
+fe2-local:461,B12w,type,ManagedXfemAdaptiveTransitionPolicy,fall_n::fe2::ManagedXfemAdaptiveTransitionPolicy,fall_n,code,knobs of the adaptive load transitions,yes
 fe2-local:461,B12b,type,ManagedXfemAdaptiveTransitionPolicy,fall_n::fe2::TransitionOptions,fall_n::fe2,code,knobs of the adaptive load transitions,yes
 fe2-local:462,B12b,member,min_transition_steps,min_steps,class:ManagedXfemAdaptiveTransitionPolicy,code,,yes
 fe2-local:463,B12b,member,base_transition_steps,base_steps,class:ManagedXfemAdaptiveTransitionPolicy,code,,yes
@@ -1084,16 +1084,16 @@ fe2-local:469,B12b,member,critical_increment_severity,max_severity,class:Managed
 fe2-local:470,B12b,member,high_iteration_threshold,hard_iter,class:ManagedXfemAdaptiveTransitionPolicy,code,same word as SubstepOptions,yes
 fe2-local:471,B12b,member,failure_rescue_attempts,max_rescues,class:ManagedXfemAdaptiveTransitionPolicy,code,,yes
 fe2-local:472,B12b,member,failure_rescue_step_factor,rescue_growth,class:ManagedXfemAdaptiveTransitionPolicy,code,,yes
-fe2-local:473,B12bw,type,ManagedXfemTransitionControl,fall_n::fe2::ManagedXfemTransitionControl,fall_n,code,transition chosen for one step,yes
+fe2-local:473,B12w,type,ManagedXfemTransitionControl,fall_n::fe2::ManagedXfemTransitionControl,fall_n,code,transition chosen for one step,yes
 fe2-local:473,B12b,type,ManagedXfemTransitionControl,fall_n::fe2::Transition,fall_n::fe2,code,transition chosen for one step,yes
 fe2-local:474,B12b,member,transition_steps,num_steps,class:ManagedXfemTransitionControl,code,,yes
 fe2-local:475,B12b,member,max_bisections,max_cuts,class:ManagedXfemTransitionControl,code,,yes
 fe2-local:476,B12b,member,increment_severity,severity,class:ManagedXfemTransitionControl,code,,yes
-fe2-local:477,B12bw,function,impose_macro_relative_top_translation,fall_n::fe2::detail::impose_macro_relative_top_translation,fall_n,code,output parameter; returns nothing,yes
+fe2-local:477,B12w,function,impose_macro_relative_top_translation,fall_n::fe2::detail::impose_macro_relative_top_translation,fall_n,code,output parameter; returns nothing,yes
 fe2-local:477,B12b,function,impose_macro_relative_top_translation,fall_n::fe2::detail::set_top_translation,fall_n::fe2::detail,code,output parameter; returns nothing,yes
-fe2-local:478,B12bw,function,managed_xfem_control_increment_severity,fall_n::fe2::managed_xfem_control_increment_severity,fall_n,code,,yes
+fe2-local:478,B12w,function,managed_xfem_control_increment_severity,fall_n::fe2::managed_xfem_control_increment_severity,fall_n,code,,yes
 fe2-local:478,B12b,function,managed_xfem_control_increment_severity,fall_n::fe2::increment_severity,fall_n::fe2,code,,yes
-fe2-local:480,B12bw,type,ManagedXfemSubscaleEvolver,fall_n::fe2::ManagedXfemSubscaleEvolver,fall_n,code,seed; LocalModel over one XfemPatch,yes
+fe2-local:480,B12w,type,ManagedXfemSubscaleEvolver,fall_n::fe2::ManagedXfemSubscaleEvolver,fall_n,code,seed; LocalModel over one XfemPatch,yes
 fe2-local:480,B12b,type,ManagedXfemSubscaleEvolver,fall_n::fe2::XfemLocal,fall_n::fe2,code,seed; LocalModel over one XfemPatch,yes
 fe2-local:481,B12b,member,update_kinematics,drive,class:ManagedXfemSubscaleEvolver,code,,yes
 fe2-local:482,B12b,member,update_macro_section_state,set_macro_state,class:ManagedXfemSubscaleEvolver,code,,yes
@@ -1145,7 +1145,7 @@ fe2-local:531,B12b,member,adaptive_transition_policy,transitions,class:ManagedXf
 fe2-local:532,B12b,member,has_trial_material_history,has_trial_history,class:ManagedXfemSubscaleEvolver::checkpoint_type,code,[w9 d] owner-qualified scope,yes
 fe2-local:533,B12b,member,has_committed_material_history,has_commit_history,class:ManagedXfemSubscaleEvolver::checkpoint_type,code,"[w9 d,e] owner-qualified scope; 18 chars, same flag (true when committed_history holds a packet); W13 folds the flag into std::optional committed_history (I3) 21 chars: flag paired with committed_history",yes
 fe2-local:534,B12b,member,step_count,num_steps,class:ManagedXfemSubscaleEvolver::checkpoint_type,code,[w9 d] owner-qualified scope,yes
-fe2-local:543,B12bw,type,SeismicFE2LocalModel,fall_n::fe2::SeismicFE2LocalModel,fall_n,code,closed variant: role + Variant (N5),yes
+fe2-local:543,B12w,type,SeismicFE2LocalModel,fall_n::fe2::SeismicFE2LocalModel,fall_n,code,closed variant: role + Variant (N5),yes
 fe2-local:543,B12b,type,SeismicFE2LocalModel,fall_n::fe2::LocalVariant,fall_n::fe2,code,closed variant: role + Variant (N5),yes
 fe2-local:549,B12b,member,audit_boundary_sample,sample,class:SeismicFE2LocalModel::checkpoint_type,code,[w9 d] owner-qualified scope audit banned,yes
 fe2-local:550,B12b,member,audit_patch,patch,class:SeismicFE2LocalModel::checkpoint_type,code,[w9 d] owner-qualified scope,yes
@@ -1180,21 +1180,21 @@ fe2-local:580,B12b,member,set_vtk_crack_filter_mode,set_crack_filter,class:Seism
 fe2-local:581,B12b,member,set_vtk_gauss_field_profile,set_point_fields,class:SeismicFE2LocalModel,code,[R98] ,yes
 fe2-local:582,B12b,member,set_vtk_placement_frame,set_placement,class:SeismicFE2LocalModel,code,[R99] ,yes
 fe2-local:584,B12b,member,write_vtk_snapshot,write_vtk,class:SeismicFE2LocalModel,code,,yes
-fe2-local:589,B12bw,enum,ReducedRCManagedLocalMultiplaneMode,fall_n::fe2::ReducedRCManagedLocalMultiplaneMode,fall_n,code,,yes
+fe2-local:589,B12w,enum,ReducedRCManagedLocalMultiplaneMode,fall_n::fe2::ReducedRCManagedLocalMultiplaneMode,fall_n,code,,yes
 fe2-local:589,B12b,enum,ReducedRCManagedLocalMultiplaneMode,fall_n::fe2::PlaneMode,fall_n::fe2,code,,yes
 fe2-local:590,B12b,enumerator,single_horizontal,single,enum:ReducedRCManagedLocalMultiplaneMode,code,"labels frozen (automatic writes ""auto"")",yes
-fe2-local:591,B12bw,type,ReducedRCManagedLocalCrackPlaneSpec,fall_n::fe2::ReducedRCManagedLocalCrackPlaneSpec,fall_n,code,one crack plane in patch coordinates,yes
+fe2-local:591,B12w,type,ReducedRCManagedLocalCrackPlaneSpec,fall_n::fe2::ReducedRCManagedLocalCrackPlaneSpec,fall_n,code,one crack plane in patch coordinates,yes
 fe2-local:591,B12b,type,ReducedRCManagedLocalCrackPlaneSpec,fall_n::fe2::PlaneSpec,fall_n::fe2,code,one crack plane in patch coordinates,yes
 fe2-local:592,B12b,member,plane_id,id,class:ReducedRCManagedLocalCrackPlaneSpec,code,,yes
 fe2-local:593,B12b,member,sequence_id,sequence,class:ReducedRCManagedLocalCrackPlaneSpec,code,,yes
 fe2-local:594,B12b,member,criterion_value,criterion,class:ReducedRCManagedLocalCrackPlaneSpec,code,,yes
-fe2-local:595,B12bw,type,ReducedRCManagedLocalCrackPlaneSequenceRecord,fall_n::fe2::ReducedRCManagedLocalCrackPlaneSequenceRecord,fall_n,code,a written row is Record,yes
+fe2-local:595,B12w,type,ReducedRCManagedLocalCrackPlaneSequenceRecord,fall_n::fe2::ReducedRCManagedLocalCrackPlaneSequenceRecord,fall_n,code,a written row is Record,yes
 fe2-local:595,B12b,type,ReducedRCManagedLocalCrackPlaneSequenceRecord,fall_n::fe2::PlaneRecord,fall_n::fe2,code,a written row is Record,yes
 fe2-local:596,B12b,member,site_id,site,class:ReducedRCManagedLocalCrackPlaneSequenceRecord,code,,yes
 fe2-local:597,B12b,member,plane_id,plane,class:ReducedRCManagedLocalCrackPlaneSequenceRecord,code,,yes
 fe2-local:598,B12b,member,sequence_id,sequence,class:ReducedRCManagedLocalCrackPlaneSequenceRecord,code,,yes
 fe2-local:599,B12b,member,criterion_value,criterion,class:ReducedRCManagedLocalCrackPlaneSequenceRecord,code,,yes
-fe2-local:606,B12bw,type,ReducedRCManagedLocalPatchSpec,fall_n::fe2::ReducedRCManagedLocalPatchSpec,fall_n,code,physical spec of an XFEM patch,yes
+fe2-local:606,B12w,type,ReducedRCManagedLocalPatchSpec,fall_n::fe2::ReducedRCManagedLocalPatchSpec,fall_n,code,physical spec of an XFEM patch,yes
 fe2-local:606,B12b,type,ReducedRCManagedLocalPatchSpec,fall_n::fe2::PatchSpec,fall_n::fe2,code,physical spec of an XFEM patch,yes
 fe2-local:607,B12b,member,site_index,site,class:ReducedRCManagedLocalPatchSpec,code,,yes
 fe2-local:608,B12b,member,characteristic_length_m,length_m,class:ReducedRCManagedLocalPatchSpec,code,unit kept: Spec field (N30),yes
@@ -1203,14 +1203,14 @@ fe2-local:610,B12b,member,section_depth_m,depth_m,class:ReducedRCManagedLocalPat
 fe2-local:616,B12b,member,longitudinal_bias_power,bias_power,class:ReducedRCManagedLocalPatchSpec,code,,yes
 fe2-local:617,B12b,member,longitudinal_bias_location,bias_end,class:ReducedRCManagedLocalPatchSpec,code,,yes
 fe2-local:620,B12b,member,crack_position_inferred_from_macro,inferred_crack,class:ReducedRCManagedLocalPatchSpec,code,_from_ sentence,yes
-fe2-local:635,B12bw,type,ReducedRCManagedLocalBoundarySample,fall_n::fe2::ReducedRCManagedLocalBoundarySample,fall_n,code,macro data imposed on one site,yes
+fe2-local:635,B12w,type,ReducedRCManagedLocalBoundarySample,fall_n::fe2::ReducedRCManagedLocalBoundarySample,fall_n,code,macro data imposed on one site,yes
 fe2-local:635,B12b,type,ReducedRCManagedLocalBoundarySample,fall_n::fe2::SiteSample,fall_n::fe2,code,macro data imposed on one site,yes
 fe2-local:636,B12b,member,site_index,site,class:ReducedRCManagedLocalBoundarySample,code,,yes
 fe2-local:637,B12b,member,sample_index,index,class:ReducedRCManagedLocalBoundarySample,code,,yes
 fe2-local:638,B12b,member,pseudo_time,time,class:ReducedRCManagedLocalBoundarySample,code,vocabulary: time is pseudo-time,yes
 fe2-local:639,B12b,member,tip_drift_m,tip_drift,class:ReducedRCManagedLocalBoundarySample,code,m (N30),yes
 fe2-local:648,B12b,member,imposed_top_translation_m,top_translation,class:ReducedRCManagedLocalBoundarySample,code,,yes
-fe2-local:650,B12bw,type,ReducedRCManagedLocalStepResult,fall_n::fe2::ReducedRCManagedLocalStepResult,fall_n,code,a patch step returns Report,yes
+fe2-local:650,B12w,type,ReducedRCManagedLocalStepResult,fall_n::fe2::ReducedRCManagedLocalStepResult,fall_n,code,a patch step returns Report,yes
 fe2-local:650,B12b,type,ReducedRCManagedLocalStepResult,fall_n::fe2::PatchReport,fall_n::fe2,code,a patch step returns Report,yes
 fe2-local:651,B12b,member,nonlinear_iterations,num_iter,class:ReducedRCManagedLocalStepResult,code,[R89] ,yes
 fe2-local:652,B12b,member,local_work_increment_mn_mm,macro_work,class:ReducedRCManagedLocalStepResult,code,copies macro work (:626-629); later fix computes local,yes
@@ -1568,11 +1568,6 @@ io:32,B11,member,ElementData,ElementValues,class:ModelState,code,[R38] rename,ye
 io:33,B11,member,element_index,element,class:ElementData,code,[R38] rename,yes
 io:34,B11,member,gauss_points,points,class:ElementData,code,[R38] rename,yes
 io:35,B11,member,has_element_data,has_elements,class:ModelState,code,[R38] rename,yes
-io:38,B12bw,type,LocalModelVTKSnapshot,fall_n::fe2::LocalModelVTKSnapshot,fall_n,code,[R52] reports written files; not a snapshot,yes
-io:38,B12b,type,LocalModelVTKSnapshot,fall_n::fe2::VtkReport,fall_n::fe2,code,[R52] reports written files; not a snapshot,yes
-io:48,B12b,member,crack_record_count,num_cracks,class:LocalModelVTKSnapshot,code,[R52] N10 count prefix,yes
-io:49,B12b,member,visible_crack_record_count,num_visible,class:LocalModelVTKSnapshot,code,[R52] 26 characters before,yes
-io:50,B12b,member,active_crack_plane_count,num_planes,class:LocalModelVTKSnapshot,code,[R52] N10 count prefix,yes
 io:53,B11w,enum,LocalVTKOutputProfile,fall_n::io::vtk::LocalVTKOutputProfile,fall_n,code,Profile is reserved for solver bundles,yes
 io:53,B11,enum,LocalVTKOutputProfile,fall_n::io::vtk::OutputLevel,fall_n::io::vtk,code,[R62] Profile is reserved for solver bundles,yes
 io:54,B11,enumerator,Minimal,minimal,enum:LocalVTKOutputProfile,code,padded is full plus default crack arrays,yes
@@ -3737,31 +3732,31 @@ xfem:257,B9,member,rebar_sieve_point,bar_id,class:Entry,code,[R100] rename,yes
 xfem:258,B9,member,host_weights,hosts,class:Entry,code,rename,yes
 xfem:260,B9,member,add_to_global_residual,add_internal_force,class:ShiftedHeavisideRebarCoupling,code,rename; same token in rc PenaltyCoupling (C7),yes
 xfem:262,B9,member,num_couplings,num_ties,class:ShiftedHeavisideRebarCoupling,code,rename; same token in rc PenaltyCoupling (C7),yes
-fe2-analysis:271,B12aw,adl,to_string(CouplingMode),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:271 B12aw] [w9 a] adl overload; moves with its enum (N8) labels stay frozen (N29),yes
-fe2-analysis:273,B12aw,adl,to_string(CouplingRegime),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:273 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-analysis:274,B12aw,adl,to_string(CouplingFeedbackSource),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:274 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-analysis:275,B12aw,adl,to_string(HomogenizationOperator),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:275 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-analysis:276,B12aw,adl,to_string(ResponseStatus),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:276 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-analysis:277,B12aw,adl,to_string(TangentLinearizationScheme),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:277 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-analysis:278,B12aw,adl,to_string(TangentComputationMode),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:278 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-analysis:279,B12aw,adl,to_string(CondensedTangentStatus),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:279 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-analysis:280,B12aw,adl,to_string(TangentValidationStatus),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:280 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-analysis:281,B12aw,adl,to_string(TangentValidationNormKind),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:281 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-analysis:282,B12aw,adl,to_string(CouplingTerminationReason),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:282 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-analysis:283,B12aw,adl,to_string(RegularizationPolicyKind),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:283 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-analysis:284,B12aw,adl,to_string(TwoWayTangentRegularizationMode),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:284 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-analysis:475,B12aw,adl,to_string(MaterialHistoryTransferDirection),fall_n::fe2::history::to_string,fall_n,code,[adl] [replaces fe2-analysis:475 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-analysis:476,B12aw,adl,to_string(MaterialHistorySiteRole),fall_n::fe2::history::to_string,fall_n,code,[adl] [replaces fe2-analysis:476 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-analysis:477,B12aw,adl,to_string(MaterialHistoryMeasureKind),fall_n::fe2::history::to_string,fall_n,code,[adl] [replaces fe2-analysis:477 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-analysis:478,B12aw,adl,to_string(MaterialHistorySeedPolicy),fall_n::fe2::history::to_string,fall_n,code,[adl] [replaces fe2-analysis:478 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-local:277,B12bw,adl,to_string(SubModelSolveStage),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:277 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-local:278,B12bw,adl,to_string(SubModelFailureCause),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:278 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-local:313,B12bw,adl,to_string(DownscalingOperator),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:313 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-local:316,B12bw,adl,to_string(SectionStation),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:316 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-local:319,B12bw,adl,to_string(DualForm),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:319 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-local:322,B12bw,adl,to_string(DualAnchor),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:322 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-local:408,B12bw,adl,to_string(ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:408 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
-fe2-local:603,B12bw,adl,to_string(ReducedRCManagedLocalMultiplaneMode),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:603 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:271,B12w,adl,to_string(CouplingMode),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:271 B12aw] [w9 a] adl overload; moves with its enum (N8) labels stay frozen (N29),yes
+fe2-analysis:273,B12w,adl,to_string(CouplingRegime),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:273 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:274,B12w,adl,to_string(CouplingFeedbackSource),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:274 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:275,B12w,adl,to_string(HomogenizationOperator),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:275 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:276,B12w,adl,to_string(ResponseStatus),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:276 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:277,B12w,adl,to_string(TangentLinearizationScheme),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:277 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:278,B12w,adl,to_string(TangentComputationMode),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:278 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:279,B12w,adl,to_string(CondensedTangentStatus),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:279 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:280,B12w,adl,to_string(TangentValidationStatus),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:280 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:281,B12w,adl,to_string(TangentValidationNormKind),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:281 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:282,B12w,adl,to_string(CouplingTerminationReason),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:282 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:283,B12w,adl,to_string(RegularizationPolicyKind),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:283 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:284,B12w,adl,to_string(TwoWayTangentRegularizationMode),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-analysis:284 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:475,B12w,adl,to_string(MaterialHistoryTransferDirection),fall_n::fe2::history::to_string,fall_n,code,[adl] [replaces fe2-analysis:475 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:476,B12w,adl,to_string(MaterialHistorySiteRole),fall_n::fe2::history::to_string,fall_n,code,[adl] [replaces fe2-analysis:476 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:477,B12w,adl,to_string(MaterialHistoryMeasureKind),fall_n::fe2::history::to_string,fall_n,code,[adl] [replaces fe2-analysis:477 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-analysis:478,B12w,adl,to_string(MaterialHistorySeedPolicy),fall_n::fe2::history::to_string,fall_n,code,[adl] [replaces fe2-analysis:478 B12aw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-local:277,B12w,adl,to_string(SubModelSolveStage),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:277 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-local:278,B12w,adl,to_string(SubModelFailureCause),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:278 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-local:313,B12w,adl,to_string(DownscalingOperator),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:313 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-local:316,B12w,adl,to_string(SectionStation),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:316 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-local:319,B12w,adl,to_string(DualForm),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:319 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-local:322,B12w,adl,to_string(DualAnchor),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:322 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-local:408,B12w,adl,to_string(ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:408 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
+fe2-local:603,B12w,adl,to_string(ReducedRCManagedLocalMultiplaneMode),fall_n::fe2::to_string,fall_n,code,[adl] [replaces fe2-local:603 B12bw] [w9 a] adl overload; moves with its enum (N8),yes
 io:61,B11w,adl,to_string(LocalVTKOutputProfile),fall_n::io::vtk::to_string,fall_n,code,[adl] [w9 a] adl overload; moves with its enum (N8) generated from one constexpr label table per enum; FM10 readiness: without the marker apply.py qualifies 160 uses (util/Label.hh included),yes
 io:61,B11w,adl,to_string(LocalVTKCrackFilterMode),fall_n::io::vtk::to_string,fall_n,code,[adl] [w9 a] adl overload; moves with its enum (N8) generated from one constexpr label table per enum; FM10 readiness: without the marker apply.py qualifies 160 uses (util/Label.hh included),yes
 io:61,B11w,adl,to_string(LocalVTKGaussFieldProfile),fall_n::io::vtk::to_string,fall_n,code,[adl] [w9 a] adl overload; moves with its enum (N8) generated from one constexpr label table per enum; FM10 readiness: without the marker apply.py qualifies 160 uses (util/Label.hh included),yes
@@ -4174,55 +4169,55 @@ cov:B11w:40,B11w,function,parse_local_vtk_placement_frame,fall_n::io::vtk::parse
 cov:B11w:41,B11w,function,parse_local_vtk_label,fall_n::io::vtk::detail::parse_local_vtk_label,fall_n::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B11w:42,B11w,constant,is_rectangular_section_profile_v,fall_n::io::vtk::is_rectangular_section_profile_v,fall_n::reconstruction,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B11w:43,B11w,type,CircularSectionProfile,fall_n::io::vtk::CircularSectionProfile,fall_n::reconstruction,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:1,B12aw,type,CouplingAlgorithm,fall_n::fe2::CouplingAlgorithm,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:2,B12aw,type,OneWayDownscaling,fall_n::fe2::OneWayDownscaling,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:3,B12aw,type,LaggedFeedbackCoupling,fall_n::fe2::LaggedFeedbackCoupling,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:4,B12aw,type,IteratedTwoWayFE2,fall_n::fe2::IteratedTwoWayFE2,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:5,B12aw,type,CouplingConvergence,fall_n::fe2::CouplingConvergence,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:6,B12aw,type,FrobeniusConvergence,fall_n::fe2::FrobeniusConvergence,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:7,B12aw,type,NoRelaxation,fall_n::fe2::NoRelaxation,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:8,B12aw,function,max_relative_column_gap,fall_n::fe2::max_relative_column_gap,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B12aw:9,B12aw,type,CouplingCommunicators,fall_n::fe2::CouplingCommunicators,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:10,B12aw,constant,thread_safe_local,fall_n::fe2::thread_safe_local,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B12aw:11,B12aw,function,labels,fall_n::fe2::labels,fall_n,code,"[adl] [replaces cov:B12aw:11] label tables of the fe2 enums stay with their enums in fall_n::fe2; the generated row sent every labels() of the batch headers (MultiscaleTypes.hh 14, LocalModelKind.hh 1, SubModelSolver.hh 2) to fe2::history, where ADL from the enum's namespace no longer finds them. The four history tables go to fe2::history by the hand edit of the wrap commit (B12.md, item 1)",yes
-cov:B12aw:12,B12aw,function,to_string,fall_n::fe2::to_string,fall_n,code,"[adl] [replaces cov:B12aw:12] same as cov:B12aw:11 for to_string(E); without [adl] apply.py requalified 146 to_string calls of the tree to fe2::history::to_string, most of them on enums of other namespaces (simulated on main)",yes
-cov:B12aw:13,B12aw,function,restore_material_history_state_blob,fall_n::fe2::history::restore_material_history_state_blob,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B12aw:14,B12aw,function,make_material_history_sample,fall_n::fe2::history::make_material_history_sample,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B12aw:15,B12aw,type,TwoWayFailureRecoveryMode,fall_n::fe2::TwoWayFailureRecoveryMode,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B12aw:16,B12aw,function,append_site_iteration_record,fall_n::fe2::detail::append_site_iteration_record,fall_n,code,"[replaces cov:B12aw:16] the author sent it to fe2::detail (decision 2026-12-14); the wrap must put it there, because a rename row cannot move a declaration to another namespace (the generated dec row renamed it in place in fe2 while its caller MultiscaleAnalysis.hh:1731 would be spelled detail::append_record)",yes
-cov:B12aw:17,B12aw,concept,StepSolvableSubscaleModel,fall_n::fe2::StepSolvableSubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B12aw:18,B12aw,concept,CheckpointableSubscaleModel,fall_n::fe2::CheckpointableSubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B12aw:19,B12aw,concept,ObservableSubscaleModel,fall_n::fe2::ObservableSubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:20,B12aw,concept,TaxonomyAwareSubscaleModel,fall_n::fe2::TaxonomyAwareSubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
-cov:B12aw:21,B12aw,function,describe_subscale_model_taxonomy,fall_n::fe2::describe_subscale_model_taxonomy,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
-cov:B12aw:22,B12aw,concept,DrivenSubscaleModel,fall_n::fe2::DrivenSubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:23,B12aw,concept,EffectiveOperatorProvider,fall_n::fe2::EffectiveOperatorProvider,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:24,B12aw,concept,RequestedEffectiveOperatorProvider,fall_n::fe2::RequestedEffectiveOperatorProvider,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:25,B12aw,concept,SubscaleModel,fall_n::fe2::SubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:26,B12aw,concept,RequestedSubscaleModel,fall_n::fe2::RequestedSubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B12aw:27,B12aw,function,reconstruct_3d_strain,fall_n::fe2::reconstruct_3d_strain,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:28,B12aw,function,reconstruct_3d_stress,fall_n::fe2::reconstruct_3d_stress,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:29,B12aw,type,SubModelResult,fall_n::fe2::SubModelResult,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:30,B12aw,function,build_beam_submodel,fall_n::fe2::build_beam_submodel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:31,B12aw,type,LocalCrackDiagnostics,fall_n::fe2::LocalCrackDiagnostics,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B12aw:32,B12aw,concept,SectionDrivenSubscaleModel,fall_n::fe2::SectionDrivenSubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B12aw:33,B12aw,concept,SectionEffectiveOperatorProvider,fall_n::fe2::SectionEffectiveOperatorProvider,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B12aw:34,B12aw,function,apply_driving_state,fall_n::fe2::apply_driving_state,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B12aw:35,B12aw,function,effective_operator,fall_n::fe2::effective_operator,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B12aw:36,B12aw,type,LocalModelHandle,fall_n::fe2::LocalModelHandle,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:37,B12aw,alias,NonlinearSubModelEvolver,fall_n::fe2::NonlinearSubModelEvolver,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:38,B12aw,alias,TotalLagrangianNonlinearSubModelEvolver,fall_n::fe2::TotalLagrangianNonlinearSubModelEvolver,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:39,B12aw,alias,UpdatedLagrangianNonlinearSubModelEvolver,fall_n::fe2::UpdatedLagrangianNonlinearSubModelEvolver,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:40,B12aw,alias,CorotationalNonlinearSubModelEvolver,fall_n::fe2::CorotationalNonlinearSubModelEvolver,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B12aw:41,B12aw,type,EmbeddedLinePenaltyMode,fall_n::fe2::EmbeddedLinePenaltyMode,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
-cov:B12aw:42,B12aw,type,EmbeddedLinePenaltyCouplingConfig,fall_n::fe2::EmbeddedLinePenaltyCouplingConfig,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
-cov:B12aw:43,B12aw,type,RebarSteelConfig,fall_n::fe2::RebarSteelConfig,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
-cov:B12aw:44,B12aw,type,SubModelSolver,fall_n::fe2::SubModelSolver,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
-cov:B12aw:45,B12aw,alias,SectionTangent,fall_n::fe2::SectionTangent,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B12aw:46,B12aw,alias,StrainScale,fall_n::fe2::StrainScale,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B12aw:47,B12aw,function,symmetric_part,fall_n::fe2::symmetric_part,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B12aw:48,B12aw,function,strain_scale,fall_n::fe2::strain_scale,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B12aw:49,B12aw,function,floor_spectrum,fall_n::fe2::floor_spectrum,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B12aw:1,B12w,type,CouplingAlgorithm,fall_n::fe2::CouplingAlgorithm,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:2,B12w,type,OneWayDownscaling,fall_n::fe2::OneWayDownscaling,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:3,B12w,type,LaggedFeedbackCoupling,fall_n::fe2::LaggedFeedbackCoupling,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:4,B12w,type,IteratedTwoWayFE2,fall_n::fe2::IteratedTwoWayFE2,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:5,B12w,type,CouplingConvergence,fall_n::fe2::CouplingConvergence,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:6,B12w,type,FrobeniusConvergence,fall_n::fe2::FrobeniusConvergence,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:7,B12w,type,NoRelaxation,fall_n::fe2::NoRelaxation,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:8,B12w,function,max_relative_column_gap,fall_n::fe2::max_relative_column_gap,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
+cov:B12aw:9,B12w,type,CouplingCommunicators,fall_n::fe2::CouplingCommunicators,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:10,B12w,constant,thread_safe_local,fall_n::fe2::thread_safe_local,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B12aw:11,B12w,function,labels,fall_n::fe2::labels,fall_n,code,"[adl] [replaces cov:B12aw:11] label tables of the fe2 enums stay with their enums in fall_n::fe2; the generated row sent every labels() of the batch headers (MultiscaleTypes.hh 14, LocalModelKind.hh 1, SubModelSolver.hh 2) to fe2::history, where ADL from the enum's namespace no longer finds them. The four history tables go to fe2::history by the hand edit of the wrap commit (B12.md, item 1)",yes
+cov:B12aw:12,B12w,function,to_string,fall_n::fe2::to_string,fall_n,code,"[adl] [replaces cov:B12aw:12] same as cov:B12aw:11 for to_string(E); without [adl] apply.py requalified 146 to_string calls of the tree to fe2::history::to_string, most of them on enums of other namespaces (simulated on main)",yes
+cov:B12aw:13,B12w,function,restore_material_history_state_blob,fall_n::fe2::history::restore_material_history_state_blob,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
+cov:B12aw:14,B12w,function,make_material_history_sample,fall_n::fe2::history::make_material_history_sample,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
+cov:B12aw:15,B12w,type,TwoWayFailureRecoveryMode,fall_n::fe2::TwoWayFailureRecoveryMode,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B12aw:16,B12w,function,append_site_iteration_record,fall_n::fe2::detail::append_site_iteration_record,fall_n,code,"[replaces cov:B12aw:16] the author sent it to fe2::detail (decision 2026-12-14); the wrap must put it there, because a rename row cannot move a declaration to another namespace (the generated dec row renamed it in place in fe2 while its caller MultiscaleAnalysis.hh:1731 would be spelled detail::append_record)",yes
+cov:B12aw:17,B12w,concept,StepSolvableSubscaleModel,fall_n::fe2::StepSolvableSubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B12aw:18,B12w,concept,CheckpointableSubscaleModel,fall_n::fe2::CheckpointableSubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B12aw:19,B12w,concept,ObservableSubscaleModel,fall_n::fe2::ObservableSubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:20,B12w,concept,TaxonomyAwareSubscaleModel,fall_n::fe2::TaxonomyAwareSubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
+cov:B12aw:21,B12w,function,describe_subscale_model_taxonomy,fall_n::fe2::describe_subscale_model_taxonomy,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
+cov:B12aw:22,B12w,concept,DrivenSubscaleModel,fall_n::fe2::DrivenSubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:23,B12w,concept,EffectiveOperatorProvider,fall_n::fe2::EffectiveOperatorProvider,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:24,B12w,concept,RequestedEffectiveOperatorProvider,fall_n::fe2::RequestedEffectiveOperatorProvider,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:25,B12w,concept,SubscaleModel,fall_n::fe2::SubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:26,B12w,concept,RequestedSubscaleModel,fall_n::fe2::RequestedSubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B12aw:27,B12w,function,reconstruct_3d_strain,fall_n::fe2::reconstruct_3d_strain,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:28,B12w,function,reconstruct_3d_stress,fall_n::fe2::reconstruct_3d_stress,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:29,B12w,type,SubModelResult,fall_n::fe2::SubModelResult,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:30,B12w,function,build_beam_submodel,fall_n::fe2::build_beam_submodel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:31,B12w,type,LocalCrackDiagnostics,fall_n::fe2::LocalCrackDiagnostics,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
+cov:B12aw:32,B12w,concept,SectionDrivenSubscaleModel,fall_n::fe2::SectionDrivenSubscaleModel,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B12aw:33,B12w,concept,SectionEffectiveOperatorProvider,fall_n::fe2::SectionEffectiveOperatorProvider,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B12aw:34,B12w,function,apply_driving_state,fall_n::fe2::apply_driving_state,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B12aw:35,B12w,function,effective_operator,fall_n::fe2::effective_operator,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B12aw:36,B12w,type,LocalModelHandle,fall_n::fe2::LocalModelHandle,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:37,B12w,alias,NonlinearSubModelEvolver,fall_n::fe2::NonlinearSubModelEvolver,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:38,B12w,alias,TotalLagrangianNonlinearSubModelEvolver,fall_n::fe2::TotalLagrangianNonlinearSubModelEvolver,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:39,B12w,alias,UpdatedLagrangianNonlinearSubModelEvolver,fall_n::fe2::UpdatedLagrangianNonlinearSubModelEvolver,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:40,B12w,alias,CorotationalNonlinearSubModelEvolver,fall_n::fe2::CorotationalNonlinearSubModelEvolver,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B12aw:41,B12w,type,EmbeddedLinePenaltyMode,fall_n::fe2::EmbeddedLinePenaltyMode,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
+cov:B12aw:42,B12w,type,EmbeddedLinePenaltyCouplingConfig,fall_n::fe2::EmbeddedLinePenaltyCouplingConfig,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
+cov:B12aw:43,B12w,type,RebarSteelConfig,fall_n::fe2::RebarSteelConfig,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
+cov:B12aw:44,B12w,type,SubModelSolver,fall_n::fe2::SubModelSolver,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
+cov:B12aw:45,B12w,alias,SectionTangent,fall_n::fe2::SectionTangent,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B12aw:46,B12w,alias,StrainScale,fall_n::fe2::StrainScale,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B12aw:47,B12w,function,symmetric_part,fall_n::fe2::symmetric_part,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B12aw:48,B12w,function,strain_scale,fall_n::fe2::strain_scale,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B12aw:49,B12w,function,floor_spectrum,fall_n::fe2::floor_spectrum,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 b2b:1,B2b,alias,BeamAxisQuadratureT,fall_n::gauss::FamilyRule,fall_n::gauss,code,rule of a family with n points; pairs with gauss::FamilyTraits (the family is not beam-specific),yes
 b2c:1,B2c,member,CellQuadrature,rule_type,class:Legendre,code,"math-gauss:147 named the class GaussLegendre and missed; member alias ends in _type (N19), as in SimplexRule",yes
 b2c:2,B2c,member,Point,point_type,class:CellRule,code,"math-gauss:148 named the class CellQuadrature, renamed to CellRule by B2w",yes
@@ -5016,7 +5011,7 @@ cov:B11w:54,B11w,function,write_gauss_state_vtu,fall_n::io::vtk::write_gauss_sta
 q21:1,B11,constant,fiber_csv_schema_id,fall_n::io::fiber_schema,fall_n::io,code,question 21 (2026-12-15): schema id of the fiber CSV; the value stays frozen,yes
 q21:2,B11,constant,recorder_csv_schema_id,fall_n::io::recorder_schema,fall_n::io,code,question 21 (2026-12-15): schema id of the recorder CSV; the value stays frozen,yes
 t17:1,B11,function,write_gauss_state_vtu,fall_n::io::vtk::write_point_fields,fall_n::io::vtk,code,decision T17 (2026-12-13): writes the fields of every integration point to a VTU file,yes
-fe2-local:338,B12bw,function,bounded_incremental_flexural_stiffness,fall_n::fe2::bounded_incremental_flexural_stiffness,fall_n,code,"[coverage] ConjugateDownscalingLocalModel.hh (archive 0d40d5a:359) has no row; coverage.py leaves it in fall_n once the header is ported. Leaf kept: the seed name fe2::bounded_increment was skipped as an interface change (three adjacent doubles, I3); a rename needs the author's decision",yes
+fe2-local:338,B12w,function,bounded_incremental_flexural_stiffness,fall_n::fe2::bounded_incremental_flexural_stiffness,fall_n,code,"[coverage] ConjugateDownscalingLocalModel.hh (archive 0d40d5a:359) has no row; coverage.py leaves it in fall_n once the header is ported. Leaf kept: the seed name fe2::bounded_increment was skipped as an interface change (three adjacent doubles, I3); a rename needs the author's decision",yes
 dec:B12a:max_relative_column_gap,B12a,function,max_relative_column_gap,fall_n::fe2::max_column_gap,fall_n::fe2,code,[missing decision] author decision 2026-12-14: three words (N7),yes
 dec:B12a:restore_material_history_state_blob,B12a,function,restore_material_history_state_blob,fall_n::fe2::history::restore,fall_n::fe2::history,code,[missing decision] author decision 2026-12-14: the namespace says history (N2),yes
 dec:B12a:make_material_history_sample,B12a,function,make_material_history_sample,fall_n::fe2::history::make_sample,fall_n::fe2::history,code,[missing decision] author decision 2026-12-14: the namespace says history (N2),yes
@@ -5083,5 +5078,5 @@ fe2-test:49,B12b,member,apply_macro_boundary_sample,apply_sample,class:MockManag
 fe2-test:50,B12b,member,solve_current_pseudo_time_step,solve_sample,class:MockManagedLocalModel,code,"[protocol, test] tests/test_reduced_rc_managed_local_model_replay.cpp:10; static_assert(ReducedRCManagedLocalModelAdapter<MockManagedLocalModel>) :118 tests solve_current_pseudo_time_step (ReducedRCManagedLocalModelReplay.hh:303-307)",yes
 fe2-test:51,B12b,member,homogenized_section_response,response,class:MockManagedLocalModel,code,"[protocol, test] tests/test_reduced_rc_managed_local_model_replay.cpp:10; static_assert(ReducedRCManagedLocalModelAdapter<MockManagedLocalModel>) :118 tests homogenized_section_response (ReducedRCManagedLocalModelReplay.hh:303-307)",yes
 q17:1,B12b,function,bounded_incremental_flexural_stiffness,fall_n::fe2::bounded_increment,fall_n::fe2,code,question 17 (2026-12-15): flexural stiffness of a bounded increment of the conjugate local model,yes
-q19:1,B12bw,function,select_managed_xfem_transition_control,fall_n::fe2::select_managed_xfem_transition_control,fall_n,code,question 19 (2026-12-15): moves with the XFEM local model it serves,yes
+q19:1,B12w,function,select_managed_xfem_transition_control,fall_n::fe2::select_managed_xfem_transition_control,fall_n,code,question 19 (2026-12-15): moves with the XFEM local model it serves,yes
 q19:1,B12b,function,select_managed_xfem_transition_control,fall_n::fe2::transition_control,fall_n::fe2,code,question 19 (2026-12-15): chooses the macro transition control of the XFEM local model,yes
