@@ -215,6 +215,8 @@
 // =================================================================================
 
 #include <fall_n/solve.hh>
+#include "src/analysis/ComputationalModelSliceAudit.hh"
+#include "src/analysis/ComputationalScopeAudit.hh"
 #include <fall_n/fe2/RuntimeOptions.hh>
 #include <fall_n/io/Progress.hh>
 #include <fall_n/io/vtk/Recorder.hh>

@@ -17,8 +17,6 @@
 // ── 2. Step protocols, value types and support records of the routes ─────
 #include <fall_n/solve/Route.hh>
 #include <fall_n/solve/bordered/detail/dense.hh>
-#include "src/analysis/ComputationalModelSliceAudit.hh"
-#include "src/analysis/ComputationalScopeAudit.hh"
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/Control.hh>
 #include <fall_n/solve/adapt_steps.hh>
