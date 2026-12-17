@@ -18,7 +18,7 @@
 #include <fall_n/kin/beam/Axes.hh>
 #include <fall_n/kin/beam/SmallRotation.hh>
 #include <fall_n/kin/beam/detail/rotation.hh>
-#include "src/continuum/FormulationScopeAudit.hh"
+#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin::beam {
 

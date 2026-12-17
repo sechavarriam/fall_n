@@ -11,7 +11,7 @@
 #include <stdexcept>
 
 #include <fall_n/mat/Law.hh>
-#include "src/materials/ConstitutiveState.hh"
+#include <fall_n/mat/detail/ConstitutiveState.hh>
 #include <fall_n/mat/StateStorage.hh>
 
 #include <fall_n/mat/LinearElastic3D.hh>

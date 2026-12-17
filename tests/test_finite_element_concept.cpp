@@ -8,7 +8,7 @@
 
 #include <fall_n/FiniteElement.hh>
 #include <fall_n/Element.hh>
-#include "src/elements/ElementPolicy.hh"
+#include <fall_n/elem/detail/ElementPolicy.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
 

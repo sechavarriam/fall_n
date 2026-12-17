@@ -38,8 +38,8 @@
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
-#include "src/materials/SubmodelMaterialFactory.hh"
-#include "src/materials/SubmodelMaterialFactoryDefaults.hh"
+#include <fall_n/rc/detail/LocalMaterialFactory.hh>
+#include <fall_n/rc/detail/LocalMaterialDefaults.hh>
 
 #include <fall_n/fe2/detail/ReactionHomogenizer.hh>
 #include <fall_n/fe2/detail/average.hh>
@@ -58,7 +58,7 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/Element.hh>
-#include "src/elements/ElementPolicy.hh"
+#include <fall_n/elem/detail/ElementPolicy.hh>
 
 #include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>

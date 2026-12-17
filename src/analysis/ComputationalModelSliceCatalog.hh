@@ -22,7 +22,7 @@
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
-#include "../elements/ElementPolicy.hh"
+#include <fall_n/elem/detail/ElementPolicy.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/solve/ArcLength.hh>

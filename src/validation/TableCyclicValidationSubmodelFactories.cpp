@@ -1,7 +1,7 @@
 #include "src/validation/TableCyclicValidationSubmodelFactories.hh"
 
 #include <fall_n/fe2/Coordinator.hh>
-#include "src/materials/SubmodelMaterialFactoryDefaults.hh"
+#include <fall_n/rc/detail/LocalMaterialDefaults.hh>
 #include "src/validation/KoBathe3DEnvironmentOptions.hh"
 #include "src/validation/TableCyclicValidationSupport.hh"
 

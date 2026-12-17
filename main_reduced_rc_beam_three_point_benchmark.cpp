@@ -26,7 +26,7 @@
 #include <fall_n/xfem/Continuum.hh>
 #include <fall_n/xfem/DofLayout.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
-#include "src/elements/ElementPolicy.hh"
+#include <fall_n/elem/detail/ElementPolicy.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/Model.hh>

@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_MATERIALS_SUBMODEL_MATERIAL_FACTORY_HH
-#define FALL_N_SRC_MATERIALS_SUBMODEL_MATERIAL_FACTORY_HH
+#pragma once
 
 // =============================================================================
 //  SubmodelMaterialFactory -- abstract material providers for local sub-models
@@ -38,5 +37,3 @@ using LocalContinuumMaterialFactory = ConcreteMaterialFactory;
 using EmbeddedLineMaterialFactory = RebarMaterialFactory;
 
 } // namespace fall_n
-
-#endif // FALL_N_SRC_MATERIALS_SUBMODEL_MATERIAL_FACTORY_HH

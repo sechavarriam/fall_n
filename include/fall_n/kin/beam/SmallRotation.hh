@@ -12,7 +12,7 @@
 
 #include <fall_n/kin/beam/Formulation.hh>
 #include <fall_n/kin/beam/Axes.hh>
-#include "src/continuum/FormulationScopeAudit.hh"
+#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin::beam {
 

@@ -1,5 +1,4 @@
-#ifndef FALL_N_ELEMENT_POLICY_HH
-#define FALL_N_ELEMENT_POLICY_HH
+#pragma once
 
 // =============================================================================
 //  Element Storage Policies for Model
@@ -83,5 +82,3 @@ static_assert(ElementPolicyLike<MultiElementPolicy>,
 
 static_assert(ElementPolicyLike<SingleElementPolicy<fall_n::elem::StructuralElement>>,
     "SingleElementPolicy<StructuralElement> must satisfy ElementPolicyLike");
-
-#endif // FALL_N_ELEMENT_POLICY_HH

@@ -12,7 +12,7 @@
 #include <fall_n/xfem/DofLayout.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 
-#include "src/continuum/FormulationScopeAudit.hh"
+#include <fall_n/kin/detail/scope.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/Material.hh>

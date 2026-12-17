@@ -21,7 +21,7 @@
 
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/Continuum.hh>
-#include "src/elements/ElementPolicy.hh"
+#include <fall_n/elem/detail/ElementPolicy.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>

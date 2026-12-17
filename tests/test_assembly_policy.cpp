@@ -6,7 +6,7 @@
 
 #include "doctest.h"
 
-#include "src/elements/assembly/AssemblyPolicy.hh"
+#include <fall_n/elem/detail/AssemblyPolicy.hh>
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 

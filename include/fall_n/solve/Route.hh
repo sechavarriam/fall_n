@@ -14,7 +14,7 @@
 #include <type_traits>
 #include <concepts>
 
-#include "src/continuum/FormulationScopeAudit.hh"
+#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::solve {
 

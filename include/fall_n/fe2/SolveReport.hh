@@ -21,8 +21,8 @@
 
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/Material.hh>
-#include "src/materials/SubmodelMaterialFactory.hh"
-#include "src/materials/SubmodelMaterialFactoryDefaults.hh"
+#include <fall_n/rc/detail/LocalMaterialFactory.hh>
+#include <fall_n/rc/detail/LocalMaterialDefaults.hh>
 
 #include <fall_n/Model.hh>
 #include <fall_n/rc/reinforced_box.hh>   // ElementRange
@@ -30,7 +30,7 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/Element.hh>
-#include "src/elements/ElementPolicy.hh"
+#include <fall_n/elem/detail/ElementPolicy.hh>
 
 #include <fall_n/NonlinearAnalysis.hh>
 

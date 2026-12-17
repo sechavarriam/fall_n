@@ -8,7 +8,7 @@
 /// [KentPark1971_FlexuralMembersConfinedConcrete], and shear retention per pair of crack axes.
 
 #include <fall_n/mat/Law.hh>
-#include "src/materials/ConstitutiveState.hh"
+#include <fall_n/mat/detail/ConstitutiveState.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/mat/Branch.hh>
 #include <fall_n/mat/FieldSnapshot.hh>

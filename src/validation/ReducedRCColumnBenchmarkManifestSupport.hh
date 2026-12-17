@@ -1,7 +1,7 @@
 #ifndef FALL_N_REDUCED_RC_COLUMN_BENCHMARK_MANIFEST_SUPPORT_HH
 #define FALL_N_REDUCED_RC_COLUMN_BENCHMARK_MANIFEST_SUPPORT_HH
 
-#include "src/analysis/LocalModelTaxonomy.hh"
+#include <fall_n/fe2/detail/taxonomy.hh>
 #include "src/validation/ReducedRCColumnBenchmarkSurface.hh"
 
 #include <ostream>

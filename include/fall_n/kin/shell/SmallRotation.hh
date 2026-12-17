@@ -11,7 +11,7 @@
 
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/kin/shell/Formulation.hh>
-#include "src/continuum/FormulationScopeAudit.hh"
+#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin::shell {
 

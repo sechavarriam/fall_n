@@ -15,7 +15,7 @@
 //
 // =============================================================================
 
-#include "../materials/SubmodelMaterialFactory.hh"
-#include "../materials/SubmodelMaterialFactoryDefaults.hh"
+#include <fall_n/rc/detail/LocalMaterialFactory.hh>
+#include <fall_n/rc/detail/LocalMaterialDefaults.hh>
 
 #endif // FALL_N_SRC_RECONSTRUCTION_MATERIAL_FACTORY_HH

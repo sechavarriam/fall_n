@@ -33,7 +33,7 @@
 // =============================================================================
 
 #include "header_files.hh"
-#include "src/materials/SubmodelMaterialFactoryDefaults.hh"
+#include <fall_n/rc/detail/LocalMaterialDefaults.hh>
 #include <fall_n/mat/CyclicCrackBand3D.hh>
 #include "src/validation/KoBathe3DEnvironmentOptions.hh"
 #include "src/validation/ReducedRCColumnProtocolCsv.hh"

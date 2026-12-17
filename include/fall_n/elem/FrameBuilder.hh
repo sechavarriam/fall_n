@@ -14,8 +14,8 @@
 
 #include <fall_n/Domain.hh>
 #include <fall_n/elem/Beam.hh>
-#include "src/elements/ElementPolicy.hh"
-#include "src/elements/ShellElement.hh"
+#include <fall_n/elem/detail/ElementPolicy.hh>
+#include <fall_n/elem/detail/ShellElement.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/Material.hh>
 

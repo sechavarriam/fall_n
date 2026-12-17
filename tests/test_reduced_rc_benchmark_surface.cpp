@@ -1,4 +1,4 @@
-#include "src/analysis/LocalModelTaxonomy.hh"
+#include <fall_n/fe2/detail/taxonomy.hh>
 #include "src/validation/ReducedRCColumnBenchmarkSurface.hh"
 #include "src/validation/ReducedRCColumnContinuumBaseline.hh"
 #include "src/validation/ReducedRCColumnMaterialBaseline.hh"

@@ -1,5 +1,4 @@
-#ifndef FALL_N_ASSEMBLY_POLICY_HH
-#define FALL_N_ASSEMBLY_POLICY_HH
+#pragma once
 
 // ============================================================================
 //  Element Assembly Policies
@@ -143,5 +142,3 @@ static_assert(AssemblyPolicyLike<CondensedAssembly>,
               "CondensedAssembly must satisfy AssemblyPolicyLike.");
 
 } // namespace assembly
-
-#endif // FALL_N_ASSEMBLY_POLICY_HH

@@ -17,7 +17,7 @@
 #include <fall_n/kin/Formulation.hh>
 #include <fall_n/kin/Evaluation.hh>
 #include <fall_n/kin/gradients.hh>
-#include "src/continuum/FormulationScopeAudit.hh"
+#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin {
 

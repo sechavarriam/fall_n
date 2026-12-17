@@ -3,7 +3,7 @@
 #include <fall_n/solve/Control.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/Domain.hh>
-#include "src/elements/ElementPolicy.hh"
+#include <fall_n/elem/detail/ElementPolicy.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/Model.hh>

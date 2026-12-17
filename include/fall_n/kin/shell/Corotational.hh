@@ -18,7 +18,7 @@
 #include <fall_n/kin/shell/Formulation.hh>
 #include <fall_n/kin/shell/SmallRotation.hh>
 #include <fall_n/kin/shell/jacobian.hh>
-#include "src/continuum/FormulationScopeAudit.hh"
+#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin::shell {
 

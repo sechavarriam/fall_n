@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#include "src/analysis/LocalModelTaxonomy.hh"
+#include <fall_n/fe2/detail/taxonomy.hh>
 
 namespace fall_n::fe2 {
 

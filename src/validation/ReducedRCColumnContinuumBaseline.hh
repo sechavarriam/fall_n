@@ -2,7 +2,7 @@
 #define FALL_N_REDUCED_RC_COLUMN_CONTINUUM_BASELINE_HH
 
 #include <fall_n/mesh/box.hh>
-#include "src/analysis/LocalModelTaxonomy.hh"
+#include <fall_n/fe2/detail/taxonomy.hh>
 #include <fall_n/mat/ShearRetention.hh>
 #include <fall_n/rc/ColumnSpec.hh>
 #include "src/validation/ReducedRCColumnSolveControl.hh"

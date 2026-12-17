@@ -20,7 +20,7 @@
 #include <fall_n/kin/gradients.hh>
 #include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/kin/TotalLagrangian.hh>
-#include "src/continuum/FormulationScopeAudit.hh"
+#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin {
 

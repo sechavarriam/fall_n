@@ -1,5 +1,4 @@
-#ifndef FALL_N_CONSTITUTIVE_STATE_HH
-#define FALL_N_CONSTITUTIVE_STATE_HH
+#pragma once
 
 /// \file
 /// ConstitutiveState, the strain container of mat::Instance. It wraps a MaterialState, exposes
@@ -9,7 +8,7 @@
 #include <cstddef>
 #include <utility>
 
-#include "MaterialState.hh"
+#include <fall_n/mat/detail/MaterialState.hh>
 #include <fall_n/mat/StateStorage.hh>
 
 /// Strain container of one material point, the storage_type of mat::Instance.
@@ -176,5 +175,3 @@ using CircularHistoryConstitutiveState =
 /// ConstitutiveState with a trial value next to the committed one (fall_n::mat::TrialStrain).
 template <typename S>
 using TrialCommittedConstitutiveState = ConstitutiveState<fall_n::mat::TrialStrain, S>;
-
-#endif // FALL_N_CONSTITUTIVE_STATE_HH

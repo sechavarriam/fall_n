@@ -28,7 +28,7 @@
 
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/elem/Continuum.hh>
-#include "src/elements/ElementPolicy.hh"
+#include <fall_n/elem/detail/ElementPolicy.hh>
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>

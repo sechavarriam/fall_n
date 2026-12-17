@@ -1,5 +1,4 @@
-#ifndef FALL_N_FORMULATION_SCOPE_AUDIT_HH
-#define FALL_N_FORMULATION_SCOPE_AUDIT_HH
+#pragma once
 
 // =============================================================================
 //  FormulationScopeAudit.hh — family-level deployment audit for formulations
@@ -377,5 +376,3 @@ count_normatively_supported_family_formulations(ElementFamilyKind family) noexce
 }
 
 }  // namespace fall_n::kin
-
-#endif // FALL_N_FORMULATION_SCOPE_AUDIT_HH

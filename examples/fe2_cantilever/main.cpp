@@ -53,7 +53,7 @@
 #include <fall_n/mesh/box.hh>
 // ConcreteMaterialFactory, the interface that gives the local model its material, has no
 // public header yet.
-#include "src/materials/SubmodelMaterialFactory.hh"
+#include <fall_n/rc/detail/LocalMaterialFactory.hh>
 
 using namespace fall_n;
 

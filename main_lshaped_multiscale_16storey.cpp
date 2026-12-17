@@ -34,7 +34,7 @@
 
 #include "header_files.hh"
 #include "src/utils/PythonPlotter.hh"
-#include "src/materials/SubmodelMaterialFactoryDefaults.hh"
+#include <fall_n/rc/detail/LocalMaterialDefaults.hh>
 #include "src/validation/KoBathe3DEnvironmentOptions.hh"
 #include <fall_n/fe2/XfemLocal.hh>
 #include "src/validation/ReducedRCMacroInferredXfemSitePolicy.hh"

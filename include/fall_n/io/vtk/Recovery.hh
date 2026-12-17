@@ -18,7 +18,7 @@
 
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
-#include "src/elements/ShellElement.hh"
+#include <fall_n/elem/detail/ShellElement.hh>
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 

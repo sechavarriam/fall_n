@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_MATERIALS_SUBMODEL_MATERIAL_FACTORY_DEFAULTS_HH
-#define FALL_N_SRC_MATERIALS_SUBMODEL_MATERIAL_FACTORY_DEFAULTS_HH
+#pragma once
 
 // =============================================================================
 //  SubmodelMaterialFactoryDefaults -- reference material factories
@@ -20,7 +19,7 @@
 
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/Instance.hh>
-#include "SubmodelMaterialFactory.hh"
+#include <fall_n/rc/detail/LocalMaterialFactory.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 
@@ -179,5 +178,3 @@ make_default_submodel_rebar_factory(double E = 200000.0,
 }
 
 } // namespace fall_n
-
-#endif // FALL_N_SRC_MATERIALS_SUBMODEL_MATERIAL_FACTORY_DEFAULTS_HH

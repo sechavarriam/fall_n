@@ -62,10 +62,10 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
-#include "src/elements/ShellElement.hh"
+#include <fall_n/elem/detail/ShellElement.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/elem/Shell.hh>
-#include "src/elements/ElementPolicy.hh"
+#include <fall_n/elem/detail/ElementPolicy.hh>
 
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
@@ -107,8 +107,8 @@
 // --- Policy / State infrastructure ---
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/mat/StateStorage.hh>
-#include "src/materials/MaterialState.hh"
-#include "src/materials/ConstitutiveState.hh"
+#include <fall_n/mat/detail/MaterialState.hh>
+#include <fall_n/mat/detail/ConstitutiveState.hh>
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/sample_curve.hh>
 #include <fall_n/mat/LinearSolver.hh>

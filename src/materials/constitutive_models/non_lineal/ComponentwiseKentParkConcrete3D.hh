@@ -9,7 +9,7 @@
 /// from kinematics, discretization, boundary conditions or the transfer to embedded steel.
 
 #include <fall_n/mat/Law.hh>
-#include "../../ConstitutiveState.hh"
+#include <fall_n/mat/detail/ConstitutiveState.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/mat/Branch.hh>
 #include <fall_n/mat/FieldSnapshot.hh>

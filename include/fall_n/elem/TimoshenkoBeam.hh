@@ -20,7 +20,7 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/elem/MaterialSection.hh>
-#include "src/elements/assembly/AssemblyPolicy.hh"
+#include <fall_n/elem/detail/AssemblyPolicy.hh>
 #include <fall_n/elem/Mass.hh>
 #include <fall_n/FiniteElement.hh>
 

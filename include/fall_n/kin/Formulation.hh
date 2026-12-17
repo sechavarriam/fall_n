@@ -9,7 +9,7 @@
 #include <concepts>
 
 #include <fall_n/kin/StrainMeasure.hh>
-#include "src/continuum/FormulationScopeAudit.hh"
+#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin {
 

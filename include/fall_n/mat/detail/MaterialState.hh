@@ -1,5 +1,4 @@
-#ifndef MATERIAL_STATE_HH
-#define MATERIAL_STATE_HH
+#pragma once
 
 /// \file
 /// MaterialState, the adapter that stores one value, or a tuple of values, through a storage
@@ -146,5 +145,3 @@ public:
     /// Policy built from s, moved in.
     explicit constexpr MaterialState(StateVariableT&& s) : value_{std::move(s)} {}
 };
-
-#endif // MATERIAL_STATE_HH

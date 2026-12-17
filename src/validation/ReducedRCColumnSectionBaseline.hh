@@ -24,7 +24,7 @@
 
 #include <fall_n/rc/ColumnSpec.hh>
 #include <fall_n/rc/sections.hh>
-#include "src/analysis/LocalModelTaxonomy.hh"
+#include <fall_n/fe2/detail/taxonomy.hh>
 
 #include <cstddef>
 #include <string>

@@ -8,7 +8,7 @@
 /// [BazantOh1983_CrackBandConcrete]. Compression stays linear elastic.
 
 #include <fall_n/mat/Law.hh>
-#include "../../ConstitutiveState.hh"
+#include <fall_n/mat/detail/ConstitutiveState.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/mat/Branch.hh>
 #include <fall_n/mat/FieldSnapshot.hh>

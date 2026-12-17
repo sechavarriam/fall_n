@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_LOCAL_MODEL_TAXONOMY_HH
-#define FALL_N_SRC_ANALYSIS_LOCAL_MODEL_TAXONOMY_HH
+#pragma once
 
 // =============================================================================
 //  LocalModelTaxonomy -- lightweight semantic descriptor for local subproblems
@@ -252,5 +251,3 @@ inline void write_json(
 }
 
 } // namespace fall_n
-
-#endif // FALL_N_SRC_ANALYSIS_LOCAL_MODEL_TAXONOMY_HH

@@ -1,5 +1,4 @@
-#ifndef FALL_N_SHELL_ELEMENT_HH
-#define FALL_N_SHELL_ELEMENT_HH
+#pragma once
 
 // =============================================================================
 //  ShellElement<ShellPolicy, AsmPolicy>  — MITC4 Mindlin-Reissner shell
@@ -35,7 +34,7 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/elem/MaterialSection.hh>
-#include "assembly/AssemblyPolicy.hh"
+#include <fall_n/elem/detail/AssemblyPolicy.hh>
 #include <fall_n/FiniteElement.hh>
 #include <fall_n/Material.hh>
 
@@ -788,6 +787,3 @@ public:
 
 static_assert(fall_n::FiniteElement<ShellElement<fall_n::mat::Shell3D>>,
     "ShellElement<MindlinReissnerShell3D> must satisfy FiniteElement");
-
-
-#endif // FALL_N_SHELL_ELEMENT_HH

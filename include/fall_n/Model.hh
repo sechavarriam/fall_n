@@ -27,7 +27,7 @@
 #include <fall_n/Material.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/elem/Continuum.hh>
-#include "src/elements/ElementPolicy.hh"
+#include <fall_n/elem/detail/ElementPolicy.hh>
 #include <fall_n/bc/traction.hh>
 #include <fall_n/elem/Mass.hh>
 #include <fall_n/kin.hh>

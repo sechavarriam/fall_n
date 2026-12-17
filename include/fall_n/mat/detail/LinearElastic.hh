@@ -14,7 +14,7 @@
 #include <concepts>
 
 #include <fall_n/mat/ConstitutiveSpace.hh>
-#include "src/materials/ConstitutiveState.hh"
+#include <fall_n/mat/detail/ConstitutiveState.hh>
 #include <fall_n/mat/Law.hh>
 
 #include <fall_n/util/index.hh>

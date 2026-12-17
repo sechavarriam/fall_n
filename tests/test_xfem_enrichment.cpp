@@ -10,7 +10,7 @@
 #include <fall_n/xfem/PlaneLevelSet.hh>
 #include <fall_n/Domain.hh>
 #include <fall_n/elem/Continuum.hh>
-#include "src/elements/ElementPolicy.hh"
+#include <fall_n/elem/detail/ElementPolicy.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>

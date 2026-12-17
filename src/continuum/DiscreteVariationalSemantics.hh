@@ -35,7 +35,7 @@
 #include <cstddef>
 #include <string_view>
 
-#include "FormulationScopeAudit.hh"
+#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin {
 
