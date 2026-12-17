@@ -1,5 +1,12 @@
 #pragma once
 
+/// \file
+/// FrameExporter, the VTK export of beam and shell models: a .vtm multiblock index with the
+/// five polydata blocks axis, surface, sections, material_sites and fibers, each written as a
+/// .vtp file next to it [vtkBook]. One class serves models of one element type, a partial
+/// specialization serves mixed models of elem::StructuralElement. The point fields come from
+/// Recovery.hh and the beam solids from the outlines of Outline.hh.
+
 #include <array>
 #include <cstddef>
 #include <cmath>
@@ -43,24 +50,35 @@ namespace fall_n::io::vtk {
 
 namespace detail {
 
+/// True when T is a beam element type that Reduction supports; false by default.
 template <typename T>
 struct is_beam : std::false_type {};
 
+/// True for the two-node 3D beam elem::Beam. AsmPolicy binds the third argument of elem::Beam,
+/// its kinematic policy; the fourth, the assembly policy, takes its default.
 template <typename BeamPolicy, typename AsmPolicy>
 struct is_beam<elem::Beam<BeamPolicy, 3, AsmPolicy>> : std::true_type {};
 
+/// True for every N-node elem::TimoshenkoBeam.
 template <std::size_t N, typename BeamPolicy, typename AsmPolicy>
 struct is_beam<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> : std::true_type {};
 
+/// True when T is a shell element type that Reduction supports; false by default.
 template <typename T>
 struct is_shell : std::false_type {};
 
+/// True for the four-node flat shell ShellElement.
 template <typename ShellPolicy, typename AsmPolicy>
 struct is_shell<ShellElement<ShellPolicy, AsmPolicy>> : std::true_type {};
 
+/// True for every MITC shell elem::Shell.
 template <std::size_t N, typename SP, typename MP, typename KP, typename AP>
 struct is_shell<elem::Shell<N, SP, MP, KP, AP>> : std::true_type {};
 
+/// Empty VTK double array named name, with num_components components per tuple.
+///
+/// \param name            array name written to the file (part of the output schema)
+/// \param num_components  components per tuple, 1 for a scalar and 3 for a vector
 inline vtkSmartPointer<vtkDoubleArray> make_array(std::string_view name,
                                                   int num_components = 1) {
     auto arr = vtkSmartPointer<vtkDoubleArray>::New();
@@ -69,25 +87,35 @@ inline vtkSmartPointer<vtkDoubleArray> make_array(std::string_view name,
     return arr;
 }
 
+/// Appends the scalar value to the one-component array arr.
 inline void push(vtkDoubleArray* arr, double value) {
     arr->InsertNextValue(value);
 }
 
+/// Appends the vector value as one tuple to the three-component array arr.
 inline void push(vtkDoubleArray* arr, const Eigen::Vector3d& value) {
     arr->InsertNextTuple3(value[0], value[1], value[2]);
 }
 
-// ── Shell parametric grid helpers ─────────────────────────────────────
-
+/// Regular grid of points in the natural coordinates (ξ, η) ∈ [−1, 1]² of a shell element,
+/// used to draw its mid-surface, faces and boundary.
 struct ShellGrid {
-    std::vector<std::array<double, 2>>  points;     // parametric (ξ, η) coords
-    std::vector<std::array<int, 4>>     quads;  // connectivity: indices into points
-    std::vector<std::array<int, 2>>     edges;      // boundary edges
-    int side;                                        // grid side length
+    /// Natural coordinates (ξ, η) of the grid points; point (i, j) has index j side + i, so ξ
+    /// varies fastest [-].
+    std::vector<std::array<double, 2>>  points;
+    /// Quadrilateral cells of the grid as indices into points, counterclockwise in (ξ, η).
+    std::vector<std::array<int, 4>>     quads;
+    /// Segments of the boundary of [−1, 1]² as pairs of indices into points.
+    std::vector<std::array<int, 2>>     edges;
+    int side;  ///< number of grid points along each side
 };
 
-/// Build a n_side × n_side parametric grid for shell visualization.
-/// n_nodes = 4 → side=2, 9 → side=3, 16 → side=4.
+/// Grid of side × side points in the natural square of a shell with n_nodes nodes.
+///
+/// The side grows with the order of the element: side = 2 for fewer than 9 nodes, 3 for 9 to
+/// 15 nodes and 4 for 16 or more, with points evenly spaced in ξ and η.
+///
+/// \param n_nodes  number of nodes of the shell element
 inline ShellGrid make_grid(std::size_t n_nodes) {
     int side = 2;
     if (n_nodes >= 9) side = 3;
@@ -127,6 +155,9 @@ inline ShellGrid make_grid(std::size_t n_nodes) {
     return g;
 }
 
+/// Polydata without points that stands for a block the model does not have, such as the
+/// fibers of a model without fiber sections. Its field data holds the array "block_present"
+/// with the single value 0, so a reader tells it from a block that is empty by chance.
 inline vtkSmartPointer<vtkPolyData> empty_block() {
     auto poly = vtkSmartPointer<vtkPolyData>::New();
     auto pts = vtkSmartPointer<vtkPoints>::New();
@@ -138,6 +169,21 @@ inline vtkSmartPointer<vtkPolyData> empty_block() {
     return poly;
 }
 
+/// Outline drawn at a beam station: a rectangle fitted to the section of snapshot, or fallback.
+///
+/// Only a RectangleOutline is resized; any other outline type is returned as fallback. With
+/// beam properties A > 0, I_y > 0 and I_z > 0, the rectangle has the area and the ratio of
+/// second moments of the section, which recovers b and h exactly for a solid rectangle:
+///
+///     a = √(I_y / I_z) = h / b,   b = √(A / a),   h = √(A a),
+///
+/// with b along the local y axis and h along the local z axis. Otherwise, with fibers, it is
+/// the bounding box of the fiber centroids, which is smaller than the section by about one
+/// fiber size. When neither gives a positive finite size, the result is fallback.
+///
+/// \tparam BeamProfileT  outline type, a model of Outline
+/// \param snapshot  section state at the station
+/// \param fallback  outline used when no fit applies; it also fixes the sampling of the ring
 template <typename BeamProfileT>
 BeamProfileT fit_outline(const mat::SectionSnapshot& snapshot,
                                    const BeamProfileT& fallback) {
@@ -179,6 +225,12 @@ BeamProfileT fit_outline(const mat::SectionSnapshot& snapshot,
     return fallback;
 }
 
+/// Stores block at position idx of the in-memory multiblock mb with the block name name.
+/// write_index writes the index file itself and does not use it.
+///
+/// \param mb     multiblock data set, not owned
+/// \param block  data object to store; mb holds a reference to it
+/// \param name   block name stored in the metadata of the block
 inline void set_block(vtkMultiBlockDataSet* mb,
                       unsigned int idx,
                       vtkDataObject* block,
@@ -187,6 +239,8 @@ inline void set_block(vtkMultiBlockDataSet* mb,
     mb->GetMetaData(idx)->Set(vtkCompositeDataSet::NAME(), name);
 }
 
+/// Copy of name safe for a file name: every character other than ASCII letters, digits, '_'
+/// and '-' becomes '_'.
 inline std::string sanitize(std::string_view name) {
     std::string out;
     out.reserve(name.size());
@@ -201,6 +255,7 @@ inline std::string sanitize(std::string_view name) {
     return out;
 }
 
+/// Copy of value safe inside an XML attribute: &, ", ', < and > become their entities.
 inline std::string escape_xml(std::string_view value) {
     std::string out;
     out.reserve(value.size());
@@ -217,6 +272,21 @@ inline std::string escape_xml(std::string_view value) {
     return out;
 }
 
+/// Writes the blocks as .vtp files and the .vtm index filename that lists them in order.
+///
+/// Block k named n is written in ASCII as the file stem + "_" + sanitize(n) + ".vtp" in the
+/// directory of filename, with stem the file name of filename without its extension, and the
+/// index refers to it by that relative file name, with index k and name n.
+/// Before writing, each block loses the information keys of its point and cell arrays and
+/// gains the field-data string "schema" = frame_schema_id (Legend.hh), so the blocks are
+/// modified in place. The parent directory is created when missing. The VTK writer reports a
+/// failed .vtp through its own error output; this function does not detect it.
+///
+/// \param filename  path of the .vtm index
+/// \param blocks    (name, polydata) pairs in index order; the pointers are not owned
+/// \pre every pointer in blocks is non-null (not checked)
+/// \throws std::runtime_error  when the index file cannot be opened
+/// \throws std::filesystem::filesystem_error  when the directory cannot be created
 inline void write_index(
     const std::string& filename,
     std::span<const std::pair<std::string, vtkSmartPointer<vtkPolyData>>> blocks)
@@ -233,8 +303,8 @@ inline void write_index(
     for (const auto& [name, poly] : blocks) {
         const fs::path sidecar = vtm_path.parent_path()
             / (stem + "_" + sanitize(name) + ".vtp");
-        // Strip InformationKey metadata (L2_NORM_RANGE) that causes
-        // parse errors in some VTK reader builds.
+        // Information keys such as L2_NORM_RANGE are cleared: some VTK readers fail to parse
+        // them when the writer stores them in the file.
         for (auto* dsa : {static_cast<vtkDataSetAttributes*>(poly->GetPointData()),
                           static_cast<vtkDataSetAttributes*>(poly->GetCellData())}) {
             if (dsa == nullptr) continue;
@@ -271,6 +341,35 @@ inline void write_index(
     vtm << "</VTKFile>\n";
 }
 
+/// Fields at the point (y, z) of the cross-section of a beam at the natural coordinate ξ, for
+/// the surface and sections blocks.
+///
+/// With r = (0, y, z) in the local axes and R the element frame of the last evaluation:
+///  - reference position x₀(ξ) + Rᵀ r, global components;
+///  - displacement, global components: u_g(ξ) + Rᵀ (θ(ξ) × r) when the element provides
+///    global_displacement (elem::Beam) and u_petsc is not null, with u_g the interpolated
+///    global nodal translations, which keeps the warped rings attached to the axis also for
+///    the corotational policy; otherwise Rᵀ (u_c(ξ) + θ(ξ) × r) from the local DOFs, as for
+///    elem::TimoshenkoBeam. θ is always interpolated from the local DOFs, so for the
+///    corotational policy it is the deformational rotation in the corotated frame;
+///  - strain ε − z κ_y + y κ_z and the section shear strains γ_y, γ_z from B(ξ) u_loc
+///    [Spacone1996_FibreBeamColumnModel];
+///  - with beam properties in snapshot, the elastic estimates σ_xx = E ε_xx and, when G > 0,
+///    τ_xy = G γ_xy and τ_xz = G γ_xz; the other stresses stay NaN.
+///
+/// For the corotational policy R is the current frame, so the reference ring is also drawn
+/// in the current frame; the warped ring has the current orientation to first order in θ.
+///
+/// \tparam BeamElementT  elem::Beam or elem::TimoshenkoBeam
+/// \tparam LocalStateT   local DOF vector of the element, Reduction<BeamElementT>::dofs_type
+/// \param element   beam element
+/// \param u_loc     local DOFs of the element [L, rad]
+/// \param xi        natural coordinate ξ ∈ [−1, 1] of the station [-]
+/// \param y         coordinate of the point on the local y axis of the section [L]
+/// \param z         coordinate of the point on the local z axis of the section [L]
+/// \param snapshot  section state used for the elastic moduli
+/// \param u_petsc   local PETSc vector of the model DOFs for the global displacement, or null;
+///                  not owned
 template <typename BeamElementT, typename LocalStateT>
 BeamPoint reconstruct_beam_point(
     const BeamElementT& element,
@@ -290,7 +389,9 @@ BeamPoint reconstruct_beam_point(
     const Eigen::Vector3d x_ref_mid = Eigen::Map<const Eigen::Vector3d>(x_ref.data());
     const Eigen::Vector3d offset_local{0.0, y, z};
 
-    // Written types: with auto both would be Eigen expressions over temporaries that end here.
+    // u_local has its type written: with auto it would be an Eigen expression that refers to
+    // the vector returned by local_translation and to the cross product, both destroyed at the
+    // end of the statement, and the displacement below would read freed memory.
     const Eigen::Vector3d theta = element.local_rotation(xi, u_loc);
     const Eigen::Vector3d u_local = element.local_translation(xi, u_loc)
         + theta.cross(offset_local);
@@ -326,20 +427,39 @@ BeamPoint reconstruct_beam_point(
     return out;
 }
 
+/// Implementation of FrameExporter for a model whose elements are all of one beam or shell
+/// type; FrameExporter derives from it and adds only the constructor defaults.
+///
+/// The blocks carry only the arrays of the element family of the model (see FrameExporter);
+/// for a shell model the fibers block is empty_block(). Unlike the mixed-model exporter, it
+/// does not check the array sizes before writing.
+///
+/// \tparam ModelT             model whose element_type is one beam or shell type that
+///                            Reduction supports (checked at compile time)
+/// \tparam BeamProfileT       outline of the beam sections, a model of Outline (checked at
+///                            compile time)
+/// \tparam ThicknessProfileT  samples through the shell thickness, a model of Thickness with a
+///                            static num_offsets() (the concept is checked at compile time)
 template <typename ModelT,
           typename BeamProfileT,
           typename ThicknessProfileT>
 class StructuralVTMExporterImpl {
+    /// Element type of the model.
     using ElementT = typename ModelT::element_type;
+    /// Point-field recovery for ElementT.
     using ReductionPolicy = Reduction<ElementT>;
 
+    /// True when ElementT is a supported beam type.
     static constexpr bool is_beam_model = is_beam<ElementT>::value;
+    /// True when ElementT is a supported shell type.
     static constexpr bool is_shell_model = is_shell<ElementT>::value;
 
-    const ModelT*          model_;
-    BeamProfileT           beam_profile_;
-    ThicknessProfileT      thickness_profile_;
+    const ModelT*          model_;                  ///< exported model; not owned
+    BeamProfileT           beam_profile_;           ///< outline drawn when no fit applies
+    ThicknessProfileT      thickness_profile_;      ///< samples of the shell sections block
+    /// Local PETSc vector of the model DOFs that write() reads; not owned.
     Vec                    displacement_{nullptr};
+    /// Yield strain ε_y of the yield measures [-]; 0 omits them.
     double                 yield_strain_{0.0};
 
     static_assert(is_beam_model || is_shell_model,
@@ -350,6 +470,12 @@ class StructuralVTMExporterImpl {
                   "ThicknessProfileT must satisfy ShellThicknessProfileLike.");
 
 public:
+    /// Exporter of model that reads the displacement vector of the model.
+    ///
+    /// \param model              model to export; it must outlive the exporter (not checked)
+    /// \param beam_profile       outline of the beam sections, used as given or as the
+    ///                           sampling of a fitted rectangle (detail::fit_outline)
+    /// \param thickness_profile  samples through the shell thickness for the sections block
     explicit StructuralVTMExporterImpl(
         const ModelT& model,
         BeamProfileT beam_profile,
@@ -360,12 +486,33 @@ public:
           displacement_{model.displacement()}
     {}
 
+    /// Selects the PETSc vector that write() reads.
+    ///
+    /// The exporter keeps the handle, not a copy, so write() uses the values the vector holds
+    /// when it runs.
+    ///
+    /// \param state  local PETSc vector of the model DOFs, not owned; null selects the
+    ///               displacement vector of the model
     void set_displacement(Vec state = nullptr) noexcept {
         displacement_ = state != nullptr ? state : model_->displacement();
     }
 
+    /// Sets the yield strain ε_y of the yield measures of the material_sites and fibers
+    /// blocks; a value ≤ 0 omits those arrays.
+    ///
+    /// Every fiber, concrete included, is compared with this one strain; no material value of
+    /// the model enters.
+    ///
+    /// \param eps_y  yield strain ε_y [-]
     void set_yield_strain(double eps_y) noexcept { yield_strain_ = eps_y; }
 
+    /// Writes the .vtm index filename and its five .vtp blocks, with the local DOFs of every
+    /// element taken from the selected displacement vector.
+    ///
+    /// \param filename  path of the .vtm index
+    /// \pre the selected displacement vector is not null, which holds after the model is set
+    ///      up (not checked)
+    /// \throws std::runtime_error  when the index file cannot be opened
     void write(const std::string& filename) const {
         const auto accessor = [&](const auto& element) {
             return ReductionPolicy::local_state(element, displacement_);
@@ -373,6 +520,17 @@ public:
         write(filename, accessor);
     }
 
+    /// Writes the .vtm index filename and its five .vtp blocks, with the local DOFs of every
+    /// element given by accessor.
+    ///
+    /// The strains, resultants and recovered stresses follow the local DOFs of accessor. The
+    /// displacement arrays of the elements that provide global_displacement still read the
+    /// selected displacement vector when it is not null.
+    ///
+    /// \tparam StateAccessor  callable const ElementT& → Reduction<ElementT>::dofs_type
+    /// \param filename  path of the .vtm index
+    /// \param accessor  local DOFs u_loc of each element [L, rad]
+    /// \throws std::runtime_error  when the index file cannot be opened
     template <typename StateAccessor>
     void write(const std::string& filename,
                                  StateAccessor&& accessor) const {
@@ -387,6 +545,7 @@ public:
     }
 
 protected:
+    /// Block "axis" of the model's element family.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_axis_block(StateAccessor&& accessor) const {
         if constexpr (is_beam_model) {
@@ -396,6 +555,7 @@ protected:
         }
     }
 
+    /// Block "surface" of the model's element family.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_surface_block(StateAccessor&& accessor) const {
         if constexpr (is_beam_model) {
@@ -405,6 +565,7 @@ protected:
         }
     }
 
+    /// Block "sections" of the model's element family.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_sections_block(StateAccessor&& accessor) const {
         if constexpr (is_beam_model) {
@@ -414,6 +575,7 @@ protected:
         }
     }
 
+    /// Block "material_sites" of the model's element family.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_material_sites_block(StateAccessor&& accessor) const {
         if constexpr (is_beam_model) {
@@ -423,6 +585,7 @@ protected:
         }
     }
 
+    /// Block "fibers": the fibers of a beam model, empty_block() for a shell model.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_fibers_block(StateAccessor&& accessor) const {
         if constexpr (is_beam_model) {
@@ -432,6 +595,13 @@ protected:
         }
     }
 
+    /// Block "axis" of a beam model: per element, one polyline through the stations ξ = −1,
+    /// the integration points ξ_g and ξ = 1, at their reference positions.
+    ///
+    /// Each point carries the displacement (global; from global_displacement when the element
+    /// provides it and the displacement vector is set, else Rᵀ u_c(ξ) from the local DOFs),
+    /// the section strain B(ξ) u_loc, the resultants at the integration points (NaN at the
+    /// end nodes) and its station_role. Strains and resultants are in the local axes.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_beam_axis_block(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
@@ -544,18 +714,28 @@ protected:
         return poly;
     }
 
+    /// Snapshot of the first section of element, drawn at the end ξ = −1; empty without
+    /// sections.
     static mat::SectionSnapshot first_section_snapshot(const ElementT& element) {
         return element.sections().empty()
             ? mat::SectionSnapshot{}
             : element.sections().front().snapshot();
     }
 
+    /// Snapshot of the last section of element, drawn at the end ξ = 1; empty without
+    /// sections.
     static mat::SectionSnapshot last_section_snapshot(const ElementT& element) {
         return element.sections().empty()
             ? mat::SectionSnapshot{}
             : element.sections().back().snapshot();
     }
 
+    /// Block "surface" of a beam model: the outline swept along each element.
+    ///
+    /// A ring of the outline, fitted to the section by detail::fit_outline, is placed at
+    /// ξ = −1 (first section), at each integration point (its section) and at ξ = 1 (last
+    /// section); consecutive rings are joined by quadrilaterals. The point fields are those of
+    /// reconstruct_beam_point.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_beam_surface_block(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
@@ -643,6 +823,8 @@ protected:
         return poly;
     }
 
+    /// Block "sections" of a beam model: one closed polygon per station, the same rings as the
+    /// surface block, tagged end_section at ξ = ±1 and integration_point at ξ_g.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_beam_sections_block(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
@@ -709,6 +891,13 @@ protected:
         return poly;
     }
 
+    /// Block "material_sites" of a beam model: one vertex per integration point at its
+    /// reference position, with the sample of Reduction::sample.
+    ///
+    /// The displacement is SectionSample::displacement, built from the local DOFs, so for the
+    /// corotational policy it lacks the rigid motion of the element, unlike the other blocks.
+    /// With a yield strain set, the section's fibers give the yield measures; a section
+    /// without fibers gets zeros.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_beam_material_sites_block(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
@@ -729,10 +918,12 @@ protected:
         auto shear_force_z = make_array("shear_force_z");
         auto torque = make_array("torque");
 
-        // Yield measures, written when yield_strain_ > 0: yield_ratio is the
-        // largest |fiber strain| of the section over yield_strain_. The ratio
-        // and num_yielded_fibers compare every fiber, concrete included, with
-        // this one yield strain.
+        // Yield measures, written when yield_strain_ > 0: yield_ratio is the largest
+        // |fiber strain| of the section over yield_strain_, max_fiber_strain and
+        // min_fiber_strain the extreme fiber strains, and num_yielded_fibers the count of
+        // fibers with |strain| ≥ yield_strain_. Every fiber, concrete included, is compared
+        // with this one yield strain. The fiber strains are those of the section snapshot, at
+        // the section strain that the section stores.
         auto yield_ratio = make_array("yield_ratio");
         auto max_fiber_strain = make_array("max_fiber_strain");
         auto min_fiber_strain = make_array("min_fiber_strain");
@@ -765,6 +956,7 @@ protected:
                 push(torque, sample.resultants[5]);
 
                 if (has_yield && sample.section.has_fibers()) {
+                    // ∓1e30 start the search for the extremes; the first fiber replaces them.
                     double max_eps = -1e30, min_eps = 1e30;
                     int n_yielded = 0;
                     for (const auto& f : sample.section.fibers) {
@@ -811,6 +1003,13 @@ protected:
         return poly;
     }
 
+    /// Block "fibers" of a beam model: one vertex per fiber of every fiber section, at the
+    /// reference position x₀(ξ_g) + Rᵀ (0, y_f, z_f) of its centroid.
+    ///
+    /// The displacement follows reconstruct_beam_point with r = (0, y_f, z_f). The fiber
+    /// strain and stress come from the section snapshot: the section evaluates them at the
+    /// section strain it stores, from the committed fiber histories, and not at the strain of
+    /// the exported DOFs. Integration points without fibers add nothing.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_beam_fibers_block(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
@@ -824,9 +1023,10 @@ protected:
         auto fiber_strain_xx = make_array("fiber_strain_xx");
         auto fiber_stress_xx = make_array("fiber_stress_xx");
 
-        // Yield measures, written when yield_strain_ > 0: yield_ratio is
-        // |fiber strain| over yield_strain_. The ratio and the yielded flag
-        // compare every fiber, concrete included, with this one yield strain.
+        // Written when yield_strain_ > 0: yield_ratio is |fiber strain| over yield_strain_,
+        // yielded is 1 when that ratio is ≥ 1 and 0 otherwise, element_id is the position of
+        // the element in the model and integration_point_id the index of its integration
+        // point. Every fiber, concrete included, is compared with this one yield strain.
         auto yield_ratio = make_array("yield_ratio");
         auto yielded = make_array("yielded");
         auto element_id = make_array("element_id");
@@ -904,6 +1104,10 @@ protected:
         return poly;
     }
 
+    /// Block "axis" of a shell model: the boundary of each element's grid (make_grid) on the
+    /// reference mid-surface, as two-point lines, with the displacement of the mid-surface in
+    /// global components (from global_displacement when the element provides it and the
+    /// displacement vector is set, else Rᵀ u_m from the local DOFs).
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_shell_axis_block(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
@@ -950,6 +1154,13 @@ protected:
         return poly;
     }
 
+    /// Block "surface" of a shell model: the bottom (ζ = −½) and top (ζ = ½) faces of each
+    /// element as the quadrilaterals of its grid, with the fields of
+    /// Reduction::thickness_point.
+    ///
+    /// When the element provides global_displacement and the displacement vector is set, the
+    /// displacement is u_g + Rᵀ (θ × (0, 0, z)), with u_g the interpolated global nodal
+    /// translations, so the warped faces of corotational shells follow the rigid motion.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_shell_surface_block(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
@@ -975,8 +1186,8 @@ protected:
                     auto field =
                         ReductionPolicy::thickness_point(element, u_loc, grid.points[i], zeta);
 
-                    // Override displacement with total global displacement so
-                    // that WarpByVector works correctly for corotational shells.
+                    // The total global displacement replaces the one from the local DOFs,
+                    // which lacks the rigid motion of a corotational shell.
                     if constexpr (requires { element.global_displacement(grid.points[0], displacement_); }) {
                         if (displacement_) {
                             const auto theta = element.local_rotation(grid.points[i], u_loc);
@@ -1025,6 +1236,11 @@ protected:
         return poly;
     }
 
+    /// Block "sections" of a shell model: at each integration point, one polyline through the
+    /// samples of the thickness profile, with the fields of Reduction::thickness_point.
+    ///
+    /// The displacement comes from the local DOFs, without the replacement of the surface
+    /// block, so for a corotational shell it lacks the rigid motion.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_shell_sections_block(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
@@ -1074,6 +1290,9 @@ protected:
         return poly;
     }
 
+    /// Block "material_sites" of a shell model: one vertex per integration point at its
+    /// reference position, with the displacement of SectionSample (from the local DOFs) and
+    /// the eight generalized strains of the shell in the local axes.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_shell_material_sites_block(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
@@ -1128,6 +1347,15 @@ protected:
     }
 };
 
+/// Calls visitor with element viewed as its concrete type.
+///
+/// The accepted types, matched exactly and in this order, are elem::Beam<mat::Timoshenko3D, 3>
+/// with the small-rotation and the corotational policy, elem::TimoshenkoBeam<2>, <3> and <4>,
+/// ShellElement<mat::Shell3D>, and elem::MITC4, MITC9 and MITC16 with the small-rotation and
+/// the corotational policy.
+///
+/// \tparam F  callable with a const reference to each accepted type
+/// \throws std::runtime_error  when element has any other type
 template <typename F>
 void dispatch(const elem::StructuralElement& element, F&& visitor) {
     if (const auto* beam = element.template as<elem::Beam<mat::Timoshenko3D, 3>>()) {
@@ -1154,7 +1382,7 @@ void dispatch(const elem::StructuralElement& element, F&& visitor) {
         visitor(*shell);
         return;
     }
-    // MITC shell variants
+    // MITC shells: small-rotation, then corotational.
     if (const auto* s = element.template as<elem::MITC4<>>()) { visitor(*s); return; }
     if (const auto* s = element.template as<elem::MITC9<>>()) { visitor(*s); return; }
     if (const auto* s = element.template as<elem::MITC16<>>()) { visitor(*s); return; }
@@ -1168,14 +1396,71 @@ void dispatch(const elem::StructuralElement& element, F&& visitor) {
 
 } // namespace detail
 
+/// VTK multiblock export of a beam or shell model: axis, surface, sections, material sites and
+/// fibers.
+///
+/// write(path) writes the index path (.vtm) and, next to it, one ASCII .vtp per block, in this
+/// index order (detail::write_index):
+///  0. "axis": beams, one polyline per element through ξ = −1, the integration points and
+///     ξ = 1; shells, the boundary of the element grid on the mid-surface;
+///  1. "surface": beams, the section outline swept along the element; shells, the bottom and
+///     top faces;
+///  2. "sections": beams, one outline polygon per station; shells, one line through the
+///     thickness samples at each integration point;
+///  3. "material_sites": one vertex per integration point;
+///  4. "fibers": one vertex per fiber of each fiber section; detail::empty_block() for a shell
+///     model and for a mixed model without fibers.
+///
+/// Points are reference positions in global coordinates. The point array "displacement" is
+/// the displacement in global components [L] and the active vector of each block, so warping
+/// by it draws the deformed shape. The other arrays are scalars in the units of the model,
+/// and their components refer to the local axes of the element frame (the rows of
+/// element.rotation()); NaN marks a missing value. By name:
+///  - section_y, section_z: coordinates of a ring point in the local section axes [L];
+///    thickness_offset: signed distance z from the shell mid-surface along e₃ [L];
+///  - axial_strain ε [-], curvature_y κ_y and curvature_z κ_z [1/L], shear_y γ_y and shear_z
+///    γ_z [-], twist_rate θ' [rad/L]: the beam section strain;
+///  - axial_force N, shear_force_y V_y, shear_force_z V_z [F], moment_y M_y, moment_z M_z and
+///    torque T [F·L]: the beam resultants, at integration points only;
+///  - membrane_11, membrane_22, membrane_12 [-], curvature_11, curvature_22, curvature_12
+///    [1/L], shear_13, shear_23 [-]: the shell generalized strain;
+///  - strain_xx, strain_yy, gamma_xy, gamma_xz [-]: the point strains of Recovery.hh (γ
+///    engineering); elastic_stress_xx, elastic_stress_yy, elastic_stress_xy and
+///    elastic_stress_xz [F/L²]: their elastic estimates, not the stresses of the section laws;
+///  - fiber_y, fiber_z [L], fiber_area [L²], fiber_strain_xx [-], fiber_stress_xx [F/L²]: the
+///    fiber state of the section snapshot, at the section strain that the section stores;
+///  - with a yield strain set (set_yield_strain): yield_ratio, max_fiber_strain,
+///    min_fiber_strain and num_yielded_fibers on the material sites, and yield_ratio,
+///    yielded, element_id and integration_point_id on the fibers;
+///  - station_role (axis) and section_role (sections): Int32 codes of StationRole and
+///    SectionRole, with their legends station_role_labels and section_role_labels.
+///
+/// Every block also carries the field-data string "schema" = frame_schema_id.
+///
+/// This primary template serves a model of one beam or shell element type, and each block
+/// holds only the arrays of that family. The specialization for models of
+/// elem::StructuralElement writes every array in every block.
+///
+/// \tparam ModelT             model whose element_type is one type that Reduction supports
+/// \tparam BeamProfileT       outline of the beam sections, a model of Outline
+/// \tparam ThicknessProfileT  samples through the shell thickness, a model of Thickness with a
+///                            static num_offsets()
 template <typename ModelT,
           typename BeamProfileT = RectangleOutline<1>,
           typename ThicknessProfileT = ThicknessSamples<3>>
 class FrameExporter
     : public detail::StructuralVTMExporterImpl<ModelT, BeamProfileT, ThicknessProfileT> {
+    /// Implementation that holds the state and writes the blocks.
     using Base = detail::StructuralVTMExporterImpl<ModelT, BeamProfileT, ThicknessProfileT>;
 
 public:
+    /// Exporter of model that reads the displacement vector of the model.
+    ///
+    /// \param model              model to export; it must outlive the exporter (not checked)
+    /// \param beam_profile       outline of the beam sections; by default a rectangle with
+    ///                           one point inside each edge, fitted to each section
+    /// \param thickness_profile  samples through the shell thickness; by default the two
+    ///                           faces and the mid-surface
     explicit FrameExporter(
         const ModelT& model,
         BeamProfileT beam_profile = {},
@@ -1184,17 +1469,38 @@ public:
     {}
 };
 
+/// FrameExporter for a model of elem::StructuralElement, which may mix beam and shell types.
+///
+/// Every element is visited as its concrete type through detail::dispatch, which throws for a
+/// type outside its list. Each block carries the union of the arrays that the primary template
+/// writes in it for beams and for shells, and the Int32 code array "structural_family" (beam
+/// or shell, legend structural_family_labels), with NaN where an array does not apply. Shell
+/// points have the station_role none on the axis and the section_role integration_point on
+/// the sections, and with a yield strain set the shell material sites get zero yield
+/// measures. The fibers block is detail::empty_block() when no element has fibers. write()
+/// checks that every point array has one tuple per point before writing.
+///
+/// \tparam ModelT             model whose element_type is elem::StructuralElement
+/// \tparam BeamProfileT       outline of the beam sections, a model of Outline
+/// \tparam ThicknessProfileT  samples through the shell thickness, a model of Thickness with a
+///                            static num_offsets()
 template <typename ModelT,
           typename BeamProfileT,
           typename ThicknessProfileT>
     requires std::same_as<typename ModelT::element_type, elem::StructuralElement>
 class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
-    const ModelT* model_{nullptr};
-    BeamProfileT beam_profile_{};
-    ThicknessProfileT thickness_profile_{};
+    const ModelT* model_{nullptr};            ///< exported model; not owned
+    BeamProfileT beam_profile_{};             ///< outline drawn when no fit applies
+    ThicknessProfileT thickness_profile_{};   ///< samples of the shell sections
+    /// Local PETSc vector of the model DOFs that write() reads; not owned.
     Vec displacement_{nullptr};
+    /// Yield strain ε_y of the yield measures [-]; 0 omits them.
     double yield_strain_{0.0};
 
+    /// Checks that every numeric point array of poly has one tuple per point.
+    ///
+    /// \param name  block name, quoted in the message
+    /// \throws std::runtime_error  naming the block and the array when a size differs
     static void validate_poly_block(vtkPolyData* poly, std::string_view name) {
         const auto npts = poly->GetNumberOfPoints();
         auto* pdata = poly->GetPointData();
@@ -1211,6 +1517,8 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         }
     }
 
+    /// Block "axis": for beams, the polylines of the single-type exporter; for shells, the
+    /// boundary of the element grid with NaN beam arrays and the station_role none.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_axis_block(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
@@ -1250,10 +1558,9 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         const Eigen::Vector3d x =
                             Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
-                        // Use global DOFs directly for displacement to
-                        // ensure element connectivity in Warp-by-Vector
-                        // (critical for corotational formulations where
-                        // u_loc are deformational-only).
+                        // The global DOFs give the displacement where the element allows it,
+                        // so the warped polylines of adjacent elements stay connected; the
+                        // corotational local DOFs hold only the deformational part.
                         Eigen::Vector3d u;
                         if constexpr (requires { element.global_displacement(xi, displacement_); }) {
                             if (displacement_) {
@@ -1379,6 +1686,10 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         return poly;
     }
 
+    /// Block "surface": the swept outlines of the beams (reconstruct_beam_point) and the
+    /// bottom and top faces of the shells (Reduction::thickness_point, with the global
+    /// displacement where the element provides it). The shell points leave gamma_xz and
+    /// elastic_stress_xz NaN.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_surface_block(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
@@ -1479,7 +1790,8 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                 Reduction<ElementT>
                                     ::thickness_point(element, u_loc, grid.points[i], zeta);
 
-                            // Override displacement with total global for correct WarpByVector
+                            // The total global displacement replaces the one from the local
+                            // DOFs, which lacks the rigid motion of a corotational shell.
                             if constexpr (requires { element.global_displacement(grid.points[0], displacement_); }) {
                                 if (displacement_) {
                                     const auto theta = element.local_rotation(grid.points[i], u_loc);
@@ -1541,6 +1853,10 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         return poly;
     }
 
+    /// Block "sections": one outline polygon per beam station (end_section at ξ = ±1,
+    /// integration_point at ξ_g) and, for shells, one polyline through the thickness samples
+    /// at each integration point (integration_point), whose displacement comes from the local
+    /// DOFs and so lacks the rigid motion of a corotational shell.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_sections_block(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
@@ -1661,6 +1977,9 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         return poly;
     }
 
+    /// Block "material_sites": one vertex per integration point of every element, with the
+    /// sample of Reduction::sample. Its displacement comes from the local DOFs, so for the
+    /// corotational policies it lacks the rigid motion of the element.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_material_sites_block(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
@@ -1690,10 +2009,11 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         auto shear_13 = detail::make_array("shear_13");
         auto shear_23 = detail::make_array("shear_23");
 
-        // Yield measures, written when yield_strain_ > 0: yield_ratio is the
-        // largest |fiber strain| of the section over yield_strain_. The ratio
-        // and num_yielded_fibers compare every fiber, concrete included, with
-        // this one yield strain.
+        // Yield measures, written when yield_strain_ > 0: yield_ratio is the largest
+        // |fiber strain| of the section over yield_strain_, max_fiber_strain and
+        // min_fiber_strain the extreme fiber strains, and num_yielded_fibers the count of
+        // fibers with |strain| ≥ yield_strain_. Every fiber, concrete included, is compared
+        // with this one yield strain; shells and sections without fibers get zeros.
         auto yield_ratio = detail::make_array("yield_ratio");
         auto max_fiber_strain = detail::make_array("max_fiber_strain");
         auto min_fiber_strain = detail::make_array("min_fiber_strain");
@@ -1741,6 +2061,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         detail::push(shear_23, detail::missing());
 
                         if (has_yield && sample.section.has_fibers()) {
+                            // ∓1e30 start the search; the first fiber replaces them.
                             double max_eps = -1e30, min_eps = 1e30;
                             int n_yielded = 0;
                             for (const auto& f : sample.section.fibers) {
@@ -1828,6 +2149,9 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         return poly;
     }
 
+    /// Block "fibers": one vertex per fiber of every beam fiber section, as in the
+    /// single-type exporter, or detail::empty_block() when no element has fibers. element_id
+    /// counts every element of the model, shells included.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_fibers_block(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
@@ -1842,9 +2166,10 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         auto fiber_strain_xx = detail::make_array("fiber_strain_xx");
         auto fiber_stress_xx = detail::make_array("fiber_stress_xx");
 
-        // Yield measures, written when yield_strain_ > 0: yield_ratio is
-        // |fiber strain| over yield_strain_. The ratio and the yielded flag
-        // compare every fiber, concrete included, with this one yield strain.
+        // Written when yield_strain_ > 0: yield_ratio is |fiber strain| over yield_strain_,
+        // yielded is 1 when that ratio is ≥ 1 and 0 otherwise, element_id is the position of
+        // the element in the model and integration_point_id the index of its integration
+        // point. Every fiber, concrete included, is compared with this one yield strain.
         auto yield_ratio = detail::make_array("yield_ratio");
         auto yielded = detail::make_array("yielded");
         auto element_id = detail::make_array("element_id");
@@ -1938,6 +2263,12 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
     }
 
 public:
+    /// Exporter of model that reads the displacement vector of the model.
+    ///
+    /// \param model              model to export; it must outlive the exporter (not checked)
+    /// \param beam_profile       outline of the beam sections, used as given or as the
+    ///                           sampling of a fitted rectangle (detail::fit_outline)
+    /// \param thickness_profile  samples through the shell thickness for the sections block
     explicit FrameExporter(
         const ModelT& model,
         BeamProfileT beam_profile = {},
@@ -1948,12 +2279,30 @@ public:
           displacement_{model.displacement()}
     {}
 
+    /// Selects the PETSc vector that write() reads; the exporter keeps the handle, not a copy.
+    ///
+    /// \param state  local PETSc vector of the model DOFs, not owned; null selects the
+    ///               displacement vector of the model
     void set_displacement(Vec state = nullptr) noexcept {
         displacement_ = state != nullptr ? state : model_->displacement();
     }
 
+    /// Sets the yield strain ε_y of the yield measures of the material_sites and fibers
+    /// blocks; a value ≤ 0 omits those arrays. Every fiber, concrete included, is compared
+    /// with this one strain.
+    ///
+    /// \param eps_y  yield strain ε_y [-]
     void set_yield_strain(double eps_y) noexcept { yield_strain_ = eps_y; }
 
+    /// Writes the .vtm index filename and its five .vtp blocks, with the local DOFs of every
+    /// element taken from the selected displacement vector.
+    ///
+    /// \param filename  path of the .vtm index
+    /// \pre the selected displacement vector is not null, which holds after the model is set
+    ///      up (not checked)
+    /// \throws std::runtime_error  for an element type outside detail::dispatch, a block with
+    ///                             inconsistent array sizes, or an index file that cannot be
+    ///                             opened
     void write(const std::string& filename) const {
         const auto accessor = [&](const auto& concrete_element) {
             using ConcreteElementT = std::remove_cvref_t<decltype(concrete_element)>;
@@ -1964,6 +2313,20 @@ public:
         write(filename, accessor);
     }
 
+    /// Writes the .vtm index filename and its five .vtp blocks, with the local DOFs of every
+    /// element given by accessor.
+    ///
+    /// The strains, resultants and recovered stresses follow the local DOFs of accessor. The
+    /// displacement arrays of the elements that provide global_displacement still read the
+    /// selected displacement vector when it is not null.
+    ///
+    /// \tparam StateAccessor  callable on a const reference to each concrete element type E of
+    ///                        detail::dispatch, returning Reduction<E>::dofs_type
+    /// \param filename  path of the .vtm index
+    /// \param accessor  local DOFs u_loc of each element [L, rad]
+    /// \throws std::runtime_error  for an element type outside detail::dispatch, a block with
+    ///                             inconsistent array sizes, or an index file that cannot be
+    ///                             opened
     template <typename StateAccessor>
     void write(const std::string& filename,
                                  StateAccessor&& accessor) const {
