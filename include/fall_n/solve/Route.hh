@@ -12,6 +12,7 @@
 #include <optional>
 #include <string_view>
 #include <type_traits>
+#include <concepts>
 
 #include "src/continuum/FormulationScopeAudit.hh"
 

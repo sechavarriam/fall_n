@@ -14,6 +14,9 @@
 #include <algorithm>
 #include <ranges>
 #include <stdexcept>
+#include <array>
+#include <concepts>
+#include <map>
 
 #include <fall_n/Domain.hh>
 

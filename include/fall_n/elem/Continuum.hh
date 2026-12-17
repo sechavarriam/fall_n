@@ -16,6 +16,8 @@
 #ifdef __clang__
   #include <format>
   #include <print>
+#include <concepts>
+#include <string>
 #endif
 
 #include <Eigen/Dense>

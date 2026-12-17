@@ -18,6 +18,9 @@
 #include <map>
 #include <memory>
 #include <type_traits>
+#include <numeric>
+#include <stdexcept>
+#include <string>
 #include <fall_n/Domain.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>

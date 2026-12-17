@@ -5,6 +5,8 @@
 /// geometry (YieldCriterion) and the yield stress (HardeningLaw): the concepts YieldFunction
 /// and UnitSlopeYield, and the default mat::EquivalentYield, f = q − σ_y.
 
+#include <concepts>
+
 #include <fall_n/mat/YieldCriterion.hh>
 
 namespace fall_n::mat {

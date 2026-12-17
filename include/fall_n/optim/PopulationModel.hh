@@ -13,6 +13,7 @@
 #include <random>
 #include <span>
 #include <vector>
+#include <concepts>
 
 namespace fall_n::optim::detail {
 

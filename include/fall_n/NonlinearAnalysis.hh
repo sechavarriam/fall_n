@@ -15,6 +15,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <concepts>
 #include <petscsnes.h>
 
 #include <fall_n/petsc/element_matrix.hh>

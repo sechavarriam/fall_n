@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cassert>
 #include <utility>
+#include <span>
 
 namespace fall_n::gauss::detail {
 

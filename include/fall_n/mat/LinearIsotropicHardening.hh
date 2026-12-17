@@ -5,6 +5,8 @@
 /// and its state IsotropicHardeningState, which holds the equivalent plastic strain ε̄ᵖ
 /// [SimoHughes1998_ComputationalInelasticity].
 
+#include <cmath>
+
 #include <fall_n/mat/YieldCriterion.hh>
 
 /// State of an isotropic hardening law: the equivalent plastic strain ε̄ᵖ.

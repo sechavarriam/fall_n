@@ -12,6 +12,7 @@
 #include <functional>
 #include <print>
 #include <utility>
+#include <vector>
 
 #include <petscksp.h>
 #include <petscmat.h>

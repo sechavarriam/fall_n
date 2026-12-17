@@ -17,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <memory>
 
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/DemandCriterion.hh>

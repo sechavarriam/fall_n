@@ -13,6 +13,7 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
+#include <string>
 
 #include <Eigen/Dense>
 #include <petsc.h>

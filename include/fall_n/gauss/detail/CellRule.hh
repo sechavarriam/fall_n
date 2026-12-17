@@ -6,6 +6,9 @@
 /// detail::CellRule<n...> combines the one-dimensional tables of detail/legendre.hh axis by
 /// axis and stores the result in a detail::PointTable. gauss::Legendre is its public wrapper.
 
+#include <array>
+#include <tuple>
+
 #include <fall_n/gauss/detail/PointTable.hh>
 
 namespace fall_n::gauss::detail {

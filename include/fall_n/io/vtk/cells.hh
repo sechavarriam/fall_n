@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <span>
+#include <initializer_list>
 
 #include <vtkCellType.h>
 #include <vtkType.h>

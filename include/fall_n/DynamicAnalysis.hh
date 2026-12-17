@@ -12,6 +12,9 @@
 #include <functional>
 #include <limits>
 #include <vector>
+#include <map>
+#include <stdexcept>
+#include <string>
 
 #include <petscts.h>
 

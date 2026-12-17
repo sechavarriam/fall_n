@@ -15,6 +15,7 @@
 #include <span>
 #include <ranges>
 #include <type_traits>
+#include <concepts>
 
 #include <fall_n/Node.hh>
 

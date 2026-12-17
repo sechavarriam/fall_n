@@ -4,6 +4,8 @@
 /// The von Mises (J₂) yield criterion mat::VonMises: equivalent stress q = √(3J₂) = √(3/2)‖s‖
 /// and unit normal n̂ = s/‖s‖ [SimoHughes1998_ComputationalInelasticity].
 
+#include <cmath>
+
 #include <fall_n/mat/YieldCriterion.hh>
 
 namespace fall_n::mat {

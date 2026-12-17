@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <memory>
+#include <array>
 
 #include <fall_n/Material.hh>
 #include <fall_n/geom/IntegrationPoint.hh>

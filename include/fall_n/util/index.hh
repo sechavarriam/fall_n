@@ -12,6 +12,7 @@
 #include <array>
 #include <functional>
 #include <ranges>
+#include <concepts>
 
 namespace fall_n::util {
 

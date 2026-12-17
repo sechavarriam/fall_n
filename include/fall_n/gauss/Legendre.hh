@@ -12,6 +12,7 @@
 #include <span>
 #include <type_traits>
 #include <utility>
+#include <array>
 
 #include <Eigen/Dense>
 

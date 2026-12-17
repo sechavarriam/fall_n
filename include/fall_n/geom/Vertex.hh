@@ -8,6 +8,7 @@
 
 #include <concepts>
 #include <cstddef>
+#include <array>
 
 #include <fall_n/geom/Point.hh>
 #include <fall_n/math/Embeddable.hh>

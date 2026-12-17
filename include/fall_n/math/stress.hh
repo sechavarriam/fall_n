@@ -9,6 +9,7 @@
 /// strain.hh.
 
 #include <cstddef>
+#include <cmath>
 
 #include <Eigen/Dense>
 

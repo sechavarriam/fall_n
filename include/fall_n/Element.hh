@@ -22,6 +22,8 @@
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/elem/PointRecord.hh>
 #include <typeinfo>
+#include <array>
+#include <concepts>
 #include <Eigen/Dense>
 #include <fall_n/mat/SectionSnapshot.hh>
 

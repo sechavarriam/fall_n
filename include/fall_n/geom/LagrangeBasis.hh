@@ -19,6 +19,7 @@
 
 #include <tuple>
 #include <utility>
+#include <functional>
 
 #include <fall_n/util/index.hh>
 

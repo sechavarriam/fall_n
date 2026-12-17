@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <numeric>
 #include <tuple>
+#include <concepts>
 
 #ifdef _OPENMP
 #include <omp.h>
