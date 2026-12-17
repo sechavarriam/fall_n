@@ -1,5 +1,4 @@
-#ifndef FALL_N_REDUCED_RC_MANAGED_XFEM_LOCAL_MODEL_ADAPTER_HH
-#define FALL_N_REDUCED_RC_MANAGED_XFEM_LOCAL_MODEL_ADAPTER_HH
+#pragma once
 
 // =============================================================================
 //  ReducedRCManagedXfemLocalModelAdapter.hh
@@ -48,7 +47,7 @@
 #include <fall_n/mesh/box.hh>
 #include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/mat/CrackRecord.hh>
-#include "src/reconstruction/LocalModelVTKSnapshot.hh"
+#include <fall_n/fe2/VtkReport.hh>
 #include <fall_n/io/vtk/OutputOptions.hh>
 #include <fall_n/fe2/PatchSpec.hh>
 #include <fall_n/xfem/CohesiveLaw.hh>
@@ -2489,5 +2488,3 @@ static_assert(ReducedRCManagedLocalModelAdapter<
               XfemPatch>);
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_REDUCED_RC_MANAGED_XFEM_LOCAL_MODEL_ADAPTER_HH

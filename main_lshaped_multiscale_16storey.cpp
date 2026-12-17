@@ -36,11 +36,11 @@
 #include "src/utils/PythonPlotter.hh"
 #include "src/materials/SubmodelMaterialFactoryDefaults.hh"
 #include "src/validation/KoBathe3DEnvironmentOptions.hh"
-#include "src/validation/ManagedXfemSubscaleEvolver.hh"
+#include <fall_n/fe2/XfemLocal.hh>
 #include "src/validation/ReducedRCMacroInferredXfemSitePolicy.hh"
-#include "src/validation/ReducedRCManagedXfemLocalModelAdapter.hh"
+#include <fall_n/fe2/XfemPatch.hh>
 #include "src/validation/SeismicFE2ValidationCampaign.hh"
-#include "src/validation/SeismicFE2LocalModelVariant.hh"
+#include <fall_n/fe2/LocalVariant.hh>
 
 #include <Eigen/Dense>
 

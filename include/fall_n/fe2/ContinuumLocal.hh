@@ -47,7 +47,7 @@
 #include <fall_n/mat/CrackRecord.hh>
 #include <fall_n/fe2/detail/cracks.hh>
 #include <fall_n/fe2/LocalModel.hh>
-#include "src/reconstruction/LocalModelVTKSnapshot.hh"
+#include <fall_n/fe2/VtkReport.hh>
 #include <fall_n/fe2/detail/VtkWriter.hh>
 #include <fall_n/fe2/detail/StateOps.hh>
 #include <fall_n/solve/ArcLength.hh>

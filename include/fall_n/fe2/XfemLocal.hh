@@ -1,5 +1,4 @@
-#ifndef FALL_N_MANAGED_XFEM_SUBSCALE_EVOLVER_HH
-#define FALL_N_MANAGED_XFEM_SUBSCALE_EVOLVER_HH
+#pragma once
 
 // =============================================================================
 //  ManagedXfemSubscaleEvolver.hh
@@ -32,7 +31,7 @@
 #include <fall_n/fe2/LocalModel.hh>
 #include <fall_n/mat/CrackRecord.hh>
 #include <fall_n/fe2/SolveReport.hh>
-#include "src/validation/ReducedRCManagedXfemLocalModelAdapter.hh"
+#include <fall_n/fe2/XfemPatch.hh>
 
 namespace fall_n::fe2 {
 
@@ -1301,5 +1300,3 @@ private:
 static_assert(LocalModel<XfemLocal>);
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_MANAGED_XFEM_SUBSCALE_EVOLVER_HH

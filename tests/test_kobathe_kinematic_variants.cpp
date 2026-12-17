@@ -12,7 +12,7 @@
 
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/fe2/LocalModel.hh>
-#include "src/validation/SeismicFE2LocalModelVariant.hh"
+#include <fall_n/fe2/LocalVariant.hh>
 
 using namespace fall_n;
 

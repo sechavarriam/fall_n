@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_VALIDATION_SEISMIC_FE2_LOCAL_MODEL_VARIANT_HH
-#define FALL_N_SRC_VALIDATION_SEISMIC_FE2_LOCAL_MODEL_VARIANT_HH
+#pragma once
 
 #include <algorithm>
 #include <cmath>
@@ -11,7 +10,7 @@
 #include <vector>
 
 #include <fall_n/fe2/ContinuumLocal.hh>
-#include "src/validation/ManagedXfemSubscaleEvolver.hh"
+#include <fall_n/fe2/XfemLocal.hh>
 
 namespace fall_n {
 
@@ -544,5 +543,3 @@ public:
 };
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_VALIDATION_SEISMIC_FE2_LOCAL_MODEL_VARIANT_HH

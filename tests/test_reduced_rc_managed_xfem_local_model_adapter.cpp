@@ -1,7 +1,7 @@
 // Tests for the managed XFEM local model adapter of the reduced RC column: signs, replay, mesh bias and crack planes.
 
 #include "src/validation/ReducedRCManagedLocalModelReplay.hh"
-#include "src/validation/ReducedRCManagedXfemLocalModelAdapter.hh"
+#include <fall_n/fe2/XfemPatch.hh>
 
 #include <petsc.h>
 

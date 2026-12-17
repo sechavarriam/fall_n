@@ -38,7 +38,7 @@
 #include <fall_n/mat/CrackRecord.hh>
 #include <fall_n/io/vtk/OutputOptions.hh>
 #include "src/validation/ReducedRCManagedLocalModelReplay.hh"
-#include "src/validation/ReducedRCManagedXfemLocalModelAdapter.hh"
+#include <fall_n/fe2/XfemPatch.hh>
 
 namespace {
 

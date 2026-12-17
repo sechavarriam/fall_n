@@ -1,7 +1,7 @@
 // Tests the managed XFEM subscale evolver: output directories, adaptive transition control,
 // boundary translation, section response, finite-difference tangent and checkpoints.
 
-#include "src/validation/ManagedXfemSubscaleEvolver.hh"
+#include <fall_n/fe2/XfemLocal.hh>
 
 #include <petsc.h>
 

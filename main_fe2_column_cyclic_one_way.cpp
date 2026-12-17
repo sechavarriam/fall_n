@@ -39,7 +39,7 @@
 #include "src/validation/MultiscaleReplayDriverHelpers.hh"
 #include "src/validation/ReducedRCFE2ColumnValidation.hh"
 #include "src/validation/ReducedRCManagedLocalModelReplay.hh"
-#include "src/validation/ReducedRCManagedXfemLocalModelAdapter.hh"
+#include <fall_n/fe2/XfemPatch.hh>
 #include "src/validation/ReducedRCMultiscaleReplayPlan.hh"
 
 namespace {

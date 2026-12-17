@@ -1,5 +1,4 @@
-#ifndef FALL_N_RECONSTRUCTION_LOCAL_MODEL_VTK_SNAPSHOT_HH
-#define FALL_N_RECONSTRUCTION_LOCAL_MODEL_VTK_SNAPSHOT_HH
+#pragma once
 
 // =============================================================================
 //  LocalModelVTKSnapshot — value-type result of a local-model VTK dump
@@ -36,5 +35,3 @@ struct VtkReport {
 };
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_RECONSTRUCTION_LOCAL_MODEL_VTK_SNAPSHOT_HH
