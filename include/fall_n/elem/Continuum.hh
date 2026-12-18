@@ -49,13 +49,12 @@ namespace fall_n::elem {
 /// spatial (updated Lagrangian) policy and 1 otherwise, and K_σ is the initial-stress
 /// stiffness of the policies that have one [bathe2014_FiniteElementProcedures], [BonetWood2008].
 ///
-/// \tparam MaterialPolicy   continuum constitutive space of the material points, a
-///                          mat::ContinuumSpace such as mat::Solid3D
-/// \tparam ndof             displacement DOFs per node; must equal MaterialPolicy::dim
-///                          (checked at compile time)
+/// \tparam Space            continuum constitutive space of the material points, a
+///                          mat::ContinuumSpace such as mat::Solid3D; its dim is the spatial
+///                          dimension and the number of displacement DOFs per node
 /// \tparam KinematicPolicy  continuum formulation registered with a runtime path for the
 ///                          continuum_solid_3d family (default kin::SmallStrain)
-template <typename MaterialPolicy, std::size_t ndof,
+template <typename Space,
           typename KinematicPolicy = fall_n::kin::SmallStrain>
     requires fall_n::kin::FamilyRuntimeKinematicPolicy<
         fall_n::kin::ElementFamilyKind::continuum_solid_3d,
@@ -65,6 +64,10 @@ class Continuum
   // ========================= Types and Static Constant Definitions =================================
 
   public:
+  /// Constitutive space of the material points, Space.
+  using space_type = Space;
+  /// Displacement DOFs per node, one per spatial direction: Space::dim.
+  static constexpr std::size_t ndof = Space::dim;
   /// Kinematic formulation of the element, KinematicPolicy.
   using kinematics_type = KinematicPolicy;
   /// Element family of the element, continuum_solid_3d, as the formulation registry knows it.
@@ -81,28 +84,23 @@ class Continuum
 
   private:
   /// Strain that the material points store, in Voigt notation with engineering shear.
-  using strain_type = typename MaterialPolicy::StateVariableT;
+  using strain_type = typename Space::StateVariableT;
 
   /// Constitutive site of one integration point.
-  using point_type = MaterialPoint<MaterialPolicy>;
+  using point_type = MaterialPoint<Space>;
   /// Owning type-erased material of the constitutive space.
-  using material_type      = fall_n::Material     <MaterialPolicy>;
+  using material_type      = fall_n::Material     <Space>;
   /// Natural coordinates ξ of a point of the reference cell [-].
-  using coord_type          = std::array<double, MaterialPolicy::dim>;
+  using coord_type          = std::array<double, Space::dim>;
 
 
   /// Spatial dimension of the constitutive space and of the cell.
-  static constexpr auto dim         = MaterialPolicy::dim;
-  // The element sizes its vectors and matrices from dim in some places and
-  // from ndof in others, which agree only for one displacement DOF per
-  // spatial direction.
-  static_assert(ndof == dim,
-                "ContinuumElement carries one displacement DOF per spatial direction");
+  static constexpr auto dim         = Space::dim;
   /// Topological dimension of the cell, equal to dim for a continuum element.
   static constexpr auto topological_dim = dim;
 
   /// Number of Voigt strain components.
-  static constexpr auto num_components = MaterialPolicy::strain_type::num_components;
+  static constexpr auto num_components = Space::strain_type::num_components;
 
   /// Strain–displacement matrix, num_components × ndof·num_nodes.
   using StrainMatrixT = Eigen::Matrix<double, num_components, Eigen::Dynamic>;
@@ -657,7 +655,7 @@ public:
   /// \param model  object whose displacement() returns a PETSc vector in the layout that
   ///               the DOF indices address
   auto compute_strain(const coord_type &X, const auto &model) {
-    typename MaterialPolicy::StateVariableT e_h;
+    typename Space::StateVariableT e_h;
     using EigenMap = Eigen::Map<Eigen::Vector<double,Eigen::Dynamic>>;
 
     std::ranges::contiguous_range auto u = get_current_state(model);

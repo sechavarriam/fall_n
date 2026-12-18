@@ -252,7 +252,7 @@ void build_hex(fall_n::Domain<3>& D, const Corners& x) {
 }
 
 template <typename Policy>
-using Element = fall_n::elem::Continuum<fall_n::mat::Solid3D, 3, Policy>;
+using Element = fall_n::elem::Continuum<fall_n::mat::Solid3D, Policy>;
 
 // Element DOF vector of the motion x = F X + c (node-major, three components per node).
 Eigen::VectorXd nodal_motion(const fall_n::mesh::Cell<3>& g, const Mat3& F, const Vec3& c) {

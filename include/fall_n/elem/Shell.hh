@@ -77,6 +77,10 @@ class Shell {
     // ========================= Constants & Types =============================
 
 public:
+    /// Constitutive space of the sections, ShellPolicy.
+    using space_type = ShellPolicy;
+    /// DOFs per node, 6: three translations and three rotations.
+    static constexpr std::size_t ndof = 6;
     /// Kinematic formulation of the element, KinematicPolicy.
     using kinematics_type = KinematicPolicy;
     /// Element family of the element, shell_2d, as the formulation registry knows it.
@@ -103,8 +107,6 @@ private:
     /// Constitutive site of one integration point.
     using section_type = MaterialSection<ShellPolicy, dim>;
 
-    /// DOFs per node, 6: three translations and three rotations.
-    static constexpr std::size_t ndof = 6;
     /// Number of nodes NNodes.
     static constexpr std::size_t n_nodes       = NNodes;
 

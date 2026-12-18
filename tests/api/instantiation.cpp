@@ -38,8 +38,8 @@ namespace fall_n::elem {
 // The 1D continuum element is not instantiated whole: its internal force passes a scalar
 // stress to kin::assembly_stress_voigt, which takes a Voigt vector (known limitation; the
 // bar element covers 1D). Its interpolation matrix and mass are checked below.
-template class Continuum<fall_n::mat::Plane2D, 2>;
-template class Continuum<fall_n::mat::Solid3D, 3>;
+template class Continuum<fall_n::mat::Plane2D>;
+template class Continuum<fall_n::mat::Solid3D>;
 template class Truss<2, 2>;
 template class Truss<3, 2>;
 }  // namespace fall_n::elem
@@ -131,7 +131,7 @@ TEST_CASE("1D continuum element: consistent mass of a bar of length 2") {
     domain.add_cell<fall_n::mesh::Lagrange<1, 2>>(fall_n::gauss::Legendre<2>{}, 0, conn.data());
     domain.bind_points();
 
-    fall_n::elem::Continuum<fall_n::mat::Uniaxial, 1> bar{&domain.cell(0), steel_bar()};
+    fall_n::elem::Continuum<fall_n::mat::Uniaxial> bar{&domain.cell(0), steel_bar()};
     bar.set_density(3.0);
     CHECK(bar.consistent_mass().sum() == doctest::Approx(3.0 * 2.0 * 1));
 }
@@ -147,7 +147,7 @@ TEST_CASE("2D continuum element: consistent mass of a 2 x 1 quadrilateral") {
         fall_n::gauss::Legendre<2, 2>{}, 0, conn.data());
     domain.bind_points();
 
-    fall_n::elem::Continuum<fall_n::mat::Plane2D, 2> quad{&domain.cell(0), concrete_plane()};
+    fall_n::elem::Continuum<fall_n::mat::Plane2D> quad{&domain.cell(0), concrete_plane()};
     quad.set_density(3.0);
     CHECK(quad.consistent_mass().sum() == doctest::Approx(3.0 * 2.0 * 2));
 }

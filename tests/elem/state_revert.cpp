@@ -343,7 +343,7 @@ TEST_CASE("revert after a converged SNES solve") {
 
 TEST_CASE("ElementPolicy type traits") {
     using HomoPolicy = SingleElementPolicy<
-        fall_n::elem::Continuum<fall_n::mat::Solid3D, NDOF, fall_n::kin::SmallStrain>>;
+        fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
 
     static_assert(ElementPolicyLike<HomoPolicy>,
         "SingleElementPolicy must satisfy ElementPolicyLike");

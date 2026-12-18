@@ -66,6 +66,10 @@ class Beam {
     // ========================= Types =========================================
 
 public:
+    /// Constitutive space of the sections, BeamPolicy.
+    using space_type = BeamPolicy;
+    /// DOFs per node: 3 in 2D (u, v, θ) and 6 in 3D (u, v, w, θ_x, θ_y, θ_z).
+    static constexpr std::size_t ndof = (Dim == 2) ? 3 : 6;
     /// Kinematic formulation of the element, KinematicPolicy.
     using kinematics_type = KinematicPolicy;
     /// Element family of the element, beam_1d, as the formulation registry knows it.
@@ -95,8 +99,6 @@ private:
     /// Constitutive site of one integration point.
     using section_type = MaterialSection<BeamPolicy, Dim>;
 
-    /// DOFs per node: 3 in 2D (u, v, θ) and 6 in 3D (u, v, w, θ_x, θ_y, θ_z).
-    static constexpr std::size_t ndof = (Dim == 2) ? 3 : 6;
     /// DOFs of the element, ndof per node times 2 nodes.
     static constexpr std::size_t num_dofs    = ndof * 2;
 

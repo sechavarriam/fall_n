@@ -44,6 +44,13 @@ class ShellElement {
 
     // ========================= Constants & Types =============================
 
+public:
+    /// Constitutive space of the sections, ShellPolicy.
+    using space_type = ShellPolicy;
+    /// DOFs per node, 6: (u, v, w, θx, θy, θz).
+    static constexpr std::size_t ndof = 6;
+
+private:
     static constexpr std::size_t dim         = 3;  // shells live in 3D
     static constexpr std::size_t num_strains = ShellPolicy::strain_type::num_components; // 8
 

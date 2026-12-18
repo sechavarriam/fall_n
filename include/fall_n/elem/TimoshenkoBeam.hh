@@ -66,12 +66,17 @@ class TimoshenkoBeam {
 
     // ========================= Constants & Types =============================
 
+public:
+    /// Constitutive space of the sections, BeamPolicy.
+    using space_type = BeamPolicy;
+    /// DOFs per node, 6: (u, v, w, θ_x, θ_y, θ_z).
+    static constexpr std::size_t ndof = 6;
+
+private:
     /// Spatial dimension, always 3.
     static constexpr std::size_t dim           = 3;
     /// Generalized strain components per section, 6.
     static constexpr std::size_t num_components   = BeamPolicy::strain_type::num_components;
-    /// DOFs per node, 6: (u, v, w, θ_x, θ_y, θ_z).
-    static constexpr std::size_t ndof = 6;
     /// Number of nodes N.
     static constexpr std::size_t n_nodes       = N;
     /// DOFs of the element, 6N.

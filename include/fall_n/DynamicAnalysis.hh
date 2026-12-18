@@ -84,7 +84,7 @@ namespace fall_n {
 template <typename MaterialPolicy,
           typename KinematicPolicy = kin::SmallStrain,
           std::size_t ndofs = MaterialPolicy::dim,
-          typename ElemPolicy = SingleElementPolicy<elem::Continuum<MaterialPolicy, ndofs, KinematicPolicy>>>
+          typename ElemPolicy = SingleElementPolicy<elem::Continuum<MaterialPolicy, KinematicPolicy>>>
 class DynamicAnalysis {
 public:
     /// Tag type of the analysis route, implicit second-order dynamics.

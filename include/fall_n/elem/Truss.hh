@@ -44,8 +44,9 @@ namespace fall_n::elem {
 /// uniaxial law returning σ and E_t = dσ/dε at ε,
 ///     f   = Σ_g A σ_g dV_g Bᵀ,
 ///     K_T = Σ_g A E_t,g dV_g BᵀB + K_σ,   K_σ,IJ = Σ_g A σ_g dV_g (dN_I/ds)(dN_J/ds) I,
-/// with K_σ only under Green–Lagrange strain. The element defines no space_type: its law works
-/// in mat::Uniaxial, whose dimension is not the dimension Dim of the model.
+/// with K_σ only under Green–Lagrange strain. Its law works in mat::Uniaxial (space_type),
+/// whose dimension is not the spatial dimension Dim of the element (dim), so a Model of trusses
+/// takes its dimension from dim.
 ///
 /// \tparam Dim     spatial dimension, 2 or 3 (checked at compile time)
 /// \tparam NNodes  number of nodes of the line cell, 2 or 3 (checked at compile time)
@@ -56,6 +57,16 @@ class Truss {
     static_assert(
         NNodes == 2 || NNodes == 3,
         "TrussElement currently supports 2-node and 3-node interpolation");
+
+public:
+    /// Constitutive space of the law of the bar, mat::Uniaxial.
+    using space_type = fall_n::mat::Uniaxial;
+    /// Spatial dimension Dim of the cell and of the model.
+    static constexpr std::size_t dim = Dim;
+    /// Translational DOFs per node, one per spatial direction: Dim.
+    static constexpr std::size_t ndof = Dim;
+
+private:
 
     /// Number of nodes NNodes.
     static constexpr std::size_t num_nodes_ = NNodes;
@@ -172,8 +183,8 @@ class Truss {
             // an otherwise ordinary displacement node.  A truss bar owns only
             // the translational block; any bond/slip/enrichment coupling must
             // be assembled by a dedicated coupling policy.
-            for (std::size_t dim = 0; dim < Dim; ++dim) {
-                dof_indices_.push_back(node_dofs[dim]);
+            for (std::size_t c = 0; c < Dim; ++c) {
+                dof_indices_.push_back(node_dofs[c]);
             }
         }
         dofs_cached_ = true;
@@ -231,9 +242,9 @@ class Truss {
         for (std::size_t node = 0; node < num_nodes_; ++node) {
             const double dN_ds = geometry_->shape_derivative(node, 0, xi) / tangent_norm;
             state.dN_ds[node] = dN_ds;
-            for (std::size_t dim = 0; dim < Dim; ++dim) {
-                displacement_gradient[static_cast<Eigen::Index>(dim)] +=
-                    dN_ds * u_e[static_cast<Eigen::Index>(node * Dim + dim)];
+            for (std::size_t c = 0; c < Dim; ++c) {
+                displacement_gradient[static_cast<Eigen::Index>(c)] +=
+                    dN_ds * u_e[static_cast<Eigen::Index>(node * Dim + c)];
             }
         }
 
@@ -245,10 +256,10 @@ class Truss {
 
         for (std::size_t node = 0; node < num_nodes_; ++node) {
             const double dN_ds = state.dN_ds[node];
-            for (std::size_t dim = 0; dim < Dim; ++dim) {
-                state.B[static_cast<Eigen::Index>(node * Dim + dim)] =
+            for (std::size_t c = 0; c < Dim; ++c) {
+                state.B[static_cast<Eigen::Index>(node * Dim + c)] =
                     dN_ds *
-                    strain_gradient[static_cast<Eigen::Index>(dim)];
+                    strain_gradient[static_cast<Eigen::Index>(c)];
             }
         }
 
@@ -279,10 +290,10 @@ class Truss {
                 const double coeff =
                     area_ * state.dV * axial_stress *
                     state.dN_ds[a] * state.dN_ds[b];
-                for (std::size_t dim = 0; dim < Dim; ++dim) {
+                for (std::size_t c = 0; c < Dim; ++c) {
                     K_e(
-                        static_cast<Eigen::Index>(a * Dim + dim),
-                        static_cast<Eigen::Index>(b * Dim + dim)) += coeff;
+                        static_cast<Eigen::Index>(a * Dim + c),
+                        static_cast<Eigen::Index>(b * Dim + c)) += coeff;
                 }
             }
         }
@@ -685,11 +696,11 @@ public:
                 for (std::size_t b = 0; b < num_nodes_; ++b) {
                     const double Nb = geometry_->shape(b, xi);
                     const double coeff = density_ * area_ * weight_measure * Na * Nb;
-                    for (std::size_t dim = 0; dim < Dim; ++dim) {
+                    for (std::size_t c = 0; c < Dim; ++c) {
                         const auto row =
-                            static_cast<Eigen::Index>(a * Dim + dim);
+                            static_cast<Eigen::Index>(a * Dim + c);
                         const auto col =
-                            static_cast<Eigen::Index>(b * Dim + dim);
+                            static_cast<Eigen::Index>(b * Dim + c);
                         M_e(row, col) += coeff;
                     }
                 }

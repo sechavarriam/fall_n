@@ -98,7 +98,7 @@ template <typename MaterialPolicy,
           typename KinematicPolicy = kin::SmallStrain,
           std::size_t ndofs = MaterialPolicy::dim,
           typename ElemPolicy = SingleElementPolicy<
-              elem::Continuum<MaterialPolicy, ndofs, KinematicPolicy>>>
+              elem::Continuum<MaterialPolicy, KinematicPolicy>>>
 class ArcLength {
 public:
     /// Tag that AnalysisRouteTaggedSolver detects: this solver follows the arc-length route.

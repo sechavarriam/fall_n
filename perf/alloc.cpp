@@ -149,7 +149,7 @@ int main(int argc, char** argv)
             mat::CyclicCrackBand3D{30.0, 30000.0, 0.2, 3.0, 0.06, 60.0}},
         mat::InelasticUpdate{}};
 
-    using ContElem = elem::Continuum<mat::Solid3D, 3, kin::SmallStrain>;
+    using ContElem = elem::Continuum<mat::Solid3D, kin::SmallStrain>;
     ContElem elem{&geo, material};
 
     Eigen::VectorXd u_e(static_cast<Eigen::Index>(ndof));

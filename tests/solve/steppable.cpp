@@ -53,9 +53,9 @@ using DynA   = fall_n::DynamicAnalysis<Policy>;
 using DynTL  = fall_n::DynamicAnalysis<Policy, fall_n::kin::TotalLagrangian>;
 using ArcTL  = fall_n::solve::ArcLength<Policy, fall_n::kin::TotalLagrangian>;
 
-using ContSmallElem = fall_n::elem::Continuum<Policy, NDOF, fall_n::kin::SmallStrain>;
-using ContTLElem    = fall_n::elem::Continuum<Policy, NDOF, fall_n::kin::TotalLagrangian>;
-using ContULElem    = fall_n::elem::Continuum<Policy, NDOF, fall_n::kin::UpdatedLagrangian>;
+using ContSmallElem = fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>;
+using ContTLElem    = fall_n::elem::Continuum<Policy, fall_n::kin::TotalLagrangian>;
+using ContULElem    = fall_n::elem::Continuum<Policy, fall_n::kin::UpdatedLagrangian>;
 using BeamCRElem    = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
 using BeamSRElem    = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
 using ShellSRElem   = fall_n::elem::MITC4<>;

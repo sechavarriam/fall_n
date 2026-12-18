@@ -133,7 +133,7 @@ class ContinuumLocal {
     /// Displacement DOFs per node.
     static constexpr std::size_t NDOF = 3;
     /// Concrete cell element type.
-    using ContElem   = elem::Continuum<Policy, NDOF, KinematicPolicy>;
+    using ContElem   = elem::Continuum<Policy, KinematicPolicy>;
     /// Model of the block, holding concrete cells and truss bars in one element list.
     using MixedModel = Model<Policy, KinematicPolicy, NDOF, MultiElementPolicy>;
     /// Commit, revert and synchronization of the element states at the current solution.

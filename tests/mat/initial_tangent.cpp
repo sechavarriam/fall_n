@@ -330,7 +330,7 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
     SUBCASE("hexahedron, Ko-Bathe concrete") {
         Domain<3> domain;
         build_hexahedron(domain);
-        elem::Continuum<mat::Solid3D, 3> element{
+        elem::Continuum<mat::Solid3D> element{
             &domain.cell(0),
             Material<mat::Solid3D>{mat::InelasticMaterial<mat::KoBathe3D>{30.0},
                                    mat::InelasticUpdate{}}};

@@ -168,6 +168,8 @@ template <typename MaterialPolicy,
     requires Formulation<KinematicPolicy>
 class Continuum {
 public:
+    /// Constitutive space of the bulk points, MaterialPolicy.
+    using space_type = MaterialPolicy;
     /// Kinematic formulation of the element, KinematicPolicy.
     using kinematics_type = KinematicPolicy;
     /// Material of the bulk points, Material<MaterialPolicy>.

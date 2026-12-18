@@ -171,7 +171,7 @@ template <
     typename MaterialPolicy,
     typename KinematicPolicy = fall_n::kin::SmallStrain,
     std::size_t ndofs = MaterialPolicy::dim,
-    typename ElemPolicy = SingleElementPolicy<elem::Continuum<MaterialPolicy, ndofs, KinematicPolicy>>
+    typename ElemPolicy = SingleElementPolicy<elem::Continuum<MaterialPolicy, KinematicPolicy>>
     >
 class Model{
 

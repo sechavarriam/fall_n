@@ -517,7 +517,7 @@ public:
             make_rebar_factory_(steel)->create();
 
         // 2. Heterogeneous element vector.
-        using HexElement = elem::Continuum<Policy, NDOF, kin::SmallStrain>;
+        using HexElement = elem::Continuum<Policy, kin::SmallStrain>;
 
         std::vector<elem::FEM_Element> all_elements;
         all_elements.reserve(sub.domain.num_cells());
