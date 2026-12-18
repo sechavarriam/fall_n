@@ -1,6 +1,7 @@
 // Tests the dynamic analysis pipeline on PETSc TS: time functions and their combinators,
-// boundary and initial conditions, consistent and lumped mass, mass assembly, free,
-// damped and forced vibration, the PVD time-series writer and damping assemblers.
+// boundary and initial conditions, consistent and lumped mass, mass assembly, damped and
+// forced vibration, the PVD time-series writer and damping assemblers. The undamped free
+// vibration is in solve.time_order.
 //
 // Mesh: single hex8 element, unit cube [0,1]³, 2×2×2 Gauss points.
 // BCs: x=0 face clamped (12 DOFs fixed), x=1 face free (4 nodes).
@@ -16,6 +17,7 @@
 #include <petsc.h>
 
 #include "doctest.h"
+#include "paths.hh"
 
 // ── Project headers ───────────────────────────────────────────────────────────
 
@@ -358,81 +360,12 @@ TEST_CASE("mass matrix assembly in the model") {
 
 
 // =============================================================================
-//  SDOF free vibration via DynamicAnalysis
-// =============================================================================
-//
-//  Setup: Unit cube, x=0 clamped, x=1 free.
-//  With E=1000, ν=0, ρ=1, unit cross-section:
-//    Axial stiffness: K = E·A/L = 1000 (for uniform bar)
-//    But with a 3D hex8 element, the effective axial stiffness and mass
-//    depend on the full 3D stiffness matrix and mass matrix.
-//
-//  The checks are qualitative: starting from an initial x-displacement u₀
-//  on the x=1 face with zero velocity, the final displacement is non-zero
-//  and bounded by 10·u₀.
-
-TEST_CASE("free vibration with generalized-alpha") {
-    fall_n::Domain<DIM> D;
-    create_unit_cube(D);
-
-    fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
-    fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
-
-    fall_n::Model<fall_n::mat::Solid3D> M{D, mat};
-    M.fix_x(0.0);
-    M.setup();
-    M.set_density(rho_density);
-
-    // ── Create DynamicAnalysis ──────────────────────────────────────
-
-    fall_n::DynamicAnalysis<fall_n::mat::Solid3D> dyn(&M);
-
-    // ── Set initial conditions: u₀ = 0.001 at x=1 face ─────────────
-
-    fall_n::bc::Pattern<3> bcs;
-    // Initial displacement: 0.001 in x at nodes 1,3,5,7
-    for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-        bcs.add_initial_condition({id, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
-    }
-
-    // No external forces — pure free vibration
-    dyn.set_initial_conditions(bcs);
-
-    // ── Estimate natural frequency ──────────────────────────────────
-    //
-    // For a uniform bar (simplified):
-    //   ω₁ = (π/2L)·√(E/ρ) = (π/2)·√(1000/1) ≈ 49.67 rad/s
-    //   T₁ = 2π/ω₁ ≈ 0.1265 s
-    //
-    // For the 3D hex8 element, the effective frequency will be
-    // somewhat different due to the 3D nature, but on the same order.
-    
-    double omega_est = (M_PI / 2.0) * std::sqrt(E_modulus / rho_density);
-    double T_est = 2.0 * M_PI / omega_est;
-
-    // Solve for 1.5 periods with ~100 steps per period
-    double dt = T_est / 100.0;
-    double t_final = 1.5 * T_est;
-
-    bool ok = dyn.solve(t_final, dt);
-    REQUIRE(ok);
-
-    auto u_final = dyn.nodal_displacement(1);
-    double u_x_final = u_final[0];
-
-    // At t = 1.5·T, for undamped vibration: u ≈ u₀·cos(ω·1.5T) = u₀·cos(3π) = −u₀
-    // But the 3D element's actual frequency differs, so just verify magnitude
-    CHECK(std::abs(u_x_final) < 10.0 * 0.001);
-    CHECK(std::abs(u_x_final) > 1e-10);
-}
-
-
-// =============================================================================
 //  SDOF with Rayleigh damping
 // =============================================================================
 //
-//  Same setup as the undamped free vibration, with Rayleigh damping.
-//  The final amplitude must be below the initial displacement.
+//  Unit cube, x=0 clamped, x=1 face displaced by 0.001 with zero velocity, with Rayleigh
+//  damping. The final amplitude must be below the initial displacement. The undamped
+//  free vibration is checked against its discrete mode in solve.time_order.
 
 TEST_CASE("free vibration with Rayleigh damping") {
     fall_n::Domain<DIM> D;
@@ -532,7 +465,7 @@ TEST_CASE("forced harmonic vibration") {
 // =============================================================================
 
 TEST_CASE("PVD writer") {
-    auto tmp = std::filesystem::temp_directory_path() / "fall_n_test_dynamics";
+    const auto tmp = fall_n::test::out_dir("solve.dynamic_analysis");
     auto base = (tmp / "simulation").string();
 
     fall_n::io::vtk::PvdWriter pvd(base);
@@ -556,9 +489,6 @@ TEST_CASE("PVD writer") {
     // Check that the .pvd file was created
     bool pvd_exists = std::filesystem::exists(tmp / "simulation.pvd");
     CHECK(pvd_exists);
-
-    // Clean up
-    std::filesystem::remove_all(tmp);
 }
 
 

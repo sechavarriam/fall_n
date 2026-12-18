@@ -14,6 +14,10 @@
 //   - the period grows by w dt / theta - 1 = (w dt)^2 / 12 + O(dt^4);
 //   - the energy (m v^2 + k u^2) / 2 is conserved step by step.
 //
+// A second case starts the cube with its x = 0 face held (twelve free degrees of freedom)
+// from its first discrete mode phi, found from the assembled K and M. The modes decouple, so
+// the response is u0 phi cos(w_h t), and the trapezoidal rule gives u0 phi cos(n theta).
+//
 // References:
 //   J. Chung, G. M. Hulbert, A time integration algorithm for structural dynamics with
 //   improved numerical dissipation: the generalized-alpha method, J. Appl. Mech. 60
@@ -27,6 +31,10 @@
 #include "doctest.h"
 #include "record.hh"
 
+#include <Eigen/Dense>
+#include <Eigen/Eigenvalues>
+
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -349,4 +357,128 @@ TEST_CASE("the default integrator is the trapezoidal rule and is second order in
                                   "trapezoidal rule conserves energy, Hughes (2000) 9.3"});
         }
     }
+}
+
+namespace {
+
+// Clamped cube for the modal case: E = 1000, Poisson ratio zero, unit density.
+constexpr double modal_young = 1000.0;
+constexpr double modal_amplitude = 1.0e-3;  // largest initial displacement [L]
+constexpr std::size_t modal_dofs = 12;      // four free nodes, three components each
+
+// 200 steps per period over 1.5 periods. The trapezoidal rule lags the exact phase by
+// n theta - w t = w t (w dt)^2 / 12 + O(dt^4), 7.8e-4 rad at the end, so the gap to
+// u0 phi cos(w_h t) stays below 1e-3 u0.
+constexpr int modal_steps_per_period = 200;
+constexpr double modal_periods = 1.5;
+constexpr double modal_continuous_tol = 1.0e-3;
+
+// The discrete solution u0 phi cos(n theta) holds up to the round-off of the eigenvector
+// and of 300 linear solves (largest measured gap 2.4e-14 u0).
+constexpr double modal_discrete_tol = 1.0e-12;
+
+Eigen::MatrixXd dense(Mat a, PetscInt n)
+{
+    std::vector<PetscInt> rows(static_cast<std::size_t>(n));
+    for (PetscInt i = 0; i < n; ++i) rows[static_cast<std::size_t>(i)] = i;
+    std::vector<PetscScalar> values(static_cast<std::size_t>(n * n));
+    FALL_N_PETSC_CHECK(MatGetValues(a, n, rows.data(), n, rows.data(), values.data()));
+    Eigen::MatrixXd out(n, n);
+    for (PetscInt i = 0; i < n; ++i) {
+        for (PetscInt j = 0; j < n; ++j) {
+            out(i, j) = static_cast<double>(values[static_cast<std::size_t>(i * n + j)]);
+        }
+    }
+    return out;
+}
+
+Eigen::VectorXd to_eigen(Vec v)
+{
+    PetscInt n = 0;
+    VecGetSize(v, &n);
+    const PetscScalar* values = nullptr;
+    VecGetArrayRead(v, &values);
+    Eigen::VectorXd out(n);
+    for (PetscInt i = 0; i < n; ++i) out(i) = static_cast<double>(values[i]);
+    VecRestoreArrayRead(v, &values);
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)") {
+    using Policy = fall_n::mat::Solid3D;
+
+    fall_n::Domain<3> domain;
+    build_cube(domain);
+    fall_n::mat::ContinuumIsotropicElasticMaterial site{modal_young, 0.0};
+    fall_n::Material<Policy> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Model<Policy> model{domain, material};
+    model.fix_x(0.0);
+    model.setup();
+    model.set_density(density);
+
+    fall_n::petsc::OwnedMat stiffness;
+    FALL_N_PETSC_CHECK(DMCreateMatrix(model.dm(), stiffness.ptr()));
+    FALL_N_PETSC_CHECK(MatSetOption(stiffness, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+    FALL_N_PETSC_CHECK(MatZeroEntries(stiffness));
+    model.add_K(stiffness);
+    fall_n::petsc::OwnedMat mass;
+    FALL_N_PETSC_CHECK(DMCreateMatrix(model.dm(), mass.ptr()));
+    FALL_N_PETSC_CHECK(MatSetOption(mass, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+    model.assemble_mass(mass);
+
+    fall_n::petsc::OwnedVec initial;
+    FALL_N_PETSC_CHECK(DMCreateGlobalVector(model.dm(), initial.ptr()));
+    PetscInt n = 0;
+    VecGetSize(initial, &n);
+    REQUIRE(n == static_cast<PetscInt>(modal_dofs));
+
+    Eigen::GeneralizedSelfAdjointEigenSolver<Eigen::MatrixXd> modes(dense(stiffness, n),
+                                                                    dense(mass, n));
+    REQUIRE(modes.info() == Eigen::Success);
+    const double omega = std::sqrt(modes.eigenvalues()(0));
+    Eigen::VectorXd phi = modes.eigenvectors().col(0);
+    phi *= modal_amplitude / phi.cwiseAbs().maxCoeff();
+    for (PetscInt i = 0; i < n; ++i) {
+        FALL_N_PETSC_CHECK(VecSetValue(initial, i, phi(i), INSERT_VALUES));
+    }
+    FALL_N_PETSC_CHECK(VecAssemblyBegin(initial));
+    FALL_N_PETSC_CHECK(VecAssemblyEnd(initial));
+
+    const double period = 2.0 * std::numbers::pi / omega;
+    const double dt = period / modal_steps_per_period;
+    const double theta = trapezoidal_angle(omega, dt);
+
+    fall_n::DynamicAnalysis<Policy> analysis(&model);
+    analysis.set_initial_displacement(initial);
+    double continuous_gap = 0.0;
+    double discrete_gap = 0.0;
+    PetscInt last_step = 0;
+    analysis.set_monitor([&](PetscInt step, double t, Vec U, Vec) {
+        const Eigen::VectorXd u = to_eigen(U);
+        continuous_gap = std::max(continuous_gap,
+                                  (u - phi * std::cos(omega * t)).cwiseAbs().maxCoeff());
+        discrete_gap = std::max(
+            discrete_gap,
+            (u - phi * std::cos(static_cast<double>(step) * theta)).cwiseAbs().maxCoeff());
+        last_step = step;
+    });
+    REQUIRE(analysis.solve(modal_periods * period, dt));
+
+    continuous_gap /= modal_amplitude;
+    discrete_gap /= modal_amplitude;
+    MESSAGE("first discrete mode: w_h = " << omega << " rad/s, period " << period << " s, "
+            << last_step << " steps; largest gap to u0 phi cos(w_h t) " << continuous_gap
+            << " u0, to u0 phi cos(n theta) " << discrete_gap << " u0");
+    CHECK(last_step >= static_cast<PetscInt>(modal_periods * modal_steps_per_period));
+    CHECK(continuous_gap <= modal_continuous_tol);
+    CHECK(discrete_gap <= modal_discrete_tol);
+    fall_n::test::record({test_name, "first-mode free vibration, max |u - u0 phi cos(w_h t)| / u0",
+                          continuous_gap, 0.0, modal_continuous_tol,
+                          "semi-discrete modal solution"});
+    fall_n::test::record({test_name,
+                          "first-mode free vibration, max |u - u0 phi cos(n theta)| / u0",
+                          discrete_gap, 0.0, modal_discrete_tol,
+                          "exact discrete solution of the trapezoidal rule"});
 }
