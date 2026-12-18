@@ -118,7 +118,8 @@ TEST_CASE("seeded and virgin rebar at the first reversal after the transfer") {
     constexpr double expected_percent = 19.7872;     // per cent of |macro|
 
     MacroFiberHistory macro;
-    const auto* last = macro.packet().last_committed();
+    const auto packet = macro.packet();
+    const auto* last = packet.last_committed();
     REQUIRE(last != nullptr);
     MenegottoPintoState seeded{};
     REQUIRE(fe2::history::restore(last->state, seeded, tag));
