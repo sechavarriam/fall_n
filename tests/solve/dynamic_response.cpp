@@ -2,7 +2,13 @@
 // 24 DOFs): free vibration, Rayleigh damping, damping factories, seismic ground motion,
 // forced vibration, J2 plasticity under dynamic loading and the generalized-alpha radius.
 //
-// Time histories are written as CSV files under the system temporary directory.
+// With the face x = 0 held and ν = 0, an equal x displacement of the four nodes of x = 1 is
+// a mode of the discrete model (the reflections y -> 1-y and z -> 1-z and the swap of y and z
+// leave it unchanged, and ν = 0 uncouples it from the transverse motion). Its frequency w_h
+// comes from the assembled K and M; the free-vibration cases check the period and the energy
+// against it.
+//
+// Time histories are written as CSV files under test_output/solve.dynamic_response/.
 
 #include <cmath>
 #include <cstring>
@@ -17,6 +23,7 @@
 #include <petsc.h>
 
 #include "doctest.h"
+#include "paths.hh"
 
 #include "tests/support/library.hh"
 
@@ -41,9 +48,7 @@ static const double T_analytical = 2.0 * M_PI / omega_analytical;
 // =============================================================================
 
 static std::filesystem::path output_dir() {
-    auto dir = std::filesystem::temp_directory_path() / "fall_n_phase5_dynamic";
-    std::filesystem::create_directories(dir);
-    return dir;
+    return fall_n::test::out_dir("solve.dynamic_response");
 }
 
 static void write_csv(const std::string& filename,
@@ -87,15 +92,73 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 // x=1 face node IDs in unit cube
 static const std::vector<std::size_t> X1_NODES = {1, 3, 5, 7};
 
+// Assembled stiffness and mass of a model, and the frequency of a displacement shape.
+struct Operators {
+    fall_n::petsc::OwnedMat K;
+    fall_n::petsc::OwnedMat M;
+};
+
+template <class ModelT>
+static Operators assemble_operators(ModelT& model) {
+    Operators ops;
+    FALL_N_PETSC_CHECK(DMCreateMatrix(model.dm(), ops.K.ptr()));
+    FALL_N_PETSC_CHECK(MatSetOption(ops.K, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+    FALL_N_PETSC_CHECK(MatZeroEntries(ops.K));
+    model.add_K(ops.K);
+    FALL_N_PETSC_CHECK(DMCreateMatrix(model.dm(), ops.M.ptr()));
+    FALL_N_PETSC_CHECK(MatSetOption(ops.M, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+    model.assemble_mass(ops.M);
+    return ops;
+}
+
+// u'Au for a global vector u.
+static double quadratic_form(Mat A, Vec u) {
+    fall_n::petsc::OwnedVec Au;
+    FALL_N_PETSC_CHECK(VecDuplicate(u, Au.ptr()));
+    FALL_N_PETSC_CHECK(MatMult(A, u, Au));
+    PetscScalar value = 0.0;
+    FALL_N_PETSC_CHECK(VecDot(u, Au, &value));
+    return static_cast<double>(value);
+}
+
+// Rayleigh quotient w^2 = u'Ku / u'Mu of a shape u, and |K u - w^2 M u| / |K u|, which is zero
+// when u is a mode.
+struct ModalFrequency {
+    double omega{0.0};
+    double residual{0.0};
+};
+
+static ModalFrequency modal_frequency(const Operators& ops, Vec u) {
+    const double w2 = quadratic_form(ops.K, u) / quadratic_form(ops.M, u);
+    fall_n::petsc::OwnedVec Ku;
+    fall_n::petsc::OwnedVec Mu;
+    FALL_N_PETSC_CHECK(VecDuplicate(u, Ku.ptr()));
+    FALL_N_PETSC_CHECK(VecDuplicate(u, Mu.ptr()));
+    FALL_N_PETSC_CHECK(MatMult(ops.K, u, Ku));
+    FALL_N_PETSC_CHECK(MatMult(ops.M, u, Mu));
+    PetscReal norm_Ku = 0.0;
+    FALL_N_PETSC_CHECK(VecNorm(Ku, NORM_2, &norm_Ku));
+    FALL_N_PETSC_CHECK(VecAXPY(Ku, -w2, Mu));
+    PetscReal norm_r = 0.0;
+    FALL_N_PETSC_CHECK(VecNorm(Ku, NORM_2, &norm_r));
+    return {std::sqrt(w2), static_cast<double>(norm_r / norm_Ku)};
+}
+
 
 // =============================================================================
-//  Free vibration — period via zero-crossing + CSV
+//  Free vibration — period via zero crossings + CSV
 // =============================================================================
 //
-//  x=0 clamped, x=1 face gets IC u_x = u0.
-//  Tracks zero-crossings via monitor to measure oscillation period.
+//  x=0 clamped, x=1 face gets IC u_x = u0, which is the mode of frequency w_h.
+//  The zero crossings of u_x(t) at node 1 give the period.
+//
+//  The trapezoidal rule (TSALPHA2 with spectral radius 1) rotates the modal state by
+//  theta = 2 atan(w_h dt / 2) per step, so the discrete period is 2 pi dt / theta, longer
+//  than 2 pi / w_h by (w_h dt)^2 / 12 = 4.0e-4 here. The measured period is within 1 % of
+//  2 pi / w_h, and within 1e-5 of the discrete period, the error of locating each crossing by
+//  linear interpolation between steps (largest measured 1.1e-6).
 
-TEST_CASE("free vibration oscillates and its period is measured from zero crossings") {
+TEST_CASE("free vibration oscillates with the period of its discrete mode") {
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
@@ -108,6 +171,7 @@ TEST_CASE("free vibration oscillates and its period is measured from zero crossi
     M.fix_x(0.0);
     M.setup();
     M.set_density(rho);
+    const Operators ops = assemble_operators(M);
 
     fall_n::DynamicAnalysis<Policy> dyn(&M);
 
@@ -115,6 +179,11 @@ TEST_CASE("free vibration oscillates and its period is measured from zero crossi
     for (auto nid : X1_NODES)
         bcs.add_initial_condition({nid, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     dyn.set_initial_conditions(bcs);
+
+    const ModalFrequency mode = modal_frequency(ops, dyn.solution());
+    INFO("w_h = " << mode.omega << " rad/s, modal residual " << mode.residual);
+    REQUIRE(mode.residual <= 1e-12);
+    const double T_h = 2.0 * M_PI / mode.omega;
 
     // Track displacement via monitor
     std::vector<double> times, ux_history;
@@ -125,13 +194,12 @@ TEST_CASE("free vibration oscillates and its period is measured from zero crossi
         ux_history.push_back(u[0]);
     });
 
-    double dt = T_analytical / 100.0;
-    double t_final = 1.5 * T_analytical;
+    const double dt = T_analytical / 100.0;
+    const double t_final = 1.5 * T_analytical;
 
-    bool ok = dyn.solve(t_final, dt);
-    CHECK(ok);
+    REQUIRE(dyn.solve(t_final, dt));
 
-    // Count zero-crossings
+    // Zero crossings, located by linear interpolation between steps
     std::vector<double> crossings;
     for (std::size_t i = 1; i < ux_history.size(); ++i) {
         if (ux_history[i-1] * ux_history[i] < 0.0) {
@@ -142,16 +210,17 @@ TEST_CASE("free vibration oscillates and its period is measured from zero crossi
         }
     }
 
-    // With three crossings the period is measured; otherwise the motion must
-    // at least be oscillatory.
-    if (crossings.size() >= 3) {
-        double T_measured = crossings[2] - crossings[0];
-        INFO("T_measured = " << T_measured << ", T_analytical (1D bar) = " << T_analytical);
-        CHECK(T_measured > 0.0);
-        CHECK(T_measured < t_final);
-    } else {
-        CHECK(crossings.size() >= 2);
-    }
+    // t_final = 1.65 T_h: crossings at T_h/4, 3T_h/4 and 5T_h/4
+    REQUIRE(crossings.size() >= 3);
+    const double T_measured = crossings[2] - crossings[0];
+    const double theta = 2.0 * std::atan(0.5 * mode.omega * dt);
+    const double T_discrete = 2.0 * M_PI * dt / theta;
+    MESSAGE("T_measured = " << T_measured << " s, 2 pi / w_h = " << T_h
+            << " s, discrete period " << T_discrete << " s, 1D bar estimate " << T_analytical
+            << " s; relative gaps " << T_measured / T_h - 1.0 << " and "
+            << T_measured / T_discrete - 1.0);
+    CHECK(std::abs(T_measured / T_h - 1.0) <= 1.0e-2);
+    CHECK(std::abs(T_measured / T_discrete - 1.0) <= 1.0e-5);
 
     // CSV output
     write_csv("free_vibration_history.csv",
@@ -162,10 +231,16 @@ TEST_CASE("free vibration oscillates and its period is measured from zero crossi
 
 
 // =============================================================================
-//  Undamped amplitude conservation
+//  Undamped amplitude and energy conservation
 // =============================================================================
+//
+//  Ten periods of the mode. The trapezoidal rule conserves the energy
+//  E = (v'Mv + u'Ku) / 2 of a linear undamped system step by step, so E/E0 - 1 is round-off
+//  of about 900 steps (largest measured 6.2e-14); the bound is 1e-11.
+//  The sampled peaks of u_x stay within u0 cos(theta / 2) and u0, theta = w_h dt being the
+//  phase step between samples.
 
-TEST_CASE("undamped free vibration conserves the amplitude") {
+TEST_CASE("undamped free vibration conserves the amplitude and the energy") {
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
@@ -178,6 +253,7 @@ TEST_CASE("undamped free vibration conserves the amplitude") {
     M.fix_x(0.0);
     M.setup();
     M.set_density(rho);
+    const Operators ops = assemble_operators(M);
 
     fall_n::DynamicAnalysis<Policy> dyn(&M);
 
@@ -187,27 +263,34 @@ TEST_CASE("undamped free vibration conserves the amplitude") {
         bcs.add_initial_condition({nid, {u0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     dyn.set_initial_conditions(bcs);
 
-    double max_ux = 0.0, min_ux = 0.0;
+    const ModalFrequency mode = modal_frequency(ops, dyn.solution());
+    REQUIRE(mode.residual <= 1e-12);
+    const double T_h = 2.0 * M_PI / mode.omega;
+    const double E0 = 0.5 * quadratic_form(ops.K, dyn.solution());
+    REQUIRE(E0 > 0.0);
 
-    dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, Vec /*U*/, Vec /*V*/) {
+    double max_ux = 0.0, min_ux = 0.0, drift = 0.0;
+    dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, Vec U, Vec V) {
         auto u = dyn.nodal_displacement(1);
         max_ux = std::max(max_ux, u[0]);
         min_ux = std::min(min_ux, u[0]);
+        const double energy = 0.5 * (quadratic_form(ops.M, V) + quadratic_form(ops.K, U));
+        drift = std::max(drift, std::abs(energy / E0 - 1.0));
     });
 
-    double dt = T_analytical / 100.0;
-    bool ok = dyn.solve(1.5 * T_analytical, dt);
-    CHECK(ok);
+    const double dt = T_analytical / 100.0;
+    REQUIRE(dyn.solve(10.0 * T_h, dt));
 
-    INFO("u_x range: [" << min_ux << ", " << max_ux << "], u0 = " << u0);
+    const double sampling_floor = std::cos(0.5 * mode.omega * dt);
+    MESSAGE("u_x range [" << min_ux << ", " << max_ux << "], u0 = " << u0
+            << "; max |E/E0 - 1| over ten periods " << drift);
 
-    // Both peaks are reached, so the motion oscillates.
-    CHECK(max_ux > 0.5 * u0);
-    CHECK(min_ux < -0.3 * u0);
-
-    // No significant decay.
-    double max_amp = std::max(max_ux, -min_ux);
-    CHECK(max_amp > 0.8 * u0);
+    // Both peaks are reached and neither grows nor decays.
+    CHECK(max_ux <= u0 * (1.0 + 1e-12));
+    CHECK(max_ux >= u0 * sampling_floor);
+    CHECK(-min_ux <= u0 * (1.0 + 1e-12));
+    CHECK(-min_ux >= u0 * sampling_floor);
+    CHECK(drift <= 1.0e-11);
 }
 
 
