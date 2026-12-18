@@ -65,11 +65,11 @@ constexpr std::size_t num_elements = 20;
 constexpr double tolerance = 1.0e-3;  // on the relative error of the tip deflection [-]
 
 // Two-node beam with small rotations; six DOFs per node (u_x, u_y, u_z, theta_x, theta_y,
-// theta_z). SingleElementPolicy, the storage of one element type, comes with Model.hh.
+// theta_z). The model stores the elements by value and takes its space and its six DOFs per
+// node from the element.
 using BeamElement = elem::Beam<mat::Timoshenko3D, 3>;
-using BeamPolicy  = SingleElementPolicy<BeamElement>;
-using BeamModel   = Model<mat::Timoshenko3D, kin::SmallStrain, 6, BeamPolicy>;
-using Analysis    = LinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, BeamPolicy>;
+using BeamModel   = Model<BeamElement>;
+using Analysis    = LinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, BeamElement>;
 
 // Closed-form Timoshenko deflection w(x) of the cantilever [m].
 double reference_deflection(double x) {

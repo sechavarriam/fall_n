@@ -7,8 +7,9 @@ two-way.
 ## What it shows
 
 - A macro cantilever of two-node Timoshenko beam elements (`elem::Beam`, one section point
-  per element, at mid-span) with an elastic section. The elements are stored as
-  `elem::StructuralElement` so that `fe2::BeamBridge` can read and write their sections.
+  per element, at mid-span) with an elastic section. The model stores the beams by value,
+  built from the domain and the section material like any other model, and `fe2::BeamBridge`
+  reads and writes their sections.
 - Downscaling: `fe2::BeamBridge::extract_ends` reads the end sections of a beam element, and
   `fe2::Coordinator` builds a hexahedral prism on that element. `fe2::ContinuumLocal` moves
   both end faces of the prism as rigid planes and solves it.

@@ -63,9 +63,8 @@ constexpr std::size_t nodes_per_element = 4;
 constexpr std::size_t top = num_elements * (nodes_per_element - 1);  // id of the top node
 
 using Element     = elem::TimoshenkoBeam<nodes_per_element>;
-using Policy      = SingleElementPolicy<Element>;
-using ColumnModel = Model<mat::Timoshenko3D, kin::SmallStrain, 6, Policy>;
-using Analysis    = NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, Policy>;
+using ColumnModel = Model<Element>;
+using Analysis    = NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, Element>;
 
 // Top displacement u_x at the end of every lateral step, from 0 at step 0 [m].
 std::vector<double> lateral_protocol() {

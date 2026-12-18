@@ -35,7 +35,6 @@
 #include <petscsys.h>
 
 #include <fall_n/Domain.hh>
-#include <fall_n/Element.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/NonlinearAnalysis.hh>
@@ -79,13 +78,12 @@ constexpr std::array<std::size_t, 2> coupled{0, 4};          // elements with a 
 constexpr int num_steps = 2;                                 // load steps
 constexpr std::array<double, 3> tip_force{0.5, 0.05, 0.02};  // F_x, F_y, F_z [MN]
 
-// Two-node beam with small rotations, stored as a type-erased StructuralElement, which is what
-// BeamBridge reads and writes.
+// Two-node beam with small rotations. The macro model stores the beams by value, built from the
+// domain and the section material like any other model, and BeamBridge reads and writes them.
 using BeamElement = elem::Beam<mat::Timoshenko3D, 3>;
-using FramePolicy = SingleElementPolicy<elem::StructuralElement>;
-using FrameModel  = Model<mat::Timoshenko3D, kin::SmallStrain, 6, FramePolicy>;
-using MacroSolver = NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, FramePolicy>;
-using MacroBridge = fe2::BeamBridge<FrameModel, BeamElement>;
+using MacroModel  = Model<BeamElement>;
+using MacroSolver = NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, BeamElement>;
+using MacroBridge = fe2::BeamBridge<MacroModel, BeamElement>;
 using Block       = fe2::ContinuumLocal<>;      // hexahedral prism, small strains
 using SiteModel   = fe2::ConjugateLocal<Block>;  // the prism, read at mid-span
 using TwoScale    = fe2::Analysis<MacroSolver, MacroBridge, SiteModel, fe2::SerialExecutor>;
@@ -124,9 +122,7 @@ std::optional<Eigen::Vector3d> run(std::string_view name,
 
     const Material<mat::Timoshenko3D> material{
         mat::TimoshenkoBeamMaterial3D{E, G, A, Iy, Iz, J, kappa, kappa}, mat::ElasticUpdate{}};
-    FramePolicy::container_type elements;
-    for (auto& cell : domain.cells()) elements.emplace_back(BeamElement{&cell, material});
-    FrameModel model{domain, std::move(elements)};
+    MacroModel model{domain, material};
     model.fix_x(0.0);
     model.setup();
     model.add_load(num_elements, tip_force[0], tip_force[1], tip_force[2], 0.0, 0.0, 0.0);

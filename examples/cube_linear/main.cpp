@@ -61,7 +61,7 @@ int run() {
         fall_n::mat::ContinuumIsotropicElasticMaterial{E, nu}, fall_n::mat::ElasticUpdate{}};
 
     // One small-strain continuum element per cell, all with the same material.
-    fall_n::Model<fall_n::mat::Solid3D> model{domain, material};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> model{domain, material};
 
     // Symmetry planes: each one holds only the displacement normal to it.
     model.prescribe(fall_n::bc::PlaneSelector{0, 0.0}, 0);  // u_x = 0 on x = 0
