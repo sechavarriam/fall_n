@@ -76,15 +76,16 @@ namespace fall_n {
 /// Every member that calls PETSc throws petsc::Error when a call fails, and raises again an
 /// exception thrown inside a TS callback (FALL_N_PETSC_CHECK).
 ///
-/// \tparam MaterialPolicy   constitutive space of the material; it fixes dim
-/// \tparam KinematicPolicy  kinematic formulation of the elements, kin::SmallStrain by default
-/// \tparam ndofs            degrees of freedom per node, MaterialPolicy::dim by default
-/// \tparam ElemPolicy       element storage policy of the Model, a std::vector of
-///                          elem::Continuum by default
-template <typename MaterialPolicy,
+/// \tparam Space            constitutive space of the model, Model::space_type
+/// \tparam KinematicPolicy  kinematic formulation of the default element, kin::SmallStrain by
+///                          default; not read when ElementType is given
+/// \tparam ndof             degrees of freedom per node of the model, Space::dim by default
+/// \tparam ElementType      element type of the model, elem::Continuum<Space, KinematicPolicy>
+///                          by default; the analysis solves Model<ElementType, Space, ndof>
+template <typename Space,
           typename KinematicPolicy = kin::SmallStrain,
-          std::size_t ndofs = MaterialPolicy::dim,
-          typename ElemPolicy = SingleElementPolicy<elem::Continuum<MaterialPolicy, KinematicPolicy>>>
+          std::size_t ndof = Space::dim,
+          typename ElementType = elem::Continuum<Space, KinematicPolicy>>
 class DynamicAnalysis {
 public:
     /// Tag type of the analysis route, implicit second-order dynamics.
@@ -98,8 +99,8 @@ public:
         solve::canonical_analysis_route_audit_scope(analysis_route_kind);
 
 private:
-    using ModelT = Model<MaterialPolicy, KinematicPolicy, ndofs, ElemPolicy>;  ///< model type
-    static constexpr auto dim = MaterialPolicy::dim;  ///< spatial dimension of the model
+    using ModelT = Model<ElementType, Space, ndof>;  ///< model type
+    static constexpr auto dim = ModelT::dim;          ///< spatial dimension of the model
 
 public:
     using model_type = ModelT;                             ///< model type the analysis solves

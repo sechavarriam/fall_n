@@ -80,15 +80,16 @@ namespace fall_n {
 /// The analysis keeps a pointer to the model, which must outlive it (not checked). It is built
 /// in place and is neither copyable nor movable.
 ///
-/// \tparam MaterialPolicy   constitutive space of the material; it fixes dim
-/// \tparam KinematicPolicy  kinematic formulation of the elements, kin::SmallStrain by default
-/// \tparam ndofs            degrees of freedom per node, MaterialPolicy::dim by default
-/// \tparam ElemPolicy       element storage policy of the Model, SingleElementPolicy or
-///                          MultiElementPolicy; by default a std::vector of elem::Continuum
-template <typename MaterialPolicy,
+/// \tparam Space            constitutive space of the model, Model::space_type
+/// \tparam KinematicPolicy  kinematic formulation of the default element, kin::SmallStrain by
+///                          default; not read when ElementType is given
+/// \tparam ndof             degrees of freedom per node of the model, Space::dim by default
+/// \tparam ElementType      element type of the model, elem::Continuum<Space, KinematicPolicy>
+///                          by default; the analysis solves Model<ElementType, Space, ndof>
+template <typename Space,
           typename KinematicPolicy = kin::SmallStrain,
-          std::size_t ndofs = MaterialPolicy::dim,
-          typename ElemPolicy = SingleElementPolicy<elem::Continuum<MaterialPolicy, KinematicPolicy>>>
+          std::size_t ndof = Space::dim,
+          typename ElementType = elem::Continuum<Space, KinematicPolicy>>
 class NonlinearAnalysis {
 public:
     /// Compile-time tag of the solution route of this analysis, the incremental Newton route.
@@ -105,11 +106,11 @@ public:
 
 private:
     /// Model type that the analysis solves.
-    using ModelT = Model<MaterialPolicy, KinematicPolicy, ndofs, ElemPolicy>;
+    using ModelT = Model<ElementType, Space, ndof>;
     /// Element type stored by the model.
     using ElementT = typename ModelT::element_type;
-    /// Spatial dimension of the material, MaterialPolicy::dim.
-    static constexpr auto dim = MaterialPolicy::dim;
+    /// Spatial dimension of the model, ModelT::dim.
+    static constexpr auto dim = ModelT::dim;
 
 public:
     /// Model type that the analysis solves.

@@ -89,16 +89,16 @@ struct ArcReport {
 /// Only a converged step commits the material state; a failed one rolls back u and λ and
 /// reverts the trial state of the elements.
 ///
-/// \tparam MaterialPolicy   constitutive space of the material, as in Model; it fixes dim
-/// \tparam KinematicPolicy  kinematic formulation of the elements, kin::SmallStrain by default
-/// \tparam ndofs            degrees of freedom per node, MaterialPolicy::dim by default
-/// \tparam ElemPolicy       element storage policy of the Model, SingleElementPolicy or
-///                          MultiElementPolicy (not checked here)
-template <typename MaterialPolicy,
+/// \tparam Space            constitutive space of the model, Model::space_type
+/// \tparam KinematicPolicy  kinematic formulation of the default element, kin::SmallStrain by
+///                          default; not read when ElementType is given
+/// \tparam ndof             degrees of freedom per node of the model, Space::dim by default
+/// \tparam ElementType      element type of the model, elem::Continuum<Space, KinematicPolicy>
+///                          by default; the analysis solves Model<ElementType, Space, ndof>
+template <typename Space,
           typename KinematicPolicy = kin::SmallStrain,
-          std::size_t ndofs = MaterialPolicy::dim,
-          typename ElemPolicy = SingleElementPolicy<
-              elem::Continuum<MaterialPolicy, KinematicPolicy>>>
+          std::size_t ndof = Space::dim,
+          typename ElementType = elem::Continuum<Space, KinematicPolicy>>
 class ArcLength {
 public:
     /// Tag that AnalysisRouteTaggedSolver detects: this solver follows the arc-length route.
@@ -113,7 +113,7 @@ public:
         canonical_analysis_route_audit_scope(analysis_route_kind);
 
     /// Model the solver drives.
-    using ModelT   = Model<MaterialPolicy, KinematicPolicy, ndofs, ElemPolicy>;
+    using ModelT   = Model<ElementType, Space, ndof>;
     /// Element type stored by the model.
     using ElementT = typename ModelT::element_type;
     /// Same as ModelT, under the name the solver concepts read.

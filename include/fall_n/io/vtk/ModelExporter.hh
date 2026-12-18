@@ -1455,8 +1455,8 @@ private:
 
     /// Same average as spr_average_to_nodes, with the cells taken from domain.cells().
     ///
-    /// It serves the type-erased elements (elem::FEM_Element in a MultiElementPolicy model),
-    /// which give no access to their cell. The field must follow the order of the domain cells.
+    /// It serves the type-erased elements (a Model of elem::FEM_Element), which give no access
+    /// to their cell. The field must follow the order of the domain cells.
     ///
     /// \param name        nodal array name
     /// \param gauss_data  field at the integration points, ncomp values per point, in the order
@@ -2256,8 +2256,8 @@ public:
         }
         // ── Type-erased elements: records from fields(u) ────────────
         //
-        //  An element type without material_points() (elem::FEM_Element in a
-        //  MultiElementPolicy model) returns one record per material point
+        //  An element type without material_points() (a Model of
+        //  elem::FEM_Element) returns one record per material point
         //  from fields(u). An element that does not export returns none and
         //  its integration points get zero strain and stress.
         //

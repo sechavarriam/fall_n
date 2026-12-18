@@ -14,7 +14,6 @@
 
 #include <fall_n/Domain.hh>
 #include <fall_n/elem/Beam.hh>
-#include <fall_n/elem/detail/ElementPolicy.hh>
 #include <fall_n/elem/detail/ShellElement.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/Material.hh>
@@ -34,8 +33,7 @@ namespace fall_n::elem {
 ///     .set_frame_material("Beams",   beam_material)
 ///     .set_shell_material("Slabs",   slab_material)
 ///     .build_elements(domain);
-/// // A Model with SingleElementPolicy<StructuralElement> takes the elements through its
-/// // constructor for pre-built elements.
+/// // A FrameModel takes the elements through its constructor for pre-built elements.
 /// \endcode
 ///
 /// \tparam FrameElemT   frame element, a model of FiniteElement constructible from
@@ -59,10 +57,9 @@ public:
     using frame_material_type = Material<FrameMatPol>;
     /// Material registered for a shell group.
     using shell_material_type = Material<ShellMatPol>;
-    /// Element storage policy of the Model that takes the elements.
-    using policy_type         = SingleElementPolicy<StructuralElement>;
-    /// Container that build_elements returns, a std::vector of StructuralElement.
-    using container_type      = typename policy_type::container_type;
+    /// Container that build_elements returns, a std::vector of StructuralElement, the
+    /// container_type of FrameModel.
+    using container_type      = std::vector<StructuralElement>;
 
     /// Registers the frame material of a physical group; a second call for the same group
     /// replaces it.

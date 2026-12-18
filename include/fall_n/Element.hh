@@ -78,14 +78,15 @@ struct PointSnapshot {
 
 /// Value-semantic handle that holds any FiniteElement behind a virtual interface.
 ///
-/// MultiElementPolicy stores a std::vector of FEM_Element, so one Model can mix element types
-/// (a continuum with embedded trusses, for example). The handle owns one Holder<T> on the heap
+/// Model<FEM_Element, Space, ndof> stores a std::vector of FEM_Element, so one Model can mix
+/// element types (a continuum with embedded trusses, for example); the handle declares no
+/// space_type and no ndof, so the model names them. The handle owns one Holder<T> on the heap
 /// through impl_ and pays one virtual dispatch per call. Copying deep-copies the element,
 /// material state included, through Interface::clone; moving transfers the holder. The members
 /// of FiniteElement are pure virtual in Interface. The other members (local-vector assembly,
 /// mass, output) forward to the element when it provides them and otherwise return the empty
-/// or zero defaults of Interface. When every element has the same type, SingleElementPolicy
-/// stores that type directly and avoids the dispatch.
+/// or zero defaults of Interface. When every element has the same type, a Model of that type
+/// stores it directly and avoids the dispatch.
 ///
 /// A moved-from handle holds no element and must not be called (not checked).
 class FEM_Element {
@@ -550,13 +551,14 @@ namespace fall_n::elem {
 
 /// Value-semantic handle for frame and shell elements, with typed access to the held element.
 ///
-/// SingleElementPolicy<StructuralElement> stores the frame and shell elements of a structural
-/// model in one std::vector, as FrameBuilder builds them. The handle has the layout and the
-/// value semantics of FEM_Element (Interface, Holder, impl_) and adds what structural output and
-/// reconstruction need: the section snapshots of the element, its dynamic type and a downcast
-/// to it. It does not forward fields, point_snapshots or field_snapshots. The constructor
-/// accepts any FiniteElement, so nothing keeps a continuum element out of it; a model that
-/// mixes continuum and frame elements uses MultiElementPolicy and FEM_Element.
+/// FrameModel, Model<StructuralElement, mat::Timoshenko3D, 6>, stores the frame and shell
+/// elements of a structural model in one std::vector, as FrameBuilder builds them. The handle
+/// has the layout and the value semantics of FEM_Element (Interface, Holder, impl_) and adds
+/// what structural output and reconstruction need: the section snapshots of the element, its
+/// dynamic type and a downcast to it. It does not forward fields, point_snapshots or
+/// field_snapshots, and it declares no space_type and no ndof. The constructor accepts any
+/// FiniteElement, so nothing keeps a continuum element out of it; a model that mixes continuum
+/// and frame elements stores FEM_Element.
 ///
 /// A moved-from handle holds no element and must not be called (not checked).
 class StructuralElement {

@@ -27,7 +27,7 @@
 #include <fall_n/Material.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/elem/Continuum.hh>
-#include <fall_n/elem/detail/ElementPolicy.hh>
+#include <fall_n/Element.hh>
 #include <fall_n/bc/traction.hh>
 #include <fall_n/elem/Mass.hh>
 #include <fall_n/kin.hh>
@@ -156,44 +156,52 @@ namespace fall_n {
 /// to a value, add_load adds a nodal force; loads() and prescribed() hold them. The stiffness
 /// operators keep their symbols: K (linear), K_T (tangent).
 ///
+/// The element type fixes the model: a concrete element (elem::Continuum, elem::Beam,
+/// elem::Shell, xfem::Continuum, ...) declares space_type and ndof, from which the model takes
+/// its space and its DOF count, and it carries its own kinematic formulation (kinematics_type).
+/// A model that mixes element types stores a type-erased handle, elem::FEM_Element or
+/// elem::StructuralElement, which declares neither, so the model names both (FrameModel for
+/// frames).
+///
 /// The model keeps a pointer to the domain, which must outlive it.
 ///
-/// \tparam MaterialPolicy   constitutive space of the material (space_type); it fixes dim
-/// \tparam KinematicPolicy  kinematic formulation of the elements (kinematics_type),
-///                          kin::SmallStrain by default
-/// \tparam ndofs            degrees of freedom per node taken by the array overloads of
-///                          prescribe and constrain_where; MaterialPolicy::dim by default, a
-///                          solid with dim displacements per node
-/// \tparam ElemPolicy       element storage policy, SingleElementPolicy or MultiElementPolicy
-///                          (ElementPolicyLike, not checked here); by default a std::vector of
-///                          elem::Continuum
+/// \tparam ElementType  element of the model, a FiniteElement stored by value in a std::vector
+/// \tparam Space        constitutive space of the material that the generating constructors copy
+///                      into the elements (material_type); ElementType::space_type by default
+/// \tparam Ndof         degrees of freedom per node taken by the array overloads of prescribe
+///                      and constrain_where (ndof); ElementType::ndof by default
 template <
-    typename MaterialPolicy,
-    typename KinematicPolicy = fall_n::kin::SmallStrain,
-    std::size_t ndofs = MaterialPolicy::dim,
-    typename ElemPolicy = SingleElementPolicy<elem::Continuum<MaterialPolicy, KinematicPolicy>>
+    typename ElementType,
+    typename Space = typename ElementType::space_type,
+    std::size_t Ndof = ElementType::ndof
     >
 class Model{
 
 public:    
-    /// Constitutive space of the material, MaterialPolicy.
-    using space_type = MaterialPolicy;
-    /// Kinematic formulation of the elements, KinematicPolicy.
-    using kinematics_type = KinematicPolicy;
-    /// Element storage policy, ElemPolicy.
-    using element_policy_type  = ElemPolicy;
+    /// Constitutive space of the model, Space.
+    using space_type = Space;
     /// Material handle that the generating constructors copy into each element.
-    using material_type         = fall_n::Material<MaterialPolicy>;
-    /// Element type stored by the policy.
-    using element_type      = typename ElemPolicy::element_type;
-    /// Container of the elements, as the policy defines it.
-    using container_type    = typename ElemPolicy::container_type;
+    using material_type         = fall_n::Material<Space>;
+    /// Element type of the model, ElementType.
+    using element_type      = ElementType;
+    /// Container of the elements, a std::vector of ElementType.
+    using container_type    = std::vector<ElementType>;
     /// Constraints by node: plex id of the node → (local DOF indices in increasing order,
     /// prescribed values), the value at position k belonging to the index at position k.
     using constraints_type = std::map<PetscInt, std::pair<std::vector<PetscInt>, std::vector<PetscScalar>>>; 
     
-    /// Spatial dimension [-], MaterialPolicy::dim.
-    static constexpr std::size_t dim{MaterialPolicy::dim};
+    /// Spatial dimension [-]: ElementType::dim when the element declares it publicly (the truss,
+    /// whose law works in the one-dimensional mat::Uniaxial), Space::dim otherwise.
+    static constexpr std::size_t dim = [] {
+        if constexpr (requires { { ElementType::dim } -> std::convertible_to<std::size_t>; }) {
+            return static_cast<std::size_t>(ElementType::dim);
+        } else {
+            return static_cast<std::size_t>(Space::dim);
+        }
+    }();
+    /// Degrees of freedom per node taken by the array overloads of prescribe and
+    /// constrain_where, Ndof.
+    static constexpr std::size_t ndof = Ndof;
     /// Callback run on the domain after the elements declared the degrees of freedom of their
     /// nodes and before the section is laid out, so that it can add degrees of freedom of its own.
     using dof_hook_type     = std::function<void(fall_n::Domain<dim>&)>;
@@ -351,15 +359,15 @@ private:
     /// Cuthill–McKee) is applied.
     void index_dofs(){
         PetscSection local_section;
-        PetscInt ndof, offset;
+        PetscInt num_dofs, offset;
 
         DMGetLocalSection(domain_->plex.dm, &local_section);
         for (auto &node : domain_->nodes()){
 
-            PetscSectionGetDof   (local_section, node.plex_id.value(), &ndof  );
+            PetscSectionGetDof   (local_section, node.plex_id.value(), &num_dofs);
             PetscSectionGetOffset(local_section, node.plex_id.value(), &offset);
 
-            node.set_dof_index(std::ranges::iota_view{offset, offset + ndof});
+            node.set_dof_index(std::ranges::iota_view{offset, offset + num_dofs});
         }
     };
 
@@ -395,7 +403,7 @@ public:
     /// indices of the degrees of freedom in the nodes (index_dofs).
     ///
     /// First it drops every constrained index that is not below the DOF count of its node
-    /// (the array overloads of prescribe write ndofs indices, which may exceed it), and a node
+    /// (the array overloads of prescribe write ndof indices, which may exceed it), and a node
     /// left without constrained indices loses its entry.
     ///
     /// \pre called once, by setup() (not checked)
@@ -622,7 +630,7 @@ public:
                                  std::vector<PetscScalar>(num_dofs, 0.0)};
     }
 
-    /// Prescribes the first ndofs degrees of freedom of a node, replacing any earlier
+    /// Prescribes the first ndof degrees of freedom of a node, replacing any earlier
     /// constraint on it.
     ///
     /// \param node_idx  user id of the node
@@ -630,12 +638,12 @@ public:
     ///                  rotations; setup() drops those beyond the DOF count of the node
     /// \pre setup() has not run yet (not checked)
     void prescribe(std::size_t node_idx,
-                        const std::array<double, ndofs>& values) noexcept
+                        const std::array<double, ndof>& values) noexcept
     {
         auto& node    = domain_->node(node_idx);
         auto  plex_id = node.plex_id.value();
 
-        auto dofs_idx = std::vector<PetscInt>(ndofs);
+        auto dofs_idx = std::vector<PetscInt>(ndof);
         std::iota(dofs_idx.begin(), dofs_idx.end(), 0);
 
         auto vals = std::vector<PetscScalar>(values.begin(), values.end());
@@ -679,12 +687,12 @@ public:
         }
     }
 
-    /// Prescribes the first ndofs degrees of freedom of every node that the selector accepts,
+    /// Prescribes the first ndof degrees of freedom of every node that the selector accepts,
     /// with the array overload of prescribe.
     template <typename Selector>
         requires std::predicate<Selector&, const fall_n::Node<dim>&>
     void constrain_where(Selector&& sel,
-                         const std::array<double, ndofs>& values) noexcept
+                         const std::array<double, ndof>& values) noexcept
     {
         for (const auto& node : domain_->nodes()) {
             if (sel(node)) {
@@ -1036,8 +1044,8 @@ public:
     /// Takes pre-built elements and lays out the degrees of freedom as the first constructor
     /// does.
     ///
-    /// For element types not built from (cell, material), such as the StructuralElement
-    /// container that FrameBuilder makes.
+    /// For element types not built from (cell, material), such as the elements of a FrameModel
+    /// that FrameBuilder makes, or a truss that also takes an area.
     ///
     /// \param domain           the domain; the model keeps a pointer to it
     /// \param pre_built        the elements, moved in; their cells belong to domain (not checked)
@@ -1112,5 +1120,13 @@ public:
     ~Model() = default;
 
 };
+
+/// Model of frame and shell elements behind the type-erased elem::StructuralElement handle, as
+/// elem::FrameBuilder makes them, in the 3D Timoshenko beam space with six DOFs per node.
+///
+/// The handle declares no space and no DOF count, so the alias names them: mat::Timoshenko3D
+/// (shell elements, whose space is mat::Shell3D, share its dimension and DOF count) and 6.
+/// fe2::BeamBridge reads its beams through StructuralElement::as.
+using FrameModel = Model<elem::StructuralElement, mat::Timoshenko3D, 6>;
 
 }  // namespace fall_n
