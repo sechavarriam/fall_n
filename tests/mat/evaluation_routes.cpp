@@ -274,7 +274,7 @@ CycleResult drive_element(const Material<mat::Solid3D>& material, double amplitu
     domain.add_cell<mesh::Lagrange<3, 2, 2, 2>>(gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     domain.build();
 
-    Model<mat::Solid3D, kin::SmallStrain, 3> model{domain, material};
+    Model<elem::Continuum<mat::Solid3D, kin::SmallStrain>> model{domain, material};
     model.setup();
     auto& element = model.elements()[0];
 

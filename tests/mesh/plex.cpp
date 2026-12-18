@@ -10,9 +10,7 @@ namespace {
 
 using BeamElem = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
 using ShellElem = ShellElement<fall_n::mat::Shell3D>;
-using StructuralPolicy = SingleElementPolicy<fall_n::elem::StructuralElement>;
-using StructuralModel =
-    fall_n::Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, 6, StructuralPolicy>;
+using StructuralModel = fall_n::FrameModel;
 
 // One two-node beam and one four-node shell sharing an edge.
 fall_n::Domain<3> make_mixed_domain() {
@@ -111,7 +109,7 @@ TEST_CASE("structural model layout puts the DOFs on depth-zero vertices") {
     fall_n::mat::MindlinShellMaterial shell_relation{26000.0, 0.20, 0.18};
     fall_n::Material<fall_n::mat::Shell3D> shell_material{shell_relation, fall_n::mat::ElasticUpdate{}};
 
-    StructuralPolicy::container_type elements;
+    StructuralModel::container_type elements;
     elements.emplace_back(BeamElem{std::addressof(domain.cell(0)), beam_material});
     elements.emplace_back(ShellElem{std::addressof(domain.cell(1)), shell_material});
 

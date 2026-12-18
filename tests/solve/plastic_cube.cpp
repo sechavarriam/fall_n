@@ -18,7 +18,6 @@
 // ── Constants ────────────────────────────────────────────────────────────────
 
 static constexpr std::size_t DIM  = 3;
-static constexpr std::size_t NDOF = DIM;
 
 static constexpr double E_mod   = 200.0;
 static constexpr double nu      = 0.3;
@@ -84,7 +83,7 @@ static CurveRun run_elastic_reference() {
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{E_mod, nu};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix_z(0.0);
     M.setup();
 
@@ -114,7 +113,7 @@ static CurveRun run_j2_incremental() {
     fall_n::mat::J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix_z(0.0);
     M.setup();
 
@@ -266,7 +265,7 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
     fall_n::mat::J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix_z(0.0);
     M.setup();
 
@@ -317,7 +316,7 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
     fall_n::mat::J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix_z(0.0);
     M.setup();
 
@@ -366,7 +365,7 @@ TEST_CASE("loading leaves accumulated plastic strain") {
     fall_n::mat::J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix_z(0.0);
     M.setup();
 
@@ -402,7 +401,7 @@ TEST_CASE("PETSc RAII wrappers are destroyed without abort") {
         fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{E_mod, nu};
         fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
         M.fix_z(0.0);
         M.setup();
         apply_z_traction(M, 1.0);

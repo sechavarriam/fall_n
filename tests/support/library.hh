@@ -43,7 +43,6 @@
 #include <fall_n/elem/detail/ShellElement.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/elem/Shell.hh>
-#include <fall_n/elem/detail/ElementPolicy.hh>
 
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>

@@ -440,22 +440,23 @@ namespace {
 // force P at the top when P ≠ 0.
 Eigen::MatrixXd stiffness_damping(double P)
 {
-    using Policy = SingleElementPolicy<elem::StructuralElement>;
     Domain<3> domain;
     build_line(domain, 2, 3.2);
-    Policy::container_type elements;
+    FrameModel::container_type elements;
     elements.emplace_back(elem::Beam<mat::Timoshenko3D, 3>{&domain.cell(0), rc_column()});
-    Model<mat::Timoshenko3D, kin::SmallStrain, 6, Policy> model{domain, std::move(elements)};
+    FrameModel model{domain, std::move(elements)};
     model.fix_z(0.0);
     model.setup();
 
     if (P != 0.0) {
         model.add_load(1, 0.0, 0.0, P, 0.0, 0.0, 0.0);
-        NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, Policy> preload{&model};
+        NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, elem::StructuralElement>
+            preload{&model};
         REQUIRE(preload.solve_incremental(4, 4));
     }
 
-    DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, Policy> dynamics{&model};
+    DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, elem::StructuralElement>
+        dynamics{&model};
     dynamics.set_density(2.4e-3);
     dynamics.set_rayleigh_damping(0.0, 1.0);
     dynamics.setup();

@@ -493,7 +493,7 @@ struct BlockResult {
 // TL, Almansi and sigma for UL).
 template <typename Policy>
 BlockResult solve_block(Law law, const Mat3& F) {
-    using ModelT  = fall_n::Model<fall_n::mat::Solid3D, Policy, 3>;
+    using ModelT  = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, Policy>>;
     using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, Policy>;
     constexpr bool total = std::same_as<Policy, fall_n::kin::TotalLagrangian>;
 

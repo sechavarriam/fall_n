@@ -346,7 +346,7 @@ MeshNodes build_tet_mesh(fall_n::Domain<3>& D, const VertexGrid& g) {
 
 // Solves the solid patch on D and checks nodes and integration points.
 void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh) {
-    using ModelT  = fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, 3>;
+    using ModelT  = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
     using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
 
     fall_n::mat::ContinuumIsotropicElasticMaterial site{kE, kNu};
@@ -423,9 +423,9 @@ Vec3 line_origin() { return Vec3(0.3, -0.2, 0.1); }
 // Straight chain of NN-node bars along the axis; node id = e (NN - 1) + local index.
 template <std::size_t NN>
 void run_truss_patch(const std::vector<double>& s) {
-    using ModelT  = fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, 3, MultiElementPolicy>;
+    using ModelT  = fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, 3>;
     using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain,
-                                              3, MultiElementPolicy>;
+                                              3, fall_n::elem::FEM_Element>;
 
     REQUIRE((s.size() - 1) % (NN - 1) == 0);
     const std::size_t ne = (s.size() - 1) / (NN - 1);
@@ -569,9 +569,8 @@ std::vector<double> build_beam_chain(fall_n::Domain<3>& D, const std::vector<dou
 
 template <typename ElemT, typename KinematicT, std::size_t N, typename IntegratorT>
 void run_beam_patch(const BeamField& field) {
-    using PolicyT = SingleElementPolicy<ElemT>;
-    using ModelT  = fall_n::Model<fall_n::mat::Timoshenko3D, KinematicT, 6, PolicyT>;
-    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, KinematicT, 6, PolicyT>;
+    using ModelT  = fall_n::Model<ElemT>;
+    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, KinematicT, 6, ElemT>;
 
     const Vec3 t = line_axis();
     fall_n::Domain<3> D;
@@ -813,10 +812,9 @@ std::array<double, 8> shell_resultants(const std::array<double, 8>& e) {
 
 template <typename ElemT, std::size_t P>
 void run_shell_patch(const Plate& plate, const ShellField& field) {
-    using PolicyT = SingleElementPolicy<ElemT>;
-    using ModelT  = fall_n::Model<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
+    using ModelT  = fall_n::Model<ElemT>;
     using SolverT =
-        fall_n::NonlinearAnalysis<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
+        fall_n::NonlinearAnalysis<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, ElemT>;
 
     fall_n::Domain<3> D;
     const PlateNodes mesh = build_plate_mesh<P>(D, plate);

@@ -34,7 +34,6 @@ constexpr bool approx(double a, double b, double tol = 1e-10) {
 const std::string MESH = fall_n::test::data("beam_box.msh").string();
 
 constexpr std::size_t DIM  = 3;
-constexpr std::size_t NDOF = DIM;
 
 // Material
 constexpr double E_mod = 200.0;
@@ -44,7 +43,7 @@ constexpr double nu    = 0.3;
 constexpr double X_FIXED = 0.0;
 constexpr double X_TIP   = 10.0;
 
-using BeamModel = fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF>;
+using BeamModel = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
 
 // Largest |u_i| over the local solution vector.
 template <typename ModelT>

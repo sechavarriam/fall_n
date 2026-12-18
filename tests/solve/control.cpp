@@ -16,7 +16,6 @@
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 static constexpr std::size_t DIM  = 3;
-static constexpr std::size_t NDOF = DIM;
 
 // ── Helper: create a single-hex unit cube domain ──────────────────────────────
 
@@ -50,7 +49,7 @@ TEST_CASE("default load control solves the load steps") {
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -76,7 +75,7 @@ TEST_CASE("explicit load control solves the load steps") {
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -105,7 +104,7 @@ TEST_CASE("displacement control on a single dof") {
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
 
     // Fix left face (x = 0)
     M.fix_x(0.0);
@@ -171,7 +170,7 @@ TEST_CASE("displacement control on several dofs") {
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
 
     // Fix left face
     M.fix_x(0.0);
@@ -203,7 +202,7 @@ TEST_CASE("a constrained dof removes one PETSc global unknown") {
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M_ref{D_ref, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M_ref{D_ref, mat};
     M_ref.fix_x(0.0);
     M_ref.setup();
 
@@ -215,7 +214,7 @@ TEST_CASE("a constrained dof removes one PETSc global unknown") {
 
     fall_n::Domain<DIM> D_ctrl;
     create_unit_cube(D_ctrl);
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M_ctrl{D_ctrl, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M_ctrl{D_ctrl, mat};
     M_ctrl.fix_x(0.0);
     M_ctrl.prescribe(1, 0, 0.0);
     M_ctrl.setup();
@@ -236,7 +235,7 @@ TEST_CASE("batched imposed-value edits are visible after one finalization") {
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix_x(0.0);
     M.prescribe(1, 0, 0.0);
     M.prescribe(3, 0, 0.0);
@@ -266,7 +265,7 @@ TEST_CASE("custom control from a lambda") {
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -336,7 +335,7 @@ TEST_CASE("trial residual and tangent evaluation") {
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -373,7 +372,7 @@ TEST_CASE("trial residual and tangent evaluation") {
 // =============================================================================
 
 TEST_CASE("control schemes satisfy the incremental control concept") {
-    using ModelT = fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF>;
+    using ModelT = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
 
     // LoadControl
     static_assert(fall_n::solve::Control<fall_n::solve::LoadControl, ModelT>,

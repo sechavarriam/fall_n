@@ -20,7 +20,6 @@
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 static constexpr std::size_t DIM  = 3;
-static constexpr std::size_t NDOF = DIM;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -42,7 +41,7 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 }
 
 using Policy = fall_n::mat::Solid3D;
-using ModelT = fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF>;
+using ModelT = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
 using DynA   = fall_n::DynamicAnalysis<Policy>;
 using NLA    = fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>;
 

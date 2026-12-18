@@ -53,11 +53,11 @@ struct TestFixture {
     fall_n::Domain<DIM>                       domain;
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
     fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
-    std::unique_ptr<fall_n::Model<Policy>>    model;
+    std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Policy>>>    model;
 
     TestFixture() {
         create_unit_cube(domain);
-        model = std::make_unique<fall_n::Model<Policy>>(domain, mat);
+        model = std::make_unique<fall_n::Model<fall_n::elem::Continuum<Policy>>>(domain, mat);
         model->fix_x(0.0);
         model->setup();
         model->set_density(rho);
@@ -144,7 +144,7 @@ TEST_CASE("step_to pauses at a breakpoint time and resumes") {
     double t_final = T_est;
 
     auto dir = fall_n::solve::pause_at<
-        fall_n::Model<Policy>>({t_pause});
+        fall_n::Model<fall_n::elem::Continuum<Policy>>>({t_pause});
 
     // Pauses at t_pause, before the final target
     auto v1 = dyn.step_to(t_final, dir);
@@ -168,7 +168,7 @@ TEST_CASE("step_n pauses every n steps") {
     dyn.set_time_step(dt);
 
     auto dir = fall_n::solve::pause_every<
-        fall_n::Model<Policy>>(5);
+        fall_n::Model<fall_n::elem::Continuum<Policy>>>(5);
 
     // Pauses after 5 steps
     auto v1 = dyn.step_n(20, dir);
@@ -194,12 +194,12 @@ TEST_CASE("pause_on pauses on a custom condition") {
     double threshold = 0.0008;
     auto dir = fall_n::solve::pause_on(
         [&dyn, threshold](const fall_n::solve::StepEvent&,
-                          [[maybe_unused]] const fall_n::Model<Policy>&) {
+                          [[maybe_unused]] const fall_n::Model<fall_n::elem::Continuum<Policy>>&) {
             auto u = dyn.nodal_displacement(1);
             return std::abs(u[0]) > threshold;
         });
 
-    fall_n::solve::StepDirector<fall_n::Model<Policy>> typed_dir = dir;
+    fall_n::solve::StepDirector<fall_n::Model<fall_n::elem::Continuum<Policy>>> typed_dir = dir;
     auto v = dyn.step_to(T_est, typed_dir);
     CHECK(v == fall_n::solve::StepVerdict::pause);
 
@@ -216,7 +216,7 @@ TEST_CASE("composed directors take the most restrictive verdict") {
     double dt = T_est / 50.0;
     dyn.set_time_step(dt);
 
-    using M = fall_n::Model<Policy>;
+    using M = fall_n::Model<fall_n::elem::Continuum<Policy>>;
 
     // Director 1: pause at T/4
     auto d1 = fall_n::solve::pause_at<M>({0.25 * T_est});
@@ -308,11 +308,11 @@ TEST_CASE("stop_on director returns Stop") {
     // Stop once the step number reaches 3
     auto dir = fall_n::solve::stop_on(
         []([[maybe_unused]] const fall_n::solve::StepEvent& ev,
-           [[maybe_unused]] const fall_n::Model<Policy>&) {
+           [[maybe_unused]] const fall_n::Model<fall_n::elem::Continuum<Policy>>&) {
             return ev.step >= 3;
         });
 
-    fall_n::solve::StepDirector<fall_n::Model<Policy>> typed_dir = dir;
+    fall_n::solve::StepDirector<fall_n::Model<fall_n::elem::Continuum<Policy>>> typed_dir = dir;
     auto v = dyn.step_to(T_est, typed_dir);
     CHECK(v == fall_n::solve::StepVerdict::stop);
     CHECK(dyn.num_steps() <= 3);

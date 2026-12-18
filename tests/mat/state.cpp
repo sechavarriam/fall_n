@@ -258,9 +258,9 @@ constexpr double closed_form_tol = 1.0e-15;
 // second. Each threshold is passed by at least 8 %, so the outcome is robust.
 constexpr int newton_limit = 2;
 
-using TrussModel = fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, 3, MultiElementPolicy>;
+using TrussModel = fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, 3>;
 using TrussSolver = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain,
-                                              3, MultiElementPolicy>;
+                                              3, fall_n::elem::FEM_Element>;
 
 fall_n::Material<fall_n::mat::Uniaxial> bar_material(double yield) {
     return fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::J2PlasticMaterial1D{bar_modulus, 0.3, yield, hardening},

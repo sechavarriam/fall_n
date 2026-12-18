@@ -9,7 +9,6 @@
 #include <fall_n/xfem/PlaneLevelSet.hh>
 #include <fall_n/Domain.hh>
 #include <fall_n/elem/Continuum.hh>
-#include <fall_n/elem/detail/ElementPolicy.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
@@ -491,7 +490,7 @@ TEST_CASE("shifted Heaviside DOF layout in a model") {
     enriched_mask[0] = true;
     enriched_mask[1] = true;
 
-    fall_n::Model<fall_n::mat::Solid3D> model{
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> model{
         domain,
         material,
         [&](fall_n::Domain<3>& dof_domain) {
@@ -581,11 +580,7 @@ TEST_CASE("XFEM solid element on a horizontally cut cell") {
             cohesive);
     }
 
-    using XFEMModel = fall_n::Model<
-        fall_n::mat::Solid3D,
-        fall_n::kin::SmallStrain,
-        3,
-        SingleElementPolicy<XFEMElement>>;
+    using XFEMModel = fall_n::Model<XFEMElement>;
     XFEMModel model{domain, std::move(elements)};
     model.setup();
 
@@ -676,11 +671,7 @@ TEST_CASE("multi-plane XFEM solid element") {
             cohesive);
     }
 
-    using XFEMModel = fall_n::Model<
-        fall_n::mat::Solid3D,
-        fall_n::kin::SmallStrain,
-        3,
-        SingleElementPolicy<XFEMElement>>;
+    using XFEMModel = fall_n::Model<XFEMElement>;
     XFEMModel model{domain, std::move(elements)};
     model.setup();
 
@@ -792,11 +783,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
             options);
     }
 
-    using XFEMModel = fall_n::Model<
-        fall_n::mat::Solid3D,
-        fall_n::kin::TotalLagrangian,
-        3,
-        SingleElementPolicy<XFEMElement>>;
+    using XFEMModel = fall_n::Model<XFEMElement>;
     XFEMModel model{domain, std::move(elements)};
     model.setup();
 
@@ -1100,12 +1087,7 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
             cohesive);
     }
 
-    using XFEMPolicy = SingleElementPolicy<XFEMElement>;
-    using XFEMModel = fall_n::Model<
-        fall_n::mat::Solid3D,
-        fall_n::kin::SmallStrain,
-        3,
-        XFEMPolicy>;
+    using XFEMModel = fall_n::Model<XFEMElement>;
     XFEMModel model{domain, std::move(elements)};
 
     for (std::size_t node : {0ul, 1ul, 2ul, 3ul}) {
@@ -1124,7 +1106,7 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
         fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,
-        XFEMPolicy> analysis{&model};
+        XFEMElement> analysis{&model};
     const bool ok = analysis.solve_incremental(
         2,
         2,
@@ -1183,11 +1165,7 @@ void check_prescribed_opening(const fall_n::xfem::CohesiveParameters& law,
             crack,
             law);
     }
-    using XFEMModel = fall_n::Model<
-        fall_n::mat::Solid3D,
-        fall_n::kin::SmallStrain,
-        3,
-        SingleElementPolicy<XFEMElement>>;
+    using XFEMModel = fall_n::Model<XFEMElement>;
     XFEMModel model{domain, std::move(elements)};
     model.setup();
 
@@ -1286,12 +1264,7 @@ void check_direct_tension_bvp(const fall_n::xfem::CohesiveParameters& law,
             law);
     }
 
-    using XFEMPolicy = SingleElementPolicy<XFEMElement>;
-    using XFEMModel = fall_n::Model<
-        fall_n::mat::Solid3D,
-        fall_n::kin::SmallStrain,
-        3,
-        XFEMPolicy>;
+    using XFEMModel = fall_n::Model<XFEMElement>;
     XFEMModel model{domain, std::move(elements)};
 
     // Only the standard displacement is held at the base. The enriched
@@ -1315,7 +1288,7 @@ void check_direct_tension_bvp(const fall_n::xfem::CohesiveParameters& law,
         fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,
-        XFEMPolicy> analysis{&model};
+        XFEMElement> analysis{&model};
 
     std::vector<double> displacement{0.0};
     std::vector<double> reaction{0.0};

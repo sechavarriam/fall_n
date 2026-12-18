@@ -18,8 +18,7 @@ namespace {
 constexpr std::size_t NDOF = 6;
 
 using BeamElem = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
-using StructuralPolicy = SingleElementPolicy<fall_n::elem::StructuralElement>;
-using BeamModel = fall_n::Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
+using BeamModel = fall_n::FrameModel;
 
 constexpr double NU_RC = 0.20;
 constexpr double FPC   = 30.0;      // MPa = MN/m²
@@ -155,7 +154,7 @@ TEST_CASE("RC fiber cantilever converges with incremental SNES") {
     geom.set_group("RCBeam");
     domain.build();
 
-    StructuralPolicy::container_type elements;
+    BeamModel::container_type elements;
     elements.emplace_back(BeamElem{&geom, make_rc_beam_material()});
 
     BeamModel model{domain, std::move(elements)};
@@ -163,7 +162,8 @@ TEST_CASE("RC fiber cantilever converges with incremental SNES") {
     model.setup();
     model.add_load(1, 0.0, 0.0, -0.05, 0.0, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>
+    fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF,
+                              fall_n::elem::StructuralElement>
         solver{&model};
     const bool ok = solver.solve_incremental(8, 4);
 

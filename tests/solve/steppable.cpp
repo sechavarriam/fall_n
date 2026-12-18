@@ -20,7 +20,6 @@
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 static constexpr std::size_t DIM  = 3;
-static constexpr std::size_t NDOF = DIM;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -46,9 +45,9 @@ using LinA   = fall_n::LinearAnalysis<Policy, fall_n::kin::SmallStrain>;
 using NLA    = fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>;
 using NLA_TL = fall_n::NonlinearAnalysis<Policy, fall_n::kin::TotalLagrangian>;
 using NLA_UL = fall_n::NonlinearAnalysis<Policy, fall_n::kin::UpdatedLagrangian>;
-using ModelT = fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF>;
-using ModelTL = fall_n::Model<Policy, fall_n::kin::TotalLagrangian, NDOF>;
-using ModelUL = fall_n::Model<Policy, fall_n::kin::UpdatedLagrangian, NDOF>;
+using ModelT = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
+using ModelTL = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::TotalLagrangian>>;
+using ModelUL = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::UpdatedLagrangian>>;
 using DynA   = fall_n::DynamicAnalysis<Policy>;
 using DynTL  = fall_n::DynamicAnalysis<Policy, fall_n::kin::TotalLagrangian>;
 using ArcTL  = fall_n::solve::ArcLength<Policy, fall_n::kin::TotalLagrangian>;
@@ -60,18 +59,14 @@ using BeamCRElem    = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::k
 using BeamSRElem    = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
 using ShellSRElem   = fall_n::elem::MITC4<>;
 using ShellCRElem   = fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>;
-using BeamCRPolicy  = SingleElementPolicy<BeamCRElem>;
-using BeamSRPolicy  = SingleElementPolicy<BeamSRElem>;
-using ShellSRPolicy = SingleElementPolicy<ShellSRElem>;
-using ShellCRPolicy = SingleElementPolicy<ShellCRElem>;
-using BeamSRModel   = fall_n::Model<fall_n::mat::Timoshenko3D, fall_n::kin::beam::SmallRotation, 6, BeamSRPolicy>;
-using BeamCRModel   = fall_n::Model<fall_n::mat::Timoshenko3D, fall_n::kin::beam::Corotational, 6, BeamCRPolicy>;
-using ShellSRModel  = fall_n::Model<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, ShellSRPolicy>;
-using ShellCRModel  = fall_n::Model<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational, 6, ShellCRPolicy>;
-using BeamSRLin     = fall_n::LinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::beam::SmallRotation, 6, BeamSRPolicy>;
-using BeamCRNLA     = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::beam::Corotational, 6, BeamCRPolicy>;
-using ShellSRLin    = fall_n::LinearAnalysis<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, ShellSRPolicy>;
-using ShellCRNLA    = fall_n::NonlinearAnalysis<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational, 6, ShellCRPolicy>;
+using BeamSRModel   = fall_n::Model<BeamSRElem>;
+using BeamCRModel   = fall_n::Model<BeamCRElem>;
+using ShellSRModel  = fall_n::Model<ShellSRElem>;
+using ShellCRModel  = fall_n::Model<ShellCRElem>;
+using BeamSRLin     = fall_n::LinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::beam::SmallRotation, 6, BeamSRElem>;
+using BeamCRNLA     = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::beam::Corotational, 6, BeamCRElem>;
+using ShellSRLin    = fall_n::LinearAnalysis<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, ShellSRElem>;
+using ShellCRNLA    = fall_n::NonlinearAnalysis<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational, 6, ShellCRElem>;
 
 // The analyses hand PETSc pointers into themselves as callback contexts
 // (SNES function/Jacobian, TS I2Function/I2Jacobian/monitor), so they are
@@ -118,11 +113,11 @@ struct DynFixture {
     fall_n::Domain<DIM>                               domain;
     fall_n::mat::ContinuumIsotropicElasticMaterial         mat_site{1000.0, 0.0};
     fall_n::Material<Policy>                          mat{mat_site, fall_n::mat::ElasticUpdate{}};
-    std::unique_ptr<fall_n::Model<Policy>>            model;
+    std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Policy>>>            model;
 
     DynFixture() {
         create_unit_cube(domain);
-        model = std::make_unique<fall_n::Model<Policy>>(domain, mat);
+        model = std::make_unique<fall_n::Model<fall_n::elem::Continuum<Policy>>>(domain, mat);
         model->fix_x(0.0);
         model->setup();
         model->set_density(1.0);

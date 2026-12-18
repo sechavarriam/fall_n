@@ -46,7 +46,7 @@ template class Truss<3, 2>;
 
 namespace fall_n {
 
-template class Model<fall_n::mat::Solid3D>;
+template class Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
 
 }  // namespace fall_n
 
@@ -74,8 +74,7 @@ template class fall_n::mat::detail::Holder<fall_n::mat::Instance<fall_n::mat::Me
 // its tests (the three-argument DynamicAnalysis::solve, ArcLength::solve_n_steps, the element
 // and energy recorders, the beam recovery that the frame exporter does not use), so a name a
 // rename leaves stale in them fails here and not at the first user.
-using FrameModelT = fall_n::Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, 6,
-                                  SingleElementPolicy<fall_n::elem::StructuralElement>>;
+using FrameModelT = fall_n::FrameModel;
 template class fall_n::LinearAnalysis<fall_n::mat::Solid3D>;
 template class fall_n::NonlinearAnalysis<fall_n::mat::Solid3D>;
 template class fall_n::DynamicAnalysis<fall_n::mat::Solid3D>;
@@ -94,12 +93,13 @@ template struct fall_n::io::vtk::Reduction<fall_n::elem::TimoshenkoBeam<2>>;
 // instantiates them.
 using FrameBeamT = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
 using FrameSolverT = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, 6,
-                                               SingleElementPolicy<fall_n::elem::StructuralElement>>;
+                                               fall_n::elem::StructuralElement>;
 using ContinuumLocalT = fall_n::fe2::ContinuumLocal<fall_n::kin::SmallStrain>;
 template class fall_n::fe2::ContinuumLocal<fall_n::kin::SmallStrain>;
 template class fall_n::fe2::ConjugateLocal<fall_n::fe2::AffineLocal>;
 template class fall_n::fe2::ConjugateLocal<ContinuumLocalT>;
 template class fall_n::fe2::BeamBridge<FrameModelT, FrameBeamT>;
+template class fall_n::fe2::BeamBridge<fall_n::Model<FrameBeamT>, FrameBeamT>;
 template class fall_n::fe2::Analysis<FrameSolverT, fall_n::fe2::BeamBridge<FrameModelT, FrameBeamT>,
                                      ContinuumLocalT, fall_n::fe2::SerialExecutor>;
 
@@ -173,7 +173,7 @@ TEST_CASE("model: one material per physical group, with a default, and density p
     const std::map<std::string, Solid> by_group{{"steel", steel}};
 
     // The cell belongs to no physical group, so it takes the default material.
-    fall_n::Model<fall_n::mat::Solid3D> model{domain, by_group, steel};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> model{domain, by_group, steel};
     REQUIRE(model.num_elements() == 1);
     CHECK_FALSE(model.elements()[0].has_group());
 

@@ -23,7 +23,6 @@
 namespace {
 
 constexpr std::size_t DIM  = 3;
-constexpr std::size_t NDOF = DIM;
 
 constexpr double E_modulus  = 200.0;
 constexpr double nu_poisson = 0.3;
@@ -110,7 +109,7 @@ const std::vector<double>& reference_solution() {
         fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
         fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
         M.fix_x(0.0);
         M.setup();
         apply_uniaxial_tension(M, 0.02);
@@ -135,7 +134,7 @@ TEST_CASE("small strain linear elastic SNES solve") {
     fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     apply_uniaxial_tension(M, 0.02);
@@ -175,7 +174,7 @@ TEST_CASE("small strain SVK through type erasure matches linear elasticity") {
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> svk_inst{svk_model};
     fall_n::Material<fall_n::mat::Solid3D> mat{svk_inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     apply_uniaxial_tension(M, 0.02);
@@ -203,7 +202,7 @@ TEST_CASE("total Lagrangian SVK is close to small strain for a small load") {
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> svk_inst{svk_model};
     fall_n::Material<fall_n::mat::Solid3D> mat{svk_inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     apply_uniaxial_tension(M, 0.02);
@@ -235,7 +234,7 @@ TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small loa
     fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> nh_inst{nh_model};
     fall_n::Material<fall_n::mat::Solid3D> mat{nh_inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     apply_uniaxial_tension(M, 0.02);
@@ -267,7 +266,7 @@ TEST_CASE("total Lagrangian SVK converges under incremental loading") {
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> svk_inst{svk_model};
     fall_n::Material<fall_n::mat::Solid3D> mat{svk_inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -295,7 +294,7 @@ TEST_CASE("total Lagrangian Neo-Hookean converges under incremental loading") {
     fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> nh_inst{nh_model};
     fall_n::Material<fall_n::mat::Solid3D> mat{nh_inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -327,7 +326,7 @@ TEST_CASE("two identical runs give identical solutions") {
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
         M.fix_x(0.0);
         M.setup();
         apply_uniaxial_tension(M, 0.5);
@@ -345,7 +344,7 @@ TEST_CASE("two identical runs give identical solutions") {
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
         M.fix_x(0.0);
         M.setup();
         apply_uniaxial_tension(M, 0.5);

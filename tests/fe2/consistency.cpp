@@ -280,13 +280,12 @@ constexpr double kSpan = 2.0;
 constexpr std::size_t kCoupledElement = 1;  // an interior element, x in [0.5, 1.0]
 constexpr int kLoadSteps = 2;
 
-using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
-using StructModel = Model<mat::Timoshenko3D, kin::SmallStrain, kBeamDofs, StructPolicy>;
+using StructModel = Model<elem::StructuralElement, mat::Timoshenko3D, kBeamDofs>;
 using BeamElemT = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using MacroSolver = NonlinearAnalysis<mat::Timoshenko3D,
                                               kin::SmallStrain,
                                               kBeamDofs,
-                                              StructPolicy>;
+                                              elem::StructuralElement>;
 using MacroBridge = fe2::BeamBridge<StructModel, BeamElemT>;
 using TwoScaleAnalysis =
     fe2::Analysis<MacroSolver, MacroBridge, fe2::NonlinearSubModelEvolver, fe2::SerialExecutor>;
@@ -306,7 +305,7 @@ void build_cantilever_mesh(Domain<3>& domain)
     domain.build();
 }
 
-[[nodiscard]] StructPolicy::container_type elastic_beam_elements(Domain<3>& domain)
+[[nodiscard]] StructModel::container_type elastic_beam_elements(Domain<3>& domain)
 {
     const SectionProperties section{};
     mat::TimoshenkoBeamMaterial3D section_law{
@@ -314,7 +313,7 @@ void build_cantilever_mesh(Domain<3>& domain)
         section.torsion, kShearCoefficient, kShearCoefficient};
     Material<mat::Timoshenko3D> material{section_law, mat::ElasticUpdate{}};
 
-    StructPolicy::container_type elements;
+    StructModel::container_type elements;
     elements.reserve(domain.num_cells());
     for (auto& geometry : domain.cells()) {
         elements.emplace_back(BeamElemT{&geometry, material});

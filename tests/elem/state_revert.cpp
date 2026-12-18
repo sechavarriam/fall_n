@@ -168,20 +168,17 @@ TEST_CASE("FEM_Element forwards the local linearization API") {
 }
 
 // =============================================================================
-//  MultiElementPolicy heterogeneous container
+//  Heterogeneous container of a model of FEM_Element
 // =============================================================================
 
-TEST_CASE("MultiElementPolicy holds and iterates heterogeneous elements") {
-    static_assert(ElementPolicyLike<MultiElementPolicy>,
-        "MultiElementPolicy must satisfy ElementPolicyLike");
-    CHECK(ElementPolicyLike<MultiElementPolicy>);
-
-    static_assert(!MultiElementPolicy::is_homogeneous,
-        "MultiElementPolicy must be heterogeneous");
-    CHECK(!MultiElementPolicy::is_homogeneous);
+TEST_CASE("a model of FEM_Element holds and iterates heterogeneous elements") {
+    using MixedModel = fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, NDOF>;
+    static_assert(std::same_as<MixedModel::container_type,
+                               std::vector<fall_n::elem::FEM_Element>>,
+        "a model of FEM_Element stores the type-erased handles");
 
     // Different element types in the same vector
-    std::vector<fall_n::elem::FEM_Element> heterogeneous;
+    MixedModel::container_type heterogeneous;
 
     MockElement m1;
     m1 = MockElement{};
@@ -275,7 +272,7 @@ TEST_CASE("ContinuumElement commit and revert chain") {
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -311,7 +308,7 @@ TEST_CASE("revert after a converged SNES solve") {
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -338,27 +335,24 @@ TEST_CASE("revert after a converged SNES solve") {
 }
 
 // =============================================================================
-//  ElementPolicy type traits
+//  Element type, space and DOF count of a Model
 // =============================================================================
 
-TEST_CASE("ElementPolicy type traits") {
-    using HomoPolicy = SingleElementPolicy<
-        fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
+TEST_CASE("Model takes its element type, space and DOF count from the element") {
+    using SolidElement = fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
+    using SolidModel   = fall_n::Model<SolidElement>;
 
-    static_assert(ElementPolicyLike<HomoPolicy>,
-        "SingleElementPolicy must satisfy ElementPolicyLike");
-    CHECK(ElementPolicyLike<HomoPolicy>);
+    static_assert(std::same_as<SolidModel::element_type, SolidElement>);
+    static_assert(std::same_as<SolidModel::container_type, std::vector<SolidElement>>);
+    static_assert(std::same_as<SolidModel::space_type, fall_n::mat::Solid3D>);
+    static_assert(SolidModel::ndof == NDOF);
+    CHECK(SolidModel::dim == DIM);
 
-    static_assert(HomoPolicy::is_homogeneous,
-        "SingleElementPolicy must be homogeneous");
-    CHECK(HomoPolicy::is_homogeneous);
-
-    static_assert(ElementPolicyLike<SingleElementPolicy<fall_n::elem::StructuralElement>>,
-        "SingleElementPolicy<StructuralElement> satisfies ElementPolicyLike");
-    CHECK(ElementPolicyLike<SingleElementPolicy<fall_n::elem::StructuralElement>>);
-
-    // Recursive erasure
-    static_assert(ElementPolicyLike<SingleElementPolicy<fall_n::elem::FEM_Element>>,
-        "SingleElementPolicy<FEM_Element> satisfies ElementPolicyLike");
-    CHECK(ElementPolicyLike<SingleElementPolicy<fall_n::elem::FEM_Element>>);
+    // The type-erased handles declare no space and no DOF count, so their models name them.
+    static_assert(std::same_as<fall_n::FrameModel::element_type,
+                               fall_n::elem::StructuralElement>);
+    static_assert(fall_n::FrameModel::ndof == 6);
+    using MixedModel = fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, NDOF>;
+    static_assert(std::same_as<MixedModel::element_type, fall_n::elem::FEM_Element>);
+    CHECK(MixedModel::dim == DIM);
 }

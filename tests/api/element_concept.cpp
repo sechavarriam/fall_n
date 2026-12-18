@@ -1,5 +1,7 @@
-// Tests for the FiniteElement concept, the FEM_Element and StructuralElement wrappers and the element policies.
+// Tests for the FiniteElement concept, the FEM_Element and StructuralElement wrappers, the space
+// and DOF count that every element declares and the element storage of Model.
 
+#include <concepts>
 #include <vector>
 
 #include <petsc.h>
@@ -8,9 +10,14 @@
 
 #include <fall_n/FiniteElement.hh>
 #include <fall_n/Element.hh>
-#include <fall_n/elem/detail/ElementPolicy.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/Continuum.hh>
+#include <fall_n/elem/Shell.hh>
+#include <fall_n/elem/TimoshenkoBeam.hh>
+#include <fall_n/elem/Truss.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/xfem/Continuum.hh>
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //  Mock elements (minimal FiniteElement implementations)
@@ -70,18 +77,45 @@ static_assert( fall_n::FiniteElement<fall_n::elem::FEM_Element>);
 static_assert( fall_n::FiniteElement<fall_n::elem::Continuum<fall_n::mat::Solid3D>>);
 static_assert( fall_n::FiniteElement<fall_n::elem::Continuum<fall_n::mat::Plane2D>>);
 
-// 4. Element policies satisfy ElementPolicyLike
-static_assert( ElementPolicyLike<SingleElementPolicy<MockContinuum>>);
-static_assert( ElementPolicyLike<SingleElementPolicy<MockBeam>>);
-static_assert( ElementPolicyLike<MultiElementPolicy>);
-static_assert( ElementPolicyLike<SingleElementPolicy<fall_n::elem::StructuralElement>>);
+// 4. Every element declares its constitutive space and its DOFs per node.
+template <typename E, typename Space, std::size_t ndof>
+constexpr bool declares = std::same_as<typename E::space_type, Space> && E::ndof == ndof;
 
-// 5. is_homogeneous flag
-static_assert( SingleElementPolicy<MockContinuum>::is_homogeneous);
-static_assert(!MultiElementPolicy::is_homogeneous);
-static_assert( SingleElementPolicy<fall_n::elem::StructuralElement>::is_homogeneous);
+static_assert(declares<fall_n::elem::Continuum<fall_n::mat::Solid3D>, fall_n::mat::Solid3D, 3>);
+static_assert(declares<fall_n::elem::Continuum<fall_n::mat::Plane2D>, fall_n::mat::Plane2D, 2>);
+static_assert(declares<fall_n::elem::Truss<3>, fall_n::mat::Uniaxial, 3>);
+static_assert(declares<fall_n::elem::Truss<2, 3>, fall_n::mat::Uniaxial, 2>);
+static_assert(declares<fall_n::elem::Beam<fall_n::mat::Timoshenko3D>, fall_n::mat::Timoshenko3D, 6>);
+static_assert(declares<fall_n::elem::Beam<fall_n::mat::Timoshenko2D>, fall_n::mat::Timoshenko2D, 3>);
+static_assert(declares<fall_n::elem::TimoshenkoBeam<3>, fall_n::mat::Timoshenko3D, 6>);
+static_assert(declares<fall_n::elem::MITC4<>, fall_n::mat::Shell3D, 6>);
+static_assert(declares<fall_n::elem::MITC9<>, fall_n::mat::Shell3D, 6>);
+static_assert(declares<fall_n::xfem::Continuum<fall_n::mat::Solid3D>, fall_n::mat::Solid3D, 3>);
 
-// 6. StructuralElement satisfies FiniteElement
+// 5. Model takes its space and DOF count from the element, and its dimension from the space or
+//    from the element when the element declares it (the truss, whose law is uniaxial). A model
+//    of type-erased handles names the space and the DOF count.
+using SolidModel = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
+static_assert(std::same_as<SolidModel,
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>, fall_n::mat::Solid3D, 3>>);
+static_assert(SolidModel::dim == 3 && SolidModel::ndof == 3);
+static_assert(fall_n::Model<fall_n::elem::Truss<3>>::dim == 3);
+static_assert(fall_n::Model<fall_n::elem::Beam<fall_n::mat::Timoshenko2D>>::dim == 2);
+static_assert(fall_n::FrameModel::dim == 3 && fall_n::FrameModel::ndof == 6);
+static_assert(std::same_as<fall_n::FrameModel::space_type, fall_n::mat::Timoshenko3D>);
+
+// 6. Model stores its element type by value: a concrete element, or a type-erased handle for a
+//    model that mixes element types.
+static_assert(std::same_as<fall_n::Model<MockContinuum, fall_n::mat::Solid3D, 3>::container_type,
+                           std::vector<MockContinuum>>);
+static_assert(std::same_as<
+    fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, 3>::container_type,
+    std::vector<fall_n::elem::FEM_Element>>);
+static_assert(std::same_as<fall_n::FrameModel::container_type,
+                           std::vector<fall_n::elem::StructuralElement>>);
+static_assert(std::same_as<fall_n::FrameModel::element_type, fall_n::elem::StructuralElement>);
+
+// 7. StructuralElement satisfies FiniteElement
 static_assert( fall_n::FiniteElement<fall_n::elem::StructuralElement>);
 
 
@@ -156,8 +190,8 @@ TEST_CASE("FEM_Element built from an FEM_Element moves instead of wrapping twice
     CHECK(outer.plex_id()  == 66);
 }
 
-TEST_CASE("MultiElementPolicy holds heterogeneous elements") {
-    MultiElementPolicy::container_type elements;
+TEST_CASE("the container of a model of FEM_Element holds heterogeneous elements") {
+    fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, 3>::container_type elements;
 
     elements.emplace_back(MockContinuum{.nodes_ = 4, .gps_ = 4, .id_ = 1});
     elements.emplace_back(MockBeam{});          // 2 nodes, 3 gps, id=99
@@ -181,8 +215,8 @@ TEST_CASE("MultiElementPolicy holds heterogeneous elements") {
     }
 }
 
-TEST_CASE("SingleElementPolicy holds homogeneous elements") {
-    SingleElementPolicy<MockContinuum>::container_type elements;
+TEST_CASE("the container of a model of one element type holds that type") {
+    fall_n::Model<MockContinuum, fall_n::mat::Solid3D, 3>::container_type elements;
 
     elements.emplace_back(MockContinuum{.nodes_ = 4, .gps_ = 4, .id_ = 10});
     elements.emplace_back(MockContinuum{.nodes_ = 4, .gps_ = 4, .id_ = 11});
@@ -216,19 +250,6 @@ TEST_CASE("generic function constrained by the concept") {
     CHECK(generic_assembly_check(fe));
 }
 
-// ElementPolicyLike constrains template parameters.
-template <ElementPolicyLike Policy>
-bool policy_container_check() {
-    typename Policy::container_type c;
-    return c.empty() && (Policy::is_homogeneous || !Policy::is_homogeneous); // trivially true
-}
-
-TEST_CASE("ElementPolicyLike constrains template parameters") {
-    CHECK(policy_container_check<SingleElementPolicy<MockContinuum>>());
-    CHECK(policy_container_check<MultiElementPolicy>());
-    CHECK(policy_container_check<SingleElementPolicy<fall_n::elem::StructuralElement>>());
-}
-
 TEST_CASE("StructuralElement wraps a structural element") {
     fall_n::elem::StructuralElement se(MockBeam{});
 
@@ -255,8 +276,8 @@ TEST_CASE("StructuralElement copy and move") {
     CHECK(se3.plex_id() == 99);
 }
 
-TEST_CASE("SingleElementPolicy of StructuralElement holds mixed element kinds") {
-    SingleElementPolicy<fall_n::elem::StructuralElement>::container_type elements;
+TEST_CASE("the container of a FrameModel holds mixed element kinds") {
+    fall_n::FrameModel::container_type elements;
 
     elements.emplace_back(MockBeam{});
     elements.emplace_back(MockContinuum{.nodes_ = 8, .gps_ = 8, .id_ = 55});
