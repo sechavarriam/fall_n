@@ -30,7 +30,7 @@ CORE_NAMESPACES = ["util", "petsc", "math", "gauss", "geom", "mesh", "bc", "kin"
                    "elem", "solve", "io"]
 APART = ["rc", "xfem", "fe2", "optim"]
 SUMMARY = {
-    "util": "utilities: timers, index helpers and small containers",
+    "util": "utilities: the message log, timers, index helpers and small containers",
     "petsc": "PETSc support: owned handles, error checks, the session, element matrices and "
              "degree-of-freedom numbering",
     "optim": "metaheuristics: the cultural algorithm, CMA-ES and their search spaces",

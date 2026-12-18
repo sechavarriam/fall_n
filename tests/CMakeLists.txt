@@ -305,6 +305,9 @@ fall_n_test(math tensors
 fall_n_test(util index
     LIBS NONE  LABEL unit)
 
+fall_n_test(util log
+    LIBS NONE  LABEL unit)
+
 fall_n_test(geom lagrange_basis
     LIBS NONE  LABEL unit)
 
