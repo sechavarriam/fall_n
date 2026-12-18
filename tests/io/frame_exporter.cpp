@@ -18,6 +18,7 @@
 #include <vtkXMLMultiBlockDataReader.h>
 
 #include "doctest.h"
+#include "paths.hh"
 
 #include "tests/support/library.hh"
 
@@ -119,9 +120,7 @@ TEST_CASE("beam structural multiblock writer contract") {
     u_loc[6] = 0.02;
     u_loc[10] = 0.04;
 
-    // CTest runs the test in the build directory; the output stays there.
-    std::filesystem::create_directories("test_output");
-    const auto output_path = std::filesystem::path{"test_output"} / "test_structural_beam.vtm";
+    const auto output_path = fall_n::test::out_dir("io.frame_exporter") / "beam.vtm";
 
     fall_n::io::vtk::FrameExporter exporter(
         model,
@@ -200,8 +199,7 @@ TEST_CASE("shell structural multiblock writer contract") {
     u_loc[10] = 0.1;
     u_loc[22] = 0.1;
 
-    std::filesystem::create_directories("test_output");
-    const auto output_path = std::filesystem::path{"test_output"} / "test_structural_shell.vtm";
+    const auto output_path = fall_n::test::out_dir("io.frame_exporter") / "shell.vtm";
 
     fall_n::io::vtk::FrameExporter exporter(model);
     exporter.write(output_path.string(), [&](const auto&) { return u_loc; });

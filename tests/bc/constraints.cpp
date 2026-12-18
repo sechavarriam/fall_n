@@ -12,6 +12,7 @@
 #include <fall_n/mesh/box.hh>
 
 #include "doctest.h"
+#include "paths.hh"
 
 #include <algorithm>
 #include <array>
@@ -30,12 +31,7 @@ constexpr bool approx(double a, double b, double tol = 1e-10) {
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-#ifdef FALL_N_SOURCE_DIR
-const std::string BASE = FALL_N_SOURCE_DIR "/";
-#else
-const std::string BASE = "./";
-#endif
-const std::string MESH = BASE + "tests/data/beam_box.msh";
+const std::string MESH = fall_n::test::data("beam_box.msh").string();
 
 constexpr std::size_t DIM  = 3;
 constexpr std::size_t NDOF = DIM;

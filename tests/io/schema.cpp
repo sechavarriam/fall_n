@@ -5,7 +5,7 @@
 // A failure here means an output string changed. If the change is intended,
 // update tests/data/schema.txt in the same commit; the file then records the
 // declared change. On a mismatch the test writes the printed schema to
-// output_schema.actual.txt in the working directory.
+// test_output/io.schema/output_schema.actual.txt under the working directory.
 //
 // Layout of the file: UTF-8, LF, one tab-separated line per value with the
 // columns family, owner, value. Lines are sorted by family, then owner; the
@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "doctest.h"
+#include "paths.hh"
 
 #include <fall_n/util/Label.hh>
 
@@ -201,11 +202,7 @@ std::string render(const std::vector<Line>& lines)
 
 std::filesystem::path schema_file()
 {
-#ifdef FALL_N_SOURCE_DIR
-    return std::filesystem::path(FALL_N_SOURCE_DIR) / "tests" / "data" / "schema.txt";
-#else
-    return std::filesystem::path(__FILE__).parent_path() / "data" / "schema.txt";
-#endif
+    return fall_n::test::data("schema.txt");
 }
 
 // The expected lines: the file without its comment lines.
@@ -267,7 +264,8 @@ TEST_CASE("the printed schema equals tests/data/schema.txt")
     REQUIRE_FALSE(expected.empty());
 
     if (actual != expected) {
-        std::ofstream("output_schema.actual.txt", std::ios::binary) << actual;
+        std::ofstream(fall_n::test::out_dir("io.schema") / "output_schema.actual.txt",
+                      std::ios::binary) << actual;
 
         std::istringstream a{actual};
         std::istringstream e{expected};

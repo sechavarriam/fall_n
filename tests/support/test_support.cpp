@@ -1,11 +1,14 @@
 // Self-test of the test support headers.
 #include "check.hh"
 #include "fd.hh"
+#include "paths.hh"
 #include "rng.hh"
 
 #include <Eigen/Dense>
 
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 
 using fall_n::test::near;
 
@@ -59,4 +62,18 @@ TEST_CASE("fd_jacobian reproduces an analytical Jacobian") {
     Eigen::MatrixXd exact(2, 2);
     exact << 2.0 * x(0) * x(1), x(0) * x(0), std::cos(x(0)), 3.0;
     CHECK_MATRIX_NEAR(fall_n::test::fd_jacobian(f, x), exact, 1e-8);
+}
+
+TEST_CASE("out_dir starts empty once per process and stays under the working directory") {
+    const auto dir = fall_n::test::out_dir("support.self_test");
+    CHECK(dir.is_relative());
+    CHECK(std::filesystem::is_empty(dir));
+    std::ofstream(dir / "kept.txt") << "kept\n";
+    // A later call in the same process keeps what the test wrote.
+    CHECK(fall_n::test::out_dir("support.self_test") == dir);
+    CHECK(std::filesystem::exists(dir / "kept.txt"));
+}
+
+TEST_CASE("data resolves the shipped inputs") {
+    CHECK(std::filesystem::exists(fall_n::test::data("schema.txt")));
 }

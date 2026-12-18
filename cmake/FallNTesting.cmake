@@ -18,7 +18,9 @@
 # and finalizes PETSc on the FULL and CORE tiers; exit code 77 marks it as skipped.
 #
 # fall_n_all_tests builds every test; fall_n_<label>_tests builds the tests of one label,
-# so CI builds exactly what `ctest -L <label>` runs. Tests run in the top build directory.
+# so CI builds exactly what `ctest -L <label>` runs. Tests run in the top build directory and
+# write under test_output/<test name>/ there (tests/support/paths.hh). FALL_N_TEST_DATA holds
+# the path of tests/data, the shipped inputs.
 
 function(_fall_n_register_test target name source libs label doctest)
   add_executable(${target} ${source})
@@ -56,6 +58,8 @@ function(_fall_n_register_test target name source libs label doctest)
   endif()
 
   add_test(NAME ${name} COMMAND ${target} WORKING_DIRECTORY ${PROJECT_BINARY_DIR})
+  set_property(TEST ${name} APPEND PROPERTY
+    ENVIRONMENT "FALL_N_TEST_DATA=${PROJECT_SOURCE_DIR}/tests/data")
   if(label)
     set_tests_properties(${name} PROPERTIES LABELS "${label}")
   endif()

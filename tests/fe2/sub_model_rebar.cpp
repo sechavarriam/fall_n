@@ -18,6 +18,7 @@
 #include <vtkXMLUnstructuredGridReader.h>
 
 #include "doctest.h"
+#include "paths.hh"
 
 using namespace fall_n;
 
@@ -256,9 +257,7 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
     std::vector<double> rebar_areas = {0.0002};
     sub.rebar_areas = rebar_areas;
 
-    // VTK output goes to the temporary directory.
-    auto vtk_prefix = (std::filesystem::temp_directory_path()
-                        / "test_reinforced_vtk_crack").string();
+    auto vtk_prefix = (fall_n::test::out_dir("fe2.sub_model_rebar") / "crack").string();
 
     auto result = solver.solve_reinforced(
         sub, steel, rd.bar_range, rebar_areas, spec.num_cells_z, vtk_prefix);

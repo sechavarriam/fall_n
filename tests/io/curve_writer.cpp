@@ -12,6 +12,7 @@
 #include <vtkXMLTableReader.h>
 
 #include "doctest.h"
+#include "paths.hh"
 
 #include "tests/support/library.hh"
 
@@ -19,10 +20,6 @@ namespace {
 
 constexpr bool approx(double a, double b, double tol = 1.0e-9) {
     return std::abs(a - b) <= tol * (1.0 + std::abs(b));
-}
-
-std::filesystem::path repo_root() {
-    return std::filesystem::path(__FILE__).parent_path().parent_path();
 }
 
 template <typename StrainT>
@@ -139,12 +136,11 @@ TEST_CASE("material protocol sampling") {
 }
 
 TEST_CASE("VTK curve writer round trip") {
-    const auto output_dir = repo_root() / "data" / "output" / "material_curves";
+    const auto output_dir = fall_n::test::out_dir("io.curve_writer");
     const auto prefix = output_dir / "material_hysteresis_curves";
     const auto index_path = output_dir / "material_hysteresis_curves_index.csv";
     const auto chart_script_path =
         output_dir / "material_hysteresis_curves_paraview_chart.py";
-    const auto geometric_bundle_path = output_dir / "material_hysteresis_curves.vtm";
 
     std::vector<fall_n::io::vtk::Curve> curves;
     curves.push_back({
@@ -166,18 +162,7 @@ TEST_CASE("VTK curve writer round trip") {
         .samples = sample_j2_curve(),
     });
 
-    // Remove earlier outputs, including geometric .vtm/.vtp sidecars, so the
-    // directory holds only the table bundle this test writes and checks.
-    std::filesystem::remove(geometric_bundle_path);
-    std::filesystem::remove(output_dir / "material_hysteresis_curves_menegotto_cyclic.vtp");
-    std::filesystem::remove(output_dir / "material_hysteresis_curves_kent_park_cyclic.vtp");
-    std::filesystem::remove(output_dir / "material_hysteresis_curves_j2_backbone.vtp");
-    std::filesystem::remove(output_dir / "material_hysteresis_curves_menegotto_cyclic.vtt");
-    std::filesystem::remove(output_dir / "material_hysteresis_curves_kent_park_cyclic.vtt");
-    std::filesystem::remove(output_dir / "material_hysteresis_curves_j2_backbone.vtt");
-    std::filesystem::remove(index_path);
-    std::filesystem::remove(chart_script_path);
-
+    // out_dir starts empty, so every file checked below comes from this run.
     fall_n::io::vtk::CurveWriter writer;
     writer.write_all(curves, prefix.string());
 

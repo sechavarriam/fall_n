@@ -11,6 +11,7 @@
 #include <string>
 
 #include "doctest.h"
+#include "paths.hh"
 
 #include "tests/support/library.hh"
 
@@ -188,21 +189,14 @@ void attach_scalar_field(vtkUnstructuredGrid* grid, const std::string& name,
 }
 
 std::filesystem::path vtk_output_dir() {
-    namespace fs = std::filesystem;
-#ifdef FALL_N_SOURCE_DIR
-    return fs::path(FALL_N_SOURCE_DIR) / "data" / "output";
-#else
-    return fs::path("data") / "output";
-#endif
+    return fall_n::test::out_dir("mesh.serendipity");
 }
 
 template <typename NodesArray>
 void write_element_vtk(const fall_n::mesh::Cell<3>& geom,
                        const NodesArray& nodes,
                        const std::string& prefix) {
-    namespace fs = std::filesystem;
     const auto out_base = vtk_output_dir();
-    fs::create_directories(out_base);
 
     vtkNew<vtkPoints> points;
     points->SetNumberOfPoints(static_cast<vtkIdType>(nodes.size()));

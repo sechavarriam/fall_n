@@ -1,7 +1,7 @@
 // Tests GroundMotionRecord, the damage criteria, section_snapshots() and the ground-motion boundary condition.
 //
-// The record cases write a synthetic two-column pulse (tests/support/records.hh) in the build
-// directory.
+// The record cases write a synthetic two-column pulse (tests/support/records.hh) in the output
+// directory of the test.
 
 #include <cmath>
 #include <filesystem>
@@ -10,9 +10,15 @@
 #include "doctest.h"
 
 #include "tests/support/library.hh"
+#include "paths.hh"
 #include "records.hh"
 
 namespace {
+
+std::filesystem::path pulse_file()
+{
+    return fall_n::test::out_dir("bc.accelerogram") / "two_column.dat";
+}
 
 // Beam fixture without a Domain.
 struct BeamFixture3D {
@@ -45,7 +51,7 @@ struct ShellFixture3D {
 
 
 TEST_CASE("GroundMotionRecord parses a two-column file") {
-    const auto synthetic = fall_n::test::two_column_record("seismic_two_column.dat");
+    const auto synthetic = fall_n::test::two_column_record(pulse_file());
     auto record = fall_n::bc::Accelerogram::from_file(synthetic.path, 1.0);
 
     INFO("PGA = " << record.pga() << " g at t = " << record.pga_time()
@@ -76,7 +82,7 @@ TEST_CASE("GroundMotionRecord time function is piecewise linear") {
 
 
 TEST_CASE("GroundMotionRecord scale factor converts g to m/s^2") {
-    const auto synthetic = fall_n::test::two_column_record("seismic_two_column.dat");
+    const auto synthetic = fall_n::test::two_column_record(pulse_file());
     auto record = fall_n::bc::Accelerogram::from_file(synthetic.path, 9.81);
     INFO("PGA (scaled) = " << record.pga() << " m/s^2");
     CHECK(std::abs(record.pga() - 9.81 * synthetic.pga) < 1e-12);
@@ -187,7 +193,7 @@ TEST_CASE("CallableDamageCriterion injects a user criterion") {
 
 
 TEST_CASE("ground motion from file enters a BoundaryConditionSet") {
-    const auto synthetic = fall_n::test::two_column_record("seismic_two_column.dat");
+    const auto synthetic = fall_n::test::two_column_record(pulse_file());
     const auto record = fall_n::bc::Accelerogram::from_file(synthetic.path, 9.81);
     fall_n::bc::UniformExcitation gm{0, record.as_time_function()};
 

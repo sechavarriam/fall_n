@@ -19,6 +19,7 @@
 #include <vtkXMLMultiBlockDataReader.h>
 
 #include "doctest.h"
+#include "paths.hh"
 
 #include "tests/support/library.hh"
 
@@ -148,9 +149,7 @@ TEST_CASE("beam surface and sections carry the displacement of the beam")
     const Eigen::Vector3d x_ref = nodes[0];
     const Eigen::Vector3d zero = Eigen::Vector3d::Zero();
 
-    const auto dir = std::filesystem::temp_directory_path()
-                   / "fall_n_test_vtm_beam_section_displacement";
-    std::filesystem::create_directories(dir);
+    const auto dir = fall_n::test::out_dir("io.frame_displacement");
 
     struct Motion {
         std::string name;

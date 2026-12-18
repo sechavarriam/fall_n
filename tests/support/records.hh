@@ -17,7 +17,7 @@ namespace fall_n::test {
 
 /// A synthetic record as written to disk, with the values the file holds.
 struct SyntheticRecord {
-    std::filesystem::path path;  ///< file written in the working directory
+    std::filesystem::path path;  ///< file written
     std::vector<double> t;       ///< sample times t_i [s]
     std::vector<double> a;       ///< accelerations a_i as written (8 decimals) [g]
     double pga = 0.0;            ///< max_i |a_i| [g]
@@ -28,16 +28,15 @@ struct SyntheticRecord {
 /// Writes a(t) = 0.3 sin(2π f t) exp(−((t − t_c)/w)²) with f = 1.25 Hz, t_c = 4.8 s and
 /// w = 1.5 s, sampled at dt = 0.02 s for 0 ≤ t ≤ 10 s (501 samples), one "t a" pair per line.
 ///
-/// The file goes to `name` in the working directory, which CTest sets to the build directory.
 /// The returned values are read back from the formatted text, so they equal what a parser of
 /// the file must return.
 ///
-/// \param name  file name, relative to the working directory
+/// \param path  file to write, usually under fall_n::test::out_dir (tests/support/paths.hh)
 /// \return the path and the samples of the written record
-inline SyntheticRecord two_column_record(const std::string& name = "synthetic_two_column.dat")
+inline SyntheticRecord two_column_record(const std::filesystem::path& path)
 {
     SyntheticRecord r;
-    r.path = std::filesystem::path{name};
+    r.path = path;
     r.dt = 0.02;
     std::ofstream out{r.path};
     out << "# synthetic pulse: 0.3 sin(2 pi 1.25 t) exp(-((t - 4.8)/1.5)^2) [g]\n";

@@ -13,6 +13,7 @@
 #include <string>
 
 #include "doctest.h"
+#include "paths.hh"
 
 #include <fall_n/mesh/msh/DomainBuilder.hh>
 
@@ -43,8 +44,7 @@ std::string elements_section(int type, const std::string& nodes) {
 const std::string hexahedron = elements_section(5, "1 2 3 4 5 6 7 8");
 
 std::string write_mesh(const std::string& name, const std::string& text) {
-    const auto dir = std::filesystem::current_path() / "msh_reader_test";
-    std::filesystem::create_directories(dir);
+    const auto dir = fall_n::test::out_dir("mesh.msh_reader");
     const auto path = dir / name;
     std::ofstream(path, std::ios::binary) << text;
     return path.string();

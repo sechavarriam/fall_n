@@ -16,6 +16,7 @@
 #include <vtkXMLMultiBlockDataReader.h>
 
 #include "doctest.h"
+#include "paths.hh"
 
 #include "tests/support/library.hh"
 
@@ -113,10 +114,7 @@ TEST_CASE("structural multiblock writer emits the axis, surface, section and mat
     shell_u[10] = 0.1;
     shell_u[22] = 0.1;
 
-    // CTest runs the test in the build directory; the output stays there.
-    const auto output_dir = std::filesystem::path{"test_output"};
-    std::filesystem::create_directories(output_dir);
-    const auto output_path = output_dir / "test_structural_mixed.vtm";
+    const auto output_path = fall_n::test::out_dir("io.frame_exporter_mixed") / "mixed.vtm";
 
     fall_n::io::vtk::FrameExporter exporter(
         model,

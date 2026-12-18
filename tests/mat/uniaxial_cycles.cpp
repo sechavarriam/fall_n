@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "doctest.h"
+#include "paths.hh"
 
 #include "tests/support/library.hh"
 
@@ -70,10 +71,7 @@ static double compute_loop_area(const std::vector<CurveSample>& curve) {
 }
 
 static std::filesystem::path output_dir() {
-    auto dir = std::filesystem::path(__FILE__).parent_path().parent_path()
-               / "data" / "output" / "hysteretic_cycles";
-    std::filesystem::create_directories(dir);
-    return dir;
+    return fall_n::test::out_dir("mat.uniaxial_cycles");
 }
 
 static void write_csv(const std::string& filename,

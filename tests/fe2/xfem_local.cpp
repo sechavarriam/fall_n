@@ -6,6 +6,7 @@
 #include <petsc.h>
 
 #include "doctest.h"
+#include "paths.hh"
 
 #include <cmath>
 #include <filesystem>
@@ -51,11 +52,7 @@ TEST_CASE("VTK output directories are named by site and parent element")
     const auto patch = make_patch();
     const auto options = make_options();
 
-    // Written under the system temporary directory and removed afterwards.
-    const auto vtk_root =
-        std::filesystem::temp_directory_path() /
-        "fall_n_managed_xfem_site_id_test";
-    std::filesystem::remove_all(vtk_root);
+    const auto vtk_root = fall_n::test::out_dir("fe2.xfem_local");
 
     fall_n::fe2::XfemLocal indexed{42, patch, options};
     indexed.set_vtk_root(vtk_root);
@@ -71,8 +68,6 @@ TEST_CASE("VTK output directories are named by site and parent element")
     zero_site.set_vtk_root(vtk_root);
     CHECK(std::filesystem::exists(
         vtk_root / "site_00000_element_00042"));
-
-    std::filesystem::remove_all(vtk_root);
 }
 
 TEST_CASE("adaptive transition control picks steps and bisections from the demand")

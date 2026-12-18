@@ -126,6 +126,17 @@ jobs:
       - name: Install the package and build a project that uses it
         run: ctest --test-dir build-ci -L consumer --output-on-failure
 
+      # The tests write under the build tree only. Anything ctest left in the source tree,
+      # tracked or untracked, fails the job; ignored files do not count.
+      - name: The tests leave the source tree unchanged
+        run: |
+          changes="$(git status --porcelain --untracked-files=all)"
+          if [ -n "$changes" ]; then
+            echo "Files the tests changed or left in the source tree:"
+            echo "$changes"
+            exit 1
+          fi
+
       # VERIFY_INTERFACE_HEADER_SETS compiles every header of fall_n::fall_n on its own,
       # without the precompiled header. The header set exists once include/fall_n/ does.
       - name: Compile every published header on its own
@@ -282,6 +293,17 @@ jobs:
             export PATH="$PATH:$(cygpath -u "$MSMPI_RUNTIME_DIR")"
           fi
           ctest --test-dir build-dev -L consumer --output-on-failure
+
+      # The tests write under the build tree only. Anything ctest left in the source tree,
+      # tracked or untracked, fails the job; ignored files do not count.
+      - name: The tests leave the source tree unchanged
+        run: |
+          changes="$(git status --porcelain --untracked-files=all)"
+          if [ -n "$changes" ]; then
+            echo "Files the tests changed or left in the source tree:"
+            echo "$changes"
+            exit 1
+          fi
 
       - name: Upload the CTest log
         if: always()
