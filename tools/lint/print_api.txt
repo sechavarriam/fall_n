@@ -1,0 +1,20 @@
+# Printing APIs of the library, checked by tools/lint/no_direct_print.py.
+#
+# A function listed here exists to print: it takes an std::ostream parameter, with
+# std::cout as the default argument, so that a caller can redirect it. Everything else in
+# include/ reports through fall_n::util::log. One function per line:
+#   <file under include/> <function name>
+# A name stands for every definition of that name in the file.
+
+fall_n/io/Progress.hh                 Progress
+fall_n/mat/ElasticSection3D.hh        print_section_properties
+fall_n/mat/ElasticShellSection.hh     print_section_properties
+fall_n/mat/FiberSection.hh            print_section_properties
+fall_n/mat/KentPark.hh                print_constitutive_parameters
+fall_n/mat/LinearElastic3D.hh         print_constitutive_parameters
+fall_n/mat/MenegottoPinto.hh          print_constitutive_parameters
+fall_n/mat/Plasticity.hh              print_constitutive_parameters
+fall_n/mat/detail/LinearElastic.hh    print_constitutive_parameters
+fall_n/solve/AnalysisDirector.hh      print_summary
+fall_n/util/Timer.hh                  print_summary
+fall_n/util/Timer.hh                  print_statistics

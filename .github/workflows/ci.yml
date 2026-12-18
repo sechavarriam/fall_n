@@ -42,6 +42,11 @@ jobs:
       - name: Umbrella headers list every public header
         run: python tools/umbrellas.py --check
 
+      # The library reports through util::log; only the printing APIs listed in
+      # tools/lint/print_api.txt write to a stream, which the caller can choose.
+      - name: No direct print in the library
+        run: python tools/lint/no_direct_print.py
+
       - name: Naming rules (report)
         run: python tools/naming/check.py
 
