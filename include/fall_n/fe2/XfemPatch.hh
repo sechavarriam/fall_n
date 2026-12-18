@@ -28,7 +28,6 @@
 
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/elem/Continuum.hh>
-#include <fall_n/elem/detail/ElementPolicy.hh>
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
@@ -220,18 +219,15 @@ public:
     /// Element of every cell: the shifted-Heaviside solid with small-strain kinematics.
     using element_type =
         xfem::Continuum<mat::Solid3D>;
-    /// Element policy of the model: one element type, element_type.
-    using XFEMPolicy = SingleElementPolicy<element_type>;
-    /// Model of the patch: 3D solid, small strain, 3 standard DOFs per node (the enriched DOFs
-    /// follow them).
-    using model_type =
-        Model<mat::Solid3D, kin::SmallStrain, 3, XFEMPolicy>;
+    /// Model of the patch: element_type in its space mat::Solid3D, with its 3 standard DOFs per
+    /// node (the enriched DOFs follow them).
+    using model_type = Model<element_type>;
     /// Nonlinear analysis of model_type; solve_sample creates one per solve.
     using analysis_type =
         NonlinearAnalysis<mat::Solid3D,
                           kin::SmallStrain,
                           3,
-                          XFEMPolicy>;
+                          element_type>;
 
     /// Value copy of the whole state of a patch, taken by checkpoint() and put back by restore().
     struct checkpoint_type {

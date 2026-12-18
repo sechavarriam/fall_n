@@ -59,7 +59,6 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/Element.hh>
-#include <fall_n/elem/detail/ElementPolicy.hh>
 
 #include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
@@ -134,8 +133,9 @@ class ContinuumLocal {
     static constexpr std::size_t NDOF = 3;
     /// Concrete cell element type.
     using ContElem   = elem::Continuum<Policy, KinematicPolicy>;
-    /// Model of the block, holding concrete cells and truss bars in one element list.
-    using MixedModel = Model<Policy, KinematicPolicy, NDOF, MultiElementPolicy>;
+    /// Model of the block, holding concrete cells and truss bars in one element list of
+    /// type-erased elem::FEM_Element handles.
+    using MixedModel = Model<elem::FEM_Element, Policy, NDOF>;
     /// Commit, revert and synchronization of the element states at the current solution.
     using StateOps = detail::StateOps<MixedModel>;
     /// Writer of the face (and layer) Dirichlet values into the imposed vector.
@@ -325,8 +325,7 @@ class ContinuumLocal {
     std::vector<SectionKinematics> layer_kins_{};
 
     /// Nonlinear analysis that hosts the regularized driver.
-    using LocalNL = NonlinearAnalysis<Policy, KinematicPolicy, NDOF,
-                                        MultiElementPolicy>;
+    using LocalNL = NonlinearAnalysis<Policy, KinematicPolicy, NDOF, elem::FEM_Element>;
     /// Regularized Newton driver over the energy adapter of LocalNL.
     using LocalEnergyEngine =
         solve::RegularizedNewton<solve::EnergyAdapter<LocalNL>>;

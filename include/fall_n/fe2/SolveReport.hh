@@ -30,7 +30,6 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/Element.hh>
-#include <fall_n/elem/detail/ElementPolicy.hh>
 
 #include <fall_n/NonlinearAnalysis.hh>
 
@@ -362,7 +361,7 @@ public:
         Material<Policy> mat = clone_concrete_factory_()->create();
 
         // 2. Model on the local domain.
-        Model<Policy, kin::SmallStrain, NDOF> M{sub.domain, mat};
+        Model<elem::Continuum<Policy, kin::SmallStrain>> M{sub.domain, mat};
 
         // 3. Prescribed displacements of both end faces.
         for (const auto& [nid, u] : sub.bc_a)
@@ -537,9 +536,8 @@ public:
                 elem::Truss<3>{&sub.domain.cell(i), rebar_mat, area});
         }
 
-        // 3. Model with MultiElementPolicy.
-        Model<Policy, kin::SmallStrain, NDOF, MultiElementPolicy>
-            M{sub.domain, std::move(all_elements)};
+        // 3. Model of type-erased elements.
+        Model<elem::FEM_Element, Policy, NDOF> M{sub.domain, std::move(all_elements)};
 
         // 4. Prescribed displacements of both end faces.
         for (const auto& [nid, u] : sub.bc_a)
@@ -562,8 +560,7 @@ public:
         // 5. Incremental solve. The solver settings come from the typed profile that
         //    solve_incremental applies on every attempt, Newton with backtracking and a direct
         //    LU solve, and no global PETSc option is changed.
-        NonlinearAnalysis<Policy, kin::SmallStrain, NDOF,
-                          MultiElementPolicy> nl{&M};
+        NonlinearAnalysis<Policy, kin::SmallStrain, NDOF, elem::FEM_Element> nl{&M};
 
         if (!sub.rebar_embeddings.empty()) {
             nl.set_residual_hook(
@@ -590,8 +587,8 @@ public:
 
         VecDestroy(&u_full);
 
-        // 6. Results from face reactions: with MultiElementPolicy the elements are type-erased
-        //    FEM_Element objects that do not expose material_points().
+        // 6. Results from face reactions: the elements are type-erased FEM_Element objects
+        //    that do not expose material_points().
 
         SolveReport result;
         result.converged = ok;

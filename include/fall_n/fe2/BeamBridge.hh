@@ -7,10 +7,12 @@
 /// fe2::SectionKinematics, Timoshenko kinematics [Timoshenko1921], FE² [FeyelChaboche2000_FE2].
 
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <limits>
 #include <span>
 #include <stdexcept>
+#include <type_traits>
 #include <vector>
 
 #include <fall_n/fe2/Coordinator.hh>
@@ -29,8 +31,10 @@ namespace fall_n::fe2 {
 /// generalized strain e and its resultants s pair as the power sᵀė, in the component order
 /// [ε₀, κ_y, κ_z, γ_y, γ_z, θ_x′] and [N, M_y, M_z, V_y, V_z, T].
 ///
-/// \tparam MacroModelT   model with elements() (type-erased elements with as<T>()) and
-///                       displacement() (Vec of the model DOFs)
+/// \tparam MacroModelT   model with elements() and displacement() (Vec of the model DOFs):
+///                       a Model of BeamElementT, built from (domain, material) like any
+///                       other model, or a model of type-erased elements with as<T>(), such
+///                       as FrameModel
 /// \tparam BeamElementT  beam element that models BeamInterpolable and provides num_points(),
 ///                       xi(gp), local_dofs(Vec), point_resultants, override_tangent,
 ///                       override_forces and clear_overrides
@@ -39,19 +43,25 @@ class BeamBridge {
     /// Macro model; not owned, never null.
     MacroModelT* model_{nullptr};
 
-    /// Element element_id of the model as a BeamElementT.
+    /// Element element_id of the model as a BeamElementT: the element itself when the model
+    /// stores BeamElementT, its downcast through as<BeamElementT>() otherwise.
     ///
     /// \param element_id  index of the element in model().elements()
     /// \return the beam element
     /// \pre element_id < number of elements (not checked)
-    /// \throws std::runtime_error  when the element is not a BeamElementT
+    /// \throws std::runtime_error  when a type-erased element does not hold a BeamElementT
     [[nodiscard]] BeamElementT& beam_for(std::size_t element_id) const {
-        auto* beam = model_->elements()[element_id].template as<BeamElementT>();
-        if (!beam) {
-            throw std::runtime_error(
-                "BeamMacroBridge: requested element is not a compatible beam");
+        auto& element = model_->elements()[element_id];
+        if constexpr (std::same_as<std::remove_cvref_t<decltype(element)>, BeamElementT>) {
+            return element;
+        } else {
+            auto* beam = element.template as<BeamElementT>();
+            if (!beam) {
+                throw std::runtime_error(
+                    "BeamMacroBridge: requested element is not a compatible beam");
+            }
+            return *beam;
         }
-        return *beam;
     }
 
 public:
