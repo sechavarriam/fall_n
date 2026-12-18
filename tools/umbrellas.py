@@ -95,7 +95,7 @@ def umbrella_text(path, title, includes):
     lines = [f"#include <{h}>" for h in includes]
     if path.exists():
         text = path.read_text(encoding="utf-8")
-        first = re.search(r'^\s*#\s*include', text, re.M)
+        first = re.search(r'^[ \t]*#[ \t]*include', text, re.M)
         head = text[:first.start()] if first else text.rstrip("\n") + "\n\n"
     else:
         body = "\n".join("/// " + line for line in textwrap.wrap(title, 92))
