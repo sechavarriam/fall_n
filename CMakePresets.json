@@ -169,7 +169,7 @@
         {
             "name": "ci-linux",
             "displayName": "CI, Linux GCC 14",
-            "description": "Unit and integration tests without the six long sweeps and the MPI scalability test",
+            "description": "Unit and integration tests without the communicator test (petsc.comm_world)",
             "configurePreset": "ci-linux",
             "filter": {
                 "include": {

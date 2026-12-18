@@ -16,20 +16,14 @@ target_link_libraries(fall_n_test_main_petsc PRIVATE MPI::MPI_CXX PkgConfig::PET
 fall_n_test(support self_test SOURCE support/test_support.cpp
     LIBS EIGEN  LABEL unit)
 
-# ==============================================================================
-# ============== Tests =========================================================
-# ==============================================================================
-#
-#  Labels:   unit         (<3 s)   — fast feedback during development
-#            integration  (3–30 s) — solver-level / MPI tests
-#            slow         (>30 s)  — full nonlinear / dynamic analyses
-#
-#  Usage:    ctest -L unit                   # ~5 s   (35 tests)
-#            ctest -L 'unit|integration'     # ~15 s  (38 tests)
-#            ctest                           # ~3 min (45 tests, all)
-# ==============================================================================
-
-# ── unit tests ───────────────────────────────────────────────────────────────
+# Levels, by the time a test takes on its own in a Release build:
+#   unit         under 3 s
+#   integration  3 to 60 s
+#   slow         over 60 s
+# The levels follow the CTest JUnit timings; a test that moves across a bound changes level.
+# Usage: ctest -L unit; ctest -L "unit|integration"; ctest -L "unit|integration|slow".
+# A test that reads data the repository does not ship carries the label `data` as well and
+# exits with code 77 (skipped) when the data are missing.
 
 fall_n_test(mesh cell
     LIBS FULL  LABEL unit)
@@ -80,7 +74,7 @@ fall_n_test(fe2 tangent_floor
     LIBS EIGEN  LABEL unit)
 
 fall_n_test(fe2 consistency
-    LIBS FULL  LABEL integration)
+    LIBS FULL  LABEL unit)
 
 fall_n_test(petsc element_matrix
     LIBS FULL  LABEL unit)
@@ -104,13 +98,13 @@ fall_n_test(solve mms
     LIBS FULL  LABEL integration)
 
 fall_n_test(elem plate
-    LIBS FULL  LABEL integration)
+    LIBS FULL  LABEL unit)
 
 fall_n_test(kin beam_corotational
     LIBS EIGEN  LABEL unit)
 
 fall_n_test(elem big_rotation
-    LIBS FULL  LABEL integration)
+    LIBS FULL  LABEL unit)
 
 fall_n_test(io vtk_invariants
     LIBS NONE  LABEL unit)
@@ -204,7 +198,7 @@ fall_n_test(mat crack_report
     LIBS FULL  LABEL unit)
 
 fall_n_test(mat ko_bathe_compression
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL integration)
 
 fall_n_test(mat ko_bathe_fracture
     LIBS FULL  LABEL unit)
@@ -228,30 +222,30 @@ fall_n_test(elem truss
     LIBS FULL  LABEL unit)
 
 fall_n_test(fe2 sub_model_rebar
-    LIBS FULL  LABEL integration)
+    LIBS FULL  LABEL unit)
 
 fall_n_test(fe2 continuum_local
-    LIBS FULL  LABEL integration)
+    LIBS FULL  LABEL unit)
 
 fall_n_test(fe2 tangent_norms
-    LIBS FULL  LABEL integration)
+    LIBS FULL  LABEL unit)
 
 fall_n_test(fe2 tangent_length_scaling
-    LIBS FULL  LABEL integration)
+    LIBS FULL  LABEL unit)
 
-# Downscaling wrapper of the local model (CAMP-F1.7, T1, T3 and T4). No
-# precompiled header: the first include of the test is the new header.
+# Downscaling wrapper of the local model. No precompiled header: the first include of the
+# test is the header under test.
 fall_n_test(fe2 conjugate_local
     LIBS FULL  LABEL unit  LEGACY_MAIN)
 set_target_properties(test_fe2_conjugate_local PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
 
-# Dual half of test T2: the same wrapper on the real evolver.
+# The same wrapper on the continuum local model.
 fall_n_test(fe2 conjugate_continuum
-    LIBS FULL  LABEL integration  LEGACY_MAIN)
+    LIBS FULL  LABEL unit  LEGACY_MAIN)
 
 fall_n_test(fe2 gap_norms
-    LIBS FULL  LABEL integration)
+    LIBS FULL  LABEL unit)
 
 fall_n_test(rc bond_slip
     LIBS FULL  LABEL unit)
@@ -365,7 +359,7 @@ fall_n_test(solve control
     LIBS FULL  LABEL unit)
 
 fall_n_test(solve dynamic_stepping
-    LIBS FULL  LABEL integration)
+    LIBS FULL  LABEL unit)
 
 fall_n_test(solve steppable
     LIBS FULL  LABEL unit)
@@ -412,41 +406,32 @@ fall_n_test(mat uniaxial_cycles
 fall_n_test(fe2 sub_model_solver
     LIBS FULL  LABEL unit)
 
-# ── integration tests (3–30 s) ──────────────────────────────────────────────
-
 fall_n_test(solve hyperelastic
-    LIBS FULL  LABEL integration)
+    LIBS FULL  LABEL unit)
 
 fall_n_test(util timer
-    LIBS FULL  LABEL integration)
+    LIBS FULL  LABEL unit)
 
 fall_n_test(petsc comm_world
     LIBS FULL  LABEL integration)
 
-# ── slow tests (>30 s) ──────────────────────────────────────────────────────
-
 fall_n_test(mesh serendipity
-    LIBS FULL  LABEL slow)
+    LIBS FULL  LABEL unit)
 
 fall_n_test(solve dynamic_analysis
-    LIBS FULL  LABEL slow)
+    LIBS FULL  LABEL unit)
 
 fall_n_test(solve nonlinear_cube
-    LIBS FULL  LABEL slow)
+    LIBS FULL  LABEL integration)
 
 fall_n_test(solve dynamic_response
-    LIBS FULL  LABEL slow)
+    LIBS FULL  LABEL unit)
 
 fall_n_test(solve plastic_cube
-    LIBS FULL  LABEL slow)
+    LIBS FULL  LABEL integration)
 
 fall_n_test(bc constraints
-    LIBS FULL  LABEL slow)
-
-# ── Plan v2 §Fase 1 / §Fase 2 — additive harnesses ─────────────────────────
-# These verify the additive primitives delivered by the multiscale-v2 hot-path
-# refactor and the LocalModelKind / serialization scaffolding. Both are
-# header-only so they live in the `unit` lane.
+    LIBS FULL  LABEL unit)
 
 fall_n_test(mat serialize
     LIBS NONE  LABEL unit)
@@ -466,13 +451,7 @@ fall_n_test(mat shear_retention_strut
 fall_n_test(mat equivalent_strain
     LIBS FULL  LABEL unit)
 
-# ── Timeout guards for slow tests ───────────────────────────────────────────
-set_tests_properties(
-    mesh.serendipity  solve.dynamic_analysis  solve.nonlinear_cube
-    solve.dynamic_response  solve.plastic_cube  bc.constraints
-    PROPERTIES TIMEOUT 600)
-
-# ── Consumer project ────────────────────────────────────────────────────────
+# Consumer project.
 # A project outside this tree finds the installed package with find_package(fall_n 0.1),
 # builds and runs (tests/consumer). consumer.install installs into the build tree and
 # consumer.build configures, builds and runs the project against that installation.
