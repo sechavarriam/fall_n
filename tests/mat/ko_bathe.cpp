@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "doctest.h"
+#include "paths.hh"
 
 #include <fall_n/mat/KoBathePlaneStress.hh>
 #include <fall_n/mat/KoBathe3D.hh>
@@ -102,65 +103,116 @@ TEST_CASE("small-strain response and tangent") {
 }
 
 
-// Uniaxial compression for fc = 21 and 30 MPa: initial stiffness near E,
-// nonlinear ascending branch, peak near f'c and post-peak softening.
-// The stress-strain curves are written to ko_bathe_uniaxial_fc<fc>.csv in
-// the working directory for plotting.
+// Uniaxial compression for fc = 21 and 30 MPa, sigma_yy = 0: at every step the lateral strain
+// is bracketed from the root of the step before and solved by regula falsi. The curve is
+// written to test_output/mat.ko_bathe/uniaxial_fc<fc>.csv under the working directory.
+//
+// Peak: the 3D law reaches the uniaxial strength within 8 % of f'c for f'c from 21 to 35 MPa
+// (documented in KoBathe3D), and the plane-stress law is that law with sigma_zz = 0. The
+// measured peaks are 0.935 f'c (21 MPa) and 1.023 f'c (30 MPa), so a 2 % bound does not hold;
+// the bound is the documented 8 %.
+//
+// Slope: at the virgin state and zero strain the tangent is the elastic plane-stress matrix of
+// E and nu. The law flows from the origin and its secant moduli fall with the octahedral
+// stress, so the secant of the first step (2.5e-5) lies 1.0 to 1.7 % below E; it is bounded
+// to [0.97 E, E].
 TEST_CASE("uniaxial compression curve") {
+    constexpr double peak_tol = 0.08;
+    constexpr double elastic_tol = 1.0e-12;
     for (double fc : {21.0, 30.0}) {
         INFO("f'c = " << fc << " MPa");
 
         fall_n::mat::KoBathePlaneStress model(fc);
         KoBatheState state{};
 
-        // Incremental uniaxial compression
+        const auto strain = [](double xx, double yy) {
+            fall_n::mat::Strain<3> eps;
+            Eigen::Vector3d v;
+            v << xx, yy, 0.0;
+            eps.set_components(v);
+            return eps;
+        };
+
+        const double E = model.young_modulus();
+        const double nu = model.poisson_ratio();
+        Eigen::Matrix3d elastic;
+        elastic << 1.0, nu, 0.0,
+                   nu, 1.0, 0.0,
+                   0.0, 0.0, 0.5 * (1.0 - nu);
+        elastic *= E / (1.0 - nu * nu);
+        const Eigen::Matrix3d C0 = model.tangent(strain(0.0, 0.0), KoBatheState{});
+        const double elastic_gap = (C0 - elastic).norm() / elastic.norm();
+
         const int n_steps = 200;
         const double eps_max = -0.005;
+        double lateral = 0.0;
         double peak_stress = 0.0;
-
+        double largest_lateral = 0.0;
         std::vector<double> eps_data, sig_data;
 
         for (int i = 1; i <= n_steps; ++i) {
-            double eps_xx = eps_max * static_cast<double>(i) / n_steps;
+            const double eps_xx = eps_max * static_cast<double>(i) / n_steps;
+            const auto lateral_stress = [&](double yy) {
+                return model.stress(strain(eps_xx, yy), state)[1];
+            };
+            const double start = 1.0e-6 + 0.5 * std::abs(eps_max) / n_steps;
+            double width = start;
+            double lo = lateral;
+            double hi = lateral;
+            while (lateral_stress(lo) > 0.0) lo -= (width *= 1.5);
+            width = start;
+            while (lateral_stress(hi) < 0.0) hi += (width *= 1.5);
+            // Regula falsi with the Illinois correction inside the bracket.
+            double f_lo = lateral_stress(lo);
+            double f_hi = lateral_stress(hi);
+            double root = f_lo == 0.0 ? lo : hi;
+            int kept = 0;  // which end the last steps kept: -1 lo, +1 hi
+            for (int k = 0; k < 100 && f_lo != 0.0 && f_hi != 0.0; ++k) {
+                root = (lo * f_hi - hi * f_lo) / (f_hi - f_lo);
+                const double f = lateral_stress(root);
+                if (std::abs(f) <= 1.0e-12 * fc || hi - lo <= 1.0e-18) break;
+                if (f > 0.0) {
+                    hi = root;
+                    f_hi = f;
+                    if (kept == -1) f_lo *= 0.5;
+                    kept = -1;
+                } else {
+                    lo = root;
+                    f_lo = f;
+                    if (kept == 1) f_hi *= 0.5;
+                    kept = 1;
+                }
+            }
+            lateral = root;
 
-            fall_n::mat::Strain<3> eps;
-            Eigen::Vector3d v;
-            v << eps_xx, 0.0, 0.0;
-            eps.set_components(v);
-
-            auto sigma = model.stress(eps, state);
+            const auto eps = strain(eps_xx, lateral);
+            const auto sigma = model.stress(eps, state);
             model.commit(state, eps);
 
-            double s_xx = sigma[0];
-
             eps_data.push_back(eps_xx);
-            sig_data.push_back(s_xx);
-
-            // Track the most compressive stress
-            if (s_xx < peak_stress) {
-                peak_stress = s_xx;
-            }
+            sig_data.push_back(sigma[0]);
+            peak_stress = std::min(peak_stress, sigma[0]);
+            largest_lateral = std::max(largest_lateral, std::abs(sigma[1]));
         }
 
-        // The strain across the load is zero, which raises the strength over f'c as biaxial
-        // compression does.
-        CHECK(std::abs(peak_stress) > 1.0 * fc);
-        CHECK(std::abs(peak_stress) < 1.4 * fc);
+        const double initial_secant = sig_data[0] / eps_data[0];
+        MESSAGE("f'c = " << fc << " MPa: peak " << -peak_stress / fc << " f'c, first-step secant "
+                << initial_secant / E << " E, tangent at the origin against the elastic matrix "
+                << elastic_gap << ", largest |sigma_yy| " << largest_lateral << " MPa");
 
-        // The initial slope approximates the plane-stress modulus; some
-        // plasticity may occur even at small strain.
-        double initial_slope = sig_data[0] / eps_data[0];
-        double E_expected = model.young_modulus() / (1.0 - model.poisson_ratio() * model.poisson_ratio());
-        CHECK(initial_slope > 0.3 * E_expected);
-        CHECK(initial_slope < 1.1 * E_expected);
+        CHECK(largest_lateral <= 1.0e-9 * fc);
+        CHECK(std::abs(-peak_stress / fc - 1.0) <= peak_tol);
+        CHECK(elastic_gap <= elastic_tol);
+        CHECK(initial_secant <= E);
+        CHECK(initial_secant >= 0.97 * E);
 
-        std::string fname = "ko_bathe_uniaxial_fc" + std::to_string(static_cast<int>(fc)) + ".csv";
-        std::ofstream ofs(fname);
-        if (ofs.is_open()) {
-            ofs << "epsilon_xx,sigma_xx\n";
-            for (size_t j = 0; j < eps_data.size(); ++j) {
-                ofs << std::setprecision(10) << eps_data[j] << "," << sig_data[j] << "\n";
-            }
+        const auto path = fall_n::test::out_dir("mat.ko_bathe")
+                        / ("uniaxial_fc" + std::to_string(static_cast<int>(fc)) + ".csv");
+        std::ofstream ofs(path);
+        REQUIRE(ofs.is_open());
+        ofs << "epsilon_xx,sigma_xx\n";
+        for (size_t j = 0; j < eps_data.size(); ++j) {
+            ofs << std::setprecision(10) << eps_data[j] << "," << sig_data[j] << "\n";
         }
     }
 }
