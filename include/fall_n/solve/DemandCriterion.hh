@@ -11,10 +11,8 @@
 #include <cmath>
 #include <cstddef>
 #include <functional>
-#include <iostream>
 #include <memory>
 #include <numeric>
-#include <print>
 #include <span>
 #include <string>
 #include <utility>
@@ -23,6 +21,7 @@
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/solve/Observer.hh>
+#include <fall_n/util/Log.hh>
 
 
 namespace fall_n::solve {
@@ -76,7 +75,7 @@ public:
     /// Virtual, so that an owner deletes a criterion through the base.
     virtual ~FailureCriterion() = default;
 
-    /// Name of the criterion, written into Trigger::criterion and printed by DamageTracker.
+    /// Name of the criterion, written into Trigger::criterion and logged by DamageTracker.
     [[nodiscard]] virtual std::string name() const = 0;
 
     /// Largest demand ratio of one element and where it occurs.
@@ -415,8 +414,9 @@ namespace fall_n::io {
 ///
 /// Every interval steps it evaluates the criterion on all elements and keeps the elements with
 /// a positive ratio, by decreasing ratio (current_ranking). It also keeps, for each element,
-/// the evaluation with the largest ratio over the run (peak_ranking, the envelope). It prints
-/// a header on on_start and the top_n elements of the envelope on on_end, to std::cout.
+/// the evaluation with the largest ratio over the run (peak_ranking, the envelope). It logs
+/// a header on on_start and the top_n elements of the envelope on on_end, at
+/// util::Level::info.
 ///
 /// It is not derived from Observer, so it goes in an Observers composite or directly to
 /// set_observer, not in an ObserverList. It passes StepEvent::displacement, a global vector,
@@ -431,7 +431,7 @@ public:
     /// \param criterion  the criterion; the tracker keeps its own clone
     /// \param interval   steps between evaluations [-]; steps whose number is a multiple of it,
     ///                   step 0 included, are evaluated. Must be > 0 (not checked)
-    /// \param top_n      number of elements printed by on_end and returned by
+    /// \param top_n      number of elements logged by on_end and returned by
     ///                   top_damaged_elements [-]
     explicit DamageTracker(
         const solve::FailureCriterion& criterion,
@@ -442,10 +442,11 @@ public:
         , top_n_{top_n}
     {}
 
-    /// Prints the criterion, the interval and top_n, and clears both rankings.
+    /// Logs the criterion, the interval and top_n at util::Level::info, and clears both
+    /// rankings.
     void on_start(const ModelT& /*model*/) {
-        std::println(std::cout, "  \u2500\u2500 Observer: DamageTracker ({}, every {} steps, top-{}) \u2500\u2500",
-                     criterion_->name(), interval_, top_n_);
+        util::info("io::DamageTracker", "Observer: DamageTracker ({}, every {} steps, top-{})",
+                   criterion_->name(), interval_, top_n_);
         current_ranking_.clear();
         peak_ranking_.clear();
     }
@@ -470,16 +471,20 @@ public:
         update_peak_ranking();
     }
 
-    /// Prints the top_n elements of the envelope with their ratio, station and fiber.
+    /// Logs the top_n elements of the envelope with their ratio, station and fiber at
+    /// util::Level::info.
     void on_end(const ModelT& /*model*/) {
-        std::println(std::cout, "\n  \u2500\u2500 DamageTracker: Final ranking ({}) \u2500\u2500", criterion_->name());
+        if (!util::enabled(util::Level::info)) {
+            return;
+        }
+        util::info("io::DamageTracker", "DamageTracker: Final ranking ({})", criterion_->name());
         const std::size_t n = std::min(top_n_, peak_ranking_.size());
         for (std::size_t i = 0; i < n; ++i) {
             const auto& info = peak_ranking_[i];
-            std::println(std::cout, "    #{}: element {} \u2014 damage_index = {:.6f} "
-                         "(GP {}, fiber {})",
-                         i + 1, info.element, info.ratio,
-                         info.point_id, info.fiber);
+            util::info("io::DamageTracker",
+                       "#{}: element {} \u2014 damage_index = {:.6f} (GP {}, fiber {})",
+                       i + 1, info.element, info.ratio,
+                       info.point_id, info.fiber);
         }
     }
 
@@ -512,7 +517,7 @@ public:
 private:
     std::unique_ptr<solve::FailureCriterion> criterion_;  ///< owned clone of the criterion
     int                              interval_;    ///< steps between evaluations [-]
-    /// Length of the printed and returned top list [-].
+    /// Length of the logged and returned top list [-].
     std::size_t                      top_n_;
     std::vector<solve::ElementDemand>   current_ranking_;  ///< ranking of the last evaluated step
     std::vector<solve::ElementDemand>   peak_ranking_;     ///< envelope ranking over the run

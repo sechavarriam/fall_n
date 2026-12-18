@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <print>
 #include <span>
 #include <utility>
 #include <vector>
@@ -21,6 +20,7 @@
 #include <petscvec.h>
 
 #include <fall_n/petsc/dof.hh>
+#include <fall_n/util/Log.hh>
 
 #include <fall_n/rc/reinforced_box.hh>
 
@@ -649,8 +649,8 @@ public:
     /// embeddings is ReinforcedBox::embeddings, bar by bar, with step · num_cells_z + 1 nodes
     /// per bar. Nodes without DOFs are skipped. With two-node bar cells on a quadratic grid the
     /// mid-level bar nodes belong to no cell and have none. With three-node bar cells they have
-    /// DOFs and are tied. The call replaces any previous ties and prints their number and α to
-    /// standard output.
+    /// DOFs and are tied. The call replaces any previous ties and logs their number and α at
+    /// util::Level::info.
     ///
     /// \param domain          domain built by make_reinforced_box
     /// \param grid            grid of that box mesh
@@ -706,16 +706,16 @@ public:
             }
         }
 
-        std::println(
-            "  Penalty coupling: {} active rebar nodes, alpha = {:.1e}",
+        util::info("rc::RebarTie",
+            "Penalty coupling: {} active rebar nodes, alpha = {:.1e}",
             couplings_.size(),
             alpha_);
     }
 
     /// Ties arbitrary embedded nodes, such as the nodes in ReinforcedBox::path_embeddings.
     ///
-    /// One tie per entry whose node has DOFs. The call replaces any previous ties and prints
-    /// their number and α to standard output.
+    /// One tie per entry whose node has DOFs. The call replaces any previous ties and logs
+    /// their number and α at util::Level::info.
     ///
     /// \param domain      domain that holds the nodes and their host cells
     /// \param grid        grid of the box mesh of the host cells
@@ -747,8 +747,8 @@ public:
             });
         }
 
-        std::println(
-            "  Penalty coupling: {} active arbitrary embedded nodes, alpha = {:.1e}",
+        util::info("rc::RebarTie",
+            "Penalty coupling: {} active arbitrary embedded nodes, alpha = {:.1e}",
             couplings_.size(),
             alpha_);
     }
@@ -997,7 +997,7 @@ public:
     /// Ties one component of every node of slave_nodes to the same component of the anchor.
     ///
     /// The anchor itself and nodes without DOFs are skipped. The call replaces any previous ties
-    /// and prints their number, the anchor, the component and α to standard output.
+    /// and logs their number, the anchor, the component and α at util::Level::info.
     ///
     /// \param domain          domain that holds the nodes
     /// \param slave_nodes     ids of the nodes to tie
@@ -1035,8 +1035,8 @@ public:
             });
         }
 
-        std::println(
-            "  Penalty DOF tie: {} slave nodes tied to anchor {} on component {}, alpha = {:.1e}",
+        util::info("rc::DofTie",
+            "Penalty DOF tie: {} slave nodes tied to anchor {} on component {}, alpha = {:.1e}",
             ties_.size(),
             anchor_node_id_,
             component_,

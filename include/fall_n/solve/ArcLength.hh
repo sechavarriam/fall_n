@@ -10,7 +10,6 @@
 #include <cmath>
 #include <cstddef>
 #include <functional>
-#include <print>
 #include <utility>
 #include <vector>
 
@@ -21,6 +20,7 @@
 #include <fall_n/Model.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/util/DomainError.hh>
+#include <fall_n/util/Log.hh>
 #include <fall_n/solve/Route.hh>
 #include <fall_n/solve/Control.hh>
 
@@ -592,8 +592,8 @@ private:
 
 public:
 
-    /// Runs up to n_steps calls of step(), printing one line per step, and stops at the first
-    /// step that does not converge.
+    /// Runs up to n_steps calls of step(), logging one line per step (util::Level::info), and
+    /// stops at the first step that does not converge, which it logs as a warning.
     ///
     /// \param n_steps  number of steps to attempt
     /// \return the reports of the attempted steps, the failed one included
@@ -606,13 +606,14 @@ public:
             auto r = step();
             results.push_back(r);
 
-            std::println("  Arc-length step {}/{}: λ={:.6f}  Δλ={:.3e}  "
-                         "iter={}  converged={}",
-                         i + 1, n_steps, r.lambda, r.dlambda,
-                         r.num_iter, r.converged ? "yes" : "no");
+            util::info("solve::ArcLength",
+                       "Arc-length step {}/{}: λ={:.6f}  Δλ={:.3e}  iter={}  converged={}",
+                       i + 1, n_steps, r.lambda, r.dlambda,
+                       r.num_iter, r.converged ? "yes" : "no");
 
             if (!r.converged) {
-                std::println("  [!] Arc-length diverged at step {} — stopping.", i + 1);
+                util::warning("solve::ArcLength",
+                              "Arc-length diverged at step {} — stopping.", i + 1);
                 break;
             }
         }

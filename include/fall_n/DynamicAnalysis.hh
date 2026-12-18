@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <cstdio>
+#include <format>
 #include <functional>
 #include <limits>
 #include <vector>
@@ -24,6 +25,7 @@
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/util/Log.hh>
 #include <fall_n/util/Timer.hh>
 #include <fall_n/util/parallel_for.hh>
 #include <fall_n/solve/Route.hh>
@@ -1181,9 +1183,9 @@ public:
 
     /// Integrates from the current TS time (0 before the first step) to t_final with step dt.
     ///
-    /// It prints a header, calls the observer's on_start, runs TSSolve (the TS monitor runs the
-    /// post-step pipeline), prints the outcome, writes the final u + u_D into the model and
-    /// calls on_end. The time step is matched at t_final (TS_EXACTFINALTIME_MATCHSTEP).
+    /// It logs the interval (util::Level::info), calls the observer's on_start, runs TSSolve
+    /// (the TS monitor runs the post-step pipeline), logs the outcome (info, or warning when the
+    /// TS diverged), writes the final u + u_D into the model and calls on_end. The time step is matched at t_final (TS_EXACTFINALTIME_MATCHSTEP).
     ///
     /// \param t_final  final time [T]
     /// \param dt       time step Δt [T]
@@ -1197,11 +1199,7 @@ public:
         FALL_N_PETSC_CHECK(TSSetMaxTime(ts_, t_final));
         FALL_N_PETSC_CHECK(TSSetExactFinalTime(ts_, TS_EXACTFINALTIME_MATCHSTEP));
 
-        PetscPrintf(PETSC_COMM_WORLD,
-            "\n  ══════════════════════════════════════════════════════════\n"
-            "  DynamicAnalysis: solving from t=0 to t=%.6f, dt=%.6e\n"
-            "  ══════════════════════════════════════════════════════════\n\n",
-            t_final, dt);
+        util::info("DynamicAnalysis", "solving from t=0 to t={:.6f}, dt={:.6e}", t_final, dt);
 
         // ── Observer: on_start ───────────────────────────────────────
         if (observer_.on_start)
@@ -1219,10 +1217,14 @@ public:
         FALL_N_PETSC_CHECK(TSGetStepNumber(ts_, &steps));
         FALL_N_PETSC_CHECK(TSGetTime(ts_, &final_time));
 
-        PetscPrintf(PETSC_COMM_WORLD,
-            "\n  DynamicAnalysis: %s at t=%.6f after %d steps (reason=%d)\n",
-            (reason >= 0) ? "COMPLETED" : "DIVERGED",
-            final_time, static_cast<int>(steps), static_cast<int>(reason));
+        const auto outcome = (reason >= 0) ? util::Level::info : util::Level::warning;
+        if (util::enabled(outcome)) {
+            util::log(outcome, "DynamicAnalysis",
+                      std::format("{} at t={:.6f} after {} steps (reason={})",
+                                  (reason >= 0) ? "COMPLETED" : "DIVERGED",
+                                  static_cast<double>(final_time), static_cast<int>(steps),
+                                  static_cast<int>(reason)));
+        }
 
         // Write the final state into the model
         timer_.start("post");
@@ -1242,7 +1244,7 @@ public:
         return (reason >= 0);
     }
 
-    /// Integrates from t_start to t_final with step dt, without printing or timing.
+    /// Integrates from t_start to t_final with step dt, without log messages or timing.
     ///
     /// Same sequence as solve(t_final, dt) after setting the TS time to t_start, including the
     /// final update of the model that adds the prescribed values of Model::prescribed().

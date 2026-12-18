@@ -13,7 +13,6 @@
 #include <format>
 #include <fstream>
 #include <functional>
-#include <print>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,6 +22,7 @@
 #include <fall_n/solve/DemandCriterion.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/util/Label.hh>
+#include <fall_n/util/Log.hh>
 
 namespace fall_n::io {
 
@@ -89,8 +89,8 @@ using FiberClassifier = std::function<FiberMaterialClass(
 /// the target elements, read from section_snapshots(), and classifies each fiber with the
 /// classifier. The tracked fibers are then fixed for the run. Every recorded step appends the time, the
 /// strain ε and the stress σ to every tracked fiber. on_end evaluates the demand criterion
-/// once, on the final state, stores the ratio of each fiber in FiberTrack::peak, and prints
-/// the top fibers; top() and write_hysteresis_csv rank by that value.
+/// once, on the final state, stores the ratio of each fiber in FiberTrack::peak, and logs
+/// the top fibers at util::Level::info; top() and write_hysteresis_csv rank by that value.
 ///
 /// Known limitation: every fiber of every target element is kept in memory for every recorded
 /// step, not only the top_n of each class.
@@ -160,15 +160,15 @@ public:
         , interval_{interval}
     {}
 
-    /// Prints a header line, drops the tracks of an earlier run and, when no target element
-    /// was given, selects every element of the model; that selection persists for later
-    /// runs. The batch entry points of the analyses call it once before the first step.
+    /// Logs a header line at util::Level::info, drops the tracks of an earlier run and, when
+    /// no target element was given, selects every element of the model; that selection
+    /// persists for later runs. The batch entry points of the analyses call it once before the first step.
     ///
     /// \param model  the model of the analysis, read only
     void on_start(const ModelT& model) {
-        std::println("  ── Observer: FiberHysteresisRecorder "
-                     "(top-{}/material, every {} steps) ──",
-                     top_n_, interval_);
+        util::info("io::FiberRecorder",
+                   "Observer: FiberHysteresisRecorder (top-{}/material, every {} steps)",
+                   top_n_, interval_);
         all_tracks_.clear();
         tracks_frozen_ = false;
 
@@ -203,8 +203,8 @@ public:
         record_step(ev.time, elements);
     }
 
-    /// Sets the peak of every fiber from the criterion at the final state and prints the top
-    /// concrete and steel fibers. The batch entry points of the analyses call it once when the
+    /// Sets the peak of every fiber from the criterion at the final state and logs the top
+    /// concrete and steel fibers at util::Level::info. The batch entry points of the analyses call it once when the
     /// run ends.
     ///
     /// \param model  the model at the final state, read only
@@ -215,10 +215,10 @@ public:
         auto concrete = top(FiberMaterialClass::Concrete);
         auto steel    = top(FiberMaterialClass::Steel);
 
-        std::println("\n  ── FiberHysteresisRecorder: final report ──");
-        std::println("    Tracked {} fibers total", all_tracks_.size());
-        print_top_fibers("Concrete", concrete);
-        print_top_fibers("Steel",    steel);
+        util::info("io::FiberRecorder", "FiberHysteresisRecorder: final report");
+        util::info("io::FiberRecorder", "Tracked {} fibers total", all_tracks_.size());
+        log_top_fibers("Concrete", concrete);
+        log_top_fibers("Steel",    steel);
     }
 
     // ── Query API ────────────────────────────────────────────────
@@ -356,17 +356,21 @@ private:
         }
     }
 
-    /// Prints the rank, element, station, fiber, centroid and peak of each fiber in the list.
-    void print_top_fibers(const char* label,
-                          const std::vector<const FiberTrack*>& fibers) const
+    /// Logs the rank, element, station, fiber, centroid and peak of each fiber in the list at
+    /// util::Level::info.
+    void log_top_fibers(const char* label,
+                        const std::vector<const FiberTrack*>& fibers) const
     {
-        std::println("    Top {} {} fibers:", fibers.size(), label);
+        if (!util::enabled(util::Level::info)) {
+            return;
+        }
+        util::info("io::FiberRecorder", "Top {} {} fibers:", fibers.size(), label);
         for (std::size_t i = 0; i < fibers.size(); ++i) {
             const auto* t = fibers[i];
-            std::println("      #{}: elem {} GP {} fiber {} (y={:.4f}, z={:.4f}) "
-                         "damage={:.4f}",
-                         i + 1, t->element, t->point_id, t->fiber,
-                         t->y, t->z, t->peak);
+            util::info("io::FiberRecorder",
+                       "#{}: elem {} GP {} fiber {} (y={:.4f}, z={:.4f}) damage={:.4f}",
+                       i + 1, t->element, t->point_id, t->fiber,
+                       t->y, t->z, t->peak);
         }
     }
 

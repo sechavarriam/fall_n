@@ -33,6 +33,7 @@
 #include <fall_n/kin.hh>
 #include <fall_n/elem/MaterialPoint.hh>
 #include <fall_n/bc/Selector.hh>
+#include <fall_n/util/Log.hh>
 
 namespace fall_n {
 
@@ -752,8 +753,8 @@ public:
     ///
     /// It calls bc::apply_traction on Domain::faces(group_name), which integrates with the rule
     /// of each face, adds the forces at the translations of its nodes and assembles the vector.
-    /// A group that does not exist or has no faces writes a warning to std::cerr and adds
-    /// nothing.
+    /// A group that does not exist or has no faces logs a warning (util::Level::warning) and
+    /// adds nothing.
     ///
     /// \param group_name           physical group of the faces, as in the mesh file ("Load",
     ///                             for example)
@@ -766,8 +767,7 @@ public:
     {
         auto surf_elems = domain_->faces(group_name);
         if (surf_elems.empty()) {
-            std::cerr << "Warning: No boundary elements found for group '" 
-                      << group_name << "'\n";
+            util::warning("Model", "No boundary elements found for group '{}'", group_name);
             return;
         }
 

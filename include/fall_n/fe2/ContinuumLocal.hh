@@ -34,6 +34,7 @@
 #include <fall_n/solve/EnergyMinimizer.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/util/Log.hh>
 
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/Material.hh>
@@ -216,7 +217,7 @@ class ContinuumLocal {
     int          step_count_{0};
     /// True commits the material after a converged full step; false only synchronizes it.
     bool         auto_commit_{true};
-    /// True prints one line per full-step solve.
+    /// True logs one line per full-step solve (util::Level::info).
     bool         trace_solves_{false};
 
     /// Crack records of the last detailed collection (finish_step with VTK, or write_vtk).
@@ -832,8 +833,8 @@ class ContinuumLocal {
                     break;
                 }
 
-                std::println(
-                    "    [SubModel {:2d}] sub-step {:2d}: "
+                util::debug("fe2::ContinuumLocal",
+                    "[SubModel {:2d}] sub-step {:2d}: "
                     "p={:.1f}→{:.1f}%  SNES={:2d} iters  reason={}  frac={:.3e}",
                     sub_->element_id,
                     stats.total_substeps,
@@ -857,8 +858,8 @@ class ContinuumLocal {
             ++stats.total_bisections;
             stats.failure_cause = classify_snes_failure_(reason);
 
-            std::println(
-                "    [SubModel {:2d}] BISECT at p={:.1f}%  "
+            util::debug("fe2::ContinuumLocal",
+                "[SubModel {:2d}] BISECT at p={:.1f}%  "
                 "SNES diverged (reason={})  frac {:.3e}→{:.3e}",
                 sub_->element_id,
                 global_target_p * 100.0,
@@ -887,23 +888,23 @@ class ContinuumLocal {
         }
 
         if (stats.converged) {
-            std::println(
-                "  [SubModel {}] Adaptive ramp: {} sub-steps, {} bisections "
+            util::info("fe2::ContinuumLocal",
+                "[SubModel {}] Adaptive ramp: {} sub-steps, {} bisections "
                 "to reach target",
                 sub_->element_id,
                 stats.total_substeps,
                 stats.total_bisections);
         } else if (stats.total_substeps > 0) {
-            std::println(
-                "  [SubModel {}] Adaptive ramp PARTIAL: {} sub-steps reached "
+            util::warning("fe2::ContinuumLocal",
+                "[SubModel {}] Adaptive ramp PARTIAL: {} sub-steps reached "
                 "{:.1f}% ({} bisections)",
                 sub_->element_id,
                 stats.total_substeps,
                 progress * 100.0,
                 stats.total_bisections);
         } else {
-            std::println(
-                "  [SubModel {}] Adaptive ramp FAILED after {} bisections "
+            util::warning("fe2::ContinuumLocal",
+                "[SubModel {}] Adaptive ramp FAILED after {} bisections "
                 "(min frac {:.1e})",
                 sub_->element_id,
                 stats.total_bisections,
@@ -974,8 +975,8 @@ class ContinuumLocal {
             VecDuplicate(model_->prescribed(), &rescue_prev);
             VecCopy(model_->prescribed(), rescue_prev);
 
-            std::println(
-                "  [SubModel {}] Tail rescue {}/{} from {:.1f}% "
+            util::info("fe2::ContinuumLocal",
+                "[SubModel {}] Tail rescue {}/{} from {:.1f}% "
                 "(remaining {:.3e}, substeps {}, bisections {})",
                 sub_->element_id,
                 stats.total_tail_rescue_attempts,
@@ -1749,9 +1750,11 @@ public:
     /// Whether a converged full step commits the material history.
     [[nodiscard]] bool commit_rule() const noexcept { return auto_commit_; }
 
-    /// Prints one line per full-step solve (residual norm, iterations, SNES reason).
+    /// Logs one line per full-step solve (residual norm, iterations, SNES reason) at
+    /// util::Level::info, under the source "fe2::ContinuumLocal".
     ///
-    /// \param enabled  true prints; the trace changes no result (default false)
+    /// \param enabled  true logs the line, which util::Log still filters by level; the trace
+    ///                 changes no result (default false)
     void set_solve_trace(bool enabled) noexcept { trace_solves_ = enabled; }
 
     /// Turns the layers mode on or off: Dirichlet planes at every element level, not only at the
@@ -2478,8 +2481,8 @@ private:
     /// N_a = N_i(ξ) N_j(η) N_k(ζ) at the parent coordinates of the bar node in its host cell,
     /// keeping |N_a| > 10⁻¹⁵. The 1D functions are linear for a step-1 grid and quadratic for a
     /// step-2 grid, so a step-2 host is interpolated with the 27-node tensor product, hex20 cells
-    /// included, whose face-centre and body-centre grid nodes belong to no cell. It prints one
-    /// summary line.
+    /// included, whose face-centre and body-centre grid nodes belong to no cell. It logs one
+    /// summary line at util::Level::info.
     void compute_penalty_couplings() {
         penalty_couplings_.clear();
 
@@ -2541,8 +2544,8 @@ private:
         }
 
         if (penalty_coupling_law_.bond_slip_regularization) {
-            std::println(
-                "  [SubModel {}] Bond-slip coupling: {} interior rebar "
+            util::info("fe2::ContinuumLocal",
+                "[SubModel {}] Bond-slip coupling: {} interior rebar "
                 "nodes, α0 = {:.1e}, αr/α0 = {:.2f}, s_ref = {:.3e} m",
                 sub_->element_id,
                 penalty_couplings_.size(),
@@ -2550,8 +2553,8 @@ private:
                 penalty_coupling_law_.residual_ratio,
                 penalty_coupling_law_.slip_scale);
             if (penalty_coupling_law_.adaptive_slip_regularization) {
-                std::println(
-                    "  [SubModel {}] Adaptive bond-slip: s_ref_max/s_ref = "
+                util::info("fe2::ContinuumLocal",
+                    "[SubModel {}] Adaptive bond-slip: s_ref_max/s_ref = "
                     "{:.2f}, αr_floor/α0 = {:.2f}",
                     sub_->element_id,
                     penalty_coupling_law_
@@ -2560,11 +2563,12 @@ private:
                         .adaptive_residual_stiffness_ratio_floor);
             }
         } else {
-            std::println("  [SubModel {}] Penalty coupling: {} interior "
-                         "rebar nodes, α = {:.1e}",
-                         sub_->element_id,
-                         penalty_couplings_.size(),
-                         alpha_penalty_);
+            util::info("fe2::ContinuumLocal",
+                "[SubModel {}] Penalty coupling: {} interior "
+                "rebar nodes, α = {:.1e}",
+                sub_->element_id,
+                penalty_couplings_.size(),
+                alpha_penalty_);
         }
     }
 
@@ -2732,13 +2736,15 @@ private:
         VecCopy(model_->prescribed(), target);
         const int N = first_step_increments_;
 
-        // Size of the target and ramp settings, printed once.
+        // Size of the target and ramp settings, logged once at debug level.
         {
             PetscReal tnorm;
             VecNorm(target, NORM_INFINITY, &tnorm);
-            std::println("  [first_solve] target ||imposed||_inf = {:.6e}", tnorm);
-            std::println("  [first_solve] N={} increments, snes_max_it={}, atol={:.2e}, rtol={:.2e}",
-                         N, snes_max_it_, snes_atol_, snes_rtol_);
+            util::debug("fe2::ContinuumLocal",
+                "[first_solve] target ||imposed||_inf = {:.6e}", tnorm);
+            util::debug("fe2::ContinuumLocal",
+                "[first_solve] N={} increments, snes_max_it={}, atol={:.2e}, rtol={:.2e}",
+                N, snes_max_it_, snes_atol_, snes_rtol_);
         }
 
         Vec imp_zero;
@@ -2800,8 +2806,8 @@ private:
                 last_nits = nits;
                 last_fnorm = static_cast<double>(fnorm);
 
-                std::println(
-                    "  [first_solve] k={}/{} p={:.4f} reason={} iters={} ||F||={:.4e}",
+                util::debug("fe2::ContinuumLocal",
+                    "[first_solve] k={}/{} p={:.4f} reason={} iters={} ||F||={:.4e}",
                     k,
                     N,
                     p,
@@ -2886,8 +2892,8 @@ private:
         if (adaptive_subsequent_steps_
             && adaptive_subsequent_skip_full_step_)
         {
-            std::println(
-                "  [SubModel {}] Skipping full-step SNES; using adaptive "
+            util::debug("fe2::ContinuumLocal",
+                "[SubModel {}] Skipping full-step SNES; using adaptive "
                 "sub-stepping",
                 sub_->element_id);
             return subsequent_solve_adaptive();
@@ -2913,8 +2919,8 @@ private:
         const PetscReal fnorm = engine_outcome.function_norm;
 
         if (trace_solves_) {
-            std::println(
-                "  [local-solve] sub={} fnorm={:.3e} iters={} reason={}",
+            util::info("fe2::ContinuumLocal",
+                "[local-solve] sub={} fnorm={:.3e} iters={} reason={}",
                 sub_->element_id,
                 static_cast<double>(fnorm),
                 static_cast<int>(nits),
@@ -2935,8 +2941,8 @@ private:
             engine_reseed_needed_ = true;   // U_ rolled back: restart the regularized driver
 
             if (adaptive_subsequent_steps_) {
-                std::println(
-                    "  [SubModel {}] Full-step SNES diverged; retrying with "
+                util::info("fe2::ContinuumLocal",
+                    "[SubModel {}] Full-step SNES diverged; retrying with "
                     "adaptive sub-stepping",
                     sub_->element_id);
                 return subsequent_solve_adaptive();
@@ -2947,10 +2953,11 @@ private:
             if (consecutive_divergences_ >= arc_length_threshold_) {
                 use_arc_length_ = true;
                 adaptive_subsequent_steps_ = true;
-                std::println("  [SubModel {}] Auto-enabling adaptive sub-stepping "
-                             "after {} consecutive SNES divergences",
-                             sub_->element_id,
-                             consecutive_divergences_);
+                util::warning("fe2::ContinuumLocal",
+                    "[SubModel {}] Auto-enabling adaptive sub-stepping "
+                    "after {} consecutive SNES divergences",
+                    sub_->element_id,
+                    consecutive_divergences_);
                 return subsequent_solve_adaptive();
             }
         }

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <functional>
 #include <stdexcept>
 #include <string>
@@ -23,6 +24,7 @@
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/util/Log.hh>
 #include <fall_n/util/Timer.hh>
 #include <fall_n/util/parallel_for.hh>
 #include <fall_n/solve/Route.hh>
@@ -269,7 +271,7 @@ private:
     bool          active_{false};      ///< begin_incremental has run
     /// true: accepted steps commit the material state; false: they only update the model.
     bool          commit_rule_{true};
-    bool          log_{true};          ///< print the step trace
+    bool          log_{true};          ///< emit the step trace through util::Log
     StepOptions step_options_{};       ///< adaptive increment settings
     double        dt0_{0.0};           ///< increment set by begin_incremental, Δp₀ [-]
     int           easy_streak_{0};     ///< easy steps in a row
@@ -340,15 +342,20 @@ private:
     JacobianHook jacobian_hook_{};              ///< Jacobian hook; empty for none
     StepReport report_{};                       ///< report of the current or last step
 
-    /// Prints a formatted trace on PETSC_COMM_WORLD (PetscPrintf) when the log is on.
+    /// Logs a message of the step trace under the source "NonlinearAnalysis".
+    ///
+    /// The message passes when the trace of this analysis is on (set_log) and util::enabled
+    /// holds for its level; the arguments are formatted only then.
+    ///
+    /// \param level  level of the message
+    /// \param fmt    format string of std::format, checked at compile time
+    /// \param args   values to format
     template <typename... Args>
-    void trace(const char* format, Args&&... args) const
+    void trace(util::Level level, std::format_string<Args...> fmt, Args&&... args) const
     {
-        if (log_) {
-            PetscPrintf(
-                PETSC_COMM_WORLD,
-                format,
-                std::forward<Args>(args)...);
+        if (log_ && util::enabled(level)) {
+            util::log(level, "NonlinearAnalysis",
+                      std::format(fmt, std::forward<Args>(args)...));
         }
     }
 
@@ -1532,9 +1539,9 @@ public:
             timer_.stop("commit");
             report_.converged = true;
             if (acceptance.by_residual) {
-                trace(
-                    "  NonlinearAnalysis::solve() accepted small-residual "
-                    "policy (reason=%d, ||F||=%.6e <= %.6e)\n",
+                trace(util::Level::info,
+                    "solve() accepted small-residual "
+                    "policy (reason={}, ||F||={:.6e} <= {:.6e})",
                     static_cast<int>(reason),
                     norm,
                     acceptance.residual_limit);
@@ -1545,8 +1552,8 @@ public:
 
         // Every profile failed: revert the material state, commit nothing
         revert_materials();
-        trace(
-            "  *** NonlinearAnalysis::solve() DIVERGED (reason=%d) ***\n",
+        trace(util::Level::warning,
+            "solve() DIVERGED (reason={})",
             static_cast<int>(reason));
         model_->update_strains();  // strains of the displacement the model kept
         return false;
@@ -1584,8 +1591,8 @@ public:
         begin_incremental(num_steps, max_bisections, std::move(scheme));
         bool all_ok = true;
 
-        trace(
-            "  Incremental solve: %d steps, max bisection depth = %d\n",
+        trace(util::Level::info,
+            "Incremental solve: {} steps, max bisection depth = {}",
             num_steps, max_bisections);
 
         if (observer_.on_start) observer_.on_start(*model_);
@@ -1593,8 +1600,8 @@ public:
         for (int step = 1; step <= num_steps; ++step) {
             const double p_target = static_cast<double>(step) / num_steps;
 
-            trace(
-                "\n  ── Step %d/%d: p = %.4f → %.4f ──\n",
+            trace(util::Level::info,
+                "Step {}/{}: p = {:.4f} → {:.4f}",
                 step, num_steps, time_, p_target);
 
             report_ = StepReport{
@@ -1604,16 +1611,16 @@ public:
 
             if (!advance_to(p_target)) {
                 all_ok = false;
-                trace(
-                    "\n  *** ABORT at step %d/%d (p=%.4f) — "
-                    "bisection exhausted after %d levels ***\n",
+                trace(util::Level::warning,
+                    "ABORT at step {}/{} (p={:.4f}) — "
+                    "bisection exhausted after {} levels",
                     step, num_steps, p_target, max_bisections);
                 break;
             }
         }
 
-        trace(
-            "  Incremental solve %s at p = %.4f\n",
+        trace(util::Level::info,
+            "Incremental solve {} at p = {:.4f}",
             all_ok ? "COMPLETED" : "ABORTED", time_);
 
         if (observer_.on_end) observer_.on_end(*model_);
@@ -1662,9 +1669,9 @@ private:
                 U_snap.get(), p_current, p_target, bisection_level, profile);
             apply_solve_profile_(profile);
 
-            trace(
-                "    trying solver profile '%s' at p=%.6f (%s guess)\n",
-                profile.label.c_str(),
+            trace(util::Level::debug,
+                "trying solver profile '{}' at p={:.6f} ({} guess)",
+                profile.label,
                 p_target,
                 used_predictor ? "predicted" : "current-state");
 
@@ -1692,10 +1699,10 @@ private:
                 report_.num_iter +=
                     static_cast<int>(its);
                 report_.converged = true;
-                trace(
-                    "    p=%.6f  converged  (profile=%s, reason=%d, %d iterations%s)\n",
+                trace(util::Level::debug,
+                    "p={:.6f}  converged  (profile={}, reason={}, {} iterations{})",
                     p_target,
-                    profile.label.c_str(),
+                    profile.label,
                     static_cast<int>(reason),
                     static_cast<int>(its),
                     acceptance.by_residual
@@ -1720,27 +1727,27 @@ private:
         ctx_.f_ext = f_ext_;
         sync_model();
 
-        trace(
-            "    p=%.6f  DIVERGED   (profile=%s, reason=%d, %d iterations)\n",
+        trace(util::Level::info,
+            "p={:.6f}  DIVERGED   (profile={}, reason={}, {} iterations)",
             p_target,
-            report_.last_solver_profile_label.c_str(),
+            report_.last_solver_profile_label,
             static_cast<int>(reason),
             static_cast<int>(its));
         report_.num_failures += 1;
         report_.converged = false;
 
         if (bisections_left <= 0) {
-            trace(
-                "    No bisection budget remaining at p=%.6f.\n",
+            trace(util::Level::info,
+                "No bisection budget remaining at p={:.6f}.",
                 p_target);
             return false;
         }
 
         double p_mid = 0.5 * (p_current + p_target);
 
-        trace(
-            "    Bisecting: p = %.6f → %.6f → %.6f  "
-            "(depth remaining: %d)\n",
+        trace(util::Level::info,
+            "Bisecting: p = {:.6f} → {:.6f} → {:.6f}  "
+            "(depth remaining: {})",
             p_current, p_mid, p_target,
             bisections_left - 1);
 
@@ -1838,9 +1845,9 @@ private:
 
             used_cutback = true;
             ++cutbacks_used;
-            trace(
-                "    Requested-step cutback: Δp = %.6f → %.6f  "
-                "(remaining to target: %.6f, cutback %d/%d)\n",
+            trace(util::Level::info,
+                "Requested-step cutback: Δp = {:.6f} → {:.6f}  "
+                "(remaining to target: {:.6f}, cutback {}/{})",
                 local_increment,
                 next_increment,
                 outer_target - time_,
@@ -1907,9 +1914,9 @@ public:
 
         active_ = true;
 
-        trace(
-            "  begin_incremental: %d steps (dp=%.6f), "
-            "max bisection depth = %d\n",
+        trace(util::Level::info,
+            "begin_incremental: {} steps (dp={:.6f}), "
+            "max bisection depth = {}",
             num_steps, dt_, max_bisections_);
     }
 
@@ -1927,8 +1934,8 @@ public:
 
         const double p_target = std::min(time_ + dt_, 1.0);
 
-        trace(
-            "\n  ── Step %d: p = %.4f → %.4f ──\n",
+        trace(util::Level::info,
+            "Step {}: p = {:.4f} → {:.4f}",
             step_ + 1, time_, p_target);
 
         report_ = StepReport{
@@ -2073,8 +2080,11 @@ public:
         return step_options_;
     }
 
-    /// Switches the step trace that this analysis prints on or off.
+    /// Switches the step trace of this analysis on or off.
     ///
+    /// The trace goes through util::Log under the source "NonlinearAnalysis", which also
+    /// filters it by level: the progress of the steps, the cutbacks and the bisections are at
+    /// info, the attempts of each solver profile at debug, and the runs that stop at warning.
     /// It affects only the messages of this analysis; observers and summaries keep their own
     /// control.
     void set_log(bool enabled) noexcept

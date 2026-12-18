@@ -14,7 +14,6 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <print>
 #include <span>
 #include <string>
 #include <string_view>
@@ -29,6 +28,7 @@
 #include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/util/Label.hh>
+#include <fall_n/util/Log.hh>
 
 namespace fall_n::io {
 
@@ -125,11 +125,13 @@ public:
         data_.emplace_back();
     }
 
-    /// Prints a header line with the number of channels and the interval; earlier samples are
-    /// kept. The batch entry points of the analyses call it once before the first step.
+    /// Logs a header line with the number of channels and the interval at util::Level::info;
+    /// earlier samples are kept. The batch entry points of the analyses call it once before the
+    /// first step.
     void on_start([[maybe_unused]] const ModelT& model) override {
-        std::println("  ── Observer: NodeRecorder ({} channels, every {} steps) ──",
-                     channels_.size(), interval_);
+        util::info("io::NodeRecorder",
+                   "Observer: NodeRecorder ({} channels, every {} steps)",
+                   channels_.size(), interval_);
     }
 
     /// Records the time and the value of every channel when the step number is a multiple of
@@ -167,11 +169,11 @@ public:
         VecRestoreArrayRead(model.displacement(), &u_arr);
     }
 
-    /// Prints the number of samples and channels. The batch entry points of the analyses call
-    /// it once when the run ends.
+    /// Logs the number of samples and channels at util::Level::info. The batch entry points of
+    /// the analyses call it once when the run ends.
     void on_end([[maybe_unused]] const ModelT& model) override {
-        std::println("  ── NodeRecorder: {} samples × {} channels ──",
-                     times_.size(), channels_.size());
+        util::info("io::NodeRecorder", "NodeRecorder: {} samples × {} channels",
+                   times_.size(), channels_.size());
     }
 
     // ── Accessors ────────────────────────────────────────────────────

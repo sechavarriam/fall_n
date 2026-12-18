@@ -13,7 +13,6 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <print>
 #include <span>
 #include <string>
 #include <string_view>
@@ -28,6 +27,7 @@
 #include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/util/Label.hh>
+#include <fall_n/util/Log.hh>
 
 namespace fall_n::io {
 
@@ -104,15 +104,16 @@ public:
         }
     }
 
-    /// Prints the peaks of norm, ux and uz, with the times of the last two; uy is not printed.
+    /// Logs the peaks of norm, ux and uz, with the times of the last two, at util::Level::info;
+    /// uy is not logged.
     /// The batch entry points of the analyses call it once when the run ends.
     void on_end([[maybe_unused]] const ModelT& model) override {
-        std::println("  ── MaxResponseTracker ──");
-        std::println("    Peak |u|  = {:.6e} m", peak_.norm);
-        std::println("    Peak |ux| = {:.6e} m  (at t = {:.4f} s)",
-                     peak_.ux, peak_.time_of_max_ux);
-        std::println("    Peak |uz| = {:.6e} m  (at t = {:.4f} s)",
-                     peak_.uz, peak_.time_of_max_uz);
+        util::info("io::PeakTracker", "MaxResponseTracker");
+        util::info("io::PeakTracker", "Peak |u|  = {:.6e} m", peak_.norm);
+        util::info("io::PeakTracker", "Peak |ux| = {:.6e} m  (at t = {:.4f} s)",
+                   peak_.ux, peak_.time_of_max_ux);
+        util::info("io::PeakTracker", "Peak |uz| = {:.6e} m  (at t = {:.4f} s)",
+                   peak_.uz, peak_.time_of_max_uz);
     }
 
     /// The envelope recorded so far.

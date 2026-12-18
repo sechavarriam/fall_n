@@ -8,11 +8,12 @@
 /// its inverse.
 
 #include <algorithm>
-#include <iostream>
 #include <array>
 #include <functional>
 #include <ranges>
 #include <concepts>
+
+#include <fall_n/util/Log.hh>
 
 namespace fall_n::util {
 
@@ -51,8 +52,8 @@ requires(sizeof...(N) == sizeof...(ijk))
 /// Multi-index of a flat offset on a grid with extents `N...`, first index fastest.
 ///
 /// The numbering is column-major. Tensor-product Gauss rules and Lagrange cells use it to
-/// order their points and nodes. An offset outside the grid writes a message to
-/// `std::cerr` and yields the zero multi-index.
+/// order their points and nodes. An offset outside the grid logs an error
+/// (`Level::error`) and yields the zero multi-index.
 ///
 /// flat = i₀ + N₀·(i₁ + N₁·(i₂ + … + N_{d−2}·i_{d−1}))
 ///
@@ -78,7 +79,7 @@ unflatten(const std::size_t index) {
       std::ranges::fold_left(array_limits, 1, std::multiplies<int>());
 
   if (index >= num_positions) {
-    std::cerr << "list_2_md_index: index out of range; returning zero array.\n";
+    util::error("util::unflatten", "index out of range; returning zero array.");
     return IndexTuple{0};
   }
 

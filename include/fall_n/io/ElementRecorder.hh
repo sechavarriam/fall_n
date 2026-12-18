@@ -14,7 +14,6 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <print>
 #include <span>
 #include <string>
 #include <string_view>
@@ -29,6 +28,7 @@
 #include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/util/Label.hh>
+#include <fall_n/util/Log.hh>
 
 namespace fall_n::io {
 
@@ -78,11 +78,12 @@ public:
         , interval_{interval}
     {}
 
-    /// Prints a header line with the number of elements and the interval. The batch entry
-    /// points of the analyses call it once before the first step.
+    /// Logs a header line with the number of elements and the interval at util::Level::info.
+    /// The batch entry points of the analyses call it once before the first step.
     void on_start([[maybe_unused]] const ModelT& model) override {
-        std::println("  ── Observer: ElementRecorder ({} elements, every {} steps) ──",
-                     element_indices_.size(), interval_);
+        util::info("io::ElementRecorder",
+                   "Observer: ElementRecorder ({} elements, every {} steps)",
+                   element_indices_.size(), interval_);
     }
 
     /// Records the time and one SectionRecord per element when the step number is a multiple
@@ -123,11 +124,11 @@ public:
         }
     }
 
-    /// Prints the number of samples and elements. The batch entry points of the analyses call
-    /// it once when the run ends.
+    /// Logs the number of samples and elements at util::Level::info. The batch entry points of
+    /// the analyses call it once when the run ends.
     void on_end([[maybe_unused]] const ModelT& model) override {
-        std::println("  ── ElementRecorder: {} samples × {} elements ──",
-                     times_.size(), element_indices_.size());
+        util::info("io::ElementRecorder", "ElementRecorder: {} samples × {} elements",
+                   times_.size(), element_indices_.size());
     }
 
     /// Time of each sample: physical time [T] under DynamicAnalysis, load parameter [-] under

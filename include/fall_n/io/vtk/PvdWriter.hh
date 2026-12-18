@@ -15,8 +15,8 @@
 #include <sstream>
 
 #include <petscsys.h>
-#include <iomanip>
-#include <iostream>
+
+#include <fall_n/util/Log.hh>
 
 namespace fall_n::io::vtk {
 
@@ -75,7 +75,7 @@ public:
     /// .pvd, or to the current directory when base_path has no directory part, and each time
     /// in fixed notation with eight decimals. Call it after the last snapshot is registered; a
     /// later call rewrites the file. Known limitation: when the file cannot be opened it
-    /// prints a message to std::cerr and returns without an error.
+    /// logs an error (util::Level::error) and returns without throwing.
     ///
     /// \throws std::filesystem::filesystem_error when the directory cannot be created or a
     ///         relative path cannot be formed
@@ -90,7 +90,7 @@ public:
 
         std::ofstream ofs(pvd_path);
         if (!ofs) {
-            std::cerr << "PVDWriter: cannot open " << pvd_path << " for writing\n";
+            util::error("io::vtk::PvdWriter", "cannot open {} for writing", pvd_path);
             return;
         }
 

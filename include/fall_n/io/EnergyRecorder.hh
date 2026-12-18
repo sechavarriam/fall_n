@@ -13,7 +13,6 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <print>
 #include <span>
 #include <string>
 #include <string_view>
@@ -29,6 +28,7 @@
 #include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/util/Label.hh>
+#include <fall_n/util/Log.hh>
 
 namespace fall_n::io {
 
@@ -72,11 +72,11 @@ public:
     explicit EnergyRecorder(int interval = 1) noexcept
         : interval_{interval} {}
 
-    /// Prints a header line with the interval. The batch entry points of the analyses call it
-    /// once before the first step.
+    /// Logs a header line with the interval at util::Level::info. The batch entry points of
+    /// the analyses call it once before the first step.
     void on_start([[maybe_unused]] const ModelT& model) override {
-        std::println("  ── Observer: EnergyRecorder (every {} steps) ──",
-                     interval_);
+        util::info("io::EnergyRecorder", "Observer: EnergyRecorder (every {} steps)",
+                   interval_);
     }
 
     /// Sets the mass matrix of the kinetic energy.
@@ -114,12 +114,12 @@ public:
         samples_.push_back(sample);
     }
 
-    /// Prints the number of samples and the kinetic energy of the last one. The batch entry
-    /// points of the analyses call it once when the run ends.
+    /// Logs the number of samples and the kinetic energy of the last one at util::Level::info.
+    /// The batch entry points of the analyses call it once when the run ends.
     void on_end([[maybe_unused]] const ModelT& model) override {
-        std::println("  ── EnergyRecorder: {} samples ──", samples_.size());
+        util::info("io::EnergyRecorder", "EnergyRecorder: {} samples", samples_.size());
         if (!samples_.empty()) {
-            std::println("    Final Ek = {:.6e}", samples_.back().kinetic);
+            util::info("io::EnergyRecorder", "Final Ek = {:.6e}", samples_.back().kinetic);
         }
     }
 

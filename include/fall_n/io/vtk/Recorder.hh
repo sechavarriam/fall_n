@@ -14,7 +14,6 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <print>
 #include <span>
 #include <string>
 #include <string_view>
@@ -29,6 +28,7 @@
 #include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/util/Label.hh>
+#include <fall_n/util/Log.hh>
 
 namespace fall_n::io::vtk {
 
@@ -73,14 +73,14 @@ public:
         , factory_(std::move(factory))
     {}
 
-    /// Creates the output directory and prints a header line. The batch entry points of the
-    /// analyses call it once before the first step.
+    /// Creates the output directory and logs a header line at util::Level::info. The batch
+    /// entry points of the analyses call it once before the first step.
     ///
     /// \throws std::filesystem::filesystem_error when the directory cannot be created
     void on_start([[maybe_unused]] const ModelT& model) override {
         std::filesystem::create_directories(output_dir_);
-        std::println("  ── Observer: VTKSnapshot → {} (every {} steps) ──",
-                     output_dir_, interval_);
+        util::info("io::vtk::Recorder", "Observer: VTKSnapshot → {} (every {} steps)",
+                   output_dir_, interval_);
     }
 
     /// When the step number is a multiple of interval, writes the snapshot
@@ -117,8 +117,9 @@ public:
         exporter.write(filename);
 
         pvd_.write();
-        std::println("  ── VTKSnapshot: {} snapshots written, PVD at {}/{}.pvd ──",
-                     pvd_.num_steps(), output_dir_, base_name_);
+        util::info("io::vtk::Recorder",
+                   "VTKSnapshot: {} snapshots written, PVD at {}/{}.pvd",
+                   pvd_.num_steps(), output_dir_, base_name_);
     }
 
     /// The collection of the snapshots written so far.

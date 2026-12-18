@@ -74,17 +74,11 @@ From the root of the repository:
 CTest runs the program in `build/examples`. The executable also runs on its own and writes
 its CSV to the working directory. It returns 0 when every check passes and 1 otherwise.
 
-Expected output (the `[first_solve]` lines come from `fe2::ContinuumLocal`, which prints them
-when it builds a prism):
+Expected output:
 
     fe2_cantilever: L = 3 m, 8 beam elements, prisms of 2 x 2 x 4 hex27 at elements 0 and 4
-      [first_solve] target ||imposed||_inf = 0.000000e+00
-      [first_solve] N=1 increments, snes_max_it=20, atol=1.00e-12, rtol=1.00e-12
-      [first_solve] k=1/1 p=1.0000 reason=2 iters=0 ||F||=0.0000e+00
-      ... (the same three lines for the second prism)
       one_way  step 1: 1 staggered iteration(s)
       one_way  step 2: 1 staggered iteration(s)
-      ... (six [first_solve] lines for the prisms of the two-way run)
       two_way  step 1: 1 staggered iteration(s)
       two_way  step 2: 1 staggered iteration(s)
       tip u_y: one-scale beam 4.861250e-03 m, two-way 4.864688e-03 m, closed form 4.880000e-03 m
@@ -92,6 +86,10 @@ when it builds a prism):
       relative errors: EA 9.5e-15, EI_y 1.5e-14, EI_z 6.2e-15 (1e-2, 2e-2, 2e-2); N, M_y, M_z 1.7e-13 (1e-2); tip 3.1e-03 (2e-2)
       results per step and site in fe2_cantilever.csv
       PASS
+
+`fe2::ContinuumLocal` also logs the first ramp of each prism through `util::log` at the debug
+level, which the default level (warning) hides; `fall_n::util::set_level(fall_n::util::Level::debug)`
+in `main` shows those lines on std::cerr.
 
 Each two-way step converges in one staggered iteration. The predictor of a step is the local
 law of the last accepted state, and in the elastic case that law is already the fixed point.
