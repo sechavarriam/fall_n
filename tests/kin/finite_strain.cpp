@@ -27,8 +27,8 @@
 //   Holzapfel GA (2000) Nonlinear Solid Mechanics, Wiley: sec. 6.5 for the Saint
 //     Venant-Kirchhoff law S = lambda tr(E) I + 2 mu E.
 //
-// tests/test_tl_integration.cpp, tests/test_updated_lagrangian.cpp and
-// tests/test_hyperelastic.cpp check the same formulas through the gradient-level API on
+// tests/kin/total_lagrangian.cpp, tests/kin/updated_lagrangian.cpp and
+// tests/mat/hyperelastic.cpp check the same formulas through the gradient-level API on
 // unit tetrahedra; this file runs them through ContinuumElement, Material<> and the
 // element geometry of a distorted hexahedron.
 

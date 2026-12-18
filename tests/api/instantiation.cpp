@@ -105,7 +105,7 @@ template class fall_n::fe2::Analysis<FrameSolverT, fall_n::fe2::BeamBridge<Frame
 
 namespace {
 
-// Uniaxial and plane-stress laws already used by the state tests (test_mat_state.cpp).
+// Uniaxial and plane-stress laws already used by the state tests (tests/mat/state.cpp).
 fall_n::Material<fall_n::mat::Uniaxial> steel_bar()
 {
     return fall_n::Material<fall_n::mat::Uniaxial>{

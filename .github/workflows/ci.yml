@@ -227,7 +227,7 @@ jobs:
       - name: Configure (preset dev)
         run: cmake --preset dev
 
-      # fall_n_<label>_tests are the aggregate targets of fall_n_add_test, so the build
+      # fall_n_<label>_tests are the aggregate targets of the test helpers, so the build
       # covers exactly the executables that `ctest -L <label>` runs.
       - name: Build the unit and integration tests
         run: >-
@@ -238,9 +238,9 @@ jobs:
         run: |
           echo "--- ldd check for VTK/PETSc transitive dependencies ---"
           for exe in \
-            build-dev/fall_n_tests.exe \
-            build-dev/fall_n_micro_solve_executor_test.exe \
-            build-dev/fall_n_beam_test.exe; do
+            build-dev/test_mesh_cell.exe \
+            build-dev/test_fe2_executor.exe \
+            build-dev/test_elem_beam.exe; do
             echo "=== $exe ==="
             ldd "$exe" | tee ldd.out
             missing="$(grep -i 'not found' ldd.out \
@@ -253,7 +253,7 @@ jobs:
           done
           echo "--- All DLL dependencies satisfied ---"
 
-      # The six long sweeps (study, closure_matrix) and the MPI scalability test stay out,
+      # The communicator test (petsc.comm_world) stays out,
       # as in the integration set of the golden comparison. The MS-MPI runtime directory
       # found above is appended to PATH so that msmpi.dll resolves.
       - name: Run the unit and integration tests
@@ -261,7 +261,7 @@ jobs:
           if [ -n "${MSMPI_RUNTIME_DIR:-}" ]; then
             export PATH="$PATH:$(cygpath -u "$MSMPI_RUNTIME_DIR")"
           fi
-          ctest --test-dir build-dev -L "unit|integration" -E "study|closure_matrix|mpi" \
+          ctest --test-dir build-dev -L "unit|integration" -E "comm_world" \
             --output-on-failure --parallel "$(nproc)" --timeout 600
 
       - name: Run the tests on several MPI ranks

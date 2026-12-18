@@ -62,7 +62,7 @@ constexpr double grade_y = -0.4;
 
 // Nodal values and L2 errors of fields that lie in the discrete space: rounding in assembly
 // and in the LU solve, bounded by eps * cond(K) with cond(K) below 1e4 for these meshes;
-// relative to the largest nodal displacement, as in tests/test_elem_patch.cpp.
+// relative to the largest nodal displacement, as in tests/elem/patch.cpp.
 constexpr double exact_tol = 1.0e-10;
 
 // Order tolerance where theory fixes the asymptotic order (L2 errors).

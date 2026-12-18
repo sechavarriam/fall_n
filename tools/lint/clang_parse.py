@@ -17,8 +17,8 @@ args = sys.argv[1:]
 DB = "build-tooling/compile_commands.json"
 if args[:1] == ["--db"]:
     DB, args = args[1], args[2:]
-WANT = args or ["tests/test_element_geometry.cpp", "tests/test_ko_bathe_concrete.cpp",
-                        "tests/test_fe2_consistency.cpp"]
+WANT = args or ["tests/mesh/cell.cpp", "tests/mat/ko_bathe.cpp",
+                        "tests/fe2/consistency.cpp"]
 GCC_ONLY = ("-fconcepts-diagnostics-depth", "-Wa,", "-fno-semantic-interposition",
             "-fdiagnostics-color", "-Wno-error=maybe-uninitialized", "-fno-fat-lto",
             "-flto", "-Wno-maybe-uninitialized", "-fmax-errors")

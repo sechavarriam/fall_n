@@ -8,8 +8,9 @@
 #   fall_n_test(<ns> <topic> [LIBS <tier>] [LABEL <label>] [LEGACY_MAIN]
 #               [TARGET <target>] [NAME <test>] [SOURCE <file>])
 #     For tests/<ns>/<topic>.cpp. Defaults: LIBS FULL, LABEL unit, the common doctest
-#     main, TARGET fall_n_<ns>_<topic>_test, NAME <ns>.<topic>; SOURCE is relative to the
-#     calling directory. LEGACY_MAIN is for a test that still defines its own main().
+#     main, TARGET test_<ns>_<topic>, NAME <ns>.<topic>; SOURCE is relative to the calling
+#     directory. The test carries two labels, its level and <ns>. LEGACY_MAIN is for a test
+#     that still defines its own main().
 #
 # Library tiers: FULL = MPI, PETSc, Eigen and VTK (with VTK autoinit); CORE = MPI, PETSc
 # and Eigen; EIGEN = Eigen; VTK = VTK; NONE = headers only. OpenMP is linked on every tier
@@ -77,7 +78,7 @@ endfunction()
 function(fall_n_test ns topic)
   cmake_parse_arguments(ARG "LEGACY_MAIN" "TARGET;NAME;SOURCE;LIBS;LABEL" "" ${ARGN})
   if(NOT ARG_TARGET)
-    set(ARG_TARGET fall_n_${ns}_${topic}_test)
+    set(ARG_TARGET test_${ns}_${topic})
   endif()
   if(NOT ARG_NAME)
     set(ARG_NAME ${ns}.${topic})
@@ -101,4 +102,6 @@ function(fall_n_test ns topic)
   endif()
   _fall_n_register_test("${ARG_TARGET}" "${ARG_NAME}" "${ARG_SOURCE}" "${ARG_LIBS}"
                         "${ARG_LABEL}" ${_doctest})
+  # A second label with the namespace, so that ctest -L <ns> runs the tests of one namespace.
+  set_property(TEST ${ARG_NAME} APPEND PROPERTY LABELS ${ns})
 endfunction()

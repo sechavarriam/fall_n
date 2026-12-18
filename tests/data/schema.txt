@@ -1,4 +1,4 @@
-# fall_n output schema, printed by tests/test_output_schema.cpp.
+# fall_n output schema, printed by tests/io/schema.cpp.
 # A change of this file is a declared change of the output of the library.
 # Columns: family, owner, value (tab-separated). Lines are sorted by family,
 # then owner; the labels of one owner keep their table order, so line k of an

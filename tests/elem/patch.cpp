@@ -11,7 +11,7 @@
 //
 // The solve is NonlinearAnalysis::solve() on elastic materials: one Newton step with the
 // default direct LU profile. The prescribed values enter the residual through the imposed
-// solution. tests/test_boundary_conditions.cpp runs the same kind of check through
+// solution. tests/bc/constraints.cpp runs the same kind of check through
 // LinearAnalysis.
 
 #include "tests/support/library.hh"

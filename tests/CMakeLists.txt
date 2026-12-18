@@ -13,10 +13,8 @@ target_include_directories(fall_n_test_main_petsc PUBLIC ${CMAKE_CURRENT_SOURCE_
 target_compile_definitions(fall_n_test_main_petsc PRIVATE FALL_N_TEST_PETSC)
 target_link_libraries(fall_n_test_main_petsc PRIVATE MPI::MPI_CXX PkgConfig::PETSC)
 
-fall_n_add_test(TARGET fall_n_test_support
-    NAME test_support
-    SOURCE tests/support/test_support.cpp
-    LIBS EIGEN  LABEL unit  DOCTEST)
+fall_n_test(support self_test SOURCE support/test_support.cpp
+    LIBS EIGEN  LABEL unit)
 
 # ==============================================================================
 # ============== Tests =========================================================
@@ -33,617 +31,437 @@ fall_n_add_test(TARGET fall_n_test_support
 
 # ── unit tests ───────────────────────────────────────────────────────────────
 
-fall_n_add_test(TARGET fall_n_tests
-    NAME element_geometry  SOURCE tests/test_element_geometry.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mesh cell
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_simplex_test
-    NAME simplex_elements  SOURCE tests/test_simplex.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mesh simplex
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_test_petsc_guard
-    NAME petsc_guard  SOURCE tests/test_petsc_guard.cpp
-    LIBS CORE  LABEL unit  DOCTEST)
-
-fall_n_add_test(TARGET fall_n_petsc_session_test
-    NAME petsc_session  SOURCE tests/test_petsc_session.cpp
+fall_n_test(petsc guard
     LIBS CORE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_version_test
-    NAME version  SOURCE tests/test_version.cpp
-    LIBS NONE  LABEL unit  DOCTEST)
+fall_n_test(petsc session
+    LIBS CORE  LABEL unit  LEGACY_MAIN)
+
+fall_n_test(api version
+    LIBS NONE  LABEL unit)
 
 # Domain::build accepts one rank and refuses more. The same program runs on one rank and,
 # when mpiexec is available, on two.
-fall_n_add_test(TARGET fall_n_rank_guard_test
-    NAME rank_guard_serial  SOURCE tests/test_rank_guard.cpp
-    LIBS FULL  LABEL unit)
+fall_n_test(mesh rank_guard
+    LIBS FULL  LABEL unit  LEGACY_MAIN)
 if(MPIEXEC_EXECUTABLE)
-  add_test(NAME rank_guard_two_ranks
+  add_test(NAME mesh.rank_guard_two_ranks
            COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2 ${MPIEXEC_PREFLAGS}
-                   $<TARGET_FILE:fall_n_rank_guard_test> ${MPIEXEC_POSTFLAGS}
+                   $<TARGET_FILE:test_mesh_rank_guard> ${MPIEXEC_POSTFLAGS}
            WORKING_DIRECTORY ${PROJECT_BINARY_DIR})
-  set_tests_properties(rank_guard_two_ranks PROPERTIES LABELS mpi TIMEOUT 120)
+  set_tests_properties(mesh.rank_guard_two_ranks PROPERTIES LABELS mpi TIMEOUT 120)
 endif()
 
-fall_n_add_test(TARGET fall_n_output_schema_test
-    NAME output_schema  SOURCE tests/test_output_schema.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(io schema
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_elem_patch_test
-    NAME elem_patch  SOURCE tests/test_elem_patch.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(elem patch
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_mat_tangents_test
-    NAME mat_tangents  SOURCE tests/test_mat_tangents.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat tangents
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_menegotto_steel02_test
-    NAME menegotto_steel02  SOURCE tests/test_menegotto_steel02.cpp
-    LIBS EIGEN  LABEL unit  DOCTEST)
+fall_n_test(mat menegotto_pinto
+    LIBS EIGEN  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_voigt_vector_test
-    NAME voigt_vector  SOURCE tests/test_voigt_vector.cpp
-    LIBS EIGEN  LABEL unit  DOCTEST)
+fall_n_test(mat voigt_vector
+    LIBS EIGEN  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_gauss_field_record_test
-    NAME gauss_field_record  SOURCE tests/test_gauss_field_record.cpp
-    LIBS EIGEN  LABEL unit  DOCTEST)
+fall_n_test(elem point_record
+    LIBS EIGEN  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_section_tangent_algebra_test
-    NAME section_tangent_algebra  SOURCE tests/test_section_tangent_algebra.cpp
-    LIBS EIGEN  LABEL unit  DOCTEST)
+fall_n_test(fe2 tangent_floor
+    LIBS EIGEN  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_fe2_consistency_test
-    NAME fe2_consistency  SOURCE tests/test_fe2_consistency.cpp
-    LIBS FULL  LABEL integration  DOCTEST)
+fall_n_test(fe2 consistency
+    LIBS FULL  LABEL integration)
 
-fall_n_add_test(TARGET fall_n_petsc_element_matrix_test
-    NAME petsc_element_matrix  SOURCE tests/test_petsc_element_matrix.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(petsc element_matrix
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_gauss_exactness_test
-    NAME gauss_exactness  SOURCE tests/test_gauss_exactness.cpp
-    LIBS EIGEN  LABEL unit  DOCTEST)
+fall_n_test(gauss exactness
+    LIBS EIGEN  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_rc_section_test
-    NAME rc_section  SOURCE tests/test_rc_section.cpp
-    LIBS EIGEN  LABEL unit  DOCTEST)
+fall_n_test(rc section
+    LIBS EIGEN  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_kin_finite_strain_test
-    NAME kin_finite_strain  SOURCE tests/test_kin_finite_strain.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(kin finite_strain
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_mat_state_test
-    NAME mat_state  SOURCE tests/test_mat_state.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat state
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_solve_time_order_test
-    NAME solve_time_order  SOURCE tests/test_solve_time_order.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(solve time_order
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_solve_mms_test
-    NAME solve_mms  SOURCE tests/test_solve_mms.cpp
-    LIBS FULL  LABEL integration  DOCTEST)
+fall_n_test(solve mms
+    LIBS FULL  LABEL integration)
 
-fall_n_add_test(TARGET fall_n_elem_plate_test
-    NAME elem_plate  SOURCE tests/test_elem_plate.cpp
-    LIBS FULL  LABEL integration  DOCTEST)
+fall_n_test(elem plate
+    LIBS FULL  LABEL integration)
 
-fall_n_add_test(TARGET fall_n_beam_corotational_test
-    NAME beam_corotational  SOURCE tests/test_beam_corotational.cpp
-    LIBS EIGEN  LABEL unit  DOCTEST)
+fall_n_test(kin beam_corotational
+    LIBS EIGEN  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_elem_big_rotation_test
-    NAME elem_big_rotation  SOURCE tests/test_elem_big_rotation.cpp
-    LIBS FULL  LABEL integration  DOCTEST)
+fall_n_test(elem big_rotation
+    LIBS FULL  LABEL integration)
 
-fall_n_add_test(TARGET fall_n_vtk_tensor_fields_test
-    NAME vtk_tensor_field_derivatives  SOURCE tests/test_vtk_tensor_field_derivatives.cpp
-    LIBS NONE  LABEL unit  DOCTEST)
+fall_n_test(io vtk_invariants
+    LIBS NONE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_test_algorithms_cultural_algorithm
-    NAME algorithms_cultural_algorithm  SOURCE tests/test_algorithms_cultural_algorithm.cpp
-    LIBS NONE  LABEL unit  DOCTEST)
+fall_n_test(optim cultural_algorithm
+    LIBS NONE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_test_algorithms_cmaes
-    NAME algorithms_cmaes  SOURCE tests/test_algorithms_cmaes.cpp
-    LIBS NONE  LABEL unit  DOCTEST)
+fall_n_test(optim cma_es
+    LIBS NONE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_test_regularized_newton_deflation
-    NAME regularized_newton_deflation  SOURCE tests/test_regularized_newton_deflation.cpp
-    LIBS CORE  LABEL unit  DOCTEST)
+fall_n_test(solve regularized_deflation
+    LIBS CORE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_test_regularized_newton_energy_linesearch
-    NAME regularized_newton_energy_linesearch
-    SOURCE tests/test_regularized_newton_energy_linesearch.cpp
-    LIBS CORE  LABEL unit  DOCTEST)
+fall_n_test(solve regularized_energy
+    LIBS CORE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_test_tao_energy_continuation
-    NAME tao_energy_continuation  SOURCE tests/test_tao_energy_continuation.cpp
-    LIBS CORE  LABEL unit  DOCTEST)
+fall_n_test(solve energy_minimizer
+    LIBS CORE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_test_regularized_newton_ca_tuner
-    NAME regularized_newton_ca_tuner  SOURCE tests/test_regularized_newton_ca_tuner.cpp
-    LIBS CORE  LABEL unit  DOCTEST)
+fall_n_test(optim solver_tuning
+    LIBS CORE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_vtk_gauss_cloud_test
-    NAME vtk_gauss_cloud_contract  SOURCE tests/test_vtk_gauss_cloud_contract.cpp
-    LIBS VTK  LABEL unit  DOCTEST)
+fall_n_test(io curve_writer
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_material_curves_test
-    NAME material_curves_vtk  SOURCE tests/test_material_curves_vtk.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(io reduction
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_structural_reconstruction_test
-    NAME structural_reconstruction  SOURCE tests/test_structural_reconstruction.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(io frame_exporter
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_structural_vtm_test
-    NAME structural_vtm_export  SOURCE tests/test_structural_vtm_export.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(io frame_displacement
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_structural_vtm_beam_section_displacement_test
-    NAME structural_vtm_beam_section_displacement
-    SOURCE tests/test_structural_vtm_beam_section_displacement.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(io frame_exporter_mixed
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_structural_mixed_vtm_test
-    NAME structural_mixed_vtm_export  SOURCE tests/test_structural_mixed_vtm_export.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(elem shell
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_mitc_shell_test
-    NAME mitc_shell_elements  SOURCE tests/test_mitc_shell_elements.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(bc accelerogram
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_seismic_infra_test
-    NAME seismic_infrastructure  SOURCE tests/test_seismic_infrastructure.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(bc accelerogram_parsers
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_ground_motion_parsers_test
-    NAME ground_motion_parsers  SOURCE tests/test_ground_motion_parsers.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat kent_park_tension
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_kent_park_tension_test
-    NAME kent_park_tension  SOURCE tests/test_kent_park_tension.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(api instantiation
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_explicit_instantiation_test
-    NAME explicit_instantiation  SOURCE tests/test_explicit_instantiation.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mesh building
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_l_shaped_building_test
-    NAME l_shaped_building  SOURCE tests/test_l_shaped_building.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(solve trigger
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_linear_nl_transition_test
-    NAME linear_nl_transition  SOURCE tests/test_linear_nl_transition.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(fe2 section_kinematics
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_field_transfer_test
-    NAME field_transfer  SOURCE tests/test_field_transfer.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(fe2 coordinator
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_multiscale_coordinator_test
-    NAME multiscale_coordinator  SOURCE tests/test_multiscale_coordinator.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
-
-fall_n_add_test(TARGET fall_n_affine_section_subscale_model_test
-    NAME affine_section_subscale_model
-    SOURCE tests/test_affine_section_subscale_model.cpp
-    LIBS FULL LABEL unit  DOCTEST)
-set_target_properties(fall_n_affine_section_subscale_model_test PROPERTIES
+fall_n_test(fe2 affine_local
+    LIBS FULL  LABEL unit)
+set_target_properties(test_fe2_affine_local PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
 
-fall_n_add_test(TARGET fall_n_micro_solve_executor_test
-    NAME micro_solve_executor  SOURCE tests/test_micro_solve_executor.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(fe2 executor
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_local_subproblem_runtime_test
-    NAME local_subproblem_runtime
-    SOURCE tests/test_local_subproblem_runtime.cpp
-    LIBS FULL LABEL unit  DOCTEST)
+fall_n_test(fe2 runtime
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_strategy_test
-    NAME material_strategy  SOURCE tests/test_material_strategy.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat type_erasure
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_plasticity_test
-    NAME plasticity_composition  SOURCE tests/test_plasticity_composition.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat plasticity
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_ko_bathe_concrete_test
-    NAME ko_bathe_concrete  SOURCE tests/test_ko_bathe_concrete.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat ko_bathe
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_crack_report_test
-    NAME crack_report  SOURCE tests/test_crack_report.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat crack_report
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_ko_bathe_compression_test
-    NAME ko_bathe_compression  SOURCE tests/test_ko_bathe_compression.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat ko_bathe_compression
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_ko_bathe_fracture_test
-    NAME ko_bathe_fracture  SOURCE tests/test_ko_bathe_fracture.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat ko_bathe_fracture
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_ko_bathe_analytical_tangent_test
-    NAME ko_bathe_analytical_tangent
-    SOURCE tests/test_ko_bathe_analytical_tangent.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat ko_bathe_tangent
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_cyclic_crack_band_concrete_3d_test
-    NAME cyclic_crack_band_concrete_3d
-    SOURCE tests/test_cyclic_crack_band_concrete_3d.cpp
-    LIBS FULL LABEL unit  DOCTEST)
+fall_n_test(mat cyclic_crack_band
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_fixed_crack_band_concrete_3d_test
-    NAME fixed_crack_band_concrete_3d
-    SOURCE tests/test_fixed_crack_band_concrete_3d.cpp
-    LIBS FULL LABEL unit  DOCTEST)
+fall_n_test(mat fixed_crack_band
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_crack_shear_transfer_law_test
-    NAME crack_shear_transfer_law
-    SOURCE tests/test_crack_shear_transfer_law.cpp
-    LIBS NONE LABEL unit  DOCTEST)
+fall_n_test(mat shear_retention
+    LIBS NONE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_state_injection_test
-    NAME state_injection  SOURCE tests/test_state_injection.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat state_injection
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_truss_element_test
-    NAME truss_element  SOURCE tests/test_truss_element.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(elem truss
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_reinforced_submodel_test
-    NAME reinforced_submodel  SOURCE tests/test_reinforced_submodel.cpp
-    LIBS FULL  LABEL integration  DOCTEST)
+fall_n_test(fe2 sub_model_rebar
+    LIBS FULL  LABEL integration)
 
-fall_n_add_test(TARGET fall_n_evolver_advanced_test
-    NAME evolver_advanced  SOURCE tests/test_evolver_advanced.cpp
-    LIBS FULL  LABEL integration  DOCTEST)
+fall_n_test(fe2 continuum_local
+    LIBS FULL  LABEL integration)
 
-fall_n_add_test(TARGET fall_n_tangent_validation_benchmark_test
-    NAME tangent_validation_benchmark
-    SOURCE tests/test_tangent_validation_benchmark.cpp
-    LIBS FULL  LABEL integration  DOCTEST)
+fall_n_test(fe2 tangent_norms
+    LIBS FULL  LABEL integration)
 
-fall_n_add_test(TARGET fall_n_condensed_tangent_length_scaling_test
-    NAME condensed_tangent_length_scaling
-    SOURCE tests/test_condensed_tangent_length_scaling.cpp
-    LIBS FULL  LABEL integration  DOCTEST)
+fall_n_test(fe2 tangent_length_scaling
+    LIBS FULL  LABEL integration)
 
 # Downscaling wrapper of the local model (CAMP-F1.7, T1, T3 and T4). No
 # precompiled header: the first include of the test is the new header.
-fall_n_add_test(TARGET fall_n_conjugate_downscaling_local_model_test
-    NAME conjugate_downscaling_local_model
-    SOURCE tests/test_conjugate_downscaling_local_model.cpp
-    LIBS FULL  LABEL unit)
-set_target_properties(fall_n_conjugate_downscaling_local_model_test PROPERTIES
+fall_n_test(fe2 conjugate_local
+    LIBS FULL  LABEL unit  LEGACY_MAIN)
+set_target_properties(test_fe2_conjugate_local PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
 
 # Dual half of test T2: the same wrapper on the real evolver.
-fall_n_add_test(TARGET fall_n_conjugate_downscaling_evolver_test
-    NAME conjugate_downscaling_evolver
-    SOURCE tests/test_conjugate_downscaling_evolver.cpp
+fall_n_test(fe2 conjugate_continuum
+    LIBS FULL  LABEL integration  LEGACY_MAIN)
+
+fall_n_test(fe2 gap_norms
     LIBS FULL  LABEL integration)
 
-fall_n_add_test(TARGET fall_n_coupling_residual_benchmark_test
-    NAME coupling_residual_benchmark
-    SOURCE tests/test_coupling_residual_benchmark.cpp
-    LIBS FULL  LABEL integration  DOCTEST)
+fall_n_test(rc bond_slip
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_penalty_coupling_law_test
-    NAME penalty_coupling_law
-    SOURCE tests/test_penalty_coupling_law.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(fe2 kinematic_variants
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_kobathe_kinematic_variants_test
-    NAME kobathe_kinematic_variants
-    SOURCE tests/test_kobathe_kinematic_variants.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(geom point
+    LIBS CORE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_point_test
-    NAME point_geometry  SOURCE tests/test_point.cpp
-    LIBS CORE  LABEL unit  DOCTEST)
+fall_n_test(bc cyclic_displacement
+    LIBS NONE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_cyclic_protocol_test
-    NAME cyclic_protocol  SOURCE tests/test_cyclic_protocol.cpp
-    LIBS NONE  LABEL unit  DOCTEST)
+fall_n_test(mesh dof_storage
+    LIBS CORE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_node_test
-    NAME node_dof_storage  SOURCE tests/test_node_dof.cpp
-    LIBS CORE  LABEL unit  DOCTEST)
+fall_n_test(mesh domain_vertices
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_domain_test
-    NAME domain_vertex_refactor  SOURCE tests/test_domain_vertex.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mesh msh_reader
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_msh_reader_test
-    NAME msh_reader  SOURCE tests/test_msh_reader.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mesh plex
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_dmplex_mixed_test
-    NAME dmplex_mixed_topology  SOURCE tests/test_dmplex_mixed_topology.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(math condense
+    LIBS EIGEN  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_condensation_test
-    NAME static_condensation  SOURCE tests/test_condensation.cpp
-    LIBS EIGEN  LABEL unit  DOCTEST)
+fall_n_test(elem assembly_policy
+    LIBS EIGEN  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_assembly_test
-    NAME assembly_policy  SOURCE tests/test_assembly_policy.cpp
-    LIBS EIGEN  LABEL unit  DOCTEST)
+fall_n_test(geom section_shape
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_section_test
-    NAME section  SOURCE tests/test_section.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(elem point_view
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_integration_sites_test
-    NAME integration_sites  SOURCE tests/test_integration_sites.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(api element_concept
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_element_concept_test
-    NAME element_concept  SOURCE tests/test_finite_element_concept.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(elem beam
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_beam_test
-    NAME beam_element  SOURCE tests/test_beam_element.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(elem beam_quadrature
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_beam_axis_quadrature_test
-    NAME beam_axis_quadrature  SOURCE tests/test_beam_axis_quadrature.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(elem timoshenko_beam
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_beam_n_test
-    NAME beam_n_element  SOURCE tests/test_timoshenko_beam_n.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(elem fiber_beam
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_rc_fiber_frame_test
-    NAME rc_fiber_frame_nonlinear  SOURCE tests/test_rc_fiber_frame_nonlinear.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(math tensors
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_continuum_test
-    NAME continuum_tensors  SOURCE tests/test_continuum_tensors.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(util index
+    LIBS NONE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_index_test
-    NAME index  SOURCE tests/test_index.cpp
-    LIBS NONE  LABEL unit  DOCTEST)
+fall_n_test(geom lagrange_basis
+    LIBS NONE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_lagrange_interpolation_test
-    NAME lagrange_interpolation  SOURCE tests/test_lagrange_interpolation.cpp
-    LIBS NONE  LABEL unit  DOCTEST)
+fall_n_test(rc modulus
+    LIBS NONE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_rc_modulus_test
-    NAME rc_modulus  SOURCE tests/test_rc_modulus.cpp
-    LIBS NONE  LABEL unit  DOCTEST)
+fall_n_test(kin formulations
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_kinematic_test
-    NAME kinematic_policy  SOURCE tests/test_kinematic_policy.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat hyperelastic
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_hyperelastic_test
-    NAME hyperelastic  SOURCE tests/test_hyperelastic.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(kin measures
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_continuum_interface_test
-    NAME continuum_constitutive_interface  SOURCE tests/test_continuum_constitutive_interface.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat continuum_problem
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_continuum_local_problem_test
-    NAME continuum_local_problem  SOURCE tests/test_continuum_local_problem.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat evaluation_routes
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_measures_history_test
-    NAME measures_history  SOURCE tests/test_measures_history.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat initial_tangent
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_initial_tangent_test
-    NAME initial_tangent  SOURCE tests/test_initial_tangent.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat finite_strain_damage
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_finite_strain_damage_test
-    NAME finite_strain_damage  SOURCE tests/test_finite_strain_damage_relation.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(kin total_lagrangian
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_tl_integration_test
-    NAME tl_integration  SOURCE tests/test_tl_integration.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(kin newton_convergence
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_newton_test
-    NAME newton_element  SOURCE tests/test_newton_element.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(kin updated_lagrangian
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_ul_test
-    NAME updated_lagrangian  SOURCE tests/test_updated_lagrangian.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(geom lagrange_cell
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_subentity_test
-    NAME subentity_topology  SOURCE tests/test_subentity_topology.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat fiber_section
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_uniaxial_fiber_test
-    NAME uniaxial_fiber  SOURCE tests/test_uniaxial_fiber.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat commit_chain
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_commit_chain_test
-    NAME constitutive_commit_chain  SOURCE tests/test_constitutive_commit_chain.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(elem state_revert
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_heterogeneity_test
-    NAME element_heterogeneity  SOURCE tests/test_element_heterogeneity.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(solve control
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_incremental_control_test
-    NAME incremental_control  SOURCE tests/test_incremental_control.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(solve dynamic_stepping
+    LIBS FULL  LABEL integration)
 
-fall_n_add_test(TARGET fall_n_steppable_dynamic_test
-    NAME steppable_dynamic  SOURCE tests/test_steppable_dynamic.cpp
-    LIBS FULL  LABEL integration  DOCTEST)
+fall_n_test(solve steppable
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_steppable_solver_test
-    NAME steppable_solver  SOURCE tests/test_steppable_solver.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(fe2 xfem_patch
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_reduced_rc_managed_xfem_local_model_adapter_test
-    NAME reduced_rc_managed_xfem_local_model_adapter
-    SOURCE tests/test_reduced_rc_managed_xfem_local_model_adapter.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(fe2 xfem_local
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_managed_xfem_subscale_evolver_test
-    NAME managed_xfem_subscale_evolver
-    SOURCE tests/test_managed_xfem_subscale_evolver.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(fe2 history_transfer
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_multiscale_material_history_transfer_test
-    NAME multiscale_material_history_transfer
-    SOURCE tests/test_multiscale_material_history_transfer.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(solve profile
+    LIBS CORE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_nonlinear_solve_policy_test
-    NAME nonlinear_solve_policy
-    SOURCE tests/test_nonlinear_solve_policy.cpp
-    LIBS CORE  LABEL unit  DOCTEST)
+fall_n_test(solve adapt_steps
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_mixed_control_arc_length_test
-    NAME mixed_control_arc_length
-    SOURCE tests/test_mixed_control_arc_length.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(solve bordered_dense
+    LIBS EIGEN  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_bordered_mixed_control_newton_test
-    NAME bordered_mixed_control_newton
-    SOURCE tests/test_bordered_mixed_control_newton.cpp
-    LIBS EIGEN LABEL unit  DOCTEST)
+fall_n_test(solve bordered_newton
+    LIBS CORE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_petsc_bordered_mixed_control_newton_test
-    NAME petsc_bordered_mixed_control_newton
-    SOURCE tests/test_petsc_bordered_mixed_control_newton.cpp
-    LIBS CORE LABEL unit  DOCTEST)
+fall_n_test(solve bordered_adapter
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_petsc_nonlinear_analysis_bordered_adapter_test
-    NAME petsc_nonlinear_analysis_bordered_adapter
-    SOURCE tests/test_petsc_nonlinear_analysis_bordered_adapter.cpp
-    LIBS FULL LABEL unit  DOCTEST)
+fall_n_test(rc fiber_layout
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_rc_section_layout_test
-    NAME rc_section_layout
-    SOURCE tests/test_rc_section_layout.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(xfem enrichment
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_xfem_enrichment_test
-    NAME xfem_enrichment
-    SOURCE tests/test_xfem_enrichment.cpp
-    LIBS FULL LABEL unit  DOCTEST)
+fall_n_test(xfem kinematics
+    LIBS EIGEN  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_shifted_heaviside_kinematic_policy_test
-    NAME shifted_heaviside_kinematic_policy
-    SOURCE tests/test_shifted_heaviside_kinematic_policy.cpp
-    LIBS EIGEN LABEL unit  DOCTEST)
+fall_n_test(solve analysis_director
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_analysis_director_test
-    NAME analysis_director  SOURCE tests/test_analysis_director.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(mat uniaxial_cycles
+    LIBS FULL  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_phase4_hysteretic_test
-    NAME phase4_hysteretic_cycles  SOURCE tests/test_phase4_hysteretic_cycles.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
-
-fall_n_add_test(TARGET fall_n_sub_model_solver_test
-    NAME sub_model_solver  SOURCE tests/test_sub_model_solver.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
+fall_n_test(fe2 sub_model_solver
+    LIBS FULL  LABEL unit)
 
 # ── integration tests (3–30 s) ──────────────────────────────────────────────
 
-fall_n_add_test(TARGET fall_n_snes_test
-    NAME snes_hyperelastic  SOURCE tests/test_snes_hyperelastic.cpp
-    LIBS FULL  LABEL integration  DOCTEST)
+fall_n_test(solve hyperelastic
+    LIBS FULL  LABEL integration)
 
-fall_n_add_test(TARGET fall_n_benchmark_test
-    NAME benchmark  SOURCE tests/test_benchmark.cpp
-    LIBS FULL  LABEL integration  DOCTEST)
+fall_n_test(util timer
+    LIBS FULL  LABEL integration)
 
-fall_n_add_test(TARGET fall_n_phase6_mpi_test
-    NAME phase6_mpi_scalability  SOURCE tests/test_phase6_mpi_scalability.cpp
-    LIBS FULL  LABEL integration  DOCTEST)
+fall_n_test(petsc comm_world
+    LIBS FULL  LABEL integration)
 
 # ── slow tests (>30 s) ──────────────────────────────────────────────────────
 
-fall_n_add_test(TARGET fall_n_serendipity_test
-    NAME serendipity_family  SOURCE tests/test_serendipity.cpp
-    LIBS FULL  LABEL slow  DOCTEST)
+fall_n_test(mesh serendipity
+    LIBS FULL  LABEL slow)
 
-fall_n_add_test(TARGET fall_n_dynamic_test
-    NAME dynamic_analysis  SOURCE tests/test_dynamic_analysis.cpp
-    LIBS FULL  LABEL slow  DOCTEST)
+fall_n_test(solve dynamic_analysis
+    LIBS FULL  LABEL slow)
 
-fall_n_add_test(TARGET fall_n_nl_validation_test
-    NAME nonlinear_validation  SOURCE tests/test_nonlinear_validation.cpp
-    LIBS FULL  LABEL slow  DOCTEST)
+fall_n_test(solve nonlinear_cube
+    LIBS FULL  LABEL slow)
 
-fall_n_add_test(TARGET fall_n_phase5_dynamic_test
-    NAME phase5_dynamic_verification  SOURCE tests/test_phase5_dynamic_verification.cpp
-    LIBS FULL  LABEL slow  DOCTEST)
+fall_n_test(solve dynamic_response
+    LIBS FULL  LABEL slow)
 
-fall_n_add_test(TARGET fall_n_vertical_slice_test
-    NAME vertical_slice_gate  SOURCE tests/test_vertical_slice_gate.cpp
-    LIBS FULL  LABEL slow  DOCTEST)
+fall_n_test(solve plastic_cube
+    LIBS FULL  LABEL slow)
 
-fall_n_add_test(TARGET fall_n_bc_test
-    NAME boundary_conditions  SOURCE tests/test_boundary_conditions.cpp
-    LIBS FULL  LABEL slow  DOCTEST)
+fall_n_test(bc constraints
+    LIBS FULL  LABEL slow)
 
 # ── Plan v2 §Fase 1 / §Fase 2 — additive harnesses ─────────────────────────
 # These verify the additive primitives delivered by the multiscale-v2 hot-path
 # refactor and the LocalModelKind / serialization scaffolding. Both are
 # header-only so they live in the `unit` lane.
 
-fall_n_add_test(TARGET fall_n_state_variant_primitive_test
-    NAME state_variant_primitive
-    SOURCE tests/test_state_variant_primitive.cpp
-    LIBS NONE  LABEL unit  DOCTEST)
+fall_n_test(mat serialize
+    LIBS NONE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_bench_assembly
-    NAME bench_assembly_smoke
-    SOURCE tests/benchmarks/bench_assembly.cpp
-    LIBS NONE  LABEL unit  DOCTEST)
+fall_n_test(fe2 upscaling_report
+    LIBS EIGEN  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_multiscale_types_upscaling_result_test
-    NAME multiscale_types_upscaling_result
-    SOURCE tests/test_multiscale_types_upscaling_result.cpp
-    LIBS EIGEN  LABEL unit  DOCTEST)
+fall_n_test(fe2 activation
+    LIBS NONE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_enrichment_activation_policy_test
-    NAME enrichment_activation_policy
-    SOURCE tests/test_enrichment_activation_policy.cpp
-    LIBS NONE  LABEL unit  DOCTEST)
+fall_n_test(mat shear_retention_stirrup
+    LIBS NONE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_crack_shear_transfer_stirrup_test
-    NAME crack_shear_transfer_stirrup
-    SOURCE tests/test_crack_shear_transfer_stirrup.cpp
-    LIBS NONE  LABEL unit  DOCTEST)
+fall_n_test(mat shear_retention_strut
+    LIBS NONE  LABEL unit)
 
-fall_n_add_test(TARGET fall_n_crack_shear_transfer_strut_shield_test
-    NAME crack_shear_transfer_strut_shield
-    SOURCE tests/test_crack_shear_transfer_strut_shield.cpp
-    LIBS NONE  LABEL unit  DOCTEST)
-
-fall_n_add_test(TARGET fall_n_cyclic_crack_band_damage_driver_test
-    NAME cyclic_crack_band_damage_driver
-    SOURCE tests/test_cyclic_crack_band_damage_driver.cpp
-    LIBS FULL  LABEL unit  DOCTEST)
-
-fall_n_add_test(TARGET fall_n_phase4bis_schur_vs_bordered_diagnostic_test
-    NAME phase4bis_schur_vs_bordered_diagnostic
-    SOURCE tests/test_phase4bis_schur_vs_bordered_diagnostic.cpp
-    LIBS EIGEN  LABEL unit  DOCTEST)
+fall_n_test(mat equivalent_strain
+    LIBS FULL  LABEL unit)
 
 # ── Timeout guards for slow tests ───────────────────────────────────────────
 set_tests_properties(
-    serendipity_family  dynamic_analysis  nonlinear_validation
-    phase5_dynamic_verification  vertical_slice_gate  boundary_conditions
+    mesh.serendipity  solve.dynamic_analysis  solve.nonlinear_cube
+    solve.dynamic_response  solve.plastic_cube  bc.constraints
     PROPERTIES TIMEOUT 600)
 
 # ── Consumer project ────────────────────────────────────────────────────────

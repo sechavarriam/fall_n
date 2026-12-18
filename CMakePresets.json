@@ -176,7 +176,7 @@
                     "label": "unit|integration"
                 },
                 "exclude": {
-                    "name": "study|closure_matrix|mpi"
+                    "name": "comm_world"
                 }
             },
             "execution": {
