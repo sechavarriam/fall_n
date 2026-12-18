@@ -1,6 +1,12 @@
 // Tangent of the plane-stress Ko–Bathe law against central differences of its stress, over a grid
-// of compression, in tension before cracking and on unloading.
+// of compression, tension before cracking and unloading, in the consistent and in the
+// central-difference tangent modes.
+//
+// The grid applies each strain in one step from the virgin state, f'c = 21 and 30 MPa, strains
+// from 5e-5 in tension to 4e-3 in compression, past the peak. The law flows plastically from the
+// origin, so the grid exercises the plastic return at every point.
 
+#include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/KoBathePlaneStress.hh>
 
 #include <Eigen/Dense>
@@ -8,9 +14,20 @@
 #include "doctest.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <vector>
 
 namespace {
+
+// The consistent tangent is the derivative of the stress. Central differences with h = 1e-8
+// leave a truncation and round-off error of a few 1e-9 of |D| on this grid (largest measured
+// 2.5e-9); the bound leaves a margin of 40.
+constexpr double consistent_tol = 1.0e-7;
+
+// The central-difference mode differences the 3D stress at steps h = 1e-4 max(|eps_j|, 1e-5)
+// and h/2, so it carries a truncation error of order h^2 (largest measured 2.0e-8 of |D|).
+constexpr double central_fd_tol = 1.0e-6;
 
 [[nodiscard]] Eigen::Matrix3d
 finite_difference_tangent(fall_n::mat::KoBathePlaneStress model,
@@ -51,25 +68,87 @@ fall_n::mat::Strain<3> plane_strain(const Eigen::Vector3d& eps)
     return strain;
 }
 
-}  // namespace
+struct GridPoint {
+    double fc;
+    Eigen::Vector3d eps;
+};
 
-TEST_CASE("the consistent tangent matches central differences") {
+std::vector<GridPoint> grid()
+{
+    std::vector<GridPoint> points;
     for (const double fc : {21.0, 30.0}) {
-        fall_n::mat::KoBathePlaneStress model{fc};
-        model.set_material_tangent_mode(fall_n::mat::Tangent::consistent);
-        // Tension below f_t and compression to past the peak, each in one step from the virgin
-        // state.
         for (const double strain : {5.0e-5, -5.0e-5, -3.0e-4, -1.0e-3, -2.0e-3, -4.0e-3}) {
             for (const double ratio : {-0.2, 0.3, 0.8}) {
-                const Eigen::Vector3d eps{strain, ratio * strain, 0.2 * strain};
-                const Eigen::Matrix3d C = model.tangent(plane_strain(eps));
-                const Eigen::Matrix3d C_fd = finite_difference_tangent(model, eps, 1.0e-8);
-                const double error = (C - C_fd).norm() / model.young_modulus();
-                INFO("fc = " << fc << " MPa, strain " << eps.transpose() << ", error " << error);
-                CHECK(error < 1.0e-4);
+                points.push_back({fc, Eigen::Vector3d{strain, ratio * strain, 0.2 * strain}});
             }
         }
     }
+    return points;
+}
+
+}  // namespace
+
+TEST_CASE("the consistent tangent is the derivative of the stress over the grid") {
+    double worst = 0.0;
+    int flowing = 0;
+    for (const GridPoint& p : grid()) {
+        fall_n::mat::KoBathePlaneStress model{p.fc};
+        model.set_material_tangent_mode(fall_n::mat::Tangent::consistent);
+        const Eigen::Matrix3d C = model.tangent(plane_strain(p.eps));
+        const Eigen::Matrix3d C_fd = finite_difference_tangent(model, p.eps, 1.0e-8);
+        const double error = relative_frobenius_error(C, C_fd);
+        worst = std::max(worst, error);
+        INFO("fc = " << p.fc << " MPa, strain " << p.eps.transpose() << ", relative error "
+             << error);
+        CHECK(error <= consistent_tol);
+
+        fall_n::mat::KoBathePlaneStress committed{p.fc};
+        committed.commit(plane_strain(p.eps));
+        if (committed.state().solid.eps_bar_p() > 0.0) ++flowing;
+    }
+    MESSAGE("consistent tangent: largest relative error " << worst << " over "
+            << grid().size() << " points, " << flowing << " of them flowing");
+    CHECK(flowing > 0);
+}
+
+TEST_CASE("the central-difference tangent is the condensed symmetric 3D derivative") {
+    // The mode differences the 3D stress, takes the symmetric part of the 3D tangent and
+    // condenses the normal component: D_pp - D_pz D_zp / D_zz. While the point flows the 3D
+    // derivative is not symmetric, so this is not the symmetric part of the plane-stress
+    // derivative. The reference is the same condensation of the symmetric part of the 3D
+    // consistent tangent, at the normal strain that the plane-stress law solves for.
+    constexpr std::array<int, 3> in_plane{0, 1, 5};
+    double worst = 0.0;
+    for (const GridPoint& p : grid()) {
+        fall_n::mat::KoBathePlaneStress model{p.fc};
+        model.set_material_tangent_mode(fall_n::mat::Tangent::central_fd);
+        const Eigen::Matrix3d C = model.tangent(plane_strain(p.eps));
+
+        fall_n::mat::KoBathePlaneStress committed{p.fc};
+        committed.commit(plane_strain(p.eps));
+        Eigen::Matrix<double, 6, 1> voigt;
+        voigt << p.eps[0], p.eps[1], committed.state().eps_zz, 0.0, 0.0, p.eps[2];
+        fall_n::mat::Strain<6> strain;
+        strain.set_components(voigt);
+        fall_n::mat::KoBathe3D solid{p.fc};
+        solid.set_material_tangent_mode(fall_n::mat::Tangent::consistent);
+        const Eigen::Matrix<double, 6, 6> D = solid.tangent(strain);
+        const Eigen::Matrix<double, 6, 6> S = 0.5 * (D + D.transpose());
+        Eigen::Matrix3d reference;
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                reference(i, j) = S(in_plane[i], in_plane[j])
+                                - S(in_plane[i], 2) * S(2, in_plane[j]) / S(2, 2);
+            }
+        }
+
+        const double error = relative_frobenius_error(C, reference);
+        worst = std::max(worst, error);
+        INFO("fc = " << p.fc << " MPa, strain " << p.eps.transpose() << ", relative error "
+             << error);
+        CHECK(error <= central_fd_tol);
+    }
+    MESSAGE("central-difference tangent: largest relative error " << worst);
 }
 
 TEST_CASE("the secant tangent is symmetric and positive definite") {
