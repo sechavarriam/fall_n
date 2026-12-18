@@ -6,3 +6,7 @@
 
 # Generated tables: collapsed in diffs on GitHub
 docs/history/commit-map.tsv linguist-generated=true
+
+# Synthetic ground-motion records keep the line ends of the formats they imitate
+tests/data/records/*.EW -text
+tests/data/records/*.v2 -text

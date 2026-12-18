@@ -157,6 +157,11 @@ fall_n_test(bc accelerogram
 fall_n_test(bc accelerogram_parsers
     LIBS FULL  LABEL unit)
 
+# Recorded ground motions, read from FALL_N_DATA_DIR; skipped (exit code 77) without them.
+fall_n_test(bc accelerogram_records
+    LIBS FULL  LABEL unit)
+set_property(TEST bc.accelerogram_records APPEND PROPERTY LABELS data)
+
 fall_n_test(mat kent_park_tension
     LIBS FULL  LABEL unit)
 
