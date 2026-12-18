@@ -258,8 +258,8 @@ jobs:
             build-dev/test_fe2_executor.exe \
             build-dev/test_elem_beam.exe; do
             echo "=== $exe ==="
-            ldd "$exe" | tee ldd.out
-            missing="$(grep -i 'not found' ldd.out \
+            ldd "$exe" | tee build-dev/ldd.out
+            missing="$(grep -i 'not found' build-dev/ldd.out \
               | grep -viE '^[[:space:]]*(api-ms-win-(crt|core)-|ext-ms-win-)' || true)"
             if [ -n "$missing" ]; then
               echo "$missing"
