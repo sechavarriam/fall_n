@@ -13,10 +13,12 @@ without adding lines, and parses every translation unit with Clang. The lambda t
 distinct in each instantiation, so each instantiation yields its own specialization of the
 probe, which `-ast-dump-filter=fall_n_census_probe` lists with its arguments.
 
-Configure first with the preset that drops the precompiled header (Clang cannot read
-GCC's):  cmake --preset tooling
+The compile database comes from the preset that drops the precompiled header (Clang cannot
+read GCC's). With --configure the tool configures the extracted commit itself, so the
+database lists exactly the units of that commit; without it, configure the working tree
+first (cmake --preset tooling) and the tool reads build-tooling/compile_commands.json.
 
-  py -3.12 tools/naming/census.py record COMMIT --out census.tsv [--jobs N] [file ...]
+  py -3.12 tools/naming/census.py record COMMIT --out census.tsv [--configure] [--jobs N] [file ...]
   py -3.12 tools/naming/census.py compare before.tsv after.tsv [--git BASE HEAD]
 
 Rows of the census: file, line, ordinal of the `if constexpr` on that line, value, number of
@@ -234,24 +236,40 @@ def record_one(entry, real_root, copy_root, probe, gcc_include):
     return entry["file"], p.returncode, errors, rows, time.time() - t0
 
 
+def configure(copy):
+    """Configures the extracted commit with the tooling preset; returns its compile database.
+
+    The database then lists exactly the units of that commit, with the paths of the copy.
+    """
+    p = subprocess.run(["cmake", "-S", str(copy), "--preset", "tooling"], cwd=copy,
+                       capture_output=True, text=True)
+    db = copy / "build-tooling" / "compile_commands.json"
+    if p.returncode != 0 or not db.is_file():
+        sys.exit("configure failed:\n" + (p.stdout + p.stderr)[-2000:])
+    return json.load(open(db, encoding="utf-8"))
+
+
 def cmd_record(a):
     real_root = str(pathlib.Path(a.root).resolve()).replace("\\", "/")
-    db = json.load(open(a.db, encoding="utf-8"))
-    if a.files:
-        want = [w.replace("\\", "/") for w in a.files]
-        db = [e for e in db if any(e["file"].replace("\\", "/").endswith(w) for w in want)]
     gcc_include = subprocess.run(["g++", "-print-file-name=include"], capture_output=True,
                                  text=True).stdout.strip()
-    work = pathlib.Path(tempfile.mkdtemp(prefix="census-", dir=a.scratch))
+    work = pathlib.Path(tempfile.mkdtemp(prefix="census-", dir=a.scratch)).resolve()
     copy = work / "tree"
     extract(real_root, a.commit, copy)
     files = sorted(str(p.relative_to(copy)).replace("\\", "/") for p in copy.rglob("*")
                    if p.is_file() and SOURCE.search(p.name)
                    and str(p.relative_to(copy)).replace("\\", "/") not in SKIP)
+    copy_root = str(copy).replace("\\", "/")
+    if a.configure:
+        db, real_root = configure(copy), copy_root
+    else:
+        db = json.load(open(a.db, encoding="utf-8"))
+    if a.files:
+        want = [w.replace("\\", "/") for w in a.files]
+        db = [e for e in db if any(e["file"].replace("\\", "/").endswith(w) for w in want)]
     index, skipped = instrument(copy, files)
     probe = work / "census_probe.hh"
     probe.write_text(PROBE, encoding="utf-8")
-    copy_root = str(copy).replace("\\", "/")
     total, failed, t0 = collections.Counter(), [], time.time()
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
         futs = [pool.submit(record_one, e, real_root, copy_root, str(probe), gcc_include)
@@ -449,6 +467,9 @@ def main():
     r = sub.add_parser("record")
     r.add_argument("commit")
     r.add_argument("--db", default="build-tooling/compile_commands.json")
+    r.add_argument("--configure", action="store_true",
+                   help="configure the extracted commit with the tooling preset and use its "
+                        "compile database instead of --db")
     r.add_argument("--out", required=True)
     r.add_argument("--jobs", type=int, default=2)
     r.add_argument("--scratch", default=None, help="directory for the instrumented copy")
