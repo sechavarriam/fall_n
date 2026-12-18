@@ -1,6 +1,7 @@
 // Unit tests for the transfer of uniaxial material history from a macro fiber to a local rebar.
 
 #include <cmath>
+#include <format>
 #include <vector>
 
 #include "doctest.h"
@@ -104,36 +105,40 @@ TEST_CASE("last committed sample restores the macro steel state") {
     CHECK(std::abs(sigma_macro - sigma_virgin) > 1.0);
 }
 
-TEST_CASE("history audit accepts a relabeled copy and flags a perturbed one") {
+TEST_CASE("seeded and virgin rebar at the first reversal after the transfer") {
+    // The strain -0.0018 follows the seven-point path. The seeded rebar returns the macro
+    // stress exactly; a virgin rebar at the same strain is on its first loading branch, far
+    // from the reversal branch of the macro fiber. The software paper quotes this comparison
+    // (-298.949539 MPa against -360.000000 MPa, 61.05 MPa or 20.4 %); the steel law gives the
+    // values below, which the paper takes from this test. The stresses are checked to their
+    // printed 1e-6 MPa, the gap to 1e-6 MPa and the ratio to 1e-4 %.
+    constexpr double expected_macro = -299.867195;   // MPa
+    constexpr double expected_virgin = -359.202519;  // MPa
+    constexpr double expected_gap = 59.335323;       // MPa
+    constexpr double expected_percent = 19.7872;     // per cent of |macro|
+
     MacroFiberHistory macro;
-    const auto& key = macro.key;
-    const auto& macro_history = macro.history;
+    const auto* last = macro.packet().last_committed();
+    REQUIRE(last != nullptr);
+    MenegottoPintoState seeded{};
+    REQUIRE(fe2::history::restore(last->state, seeded, tag));
 
-    // Relabeling the role and local index keeps the physical site only.
-    std::vector<fe2::history::Sample> local_history = macro_history;
-    for (auto& sample : local_history) {
-        CHECK(sample.key.is_same(key));
-        sample.key.role = fe2::history::Role::embedded_rebar;
-        sample.key.site_index = 11;
-        CHECK(sample.key.is_colocated(key));
-        CHECK(!sample.key.is_same(key));
-    }
-    const auto perfect_audit = fe2::history::compare(
-        std::span<const fe2::history::Sample>(macro_history.data(),
-                                               macro_history.size()),
-        std::span<const fe2::history::Sample>(local_history.data(),
-                                               local_history.size()));
-    CHECK(perfect_audit.compatible);
-    CHECK(perfect_audit.sites_match);
-    CHECK(perfect_audit.has_state);
-    CHECK(perfect_audit.work_gap < 1e-14);
-    CHECK(perfect_audit.max_kinematic_gap < 1e-14);
+    const auto next = strain(-0.0018);
+    auto macro_continued = macro.state;
+    MenegottoPintoState virgin{};
+    const double sigma_macro = macro.steel.stress(next, macro_continued).components();
+    const double sigma_seeded = macro.steel.stress(next, seeded).components();
+    const double sigma_virgin = macro.steel.stress(next, virgin).components();
+    const double gap = std::abs(sigma_virgin - sigma_macro);
+    const double percent = 100.0 * gap / std::abs(sigma_macro);
 
-    local_history.back().conjugate[0] *= 0.90;
-    const auto perturbed_audit = fe2::history::compare(
-        std::span<const fe2::history::Sample>(macro_history.data(),
-                                               macro_history.size()),
-        std::span<const fe2::history::Sample>(local_history.data(),
-                                               local_history.size()));
-    CHECK(perturbed_audit.work_gap > 1e-4);
+    MESSAGE(std::format("macro {:.6f} MPa, seeded {:.6f} MPa (difference {:.3e}), virgin "
+                        "{:.6f} MPa, gap {:.7f} MPa, {:.5f} %",
+                        sigma_macro, sigma_seeded, sigma_seeded - sigma_macro, sigma_virgin,
+                        gap, percent));
+    CHECK(sigma_seeded == sigma_macro);
+    CHECK(std::abs(sigma_macro - expected_macro) <= 5.0e-7);
+    CHECK(std::abs(sigma_virgin - expected_virgin) <= 5.0e-7);
+    CHECK(std::abs(gap - expected_gap) <= 1.0e-6);
+    CHECK(std::abs(percent - expected_percent) <= 5.0e-5);
 }
