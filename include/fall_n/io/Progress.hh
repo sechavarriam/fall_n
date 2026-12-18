@@ -2,7 +2,8 @@
 
 /// \file
 /// io::Progress, an observer that prints one line with the step number, the time and the
-/// largest nodal translations in x and z every few steps. A concrete observer of the Observer
+/// largest nodal translations in x and z every few steps, to a stream that the caller chooses
+/// (standard output by default). A concrete observer of the Observer
 /// pattern of [Gamma1995_GoFDesignPatterns], on the protocol of solve::Observer.
 
 #include <algorithm>
@@ -13,6 +14,8 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <iostream>
+#include <ostream>
 #include <print>
 #include <span>
 #include <string>
@@ -31,7 +34,7 @@
 
 namespace fall_n::io {
 
-/// Observer that prints a progress line to standard output every interval steps.
+/// Observer that prints a progress line to a stream every interval steps.
 ///
 /// The line reads
 ///
@@ -46,20 +49,23 @@ namespace fall_n::io {
 ///                 displacement(), as fall_n::Model (the requirements of max_component)
 template <typename ModelT>
 class Progress : public solve::Observer<ModelT> {
-    int interval_;  ///< print period in steps [-]
+    int           interval_;  ///< print period in steps [-]
+    std::ostream* os_;        ///< stream that receives the lines; not owned
 
 public:
     /// Observer that prints at every step whose number is a multiple of interval.
     ///
     /// \param interval  print period in steps [-]
+    /// \param os        stream that receives the lines, std::cout by default; not owned, it
+    ///                  outlives the observer (not checked)
     /// \pre interval > 0 (not checked): on_step takes the step number modulo interval
-    explicit Progress(int interval = 10) noexcept
-        : interval_{interval} {}
+    explicit Progress(int interval = 10, std::ostream& os = std::cout) noexcept
+        : interval_{interval}, os_{&os} {}
 
     /// Prints a header line with the interval. The batch entry points of the analyses call it
     /// once before the first step.
     void on_start([[maybe_unused]] const ModelT& model) override {
-        std::println("  ── Observer: ConsoleProgress (every {} steps) ──",
+        std::println(*os_, "  ── Observer: ConsoleProgress (every {} steps) ──",
                      interval_);
     }
 
@@ -76,14 +82,15 @@ public:
         const double max_ux = max_component(model, 0);
         const double max_uz = max_component(model, 2);
 
-        std::println("  [step {:4d}]  t = {:8.4f} s   max|ux| = {:10.4e} m   max|uz| = {:10.4e} m",
+        std::println(*os_,
+                     "  [step {:4d}]  t = {:8.4f} s   max|ux| = {:10.4e} m   max|uz| = {:10.4e} m",
                      static_cast<int>(ev.step), ev.time, max_ux, max_uz);
     }
 
     /// Prints a closing line. The batch entry points of the analyses call it once when the run
     /// ends.
     void on_end([[maybe_unused]] const ModelT& model) override {
-        std::println("  ── ConsoleProgress: analysis finished ──");
+        std::println(*os_, "  ── ConsoleProgress: analysis finished ──");
     }
 };
 

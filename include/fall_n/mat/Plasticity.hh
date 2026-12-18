@@ -788,15 +788,17 @@ public:
     /// Move assignment; see the copy constructor.
     Plasticity& operator=(Plasticity&&) noexcept = default;
 
-    /// Writes E, ν, G, κ, σ_y and, when the state has one, ε̄ᵖ of the owned state to
-    /// std::cout.
-    void print_constitutive_parameters() const {
-        std::cout << "=== PlasticityRelation ===" << std::endl;
-        std::cout << "E  = " << E_  << ",  ν = " << nu_ << std::endl;
-        std::cout << "G  = " << G_  << ",  K = " << K_bulk_ << std::endl;
-        std::cout << "σ_y(current) = " << yield_stress() << std::endl;
+    /// Writes E, ν, G, κ, σ_y and, when the state has one, ε̄ᵖ of the owned state to a
+    /// stream.
+    ///
+    /// \param os  stream that receives the text, std::cout by default
+    void print_constitutive_parameters(std::ostream& os = std::cout) const {
+        os << "=== PlasticityRelation ===" << std::endl;
+        os << "E  = " << E_  << ",  ν = " << nu_ << std::endl;
+        os << "G  = " << G_  << ",  K = " << K_bulk_ << std::endl;
+        os << "σ_y(current) = " << yield_stress() << std::endl;
         if constexpr (requires { alpha_.eps_bar_p(); }) {
-            std::cout << "ε̄^p = " << alpha_.eps_bar_p() << std::endl;
+            os << "ε̄^p = " << alpha_.eps_bar_p() << std::endl;
         }
     }
 };

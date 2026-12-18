@@ -9,6 +9,7 @@
 #include <chrono>
 #include <functional>
 #include <iostream>
+#include <ostream>
 #include <string>
 #include <vector>
 #include <cstdio>
@@ -65,13 +66,15 @@ struct DirectorResult {
         return n;
     }
 
-    /// Prints a table of the phases (number, name, status, wall time) and a summary line to
-    /// std::cout.
-    void print_summary() const {
-        std::cout << "\nAnalysisDirector — Phase Summary\n";
-        std::cout << "┌────┬────────────────────────────────┬───────────┬────────────┐\n";
-        std::cout << "│  # │ Phase                          │ Status    │ Time (s)   │\n";
-        std::cout << "├────┼────────────────────────────────┼───────────┼────────────┤\n";
+    /// Writes a table of the phases (number, name, status, wall time) and a summary line to
+    /// a stream.
+    ///
+    /// \param os  stream that receives the table, std::cout by default
+    void print_summary(std::ostream& os = std::cout) const {
+        os << "\nAnalysisDirector — Phase Summary\n";
+        os << "┌────┬────────────────────────────────┬───────────┬────────────┐\n";
+        os << "│  # │ Phase                          │ Status    │ Time (s)   │\n";
+        os << "├────┼────────────────────────────────┼───────────┼────────────┤\n";
         for (std::size_t i = 0; i < phases.size(); ++i) {
             const auto& p = phases[i];
             const char* status_str = (p.status == PhaseStatus::succeeded) ? "OK"
@@ -80,15 +83,15 @@ struct DirectorResult {
             char buf[128];
             std::snprintf(buf, sizeof(buf), "│ %2zu │ %-30s │ %-9s │ %10.3f │",
                           i + 1, p.name.c_str(), status_str, p.wall_time);
-            std::cout << buf << "\n";
+            os << buf << "\n";
         }
-        std::cout << "└────┴────────────────────────────────┴───────────┴────────────┘\n";
+        os << "└────┴────────────────────────────────┴───────────┴────────────┘\n";
 
         if (all_succeeded()) {
-            std::cout << "All " << phases.size() << " phases completed successfully.\n";
+            os << "All " << phases.size() << " phases completed successfully.\n";
         } else {
-            std::cout << num_succeeded() << "/" << phases.size()
-                      << " phases succeeded, " << num_failed() << " failed.\n";
+            os << num_succeeded() << "/" << phases.size()
+               << " phases succeeded, " << num_failed() << " failed.\n";
         }
     }
 };

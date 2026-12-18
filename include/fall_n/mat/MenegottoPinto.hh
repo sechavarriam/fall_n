@@ -449,14 +449,16 @@ public:
     MenegottoPinto& operator=(MenegottoPinto&&) noexcept = default; ///< Moves parameters and state.
 
 
-    /// Writes the parameters to std::cout.
-    void print_constitutive_parameters() const {
-        std::cout << "=== Menegotto-Pinto Steel ===" << std::endl;
-        std::cout << "E0 = " << Es_ << ",  fy = " << fy_ << std::endl;
-        std::cout << "b  = " << b_  << ",  εy = " << ey_ << std::endl;
-        std::cout << "R0 = " << R0_ << ",  cR1 = " << cR1_
-                  << ",  cR2 = " << cR2_ << std::endl;
-        std::cout << "a1 = " << a1_ << ",  a2 = " << a2_ << std::endl;
+    /// Writes the parameters to a stream.
+    ///
+    /// \param os  stream that receives the text, std::cout by default
+    void print_constitutive_parameters(std::ostream& os = std::cout) const {
+        os << "=== Menegotto-Pinto Steel ===" << std::endl;
+        os << "E0 = " << Es_ << ",  fy = " << fy_ << std::endl;
+        os << "b  = " << b_  << ",  εy = " << ey_ << std::endl;
+        os << "R0 = " << R0_ << ",  cR1 = " << cR1_
+           << ",  cR2 = " << cR2_ << std::endl;
+        os << "a1 = " << a1_ << ",  a2 = " << a2_ << std::endl;
     }
 };
 

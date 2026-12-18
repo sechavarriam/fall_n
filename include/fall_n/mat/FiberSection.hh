@@ -534,20 +534,22 @@ public:
     FiberSection& operator=(FiberSection&&) noexcept = default;
 
 
-    /// Writes the section properties and the position and area of every fiber to std::cout.
-    void print_section_properties() const {
-        std::cout << "=== Fiber Section ===" << std::endl;
-        std::cout << "Number of fibers: " << fibers_.size() << std::endl;
-        std::cout << "Total area:       " << A_total_ << std::endl;
-        std::cout << "G  = " << G_ << std::endl;
-        std::cout << "ky = " << ky_ << ",  kz = " << kz_ << std::endl;
-        std::cout << "J  = " << J_ << std::endl;
-        std::cout << std::endl;
-        std::cout << "Fibers (y, z, A):" << std::endl;
+    /// Writes the section properties and the position and area of every fiber to a stream.
+    ///
+    /// \param os  stream that receives the text, std::cout by default
+    void print_section_properties(std::ostream& os = std::cout) const {
+        os << "=== Fiber Section ===" << std::endl;
+        os << "Number of fibers: " << fibers_.size() << std::endl;
+        os << "Total area:       " << A_total_ << std::endl;
+        os << "G  = " << G_ << std::endl;
+        os << "ky = " << ky_ << ",  kz = " << kz_ << std::endl;
+        os << "J  = " << J_ << std::endl;
+        os << std::endl;
+        os << "Fibers (y, z, A):" << std::endl;
         for (std::size_t i = 0; i < fibers_.size(); ++i) {
             const auto& f = fibers_[i];
-            std::cout << "  [" << i << "] y=" << f.y
-                      << " z=" << f.z << " A=" << f.A << std::endl;
+            os << "  [" << i << "] y=" << f.y
+               << " z=" << f.z << " A=" << f.A << std::endl;
         }
     }
 };

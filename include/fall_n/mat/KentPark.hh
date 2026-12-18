@@ -635,20 +635,22 @@ public:
     /// Slope Z of the descending compression branch [-].
     [[nodiscard]] double z_slope() const noexcept { return Z_; }
 
-    /// Writes the parameters to std::cout; the labels assume stresses in MPa.
-    void print_constitutive_parameters() const
+    /// Writes the parameters to a stream; the labels assume stresses in MPa.
+    ///
+    /// \param os  stream that receives the text, std::cout by default
+    void print_constitutive_parameters(std::ostream& os = std::cout) const
     {
-        std::cout << "=== Kent-Park Concrete ===\n";
-        std::cout << "f'c  = " << fc_ << " MPa\n";
-        std::cout << "eps0 = " << eps0_ << "\n";
-        std::cout << "Ec   = " << Ec_ << " MPa\n";
-        std::cout << "ft   = " << ft_ << " MPa\n";
-        std::cout << "eps_t_crack = " << eps_t_crack_ << "\n";
-        std::cout << "eps_t_zero  = " << eps_t_zero_ << "\n";
-        std::cout << "eps_t_transition_end = " << eps_t_end_ << "\n";
-        std::cout << "Ets  = " << Ets_ << " MPa\n";
-        std::cout << "K    = " << Kconf_ << "\n";
-        std::cout << "Z    = " << Z_ << "\n";
+        os << "=== Kent-Park Concrete ===\n";
+        os << "f'c  = " << fc_ << " MPa\n";
+        os << "eps0 = " << eps0_ << "\n";
+        os << "Ec   = " << Ec_ << " MPa\n";
+        os << "ft   = " << ft_ << " MPa\n";
+        os << "eps_t_crack = " << eps_t_crack_ << "\n";
+        os << "eps_t_zero  = " << eps_t_zero_ << "\n";
+        os << "eps_t_transition_end = " << eps_t_end_ << "\n";
+        os << "Ets  = " << Ets_ << " MPa\n";
+        os << "K    = " << Kconf_ << "\n";
+        os << "Z    = " << Z_ << "\n";
     }
 };
 

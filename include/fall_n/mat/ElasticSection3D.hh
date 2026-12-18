@@ -7,6 +7,9 @@
 /// correction factors; mat::FromPoissonTag selects the constructor that takes ν instead of G.
 /// Implements the shear-deformable beam of [Timoshenko1921] with an uncoupled section.
 
+#include <iostream>
+#include <ostream>
+
 #include <fall_n/mat/detail/LinearElastic.hh>
 
 namespace fall_n::mat {
@@ -169,17 +172,19 @@ public:
     /// Section with all properties zero, k_y = k_z = 5/6 and D = 0.
     constexpr ElasticSection3D() = default;
 
-    /// Writes the properties and D to std::cout.
-    void print_section_properties() const {
-        std::cout << "=== Timoshenko Beam Section 3D ===" << std::endl;
-        std::cout << "E  = " << E_  << "  G  = " << G_  << std::endl;
-        std::cout << "A  = " << A_  << std::endl;
-        std::cout << "Iy = " << Iy_ << "  Iz = " << Iz_ << std::endl;
-        std::cout << "J  = " << J_  << std::endl;
-        std::cout << "ky = " << ky_ << "  kz = " << kz_ << std::endl;
-        std::cout << std::endl;
-        std::cout << "Section stiffness matrix D_s:" << std::endl;
-        std::cout << stiffness_matrix() << std::endl;
+    /// Writes the properties and D to a stream.
+    ///
+    /// \param os  stream that receives the text, std::cout by default
+    void print_section_properties(std::ostream& os = std::cout) const {
+        os << "=== Timoshenko Beam Section 3D ===" << std::endl;
+        os << "E  = " << E_  << "  G  = " << G_  << std::endl;
+        os << "A  = " << A_  << std::endl;
+        os << "Iy = " << Iy_ << "  Iz = " << Iz_ << std::endl;
+        os << "J  = " << J_  << std::endl;
+        os << "ky = " << ky_ << "  kz = " << kz_ << std::endl;
+        os << std::endl;
+        os << "Section stiffness matrix D_s:" << std::endl;
+        os << stiffness_matrix() << std::endl;
     }
 };
 
@@ -271,14 +276,16 @@ public:
     /// Section with all properties zero, k = 5/6 and D = 0.
     constexpr ElasticSection2D() = default;
 
-    /// Writes the properties and D to std::cout.
-    void print_section_properties() const {
-        std::cout << "=== Timoshenko Beam Section 2D ===" << std::endl;
-        std::cout << "E = " << E_ << "  G = " << G_ << std::endl;
-        std::cout << "A = " << A_ << "  I = " << I_ << "  k = " << k_ << std::endl;
-        std::cout << std::endl;
-        std::cout << "Section stiffness matrix D_s:" << std::endl;
-        std::cout << stiffness_matrix() << std::endl;
+    /// Writes the properties and D to a stream.
+    ///
+    /// \param os  stream that receives the text, std::cout by default
+    void print_section_properties(std::ostream& os = std::cout) const {
+        os << "=== Timoshenko Beam Section 2D ===" << std::endl;
+        os << "E = " << E_ << "  G = " << G_ << std::endl;
+        os << "A = " << A_ << "  I = " << I_ << "  k = " << k_ << std::endl;
+        os << std::endl;
+        os << "Section stiffness matrix D_s:" << std::endl;
+        os << stiffness_matrix() << std::endl;
     }
 };
 

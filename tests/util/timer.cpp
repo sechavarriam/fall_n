@@ -11,6 +11,8 @@
 #include <array>
 #include <thread>
 #include <chrono>
+#include <sstream>
+#include <string>
 
 #include <petsc.h>
 
@@ -140,8 +142,11 @@ TEST_CASE("analysis timer tracks named phases") {
     double total = timer.total_elapsed();
     CHECK(total > 0.020);
 
-    // The summary prints without failing.
-    timer.print_summary();
+    // The summary goes to the given stream and lists every section and the total.
+    std::ostringstream summary;
+    timer.print_summary(summary);
+    CHECK(summary.str().find("assembly") != std::string::npos);
+    CHECK(summary.str().find("TOTAL") != std::string::npos);
 
     // Reset
     timer.reset();
@@ -176,8 +181,10 @@ TEST_CASE("element timer statistics") {
     CHECK(et.slowest_element() < N);
     CHECK(et.element_calls(0) == 1);
 
-    // The statistics print without failing.
-    et.print_statistics();
+    // The statistics go to the given stream.
+    std::ostringstream statistics;
+    et.print_statistics(statistics);
+    CHECK(statistics.str().find("Element timing (10 elements)") != std::string::npos);
 
     // Reset
     et.reset();

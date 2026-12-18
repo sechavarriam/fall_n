@@ -198,9 +198,11 @@ public:
     /// Destructor.
     constexpr ~LinearElastic() = default;
 
-    /// Writes E to std::cout.
-    void print_constitutive_parameters() const {
-        std::cout << "Young's modulus (E): " << E_ << std::endl;
+    /// Writes E to a stream.
+    ///
+    /// \param os  stream that receives the text, std::cout by default
+    void print_constitutive_parameters(std::ostream& os = std::cout) const {
+        os << "Young's modulus (E): " << E_ << std::endl;
     }
 };
 

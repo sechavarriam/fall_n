@@ -7,6 +7,9 @@
 /// homogeneous isotropic shell. Implements the plate constitutive law of
 /// [Oñate2013_StructuralFEM2].
 
+#include <iostream>
+#include <ostream>
+
 #include <fall_n/mat/detail/LinearElastic.hh>
 
 namespace fall_n::mat {
@@ -133,14 +136,16 @@ public:
     /// Section with E = ν = t = 0, k = 5/6 and D = 0.
     constexpr ElasticShellSection() = default;
 
-    /// Writes E, ν, t, k and D to std::cout.
-    void print_section_properties() const {
-        std::cout << "=== Mindlin-Reissner Shell Section ===" << std::endl;
-        std::cout << "E = " << E_ << "  nu = " << nu_ << "  t = " << t_ << std::endl;
-        std::cout << "kappa = " << k_ << std::endl;
-        std::cout << std::endl;
-        std::cout << "Section stiffness matrix D_s:" << std::endl;
-        std::cout << stiffness_matrix() << std::endl;
+    /// Writes E, ν, t, k and D to a stream.
+    ///
+    /// \param os  stream that receives the text, std::cout by default
+    void print_section_properties(std::ostream& os = std::cout) const {
+        os << "=== Mindlin-Reissner Shell Section ===" << std::endl;
+        os << "E = " << E_ << "  nu = " << nu_ << "  t = " << t_ << std::endl;
+        os << "kappa = " << k_ << std::endl;
+        os << std::endl;
+        os << "Section stiffness matrix D_s:" << std::endl;
+        os << stiffness_matrix() << std::endl;
     }
 };
 

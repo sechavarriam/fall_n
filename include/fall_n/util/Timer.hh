@@ -12,6 +12,7 @@
 #include <vector>
 #include <map>
 #include <iostream>
+#include <ostream>
 #include <iomanip>
 #include <numeric>
 #include <algorithm>
@@ -242,13 +243,15 @@ public:
         total_.reset();
     }
 
-    /// Prints on stdout a table of the time, interval count and share of the total of each
-    /// section, followed by the total. Stops the total first (see `finish`).
-    void print_summary() {
+    /// Writes a table of the time, interval count and share of the total of each section,
+    /// followed by the total. Stops the total first (see `finish`).
+    ///
+    /// \param os Stream that receives the table, std::cout by default.
+    void print_summary(std::ostream& os = std::cout) {
         finish();
         double total = total_.elapsed();
 
-        std::cout << "\n"
+        os << "\n"
             << "  ╔══════════════════════════════════════════════════════════╗\n"
             << "  ║              Performance Timing Summary                 ║\n"
             << "  ╠════════════════════════╦═══════════╦═══════╦════════════╣\n"
@@ -261,28 +264,28 @@ public:
             std::snprintf(buf, sizeof(buf),
                 "  ║ %-22s ║ %9.4f ║ %5d ║ %8.1f %% ║\n",
                 p.name.c_str(), p.sw.elapsed(), p.sw.num_calls(), pct);
-            std::cout << buf;
+            os << buf;
         }
 
-        std::cout
-            << "  ╠════════════════════════╬═══════════╬═══════╬════════════╣\n";
+        os << "  ╠════════════════════════╬═══════════╬═══════╬════════════╣\n";
         char total_buf[128];
         std::snprintf(total_buf, sizeof(total_buf),
             "  ║ TOTAL                  ║ %9.4f ║       ║    100.0 %% ║\n",
             total);
-        std::cout << total_buf
+        os << total_buf
             << "  ╚════════════════════════╩═══════════╩═══════╩════════════╝\n";
     }
 
-    /// Prints the summary table on rank 0 of a communicator only.
+    /// Writes the summary table on rank 0 of a communicator only.
     ///
-    /// The other ranks print nothing and leave their total running.
+    /// The other ranks write nothing and leave their total running.
     ///
-    /// \param comm Communicator whose rank 0 prints.
-    void print_summary(MPI_Comm comm) {
+    /// \param comm Communicator whose rank 0 writes.
+    /// \param os   Stream that receives the table on rank 0, std::cout by default.
+    void print_summary(MPI_Comm comm, std::ostream& os = std::cout) {
         PetscMPIInt rank;
         MPI_Comm_rank(comm, &rank);
-        if (rank == 0) print_summary();
+        if (rank == 0) print_summary(os);
     }
 };
 
@@ -400,13 +403,14 @@ public:
     /// Number of elements timed [-].
     std::size_t num_elements() const noexcept { return num_elements_; }
 
-    /// Prints on stdout the total, mean, smallest and largest time, their ratio, the
-    /// standard deviation and the slowest element.
+    /// Writes the total, mean, smallest and largest time, their ratio, the standard
+    /// deviation and the slowest element to a stream.
     ///
     /// The ratio divides by max(smallest time, 1e−15 s), so it stays finite.
     ///
+    /// \param os Stream that receives the statistics, std::cout by default.
     /// \pre `num_elements() > 0`. Assumed, not checked.
-    void print_statistics() const {
+    void print_statistics(std::ostream& os = std::cout) const {
         char buf[256];
         std::snprintf(buf, sizeof(buf),
             "  Element timing (%zu elements):\n"
@@ -420,7 +424,7 @@ public:
             max_time() > 0 ? max_time() / std::max(min_time(), 1e-15) : 0.0,
             stddev(),
             slowest_element(), max_time());
-        std::cout << buf;
+        os << buf;
     }
 
     /// Sets the time and the interval count of every element to zero.

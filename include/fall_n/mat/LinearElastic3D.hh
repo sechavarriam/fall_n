@@ -7,6 +7,9 @@
 /// mat::UniaxialIsotropicRelation names the uniaxial law σ = E ε. Implements the isotropic Hooke
 /// law of [Hughes2000_FEMlinearStaticDynamic].
 
+#include <iostream>
+#include <ostream>
+
 #include <fall_n/mat/detail/LinearElastic.hh>
 
 namespace fall_n::mat {
@@ -107,9 +110,11 @@ public:
         build_tangent();
     }
 
-    /// Writes E and ν to std::cout.
-    void print_constitutive_parameters() const {
-        std::cout << "E = " << E_ << ", ν = " << nu_ << std::endl;
+    /// Writes E and ν to a stream.
+    ///
+    /// \param os  stream that receives the text, std::cout by default
+    void print_constitutive_parameters(std::ostream& os = std::cout) const {
+        os << "E = " << E_ << ", ν = " << nu_ << std::endl;
     }
 
     /// Law with modulus E and ratio ν, with D filled.
