@@ -124,7 +124,7 @@
             "configurePreset": "debug",
             "filter": {
                 "include": {
-                    "label": "unit"
+                    "label": "^unit$"
                 }
             },
             "execution": {
@@ -142,7 +142,7 @@
             "configurePreset": "debug",
             "filter": {
                 "include": {
-                    "label": "unit|integration"
+                    "label": "^(unit|integration)$"
                 }
             },
             "execution": {
@@ -173,7 +173,7 @@
             "configurePreset": "ci-linux",
             "filter": {
                 "include": {
-                    "label": "unit|integration"
+                    "label": "^(unit|integration)$"
                 },
                 "exclude": {
                     "name": "comm_world"

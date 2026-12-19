@@ -108,7 +108,7 @@ jobs:
 
       # Tests that need several MPI ranks (label mpi), such as the single-rank guard of Domain.
       - name: Run the tests on several MPI ranks
-        run: ctest --test-dir build-ci -L mpi --output-on-failure
+        run: ctest --test-dir build-ci -L "^mpi$" --output-on-failure
 
       - name: Build and run the examples
         run: |
@@ -119,22 +119,24 @@ jobs:
             exit 0
           fi
           cmake --build build-ci --parallel 4 --target $examples
-          ctest --test-dir build-ci -L example --output-on-failure
+          ctest --test-dir build-ci -L "^example$" --output-on-failure
 
       # tests/consumer is a project outside the tree: it installs fall_n into the build tree
       # and uses it through find_package(fall_n 0.1).
       - name: Install the package and build a project that uses it
-        run: ctest --test-dir build-ci -L consumer --output-on-failure
+        run: ctest --test-dir build-ci -L "^consumer$" --output-on-failure
 
       # Each compile check builds one source that the library must reject (or, for the
       # positive controls, accept) and matches the diagnostic of GCC.
       - name: Compile checks
-        run: ctest --test-dir build-ci -L compile --output-on-failure --parallel 4
+        run: ctest --test-dir build-ci -L "^compile$" --output-on-failure --parallel 4
 
       # The tests write under the build tree only. Anything ctest left in the source tree,
       # tracked or untracked, fails the job; ignored files do not count.
       - name: The tests leave the source tree unchanged
         run: |
+          # The container runs as root and the checkout belongs to the runner user.
+          git config --global --add safe.directory "$(pwd)"
           changes="$(git status --porcelain --untracked-files=all)"
           if [ -n "$changes" ]; then
             echo "Files the tests changed or left in the source tree:"
@@ -204,7 +206,7 @@ jobs:
 
       - name: Run the unit tests
         run: >-
-          ctest --test-dir build-clang -L unit -E "comm_world"
+          ctest --test-dir build-clang -L "^unit$" -E "comm_world"
           --output-on-failure --parallel 4 --timeout 900
 
   windows-msys2:
@@ -329,7 +331,7 @@ jobs:
           if [ -n "${MSMPI_RUNTIME_DIR:-}" ]; then
             export PATH="$PATH:$(cygpath -u "$MSMPI_RUNTIME_DIR")"
           fi
-          ctest --test-dir build-dev -L "unit|integration" -E "comm_world" \
+          ctest --test-dir build-dev -L "^(unit|integration)$" -E "comm_world" \
             --output-on-failure --parallel "$(nproc)" --timeout 600
 
       - name: Run the tests on several MPI ranks
@@ -337,14 +339,14 @@ jobs:
           if [ -n "${MSMPI_RUNTIME_DIR:-}" ]; then
             export PATH="$PATH:$(cygpath -u "$MSMPI_RUNTIME_DIR")"
           fi
-          ctest --test-dir build-dev -L mpi --output-on-failure
+          ctest --test-dir build-dev -L "^mpi$" --output-on-failure
 
       - name: Install the package and build a project that uses it
         run: |
           if [ -n "${MSMPI_RUNTIME_DIR:-}" ]; then
             export PATH="$PATH:$(cygpath -u "$MSMPI_RUNTIME_DIR")"
           fi
-          ctest --test-dir build-dev -L consumer --output-on-failure
+          ctest --test-dir build-dev -L "^consumer$" --output-on-failure
 
       # The tests write under the build tree only. Anything ctest left in the source tree,
       # tracked or untracked, fails the job; ignored files do not count.
