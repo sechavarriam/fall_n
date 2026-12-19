@@ -496,7 +496,7 @@ TEST_CASE("roller support deflects more than a clamped support") {
         D.add_faces_on_plane("Load", 0, X_TIP);
         M.apply_surface_traction("Load", 0.0, 0.05, -0.05);
 
-        fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
+        fall_n::LinearAnalysis solver{M};
         solver.solve();
 
         max_u_clamped = max_abs_displacement(M);
@@ -528,7 +528,7 @@ TEST_CASE("roller support deflects more than a clamped support") {
         D.add_faces_on_plane("Load", 0, X_TIP);
         M.apply_surface_traction("Load", 0.0, 0.05, -0.05);
 
-        fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
+        fall_n::LinearAnalysis solver{M};
         solver.solve();
 
         max_u_roller = max_abs_displacement(M);
@@ -600,7 +600,7 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
     // No other test leaves a PETSc option set, so the solver runs with its defaults.
     // The bound below needs a direct solve: an iterative solve stopped at a relative
     // residual of 1e-5 does not meet it.
-    fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
+    fall_n::LinearAnalysis solver{M};
     solver.solve();
 
     double worst = 0.0;
@@ -678,14 +678,14 @@ TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails
         // One unpreconditioned CG iteration cannot reach the default tolerance.
         const ScopedPetscOptions capped{{"-ksp_type", "cg"}, {"-pc_type", "none"},
                                         {"-ksp_max_it", "1"}};
-        fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
+        fall_n::LinearAnalysis solver{M};
         CHECK_FALSE(solver.solve());
         CHECK(solver.converged_reason() == KSP_DIVERGED_ITS);
     }
     // The partial iterate is not committed.
     CHECK(state_norm(M) == 0.0);
 
-    fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
+    fall_n::LinearAnalysis solver{M};
     CHECK(solver.solve());
     CHECK(solver.converged_reason() > 0);
     CHECK(state_norm(M) > 0.0);
@@ -703,7 +703,7 @@ TEST_CASE("LinearAnalysis gives the same field when solved twice") {
         grid.node_id(grid.num_nodes_x() - 1, grid.num_nodes_y() - 1, grid.num_nodes_z() - 1));
     M.add_load(tip, 0.0, 0.01, -0.01);
 
-    fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
+    fall_n::LinearAnalysis solver{M};
     REQUIRE(solver.solve());
     const double first = state_norm(M);
     // The second solve rebuilds K, U and F after releasing those of the first.
@@ -726,7 +726,7 @@ TEST_CASE("ModelState capture after a linear solve") {
     D.add_faces_on_plane("Load", 0, X_TIP);
     M.apply_surface_traction("Load", 0.0, 0.05, -0.05);
 
-    fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
+    fall_n::LinearAnalysis solver{M};
     solver.solve();
     M.update_strains();
 
@@ -790,7 +790,7 @@ TEST_CASE("fix_x clamps all DOFs on the plane") {
     D.add_faces_on_plane("Load", 0, X_TIP);
     M.apply_surface_traction("Load", 0.0, 0.05, -0.05);
 
-    fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
+    fall_n::LinearAnalysis solver{M};
     solver.solve();
 
     const double mx = max_abs_displacement(M);

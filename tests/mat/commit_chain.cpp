@@ -212,7 +212,7 @@ TEST_CASE("SNES single-step solve with commit") {
     CHECK(init_norm < 1e-12);
 
     // Solve
-    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     bool converged = nl.solve();
 
     REQUIRE(converged);
@@ -248,7 +248,7 @@ TEST_CASE("incremental solve commit chain over three steps") {
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         M.add_load(id, f_per_node, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     bool all_ok = nl.solve_incremental(3);
     CHECK(all_ok);
 

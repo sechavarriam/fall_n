@@ -66,7 +66,7 @@ struct TestFixture {
 
 static constexpr double u0 = 0.001;
 
-static void apply_ic(fall_n::DynamicAnalysis<Policy>& dyn) {
+static void apply_ic(fall_n::DynamicAnalysis<fall_n::Model<fall_n::elem::Continuum<Policy>>>& dyn) {
     fall_n::bc::Pattern<DIM> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
         bcs.add_initial_condition({id, {u0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
@@ -77,7 +77,7 @@ static void apply_ic(fall_n::DynamicAnalysis<Policy>& dyn) {
 
 TEST_CASE("step advances a single time step") {
     TestFixture fix;
-    fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
+    fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
 
     double dt = T_est / 50.0;
@@ -97,7 +97,7 @@ TEST_CASE("step advances a single time step") {
 
 TEST_CASE("step_n advances exactly n steps") {
     TestFixture fix;
-    fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
+    fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
 
     double dt = T_est / 50.0;
@@ -114,7 +114,7 @@ TEST_CASE("step_n advances exactly n steps") {
 
 TEST_CASE("step_to advances to the target time") {
     TestFixture fix;
-    fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
+    fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
 
     double dt = T_est / 50.0;
@@ -134,7 +134,7 @@ TEST_CASE("step_to advances to the target time") {
 
 TEST_CASE("step_to pauses at a breakpoint time and resumes") {
     TestFixture fix;
-    fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
+    fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
 
     double dt = T_est / 50.0;
@@ -161,7 +161,7 @@ TEST_CASE("step_to pauses at a breakpoint time and resumes") {
 
 TEST_CASE("step_n pauses every n steps") {
     TestFixture fix;
-    fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
+    fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
 
     double dt = T_est / 50.0;
@@ -184,7 +184,7 @@ TEST_CASE("step_n pauses every n steps") {
 
 TEST_CASE("pause_on pauses on a custom condition") {
     TestFixture fix;
-    fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
+    fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
 
     double dt = T_est / 50.0;
@@ -210,7 +210,7 @@ TEST_CASE("pause_on pauses on a custom condition") {
 
 TEST_CASE("composed directors take the most restrictive verdict") {
     TestFixture fix;
-    fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
+    fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
 
     double dt = T_est / 50.0;
@@ -234,7 +234,7 @@ TEST_CASE("composed directors take the most restrictive verdict") {
 
 TEST_CASE("time step can be changed between steps") {
     TestFixture fix;
-    fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
+    fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
 
     double dt1 = T_est / 50.0;
@@ -266,14 +266,14 @@ TEST_CASE("step-by-step and batch solve agree") {
 
     // Batch solve
     TestFixture fix1;
-    fall_n::DynamicAnalysis<Policy> dyn1(fix1.model.get());
+    fall_n::DynamicAnalysis dyn1(*fix1.model);
     apply_ic(dyn1);
     dyn1.solve(t_final, dt);
     auto u_batch = dyn1.nodal_displacement(1);
 
     // step_to solve
     TestFixture fix2;
-    fall_n::DynamicAnalysis<Policy> dyn2(fix2.model.get());
+    fall_n::DynamicAnalysis dyn2(*fix2.model);
     apply_ic(dyn2);
     dyn2.set_time_step(dt);
     dyn2.step_to(t_final);
@@ -299,7 +299,7 @@ TEST_CASE("step-by-step and batch solve agree") {
 
 TEST_CASE("stop_on director returns Stop") {
     TestFixture fix;
-    fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
+    fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
 
     double dt = T_est / 50.0;
@@ -321,7 +321,7 @@ TEST_CASE("stop_on director returns Stop") {
 
 TEST_CASE("declared nonlinear solve profile reaches the TS SNES") {
     TestFixture fix;
-    fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
+    fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
 
     dyn.set_profiles({

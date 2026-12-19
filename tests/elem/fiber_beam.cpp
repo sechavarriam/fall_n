@@ -15,8 +15,6 @@
 
 namespace {
 
-constexpr std::size_t NDOF = 6;
-
 using BeamElem = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
 using BeamModel = fall_n::FrameModel;
 
@@ -162,9 +160,7 @@ TEST_CASE("RC fiber cantilever converges with incremental SNES") {
     model.setup();
     model.add_load(1, 0.0, 0.0, -0.05, 0.0, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF,
-                              fall_n::elem::StructuralElement>
-        solver{&model};
+    fall_n::NonlinearAnalysis solver{model};
     const bool ok = solver.solve_incremental(8, 4);
 
     const double uz = tip_uz(model, 1);

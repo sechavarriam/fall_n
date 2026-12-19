@@ -379,7 +379,7 @@ TEST_CASE("free vibration with Rayleigh damping") {
     M.setup();
     M.set_density(rho_density);
 
-    fall_n::DynamicAnalysis<fall_n::mat::Solid3D> dyn(&M);
+    fall_n::DynamicAnalysis dyn(M);
 
     fall_n::bc::Pattern<3> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
@@ -426,7 +426,7 @@ TEST_CASE("forced harmonic vibration") {
     M.setup();
     M.set_density(rho_density);
 
-    fall_n::DynamicAnalysis<fall_n::mat::Solid3D> dyn(&M);
+    fall_n::DynamicAnalysis dyn(M);
 
     // Apply harmonic force at x=1 face
     double F0 = 0.1;   // force amplitude per node

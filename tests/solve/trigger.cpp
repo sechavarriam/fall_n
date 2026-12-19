@@ -42,8 +42,8 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 
 using Policy = fall_n::mat::Solid3D;
 using ModelT = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
-using DynA   = fall_n::DynamicAnalysis<Policy>;
-using NLA    = fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>;
+using DynA   = fall_n::DynamicAnalysis<ModelT>;
+using NLA    = fall_n::NonlinearAnalysis<ModelT>;
 
 
 // =============================================================================
@@ -66,7 +66,7 @@ TEST_CASE("displacement threshold director pauses dynamic analysis") {
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         model->add_load(id, f_per_node, 0.0, 0.0);
 
-    DynA dyn{model.get()};
+    DynA dyn{*model};
     dyn.set_time_step(0.01);
 
     // Force evaluator: constant load
@@ -117,7 +117,7 @@ TEST_CASE("transition report captures the trigger details") {
     model->setup();
     model->set_density(1.0);
 
-    DynA dyn{model.get()};
+    DynA dyn{*model};
     dyn.set_time_step(0.005);
 
     // Apply force to get measurable displacement
@@ -180,7 +180,7 @@ TEST_CASE("state transfer between two models") {
     model_b->set_density(1.0);
 
     // Phase A: run soft model for 10 steps
-    DynA dyn_a{model_a.get()};
+    DynA dyn_a{*model_a};
     dyn_a.set_time_step(0.01);
     dyn_a.set_force_function([&](double /*t*/, Vec f_ext) {
         DM dm = model_a->dm();
@@ -213,7 +213,7 @@ TEST_CASE("state transfer between two models") {
     CHECK(u_a_norm > 0.0);
 
     // Phase B: inject Phase A state into stiffer model
-    DynA dyn_b{model_b.get()};
+    DynA dyn_b{*model_b};
     dyn_b.set_time_step(0.01);
     dyn_b.set_initial_displacement(state_a.displacement);
     dyn_b.set_initial_velocity(state_a.velocity);
@@ -257,8 +257,8 @@ TEST_CASE("analysis director pipeline with a threshold transition") {
     double phase_a_end_time = 0.0;
 
     // Keep DynA objects alive across phases so borrowed Vecs remain valid
-    DynA dyn_a{raw};
-    DynA dyn_b{raw};
+    DynA dyn_a{*raw};
+    DynA dyn_b{*raw};
 
     fall_n::solve::AnalysisDirector director;
 
@@ -331,7 +331,7 @@ TEST_CASE("exceedance report identifies the affected nodes") {
     model->setup();
     model->set_density(1.0);
 
-    DynA dyn{model.get()};
+    DynA dyn{*model};
     dyn.set_time_step(0.01);
 
     dyn.set_force_function([&](double /*t*/, Vec f_ext) {
@@ -413,9 +413,9 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") 
     auto* raw = model.get();
 
     // Keep solvers alive for borrowed Vec references
-    NLA  nl_pre{raw};
-    DynA dyn_elastic{raw};
-    DynA dyn_nl{raw};
+    NLA  nl_pre{*raw};
+    DynA dyn_elastic{*raw};
+    DynA dyn_nl{*raw};
 
     std::shared_ptr<fall_n::solve::Trigger> trig_report;
 
@@ -488,7 +488,7 @@ TEST_CASE("analysis completes when the threshold is not reached") {
     model->setup();
     model->set_density(1.0);
 
-    DynA dyn{model.get()};
+    DynA dyn{*model};
     dyn.set_time_step(0.01);
 
     // Very small force — displacement will stay tiny

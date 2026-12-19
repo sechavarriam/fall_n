@@ -106,7 +106,7 @@ struct Run {
 template <typename SolverT, typename ModelT>
 Run roll_up(ModelT& model, std::size_t lateral, double top, const std::vector<double>& levels) {
     const auto tip = static_cast<std::size_t>(elements);
-    SolverT solver{&model};
+    SolverT solver{model};
     solver.set_log(false);
     solver.set_profiles({fall_n::make_newton_basic_profile()});
 
@@ -128,7 +128,7 @@ Run roll_up(ModelT& model, std::size_t lateral, double top, const std::vector<do
 Run run_plane(double top, const std::vector<double>& levels) {
     using ElemT   = fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2, fall_n::kin::beam::Corotational>;
     using ModelT  = fall_n::Model<ElemT>;
-    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko2D, fall_n::kin::beam::Corotational, 3, ElemT>;
+    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
 
     fall_n::Domain<2> D;
     for (int i = 0; i <= elements; ++i) {
@@ -157,7 +157,7 @@ Run run_plane(double top, const std::vector<double>& levels) {
 Run run_space(double top, const std::vector<double>& levels) {
     using ElemT   = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
     using ModelT  = fall_n::Model<ElemT>;
-    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::beam::Corotational, 6, ElemT>;
+    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
 
     fall_n::Domain<3> D;
     for (int i = 0; i <= elements; ++i) {

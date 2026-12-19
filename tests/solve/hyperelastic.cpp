@@ -114,7 +114,7 @@ const std::vector<double>& reference_solution() {
         M.setup();
         apply_uniaxial_tension(M, 0.02);
 
-        fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain> nl{&M};
+        fall_n::NonlinearAnalysis nl{M};
         nl.solve();
         return extract_solution(M);
     }();
@@ -139,7 +139,7 @@ TEST_CASE("small strain linear elastic SNES solve") {
     M.setup();
     apply_uniaxial_tension(M, 0.02);
 
-    fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     nl.solve();
 
     auto reason = nl.converged_reason();
@@ -179,7 +179,7 @@ TEST_CASE("small strain SVK through type erasure matches linear elasticity") {
     M.setup();
     apply_uniaxial_tension(M, 0.02);
 
-    fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     nl.solve();
 
     REQUIRE(nl.converged_reason() > 0);
@@ -207,7 +207,7 @@ TEST_CASE("total Lagrangian SVK is close to small strain for a small load") {
     M.setup();
     apply_uniaxial_tension(M, 0.02);
 
-    fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     nl.solve();
 
     REQUIRE(nl.converged_reason() > 0);
@@ -239,7 +239,7 @@ TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small loa
     M.setup();
     apply_uniaxial_tension(M, 0.02);
 
-    fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     nl.solve();
 
     REQUIRE(nl.converged_reason() > 0);
@@ -272,7 +272,7 @@ TEST_CASE("total Lagrangian SVK converges under incremental loading") {
 
     apply_uniaxial_tension(M, 2.0);
 
-    fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     nl.solve_incremental(5);  // 5 load steps
 
     REQUIRE(nl.converged_reason() > 0);
@@ -300,7 +300,7 @@ TEST_CASE("total Lagrangian Neo-Hookean converges under incremental loading") {
 
     apply_uniaxial_tension(M, 2.0);
 
-    fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     nl.solve_incremental(5);
 
     REQUIRE(nl.converged_reason() > 0);
@@ -331,7 +331,7 @@ TEST_CASE("two identical runs give identical solutions") {
         M.setup();
         apply_uniaxial_tension(M, 0.5);
 
-        fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian> nl{&M};
+        fall_n::NonlinearAnalysis nl{M};
         nl.solve();
         sol1 = extract_solution(M);
     }
@@ -349,7 +349,7 @@ TEST_CASE("two identical runs give identical solutions") {
         M.setup();
         apply_uniaxial_tension(M, 0.5);
 
-        fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian> nl{&M};
+        fall_n::NonlinearAnalysis nl{M};
         nl.solve();
         sol2 = extract_solution(M);
     }

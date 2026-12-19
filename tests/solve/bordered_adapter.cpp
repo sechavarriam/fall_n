@@ -58,7 +58,7 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
         model.add_load(node_id, 0.25, 0.0, 0.0);
     }
 
-    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> analysis{&model};
+    fall_n::NonlinearAnalysis analysis{model};
     analysis.begin_incremental(1, 0, fall_n::solve::LoadControl{});
 
     auto initial = analysis.copy_solution();
@@ -100,8 +100,7 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     analysis.accept(
         result.u.get(),
         result.lambda,
-        fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>::
-            StepReport{
+        decltype(analysis)::StepReport{
                 .num_iter = result.num_iter,
                 .last_function_norm = result.residual_norm,
                 .last_solver_profile_label = "bordered-fixed-control-test"});

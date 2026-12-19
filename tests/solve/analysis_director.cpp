@@ -40,9 +40,9 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 }
 
 using Policy = fall_n::mat::Solid3D;
-using NLA    = fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>;
 using ModelT = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
-using DynA   = fall_n::DynamicAnalysis<Policy>;
+using NLA    = fall_n::NonlinearAnalysis<ModelT>;
+using DynA   = fall_n::DynamicAnalysis<ModelT>;
 
 /// NL fixture: elastic unit cube, x=0 clamped, x=1 loaded.
 struct NLFixture {
@@ -109,7 +109,7 @@ TEST_CASE("single static phase") {
 
     fall_n::solve::AnalysisDirector director;
     director.add_phase("gravity", [&](const fall_n::solve::Handoff&) {
-        NLA nl{f.model.get()};
+        NLA nl{*f.model};
         bool ok = nl.solve_incremental(5);
         CHECK(ok);
         return nl.handoff();
@@ -142,7 +142,7 @@ TEST_CASE("two phases thread the state") {
 
     fall_n::solve::AnalysisDirector director;
     director.add_phase("phase1", [&](const fall_n::solve::Handoff&) {
-        NLA nl{f.model.get()};
+        NLA nl{*f.model};
         nl.begin_incremental(10);  // dp = 0.1
         nl.step_to(0.5);
         auto st = nl.handoff();
@@ -155,7 +155,7 @@ TEST_CASE("two phases thread the state") {
         CHECK(prev.displacement != nullptr);
         CHECK(std::abs(prev.time - 0.5) < 1e-12);
 
-        NLA nl{f.model.get()};
+        NLA nl{*f.model};
         nl.begin_incremental(10);
         // Continue from where phase1 left off (model state persists)
         nl.step_to(1.0);
@@ -199,7 +199,7 @@ TEST_CASE("static preload followed by dynamic excitation") {
     auto* raw_model = model.get();
 
     // Keep NLA alive across both phases so its Vec is valid in phase 2.
-    NLA nl{raw_model};
+    NLA nl{*raw_model};
 
     fall_n::solve::AnalysisDirector director;
 
@@ -212,7 +212,7 @@ TEST_CASE("static preload followed by dynamic excitation") {
     director.add_phase("dynamic", [&](const fall_n::solve::Handoff& prev) {
         CHECK(prev.displacement != nullptr);
 
-        DynA dyn{raw_model};
+        DynA dyn{*raw_model};
         dyn.set_initial_displacement(prev.displacement);
         dyn.set_time_step(0.01);
 
@@ -278,7 +278,7 @@ TEST_CASE("director continues after a failing phase when asked to") {
     // Phase 2: succeeds
     NLFixture f;
     director.add_phase("recovery", [&](const fall_n::solve::Handoff&) {
-        NLA nl{f.model.get()};
+        NLA nl{*f.model};
         nl.solve_incremental(3);
         return nl.handoff();
     });
@@ -303,7 +303,7 @@ TEST_CASE("phase gate runs or skips a phase") {
     fall_n::solve::AnalysisDirector director;
 
     director.add_phase("preload", [&](const fall_n::solve::Handoff&) {
-        NLA nl{f.model.get()};
+        NLA nl{*f.model};
         nl.solve_incremental(3);
         return nl.handoff();
     });
@@ -330,7 +330,7 @@ TEST_CASE("phase gate runs or skips a phase") {
 
     fall_n::solve::AnalysisDirector director2;
     director2.add_phase("partial_load", [&](const fall_n::solve::Handoff&) {
-        NLA nl{f2.model.get()};
+        NLA nl{*f2.model};
         nl.begin_incremental(10);
         nl.step_to(0.3);  // only reach p=0.3
         return nl.handoff();
@@ -365,7 +365,7 @@ TEST_CASE("report summary counts succeeded and failed phases") {
     director.set_continue_on_failure(true);
 
     director.add_phase("ok1", [&](const fall_n::solve::Handoff&) {
-        NLA nl{f1.model.get()};
+        NLA nl{*f1.model};
         nl.solve_incremental(3);
         return nl.handoff();
     });
@@ -376,7 +376,7 @@ TEST_CASE("report summary counts succeeded and failed phases") {
     });
 
     director.add_phase("ok2", [&](const fall_n::solve::Handoff&) {
-        NLA nl{f2.model.get()};
+        NLA nl{*f2.model};
         nl.solve_incremental(3);
         return nl.handoff();
     });
@@ -412,9 +412,9 @@ TEST_CASE("three-phase pipeline") {
     auto* raw = model.get();
 
     // Keep solvers alive so borrowed Vec references remain valid.
-    NLA  nl_pre{raw};
-    DynA dyn{raw};
-    NLA  nl_post{raw};
+    NLA  nl_pre{*raw};
+    DynA dyn{*raw};
+    NLA  nl_post{*raw};
 
     fall_n::solve::AnalysisDirector director;
 
@@ -463,7 +463,7 @@ TEST_CASE("phase timing is positive for real computation") {
 
     fall_n::solve::AnalysisDirector director;
     director.add_phase("timed", [&](const fall_n::solve::Handoff&) {
-        NLA nl{f.model.get()};
+        NLA nl{*f.model};
         nl.solve_incremental(5);
         return nl.handoff();
     });

@@ -177,7 +177,7 @@ TEST_CASE("small-strain linear elastic reference") {
 
     // SNES rather than LinearAnalysis validates the nonlinear pipeline on a
     // linear problem.
-    fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     bool converged = nl.solve();
 
     REQUIRE(converged);
@@ -225,7 +225,7 @@ TEST_CASE("Gauss point strains and stresses of the reference case") {
     M.setup();
     apply_z_traction(M, small_load);
 
-    fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     nl.solve();
 
     // update_elements_state is called inside solve; call again for safety
@@ -300,7 +300,7 @@ TEST_CASE("total-Lagrangian SVK matches small strain for a small load") {
     M.setup();
     apply_z_traction(M, small_load);  // same load as the reference
 
-    fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     bool converged = nl.solve();
 
     REQUIRE(converged);
@@ -337,7 +337,7 @@ TEST_CASE("total-Lagrangian Neo-Hookean matches small strain for a small load") 
     M.setup();
     apply_z_traction(M, small_load);
 
-    fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     bool converged = nl.solve();
 
     REQUIRE(converged);
@@ -378,7 +378,7 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {
         M.setup();
         apply_z_traction(M, small_load);
 
-        fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian> nl{&M};
+        fall_n::NonlinearAnalysis nl{M};
         nl.solve();
         tl_sol = extract_solution(M);
     }
@@ -398,7 +398,7 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {
         M.setup();
         apply_z_traction(M, small_load);
 
-        fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian> nl{&M};
+        fall_n::NonlinearAnalysis nl{M};
         nl.solve();
 
         REQUIRE(nl.converged_reason() > 0);
@@ -436,7 +436,7 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean") 
         M.setup();
         apply_z_traction(M, small_load);
 
-        fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian> nl{&M};
+        fall_n::NonlinearAnalysis nl{M};
         nl.solve();
         tl_sol = extract_solution(M);
     }
@@ -456,7 +456,7 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean") 
         M.setup();
         apply_z_traction(M, small_load);
 
-        fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian> nl{&M};
+        fall_n::NonlinearAnalysis nl{M};
         nl.solve();
 
         REQUIRE(nl.converged_reason() > 0);
@@ -494,7 +494,7 @@ TEST_CASE("total-Lagrangian SVK converges incrementally under a large load") {
     M.setup();
     apply_z_traction(M, large_load);  // large load for finite deformation
 
-    fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     bool ok = nl.solve_incremental(5);  // 5 steps, auto-bisection
 
     REQUIRE(ok);
@@ -533,7 +533,7 @@ TEST_CASE("total-Lagrangian Neo-Hookean converges incrementally under a large lo
     M.setup();
     apply_z_traction(M, large_load);
 
-    fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     bool ok = nl.solve_incremental(10, 4);  // 10 steps, 4 bisection levels
 
     REQUIRE(ok);
@@ -577,7 +577,7 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
         M.setup();
         apply_z_traction(M, load);
 
-        fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain> nl{&M};
+        fall_n::NonlinearAnalysis nl{M};
         bool ok = nl.solve_incremental(20, 4);
 
         REQUIRE(ok);
@@ -600,7 +600,7 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
         M.setup();
         apply_z_traction(M, load);
 
-        fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain> nl{&M};
+        fall_n::NonlinearAnalysis nl{M};
         nl.solve();
 
         elastic_uz = max_z_displacement(M);
@@ -637,7 +637,7 @@ TEST_CASE("bisection recovers a large total-Lagrangian SVK step") {
     M.setup();
     apply_z_traction(M, 100.0);  // very large load
 
-    fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     // Only 2 steps → Δλ = 0.5 each → likely needs bisection
     bool ok = nl.solve_incremental(2, 5);  // 5 bisection levels
 

@@ -41,16 +41,16 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 }
 
 using Policy = fall_n::mat::Solid3D;
-using LinA   = fall_n::LinearAnalysis<Policy, fall_n::kin::SmallStrain>;
-using NLA    = fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>;
-using NLA_TL = fall_n::NonlinearAnalysis<Policy, fall_n::kin::TotalLagrangian>;
-using NLA_UL = fall_n::NonlinearAnalysis<Policy, fall_n::kin::UpdatedLagrangian>;
 using ModelT = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
 using ModelTL = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::TotalLagrangian>>;
 using ModelUL = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::UpdatedLagrangian>>;
-using DynA   = fall_n::DynamicAnalysis<Policy>;
-using DynTL  = fall_n::DynamicAnalysis<Policy, fall_n::kin::TotalLagrangian>;
-using ArcTL  = fall_n::solve::ArcLength<Policy, fall_n::kin::TotalLagrangian>;
+using LinA   = fall_n::LinearAnalysis<ModelT>;
+using NLA    = fall_n::NonlinearAnalysis<ModelT>;
+using NLA_TL = fall_n::NonlinearAnalysis<ModelTL>;
+using NLA_UL = fall_n::NonlinearAnalysis<ModelUL>;
+using DynA   = fall_n::DynamicAnalysis<ModelT>;
+using DynTL  = fall_n::DynamicAnalysis<ModelTL>;
+using ArcTL  = fall_n::solve::ArcLength<ModelTL>;
 
 using ContSmallElem = fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>;
 using ContTLElem    = fall_n::elem::Continuum<Policy, fall_n::kin::TotalLagrangian>;
@@ -63,10 +63,10 @@ using BeamSRModel   = fall_n::Model<BeamSRElem>;
 using BeamCRModel   = fall_n::Model<BeamCRElem>;
 using ShellSRModel  = fall_n::Model<ShellSRElem>;
 using ShellCRModel  = fall_n::Model<ShellCRElem>;
-using BeamSRLin     = fall_n::LinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::beam::SmallRotation, 6, BeamSRElem>;
-using BeamCRNLA     = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::beam::Corotational, 6, BeamCRElem>;
-using ShellSRLin    = fall_n::LinearAnalysis<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, ShellSRElem>;
-using ShellCRNLA    = fall_n::NonlinearAnalysis<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational, 6, ShellCRElem>;
+using BeamSRLin     = fall_n::LinearAnalysis<BeamSRModel>;
+using BeamCRNLA     = fall_n::NonlinearAnalysis<BeamCRModel>;
+using ShellSRLin    = fall_n::LinearAnalysis<ShellSRModel>;
+using ShellCRNLA    = fall_n::NonlinearAnalysis<ShellCRModel>;
 
 // The analyses hand PETSc pointers into themselves as callback contexts
 // (SNES function/Jacobian, TS I2Function/I2Jacobian/monitor), so they are
@@ -88,6 +88,7 @@ static_assert(pinned_analysis_v<BeamSRLin>);
 static_assert(pinned_analysis_v<BeamCRNLA>);
 static_assert(pinned_analysis_v<ShellSRLin>);
 static_assert(pinned_analysis_v<ShellCRNLA>);
+static_assert(pinned_analysis_v<ArcTL>);
 
 /// Create a fresh Model with unit cube, BCs, and forces.
 struct NLFixture {
@@ -184,7 +185,7 @@ TEST_CASE("solver, element and model types satisfy the audited concepts") {
 
 TEST_CASE("nonlinear analysis advances one step at a time") {
     NLFixture f;
-    NLA nl{f.model.get()};
+    NLA nl{*f.model};
 
     nl.begin_incremental(5);  // 5 steps → dp = 0.2
 
@@ -205,7 +206,7 @@ TEST_CASE("nonlinear analysis advances one step at a time") {
 
 TEST_CASE("nonlinear analysis step_n advances n increments") {
     NLFixture f;
-    NLA nl{f.model.get()};
+    NLA nl{*f.model};
 
     nl.begin_incremental(10);  // dp = 0.1
 
@@ -226,7 +227,7 @@ TEST_CASE("nonlinear analysis step_n advances n increments") {
 
 TEST_CASE("nonlinear analysis step_to advances to a control parameter") {
     NLFixture f;
-    NLA nl{f.model.get()};
+    NLA nl{*f.model};
 
     nl.begin_incremental(10);  // dp = 0.1
 
@@ -247,7 +248,7 @@ TEST_CASE("nonlinear analysis step_to advances to a control parameter") {
 
 TEST_CASE("nonlinear analysis pauses at requested times") {
     NLFixture f;
-    NLA nl{f.model.get()};
+    NLA nl{*f.model};
 
     nl.begin_incremental(10);  // dp = 0.1
 
@@ -275,7 +276,7 @@ TEST_CASE("nonlinear analysis pauses at requested times") {
 
 TEST_CASE("nonlinear analysis pauses on a custom condition") {
     NLFixture f;
-    NLA nl{f.model.get()};
+    NLA nl{*f.model};
 
     nl.begin_incremental(10);  // dp = 0.1
 
@@ -296,7 +297,7 @@ TEST_CASE("nonlinear analysis pauses on a custom condition") {
 
 TEST_CASE("nonlinear analysis increment size changes at runtime") {
     NLFixture f;
-    NLA nl{f.model.get()};
+    NLA nl{*f.model};
 
     nl.begin_incremental(10);  // dp = 0.1
     CHECK(std::abs(nl.time_step() - 0.1) < 1e-14);
@@ -316,7 +317,7 @@ TEST_CASE("nonlinear analysis increment size changes at runtime") {
 
 TEST_CASE("nonlinear analysis step_to clamps the target under a large increment") {
     NLFixture f;
-    NLA nl{f.model.get()};
+    NLA nl{*f.model};
 
     nl.begin_incremental(10);  // nominal dp = 0.1
     nl.set_time_step(0.25);
@@ -337,7 +338,7 @@ TEST_CASE("step-by-step nonlinear analysis matches solve_incremental") {
 
     // ── Batch solve ─────────────────────────────────────────────
     NLFixture f1;
-    NLA nl1{f1.model.get()};
+    NLA nl1{*f1.model};
     bool ok1 = nl1.solve_incremental(N);
     CHECK(ok1);
 
@@ -346,7 +347,7 @@ TEST_CASE("step-by-step nonlinear analysis matches solve_incremental") {
 
     // ── Step-by-step solve ──────────────────────────────────────
     NLFixture f2;
-    NLA nl2{f2.model.get()};
+    NLA nl2{*f2.model};
     nl2.begin_incremental(N);
     for (int i = 0; i < N; ++i) {
         bool ok = nl2.step();
@@ -368,7 +369,7 @@ TEST_CASE("step-by-step nonlinear analysis matches solve_incremental") {
 
 TEST_CASE("nonlinear analysis state snapshot") {
     NLFixture f;
-    NLA nl{f.model.get()};
+    NLA nl{*f.model};
 
     nl.begin_incremental(5);
     nl.step_n(3);
@@ -391,8 +392,8 @@ TEST_CASE("nonlinear analysis state snapshot") {
 
 TEST_CASE("dynamic analysis state snapshot") {
     DynFixture f;
-    using DynA = fall_n::DynamicAnalysis<Policy>;
-    DynA dyn{f.model.get()};
+    using DynA = fall_n::DynamicAnalysis<fall_n::Model<fall_n::elem::Continuum<Policy>>>;
+    DynA dyn{*f.model};
 
     // Apply a small initial displacement
     DM dm = f.model->dm();
@@ -433,7 +434,7 @@ TEST_CASE("dynamic analysis state snapshot") {
 
 TEST_CASE("arc-length solver runs its residual and Jacobian hooks") {
     ArcFixture f;
-    ArcTL arc{f.model.get()};
+    ArcTL arc{*f.model};
     arc.set_arc_length(1.0e-3);
     arc.set_psi(1.0);
     arc.set_max_iterations(20);

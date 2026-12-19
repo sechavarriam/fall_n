@@ -75,10 +75,13 @@ template class fall_n::mat::detail::Holder<fall_n::mat::Instance<fall_n::mat::Me
 // and energy recorders, the beam recovery that the frame exporter does not use), so a name a
 // rename leaves stale in them fails here and not at the first user.
 using FrameModelT = fall_n::FrameModel;
-template class fall_n::LinearAnalysis<fall_n::mat::Solid3D>;
-template class fall_n::NonlinearAnalysis<fall_n::mat::Solid3D>;
-template class fall_n::DynamicAnalysis<fall_n::mat::Solid3D>;
-template class fall_n::solve::ArcLength<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>;
+using SolidModelT = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
+using SolidModelTL =
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>>;
+template class fall_n::LinearAnalysis<SolidModelT>;
+template class fall_n::NonlinearAnalysis<SolidModelT>;
+template class fall_n::DynamicAnalysis<SolidModelT>;
+template class fall_n::solve::ArcLength<SolidModelTL>;
 template class fall_n::io::Progress<FrameModelT>;
 template class fall_n::io::NodeRecorder<FrameModelT>;
 template class fall_n::io::ElementRecorder<FrameModelT>;
@@ -92,8 +95,7 @@ template struct fall_n::io::vtk::Reduction<fall_n::elem::TimoshenkoBeam<2>>;
 // the conjugate local model forward to the protocol of the wrapped model, and nothing else
 // instantiates them.
 using FrameBeamT = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
-using FrameSolverT = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, 6,
-                                               fall_n::elem::StructuralElement>;
+using FrameSolverT = fall_n::NonlinearAnalysis<FrameModelT>;
 using ContinuumLocalT = fall_n::fe2::ContinuumLocal<fall_n::kin::SmallStrain>;
 template class fall_n::fe2::ContinuumLocal<fall_n::kin::SmallStrain>;
 template class fall_n::fe2::ConjugateLocal<fall_n::fe2::AffineLocal>;

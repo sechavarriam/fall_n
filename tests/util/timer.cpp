@@ -243,7 +243,7 @@ TEST_CASE("linear analysis records its timer phases") {
     D.add_faces_on_plane("LoadX1", 0, 1.0);
     M.apply_surface_traction("LoadX1", 10.0, 0.0, 0.0);
 
-    fall_n::LinearAnalysis<fall_n::mat::Solid3D> lin{&M};
+    fall_n::LinearAnalysis lin{M};
     lin.solve();
 
     const auto& timer = lin.timer();
@@ -281,7 +281,7 @@ TEST_CASE("nonlinear analysis records its timer phases") {
     D.add_faces_on_plane("LoadX1", 0, 1.0);
     M.apply_surface_traction("LoadX1", 10.0, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<fall_n::mat::Solid3D> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     bool ok = nl.solve();
 
     CHECK(ok);
@@ -314,7 +314,7 @@ TEST_CASE("dynamic analysis records its timer phases") {
     M.setup();
     M.set_density(rho_density);
 
-    fall_n::DynamicAnalysis<fall_n::mat::Solid3D> dyn(&M);
+    fall_n::DynamicAnalysis dyn(M);
 
     // Small initial displacement to trigger dynamics
     fall_n::bc::Pattern<3> bcs;

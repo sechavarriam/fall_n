@@ -317,7 +317,7 @@ TEST_CASE("revert after a converged SNES solve") {
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         M.add_load(id, f_per_node, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     bool ok = nl.solve_incremental(2);
     REQUIRE(ok);
 

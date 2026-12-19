@@ -156,7 +156,7 @@ Run integrate(double dt) {
     FALL_N_PETSC_CHECK(MatZeroEntries(stiffness));
     model.add_K(stiffness);
 
-    fall_n::DynamicAnalysis<Policy> analysis(&model);
+    fall_n::DynamicAnalysis analysis(model);
     fall_n::bc::Pattern<3> conditions;
     conditions.add_initial_condition({free_node, {amplitude, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     analysis.set_initial_conditions(conditions);
@@ -450,7 +450,7 @@ TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)") {
     const double dt = period / modal_steps_per_period;
     const double theta = trapezoidal_angle(omega, dt);
 
-    fall_n::DynamicAnalysis<Policy> analysis(&model);
+    fall_n::DynamicAnalysis analysis(model);
     analysis.set_initial_displacement(initial);
     double continuous_gap = 0.0;
     double discrete_gap = 0.0;

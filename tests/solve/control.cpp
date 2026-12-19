@@ -57,7 +57,7 @@ TEST_CASE("default load control solves the load steps") {
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         M.add_load(id, f_per_node, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
 
     // The overload without a scheme uses pure load scaling.
     bool ok = nl.solve_incremental(3);
@@ -83,7 +83,7 @@ TEST_CASE("explicit load control solves the load steps") {
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         M.add_load(id, f_per_node, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
 
     bool ok = nl.solve_incremental(3, 4, fall_n::solve::LoadControl{});
     CHECK(ok);
@@ -116,7 +116,7 @@ TEST_CASE("displacement control on a single dof") {
     M.setup();
 
     // No external forces — pure displacement control
-    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
 
     const double target_disp = 0.005;
     std::vector<double> imposed_vs_total_state_mismatch;
@@ -187,7 +187,7 @@ TEST_CASE("displacement control on several dofs") {
         0.0  // no proportional load
     };
 
-    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     bool ok = nl.solve_incremental(4, 4, dc);
     CHECK(ok);
 
@@ -273,7 +273,7 @@ TEST_CASE("custom control from a lambda") {
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         M.add_load(id, f_per_node, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
 
     // Custom: sqrt ramping of the load
     auto scheme = fall_n::solve::make_control(
@@ -343,7 +343,7 @@ TEST_CASE("trial residual and tangent evaluation") {
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         M.add_load(id, f_per_node, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     nl.begin_incremental(4, 2, fall_n::solve::LoadControl{});
 
     auto trial_u = nl.copy_solution();

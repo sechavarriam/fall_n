@@ -124,7 +124,7 @@ struct Deflection {
 template <typename ElemT, std::size_t P>
 Deflection solve_plate(int cells, double t) {
     using ModelT  = fall_n::Model<ElemT>;
-    using SolverT = fall_n::LinearAnalysis<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, ElemT>;
+    using SolverT = fall_n::LinearAnalysis<ModelT>;
     using Conn    = std::array<PetscInt, (P + 1) * (P + 1)>;
 
     REQUIRE(cells % 2 == 0);  // a node at the centre
@@ -200,7 +200,7 @@ Deflection solve_plate(int cells, double t) {
     }
     CHECK_NEAR(total, pressure * side * side, 1.0e-12);
 
-    SolverT solver{&model};
+    SolverT solver{model};
     REQUIRE(solver.solve());
 
     std::vector<double> w(static_cast<std::size_t>(count * count));

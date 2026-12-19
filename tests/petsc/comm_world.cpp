@@ -234,7 +234,7 @@ TEST_CASE("SNES solve on PETSC_COMM_WORLD") {
     M.fix_x(0.0);
     M.setup();
 
-    fall_n::NonlinearAnalysis<Policy> nla(&M);
+    fall_n::NonlinearAnalysis nla(M);
 
     // Force on the x = 1 face (fx, fy, fz per node)
     M.add_load(1, 0.1, 0.0, 0.0);
@@ -275,7 +275,7 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD") {
     M.setup();
     M.set_density(rho);
 
-    fall_n::DynamicAnalysis<Policy> dyn(&M);
+    fall_n::DynamicAnalysis dyn(M);
 
     fall_n::bc::Pattern<DIM> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})

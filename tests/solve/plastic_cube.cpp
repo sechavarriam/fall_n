@@ -90,7 +90,7 @@ static CurveRun run_elastic_reference() {
     double total_load = 1.0;
     apply_z_traction(M, total_load);
 
-    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
 
     CurveRun run;
     nl.set_step_callback([&](int step, double lambda, const auto& model) {
@@ -120,7 +120,7 @@ static CurveRun run_j2_incremental() {
     double total_load = 1.0;
     apply_z_traction(M, total_load);
 
-    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
 
     CurveRun run;
     nl.set_step_callback([&](int step, double lambda, const auto& model) {
@@ -271,7 +271,7 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
 
     apply_z_traction(M, 5.0);
 
-    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     bool ok = nl.solve_incremental(10, 4);
     CHECK(ok);
 
@@ -322,7 +322,7 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
 
     apply_z_traction(M, 2.0);
 
-    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
 
     // ── Solve 5 increments and commit ──
     bool ok = nl.solve_incremental(5, 4);
@@ -372,7 +372,7 @@ TEST_CASE("loading leaves accumulated plastic strain") {
     // ── Loading to full load ──
     apply_z_traction(M, 3.0);
 
-    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis nl{M};
     bool ok_load = nl.solve_incremental(10, 4);
     CHECK(ok_load);
 
@@ -406,7 +406,7 @@ TEST_CASE("PETSc RAII wrappers are destroyed without abort") {
         M.setup();
         apply_z_traction(M, 1.0);
 
-        fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
+        fall_n::NonlinearAnalysis nl{M};
         nl.solve();
     }
     // Reaching this point without abort means RAII destruction succeeded.

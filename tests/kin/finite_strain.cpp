@@ -494,7 +494,7 @@ struct BlockResult {
 template <typename Policy>
 BlockResult solve_block(Law law, const Mat3& F) {
     using ModelT  = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, Policy>>;
-    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, Policy>;
+    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
     constexpr bool total = std::same_as<Policy, fall_n::kin::TotalLagrangian>;
 
     fall_n::Domain<3> D;
@@ -510,7 +510,7 @@ BlockResult solve_block(Law law, const Mat3& F) {
         model.prescribe(node.id(), {u[0], u[1], u[2]});
     }
     model.setup();
-    SolverT solver{&model};
+    SolverT solver{model};
     // The default profile stops at a relative residual of 1e-8, which leaves the centre
     // node about 1e-10 off for this motion. Newton converges quadratically here, so a
     // tighter residual costs one more iteration and leaves only rounding; nodal forces are

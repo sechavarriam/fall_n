@@ -173,7 +173,7 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode") {
     M.set_density(rho);
     const Operators ops = assemble_operators(M);
 
-    fall_n::DynamicAnalysis<Policy> dyn(&M);
+    fall_n::DynamicAnalysis dyn(M);
 
     fall_n::bc::Pattern<DIM> bcs;
     for (auto nid : X1_NODES)
@@ -255,7 +255,7 @@ TEST_CASE("undamped free vibration conserves the amplitude and the energy") {
     M.set_density(rho);
     const Operators ops = assemble_operators(M);
 
-    fall_n::DynamicAnalysis<Policy> dyn(&M);
+    fall_n::DynamicAnalysis dyn(M);
 
     constexpr double u0 = 0.001;
     fall_n::bc::Pattern<DIM> bcs;
@@ -312,7 +312,7 @@ TEST_CASE("Rayleigh damping makes the amplitude decay") {
     M.setup();
     M.set_density(rho);
 
-    fall_n::DynamicAnalysis<Policy> dyn(&M);
+    fall_n::DynamicAnalysis dyn(M);
 
     constexpr double u0 = 0.001;
     fall_n::bc::Pattern<DIM> bcs;
@@ -404,7 +404,7 @@ TEST_CASE("ground motion pulse gives a seismic response") {
     M.setup();
     M.set_density(rho);
 
-    fall_n::DynamicAnalysis<Policy> dyn(&M);
+    fall_n::DynamicAnalysis dyn(M);
 
     // Sinusoidal ground acceleration pulse in x-direction
     double A0 = 0.5;
@@ -467,7 +467,7 @@ TEST_CASE("simultaneous x and z ground motion excites both directions") {
     M.setup();
     M.set_density(rho);
 
-    fall_n::DynamicAnalysis<Policy> dyn(&M);
+    fall_n::DynamicAnalysis dyn(M);
 
     double A_x = 0.3, A_z = 0.5;
     double omega_x = 20.0, omega_z = 35.0;
@@ -527,7 +527,7 @@ TEST_CASE("harmonic nodal forces drive a forced vibration") {
     M.setup();
     M.set_density(rho);
 
-    fall_n::DynamicAnalysis<Policy> dyn(&M);
+    fall_n::DynamicAnalysis dyn(M);
 
     double F0 = 0.01;
     double omega_f = 0.5 * omega_analytical;
@@ -593,7 +593,7 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
     M.setup();
     M.set_density(rho);
 
-    fall_n::DynamicAnalysis<Policy> dyn(&M);
+    fall_n::DynamicAnalysis dyn(M);
 
     constexpr double u0_large = 0.01;
     fall_n::bc::Pattern<DIM> bcs;
@@ -640,7 +640,7 @@ TEST_CASE("generalized-alpha runs with spectral radius 1 and 0") {
         M.setup();
         M.set_density(rho);
 
-        fall_n::DynamicAnalysis<Policy> dyn(&M);
+        fall_n::DynamicAnalysis dyn(M);
         TSAlpha2SetRadius(dyn.ts(), rho_inf);
 
         constexpr double u0 = 0.001;

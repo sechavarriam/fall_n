@@ -450,13 +450,11 @@ Eigen::MatrixXd stiffness_damping(double P)
 
     if (P != 0.0) {
         model.add_load(1, 0.0, 0.0, P, 0.0, 0.0, 0.0);
-        NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, elem::StructuralElement>
-            preload{&model};
+        NonlinearAnalysis preload{model};
         REQUIRE(preload.solve_incremental(4, 4));
     }
 
-    DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, elem::StructuralElement>
-        dynamics{&model};
+    DynamicAnalysis dynamics{model};
     dynamics.set_density(2.4e-3);
     dynamics.set_rayleigh_damping(0.0, 1.0);
     dynamics.setup();

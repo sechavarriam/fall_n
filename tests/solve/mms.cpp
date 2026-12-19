@@ -124,7 +124,7 @@ struct Errors {
 
 Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded) {
     using ModelT  = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
-    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
+    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
 
     fall_n::mesh::BoxSpec spec{.width = 1.0, .height = 1.0, .length = 1.0,
                                .num_cells_x = n, .num_cells_y = n, .num_cells_z = n, .hex = order};
@@ -157,7 +157,7 @@ Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded) {
     REQUIRE(!interior.empty());
     model.setup();
 
-    SolverT solver{&model};
+    SolverT solver{model};
     REQUIRE(solver.solve());
 
     std::vector<Vec3> uh(D.num_nodes(), Vec3::Zero());

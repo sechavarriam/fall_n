@@ -1102,11 +1102,7 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
     }
     model.setup();
 
-    fall_n::NonlinearAnalysis<
-        fall_n::mat::Solid3D,
-        fall_n::kin::SmallStrain,
-        3,
-        XFEMElement> analysis{&model};
+    fall_n::NonlinearAnalysis analysis{model};
     const bool ok = analysis.solve_incremental(
         2,
         2,
@@ -1284,11 +1280,7 @@ void check_direct_tension_bvp(const fall_n::xfem::CohesiveParameters& law,
     }
     model.setup();
 
-    fall_n::NonlinearAnalysis<
-        fall_n::mat::Solid3D,
-        fall_n::kin::SmallStrain,
-        3,
-        XFEMElement> analysis{&model};
+    fall_n::NonlinearAnalysis analysis{model};
 
     std::vector<double> displacement{0.0};
     std::vector<double> reaction{0.0};

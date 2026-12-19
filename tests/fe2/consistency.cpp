@@ -282,10 +282,7 @@ constexpr int kLoadSteps = 2;
 
 using StructModel = Model<elem::StructuralElement, mat::Timoshenko3D, kBeamDofs>;
 using BeamElemT = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
-using MacroSolver = NonlinearAnalysis<mat::Timoshenko3D,
-                                              kin::SmallStrain,
-                                              kBeamDofs,
-                                              elem::StructuralElement>;
+using MacroSolver = NonlinearAnalysis<StructModel>;
 using MacroBridge = fe2::BeamBridge<StructModel, BeamElemT>;
 using TwoScaleAnalysis =
     fe2::Analysis<MacroSolver, MacroBridge, fe2::NonlinearSubModelEvolver, fe2::SerialExecutor>;
@@ -501,7 +498,7 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
     build_cantilever_mesh(reference_domain);
     StructModel reference_model{reference_domain, elastic_beam_elements(reference_domain)};
     clamp_and_load(reference_model, tip_load);
-    MacroSolver reference_solver{&reference_model};
+    MacroSolver reference_solver{reference_model};
     reference_solver.set_log(false);
     REQUIRE(reference_solver.solve());
     const auto reference_tip =
@@ -525,7 +522,7 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
         two_scale_model.bridge().find_site(kCoupledElement),
         make_elastic_evolver(coordinator.domains()[0]));
 
-    MacroSolver solver{&model};
+    MacroSolver solver{model};
     solver.set_log(false);
     TwoScaleAnalysis analysis(
         solver,

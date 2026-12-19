@@ -347,7 +347,7 @@ MeshNodes build_tet_mesh(fall_n::Domain<3>& D, const VertexGrid& g) {
 // Solves the solid patch on D and checks nodes and integration points.
 void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh) {
     using ModelT  = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
-    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
+    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
 
     fall_n::mat::ContinuumIsotropicElasticMaterial site{kE, kNu};
     fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
@@ -371,7 +371,7 @@ void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh) {
     REQUIRE(!interior.empty());
     model.setup();
 
-    SolverT solver{&model};
+    SolverT solver{model};
     REQUIRE(solver.solve());
 
     Worst nodal;
@@ -424,8 +424,7 @@ Vec3 line_origin() { return Vec3(0.3, -0.2, 0.1); }
 template <std::size_t NN>
 void run_truss_patch(const std::vector<double>& s) {
     using ModelT  = fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, 3>;
-    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain,
-                                              3, fall_n::elem::FEM_Element>;
+    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
 
     REQUIRE((s.size() - 1) % (NN - 1) == 0);
     const std::size_t ne = (s.size() - 1) / (NN - 1);
@@ -473,7 +472,7 @@ void run_truss_patch(const std::vector<double>& s) {
     REQUIRE(last >= 2);
     model.setup();
 
-    SolverT solver{&model};
+    SolverT solver{model};
     REQUIRE(solver.solve());
 
     Worst nodal;
@@ -567,10 +566,10 @@ std::vector<double> build_beam_chain(fall_n::Domain<3>& D, const std::vector<dou
     return s;
 }
 
-template <typename ElemT, typename KinematicT, std::size_t N, typename IntegratorT>
+template <typename ElemT, std::size_t N, typename IntegratorT>
 void run_beam_patch(const BeamField& field) {
     using ModelT  = fall_n::Model<ElemT>;
-    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, KinematicT, 6, ElemT>;
+    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
 
     const Vec3 t = line_axis();
     fall_n::Domain<3> D;
@@ -596,7 +595,7 @@ void run_beam_patch(const BeamField& field) {
     }
     model.setup();
 
-    SolverT solver{&model};
+    SolverT solver{model};
     REQUIRE(solver.solve());
 
     Worst u_err;
@@ -813,8 +812,7 @@ std::array<double, 8> shell_resultants(const std::array<double, 8>& e) {
 template <typename ElemT, std::size_t P>
 void run_shell_patch(const Plate& plate, const ShellField& field) {
     using ModelT  = fall_n::Model<ElemT>;
-    using SolverT =
-        fall_n::NonlinearAnalysis<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, ElemT>;
+    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
 
     fall_n::Domain<3> D;
     const PlateNodes mesh = build_plate_mesh<P>(D, plate);
@@ -840,7 +838,7 @@ void run_shell_patch(const Plate& plate, const ShellField& field) {
     REQUIRE(!interior.empty());
     model.setup();
 
-    SolverT solver{&model};
+    SolverT solver{model};
     REQUIRE(solver.solve());
 
     Worst u_err;
@@ -975,7 +973,7 @@ TEST_CASE("three-node trusses with off-centre middle nodes reproduce a linear fi
 
 TEST_CASE("two-node beam with one section point reproduces rigid motion, stretching, bending "
           "and twist") {
-    run_beam_patch<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, fall_n::kin::beam::SmallRotation, 2,
+    run_beam_patch<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, 2,
                    fall_n::gauss::Legendre<1>>(general_beam_field());
 }
 
@@ -983,22 +981,22 @@ TEST_CASE("two-node beam with two section points reproduces rigid motion, stretc
           "twist") {
     // Two points integrate the shear of a bending field away from the midpoint, where it
     // is not zero; bending is left to the one-point rule above.
-    run_beam_patch<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, fall_n::kin::beam::SmallRotation, 2,
+    run_beam_patch<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, 2,
                    fall_n::gauss::Legendre<2>>(twist_beam_field());
 }
 
 TEST_CASE("two-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
-    run_beam_patch<fall_n::elem::TimoshenkoBeam<2>, fall_n::kin::SmallStrain, 2,
+    run_beam_patch<fall_n::elem::TimoshenkoBeam<2>, 2,
                    fall_n::gauss::Legendre<1>>(general_beam_field());
 }
 
 TEST_CASE("three-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
-    run_beam_patch<fall_n::elem::TimoshenkoBeam<3>, fall_n::kin::SmallStrain, 3,
+    run_beam_patch<fall_n::elem::TimoshenkoBeam<3>, 3,
                    fall_n::gauss::Legendre<2>>(general_beam_field());
 }
 
 TEST_CASE("four-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
-    run_beam_patch<fall_n::elem::TimoshenkoBeam<4>, fall_n::kin::SmallStrain, 4,
+    run_beam_patch<fall_n::elem::TimoshenkoBeam<4>, 4,
                    fall_n::gauss::Legendre<3>>(general_beam_field());
 }
 

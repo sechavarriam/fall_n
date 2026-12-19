@@ -259,8 +259,7 @@ constexpr double closed_form_tol = 1.0e-15;
 constexpr int newton_limit = 2;
 
 using TrussModel = fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, 3>;
-using TrussSolver = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain,
-                                              3, fall_n::elem::FEM_Element>;
+using TrussSolver = fall_n::NonlinearAnalysis<TrussModel>;
 
 fall_n::Material<fall_n::mat::Uniaxial> bar_material(double yield) {
     return fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::J2PlasticMaterial1D{bar_modulus, 0.3, yield, hardening},
@@ -293,7 +292,7 @@ struct BarPair {
         model->setup();
         model->add_load(0, load, 0.0, 0.0);
 
-        solver = std::make_unique<TrussSolver>(model.get());
+        solver = std::make_unique<TrussSolver>(*model);
         solver->set_log(false);
         auto profile = fall_n::make_newton_basic_profile("newton_two_iterations");
         profile.max_iter = newton_limit;
