@@ -194,6 +194,25 @@ public:
 };
 
 
+/// Reference strains at which the fibers of a reinforced-concrete section leave their linear
+/// range, read by FirstNonlinearity.
+///
+/// The fields follow the order of use: the cracking strain of the concrete in tension, the
+/// yield strain of the steel, then the reference compressive strain of the concrete.
+struct OnsetStrains {
+    /// Tensile cracking strain ε_cr of the concrete [-]; 10⁻⁴ by default.
+    double cracking{1.0e-4};
+    /// Yield strain ε_y of the reinforcing steel [-]; 2.1·10⁻³ by default.
+    double yield{2.1e-3};
+    /// Reference compressive strain ε_c of the concrete as a positive magnitude [-]; 2·10⁻³ by
+    /// default, the strain at peak stress of unconfined concrete in
+    /// [KentPark1971_FlexuralMembersConfinedConcrete].
+    double compression{2.0e-3};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const OnsetStrains&) const = default;
+};
+
 /// Strain ratio against the first-nonlinearity strain of the fiber's material.
 ///
 /// For each fiber, by role, with ε its axial strain:
@@ -210,25 +229,25 @@ public:
 /// that fiber from its linear range; the element ratio is the largest fiber ratio, with its
 /// label.
 class FirstNonlinearity : public FailureCriterion {
+public:
+    /// Reference strains of the first departure from the linear range.
+    using parameters_type = OnsetStrains;
+
+private:
     double cracking_strain_{1.0e-4};     ///< tensile cracking strain ε_cr of the concrete [-]
     /// Reference compressive strain ε_c of the concrete, magnitude [-].
     double compression_strain_{2.0e-3};
     double yield_strain_{2.1e-3};        ///< yield strain ε_y of the reinforcing steel [-]
 
 public:
-    /// Criterion with the cracking, yield and compressive reference strains.
+    /// Criterion with the cracking, yield and compressive reference strains, for example
+    /// FirstNonlinearity{{.cracking = 1.0e-4, .yield = 2.1e-3}}.
     ///
-    /// \param concrete_tension_cracking_strain       ε_cr [-], > 0 (not checked)
-    /// \param steel_yield_strain                     ε_y [-], > 0 (not checked)
-    /// \param concrete_compression_reference_strain  ε_c as a positive magnitude [-], > 0 (not
-    ///                                               checked)
-    FirstNonlinearity(
-        double concrete_tension_cracking_strain,
-        double steel_yield_strain,
-        double concrete_compression_reference_strain = 2.0e-3)
-        : cracking_strain_{concrete_tension_cracking_strain}
-        , compression_strain_{concrete_compression_reference_strain}
-        , yield_strain_{steel_yield_strain}
+    /// \param strains  ε_cr, ε_y and ε_c, each > 0 (not checked)
+    explicit FirstNonlinearity(const OnsetStrains& strains)
+        : cracking_strain_{strains.cracking}
+        , compression_strain_{strains.compression}
+        , yield_strain_{strains.yield}
     {}
 
     /// "first_material_nonlinearity".

@@ -7,6 +7,7 @@
 
 #include <fall_n/solve/Control.hh>
 #include <fall_n/solve/Damping.hh>
+#include <fall_n/solve/DemandCriterion.hh>
 #include <fall_n/solve/Steps.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/TimeSpan.hh>
@@ -72,4 +73,14 @@ TEST_CASE("the switches of the analysis engines default to their first enumerato
     CHECK(fall_n::solve::CommitRule{} == fall_n::solve::CommitRule::automatic);
     CHECK(fall_n::solve::Notification{} == fall_n::solve::Notification::on);
     CHECK(fall_n::solve::Trace{} == fall_n::solve::Trace::on);
+}
+
+TEST_CASE("OnsetStrains defaults are the reference strains of the first nonlinearity") {
+    CHECK(fall_n::solve::OnsetStrains{}
+          == fall_n::solve::OnsetStrains{.cracking = 1.0e-4, .yield = 2.1e-3, .compression = 2.0e-3});
+
+    const fall_n::solve::FirstNonlinearity criterion{{.cracking = 1.5e-4, .yield = 2.0e-3}};
+    CHECK(criterion.cracking_strain() == 1.5e-4);
+    CHECK(criterion.yield_strain() == 2.0e-3);
+    CHECK(criterion.compression_strain() == 2.0e-3);
 }
