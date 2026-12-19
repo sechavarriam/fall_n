@@ -1220,9 +1220,9 @@ private:
     /// Retries after a local failure (AnalysisOptions::local_cutback), when the macro solver has
     /// the step-size interface and an increment Δ₀ > 0: attempt k = 1, …, max_cuts restores both
     /// scales from the stored checkpoints and takes one macro step of
-    /// Δ_k = max(min_h, Δ₀ · cut_factorᵏ), so a recovered step ends at t₀ + Δ_k, short of
+    /// Δ_k = max(min_dt, Δ₀ · cut_factorᵏ), so a recovered step ends at t₀ + Δ_k, short of
     /// t₀ + Δ₀; Δ_k stays set in the macro solver for the steps that follow. The retries stop
-    /// early when Δ_k is not below the restored increment, when a failure happened at min_h, or
+    /// early when Δ_k is not below the restored increment, when a failure happened at min_dt, or
     /// when cut_factor is 0.
     ///
     /// When the attempts end on a local failure it returns false with stop_reason local_failed:
@@ -1263,7 +1263,7 @@ private:
         const double cutback_factor =
             std::clamp(options_.local_cutback.cut_factor, 0.0, 1.0);
         const double min_increment =
-            options_.local_cutback.min_h.value_or(0.0);
+            options_.local_cutback.min_dt.value_or(0.0);
         const auto restore_step_start = [&]() {
             macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0;

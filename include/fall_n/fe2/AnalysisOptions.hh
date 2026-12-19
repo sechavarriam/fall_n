@@ -106,7 +106,7 @@ struct Cutback {
     double cut_factor{0.5};
     /// Smallest step of a one-way retry [T or -]; read by AnalysisOptions::local_cutback only.
     /// Empty, the default, sets no bound; a value that is not positive counts as empty.
-    std::optional<double> min_h{};
+    std::optional<double> min_dt{};
 
     /// Memberwise equality.
     [[nodiscard]] bool operator==(const Cutback&) const = default;
@@ -306,7 +306,7 @@ struct AnalysisOptions {
     /// Regime of a two-way step whose iteration fails; strict by default.
     Recovery recovery{};
     /// Retries of a one-way step after a local failure: retry k takes one macro step of
-    /// max(min_h, Δ₀ · cut_factorᵏ) from the start of the step. It needs the step-size interface
+    /// max(min_dt, Δ₀ · cut_factorᵏ) from the start of the step. It needs the step-size interface
     /// of the macro solver. Off (max_cuts = 0) by default.
     Cutback local_cutback{};
     /// Runtime of the local models: adaptive activation of sites, reuse of accepted seed
@@ -322,13 +322,13 @@ struct AnalysisOptions {
 namespace fall_n::fe2::detail {
 
 /// Brings the out-of-range values of a Cutback into range: max_cuts to at least 0, cut_factor to
-/// [0, 1], and a min_h that is not positive to empty.
+/// [0, 1], and a min_dt that is not positive to empty.
 [[nodiscard]] inline Cutback normalize(Cutback cutback)
 {
     cutback.max_cuts = std::max(0, cutback.max_cuts);
     cutback.cut_factor = std::clamp(cutback.cut_factor, 0.0, 1.0);
-    if (cutback.min_h && !(*cutback.min_h > 0.0)) {
-        cutback.min_h.reset();
+    if (cutback.min_dt && !(*cutback.min_dt > 0.0)) {
+        cutback.min_dt.reset();
     }
     return cutback;
 }
@@ -338,7 +338,7 @@ namespace fall_n::fe2::detail {
 /// - rtol: a negative (or NaN) component or column tolerance becomes empty;
 /// - predictor: max_cuts of 0 or less empties the group; cut_factor clamped to [0, 1];
 /// - macro_cutback, backtrack, local_cutback: max_cuts raised to at least 0, cut_factor clamped
-///   to [0, 1], a min_h that is not positive emptied;
+///   to [0, 1], a min_dt that is not positive emptied;
 /// - adaptive: growth_limit raised to at least 1, max_cuts to at least 0, cut_factor and
 ///   min_alpha clamped to [0, 1];
 /// - regularization: blend_alpha clamped to [0, 1], both floors raised to at least 0;

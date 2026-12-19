@@ -75,7 +75,7 @@ TEST_CASE("the option groups default to the values the analysis used") {
     // the filter had no default number of blends; an engaged group blends once
     CHECK(fe2::PredictorFilter{}
           == fe2::PredictorFilter{.min_eigen = 0.0, .max_cuts = 1, .cut_factor = 0.5});
-    CHECK(fe2::Cutback{} == fe2::Cutback{.max_cuts = 0, .cut_factor = 0.5, .min_h = std::nullopt});
+    CHECK(fe2::Cutback{} == fe2::Cutback{.max_cuts = 0, .cut_factor = 0.5, .min_dt = std::nullopt});
     CHECK(fe2::AdaptiveRelaxation{}
           == fe2::AdaptiveRelaxation{.growth_limit = 1.25, .max_cuts = 4, .cut_factor = 0.5,
                                      .min_alpha = 0.05});
@@ -197,7 +197,7 @@ TEST_CASE("the constructor brings out-of-range options into range") {
          .recovery = {.mode = fe2::TwoWayFailureRecoveryMode::HybridObservationWindow,
                       .max_hybrid_steps = -4, .return_steps = 0, .jump_rtol = -0.1,
                       .residual_rtol = -0.2},
-         .local_cutback = {.max_cuts = -1, .cut_factor = 3.0, .min_h = -1.0e-3}}};
+         .local_cutback = {.max_cuts = -1, .cut_factor = 3.0, .min_dt = -1.0e-3}}};
     const auto& options = analysis.options();
 
     // a negative or NaN component or column tolerance takes the force or tangent tolerance
@@ -237,12 +237,12 @@ TEST_CASE("the groups that a value turns off come back empty") {
         {.rtol = {.component = 0.0, .column = 0.3},
          .gap_limit = fe2::GapLimit{.limit = 1.0e-3},
          .recovery = {.max_hybrid_steps = 7},
-         .local_cutback = {.max_cuts = 2, .cut_factor = 0.25, .min_h = 1.0e-4}});
+         .local_cutback = {.max_cuts = 2, .cut_factor = 0.25, .min_dt = 1.0e-4}});
     CHECK(kept.rtol.component == 0.0);
     CHECK(kept.rtol.column == 0.3);
     CHECK(kept.gap_limit == fe2::GapLimit{.limit = 1.0e-3});
     CHECK(kept.recovery.max_hybrid_steps == 7);
-    CHECK(kept.local_cutback == fe2::Cutback{.max_cuts = 2, .cut_factor = 0.25, .min_h = 1.0e-4});
+    CHECK(kept.local_cutback == fe2::Cutback{.max_cuts = 2, .cut_factor = 0.25, .min_dt = 1.0e-4});
 }
 
 TEST_CASE("the acceptance test reads the component and column tolerances or their fallbacks") {
