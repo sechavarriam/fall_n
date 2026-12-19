@@ -1,0 +1,132 @@
+name: nightly
+
+# Lanes too slow for every push: the sanitizers every night and the coverage report every
+# Sunday. Both also run on demand (workflow_dispatch), for example before a release tag.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * *"
+    - cron: "41 7 * * 0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # AddressSanitizer and UndefinedBehaviorSanitizer on the unit and integration tests, with
+  # assert() live. The first UB report stops the test (-fno-sanitize-recover). Leak checking
+  # is off: Open MPI and PETSc keep allocations until exit by design.
+  sanitizers:
+    name: Linux, GCC 14, address and undefined sanitizers
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 6 * * *'
+    runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
+      options: --shm-size=2g
+    env:
+      PETSC_DIR: /usr/lib/petsc
+      OMP_NUM_THREADS: "1"
+      OMPI_MCA_rmaps_base_oversubscribe: "1"
+      OMPI_ALLOW_RUN_AS_ROOT: "1"
+      OMPI_ALLOW_RUN_AS_ROOT_CONFIRM: "1"
+      ASAN_OPTIONS: detect_leaks=0:abort_on_error=1:strict_string_checks=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    steps:
+      - name: Install git
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install the toolchain and the dependencies
+        run: |
+          apt-get install -y --no-install-recommends \
+            gcc-14 g++-14 cmake ninja-build pkg-config make \
+            libopenmpi-dev openmpi-bin libeigen3-dev libvtk9-dev petsc-dev
+
+      - name: Configure
+        run: >-
+          cmake -S . -B build-san -G Ninja
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14
+          -DFALL_N_SANITIZE=address,undefined
+          -DCMAKE_CXX_FLAGS=-fno-sanitize-recover=all
+          -DFALL_N_ASSERTS=ON
+          -DFALL_N_BUILD_EXAMPLES=OFF -DFALL_N_BUILD_BENCH=OFF -DFALL_N_BUILD_PERF=OFF
+
+      - name: Build the unit and integration tests
+        run: >-
+          cmake --build build-san --parallel 4
+          --target fall_n_unit_tests fall_n_integration_tests
+
+      - name: Run the unit and integration tests
+        run: >-
+          ctest --test-dir build-san -L "unit|integration" -E "comm_world"
+          --output-on-failure --parallel 4 --timeout 1800
+
+  # Line coverage of include/ by the unit and integration tests, kept as an artifact (the
+  # HTML report and a Cobertura XML).
+  coverage:
+    name: Linux, GCC 14, coverage
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '41 7 * * 0'
+    runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
+      options: --shm-size=2g
+    env:
+      PETSC_DIR: /usr/lib/petsc
+      OMP_NUM_THREADS: "1"
+      OMPI_MCA_rmaps_base_oversubscribe: "1"
+      OMPI_ALLOW_RUN_AS_ROOT: "1"
+      OMPI_ALLOW_RUN_AS_ROOT_CONFIRM: "1"
+    steps:
+      - name: Install git
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install the toolchain and the dependencies
+        run: |
+          apt-get install -y --no-install-recommends \
+            gcc-14 g++-14 cmake ninja-build pkg-config make gcovr \
+            libopenmpi-dev openmpi-bin libeigen3-dev libvtk9-dev petsc-dev
+
+      - name: Configure
+        run: >-
+          cmake -S . -B build-cov -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14
+          -DFALL_N_COVERAGE=ON
+          -DFALL_N_BUILD_EXAMPLES=OFF -DFALL_N_BUILD_BENCH=OFF -DFALL_N_BUILD_PERF=OFF
+
+      - name: Build the unit and integration tests
+        run: >-
+          cmake --build build-cov --parallel 4
+          --target fall_n_unit_tests fall_n_integration_tests
+
+      - name: Run the unit and integration tests
+        run: >-
+          ctest --test-dir build-cov -L "unit|integration" -E "comm_world"
+          --output-on-failure --parallel 4 --timeout 1800
+
+      - name: Coverage report
+        run: |
+          mkdir -p build-cov/coverage
+          gcovr --root . --object-directory build-cov --gcov-executable gcov-14 \
+            --filter 'include/' --print-summary \
+            --html-details build-cov/coverage/index.html \
+            --cobertura build-cov/coverage/coverage.xml
+
+      - name: Keep the report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: build-cov/coverage/
