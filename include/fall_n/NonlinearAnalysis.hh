@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <format>
 #include <functional>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -77,19 +78,17 @@ namespace fall_n {
 /// apart). accept() commits the state an external kernel hands it and reports it as converged
 /// without checking its residual; see accept().
 ///
-/// The analysis keeps a pointer to the model, which must outlive it (not checked). It is built
-/// in place and is neither copyable nor movable.
+/// The analysis is built in place from a reference to the model, keeps its address, and is
+/// neither default-constructible, copyable nor movable. The model must outlive it (not
+/// checked). The template argument deduces from the model:
 ///
-/// \tparam Space            constitutive space of the model, Model::space_type
-/// \tparam KinematicPolicy  kinematic formulation of the default element, kin::SmallStrain by
-///                          default; not read when ElementType is given
-/// \tparam ndof             degrees of freedom per node of the model, Space::dim by default
-/// \tparam ElementType      element type of the model, elem::Continuum<Space, KinematicPolicy>
-///                          by default; the analysis solves Model<ElementType, Space, ndof>
-template <typename Space,
-          typename KinematicPolicy = kin::SmallStrain,
-          std::size_t ndof = Space::dim,
-          typename ElementType = elem::Continuum<Space, KinematicPolicy>>
+/// \code
+/// NonlinearAnalysis nl{model};  // NonlinearAnalysis<decltype(model)>
+/// \endcode
+///
+/// \tparam ModelType  model that the analysis solves, a Model; its element type, space,
+///                    dimension and DOF count fix the analysis
+template <typename ModelType>
 class NonlinearAnalysis {
 public:
     /// Compile-time tag of the solution route of this analysis, the incremental Newton route.
@@ -105,18 +104,14 @@ public:
         solve::canonical_analysis_route_audit_scope(analysis_route_kind);
 
 private:
-    /// Model type that the analysis solves.
-    using ModelT = Model<ElementType, Space, ndof>;
-    /// Element type stored by the model.
-    using ElementT = typename ModelT::element_type;
-    /// Spatial dimension of the model, ModelT::dim.
-    static constexpr auto dim = ModelT::dim;
+    /// Spatial dimension of the model, ModelType::dim.
+    static constexpr auto dim = ModelType::dim;
 
 public:
-    /// Model type that the analysis solves.
-    using model_type = ModelT;
+    /// Model type that the analysis solves, ModelType.
+    using model_type = ModelType;
     /// Element type stored by the model.
-    using element_type = ElementT;
+    using element_type = typename ModelType::element_type;
     /// Solver profile type, solve::Profile.
     using NonlinearSolveProfile = solve::Profile;
     /// Predictor kind, solve::Predictor.
@@ -133,14 +128,14 @@ private:
     /// the elements in parallel (util::parallel_for); otherwise it calls add_internal_force
     /// and add_K_T of each element, one after the other.
     static constexpr bool has_local_kernel =
-        requires (ElementT& elem, Vec u_local, const Eigen::VectorXd& u_e) {
+        requires (element_type& elem, Vec u_local, const Eigen::VectorXd& u_e) {
             { elem.gather(u_local) } -> std::same_as<Eigen::VectorXd>;
             { elem.internal_force(u_e) } -> std::same_as<Eigen::VectorXd>;
             { elem.K_T(u_e) } -> std::same_as<Eigen::MatrixXd>;
             elem.dofs();
         };
 
-    ModelT* model_{nullptr};    ///< model being solved; not owned
+    ModelType* model_;          ///< model being solved; not owned, never null
     petsc::OwnedSNES snes_{};   ///< nonlinear solver, created by the constructor
 
     petsc::OwnedVec u_{};       ///< unknown u on the free degrees of freedom [L] (rotations [rad])
@@ -244,24 +239,24 @@ public:
 private:
 
     /// Step callback: (number of steps taken, p, model), after every accepted requested step.
-    using StepCallback = std::function<void(int, double, const ModelT&)>;
+    using StepCallback = std::function<void(int, double, const ModelType&)>;
     StepCallback step_callback_{};   ///< step callback; empty for none
     /// Failure callback, run when every profile failed on a sub-increment.
     ///
     /// Arguments: the model holding the failed iterate and the report so far.
     using FailureCallback =
-        std::function<void(const ModelT&, const StepReport&)>;
+        std::function<void(const ModelType&, const StepReport&)>;
     FailureCallback failure_callback_{};  ///< failure callback; empty for none
 
     /// Observer callbacks; each of on_start, on_step and on_end may be empty.
     ///
     /// on_start and on_end run around solve_incremental, on_step after every accepted step.
-    solve::detail::Callbacks<ModelT> observer_{};
+    solve::detail::Callbacks<ModelType> observer_{};
 
     /// Type-erased control law (p, f_ref, f_ext, model).
     ///
     /// It sets f_ext and the prescribed values of the model for the control parameter p.
-    using control_type = std::function<void(double, Vec, Vec, ModelT*)>;
+    using control_type = std::function<void(double, Vec, Vec, ModelType*)>;
     control_type       apply_fn_{};   ///< control law of begin_incremental; empty before
     /// Reference external force f_ref [F] (moments [F·L]), copied by begin_incremental.
     petsc::OwnedVec f_ref_{};
@@ -277,7 +272,7 @@ private:
     double        dt0_{0.0};           ///< increment set by begin_incremental, Δp₀ [-]
     int           easy_streak_{0};     ///< easy steps in a row
     /// Persistent director of step_to and step_n; empty for none.
-    solve::StepDirector<ModelT> director_{};
+    solve::StepDirector<ModelType> director_{};
     /// Profiles in the order they are tried; empty selects the default list.
     std::vector<NonlinearSolveProfile> profiles_{};
     IncrementPredictorSettings predictor_{};  ///< predictor settings
@@ -304,7 +299,7 @@ public:
     /// they are.
     struct Checkpoint {
         /// Model::checkpoint: displacement, prescribed values, loads, elements and materials.
-        typename ModelT::checkpoint_type model{};
+        typename ModelType::checkpoint_type model{};
         petsc::OwnedVec displacement{};       ///< copy of u; empty before setup()
         petsc::OwnedVec external_force{};     ///< copy of f_ext; empty before setup()
         /// Copy of u_prior; empty without secant history.
@@ -780,7 +775,7 @@ private:
     ///
     /// It points into this analysis, which is why the analysis cannot be copied or moved.
     struct Context {
-        ModelT* model;                            ///< model being solved; not owned
+        ModelType* model;                         ///< model being solved; not owned
         Vec     f_ext;                            ///< f_ext of the analysis; borrowed handle
         ResidualHook* residual_hook;              ///< residual hook of the analysis
         GlobalResidualHook* global_residual_hook; ///< global residual hook of the analysis
@@ -1040,8 +1035,10 @@ private:
 
 public:
 
-    /// Model that the analysis solves, as a non-owning pointer.
-    auto model() const { return model_; }
+    /// Model that the analysis solves.
+    [[nodiscard]] ModelType& model() noexcept { return *model_; }
+    /// Model that the analysis solves, read only.
+    [[nodiscard]] const ModelType& model() const noexcept { return *model_; }
 
     /// Chooses whether accepted steps commit the material state.
     ///
@@ -1179,18 +1176,19 @@ public:
     /// on_start and on_end run around solve_incremental, and on_step after every accepted
     /// step when commit_rule() is true.
     ///
-    /// \tparam Obs  type with on_start(const ModelT&), on_step(const solve::StepEvent&,
-    ///              const ModelT&) and on_end(const ModelT&), such as solve::CompositeObserver
-    ///              or solve::DynamicObserverList (checked at compile time)
+    /// \tparam Obs  type with on_start(const ModelType&), on_step(const solve::StepEvent&,
+    ///              const ModelType&) and on_end(const ModelType&), such as
+    ///              solve::CompositeObserver or solve::DynamicObserverList (checked at compile
+    ///              time)
     /// \param obs   observer, kept by reference; it must outlive the analysis or the next
     ///              set_observer call (not checked)
     template <typename Obs>
     void set_observer(Obs& obs) {
-        observer_ = solve::detail::make_callbacks<ModelT>(obs);
+        observer_ = solve::detail::make_callbacks<ModelType>(obs);
     }
 
     /// Sets the observer callbacks directly; each of the three may be empty.
-    void set_observer(solve::detail::Callbacks<ModelT> cb) {
+    void set_observer(solve::detail::Callbacks<ModelType> cb) {
         observer_ = std::move(cb);
     }
 
@@ -1579,15 +1577,15 @@ public:
     /// `solve_incremental(20, 4, solve::DisplacementControl{...})`;
     /// `solve_incremental(10, 4, solve::make_control(law))`.
     ///
-    /// \tparam CS            control law modeling solve::Control<CS, ModelT> (checked)
+    /// \tparam CS            control law modeling solve::Control<CS, ModelType> (checked)
     /// \param num_steps      number of requested steps; positive (not checked)
     /// \param max_bisections bisection levels allowed per sub-increment
     /// \param scheme         control law, moved into the analysis
     /// \return true when every requested step was accepted
     template <typename CS>
     bool solve_incremental(int num_steps, int max_bisections, CS scheme) {
-        static_assert(solve::Control<CS, ModelT>,
-            "CS must satisfy solve::Control<CS, ModelT>");
+        static_assert(solve::Control<CS, ModelType>,
+            "CS must satisfy solve::Control<CS, ModelType>");
 
         begin_incremental(num_steps, max_bisections, std::move(scheme));
         bool all_ok = true;
@@ -1881,14 +1879,14 @@ public:
     /// the f_ext found at the call: after the first setup() that is Model::loads(), but after
     /// an earlier incremental run it is what the control law of that run left in f_ext.
     ///
-    /// \tparam CS            control law modeling solve::Control<CS, ModelT> (checked)
+    /// \tparam CS            control law modeling solve::Control<CS, ModelType> (checked)
     /// \param num_steps      number of requested steps of the run; positive (not checked)
     /// \param max_bisections bisection levels allowed per sub-increment
     /// \param scheme         control law, moved into the analysis
     template <typename CS>
     void begin_incremental(int num_steps, int max_bisections, CS scheme) {
-        static_assert(solve::Control<CS, ModelT>,
-            "CS must satisfy solve::Control<CS, ModelT>");
+        static_assert(solve::Control<CS, ModelType>,
+            "CS must satisfy solve::Control<CS, ModelType>");
 
         setup();
         VecSet(u_, 0.0);
@@ -1909,7 +1907,7 @@ public:
 
         // Type-erase the scheme into a std::function
         apply_fn_ = [s = std::move(scheme)](
-            double p, Vec ff, Vec fe, ModelT* m) mutable {
+            double p, Vec ff, Vec fe, ModelType* m) mutable {
             s.apply(p, ff, fe, m);
         };
 
@@ -1966,7 +1964,7 @@ public:
     /// \pre begin_incremental has run (checked by assert in debug builds only)
     /// \return as step_to(double)
     solve::StepVerdict step_to(double p_target,
-                                const solve::StepDirector<ModelT>& director)
+                                const solve::StepDirector<ModelType>& director)
     {
         assert(active_ &&
             "call begin_incremental() before step_to()");
@@ -2013,7 +2011,7 @@ public:
     /// \pre begin_incremental has run (checked by assert in debug builds only)
     /// \return as step_n(int)
     solve::StepVerdict step_n(int n,
-                               const solve::StepDirector<ModelT>& director)
+                               const solve::StepDirector<ModelType>& director)
     {
         assert(active_ &&
             "call begin_incremental() before step_n()");
@@ -2056,7 +2054,7 @@ public:
     // =================================================================
 
     /// Sets the persistent director of step_to(double) and step_n(int); empty for none.
-    void set_director(solve::StepDirector<ModelT> dir) {
+    void set_director(solve::StepDirector<ModelType> dir) {
         director_ = std::move(dir);
     }
 
@@ -2116,16 +2114,14 @@ public:
     ///
     /// \param model  model to solve; not owned, must outlive the analysis and be set up
     ///               (Model::setup) before the first solve (not checked)
-    explicit NonlinearAnalysis(ModelT* model) : model_{model} {
+    explicit NonlinearAnalysis(ModelType& model) : model_{std::addressof(model)} {
         FALL_N_PETSC_CHECK(SNESCreate(PETSC_COMM_WORLD, snes_.ptr()));
         FALL_N_PETSC_CHECK(SNESSetFromOptions(snes_.get()));
         FALL_N_PETSC_CHECK(SNESSetDM(snes_.get(), model_->dm()));
     }
 
-    /// Empty analysis without model or SNES.
-    ///
-    /// No operation is valid on it except its destruction (not checked).
-    NonlinearAnalysis() = default;
+    /// An analysis needs a model.
+    NonlinearAnalysis() = delete;
 
     /// Releases the SNES, the predictor KSP, the vectors and the matrix.
     ~NonlinearAnalysis() = default;

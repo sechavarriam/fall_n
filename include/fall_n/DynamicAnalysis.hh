@@ -14,6 +14,7 @@
 #include <limits>
 #include <vector>
 #include <map>
+#include <memory>
 #include <stdexcept>
 #include <string>
 
@@ -76,16 +77,17 @@ namespace fall_n {
 /// Every member that calls PETSc throws petsc::Error when a call fails, and raises again an
 /// exception thrown inside a TS callback (FALL_N_PETSC_CHECK).
 ///
-/// \tparam Space            constitutive space of the model, Model::space_type
-/// \tparam KinematicPolicy  kinematic formulation of the default element, kin::SmallStrain by
-///                          default; not read when ElementType is given
-/// \tparam ndof             degrees of freedom per node of the model, Space::dim by default
-/// \tparam ElementType      element type of the model, elem::Continuum<Space, KinematicPolicy>
-///                          by default; the analysis solves Model<ElementType, Space, ndof>
-template <typename Space,
-          typename KinematicPolicy = kin::SmallStrain,
-          std::size_t ndof = Space::dim,
-          typename ElementType = elem::Continuum<Space, KinematicPolicy>>
+/// The analysis is built in place from a reference to the model, keeps its address, and is
+/// neither default-constructible, copyable nor movable. The model must outlive it (not
+/// checked). The template argument deduces from the model:
+///
+/// \code
+/// DynamicAnalysis dyn{model};  // DynamicAnalysis<decltype(model)>
+/// \endcode
+///
+/// \tparam ModelType  model that the analysis integrates, a Model; its element type, space,
+///                    dimension and DOF count fix the analysis
+template <typename ModelType>
 class DynamicAnalysis {
 public:
     /// Tag type of the analysis route, implicit second-order dynamics.
@@ -99,16 +101,15 @@ public:
         solve::canonical_analysis_route_audit_scope(analysis_route_kind);
 
 private:
-    using ModelT = Model<ElementType, Space, ndof>;  ///< model type
-    static constexpr auto dim = ModelT::dim;          ///< spatial dimension of the model
+    static constexpr auto dim = ModelType::dim;  ///< spatial dimension of the model
 
 public:
-    using model_type = ModelT;                             ///< model type the analysis solves
-    using element_type = typename ModelT::element_type;   ///< element type of the model
+    using model_type = ModelType;                            ///< model type, ModelType
+    using element_type = typename ModelType::element_type;  ///< element type of the model
 
 private:
 
-    ModelT* model_{nullptr};  ///< the model; not owned, it must outlive the analysis
+    ModelType* model_;        ///< the model; not owned, never null, it must outlive the analysis
     petsc::OwnedTS ts_{};     ///< the TS on the DM of the model, made by the constructor; owned
 
     petsc::OwnedMat M_{};      ///< mass matrix M, assembled once in setup(); owned
@@ -155,9 +156,9 @@ private:
     InternalResidualHook residual_hook_;  ///< residual hook; empty means none
     InternalJacobianHook jacobian_hook_;  ///< Jacobian hook; empty means none
 
-    solve::detail::Callbacks<ModelT> observer_;  ///< observer; empty members are skipped
+    solve::detail::Callbacks<ModelType> observer_;  ///< observer; empty members are skipped
 
-    solve::StepDirector<ModelT> director_;  ///< director of step_to and step_n; empty means none
+    solve::StepDirector<ModelType> director_;  ///< director of step_to and step_n; empty means none
 
     /// Step and time of the last run of the post-step pipeline. A second report of the same
     /// converged step (by the TS monitor and the single-step API) is skipped.
@@ -181,7 +182,7 @@ private:
 public:
     /// Copy of the state of the analysis, made by checkpoint() and put back by restore().
     struct Checkpoint {
-        typename ModelT::checkpoint_type model{};  ///< copy of the model and its material state
+        typename ModelType::checkpoint_type model{};  ///< copy of the model and its material state
         petsc::OwnedVec displacement{};  ///< copy of u; empty when u did not exist
         petsc::OwnedVec velocity{};      ///< copy of u̇; empty when u̇ did not exist
         double   time{0.0};       ///< TS time [T]
@@ -197,7 +198,7 @@ private:
     /// Context of the TS callbacks, registered with the address of ctx_.
     struct Context {
         DynamicAnalysis* self;   ///< the analysis
-        ModelT*          model;  ///< its model
+        ModelType*          model;  ///< its model
 
         // Scratch buffers of the element assembly, one entry per element. They are resized
         // when needed and keep their capacity across TS steps.
@@ -594,8 +595,10 @@ private:
 
 public:
 
-    /// The model, as a pointer; not owned.
-    auto model() const { return model_; }
+    /// The model that the analysis integrates.
+    [[nodiscard]] ModelType& model() noexcept { return *model_; }
+    /// The model that the analysis integrates, read only.
+    [[nodiscard]] const ModelType& model() const noexcept { return *model_; }
 
     /// The PETSc TS, owned by the analysis, for settings this class does not expose
     /// (TSAlpha2SetRadius, TSSetErrorIfStepFails, ...).
@@ -804,7 +807,7 @@ public:
     ///
     /// on_step runs after every converged step, in step(), step_to(), step_n() and solve();
     /// on_start and on_end run only in solve().
-    void set_observer(solve::detail::Callbacks<ModelT> obs) {
+    void set_observer(solve::detail::Callbacks<ModelType> obs) {
         observer_ = std::move(obs);
     }
 
@@ -814,7 +817,7 @@ public:
     /// \pre obs outlives the analysis or the next set_observer (not checked)
     template <typename Obs>
     void set_observer(Obs& obs) {
-        observer_ = solve::detail::make_callbacks<ModelT>(obs);
+        observer_ = solve::detail::make_callbacks<ModelType>(obs);
     }
 
 
@@ -1005,7 +1008,7 @@ public:
     /// \return proceed when t_target is reached, the verdict of the director when it is not
     ///         proceed, stop when a step failed
     solve::StepVerdict step_to(double t_target,
-                                const solve::StepDirector<ModelT>& director)
+                                const solve::StepDirector<ModelType>& director)
     {
         setup();
 
@@ -1050,7 +1053,7 @@ public:
     /// \return proceed after n steps, the verdict of the director when it is not proceed,
     ///         stop when a step failed
     solve::StepVerdict step_n(int n,
-                               const solve::StepDirector<ModelT>& director)
+                               const solve::StepDirector<ModelType>& director)
     {
         setup();
 
@@ -1097,7 +1100,7 @@ public:
     }
 
     /// Sets the director that step_to(t) and step_n(n) use.
-    void set_director(solve::StepDirector<ModelT> dir) {
+    void set_director(solve::StepDirector<ModelType> dir) {
         director_ = std::move(dir);
     }
 
@@ -1410,7 +1413,7 @@ public:
     /// Makes the TS on PETSC_COMM_WORLD with the DM of the model and the type TSALPHA2.
     ///
     /// \param model  the model; not owned, it must outlive the analysis
-    explicit DynamicAnalysis(ModelT* model) : model_{model} {
+    explicit DynamicAnalysis(ModelType& model) : model_{std::addressof(model)} {
         FALL_N_PETSC_CHECK(TSCreate(PETSC_COMM_WORLD, ts_.ptr()));
         FALL_N_PETSC_CHECK(TSSetDM(ts_, model_->dm()));
 
@@ -1418,9 +1421,8 @@ public:
         FALL_N_PETSC_CHECK(TSSetType(ts_, TSALPHA2));
     }
 
-    /// Makes an analysis without model and without TS; no member may be called on it, and
-    /// since the class can be neither copied nor moved into, it cannot receive a model later.
-    DynamicAnalysis() = default;
+    /// An analysis needs a model.
+    DynamicAnalysis() = delete;
 
     /// Destroys the owned TS, matrices and vectors.
     ~DynamicAnalysis() = default;

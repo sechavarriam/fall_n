@@ -7,6 +7,7 @@
 /// [bathe2014_FiniteElementProcedures].
 
 #include <cstddef>
+#include <memory>
 #include <petscksp.h>
 
 #include <fall_n/Model.hh>
@@ -45,27 +46,23 @@ namespace fall_n {
 /// the model and recomputes the strains of its material points. It calls no commit() on the
 /// elements, so the committed material state does not change.
 ///
-/// The analysis keeps a pointer to the model, which must outlive it (not checked). It is
-/// built in place from that pointer and is neither copyable nor movable.
+/// The analysis is built in place from a reference to the model, keeps its address, and is
+/// neither default-constructible, copyable nor movable. The model must outlive it (not
+/// checked). The template argument deduces from the model:
 ///
-/// \tparam Space            constitutive space of the model, Model::space_type
-/// \tparam KinematicPolicy  kinematic formulation of the default element, kin::SmallStrain by
-///                          default; not read when ElementType is given
-/// \tparam ndof             degrees of freedom per node of the model, Space::dim by default
-/// \tparam ElementType      element type of the model, elem::Continuum<Space, KinematicPolicy>
-///                          by default; the analysis solves Model<ElementType, Space, ndof>
-template <typename Space,
-          typename KinematicPolicy = kin::SmallStrain,
-          std::size_t ndof = Space::dim,
-          typename ElementType = elem::Continuum<Space, KinematicPolicy>>
+/// \code
+/// LinearAnalysis analysis{model};  // LinearAnalysis<decltype(model)>
+/// \endcode
+///
+/// \tparam ModelType  model that the analysis solves, a Model; its element type, space,
+///                    dimension and DOF count fix the analysis
+template <typename ModelType>
 class LinearAnalysis
 {
-    /// Model type that the analysis solves.
-    using ModelT = Model<ElementType, Space, ndof>;
-    /// Spatial dimension of the model, ModelT::dim.
-    static constexpr auto dim = ModelT::dim;
+    /// Spatial dimension of the model, ModelType::dim.
+    static constexpr auto dim = ModelType::dim;
 
-    ModelT* model_{nullptr};       ///< model being solved; not owned
+    ModelType* model_;             ///< model being solved; not owned, never null
     petsc::OwnedKSP solver_{};     ///< linear solver, created by the constructor
 
     petsc::OwnedMat K_{};          ///< global stiffness K on the free degrees of freedom
@@ -81,10 +78,10 @@ class LinearAnalysis
     util::Timer timer_;
 
 public:
-    /// Model type that the analysis solves.
-    using model_type = ModelT;
+    /// Model type that the analysis solves, ModelType.
+    using model_type = ModelType;
     /// Element type stored by the model.
-    using element_type = typename ModelT::element_type;
+    using element_type = typename ModelType::element_type;
     /// Compile-time tag of the solution route of this analysis, the linear static route.
     using analysis_route_tag =
         solve::AnalysisRouteTag<solve::AnalysisRouteKind::linear_static>;
@@ -102,8 +99,10 @@ public:
     /// Timer with the wall-clock time of the stages of solve(), writable.
           util::Timer& timer()       { return timer_; }
 
-    /// Model that the analysis solves, as a non-owning pointer.
-    auto model() const { return model_; }
+    /// Model that the analysis solves.
+    [[nodiscard]] ModelType& model() noexcept { return *model_; }
+    /// Model that the analysis solves, read only.
+    [[nodiscard]] const ModelType& model() const noexcept { return *model_; }
 
     /// KSP reason of the last solve; KSP_CONVERGED_ITERATING before the first.
     [[nodiscard]] KSPConvergedReason converged_reason() const noexcept { return reason_; }
@@ -255,7 +254,7 @@ public:
     ///
     /// \param model  model to solve; not owned, must outlive the analysis and be set up
     ///               (Model::setup) before solve() (not checked)
-    explicit LinearAnalysis(ModelT* model) : model_{model} {
+    explicit LinearAnalysis(ModelType& model) : model_{std::addressof(model)} {
         FALL_N_PETSC_CHECK(KSPCreate(PETSC_COMM_WORLD, solver_.ptr()));
         setup_ksp();
     }
@@ -267,8 +266,8 @@ public:
     ~LinearAnalysis() = default;
 
     // Built in place from the model, like NonlinearAnalysis and DynamicAnalysis. No PETSc
-    // context points into this object; the deleted operations keep the three analyses on
-    // one ownership contract.
+    // context points into this object; the deleted operations keep the analyses on one
+    // ownership contract.
     LinearAnalysis(const LinearAnalysis&)            = delete;
     LinearAnalysis& operator=(const LinearAnalysis&) = delete;
     LinearAnalysis(LinearAnalysis&&)                 = delete;

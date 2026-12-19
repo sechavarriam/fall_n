@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstddef>
 #include <functional>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -89,16 +90,17 @@ struct ArcReport {
 /// Only a converged step commits the material state; a failed one rolls back u and λ and
 /// reverts the trial state of the elements.
 ///
-/// \tparam Space            constitutive space of the model, Model::space_type
-/// \tparam KinematicPolicy  kinematic formulation of the default element, kin::SmallStrain by
-///                          default; not read when ElementType is given
-/// \tparam ndof             degrees of freedom per node of the model, Space::dim by default
-/// \tparam ElementType      element type of the model, elem::Continuum<Space, KinematicPolicy>
-///                          by default; the analysis solves Model<ElementType, Space, ndof>
-template <typename Space,
-          typename KinematicPolicy = kin::SmallStrain,
-          std::size_t ndof = Space::dim,
-          typename ElementType = elem::Continuum<Space, KinematicPolicy>>
+/// The solver is built in place from a reference to the model, keeps its address, and is
+/// neither default-constructible, copyable nor movable. The model must outlive it (not
+/// checked). The template argument deduces from the model:
+///
+/// \code
+/// solve::ArcLength arc{model};  // solve::ArcLength<decltype(model)>
+/// \endcode
+///
+/// \tparam ModelType  model that the solver drives, a Model; its element type, space,
+///                    dimension and DOF count fix the solver
+template <typename ModelType>
 class ArcLength {
 public:
     /// Tag that AnalysisRouteTaggedSolver detects: this solver follows the arc-length route.
@@ -112,14 +114,10 @@ public:
     static constexpr AnalysisRouteAuditScope analysis_route_audit_scope =
         canonical_analysis_route_audit_scope(analysis_route_kind);
 
-    /// Model the solver drives.
-    using ModelT   = Model<ElementType, Space, ndof>;
+    /// Model type that the solver drives, ModelType.
+    using model_type = ModelType;
     /// Element type stored by the model.
-    using ElementT = typename ModelT::element_type;
-    /// Same as ModelT, under the name the solver concepts read.
-    using model_type = ModelT;
-    /// Same as ElementT, under the name the solver concepts read.
-    using element_type = ElementT;
+    using element_type = typename ModelType::element_type;
     /// Adds a term to the local internal force: (u_local, f_int_local, dm), called after the
     /// element loop and before the local-to-global scatter.
     using ResidualHook = std::function<void(Vec, Vec, DM)>;
@@ -131,8 +129,8 @@ public:
     using JacobianHook = std::function<void(Vec, Mat, DM)>;
 
 private:
-    /// Model the solver drives; not owned, must outlive the solver.
-    ModelT* model_{nullptr};
+    /// Model the solver drives; not owned, never null, must outlive the solver.
+    ModelType* model_;
 
     // PETSc objects, owned and destroyed by destroy().
     Vec  u_{nullptr};           ///< global displacement u on the free DOFs [L]
@@ -274,8 +272,10 @@ public:
     /// Binds the solver to a model; PETSc objects are created by setup().
     ///
     /// \param model  model to drive; not owned, must outlive the solver
-    /// \pre model is not null (not checked)
-    explicit ArcLength(ModelT* model) : model_{model} {}
+    explicit ArcLength(ModelType& model) : model_{std::addressof(model)} {}
+
+    /// A solver needs a model.
+    ArcLength() = delete;
 
     /// Destroys the owned PETSc objects.
     ~ArcLength() { destroy(); }
@@ -285,31 +285,10 @@ public:
     /// Not copyable: the solver owns PETSc objects.
     ArcLength& operator=(const ArcLength&) = delete;
 
-    /// Takes over the PETSc objects, hooks and path state of o; o is left without PETSc objects
-    /// and not set up.
-    ArcLength(ArcLength&& o) noexcept
-        : model_{o.model_}
-        , u_{std::exchange(o.u_, nullptr)}
-        , R_{std::exchange(o.R_, nullptr)}
-        , f_ref_{std::exchange(o.f_ref_, nullptr)}
-        , f_ext_{std::exchange(o.f_ext_, nullptr)}
-        , K_{std::exchange(o.K_, nullptr)}
-        , ksp_{std::exchange(o.ksp_, nullptr)}
-        , delta_u_R_{std::exchange(o.delta_u_R_, nullptr)}
-        , delta_u_f_{std::exchange(o.delta_u_f_, nullptr)}
-        , delta_u_step_{std::exchange(o.delta_u_step_, nullptr)}
-        , u_trial_{std::exchange(o.u_trial_, nullptr)}
-        , lambda_{o.lambda_}
-        , delta_lambda_step_{o.delta_lambda_step_}
-        , delta_lambda_prev_{o.delta_lambda_prev_}
-        , variant_{o.variant_}, delta_ell_{o.delta_ell_}
-        , psi_{o.psi_}, f_ref_norm_sq_{o.f_ref_norm_sq_}
-        , max_iter_{o.max_iter_}, rtol_{o.rtol_}, atol_{o.atol_}
-        , residual_hook_{std::move(o.residual_hook_)}
-        , global_residual_hook_{std::move(o.global_residual_hook_)}
-        , jacobian_hook_{std::move(o.jacobian_hook_)}
-        , is_setup_{o.is_setup_}
-    { o.is_setup_ = false; }
+    /// Not movable, like the other analyses: built in place from the model.
+    ArcLength(ArcLength&&) = delete;
+    /// Not movable, like the other analyses: built in place from the model.
+    ArcLength& operator=(ArcLength&&) = delete;
 
     /// Sets the arc length Δℓ of each step.
     /// \param dell  arc length in the scaled norm ‖Δu‖² + ψ²Δλ²‖f_ref‖² [L]; not checked

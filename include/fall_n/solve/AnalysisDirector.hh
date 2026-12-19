@@ -118,8 +118,8 @@ using PhaseGate = std::function<bool(const PhaseResult&)>;
 /// records its status and, by default, stops at the first failed phase.
 ///
 /// \code
-/// fall_n::NonlinearAnalysis<Policy> gravity{&model};
-/// fall_n::DynamicAnalysis<Policy> seismic{&model};
+/// fall_n::NonlinearAnalysis gravity{model};
+/// fall_n::DynamicAnalysis seismic{model};
 /// fall_n::solve::AnalysisDirector director;
 /// director.add_phase("gravity", [&](const fall_n::solve::Handoff&) {
 ///     gravity.solve_incremental(10);
