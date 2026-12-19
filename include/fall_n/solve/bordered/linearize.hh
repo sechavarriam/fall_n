@@ -2,8 +2,9 @@
 
 /// \file
 /// Linearization of a NonlinearAnalysis about a state (u, λ) for the bordered Newton iteration:
-/// FdOptions and the two overloads of bordered::linearize, one with a fixed control value and
-/// one with the spherical arc-length constraint of [Crisfield1991_NLFEA_Vol1] (experimental).
+/// FdOptions, ArcSphere and the two overloads of bordered::linearize, one with a fixed control
+/// value and one with the spherical arc-length constraint of [Crisfield1991_NLFEA_Vol1]
+/// (experimental).
 /// The residual and K_T are those the analysis hands to its SNES; the column ∂r/∂λ comes from
 /// finite differences of the residual in the control parameter.
 
@@ -29,6 +30,25 @@ struct FdOptions {
     /// central, O(h⁴). Any other value counts as 2. Order 1 evaluates the residual once besides
     /// r(p), order 2 twice and order 4 four times.
     int order{2};
+};
+
+/// Spherical arc-length constraint of bordered::linearize and the diagonal shift of K_T that
+/// goes with it.
+///
+/// The fields follow the order of use: the center (u₀, λ₀) and the radius Δs of the sphere, the
+/// weight ψ of its load term, then the shift of K_T, for example
+/// ArcSphere{.center = {.u = u0, .lambda = 0.4}, .radius = 0.01, .load_scaling = 1.0}.
+struct ArcSphere {
+    /// Last converged point (u₀, λ₀), the center of the sphere: u₀ is borrowed [L] and λ₀ is the
+    /// control parameter [-]; a null u₀ and λ₀ = 0 by default, which the caller must replace.
+    State center{};
+    /// Δs, radius of the sphere [L]; 0 by default.
+    double radius{0.0};
+    /// ψ, weight of the load term [L]; 0 by default, the cylindrical constraint.
+    double load_scaling{0.0};
+    /// Shift of K_T as a fraction of ‖diag K_T‖₂ [-]; 0 by default, no shift. A value of 0 or
+    /// less leaves K_T unshifted.
+    double shift{0.0};
 };
 
 namespace detail {
@@ -208,23 +228,21 @@ linearize(
 /// per unit of λ. The corrector does not choose between the two intersections of the sphere with
 /// the path; the predictor that supplies the starting state decides.
 ///
-/// With regularization_mu_frac > 0, K_T is shifted to K_T + μ I with
-/// μ = regularization_mu_frac·‖diag K_T‖₂ [Levenberg1944_LeastSquares],
-/// [Marquardt1963_Algorithm]; the shift of NewtonOptions, when on, is added on top of it.
+/// With sphere.shift > 0, K_T is shifted to K_T + μ I with μ = sphere.shift·‖diag K_T‖₂
+/// [Levenberg1944_LeastSquares], [Marquardt1963_Algorithm]; the shift of NewtonOptions, when on,
+/// is added on top of it.
 ///
 /// \tparam AnalysisT as for the fixed-control overload
-/// \param analysis                analysis after begin_incremental; its trial material state is
-///                                reverted and its control is changed
-/// \param state                   point (u, λ); u is borrowed
-/// \param reference_unknowns      u₀ of the last converged point, borrowed [L]
-/// \param reference_load          λ₀ of the last converged point [-]
-/// \param arc_length              radius Δs of the constraint [L]
-/// \param load_scaling            weight ψ of the load term [L]
-/// \param settings                finite-difference options of ∂r/∂λ
-/// \param regularization_mu_frac  shift of K_T as a fraction of ‖diag K_T‖₂; 0 or less is off [-]
+/// \param analysis  analysis after begin_incremental; its trial material state is reverted and
+///                  its control is changed
+/// \param state     point (u, λ); u is borrowed
+/// \param sphere    center (u₀, λ₀), radius Δs and load weight ψ of the constraint, and the shift
+///                  of K_T; u₀ is borrowed
+/// \param settings  finite-difference options of ∂r/∂λ
 /// \return the owned blocks of the bordered system at the state
-/// \pre (u, λ) differs from (u₀, λ₀) (not checked): at the reference point the border row
-///      vanishes and the bordered matrix is singular
+/// \pre sphere.center.u is a vector of the analysis (not checked)
+/// \pre (u, λ) differs from (u₀, λ₀) (not checked): at the center the border row vanishes and
+///      the bordered matrix is singular
 /// \pre begin_incremental has run on the analysis (checked: apply_control throws
 ///      std::logic_error otherwise)
 /// \post the analysis holds the control at state.lambda and no trial material state (not checked)
@@ -235,12 +253,8 @@ template <typename AnalysisT>
 linearize(
     AnalysisT& analysis,
     const State& state,
-    Vec reference_unknowns,
-    double reference_load,
-    double arc_length,
-    double load_scaling,
-    FdOptions settings = {},
-    double regularization_mu_frac = 0.0)
+    const ArcSphere& sphere,
+    FdOptions settings = {})
 {
     System eval;
     eval.residual = analysis.make_vector();
@@ -251,16 +265,15 @@ linearize(
     analysis.apply_control(state.lambda);
     analysis.assemble_residual(state.u, eval.residual.get());
     analysis.assemble_K_T(state.u, eval.K_T.get());
-    // Diagonal shift of the K_T block, K_T <- K_T + mu I with mu = mu_frac ||diag K_T||. It
+    // Diagonal shift of the K_T block, K_T <- K_T + mu I with mu = shift ||diag K_T||. It
     // keeps the bordered matrix solvable near a limit point, where K_T is nearly singular.
-    if (regularization_mu_frac > 0.0) {
+    if (sphere.shift > 0.0) {
         petsc::OwnedVec diag = analysis.make_vector();
         FALL_N_PETSC_CHECK(MatGetDiagonal(eval.K_T.get(), diag.get()));
         PetscReal dn = 0.0;
         FALL_N_PETSC_CHECK(VecNorm(diag.get(), NORM_2, &dn));
         const double mu =
-            regularization_mu_frac * std::max<double>(static_cast<double>(dn),
-                                                      1.0e-30);
+            sphere.shift * std::max<double>(static_cast<double>(dn), 1.0e-30);
         FALL_N_PETSC_CHECK(MatShift(eval.K_T.get(), mu));
     }
     eval.dr_dlambda = detail::estimate_column(
@@ -273,16 +286,16 @@ linearize(
     // u - u0 is stored in dc_du, used for the constraint value, then scaled by 2.
     FALL_N_PETSC_CHECK(
         VecWAXPY(eval.dc_du.get(), -1.0,
-                 reference_unknowns, state.u));
+                 sphere.center.u, state.u));
     PetscReal du_norm = 0.0;
     FALL_N_PETSC_CHECK(
         VecNorm(eval.dc_du.get(), NORM_2, &du_norm));
-    const double dl = state.lambda - reference_load;
+    const double dl = state.lambda - sphere.center.lambda;
     eval.constraint = static_cast<double>(du_norm) * static_cast<double>(du_norm)
-                      + load_scaling * load_scaling * dl * dl
-                      - arc_length * arc_length;
+                      + sphere.load_scaling * sphere.load_scaling * dl * dl
+                      - sphere.radius * sphere.radius;
     FALL_N_PETSC_CHECK(VecScale(eval.dc_du.get(), 2.0));
-    eval.dc_dlambda = 2.0 * load_scaling * load_scaling * dl;
+    eval.dc_dlambda = 2.0 * sphere.load_scaling * sphere.load_scaling * dl;
     return eval;
 }
 

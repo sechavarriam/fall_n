@@ -149,17 +149,32 @@ namespace detail {
     return std::isfinite(value) && value > 0.0 ? value : 1.0;
 }
 
-/// Weighted, scaled increment √weight · delta / scale; 0 when the weight is not finite or not
-/// positive, and a scale that is not finite or not positive counts as 1.
+/// Scale and weight of one observable in the norm ‖Δq‖ of adapt_steps.
+///
+/// The fields follow the order of use, for example {.scale = 0.01, .weight = 1.0}.
+struct Normalization {
+    /// Scale q₀ of the observable, in its units; 1 by default. A scale that is not finite or not
+    /// positive counts as 1.
+    double scale{1.0};
+    /// Weight w of the observable [-]; 1 by default. A weight that is not finite or not positive
+    /// leaves the observable out of the norm.
+    double weight{1.0};
+};
+
+/// Weighted, scaled increment √w · delta / q₀ of one observable; 0 when the weight is not finite
+/// or not positive, and a scale that is not finite or not positive counts as 1.
+///
+/// \param delta          increment of the observable, in its units
+/// \param normalization  scale q₀ and weight w of the observable
+/// \return √w · delta / q₀ [-]
 [[nodiscard]] inline double scaled_delta(
     double delta,
-    double scale,
-    double weight) noexcept
+    Normalization normalization) noexcept
 {
-    if (!(std::isfinite(weight) && weight > 0.0)) {
+    if (!(std::isfinite(normalization.weight) && normalization.weight > 0.0)) {
         return 0.0;
     }
-    return std::sqrt(weight) * delta / positive_or_one(scale);
+    return std::sqrt(normalization.weight) * delta / positive_or_one(normalization.scale);
 }
 
 /// Record with the normalized increments and ‖Δq‖ between two samples; the other fields are 0.
@@ -173,18 +188,15 @@ make_record(
     record.normalized_control_increment =
         scaled_delta(
             after.control - before.control,
-            settings.scales.control,
-            settings.weights.control);
+            {.scale = settings.scales.control, .weight = settings.weights.control});
     record.normalized_reaction_increment =
         scaled_delta(
             after.reaction - before.reaction,
-            settings.scales.reaction,
-            settings.weights.reaction);
+            {.scale = settings.scales.reaction, .weight = settings.weights.reaction});
     record.normalized_internal_increment =
         scaled_delta(
             after.internal - before.internal,
-            settings.scales.internal,
-            settings.weights.internal);
+            {.scale = settings.scales.internal, .weight = settings.weights.internal});
 
     record.norm = std::sqrt(
         record.normalized_control_increment *

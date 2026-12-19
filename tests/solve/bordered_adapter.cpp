@@ -109,3 +109,77 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     CHECK(model_state_norm > 1.0e-12);
     CHECK(std::abs(analysis.time() - 1.0) < 1.0e-12);
 }
+
+TEST_CASE("arc-length bordered adapter evaluates the sphere about its center")
+{
+    // a null center at λ = 0, a zero radius and load weight, and no shift of K_T
+    const fall_n::solve::bordered::ArcSphere defaults{};
+    CHECK(defaults.center.u == nullptr);
+    CHECK(defaults.center.lambda == 0.0);
+    CHECK(defaults.radius == 0.0);
+    CHECK(defaults.load_scaling == 0.0);
+    CHECK(defaults.shift == 0.0);
+
+    fall_n::Domain<dim> domain;
+    create_unit_cube(domain);
+
+    fall_n::Material<Policy> material{
+        fall_n::mat::ContinuumIsotropicElasticMaterial{200.0, 0.30},
+        fall_n::mat::ElasticUpdate{}};
+    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> model{domain, material};
+    model.fix_x(0.0);
+    model.setup();
+
+    for (const std::size_t node_id : {1ul, 3ul, 5ul, 7ul}) {
+        model.add_load(node_id, 0.25, 0.0, 0.0);
+    }
+
+    fall_n::NonlinearAnalysis analysis{model};
+    analysis.begin_incremental({.count = 1, .max_bisections = 0}, fall_n::solve::LoadControl{});
+
+    // center u₀ = 0, point u = 10⁻³ in every free unknown
+    auto center = analysis.copy_solution();
+    auto point = analysis.copy_solution();
+    VecSet(point.get(), 1.0e-3);
+    PetscInt n = 0;
+    VecGetSize(point.get(), &n);
+    REQUIRE(n > 0);
+
+    const double psi = 2.0;
+    const double radius = 0.05;
+    const double lambda0 = 0.25;
+    const double lambda = 0.5;
+    fall_n::solve::bordered::ArcSphere sphere{
+        .center = {.u = center.get(), .lambda = lambda0},
+        .radius = radius,
+        .load_scaling = psi};
+    const fall_n::solve::bordered::State state{.u = point.get(), .lambda = lambda};
+    const auto plain = fall_n::solve::bordered::linearize(analysis, state, sphere);
+
+    // c = ‖u − u₀‖₂² + ψ² (λ − λ₀)² − Δs², ∂c/∂u = 2 (u − u₀), ∂c/∂λ = 2 ψ² (λ − λ₀)
+    const double du2 = static_cast<double>(n) * 1.0e-6;
+    const double dl = lambda - lambda0;
+    CHECK(plain.constraint
+          == doctest::Approx(du2 + psi * psi * dl * dl - radius * radius).epsilon(1.0e-12));
+    CHECK(plain.dc_dlambda == doctest::Approx(2.0 * psi * psi * dl).epsilon(1.0e-14));
+    PetscReal row_norm = 0.0;
+    VecNorm(plain.dc_du.get(), NORM_2, &row_norm);
+    CHECK(row_norm == doctest::Approx(2.0e-3 * std::sqrt(static_cast<double>(n))).epsilon(1.0e-12));
+
+    // the shift adds shift·‖diag K_T‖₂ to every diagonal entry of K_T
+    sphere.shift = 0.1;
+    const auto shifted = fall_n::solve::bordered::linearize(analysis, state, sphere);
+    auto diagonal = analysis.make_vector();
+    auto shifted_diagonal = analysis.make_vector();
+    MatGetDiagonal(plain.K_T.get(), diagonal.get());
+    MatGetDiagonal(shifted.K_T.get(), shifted_diagonal.get());
+    PetscReal diagonal_norm = 0.0;
+    VecNorm(diagonal.get(), NORM_2, &diagonal_norm);
+    VecAXPY(shifted_diagonal.get(), -1.0, diagonal.get());
+    PetscReal smallest = 0.0;
+    PetscReal largest = 0.0;
+    VecMin(shifted_diagonal.get(), nullptr, &smallest);
+    VecMax(shifted_diagonal.get(), nullptr, &largest);
+    CHECK(smallest == doctest::Approx(0.1 * diagonal_norm).epsilon(1.0e-12));
+    CHECK(largest == doctest::Approx(0.1 * diagonal_norm).epsilon(1.0e-12));
+}
