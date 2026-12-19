@@ -23,7 +23,7 @@
 #     <ns>.rejects_<case> builds it with `cmake --build`. A fall_n_compile_fail test passes
 #     only when the build output matches <regex>, the expected diagnostic (the text of a
 #     static_assert or the name of the unsatisfied concept), so that an unrelated error does
-#     not count; a fall_n_compile_pass test passes when the build succeeds. Labels: unit,
+#     not count; a fall_n_compile_pass test passes when the build succeeds. Labels: compile,
 #     <ns> and api. A positive control runs alone among the checks (RESOURCE_LOCK, see
 #     _FALL_N_COMPILE_CHECK_LOCKS below).
 #
@@ -153,7 +153,7 @@ function(_fall_n_register_compile_check ns case_name match options)
   add_test(NAME ${_name}
            COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
                    --target ${_target} --config $<CONFIG>)
-  set_tests_properties(${_name} PROPERTIES LABELS "unit;${ns};api")
+  set_tests_properties(${_name} PROPERTIES LABELS "compile;${ns};api")
   if(match)
     set_tests_properties(${_name} PROPERTIES PASS_REGULAR_EXPRESSION "${match}")
     # The rejections take the locks in turn.

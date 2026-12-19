@@ -455,8 +455,8 @@ fall_n_test(mat equivalent_strain
 # Compile-time rejections. Each fall_n_compile_fail source under tests/<ns>/rejects/ must fail
 # to compile with the diagnostic that MATCH names, in the format of GCC, and each family has a
 # fall_n_compile_pass source with the accepted combinations. A check takes the time of one
-# compilation, from a few seconds to a minute, and carries the labels unit, api and its
-# namespace whatever its time.
+# compilation, from a few seconds to a minute, so the checks carry their own level, compile
+# (ctest -L compile), with the labels api and their namespace.
 
 # Element family against kinematic formulation.
 fall_n_compile_fail(kin continuum_shell_kin

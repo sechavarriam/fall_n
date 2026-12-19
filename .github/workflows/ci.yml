@@ -126,6 +126,11 @@ jobs:
       - name: Install the package and build a project that uses it
         run: ctest --test-dir build-ci -L consumer --output-on-failure
 
+      # Each compile check builds one source that the library must reject (or, for the
+      # positive controls, accept) and matches the diagnostic of GCC.
+      - name: Compile checks
+        run: ctest --test-dir build-ci -L compile --output-on-failure --parallel 4
+
       # The tests write under the build tree only. Anything ctest left in the source tree,
       # tracked or untracked, fails the job; ignored files do not count.
       - name: The tests leave the source tree unchanged
