@@ -628,7 +628,8 @@ inline void add_stiffness(
 
 namespace fall_n::rc {
 
-/// Whether RebarTie::setup ties the end nodes of every bar to the host.
+/// Whether the ties of the longitudinal bars include the end nodes of every bar:
+/// RebarTie::setup and xfem::RebarTie::setup_longitudinal_bars read it.
 enum class BarEnds {
     /// The end nodes at z = 0 and z = length stay untied. The default.
     free,

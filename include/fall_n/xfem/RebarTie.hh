@@ -8,6 +8,7 @@
 #include <fall_n/xfem/DofLayout.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 
+#include <fall_n/rc/BondSlip.hh>
 #include <fall_n/rc/reinforced_box.hh>
 
 #include <array>
@@ -106,7 +107,7 @@ public:
     ///
     /// Bar b has n = grid.step · grid.num_cells_z + 1 nodes, and embedding b·n + i gives the host
     /// cell (ix, iy, iz) and the natural coordinates ξ of node i. Nodes without DOFs are not
-    /// tied, nor, when skip_minz_maxz is set, the first and last node of each bar. H(x_r) and
+    /// tied, nor, with rc::BarEnds::free, the first and last node of each bar. H(x_r) and
     /// H(x_I) use the default band 10⁻¹² of heaviside, and a host node counts as enriched when
     /// is_enriched holds for it. Earlier ties are discarded.
     ///
@@ -116,7 +117,8 @@ public:
     /// \param num_bars        number of bars
     /// \param alpha           α, penalty stiffness [F/L]
     /// \param crack           level set of the plane
-    /// \param skip_minz_maxz  leave the end nodes of each bar untied (default true)
+    /// \param ends            whether the end nodes of each bar, at z = 0 and z = length, are
+    ///                        tied; rc::BarEnds::free, the default, leaves them untied
     /// \throws std::out_of_range when `embeddings` has fewer entries than the bars need
     void setup_longitudinal_bars(
         const Domain<3>& domain,
@@ -125,7 +127,7 @@ public:
         std::size_t num_bars,
         double alpha,
         const PlaneLevelSet& crack,
-        bool skip_minz_maxz = true)
+        rc::BarEnds ends = rc::BarEnds::free)
     {
         alpha_ = alpha;
         entries_.clear();
@@ -136,7 +138,7 @@ public:
 
         for (std::size_t bar = 0; bar < num_bars; ++bar) {
             for (std::size_t iz = 0; iz < rebar_nodes_per_bar; ++iz) {
-                if (skip_minz_maxz &&
+                if (ends == rc::BarEnds::free &&
                     (iz == 0 || iz + 1 == rebar_nodes_per_bar)) {
                     continue;
                 }
