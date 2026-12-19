@@ -940,7 +940,7 @@ private:
         local_runtime_.resize(model_.num_sites());
         for (std::size_t i = 0; i < model_.num_sites(); ++i) {
             auto& local_model = model_.locals()[i];
-            local_model.commit_trial_state();
+            local_model.commit();
             local_model.set_commit_rule(solve::CommitRule::automatic);
             local_model.finish_step(time);
             if (accepted_responses != nullptr &&
@@ -2596,7 +2596,7 @@ public:
             responses[i].site.frame = macro_state.site.frame;
 
             auto& local_model = model_.locals()[i];
-            local_model.commit_trial_state();
+            local_model.commit();
             local_model.set_commit_rule(solve::CommitRule::automatic);
             local_runtime_.save_accepted(
                 i,

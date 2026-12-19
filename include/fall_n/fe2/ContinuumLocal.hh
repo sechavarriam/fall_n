@@ -1439,11 +1439,6 @@ public:
         state_transfer_callback_ = std::move(cb);
     }
 
-    /// Commits the material history at the current solution; the same as commit().
-    void commit_trial_state() {
-        commit();
-    }
-
     /// Saves the state needed to undo the steps solved after this call.
     ///
     /// Once the model exists the checkpoint copies the solution and imposed vectors and the

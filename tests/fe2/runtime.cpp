@@ -167,7 +167,7 @@ struct RuntimeLocalResult {
 
 struct RuntimeLocalCheckpoint {
     int solve_calls{0};
-    int commit_trial_calls{0};
+    int commit_calls{0};
     int end_calls{0};
     bool auto_commit{true};
 };
@@ -177,7 +177,7 @@ struct RuntimeLocalModel {
 
     std::size_t parent_id{0};
     int solve_calls{0};
-    int commit_trial_calls{0};
+    int commit_calls{0};
     int end_calls{0};
     bool auto_commit{true};
     bool solve_converged{true};
@@ -225,9 +225,8 @@ struct RuntimeLocalModel {
         return response(w, h, 0.0).forces;
     }
 
-    void commit() {}
+    void commit() { ++commit_calls; }
     void revert() {}
-    void commit_trial_state() { ++commit_trial_calls; }
     void finish_step(double) { ++end_calls; }
     void set_commit_rule(fall_n::solve::CommitRule rule)
     {
@@ -236,13 +235,13 @@ struct RuntimeLocalModel {
 
     [[nodiscard]] checkpoint_type checkpoint() const
     {
-        return {solve_calls, commit_trial_calls, end_calls, auto_commit};
+        return {solve_calls, commit_calls, end_calls, auto_commit};
     }
 
     void restore(const checkpoint_type& checkpoint)
     {
         solve_calls = checkpoint.solve_calls;
-        commit_trial_calls = checkpoint.commit_trial_calls;
+        commit_calls = checkpoint.commit_calls;
         end_calls = checkpoint.end_calls;
         auto_commit = checkpoint.auto_commit;
     }

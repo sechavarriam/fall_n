@@ -131,7 +131,7 @@ struct LocalRun {
     out.response = model.response(kWidth, kHeight, 1.0e-6);
     out.applied_curvature = model.work().applied_curvature;
     out.secant_before_commit = model.secant_stiffness();
-    model.commit_trial_state();
+    model.commit();
     out.secant_after_commit = model.secant_stiffness();
     model.restore(checkpoint);
     out.secant_after_restore = model.secant_stiffness();

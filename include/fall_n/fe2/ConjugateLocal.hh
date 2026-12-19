@@ -567,7 +567,7 @@ struct DualState {
 /// solve the wrapper infers a curvature from M_y (DualForm), moves face B to it (remap_faces)
 /// and drives the wrapped model with the remapped faces, face A staying where the macro scale
 /// put it. The secants live in the checkpoint and are promoted when the trial state is
-/// committed (commit_trial_state, commit).
+/// committed (commit).
 ///
 /// fe2::Analysis detects optional capabilities of a local model with requires-expressions.
 /// Every optional member is constrained on the wrapped type having it, so the analysis compiles
@@ -1317,14 +1317,6 @@ public:
         inner_.revert();
         dual_.has_trial_curvature = false;
         dual_.has_trial_moment = false;
-    }
-
-    /// Commits the trial state of the wrapped model and promotes the secants of the last solve
-    /// (Downscaling::dual).
-    void commit_trial_state()
-    {
-        inner_.commit_trial_state();
-        promote_secant_();
     }
 
     /// Forwards the end of the step to the wrapped model.

@@ -311,9 +311,8 @@ struct ElasticSegmentModel {
         return face_b_resultants();
     }
 
-    void commit() { log("commit_state"); }
-    void revert() { log("revert_state"); }
-    void commit_trial_state() { log("commit_trial_state"); }
+    void commit() { log("commit"); }
+    void revert() { log("revert"); }
     void finish_step(double time) { log("end_of_step t=" + hex(time)); }
 
     void set_commit_rule(solve::CommitRule rule)
@@ -470,8 +469,8 @@ void test_t1_shutoff_equals_inner()
                 && r_bare.strain_ref == r_wrapped.strain_ref
                 && r_bare.status == r_wrapped.status;
         }
-        bare.commit_trial_state();
-        wrapped.commit_trial_state();
+        bare.commit();
+        wrapped.commit();
         bare.set_commit_rule(solve::CommitRule::automatic);
         wrapped.set_commit_rule(solve::CommitRule::automatic);
         bare.finish_step(0.0);
@@ -508,8 +507,8 @@ void test_t1_dual_consistent_equals_kinematic()
         const auto state = macro_state(strain, stiffness);
         const auto r_kin = drive(kinematic, faces, state);
         const auto r_dual = drive(dual, faces, state);
-        kinematic.commit_trial_state();
-        dual.commit_trial_state();
+        kinematic.commit();
+        dual.commit();
         worst = std::max(
             worst,
             (r_kin.forces - r_dual.forces).norm()
@@ -587,7 +586,7 @@ void test_t1_secant_bounds()
     const auto faces = faces_from_strain(kLength, strain);
     [[maybe_unused]] const auto r_stiff =
         drive(stiff, faces, macro_state(strain, section_stiffness(kD0)));
-    stiff.commit_trial_state();
+    stiff.commit();
     check(stiff.secant_stiffness() == 25.0 * kD0,
           "the promoted secant is bounded at 25 EI_e");
 
@@ -596,7 +595,7 @@ void test_t1_secant_bounds()
         dual_settings(kD0)};
     [[maybe_unused]] const auto r_soft =
         drive(soft, faces, macro_state(strain, section_stiffness(kD0)));
-    soft.commit_trial_state();
+    soft.commit();
     check(soft.secant_stiffness() == 0.02 * kD0,
           "the promoted secant is bounded at 0.02 EI_e");
 }
@@ -634,11 +633,11 @@ void test_t1_secant_rollback_and_promotion()
               && r_second.forces == r_first.forces,
           "after a restore, the next iteration uses the same secant");
 
-    dual.commit_trial_state();
+    dual.commit();
     check(close(dual.secant_stiffness(), 0.5 * kD0, 1.0e-15),
           "on commit the secant becomes M_local / imposed curvature");
     const double promoted = dual.secant_stiffness();
-    dual.commit_trial_state();
+    dual.commit();
     check(dual.secant_stiffness() == promoted,
           "committing twice without a solve does not change the secant");
 
@@ -657,9 +656,9 @@ void test_t1_secant_rollback_and_promotion()
 
     [[maybe_unused]] const auto r_fourth = drive(dual, faces, state);
     dual.revert();
-    dual.commit_trial_state();
+    dual.commit();
     check(dual.secant_stiffness() == promoted,
-          "revert_state discards the pending solve");
+          "revert discards the pending solve");
 }
 
 void test_t1_dual_misuse_is_reported()
@@ -1172,7 +1171,7 @@ template <typename ModelT>
     const auto faces = faces_from_strain(kLength, strain);
     const auto state = macro_state(strain, macro_stiffness);
     [[maybe_unused]] const auto response = drive(model, faces, state);
-    model.commit_trial_state();
+    model.commit();
     model.finish_step(0.0);
 
     fe2::WorkState out;
@@ -1498,7 +1497,7 @@ void test_station_dual()
               "and the moment of face B ends at M_macro + V L / 2");
         check(close(response.forces[4], state.forces[4], 1.0e-14),
               "the shear does not change with the remap");
-        dual.commit_trial_state();
+        dual.commit();
         check(close(dual.secant_stiffness(), kD0, 1.0e-14),
               "the promoted secant is the bending stiffness of the local model");
     }
@@ -1512,7 +1511,7 @@ void test_station_dual()
         for (int step = 0; step < 16; ++step) {
             const auto response = drive(dual, faces, state);
             returned = response.forces[1];
-            dual.commit_trial_state();
+            dual.commit();
         }
         const auto& sample = dual.work();
         const double midspan_moment =
@@ -1664,7 +1663,6 @@ struct BilinearBendingModel {
 
     void commit() { committed = trial; }
     void revert() { trial = committed; }
-    void commit_trial_state() { committed = trial; }
     void finish_step(double) {}
     void set_commit_rule(solve::CommitRule rule)
     {
@@ -1769,7 +1767,7 @@ template <typename ModelT>
     state.forces = Vec6::Zero();
     state.forces[1] = point.moment;
     const auto response = drive(model, faces, state);
-    model.commit_trial_state();
+    model.commit();
     model.finish_step(0.0);
     return response.forces[1];
 }
@@ -2056,7 +2054,7 @@ void test_anchor_algebra()
           "the recorder records what was handed up separately");
     check(r_anchored.tangent == r_free.tangent,
           "the anchor does not touch the tangent");
-    anchored.commit_trial_state();
+    anchored.commit();
     check(close(anchored.secant_stiffness(), kD0, 1.0e-15),
           "the secant is promoted with the unshifted moment");
 
@@ -2169,7 +2167,7 @@ template <typename ModelT>
         }
         path.converged = path.converged && closed;
         path.max_iterations = std::max(path.max_iterations, iteration);
-        model.commit_trial_state();
+        model.commit();
         model.finish_step(0.0);
         path.curvature.push_back(kappa);
         path.moment.push_back(moment);
@@ -2337,9 +2335,9 @@ void test_dual_hold()
         tracks_macro = tracks_macro
             && sample.applied_curvature == sample.kinematic_curvature
             && sample.num_solves == 1;
-        kinematic.commit_trial_state();
+        kinematic.commit();
         kinematic.finish_step(0.0);
-        held.commit_trial_state();
+        held.commit();
         held.finish_step(0.0);
     }
     check(same_faces, "held, it hands the local model the same faces as the "

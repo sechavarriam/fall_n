@@ -620,7 +620,7 @@ public:
         }
 
         if (result.converged && commit_rule_ == solve::CommitRule::automatic) {
-            commit_trial_state();
+            commit();
         }
         last_result_ = result;
         return result;
@@ -730,16 +730,9 @@ public:
         return response(width, height).forces;
     }
 
-    /// Commits the trial state of the last solve (commit_trial_state).
-    void commit() { commit_trial_state(); }
-    /// Restores a checkpoint of the current state onto itself. The trial state of the last solve
-    /// stays in place: the call does not return to the committed state that LocalModel asks
-    /// revert() for.
-    void revert() { restore(checkpoint()); }
-
     /// Makes the trial sample, response and material history of the last solve the committed
     /// ones, with the control vector of the sample. The patch keeps its own accepted boundary.
-    void commit_trial_state()
+    void commit()
     {
         committed_sample_ = trial_sample_;
         committed_response_ = last_response_;
@@ -749,6 +742,11 @@ public:
         has_committed_material_history_ = has_trial_material_history_;
         has_committed_control_ = true;
     }
+
+    /// Restores a checkpoint of the current state onto itself. The trial state of the last solve
+    /// stays in place: the call does not return to the committed state that LocalModel asks
+    /// revert() for.
+    void revert() { restore(checkpoint()); }
 
     /// Closes an accepted macro step: lets the patch activate automatic crack planes from the
     /// strain state of the trial sample (PlaneMode::automatic and hybrid), and advances the step

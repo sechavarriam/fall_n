@@ -47,7 +47,7 @@ public:
         /// Who commits the trial of solve_step.
         solve::CommitRule commit_rule{solve::CommitRule::automatic};
         int num_solves{0};                     ///< solve_step calls [-]
-        int num_commits{0};                    ///< commit_trial_state calls [-]
+        int num_commits{0};                    ///< commit calls [-]
         int num_finishes{0};                   ///< finish_step calls [-]
     };
 
@@ -75,8 +75,8 @@ private:
     bool has_trial_{false};
     /// Number of solve_step calls [-].
     int solve_calls_{0};
-    /// Number of commit_trial_state calls [-].
-    int commit_trial_calls_{0};
+    /// Number of commit calls [-].
+    int commit_calls_{0};
     /// Number of finish_step calls [-].
     int end_of_step_calls_{0};
 
@@ -180,7 +180,7 @@ public:
 
     /// Evaluates the law at the applied drive as the trial response.
     ///
-    /// With solve::CommitRule::automatic, the trial is committed at once (commit_trial_state).
+    /// With solve::CommitRule::automatic, the trial is committed at once (commit).
     ///
     /// \return a converged report; the pseudo-time argument is not used
     [[nodiscard]] AffineReport solve_step(double)
@@ -189,7 +189,7 @@ public:
         trial_response_ = build_response_(applied_driving_);
         has_trial_ = true;
         if (commit_rule_ == solve::CommitRule::automatic) {
-            commit_trial_state();
+            commit();
         }
         return {.converged = true};
     }
@@ -222,15 +222,15 @@ public:
         return active_response_();
     }
 
-    /// Commits the active response and the applied drive, and clears the trial.
+    /// Commits the active response and the applied drive, clears the trial and counts the call.
     ///
     /// Without a pending trial the committed response stays and only the drive is committed.
-    /// The commit counter does not change.
     void commit()
     {
         committed_response_ = active_response_();
         committed_driving_ = applied_driving_;
         has_trial_ = false;
+        ++commit_calls_;
     }
 
     /// Discards the trial: the applied drive and the trial response return to the committed
@@ -240,17 +240,6 @@ public:
         applied_driving_ = committed_driving_;
         trial_response_ = committed_response_;
         has_trial_ = false;
-    }
-
-    /// Commits the trial response and the applied drive, clears the trial and counts the call.
-    ///
-    /// \pre a trial is pending (not checked); otherwise the stored trial response is committed
-    void commit_trial_state()
-    {
-        committed_response_ = trial_response_;
-        committed_driving_ = applied_driving_;
-        has_trial_ = false;
-        ++commit_trial_calls_;
     }
 
     /// Counts the end of a macro step; the state does not change.
@@ -278,7 +267,7 @@ public:
             has_trial_,
             commit_rule_,
             solve_calls_,
-            commit_trial_calls_,
+            commit_calls_,
             end_of_step_calls_
         };
     }
@@ -295,7 +284,7 @@ public:
         has_trial_ = checkpoint.has_trial;
         commit_rule_ = checkpoint.commit_rule;
         solve_calls_ = checkpoint.num_solves;
-        commit_trial_calls_ = checkpoint.num_commits;
+        commit_calls_ = checkpoint.num_commits;
         end_of_step_calls_ = checkpoint.num_finishes;
     }
 
@@ -307,10 +296,10 @@ public:
 
     /// Number of solve_step calls [-].
     [[nodiscard]] int num_solves() const noexcept { return solve_calls_; }
-    /// Number of commit_trial_state calls [-].
+    /// Number of commit calls [-].
     [[nodiscard]] int num_commits() const noexcept
     {
-        return commit_trial_calls_;
+        return commit_calls_;
     }
     /// Number of finish_step calls [-].
     [[nodiscard]] int num_finishes() const noexcept

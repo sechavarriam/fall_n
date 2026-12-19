@@ -503,12 +503,6 @@ public:
         std::visit([](auto& model) { model.revert(); }, model_);
     }
 
-    /// Commits the trial state of the last solve of the held model (LocalModel protocol).
-    void commit_trial_state()
-    {
-        std::visit([](auto& model) { model.commit_trial_state(); }, model_);
-    }
-
     /// End-of-step hook of the held model after an accepted macro step.
     ///
     /// \param time  macro pseudo-time of the step [T or -]

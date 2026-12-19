@@ -30,10 +30,9 @@ concept StepSolvableSubscaleModel = requires(T& t, double pseudo_time)
 
 /// A subscale model with a committed state, a trial state and value checkpoints.
 ///
-/// - commit(): makes the current state (the trial state when there is one) the committed state.
+/// - commit(): makes the current state (the trial state when there is one) the committed state;
+///   the coupling analysis calls it when it accepts a step.
 /// - revert(): drops the trial state and the applied driving data, back to the committed state.
-/// - commit_trial_state(): commits the trial state of the last solve; the coupling analysis calls
-///   it when it accepts a step.
 /// - finish_step(time): end-of-step hook after that commit, at the macro pseudo-time `time`.
 /// - set_commit_rule(rule): with solve::CommitRule::automatic, solve_step commits its own trial
 ///   state; the two-way iteration sets solve::CommitRule::manual so that every iterate can be
@@ -49,7 +48,6 @@ concept CheckpointableSubscaleModel = requires(
 {
     { t.commit() };
     { t.revert() };
-    { t.commit_trial_state() };
     { t.finish_step(pseudo_time) };
     { t.set_commit_rule(commit_rule) };
     { t.checkpoint() }
