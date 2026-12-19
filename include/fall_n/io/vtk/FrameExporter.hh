@@ -55,10 +55,10 @@ namespace detail {
 template <typename T>
 struct is_beam : std::false_type {};
 
-/// True for the two-node 3D beam elem::Beam. AsmPolicy binds the third argument of elem::Beam,
-/// its kinematic policy; the fourth, the assembly policy, takes its default.
-template <typename BeamPolicy, typename AsmPolicy>
-struct is_beam<elem::Beam<BeamPolicy, 3, AsmPolicy>> : std::true_type {};
+/// True for every two-node 3D beam elem::Beam, whatever its kinematic formulation and its
+/// assembly policy.
+template <typename BeamPolicy, typename KinematicPolicy, typename AsmPolicy>
+struct is_beam<elem::Beam<BeamPolicy, 3, KinematicPolicy, AsmPolicy>> : std::true_type {};
 
 /// True for every N-node elem::TimoshenkoBeam.
 template <std::size_t N, typename BeamPolicy, typename AsmPolicy>
@@ -1482,9 +1482,10 @@ public:
 /// checks that every point array has one tuple per point before writing.
 ///
 /// \tparam ModelT             model whose element_type is elem::StructuralElement
-/// \tparam BeamProfileT       outline of the beam sections, a model of Outline
+/// \tparam BeamProfileT       outline of the beam sections, a model of Outline (checked at
+///                            compile time)
 /// \tparam ThicknessProfileT  samples through the shell thickness, a model of Thickness with a
-///                            static num_offsets()
+///                            static num_offsets() (the concept is checked at compile time)
 template <typename ModelT,
           typename BeamProfileT,
           typename ThicknessProfileT>
@@ -1497,6 +1498,11 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
     Vec displacement_{nullptr};
     /// Yield strain ε_y of the yield measures [-]; 0 omits them.
     double yield_strain_{0.0};
+
+    static_assert(Outline<BeamProfileT>,
+                  "BeamProfileT must satisfy BeamSectionProfileLike.");
+    static_assert(Thickness<ThicknessProfileT>,
+                  "ThicknessProfileT must satisfy ShellThicknessProfileLike.");
 
     /// Checks that every numeric point array of poly has one tuple per point.
     ///

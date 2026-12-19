@@ -536,6 +536,10 @@ fall_n_compile_fail(io vtm_thickness
     MATCH "static assertion failed: ThicknessProfileT must satisfy ShellThicknessProfileLike")
 fall_n_compile_fail(io thickness_samples
     MATCH "static assertion failed: ShellThicknessProfile needs at least two samples")
+fall_n_compile_fail(io mixed_outline
+    MATCH "static assertion failed: BeamProfileT must satisfy BeamSectionProfileLike")
+fall_n_compile_fail(io mixed_thickness
+    MATCH "static assertion failed: ThicknessProfileT must satisfy ShellThicknessProfileLike")
 fall_n_compile_pass(io ok)
 
 # Constitutive laws and material points.
