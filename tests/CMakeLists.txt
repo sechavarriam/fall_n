@@ -542,6 +542,13 @@ fall_n_compile_fail(io mixed_thickness
     MATCH "static assertion failed: ThicknessProfileT must satisfy ShellThicknessProfileLike")
 fall_n_compile_pass(io ok)
 
+# Control laws of the nonlinear analysis.
+fall_n_compile_fail(solve control_run
+    MATCH "static assertion failed: CS must satisfy solve::Control<CS, ModelType>")
+fall_n_compile_fail(solve control_begin
+    MATCH "static assertion failed: CS must satisfy solve::Control<CS, ModelType>")
+fall_n_compile_pass(solve ok)
+
 # Constitutive laws and material points.
 fall_n_compile_fail(mat plasticity_plane
     MATCH "static assertion failed: Plasticity supports the three-dimensional space")

@@ -1,0 +1,20 @@
+// Positive control of the control laws of NonlinearAnalysis: solve_incremental and
+// begin_incremental accept solve::LoadControl.
+
+#include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/solve/Control.hh>
+
+namespace {
+
+using SolidModel = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
+
+}  // namespace
+
+bool run(fall_n::NonlinearAnalysis<SolidModel>& analysis)
+{
+    analysis.begin_incremental(10, 4, fall_n::solve::LoadControl{});
+    return analysis.solve_incremental(10, 4, fall_n::solve::LoadControl{});
+}
