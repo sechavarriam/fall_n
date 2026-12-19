@@ -1165,13 +1165,13 @@ public:
 
     /// Recomputes the strain of every material point from displacement(), without committing.
     ///
-    /// It calls set_material_point_state on every element that has it (the continuum element);
+    /// It calls update_strains(model) on every element that has it (the continuum element);
     /// the others, the type-erased handles among them, are skipped. The analyses call it after
     /// a solve and restore() calls it, so that output reads the strains of the current u.
     void update_strains(){
         if constexpr (elem::StrainUpdating<element_type, Model>) {
             for (auto &element : elements_) {
-                element.set_material_point_state(*this);
+                element.update_strains(*this);
             }
         }
     }

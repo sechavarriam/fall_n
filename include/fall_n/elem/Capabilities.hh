@@ -226,7 +226,7 @@ template <typename E>
 concept Grouped = requires(E& e) { e.group(); };
 
 /// Element that recomputes the strain of its material points from the displacements of a
-/// model of type ModelType through set_material_point_state(model), without committing.
+/// model of type ModelType through update_strains(model), without committing.
 ///
 /// Model::update_strains calls it on every element when the element type models it.
 /// elem::Continuum models it.
@@ -235,7 +235,7 @@ concept Grouped = requires(E& e) { e.group(); };
 /// \tparam ModelType  model type that holds the displacements
 template <typename E, typename ModelType>
 concept StrainUpdating = requires(E& e, ModelType& model) {
-    e.set_material_point_state(model);
+    e.update_strains(model);
 };
 
 }  // namespace fall_n::elem

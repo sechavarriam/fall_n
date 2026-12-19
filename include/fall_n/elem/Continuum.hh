@@ -685,7 +685,7 @@ public:
   ///
   /// \param model  object whose displacement() returns a PETSc vector in the layout that
   ///               the DOF indices address
-  void set_material_point_state(const auto &model) {
+  void update_strains(const auto &model) {
     // Element DOFs read once, as commit reads them.
     Eigen::VectorXd u_e = gather(model.displacement());
 
