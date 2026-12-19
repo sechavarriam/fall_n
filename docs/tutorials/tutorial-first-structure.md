@@ -151,7 +151,7 @@ for (std::size_t id : {1ul, 3ul, 5ul, 7ul})       // the four x=1 corner nodes
     model.apply_node_force(id, total_force / 4.0, 0.0, 0.0);
 ```
 
-Constraints must exist **before** `setup()` because `setup()` bakes them into the `PetscSection` that defines the DOF layout — PETSc needs to know which DOFs are constrained when it sizes vectors and matrices. Loads go **after** `setup()` because `apply_node_force` writes into the nodal force vector that `setup()` creates.
+Constraints must exist **before** `setup()` because `setup()` bakes them into the `PetscSection` that defines the DOF layout — PETSc needs to know which DOFs are constrained when it sizes vectors and matrices. After `setup()` only the values of constrained DOFs may change; a call that would constrain another DOF throws `std::logic_error`. Loads may come before or after `setup()`: a load added before it waits, and `setup()` adds it into the nodal force vector it creates, in call order. `setup()` runs once, and the analyses call it themselves when the program has not.
 
 `fix(bc::OnPlane{.axis = 0, .at = val})` clamps *all* DOFs of every node on the plane $x = \text{val}$ (within the default $10^{-6}$ tolerance of `OnPlane`). Finer control is available at every granularity, all test-covered in `tests/test_boundary_conditions.cpp`:
 
