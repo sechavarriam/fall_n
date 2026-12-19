@@ -138,7 +138,7 @@ struct AnalyticJacobian {
 /// \tparam StepScale  ratio Δγ₀/h, > 0 (checked at compile time)
 template <int StepScale = 1000000>
 struct FdJacobian {
-    static_assert(StepScale > 0);
+    static_assert(StepScale > 0, "FdJacobian needs StepScale > 0");
 
     /// dr/dΔγ at Δγ by two or three evaluations of the residual policy [F/L²].
     ///

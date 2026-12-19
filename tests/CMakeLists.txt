@@ -553,6 +553,8 @@ fall_n_compile_fail(mat make_strain
     MATCH "static assertion failed: KinematicT must provide set_strain.v. or set_components.v.")
 fall_n_compile_fail(mat measures_plain
     MATCH "static assertion failed: A law that reads kin::Measures needs both stress.kin. and tangent.kin.")
+fall_n_compile_fail(mat newton_iterations
+    MATCH "static assertion failed: Newton needs MaxIterations > 0")
 fall_n_compile_fail(mat measures_driven
     MATCH "static assertion failed: A driven law that reads kin::Measures needs stress.kin, alpha.")
 fall_n_compile_pass(mat ok)

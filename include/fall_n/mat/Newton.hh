@@ -172,7 +172,7 @@ template <
     typename StepControlPolicyT = FullStep
 >
 struct Newton {
-    static_assert(MaxIterations > 0);
+    static_assert(MaxIterations > 0, "Newton needs MaxIterations > 0");
 
     /// Linear-solve policy that computes Δx.
     [[no_unique_address]] LinearSolvePolicyT linear{};

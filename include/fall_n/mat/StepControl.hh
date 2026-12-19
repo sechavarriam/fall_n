@@ -65,7 +65,7 @@ struct FullStep {
 /// \tparam MaxBacktracks  number of candidate steps, > 0 (checked at compile time)
 template <int MaxBacktracks = 8>
 struct Backtracking {
-    static_assert(MaxBacktracks > 0);
+    static_assert(MaxBacktracks > 0, "Backtracking needs MaxBacktracks > 0");
 
     /// Contraction factor c of the step, 0 < c < 1 (not checked) [-].
     double contraction{0.5};
