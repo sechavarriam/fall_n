@@ -121,8 +121,10 @@ concept Silenceable = requires(S& solver, solve::Notification notification) {
 /// point, and the two scales are coupled by a staggered fixed point over whole macro steps, not
 /// by a local solve inside every macro Newton iteration.
 ///
-/// \tparam MacroSolverT  macro analysis engine; models solve::Checkpointable. The two-way mode
-///                       also requires solve::TrialControllable (checked at compile time).
+/// \tparam MacroSolverT  macro analysis engine; models solve::Checkpointable and
+///                       solve::TrialControllable. The mode is chosen at run time, so every
+///                       analysis requires the trial-commit control that the two-way mode uses
+///                       to leave its macro steps as trial states and commit them itself.
 ///                       time_step(), set_time_step(), converged_reason(), num_iter(),
 ///                       residual_norm() and set_observer_notifications() are used when the
 ///                       engine has them. NonlinearAnalysis and DynamicAnalysis model it.
@@ -134,6 +136,7 @@ template <solve::Checkpointable MacroSolverT,
           typename MacroBridgeT,
           LocalModel LocalModelT,
           typename ExecutorT = SerialExecutor>
+    requires solve::TrialControllable<MacroSolverT>
 class Analysis {
     // OpenMPExecutor only with local models declared thread safe (thread_safe_local).
     static_assert(!std::is_same_v<std::remove_cvref_t<ExecutorT>, OpenMPExecutor>
@@ -904,13 +907,12 @@ private:
 
     /// Trial mode of the macro solver. With `enabled`, accepted macro steps stay trial states
     /// (solve::CommitRule::manual) and the observers of the solver are not notified; without,
-    /// the solver commits and notifies. Each part applies only when the solver has the member.
+    /// the solver commits and notifies. The observers are silenced only when the solver models
+    /// Silenceable.
     void set_macro_trial_mode_(bool enabled)
     {
-        if constexpr (solve::TrialControllable<MacroSolverT>) {
-            macro_solver_->set_commit_rule(
-                enabled ? solve::CommitRule::manual : solve::CommitRule::automatic);
-        }
+        macro_solver_->set_commit_rule(
+            enabled ? solve::CommitRule::manual : solve::CommitRule::automatic);
 
         if constexpr (Silenceable<MacroSolverT>) {
             macro_solver_->set_observer_notifications(
@@ -1639,9 +1641,6 @@ private:
     ///         scales are then left in the middle of the step
     bool perform_iterated_two_way_fe2_()
     {
-        static_assert(solve::TrialControllable<MacroSolverT>,
-            "IteratedTwoWayFE2 requires a macro solver with trial-commit control");
-
         if (two_way_failure_recovery_policy_.mode ==
             TwoWayFailureRecoveryMode::OneWayOnly)
         {

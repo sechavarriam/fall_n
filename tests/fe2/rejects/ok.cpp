@@ -1,6 +1,6 @@
 // Positive control of fe2::Analysis: OpenMPExecutor with AffineLocal, which declares
 // thread_safe_local; the default SerialExecutor with a local model that does not; and step()
-// with a macro solver that models solve::TrialControllable.
+// with a macro solver that models solve::TrialControllable, as every analysis requires.
 
 #include <fall_n/fe2/AffineLocal.hh>
 #include <fall_n/fe2/Analysis.hh>
