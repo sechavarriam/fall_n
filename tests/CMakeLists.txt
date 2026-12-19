@@ -491,6 +491,13 @@ fall_n_compile_fail(elem timoshenko_nodes
     MATCH "the expression .N >= 2 .with N = 1.. evaluated to .false")
 fall_n_compile_pass(elem ok)
 
+# FE2 coupling.
+fall_n_compile_fail(fe2 openmp_local
+    MATCH "static assertion failed: OpenMPExecutor runs local models concurrently and PETSc is not thread safe")
+fall_n_compile_fail(fe2 two_way_solver
+    MATCH "static assertion failed: IteratedTwoWayFE2 requires a macro solver with trial-commit control")
+fall_n_compile_pass(fe2 ok)
+
 # Consumer project.
 # A project outside this tree finds the installed package with find_package(fall_n 0.1),
 # builds and runs (tests/consumer). consumer.install installs into the build tree and
