@@ -513,6 +513,17 @@ fall_n_compile_fail(gauss void_integrand
     MATCH "static assertion failed: Quadrature requires a callable that returns a value")
 fall_n_compile_pass(gauss ok)
 
+# VTK export of frames.
+fall_n_compile_fail(io vtm_element
+    MATCH "static assertion failed: StructuralVTMExporter supports 3D beam and shell elements only")
+fall_n_compile_fail(io vtm_outline
+    MATCH "static assertion failed: BeamProfileT must satisfy BeamSectionProfileLike")
+fall_n_compile_fail(io vtm_thickness
+    MATCH "static assertion failed: ThicknessProfileT must satisfy ShellThicknessProfileLike")
+fall_n_compile_fail(io thickness_samples
+    MATCH "static assertion failed: ShellThicknessProfile needs at least two samples")
+fall_n_compile_pass(io ok)
+
 # Consumer project.
 # A project outside this tree finds the installed package with find_package(fall_n 0.1),
 # builds and runs (tests/consumer). consumer.install installs into the build tree and
