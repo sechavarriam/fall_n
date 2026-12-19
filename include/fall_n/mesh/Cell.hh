@@ -39,6 +39,34 @@
 
 namespace fall_n::mesh {
 
+/// Bound cell type that declares its topological dimension C::tdim.
+///
+/// A cell of a lower topological dimension than its space (a line or a surface in 3D) has to
+/// declare it; a cell type without tdim is full-dimensional. mesh::Lagrange, mesh::Serendipity
+/// and mesh::Simplex model it. detail::Holder reads tdim through it.
+///
+/// \tparam C  bound cell type
+template <typename C>
+concept Manifold = requires { C::tdim; };
+
+/// Bound cell type mapped from a reference cell, the nested type C::cell_type.
+///
+/// detail::Holder takes the face tables of a cell from its reference cell; a cell type without
+/// one has no faces. mesh::Lagrange, mesh::Serendipity and mesh::Simplex model it.
+///
+/// \tparam C  bound cell type
+template <typename C>
+concept Parametric = requires { typename C::cell_type; };
+
+/// Parametric cell type whose reference cell declares its number of faces,
+/// C::cell_type::num_faces.
+///
+/// detail::Holder::num_faces reads it.
+///
+/// \tparam C  bound cell type
+template <typename C>
+concept Faceted = Parametric<C> && requires { C::cell_type::num_faces; };
+
 namespace detail { // Implementation details of mesh::Cell.
 
     /// Virtual interface of a bound cell with its quadrature rule, the hidden side of Cell.
@@ -164,7 +192,8 @@ namespace detail { // Implementation details of mesh::Cell.
     ///                              mesh::Simplex. No concept checks it. It must provide dim,
     ///                              num_nodes, id, node_id, node_point, node, bind_point,
     ///                              bind_node, position, jacobian, shape and shape_derivative,
-    ///                              and may provide tdim and cell_type.
+    ///                              and may provide tdim (Manifold) and cell_type
+    ///                              (Parametric).
     /// \tparam IntegrationStrategy  quadrature rule; models gauss::Rule. Its reference cell
     ///                              must be that of ElementType (not checked): a rule on
     ///                              [−1, 1]^tdim for Lagrange and serendipity cells, a rule on
@@ -175,7 +204,7 @@ namespace detail { // Implementation details of mesh::Cell.
         
         /// Topological dimension of ElementType: its tdim, or dim when it declares none.
         static constexpr auto topological_dim = []() constexpr {
-            if constexpr (requires { ElementType::tdim; }) {
+            if constexpr (Manifold<ElementType>) {
                 return ElementType::tdim;
             } else {
                 return ElementType::dim; // A cell type without tdim is full-dimensional.
@@ -308,7 +337,7 @@ namespace detail { // Implementation details of mesh::Cell.
 
         /// Number of faces of the reference cell, cell_type::num_faces, or 0 without cell_type.
         std::size_t num_faces() const override {
-            if constexpr (requires { typename ElementType::cell_type; ElementType::cell_type::num_faces; }) {
+            if constexpr (Faceted<ElementType>) {
                 // Every reference cell has topological dimension ≥ 1, so num_faces is defined.
                 return ElementType::cell_type::num_faces;
             } else {
@@ -322,7 +351,7 @@ namespace detail { // Implementation details of mesh::Cell.
         std::size_t num_face_nodes(std::size_t f) const override {
             if constexpr (SimplexFamily<ElementType> || SerendipityFamily<ElementType>) {
                 return ElementType::cell_type::num_face_nodes(f);
-            } else if constexpr (requires { typename ElementType::cell_type; }) {
+            } else if constexpr (Parametric<ElementType>) {
                 using Faces = typename ElementType::cell_type::faces_type;
                 auto lookup = [&]<std::size_t... I>(std::index_sequence<I...>)
                     -> std::size_t
@@ -347,7 +376,7 @@ namespace detail { // Implementation details of mesh::Cell.
             if constexpr (SimplexFamily<ElementType> || SerendipityFamily<ElementType>) {
                 const auto entry = ElementType::cell_type::face_nodes(f);
                 return {entry.indices.begin(), entry.indices.begin() + entry.size};
-            } else if constexpr (requires { typename ElementType::cell_type; }) {
+            } else if constexpr (Parametric<ElementType>) {
                 using Faces = typename ElementType::cell_type::faces_type;
                 // Faces::node_indices is consteval, so it cannot take the runtime index f.
                 // The lambda evaluates it for every face at compile time into a static table
@@ -439,7 +468,7 @@ namespace detail { // Implementation details of mesh::Cell.
                     return nullptr;
                 }
             }
-            else if constexpr (requires { typename ElementType::cell_type; }) {
+            else if constexpr (Parametric<ElementType>) {
                 using RC = typename ElementType::cell_type;
 
                 // Factory signature: builds the face cell from (tag, face node ids).
@@ -475,7 +504,7 @@ namespace detail { // Implementation details of mesh::Cell.
         template <std::size_t FaceIdx>
         static std::unique_ptr<Interface<dim>>
         make_face_factory(std::size_t tag, std::span<PetscInt> node_ids)
-            requires (requires { typename ElementType::cell_type; } && !SimplexFamily<ElementType>)
+            requires (Parametric<ElementType> && !SimplexFamily<ElementType>)
         {
             using RC    = typename ElementType::cell_type;
             using Faces = typename RC::faces_type;
