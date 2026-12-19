@@ -290,6 +290,13 @@ fall_n_test(api element_concept
 fall_n_test(api deduction
     LIBS FULL  LABEL unit)
 
+# Full names of six composite types (tools/naming/type_names.cpp). The program only prints
+# them, for the naming record; it checks nothing.
+fall_n_test(api type_names
+    LIBS FULL  LABEL unit  LEGACY_MAIN
+    TARGET tool_type_names  NAME tools.type_names
+    SOURCE ${PROJECT_SOURCE_DIR}/tools/naming/type_names.cpp)
+
 fall_n_test(elem beam
     LIBS FULL  LABEL unit)
 
