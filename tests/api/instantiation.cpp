@@ -47,6 +47,9 @@ template class Truss<3, 2>;
 namespace fall_n {
 
 template class Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
+// The type-erased handles declare no element family, so these models leave it out.
+template class Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, 3>;
+template class Model<fall_n::elem::StructuralElement, fall_n::mat::Timoshenko3D, 6>;
 
 }  // namespace fall_n
 

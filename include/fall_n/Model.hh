@@ -139,6 +139,35 @@ struct ModelState {
 }  // namespace fall_n
 
 
+namespace fall_n::detail {
+
+/// Element family, kinematic formulation and support record that Model republishes; empty for
+/// an element type that declares none, such as the type-erased handles.
+///
+/// \tparam ElementType  element type of the model
+template <typename ElementType>
+struct FamilyTags {};
+
+/// The tags of an element type that models elem::FamilyTagged.
+///
+/// \tparam ElementType  element type of the model
+template <elem::FamilyTagged ElementType>
+struct FamilyTags<ElementType> {
+    /// Element family of ElementType (continuum solid, beam or shell).
+    static constexpr fall_n::kin::ElementFamilyKind element_family_kind =
+        ElementType::element_family_kind;
+    /// Kinematic formulation kind of ElementType.
+    static constexpr fall_n::kin::FormulationKind formulation_kind =
+        ElementType::formulation_kind;
+    /// Support record of formulation_kind for the element family of ElementType (runtime path,
+    /// tests, validation, recommendation).
+    static constexpr fall_n::kin::FamilyFormulationAuditScope family_formulation_audit_scope =
+        ElementType::family_formulation_audit_scope;
+};
+
+}  // namespace fall_n::detail
+
+
 namespace fall_n {
 
 /// Discrete model: the elements on a Domain, with their constraints, loads and PETSc storage.
@@ -163,7 +192,10 @@ namespace fall_n {
 /// elem::StructuralElement, which declares neither, so the model names both (FrameModel for
 /// frames).
 ///
-/// The model keeps a pointer to the domain, which must outlive it.
+/// The model keeps a pointer to the domain, which must outlive it. When the element type models
+/// elem::FamilyTagged, the model republishes its element_family_kind, formulation_kind and
+/// family_formulation_audit_scope (detail::FamilyTags); a model of type-erased handles has
+/// none of them.
 ///
 /// \tparam ElementType  element of the model, a FiniteElement stored by value in a std::vector
 /// \tparam Space        constitutive space of the material that the generating constructors copy
@@ -175,7 +207,7 @@ template <
     typename Space = typename ElementType::space_type,
     std::size_t Ndof = ElementType::ndof
     >
-class Model{
+class Model : public detail::FamilyTags<ElementType> {
 
 public:    
     /// Constitutive space of the model, Space.
@@ -205,17 +237,6 @@ public:
     /// Callback run on the domain after the elements declared the degrees of freedom of their
     /// nodes and before the section is laid out, so that it can add degrees of freedom of its own.
     using dof_hook_type     = std::function<void(fall_n::Domain<dim>&)>;
-    /// Element family of element_type (continuum solid, beam or shell). Reading it requires
-    /// element_type to declare it, which the type-erased handles do not.
-    static constexpr fall_n::kin::ElementFamilyKind element_family_kind =
-        element_type::element_family_kind;
-    /// Kinematic formulation kind of element_type; the same requirement applies.
-    static constexpr fall_n::kin::FormulationKind formulation_kind =
-        element_type::formulation_kind;
-    /// Support record of formulation_kind for the element family of element_type (runtime
-    /// path, tests, validation, recommendation); the same requirement applies.
-    static constexpr fall_n::kin::FamilyFormulationAuditScope family_formulation_audit_scope =
-        element_type::family_formulation_audit_scope;
     /// Copy made by checkpoint() and put back by restore().
     using checkpoint_type   = ModelCheckpoint<dim, container_type>;
 
