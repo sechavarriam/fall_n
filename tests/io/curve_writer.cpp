@@ -90,9 +90,11 @@ std::vector<fall_n::mat::CurveSample> sample_kent_park_curve() {
 }
 
 std::vector<fall_n::mat::CurveSample> sample_j2_curve() {
-    fall_n::mat::Instance<fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>, fall_n::mat::LastStrain> j2{
-        200000.0, 0.0, 420.0, 5000.0
-    };
+    fall_n::mat::Instance<fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>, fall_n::mat::LastStrain> j2{{
+        .E = 200000.0,
+        .nu = 0.0,
+        .sigma_y = 420.0,
+        .H = 5000.0}};
 
     const auto protocol = make_uniaxial_protocol(
         {0.0, 0.0008, 0.0018, 0.0035, 0.0050},

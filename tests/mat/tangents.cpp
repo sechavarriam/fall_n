@@ -548,7 +548,7 @@ TEST_CASE("Kent-Park tangent is exact on its smooth branches")
 TEST_CASE("J2 radial return tangent is consistent")
 {
     using Law = fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>;
-    const Law law{200000.0, 0.3, 250.0, 1000.0};
+    const Law law{{.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 1000.0}};
     check_exact(law, j2_probes<Law>(), kRelativeStep * 1.25e-3, 200.0);
 }
 
@@ -561,7 +561,7 @@ TEST_CASE("J2 Newton consistency return keeps the consistent tangent")
         fall_n::mat::AssociatedFlow,
         fall_n::mat::EquivalentYield,
         fall_n::mat::NewtonReturn<>>;
-    const Law law{200000.0, 0.3, 250.0, 1000.0};
+    const Law law{{.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 1000.0}};
     check_exact(law, j2_probes<Law>(), kRelativeStep * 1.25e-3, 200.0);
 }
 
@@ -572,7 +572,7 @@ TEST_CASE("J2 uniaxial-stress radial return tangent is consistent")
 {
     using Law = fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>;
     constexpr double E = 200000.0;
-    const Law law{E, 0.3, 250.0, 20000.0};
+    const Law law{{.E = E, .nu = 0.3, .sigma_y = 250.0, .H = 20000.0}};
     check_uniaxial_exact(law, j2_uniaxial_probes(250.0 / E),
                          kRelativeStep * 1.25e-3, 1.0e-3 * E);
 }
@@ -587,7 +587,7 @@ TEST_CASE("J2 uniaxial-stress Newton consistency return keeps the consistent tan
         fall_n::mat::EquivalentYield,
         fall_n::mat::NewtonReturn<>>;
     constexpr double E = 200000.0;
-    const Law law{E, 0.3, 250.0, 20000.0};
+    const Law law{{.E = E, .nu = 0.3, .sigma_y = 250.0, .H = 20000.0}};
     check_uniaxial_exact(law, j2_uniaxial_probes(250.0 / E),
                          kRelativeStep * 1.25e-3, 1.0e-3 * E);
 }

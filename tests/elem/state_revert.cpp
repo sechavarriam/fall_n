@@ -227,7 +227,7 @@ TEST_CASE("Material revert through type erasure") {
     // (TrialCommittedState) even where the relation's internal hardening
     // histories are not revertible; the call must not fail.
     double E = 200.0, nu = 0.3, sigma_y = 0.5, H = 10.0;
-    fall_n::mat::J2PlasticMaterial3D plastic_site{E, nu, sigma_y, H};
+    fall_n::mat::J2PlasticMaterial3D plastic_site{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
     fall_n::Material<Policy> mat_p{plastic_site, fall_n::mat::InelasticUpdate{}};
 
     (void)mat_p.stress(strain);

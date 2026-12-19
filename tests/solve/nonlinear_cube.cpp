@@ -569,7 +569,8 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
         fall_n::Domain<DIM> D;
         fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-        fall_n::mat::J2PlasticMaterial3D j2_inst{E_mod, nu, sigma_y, H_hard};
+        fall_n::mat::J2PlasticMaterial3D j2_inst{{.E = E_mod, .nu = nu, .sigma_y = sigma_y,
+                                                  .H = H_hard}};
         fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};

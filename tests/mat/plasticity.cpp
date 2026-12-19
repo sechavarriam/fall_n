@@ -266,7 +266,7 @@ TEST_CASE("plasticity relation return mapping and consistent tangent") {
     using PlRel = fall_n::mat::Plasticity<
         fall_n::mat::Solid3D, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
 
-    PlRel rel{200.0, 0.3, 0.250, 10.0};
+    PlRel rel{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
 
     // Elastic regime: the tangent equals the elastic tangent below yield.
     fall_n::mat::Strain<6> eps_small;
@@ -312,13 +312,14 @@ TEST_CASE("plasticity relation return mapping and consistent tangent") {
 // ─── J2PlasticityRelation alias ──────────────────────────────────────────────
 
 TEST_CASE("J2 aliases match the composed plasticity relation") {
-    // Alias construction: J2PlasticityRelation<3D>{E, ν, σ_y0, H}
-    fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> alias_relation{200.0, 0.3, 0.250, 10.0};
+    // Alias construction: J2Plasticity<Solid3D>{{.E, .nu, .sigma_y, .H}}
+    fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> alias_relation{
+        {.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
 
     // Explicit composition
     fall_n::mat::Plasticity<fall_n::mat::Solid3D, fall_n::mat::VonMises,
                        fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>
-        composed{200.0, 0.3, 0.250, 10.0};
+        composed{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
 
     // Both must produce identical stress and tangent
     fall_n::mat::Strain<6> eps;
@@ -335,7 +336,7 @@ TEST_CASE("J2 aliases match the composed plasticity relation") {
     CHECK(approx_equal(C_alias, C_composed));
 
     // Named material alias through MaterialInstance
-    fall_n::mat::J2PlasticMaterial3D mat{200.0, 0.3, 0.250, 10.0};
+    fall_n::mat::J2PlasticMaterial3D mat{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
     auto sigma_via_instance = mat.stress(eps);
     CHECK(approx_equal(sigma_via_instance.components(), sigma_composed.components()));
 
@@ -399,8 +400,8 @@ TEST_CASE("a custom yield function changes the response") {
     static_assert(fall_n::mat::YieldFunction<fall_n::mat::EquivalentYield, 6, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening>);
     static_assert(fall_n::mat::YieldFunction<OffsetYieldFunction<50>, 6, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening>);
 
-    StandardRel standard{200.0, 0.3, 0.250, 10.0};
-    ShiftedRel shifted{200.0, 0.3, 0.250, 10.0};
+    StandardRel standard{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
+    ShiftedRel shifted{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
 
     fall_n::mat::Strain<6> eps;
     eps.set_strain(
@@ -439,8 +440,8 @@ TEST_CASE("a custom return algorithm changes the response") {
     static_assert(fall_n::mat::ReturnMapping<fall_n::mat::RadialReturn, StandardRel>);
     static_assert(fall_n::mat::ReturnMapping<HalfStepReturnAlgorithm, HalfStepRel>);
 
-    StandardRel standard{200.0, 0.3, 0.250, 10.0};
-    HalfStepRel half_step{200.0, 0.3, 0.250, 10.0};
+    StandardRel standard{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
+    HalfStepRel half_step{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
 
     fall_n::mat::Strain<6> eps;
     eps.set_strain(
@@ -472,7 +473,7 @@ TEST_CASE("plasticity relation through Material type erasure") {
 
     using MatInst = fall_n::mat::Instance<PlRel, fall_n::mat::StrainHistory>;
 
-    MatInst instance{200.0, 0.3, 0.250, 10.0};
+    MatInst instance{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
 
     // Wrap in type-erasure
     fall_n::Material<fall_n::mat::Solid3D> mat{instance, fall_n::mat::InelasticUpdate{}};
@@ -485,7 +486,8 @@ TEST_CASE("plasticity relation through Material type erasure") {
 
     // Compare with the J2PlasticMaterial3D alias
     fall_n::Material<fall_n::mat::Solid3D> mat_j2{
-        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
+        fall_n::mat::J2PlasticMaterial3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
+        fall_n::mat::InelasticUpdate{}};
     auto sigma_j2 = mat_j2.stress(eps);
 
     CHECK(approx_equal(sigma.components(), sigma_j2.components()));
@@ -504,7 +506,8 @@ TEST_CASE("plasticity relation through Material type erasure") {
     fall_n::mat::Strain<6> eps_np;
     eps_np.set_strain(
         (Eigen::Vector<double, 6>() << 0.005, 0.005, -0.010, 0, 0, 0).finished());
-    fall_n::Material<fall_n::mat::Solid3D> mat_fresh{MatInst{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
+    fall_n::Material<fall_n::mat::Solid3D> mat_fresh{MatInst{{
+            .E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}}, fall_n::mat::InelasticUpdate{}};
     auto sigma_committed = mat.stress(eps_np);
     auto sigma_fresh_val = mat_fresh.stress(eps_np);
     double state_diff = (sigma_committed.components()
@@ -520,9 +523,11 @@ TEST_CASE("plasticity relation through Material type erasure") {
     // in type-erasure evolve independently after divergent commits.
 
     fall_n::Material<fall_n::mat::Solid3D> mat_a{
-        MatInst{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
+        MatInst{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
+        fall_n::mat::InelasticUpdate{}};
     fall_n::Material<fall_n::mat::Solid3D> mat_b{
-        MatInst{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
+        MatInst{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
+        fall_n::mat::InelasticUpdate{}};
 
     // Before any commit, they must agree
     auto sigma_a0 = mat_a.stress(eps);
@@ -552,7 +557,7 @@ TEST_CASE("external algorithmic state path") {
 
     static_assert(fall_n::mat::DrivenLaw<PlRel>);
 
-    PlRel rel{200.0, 0.3, 0.250, 10.0};
+    PlRel rel{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
     typename PlRel::state_type alpha{};
 
     fall_n::mat::Strain<6> eps_large;
@@ -569,7 +574,7 @@ TEST_CASE("external algorithmic state path") {
     // A typed constitutive site stores the algorithmic state at the site
     // level, not inside the relation.
     using MatInst = fall_n::mat::Instance<PlRel, fall_n::mat::LastStrain>;
-    MatInst site{200.0, 0.3, 0.250, 10.0};
+    MatInst site{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
     site.commit(eps_large);
 
     CHECK(site.state().eps_bar_p() > 1e-6);
@@ -580,7 +585,7 @@ TEST_CASE("external algorithmic state path") {
         (Eigen::Vector<double, 6>() << 0.005, 0.005, -0.010, 0, 0, 0).finished());
 
     auto sigma_site = site.stress(eps_np);
-    MatInst fresh_site{200.0, 0.3, 0.250, 10.0};
+    MatInst fresh_site{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
     auto sigma_fresh = fresh_site.stress(eps_np);
 
     // The site-level state affects the subsequent response.
@@ -689,10 +694,10 @@ TEST_CASE("Newton consistency algorithms match the standard radial return") {
         NewtonFDRel>);
     static_assert(fall_n::mat::ReturnMapping<fall_n::mat::ProblemReturn<>, GenericLocalRel>);
 
-    StandardRel standard{200.0, 0.3, 0.250, 10.0};
-    NewtonRel newton{200.0, 0.3, 0.250, 10.0};
-    NewtonFDRel newton_fd{200.0, 0.3, 0.250, 10.0};
-    GenericLocalRel generic_local{200.0, 0.3, 0.250, 10.0};
+    StandardRel standard{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
+    NewtonRel newton{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
+    NewtonFDRel newton_fd{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
+    GenericLocalRel generic_local{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
 
     fall_n::mat::Strain<6> eps;
     eps.set_strain(
@@ -745,8 +750,8 @@ TEST_CASE("uniaxial J2 is a uniaxial-stress law") {
     constexpr double E_t = E * H / (E + H);
 
     // Poisson's ratio does not enter, since the lateral strains are free.
-    const RadialRel radial{E, 0.3, sigma_y, H};
-    const NewtonRel newton{E, 0.3, sigma_y, H};
+    const RadialRel radial{{.E = E, .nu = 0.3, .sigma_y = sigma_y, .H = H}};
+    const NewtonRel newton{{.E = E, .nu = 0.3, .sigma_y = sigma_y, .H = H}};
     CHECK(radial.elastic_tangent()(0, 0) == E);
 
     for (const double sign : {1.0, -1.0}) {
@@ -780,7 +785,7 @@ TEST_CASE("uniaxial J2 is a uniaxial-stress law") {
 
 TEST_CASE("a committed plastic step with shear is reproduced at its strain") {
     using PlRel = fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>;
-    const PlRel rel{200000.0, 0.3, 250.0, 1000.0};
+    const PlRel rel{{.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 1000.0}};
 
     fall_n::mat::Strain<6> eps;
     eps.set_strain((Eigen::Vector<double, 6>()
@@ -819,8 +824,8 @@ TEST_CASE("a custom consistency residual changes the response") {
 
     static_assert(fall_n::mat::ConsistencyResidual<OffsetConsistencyResidual<5>, ShiftedResidualRel>);
 
-    NewtonRel standard{200.0, 0.3, 0.250, 10.0};
-    ShiftedResidualRel shifted{200.0, 0.3, 0.250, 10.0};
+    NewtonRel standard{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
+    ShiftedResidualRel shifted{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
 
     fall_n::mat::Strain<6> eps;
     eps.set_strain(
@@ -1301,7 +1306,7 @@ TEST_CASE("the consistency solve converges relative to the yield stress") {
 
     const VonMisesLaw<fall_n::mat::Solid3D, fall_n::mat::LinearIsotropicHardening,
                       fall_n::mat::NewtonReturn<>>
-        linear{200.0e9, 0.3, 250.0e6, 10.0e9};
+        linear{{.E = 200.0e9, .nu = 0.3, .sigma_y = 250.0e6, .H = 10.0e9}};
     const VoceHardening hardening{};
     const Voce3D<fall_n::mat::NewtonReturn<>> voce{200.0e9, 0.3, hardening};
 
@@ -1401,24 +1406,24 @@ TEST_CASE("constants without a response are rejected at construction") {
     const double nan = std::numeric_limits<double>::quiet_NaN();
 
     for (const double nu : {0.5, 0.6, -1.0, nan}) {
-        CHECK_THROWS_AS((Law3D{200.0, nu, 0.250, 10.0}), std::invalid_argument);
+        CHECK_THROWS_AS((Law3D{{.E = 200.0, .nu = nu, .sigma_y = 0.250, .H = 10.0}}), std::invalid_argument);
     }
     for (const double E : {0.0, -200.0, nan}) {
-        CHECK_THROWS_AS((Law3D{E, 0.3, 0.250, 10.0}), std::invalid_argument);
-        CHECK_THROWS_AS((Law1D{E, 0.3, 0.250, 10.0}), std::invalid_argument);
+        CHECK_THROWS_AS((Law3D{{.E = E, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}}), std::invalid_argument);
+        CHECK_THROWS_AS((Law1D{{.E = E, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}}), std::invalid_argument);
     }
 
     // Softening as steep as the elastic unloading: H = -3G in three dimensions and H = -E in
     // uniaxial stress leave the consistency equation without a root.
     const double E = 200.0;
     const double three_G = 3.0 * E / (2.0 * 1.3);
-    CHECK_THROWS_AS((Law3D{E, 0.3, 0.250, -three_G}), std::invalid_argument);
-    CHECK_THROWS_AS((Law1D{E, 0.3, 0.250, -E}), std::invalid_argument);
+    CHECK_THROWS_AS((Law3D{{.E = E, .nu = 0.3, .sigma_y = 0.250, .H = -three_G}}), std::invalid_argument);
+    CHECK_THROWS_AS((Law1D{{.E = E, .nu = 0.3, .sigma_y = 0.250, .H = -E}}), std::invalid_argument);
 
     // Milder softening and perfect plasticity are integrated.
-    CHECK_NOTHROW((Law3D{E, 0.3, 0.250, -0.9 * three_G}));
-    CHECK_NOTHROW((Law1D{E, 0.3, 0.250, -0.9 * E}));
-    CHECK_NOTHROW((Law3D{E, 0.499, 0.250, 0.0}));
+    CHECK_NOTHROW((Law3D{{.E = E, .nu = 0.3, .sigma_y = 0.250, .H = -0.9 * three_G}}));
+    CHECK_NOTHROW((Law1D{{.E = E, .nu = 0.3, .sigma_y = 0.250, .H = -0.9 * E}}));
+    CHECK_NOTHROW((Law3D{{.E = E, .nu = 0.499, .sigma_y = 0.250, .H = 0.0}}));
 }
 
 

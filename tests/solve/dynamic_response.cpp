@@ -585,7 +585,7 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
     double sy      = 0.05;
     double H       = 5.0;
 
-    fall_n::mat::J2PlasticMaterial3D j2_site{E_soft, nu_soft, sy, H};
+    fall_n::mat::J2PlasticMaterial3D j2_site{{.E = E_soft, .nu = nu_soft, .sigma_y = sy, .H = H}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};

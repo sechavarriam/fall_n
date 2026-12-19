@@ -98,7 +98,7 @@ TEST_CASE("J2 plasticity commit chain") {
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
 
-    fall_n::mat::J2Plasticity<Policy> plasticity(E, nu, sigma_y, H);
+    fall_n::mat::J2Plasticity<Policy> plasticity{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
 
     // ── Step 1: apply elastic strain (below yield) ──
     StateT strain_elastic{};
@@ -137,7 +137,7 @@ TEST_CASE("type-erased material with plasticity commit") {
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
 
-    fall_n::mat::J2PlasticMaterial3D site{E, nu, sigma_y, H};
+    fall_n::mat::J2PlasticMaterial3D site{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
 
     // Type-erase through Material<>
     fall_n::Material<Policy> mat(std::move(site), fall_n::mat::InelasticUpdate{});

@@ -335,8 +335,11 @@ TEST_CASE("uniaxial J2 plasticity under symmetric cycles") {
     constexpr double H  = 5000.0;     // linear isotropic hardening
     double ey = sy / E;
 
-    fall_n::mat::Instance<fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>, fall_n::mat::LastStrain> j2{
-        E, nu, sy, H};
+    fall_n::mat::Instance<fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>, fall_n::mat::LastStrain> j2{{
+        .E = E,
+        .nu = nu,
+        .sigma_y = sy,
+        .H = H}};
 
     // 3 symmetric cycles at ±3εy
     double amp = 3.0 * ey;

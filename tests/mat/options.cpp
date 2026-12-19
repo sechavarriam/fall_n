@@ -11,6 +11,7 @@
 #include <fall_n/mat/FixedCrackBand3D.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/Plasticity.hh>
 
 TEST_CASE("MenegottoPintoParameters defaults are the curvature and hardening defaults of the law") {
     const fall_n::mat::MenegottoPintoParameters defaults{};
@@ -138,4 +139,18 @@ TEST_CASE("CrackBandParameters and CyclicCrackBand3DOptions defaults are those o
     const fall_n::mat::CyclicCrackBand3D ignored{
         fall_n::mat::CrackBandParameters{}, {.de_vree_k = 0.5, .h_rel = -1.0, .fd_rtol = 0.0}};
     CHECK(ignored.options() == fall_n::mat::CyclicCrackBand3DOptions{});
+}
+
+TEST_CASE("PlasticityParameters defaults are zero and reach the J2 law") {
+    CHECK(fall_n::mat::PlasticityParameters{}
+          == fall_n::mat::PlasticityParameters{.E = 0.0, .nu = 0.0, .sigma_y = 0.0, .H = 0.0});
+
+    const fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> law{
+        {.E = 200.0, .nu = 0.3, .sigma_y = 0.25, .H = 10.0}};
+    CHECK(law.initial_yield_stress() == 0.25);
+    CHECK(law.hardening_modulus() == 10.0);
+    // the zero defaults leave E undefined, which the law rejects
+    CHECK_THROWS_AS(
+        (fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>{fall_n::mat::PlasticityParameters{}}),
+        std::invalid_argument);
 }

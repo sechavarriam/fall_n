@@ -263,7 +263,8 @@ using TrussModel = fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D
 using TrussSolver = fall_n::NonlinearAnalysis<TrussModel>;
 
 fall_n::Material<fall_n::mat::Uniaxial> bar_material(double yield) {
-    return fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::J2PlasticMaterial1D{bar_modulus, 0.3, yield, hardening},
+    return fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::J2PlasticMaterial1D{{
+            .E = bar_modulus, .nu = 0.3, .sigma_y = yield, .H = hardening}},
                                       fall_n::mat::InelasticUpdate{}};
 }
 
@@ -386,7 +387,8 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
         const fall_n::mat::Strain<6> p = strain6(4.0e-3, -1.5e-3, -1.0e-3, 1.0e-3, 0.0, 5.0e-4);
         check_law<fall_n::mat::Solid3D>(
             {"J2 plasticity 3D, radial return",
-             fall_n::Material<fall_n::mat::Solid3D>{fall_n::mat::J2PlasticMaterial3D{200000.0, 0.3, 250.0, 1000.0},
+             fall_n::Material<fall_n::mat::Solid3D>{fall_n::mat::J2PlasticMaterial3D{{
+                     .E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 1000.0}},
                                                 fall_n::mat::InelasticUpdate{}},
              {p, scaled(p, 0.5)},
              scaled(p, 1.2),
@@ -399,7 +401,8 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
         const fall_n::mat::Strain<6> p = strain6(4.0e-3, -1.5e-3, -1.0e-3, 1.0e-3, 0.0, 5.0e-4);
         check_law<fall_n::mat::Solid3D>(
             {"J2 plasticity 3D, Newton return",
-             fall_n::Material<fall_n::mat::Solid3D>{fall_n::mat::InelasticMaterial<Law>{200000.0, 0.3, 250.0, 1000.0},
+             fall_n::Material<fall_n::mat::Solid3D>{fall_n::mat::InelasticMaterial<Law>{
+                 {.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 1000.0}},
                                                 fall_n::mat::InelasticUpdate{}},
              {p, scaled(p, 0.5)},
              scaled(p, 1.2),
@@ -409,7 +412,8 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
         const double ey = 250.0 / 200000.0;
         check_law<fall_n::mat::Uniaxial>(
             {"J2 plasticity uniaxial",
-             fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::J2PlasticMaterial1D{200000.0, 0.3, 250.0, 20000.0},
+             fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::J2PlasticMaterial1D{{
+                     .E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 20000.0}},
                                         fall_n::mat::InelasticUpdate{}},
              {strain1(3.0 * ey), strain1(1.5 * ey)},
              strain1(3.6 * ey),

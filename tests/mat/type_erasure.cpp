@@ -190,7 +190,8 @@ TEST_CASE("elastic material through ElasticUpdate") {
 TEST_CASE("J2 plasticity through InelasticUpdate") {
 
     // J2 with E=200, ν=0.3, σ_y0=0.250, H=10
-    fall_n::mat::J2PlasticMaterial3D mat_instance{200.0, 0.3, 0.250, 10.0};
+    fall_n::mat::J2PlasticMaterial3D mat_instance{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250,
+                                                   .H = 10.0}};
 
     // Wrap with InelasticUpdate strategy
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_instance, fall_n::mat::InelasticUpdate{}};
@@ -261,7 +262,8 @@ TEST_CASE("J2 plasticity through InelasticUpdate") {
             .finished());
 
     fall_n::Material<fall_n::mat::Solid3D> mat_fresh{
-        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
+        fall_n::mat::J2PlasticMaterial3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
+        fall_n::mat::InelasticUpdate{}};
     auto sigma_fresh    = mat_fresh.stress(eps_np);
     auto sigma_commited = mat.stress(eps_np);
     double evolution_diff = (sigma_commited.components()
@@ -336,7 +338,8 @@ TEST_CASE("update strategies combine with elastic and inelastic materials") {
     // InelasticUpdate with inelastic material → OK
     {
         fall_n::Material<fall_n::mat::Solid3D> mat{
-            fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
+            fall_n::mat::J2PlasticMaterial3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
+            fall_n::mat::InelasticUpdate{}};
         fall_n::mat::Strain<6> eps;
         eps.set_strain(
             (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0.0, 0.0, 0.0)
@@ -349,7 +352,8 @@ TEST_CASE("update strategies combine with elastic and inelastic materials") {
     // (valid: you can use an inelastic model without committing state)
     {
         fall_n::Material<fall_n::mat::Solid3D> mat{
-            fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::ElasticUpdate{}};
+            fall_n::mat::J2PlasticMaterial3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
+            fall_n::mat::ElasticUpdate{}};
         fall_n::mat::Strain<6> eps;
         eps.set_strain(
             (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0.0, 0.0, 0.0)
@@ -365,7 +369,8 @@ TEST_CASE("update strategies combine with elastic and inelastic materials") {
 TEST_CASE("non-owning MaterialRef and MaterialConstRef views") {
 
     fall_n::Material<fall_n::mat::Solid3D> owner{
-        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
+        fall_n::mat::J2PlasticMaterial3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
+        fall_n::mat::InelasticUpdate{}};
 
     fall_n::mat::Strain<6> eps;
     eps.set_strain(
@@ -389,7 +394,8 @@ TEST_CASE("non-owning MaterialRef and MaterialConstRef views") {
 
     auto sigma_after_ref_commit = owner.stress(eps_np);
     fall_n::Material<fall_n::mat::Solid3D> fresh{
-        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
+        fall_n::mat::J2PlasticMaterial3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
+        fall_n::mat::InelasticUpdate{}};
     auto sigma_fresh = fresh.stress(eps_np);
     // MaterialRef must mutate the borrowed owner state
     CHECK((sigma_after_ref_commit.components() - sigma_fresh.components()).norm() > 1e-10);
@@ -415,7 +421,8 @@ TEST_CASE("non-owning MaterialRef and MaterialConstRef views") {
 TEST_CASE("read-only handle taken from a const MaterialRef views the same instance") {
 
     fall_n::Material<fall_n::mat::Solid3D> owner{
-        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
+        fall_n::mat::J2PlasticMaterial3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
+        fall_n::mat::InelasticUpdate{}};
     const fall_n::MaterialRef<fall_n::mat::Solid3D> view{owner};
 
     const auto handle = view.cref();
@@ -452,7 +459,8 @@ TEST_CASE("assignment rebinds a borrowed view to another instance") {
     fall_n::Material<fall_n::mat::Solid3D> elastic{
         fall_n::mat::ContinuumIsotropicElasticMaterial{100.0, 0.2}, fall_n::mat::ElasticUpdate{}};
     fall_n::Material<fall_n::mat::Solid3D> plastic{
-        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
+        fall_n::mat::J2PlasticMaterial3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
+        fall_n::mat::InelasticUpdate{}};
 
     fall_n::mat::Strain<6> eps;
     eps.set_strain(
@@ -501,10 +509,11 @@ TEST_CASE("an instance rejects a null shared law") {
 TEST_CASE("instances that share a driven law keep separate internal variables") {
 
     const auto law = std::make_shared<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>>(
-        200.0, 0.3, 0.250, 10.0);
+        fall_n::mat::PlasticityParameters{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0});
     fall_n::mat::J2PlasticMaterial3D loaded{law};
     const fall_n::mat::J2PlasticMaterial3D resting{law};
-    const fall_n::mat::J2PlasticMaterial3D virgin{200.0, 0.3, 0.250, 10.0};
+    const fall_n::mat::J2PlasticMaterial3D virgin{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250,
+                                                   .H = 10.0}};
     REQUIRE(loaded.shared_law() == resting.shared_law());
 
     fall_n::mat::Strain<6> eps;
@@ -660,8 +669,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        fall_n::mat::InelasticConstitutiveSite<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>> mat{
-            200.0, 0.3, 0.250, 10.0};
+        fall_n::mat::InelasticConstitutiveSite<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>> mat{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
         mat.set_strain(eps_a);
         mat.set_strain(eps_b);
         // Default inelastic constitutive sites retain only the latest committed state
@@ -671,8 +679,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        fall_n::mat::HistoryTrackingConstitutiveSite<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>> mat{
-            200.0, 0.3, 0.250, 10.0};
+        fall_n::mat::HistoryTrackingConstitutiveSite<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>> mat{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
         mat.set_strain(eps_a);
         mat.set_strain(eps_b);
         // Explicit history-tracking constitutive sites must still expose the latest state
@@ -680,8 +687,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        fall_n::mat::CircularHistoryConstitutiveSite<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>, 2> mat{
-            200.0, 0.3, 0.250, 10.0};
+        fall_n::mat::CircularHistoryConstitutiveSite<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>, 2> mat{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
         fall_n::mat::Strain<6> eps_c;
         eps_c.set_strain(
             (Eigen::Vector<double, 6>() << 0.003, 0.0, 0.0, 0.0, 0.0, 0.0)
@@ -714,11 +720,11 @@ TEST_CASE("custom constitutive integrator injection") {
             .finished());
 
     fall_n::Material<fall_n::mat::Solid3D> embedded{
-        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0},
+        fall_n::mat::J2PlasticMaterial3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
         fall_n::mat::EmbeddedInelasticConstitutiveIntegrator{}};
 
     fall_n::Material<fall_n::mat::Solid3D> kinematic_only{
-        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0},
+        fall_n::mat::J2PlasticMaterial3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
         KinematicOnlyCommitIntegrator{}};
 
     embedded.commit(eps);
@@ -728,7 +734,7 @@ TEST_CASE("custom constitutive integrator injection") {
     auto sigma_kinematic_only = kinematic_only.stress(eps_np);
 
     fall_n::Material<fall_n::mat::Solid3D> fresh{
-        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0},
+        fall_n::mat::J2PlasticMaterial3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
         fall_n::mat::EmbeddedInelasticConstitutiveIntegrator{}};
     auto sigma_fresh = fresh.stress(eps_np);
 

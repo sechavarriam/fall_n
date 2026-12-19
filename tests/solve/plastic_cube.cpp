@@ -110,7 +110,7 @@ static CurveRun run_j2_incremental() {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-    fall_n::mat::J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
+    fall_n::mat::J2PlasticMaterial3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -262,7 +262,7 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-    fall_n::mat::J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
+    fall_n::mat::J2PlasticMaterial3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -313,7 +313,7 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-    fall_n::mat::J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
+    fall_n::mat::J2PlasticMaterial3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -362,7 +362,7 @@ TEST_CASE("loading leaves accumulated plastic strain") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-    fall_n::mat::J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
+    fall_n::mat::J2PlasticMaterial3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};

@@ -389,7 +389,8 @@ static void test_7_gmsh_j2_small_strain() {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-    fall_n::mat::J2PlasticMaterial3D j2_inst{E_modulus, nu_poisson, sigma_y0, H_hardening};
+    fall_n::mat::J2PlasticMaterial3D j2_inst{{.E = E_modulus, .nu = nu_poisson, .sigma_y = sigma_y0,
+                                              .H = H_hardening}};
     fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
@@ -432,7 +433,8 @@ static void test_8_gmsh_tl_j2_incremental() {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-    fall_n::mat::J2PlasticMaterial3D j2_inst{E_modulus, nu_poisson, sigma_y0, H_hardening};
+    fall_n::mat::J2PlasticMaterial3D j2_inst{{.E = E_modulus, .nu = nu_poisson, .sigma_y = sigma_y0,
+                                              .H = H_hardening}};
     fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
@@ -489,7 +491,8 @@ static void test_9_elastic_vs_plastic() {
         fall_n::Domain<DIM> D;
         fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-        fall_n::mat::J2PlasticMaterial3D j2_inst{E_modulus, nu_poisson, sigma_y0, H_hardening};
+        fall_n::mat::J2PlasticMaterial3D j2_inst{{.E = E_modulus, .nu = nu_poisson,
+                                                  .sigma_y = sigma_y0, .H = H_hardening}};
         fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};

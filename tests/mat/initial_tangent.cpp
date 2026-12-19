@@ -166,7 +166,7 @@ TEST_CASE("the tangent without a strain does not change with the history of the 
         return k;
     }();
     using Solid = Material<mat::Solid3D>;
-    check_law("J2", Solid{mat::J2PlasticMaterial3D{200.0, 0.3, 0.1, 10.0}, mat::InelasticUpdate{}},
+    check_law("J2", Solid{mat::J2PlasticMaterial3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.1, .H = 10.0}}, mat::InelasticUpdate{}},
               tension);
     for (const auto& strain : {tension, compression}) {
         check_law("Ko-Bathe 3D",

@@ -72,6 +72,26 @@ concept VonMisesComposition =
     std::derived_from<Flow, AssociatedFlow> &&
     UnitSlopeYield<YieldFn>;
 
+/// Constants of a Plasticity law with a two-constant hardening law, such as
+/// LinearIsotropicHardening.
+///
+/// The fields follow the order of use: the elastic constants, then the initial yield stress and
+/// the hardening modulus. The defaults are zero; a law built from them is rejected, because
+/// E must be positive.
+struct PlasticityParameters {
+    /// Young's modulus E > 0 [F/L²]; 0 by default.
+    double E{0.0};
+    /// Poisson's ratio ν, −1 < ν < ½ in three dimensions [-]; 0 by default.
+    double nu{0.0};
+    /// Initial yield stress σ_y0 [F/L²]; 0 by default.
+    double sigma_y{0.0};
+    /// Hardening modulus H [F/L²]; 0 by default, perfect plasticity.
+    double H{0.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] constexpr bool operator==(const PlasticityParameters&) const = default;
+};
+
 /// Rate-independent small-strain plasticity law assembled from interchangeable parts.
 ///
 /// stress(ε, α) and tangent(ε, α) run the return map from the committed state α at the total
@@ -162,6 +182,8 @@ public:
     using state_type = PlasticState<
                                    strain_type::num_components,
                                    HardeningStateT>;
+    /// Constants of the law with a two-constant hardening law.
+    using parameters_type = PlasticityParameters;
 
     /// Number of Voigt components N: 6 in three dimensions, 1 in uniaxial stress.
     static constexpr std::size_t num_components   = strain_type::num_components;
@@ -753,21 +775,20 @@ public:
         build_elastic_tangent();
     }
 
-    /// Law from (E, ν, σ_y0, H), with Hardening{σ_y0, H} and default-constructed parts.
+    /// Law from its constants, with Hardening{σ_y0, H} and default-constructed parts, for
+    /// example J2Plasticity<Solid3D>{{.E = 200.0, .nu = 0.3, .sigma_y = 0.25, .H = 10.0}}.
     ///
     /// Available when Hardening is constructible from two doubles, as LinearIsotropicHardening
     /// is, and YieldF and Flow are default-constructible.
     ///
-    /// \param E         Young's modulus [F/L²]
-    /// \param nu        Poisson's ratio ν [-]
-    /// \param sigma_y0  initial yield stress σ_y0 [F/L²]
-    /// \param H         hardening modulus [F/L²]
+    /// \param parameters  E, ν, σ_y0 and H
     /// \throws std::invalid_argument  as the constructor from the parts does
-    constexpr Plasticity(double E, double nu, double sigma_y0, double H)
+    constexpr explicit Plasticity(const PlasticityParameters& parameters)
         requires std::constructible_from<Hardening, double, double>
               && std::default_initializable<YieldF>
               && std::default_initializable<Flow>
-        : Plasticity(E, nu, Hardening{sigma_y0, H})
+        : Plasticity(parameters.E, parameters.nu,
+                     Hardening{parameters.sigma_y, parameters.H})
     {}
 
     /// Law with zero moduli and default parts; assign a constructed law before evaluating it
@@ -847,7 +868,7 @@ namespace fall_n::mat {
 ///
 /// The yield function is EquivalentYield (f = q − σ_y) and the return algorithm RadialReturn,
 /// the defaults of mat::Plasticity. The law is constructible as
-/// J2Plasticity<P>{E, ν, σ_y0, H}.
+/// J2Plasticity<P>{{.E = E, .nu = ν, .sigma_y = σ_y0, .H = H}}.
 ///
 /// \tparam MaterialPolicy  Solid3D (ContinuumSpace<6>) or Uniaxial (ContinuumSpace<1>)
 template <class MaterialPolicy>
