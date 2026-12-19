@@ -281,6 +281,9 @@ fall_n_test(mesh msh_reader
 fall_n_test(mesh plex
     LIBS FULL  LABEL unit)
 
+fall_n_test(mesh model_life_cycle
+    LIBS FULL  LABEL unit)
+
 fall_n_test(math condense
     LIBS EIGEN  LABEL unit)
 
