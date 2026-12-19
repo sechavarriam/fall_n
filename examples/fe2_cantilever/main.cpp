@@ -161,7 +161,7 @@ std::optional<Eigen::Vector3d> run(std::string_view name,
     if (!analysis.initialize_local_models()) return std::nullopt;
 
     const std::array<double, 3> reference{E * A, E * Iy, E * Iz};
-    solver.begin_incremental(num_steps, 0);
+    solver.begin_incremental({.count = num_steps, .max_bisections = 0});
     for (int step = 1; step <= num_steps; ++step) {
         // A two-way step counts only when the exchange met the tolerance (stop reason
         // converged), not when the fallback regime accepted it.

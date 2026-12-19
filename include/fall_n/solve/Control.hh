@@ -64,17 +64,23 @@ struct LoadControl {
 ///
 /// \code
 /// // One degree of freedom: pushover of node 42, DOF 0, to 0.01
-/// DisplacementControl dc{42, 0, 0.01};
+/// DisplacementControl dc{{.node = 42, .dof = 0, .value = 0.01}};
 ///
 /// // Two degrees of freedom with half the reference load
-/// DisplacementControl dc{{{10, 0, 0.01}, {11, 0, 0.01}}, 0.5};
+/// DisplacementControl dc{{{.node = 10, .dof = 0, .value = 0.01},
+///                         {.node = 11, .dof = 0, .value = 0.01}}, 0.5};
 /// \endcode
 struct DisplacementControl {
     /// One controlled degree of freedom and the value it reaches at p = 1.
+    ///
+    /// The fields follow the order of use: the node, its degree of freedom and the value.
     struct Target {
-        std::size_t node;  ///< user id of the node, the key of Domain::node(id)
-        std::size_t dof;   ///< index of the degree of freedom within the node
-        double      value; ///< value at p = 1, [L] for a translation, [rad] for a rotation
+        /// User id of the node, the key of Domain::node(id); 0 by default.
+        std::size_t node{0};
+        /// Index of the degree of freedom within the node; 0 by default.
+        std::size_t dof{0};
+        /// Value at p = 1, [L] for a translation, [rad] for a rotation; 0 by default.
+        double value{0.0};
     };
 
     std::vector<Target> targets;  ///< controlled degrees of freedom
@@ -82,20 +88,17 @@ struct DisplacementControl {
 
     /// Controls one degree of freedom.
     ///
-    /// \param node    user id of the node
-    /// \param dof     index of the degree of freedom within the node
-    /// \param target  value at p = 1, [L] or [rad]
-    /// \param scale   factor of the proportional load [-]
-    DisplacementControl(std::size_t node, std::size_t dof,
-                        double target, double scale = 0.0)
-        : targets{{node, dof, target}}, load_scale{scale} {}
+    /// \param target      degree of freedom and its value at p = 1
+    /// \param load_scale  factor of the proportional load [-]; 0, the default, applies no load
+    DisplacementControl(Target target, double load_scale = 0.0)
+        : targets{target}, load_scale{load_scale} {}
 
     /// Controls several degrees of freedom.
     ///
-    /// \param dofs   controlled degrees of freedom with their values at p = 1
-    /// \param scale  factor of the proportional load [-]
-    DisplacementControl(std::vector<Target> dofs, double scale = 0.0)
-        : targets{std::move(dofs)}, load_scale{scale} {}
+    /// \param dofs        controlled degrees of freedom with their values at p = 1
+    /// \param load_scale  factor of the proportional load [-]; 0, the default, applies no load
+    DisplacementControl(std::vector<Target> dofs, double load_scale = 0.0)
+        : targets{std::move(dofs)}, load_scale{load_scale} {}
 
     /// Sets f_ext = p · load_scale · f_full and the prescribed value p · value of every target.
     ///

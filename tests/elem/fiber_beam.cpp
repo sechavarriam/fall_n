@@ -162,7 +162,7 @@ TEST_CASE("RC fiber cantilever converges with incremental SNES") {
     model.add_load(1, 0.0, 0.0, -0.05, 0.0, 0.0, 0.0);
 
     fall_n::NonlinearAnalysis solver{model};
-    const bool ok = solver.solve_incremental(8, 4);
+    const bool ok = solver.solve_incremental({.count = 8, .max_bisections = 4});
 
     const double uz = tip_uz(model, 1);
 

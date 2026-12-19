@@ -460,7 +460,7 @@ Eigen::MatrixXd stiffness_damping(double P)
     if (P != 0.0) {
         model.add_load(1, 0.0, 0.0, P, 0.0, 0.0, 0.0);
         NonlinearAnalysis preload{model};
-        REQUIRE(preload.solve_incremental(4, 4));
+        REQUIRE(preload.solve_incremental({.count = 4, .max_bisections = 4}));
     }
 
     DynamicAnalysis dynamics{model};

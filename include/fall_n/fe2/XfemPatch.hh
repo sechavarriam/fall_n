@@ -830,8 +830,7 @@ public:
                         }
                     });
                 ok = analysis.solve_incremental(
-                    steps,
-                    max_bisections,
+                    {.count = steps, .max_bisections = max_bisections},
                     std::move(scheme));
             } else {
                 ok = analysis.solve();

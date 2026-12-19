@@ -59,7 +59,7 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     }
 
     fall_n::NonlinearAnalysis analysis{model};
-    analysis.begin_incremental(1, 0, fall_n::solve::LoadControl{});
+    analysis.begin_incremental({.count = 1, .max_bisections = 0}, fall_n::solve::LoadControl{});
 
     auto initial = analysis.copy_solution();
     const auto result = fall_n::solve::bordered::newton(

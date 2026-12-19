@@ -122,7 +122,7 @@ using PhaseGate = std::function<bool(const PhaseResult&)>;
 /// fall_n::DynamicAnalysis seismic{model};
 /// fall_n::solve::AnalysisDirector director;
 /// director.add_phase("gravity", [&](const fall_n::solve::Handoff&) {
-///     gravity.solve_incremental(10);
+///     gravity.solve_incremental({.count = 10});
 ///     return gravity.handoff();
 /// });
 /// director.add_phase("seismic", [&](const fall_n::solve::Handoff& prev) {

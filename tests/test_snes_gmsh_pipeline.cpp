@@ -247,7 +247,7 @@ static void test_3_gmsh_tl_svk_incremental() {
     apply_z_traction(M, 50.0);  // 10× larger load → geometric NL matters
 
     fall_n::NonlinearAnalysis nl{M};
-    nl.solve_incremental(5);
+    nl.solve_incremental({.count = 5});
 
     auto reason = nl.converged_reason();
     check(reason > 0, "SNES converged (all 5 load steps)");
@@ -277,7 +277,7 @@ static void test_4_gmsh_tl_nh_incremental() {
     apply_z_traction(M, 50.0);
 
     fall_n::NonlinearAnalysis nl{M};
-    nl.solve_incremental(5);
+    nl.solve_incremental({.count = 5});
 
     auto reason = nl.converged_reason();
     check(reason > 0, "SNES converged (all 5 load steps)");
@@ -365,7 +365,7 @@ static void test_6_gmsh_ul_nh_incremental() {
     apply_z_traction(M, 50.0);
 
     fall_n::NonlinearAnalysis nl{M};
-    nl.solve_incremental(5);
+    nl.solve_incremental({.count = 5});
 
     auto reason = nl.converged_reason();
     check(reason > 0, "SNES converged (all 5 load steps)");
@@ -404,7 +404,7 @@ static void test_7_gmsh_j2_small_strain() {
     apply_z_traction(M, 100.0);
 
     fall_n::NonlinearAnalysis nl{M};
-    nl.solve_incremental(20);
+    nl.solve_incremental({.count = 20});
 
     auto reason = nl.converged_reason();
     std::cout << "  SNES converged reason: " << static_cast<int>(reason) << "\n";
@@ -443,7 +443,7 @@ static void test_8_gmsh_tl_j2_incremental() {
     apply_z_traction(M, 100.0);
 
     fall_n::NonlinearAnalysis nl{M};
-    nl.solve_incremental(20);
+    nl.solve_incremental({.count = 20});
 
     auto reason = nl.converged_reason();
     std::cout << "  SNES converged reason: " << static_cast<int>(reason) << "\n";
@@ -501,7 +501,7 @@ static void test_9_elastic_vs_plastic() {
         apply_z_traction(M, 100.0);
 
         fall_n::NonlinearAnalysis nl{M};
-        nl.solve_incremental(20);
+        nl.solve_incremental({.count = 20});
         check(nl.converged_reason() > 0, "Plastic solve converged");
         max_uz_plastic = max_z_displacement(M);
     }

@@ -110,7 +110,7 @@ TEST_CASE("single static phase") {
     fall_n::solve::AnalysisDirector director;
     director.add_phase("gravity", [&](const fall_n::solve::Handoff&) {
         NLA nl{*f.model};
-        bool ok = nl.solve_incremental(5);
+        bool ok = nl.solve_incremental({.count = 5});
         CHECK(ok);
         return nl.handoff();
     });
@@ -143,7 +143,7 @@ TEST_CASE("two phases thread the state") {
     fall_n::solve::AnalysisDirector director;
     director.add_phase("phase1", [&](const fall_n::solve::Handoff&) {
         NLA nl{*f.model};
-        nl.begin_incremental(10);  // dp = 0.1
+        nl.begin_incremental({.count = 10});  // dp = 0.1
         nl.step_to(0.5);
         auto st = nl.handoff();
         phase1_time = st.time;
@@ -156,7 +156,7 @@ TEST_CASE("two phases thread the state") {
         CHECK(std::abs(prev.time - 0.5) < 1e-12);
 
         NLA nl{*f.model};
-        nl.begin_incremental(10);
+        nl.begin_incremental({.count = 10});
         // Continue from where phase1 left off (model state persists)
         nl.step_to(1.0);
         return nl.handoff();
@@ -204,7 +204,7 @@ TEST_CASE("static preload followed by dynamic excitation") {
     fall_n::solve::AnalysisDirector director;
 
     director.add_phase("preload", [&](const fall_n::solve::Handoff&) {
-        bool ok = nl.solve_incremental(5);
+        bool ok = nl.solve_incremental({.count = 5});
         CHECK(ok);
         return nl.handoff();
     });
@@ -279,7 +279,7 @@ TEST_CASE("director continues after a failing phase when asked to") {
     NLFixture f;
     director.add_phase("recovery", [&](const fall_n::solve::Handoff&) {
         NLA nl{*f.model};
-        nl.solve_incremental(3);
+        nl.solve_incremental({.count = 3});
         return nl.handoff();
     });
 
@@ -304,7 +304,7 @@ TEST_CASE("phase gate runs or skips a phase") {
 
     director.add_phase("preload", [&](const fall_n::solve::Handoff&) {
         NLA nl{*f.model};
-        nl.solve_incremental(3);
+        nl.solve_incremental({.count = 3});
         return nl.handoff();
     });
 
@@ -331,7 +331,7 @@ TEST_CASE("phase gate runs or skips a phase") {
     fall_n::solve::AnalysisDirector director2;
     director2.add_phase("partial_load", [&](const fall_n::solve::Handoff&) {
         NLA nl{*f2.model};
-        nl.begin_incremental(10);
+        nl.begin_incremental({.count = 10});
         nl.step_to(0.3);  // only reach p=0.3
         return nl.handoff();
     });
@@ -366,7 +366,7 @@ TEST_CASE("report summary counts succeeded and failed phases") {
 
     director.add_phase("ok1", [&](const fall_n::solve::Handoff&) {
         NLA nl{*f1.model};
-        nl.solve_incremental(3);
+        nl.solve_incremental({.count = 3});
         return nl.handoff();
     });
 
@@ -377,7 +377,7 @@ TEST_CASE("report summary counts succeeded and failed phases") {
 
     director.add_phase("ok2", [&](const fall_n::solve::Handoff&) {
         NLA nl{*f2.model};
-        nl.solve_incremental(3);
+        nl.solve_incremental({.count = 3});
         return nl.handoff();
     });
 
@@ -420,7 +420,7 @@ TEST_CASE("three-phase pipeline") {
 
     // Phase 1: static preload
     director.add_phase("preload", [&](const fall_n::solve::Handoff&) {
-        nl_pre.solve_incremental(5);
+        nl_pre.solve_incremental({.count = 5});
         return nl_pre.handoff();
     });
 
@@ -439,7 +439,7 @@ TEST_CASE("three-phase pipeline") {
         CHECK(prev.displacement != nullptr);
         CHECK(prev.velocity != nullptr);
 
-        nl_post.solve_incremental(3);
+        nl_post.solve_incremental({.count = 3});
         return nl_post.handoff();
     });
 
@@ -464,7 +464,7 @@ TEST_CASE("phase timing is positive for real computation") {
     fall_n::solve::AnalysisDirector director;
     director.add_phase("timed", [&](const fall_n::solve::Handoff&) {
         NLA nl{*f.model};
-        nl.solve_incremental(5);
+        nl.solve_incremental({.count = 5});
         return nl.handoff();
     });
 

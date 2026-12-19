@@ -249,7 +249,7 @@ TEST_CASE("incremental solve commit chain over three steps") {
         M.add_load(id, f_per_node, 0.0, 0.0);
 
     fall_n::NonlinearAnalysis nl{M};
-    bool all_ok = nl.solve_incremental(3);
+    bool all_ok = nl.solve_incremental({.count = 3});
     CHECK(all_ok);
 
     // Verify solution is non-trivial

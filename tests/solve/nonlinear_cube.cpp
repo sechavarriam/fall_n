@@ -495,7 +495,7 @@ TEST_CASE("total-Lagrangian SVK converges incrementally under a large load") {
     apply_z_traction(M, large_load);  // large load for finite deformation
 
     fall_n::NonlinearAnalysis nl{M};
-    bool ok = nl.solve_incremental(5);  // 5 steps, auto-bisection
+    bool ok = nl.solve_incremental({.count = 5});  // 5 steps, auto-bisection
 
     REQUIRE(ok);
 
@@ -534,7 +534,7 @@ TEST_CASE("total-Lagrangian Neo-Hookean converges incrementally under a large lo
     apply_z_traction(M, large_load);
 
     fall_n::NonlinearAnalysis nl{M};
-    bool ok = nl.solve_incremental(10, 4);  // 10 steps, 4 bisection levels
+    bool ok = nl.solve_incremental({.count = 10, .max_bisections = 4});  // 10 steps, 4 bisection levels
 
     REQUIRE(ok);
 
@@ -579,7 +579,7 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
         apply_z_traction(M, load);
 
         fall_n::NonlinearAnalysis nl{M};
-        bool ok = nl.solve_incremental(20, 4);
+        bool ok = nl.solve_incremental({.count = 20, .max_bisections = 4});
 
         REQUIRE(ok);
 
@@ -640,7 +640,7 @@ TEST_CASE("bisection recovers a large total-Lagrangian SVK step") {
 
     fall_n::NonlinearAnalysis nl{M};
     // Only 2 steps → Δλ = 0.5 each → likely needs bisection
-    bool ok = nl.solve_incremental(2, 5);  // 5 bisection levels
+    bool ok = nl.solve_incremental({.count = 2, .max_bisections = 5});  // 5 bisection levels
 
     REQUIRE(ok);
 

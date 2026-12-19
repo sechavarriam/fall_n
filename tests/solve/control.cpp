@@ -60,7 +60,7 @@ TEST_CASE("default load control solves the load steps") {
     fall_n::NonlinearAnalysis nl{M};
 
     // The overload without a scheme uses pure load scaling.
-    bool ok = nl.solve_incremental(3);
+    bool ok = nl.solve_incremental({.count = 3});
     CHECK(ok);
 
     PetscReal norm;
@@ -85,7 +85,7 @@ TEST_CASE("explicit load control solves the load steps") {
 
     fall_n::NonlinearAnalysis nl{M};
 
-    bool ok = nl.solve_incremental(3, 4, fall_n::solve::LoadControl{});
+    bool ok = nl.solve_incremental({.count = 3, .max_bisections = 4}, fall_n::solve::LoadControl{});
     CHECK(ok);
 
     PetscReal norm;
@@ -131,7 +131,7 @@ TEST_CASE("displacement control on a single dof") {
         CHECK(std::abs(imposed - expected) < 1e-10);
         CHECK(std::abs(total_state - expected) < 1e-10);
     });
-    bool ok = nl.solve_incremental(5, 4, fall_n::solve::DisplacementControl{1, 0, target_disp});
+    bool ok = nl.solve_incremental({.count = 5, .max_bisections = 4}, fall_n::solve::DisplacementControl{{.node = 1, .dof = 0, .value = target_disp}});
     CHECK(ok);
 
     // The state is non-trivial under displacement control.
@@ -188,7 +188,7 @@ TEST_CASE("displacement control on several dofs") {
     };
 
     fall_n::NonlinearAnalysis nl{M};
-    bool ok = nl.solve_incremental(4, 4, dc);
+    bool ok = nl.solve_incremental({.count = 4, .max_bisections = 4}, dc);
     CHECK(ok);
 
     PetscReal norm;
@@ -283,7 +283,7 @@ TEST_CASE("custom control from a lambda") {
         }
     );
 
-    bool ok = nl.solve_incremental(5, 4, scheme);
+    bool ok = nl.solve_incremental({.count = 5, .max_bisections = 4}, scheme);
     CHECK(ok);
 
     PetscReal norm;
@@ -344,7 +344,7 @@ TEST_CASE("trial residual and tangent evaluation") {
         M.add_load(id, f_per_node, 0.0, 0.0);
 
     fall_n::NonlinearAnalysis nl{M};
-    nl.begin_incremental(4, 2, fall_n::solve::LoadControl{});
+    nl.begin_incremental({.count = 4, .max_bisections = 2}, fall_n::solve::LoadControl{});
 
     auto trial_u = nl.copy_solution();
     auto residual = nl.make_vector();

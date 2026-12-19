@@ -273,7 +273,7 @@ TEST_CASE("total Lagrangian SVK converges under incremental loading") {
     apply_uniaxial_tension(M, 2.0);
 
     fall_n::NonlinearAnalysis nl{M};
-    nl.solve_incremental(5);  // 5 load steps
+    nl.solve_incremental({.count = 5});  // 5 load steps
 
     REQUIRE(nl.converged_reason() > 0);
 
@@ -301,7 +301,7 @@ TEST_CASE("total Lagrangian Neo-Hookean converges under incremental loading") {
     apply_uniaxial_tension(M, 2.0);
 
     fall_n::NonlinearAnalysis nl{M};
-    nl.solve_incremental(5);
+    nl.solve_incremental({.count = 5});
 
     REQUIRE(nl.converged_reason() > 0);
 

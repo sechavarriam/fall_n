@@ -526,7 +526,7 @@ class ContinuumLocal {
         //  This class writes the imposed vector itself; the control law of the inner analysis
         //  only zeroes the external forces.
         engine_nl_->begin_incremental(
-            1, 0,
+            {.count = 1, .max_bisections = 0},
             solve::make_control([](double, Vec, Vec f_ext, MixedModel*) {
                 VecSet(f_ext, 0.0);
             }));

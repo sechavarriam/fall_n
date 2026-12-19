@@ -119,7 +119,8 @@ Run roll_up(ModelT& model, std::size_t lateral, double top, const std::vector<do
             run.tips[k] = {length + u[0], u[lateral]};
         }
     });
-    solver.solve_incremental(static_cast<int>(std::lround(top * steps)), bisections);
+    solver.solve_incremental({.count = static_cast<int>(std::lround(top * steps)),
+                              .max_bisections = bisections});
     run.reached = solver.time() * top;
     return run;
 }

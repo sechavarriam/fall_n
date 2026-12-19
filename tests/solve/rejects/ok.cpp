@@ -15,6 +15,7 @@ using SolidModel = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
 
 bool run(fall_n::NonlinearAnalysis<SolidModel>& analysis)
 {
-    analysis.begin_incremental(10, 4, fall_n::solve::LoadControl{});
-    return analysis.solve_incremental(10, 4, fall_n::solve::LoadControl{});
+    analysis.begin_incremental({.count = 10, .max_bisections = 4}, fall_n::solve::LoadControl{});
+    return analysis.solve_incremental({.count = 10, .max_bisections = 4},
+                                      fall_n::solve::LoadControl{});
 }

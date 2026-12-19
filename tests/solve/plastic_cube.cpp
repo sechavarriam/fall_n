@@ -98,7 +98,7 @@ static CurveRun run_elastic_reference() {
         run.curve.push_back({step, lambda, uz});
     });
 
-    run.ok = nl.solve_incremental(20);
+    run.ok = nl.solve_incremental({.count = 20});
     run.final_uz = max_z_displacement(M);
     return run;
 }
@@ -128,7 +128,7 @@ static CurveRun run_j2_incremental() {
         run.curve.push_back({step, lambda, uz});
     });
 
-    run.ok = nl.solve_incremental(20, 4);
+    run.ok = nl.solve_incremental({.count = 20, .max_bisections = 4});
     run.final_uz = max_z_displacement(M);
     return run;
 }
@@ -272,7 +272,7 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
     apply_z_traction(M, 5.0);
 
     fall_n::NonlinearAnalysis nl{M};
-    bool ok = nl.solve_incremental(10, 4);
+    bool ok = nl.solve_incremental({.count = 10, .max_bisections = 4});
     CHECK(ok);
 
     // Snapshot from the first element, first GP
@@ -325,7 +325,7 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
     fall_n::NonlinearAnalysis nl{M};
 
     // ── Solve 5 increments and commit ──
-    bool ok = nl.solve_incremental(5, 4);
+    bool ok = nl.solve_incremental({.count = 5, .max_bisections = 4});
     CHECK(ok);
 
     double uz_after_load = max_z_displacement(M);
@@ -373,7 +373,7 @@ TEST_CASE("loading leaves accumulated plastic strain") {
     apply_z_traction(M, 3.0);
 
     fall_n::NonlinearAnalysis nl{M};
-    bool ok_load = nl.solve_incremental(10, 4);
+    bool ok_load = nl.solve_incremental({.count = 10, .max_bisections = 4});
     CHECK(ok_load);
 
     // The model is not unloaded. Material state lives in the elements and is

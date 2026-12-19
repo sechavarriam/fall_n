@@ -501,7 +501,7 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
 TEST_CASE("a load step that fails and is retried gives bitwise the direct path") {
     // Direct path: two half steps, each solved within the iteration limit.
     BarPair direct;
-    REQUIRE(direct.solver->solve_incremental(2, 0));
+    REQUIRE(direct.solver->solve_incremental({.count = 2, .max_bisections = 0}));
     CHECK(direct.solver->report().num_failures == 0);
     const Outcome reference = observe(*direct.solver);
     REQUIRE(reference.displacement.size() == 1);
@@ -515,14 +515,14 @@ TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
     // The full step does fail within the iteration limit, so the runs below retry it.
     {
         BarPair full;
-        CHECK_FALSE(full.solver->solve_incremental(1, 0));
+        CHECK_FALSE(full.solver->solve_incremental({.count = 1, .max_bisections = 0}));
         CHECK(full.solver->report().num_failures == 1);
     }
 
     // Bisection after the failed step: [0, 1] fails, then [0, 1/2] and [1/2, 1].
     {
         BarPair bisected;
-        const bool solved = bisected.solver->solve_incremental(1, 1);
+        const bool solved = bisected.solver->solve_incremental({.count = 1, .max_bisections = 1});
         CHECK(solved);
         const auto& diagnostics = bisected.solver->report();
         CHECK(diagnostics.num_failures == 1);
@@ -538,7 +538,7 @@ TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
         TrussSolver::StepOptions adaptation;
         adaptation.enabled = true;
         cut.solver->set_step_options(adaptation);
-        const bool solved = cut.solver->solve_incremental(1, 0);
+        const bool solved = cut.solver->solve_incremental({.count = 1, .max_bisections = 0});
         CHECK(solved);
         const auto& diagnostics = cut.solver->report();
         CHECK(diagnostics.num_failures == 1);

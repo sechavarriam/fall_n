@@ -318,7 +318,7 @@ TEST_CASE("revert after a converged SNES solve") {
         M.add_load(id, f_per_node, 0.0, 0.0);
 
     fall_n::NonlinearAnalysis nl{M};
-    bool ok = nl.solve_incremental(2);
+    bool ok = nl.solve_incremental({.count = 2});
     REQUIRE(ok);
 
     // A non-trivial solution exists after the solve.

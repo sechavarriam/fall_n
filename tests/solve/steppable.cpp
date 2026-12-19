@@ -187,7 +187,7 @@ TEST_CASE("nonlinear analysis advances one step at a time") {
     NLFixture f;
     NLA nl{*f.model};
 
-    nl.begin_incremental(5);  // 5 steps → dp = 0.2
+    nl.begin_incremental({.count = 5});  // 5 steps → dp = 0.2
 
     bool ok = nl.step();
     CHECK(ok);
@@ -208,7 +208,7 @@ TEST_CASE("nonlinear analysis step_n advances n increments") {
     NLFixture f;
     NLA nl{*f.model};
 
-    nl.begin_incremental(10);  // dp = 0.1
+    nl.begin_incremental({.count = 10});  // dp = 0.1
 
     auto verdict = nl.step_n(5);
     CHECK(verdict == fall_n::solve::StepVerdict::proceed);
@@ -229,7 +229,7 @@ TEST_CASE("nonlinear analysis step_to advances to a control parameter") {
     NLFixture f;
     NLA nl{*f.model};
 
-    nl.begin_incremental(10);  // dp = 0.1
+    nl.begin_incremental({.count = 10});  // dp = 0.1
 
     auto verdict = nl.step_to(0.3);
     CHECK(verdict == fall_n::solve::StepVerdict::proceed);
@@ -250,7 +250,7 @@ TEST_CASE("nonlinear analysis pauses at requested times") {
     NLFixture f;
     NLA nl{*f.model};
 
-    nl.begin_incremental(10);  // dp = 0.1
+    nl.begin_incremental({.count = 10});  // dp = 0.1
 
     // Pause at p = 0.3 and p = 0.7
     auto dir = fall_n::solve::pause_at<ModelT>({0.3, 0.7});
@@ -278,7 +278,7 @@ TEST_CASE("nonlinear analysis pauses on a custom condition") {
     NLFixture f;
     NLA nl{*f.model};
 
-    nl.begin_incremental(10);  // dp = 0.1
+    nl.begin_incremental({.count = 10});  // dp = 0.1
 
     // Pause when step count reaches 4
     auto dir = fall_n::solve::pause_on(
@@ -299,7 +299,7 @@ TEST_CASE("nonlinear analysis increment size changes at runtime") {
     NLFixture f;
     NLA nl{*f.model};
 
-    nl.begin_incremental(10);  // dp = 0.1
+    nl.begin_incremental({.count = 10});  // dp = 0.1
     CHECK(std::abs(nl.time_step() - 0.1) < 1e-14);
 
     // Take 2 steps at dp = 0.1  →  p = 0.2
@@ -319,7 +319,7 @@ TEST_CASE("nonlinear analysis step_to clamps the target under a large increment"
     NLFixture f;
     NLA nl{*f.model};
 
-    nl.begin_incremental(10);  // nominal dp = 0.1
+    nl.begin_incremental({.count = 10});  // nominal dp = 0.1
     nl.set_time_step(0.25);
 
     const auto verdict = nl.step_to(0.3);
@@ -339,7 +339,7 @@ TEST_CASE("step-by-step nonlinear analysis matches solve_incremental") {
     // ── Batch solve ─────────────────────────────────────────────
     NLFixture f1;
     NLA nl1{*f1.model};
-    bool ok1 = nl1.solve_incremental(N);
+    bool ok1 = nl1.solve_incremental({.count = N});
     CHECK(ok1);
 
     PetscReal norm1;
@@ -348,7 +348,7 @@ TEST_CASE("step-by-step nonlinear analysis matches solve_incremental") {
     // ── Step-by-step solve ──────────────────────────────────────
     NLFixture f2;
     NLA nl2{*f2.model};
-    nl2.begin_incremental(N);
+    nl2.begin_incremental({.count = N});
     for (int i = 0; i < N; ++i) {
         bool ok = nl2.step();
         INFO("step " << i + 1);
@@ -371,7 +371,7 @@ TEST_CASE("nonlinear analysis state snapshot") {
     NLFixture f;
     NLA nl{*f.model};
 
-    nl.begin_incremental(5);
+    nl.begin_incremental({.count = 5});
     nl.step_n(3);
 
     auto state = nl.handoff();

@@ -34,6 +34,7 @@
 #include <fall_n/solve/Profile.hh>
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/Steppable.hh>
+#include <fall_n/solve/Steps.hh>
 
 namespace fall_n {
 
@@ -1554,8 +1555,11 @@ public:
     }
 
     /// Incremental solve under load control, with solve::LoadControl.
-    bool solve_incremental(int num_steps, int max_bisections = 4) {
-        return solve_incremental(num_steps, max_bisections, solve::LoadControl{});
+    ///
+    /// \param steps  requested steps and bisection levels
+    /// \return true when every requested step was accepted
+    bool solve_incremental(solve::Steps steps) {
+        return solve_incremental(steps, solve::LoadControl{});
     }
 
     /// Incremental solve of p from 0 to 1 in num_steps requested steps under a control law.
@@ -1568,21 +1572,23 @@ public:
     /// max_bisections levels; with StepOptions on, the step is also cut back. The run stops at
     /// the first requested step that still fails, which is undone as a whole.
     ///
-    /// Examples: `solve_incremental(10)`; `solve_incremental(20, 4, solve::LoadControl{})`;
-    /// `solve_incremental(20, 4, solve::DisplacementControl{...})`;
-    /// `solve_incremental(10, 4, solve::make_control(law))`.
+    /// Examples: `solve_incremental({.count = 10})`;
+    /// `solve_incremental({.count = 20, .max_bisections = 4}, solve::LoadControl{})`;
+    /// `solve_incremental({.count = 20}, solve::DisplacementControl{...})`;
+    /// `solve_incremental({.count = 10}, solve::make_control(law))`.
     ///
-    /// \tparam CS            control law modeling solve::Control<CS, ModelType> (checked)
-    /// \param num_steps      number of requested steps; positive (not checked)
-    /// \param max_bisections bisection levels allowed per sub-increment
-    /// \param scheme         control law, moved into the analysis
+    /// \tparam CS     control law modeling solve::Control<CS, ModelType> (checked)
+    /// \param steps   requested steps, count positive (not checked), and bisection levels
+    /// \param scheme  control law, moved into the analysis
     /// \return true when every requested step was accepted
     template <typename CS>
-    bool solve_incremental(int num_steps, int max_bisections, CS scheme) {
+    bool solve_incremental(solve::Steps steps, CS scheme) {
         static_assert(solve::Control<CS, ModelType>,
             "CS must satisfy solve::Control<CS, ModelType>");
 
-        begin_incremental(num_steps, max_bisections, std::move(scheme));
+        const int num_steps = steps.count;
+        const int max_bisections = steps.max_bisections;
+        begin_incremental(steps, std::move(scheme));
         bool all_ok = true;
 
         trace(util::Level::info,
@@ -1861,8 +1867,10 @@ private:
 public:
 
     /// Starts the incremental path under load control, with solve::LoadControl.
-    void begin_incremental(int num_steps, int max_bisections = 4) {
-        begin_incremental(num_steps, max_bisections, solve::LoadControl{});
+    ///
+    /// \param steps  requested steps and bisection levels of the run
+    void begin_incremental(solve::Steps steps) {
+        begin_incremental(steps, solve::LoadControl{});
     }
 
     /// Starts the incremental path: p = 0, Δp = 1 / num_steps, and the control law installed.
@@ -1874,14 +1882,16 @@ public:
     /// the f_ext found at the call: after the first setup() that is Model::loads(), but after
     /// an earlier incremental run it is what the control law of that run left in f_ext.
     ///
-    /// \tparam CS            control law modeling solve::Control<CS, ModelType> (checked)
-    /// \param num_steps      number of requested steps of the run; positive (not checked)
-    /// \param max_bisections bisection levels allowed per sub-increment
-    /// \param scheme         control law, moved into the analysis
+    /// \tparam CS     control law modeling solve::Control<CS, ModelType> (checked)
+    /// \param steps   requested steps of the run, count positive (not checked), and bisection
+    ///                levels allowed per sub-increment
+    /// \param scheme  control law, moved into the analysis
     template <typename CS>
-    void begin_incremental(int num_steps, int max_bisections, CS scheme) {
+    void begin_incremental(solve::Steps steps, CS scheme) {
         static_assert(solve::Control<CS, ModelType>,
             "CS must satisfy solve::Control<CS, ModelType>");
+        const int num_steps = steps.count;
+        const int max_bisections = steps.max_bisections;
 
         setup();
         VecSet(u_, 0.0);

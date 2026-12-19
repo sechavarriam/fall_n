@@ -392,7 +392,8 @@ public:
                 VecScale(model->prescribed(), p);     // scale them to p · u_bc
             });
 
-        bool ok = nl.solve_incremental(NUM_STEPS, MAX_BISECT, displacement_scheme);
+        bool ok = nl.solve_incremental({.count = NUM_STEPS, .max_bisections = MAX_BISECT},
+                                       displacement_scheme);
 
         VecDestroy(&u_full);
 
@@ -582,7 +583,8 @@ public:
                 VecScale(model->prescribed(), p);
             });
 
-        bool ok = nl.solve_incremental(NUM_STEPS, MAX_BISECT, displacement_scheme);
+        bool ok = nl.solve_incremental({.count = NUM_STEPS, .max_bisections = MAX_BISECT},
+                                       displacement_scheme);
 
         VecDestroy(&u_full);
 

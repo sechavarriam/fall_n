@@ -423,7 +423,7 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") 
 
     // Phase 1: static preload (gravity)
     director.add_phase("preload", [&](const fall_n::solve::Handoff&) {
-        nl_pre.solve_incremental(5);
+        nl_pre.solve_incremental({.count = 5});
         return nl_pre.handoff();
     });
 

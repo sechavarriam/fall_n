@@ -376,6 +376,9 @@ fall_n_test(elem state_revert
 fall_n_test(solve control
     LIBS FULL  LABEL unit)
 
+fall_n_test(solve options
+    LIBS FULL  LABEL unit)
+
 fall_n_test(solve dynamic_stepping
     LIBS FULL  LABEL unit)
 

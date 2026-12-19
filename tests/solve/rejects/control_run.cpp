@@ -16,5 +16,5 @@ struct NoApply {};
 
 bool run(fall_n::NonlinearAnalysis<SolidModel>& analysis)
 {
-    return analysis.solve_incremental(10, 4, NoApply{});
+    return analysis.solve_incremental({.count = 10, .max_bisections = 4}, NoApply{});
 }

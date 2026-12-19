@@ -541,7 +541,7 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
     analysis.set_section_dimensions(kWidth, kHeight);
 
     REQUIRE(analysis.initialize_local_models());
-    solver.begin_incremental(kLoadSteps, 0);
+    solver.begin_incremental({.count = kLoadSteps, .max_bisections = 0});
     for (int step = 1; step <= kLoadSteps; ++step) {
         INFO("load step " << step);
         REQUIRE(analysis.step());

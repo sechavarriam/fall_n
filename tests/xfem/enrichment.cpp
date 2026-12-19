@@ -1104,8 +1104,7 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
 
     fall_n::NonlinearAnalysis analysis{model};
     const bool ok = analysis.solve_incremental(
-        2,
-        2,
+        {.count = 2, .max_bisections = 2},
         fall_n::solve::DisplacementControl{std::move(controls)});
     // Global XFEM solid participates in a PETSc/SNES displacement-control solve.
     CHECK(ok);
@@ -1298,8 +1297,7 @@ void check_direct_tension_bvp(const fall_n::xfem::CohesiveParameters& law,
             reaction.push_back(top_reaction);
         });
     const bool ok = analysis.solve_incremental(
-        steps,
-        4,
+        {.count = steps, .max_bisections = 4},
         fall_n::solve::DisplacementControl{std::move(controls)});
     INFO("direct tension boundary value problem, " << label);
     // Converges through softening to full separation.
