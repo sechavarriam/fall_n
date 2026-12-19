@@ -157,7 +157,7 @@ Deflection solve_plate(int cells, double t) {
     }
     D.build();
 
-    fall_n::mat::MindlinShellMaterial section{young, poisson, t};
+    fall_n::mat::MindlinShellMaterial section{{.E = young, .nu = poisson, .t = t}};
     fall_n::Material<fall_n::mat::Shell3D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};
 
@@ -332,7 +332,7 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
         }
     }
     D.build();
-    fall_n::mat::MindlinShellMaterial section{young, poisson, thick};
+    fall_n::mat::MindlinShellMaterial section{{.E = young, .nu = poisson, .t = thick}};
     fall_n::Material<fall_n::mat::Shell3D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};
     model.setup();

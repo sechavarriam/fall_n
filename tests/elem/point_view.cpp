@@ -53,7 +53,8 @@ TEST_CASE("material point forwards the coordinate view") {
 }
 
 TEST_CASE("material section forwards the integration point view") {
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{200e9, 80e9, 0.01, 8.33e-6, 8.33e-6, 1.41e-5};
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{{.E = 200e9, .G = 80e9, .A = 0.01,
+                                                        .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
     fall_n::ConstitutiveHandle<fall_n::mat::TimoshenkoBeamConstitutiveSpace3D> material{mat_instance, fall_n::mat::ElasticUpdate{}};
     fall_n::elem::SectionConstitutiveSite<fall_n::mat::TimoshenkoBeamConstitutiveSpace3D> ms(std::move(material));
 

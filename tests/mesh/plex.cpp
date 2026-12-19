@@ -98,15 +98,18 @@ TEST_CASE("DMPlex labels capture the mixed topology") {
 TEST_CASE("structural model layout puts the DOFs on depth-zero vertices") {
     auto domain = make_mixed_domain();
 
-    fall_n::mat::TimoshenkoBeamMaterial3D beam_relation{
-        21000.0, 8000.0, 0.40 * 0.40,
-        0.40 * 0.40 * 0.40 * 0.40 / 12.0,
-        0.40 * 0.40 * 0.40 * 0.40 / 12.0,
-        0.02, 5.0 / 6.0, 5.0 / 6.0
-    };
+    fall_n::mat::TimoshenkoBeamMaterial3D beam_relation{{
+        .E = 21000.0,
+        .G = 8000.0,
+        .A = 0.40 * 0.40,
+        .Iy = 0.40 * 0.40 * 0.40 * 0.40 / 12.0,
+        .Iz = 0.40 * 0.40 * 0.40 * 0.40 / 12.0,
+        .J = 0.02,
+        .ky = 5.0 / 6.0,
+        .kz = 5.0 / 6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> beam_material{beam_relation, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::mat::MindlinShellMaterial shell_relation{26000.0, 0.20, 0.18};
+    fall_n::mat::MindlinShellMaterial shell_relation{{.E = 26000.0, .nu = 0.20, .t = 0.18}};
     fall_n::Material<fall_n::mat::Shell3D> shell_material{shell_relation, fall_n::mat::ElasticUpdate{}};
 
     StructuralModel::container_type elements;

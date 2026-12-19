@@ -358,8 +358,14 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
         Domain<3> domain;
         build_line(domain, 2, 3.2);
         const Material<mat::Timoshenko3D> section{
-            mat::TimoshenkoBeamMaterial3D{30000.0, 12500.0, 0.25, 5.2e-3, 5.2e-3, 8.8e-3,
-                                          5.0 / 6.0, 5.0 / 6.0},
+            mat::TimoshenkoBeamMaterial3D{{.E = 30000.0,
+                                          .G = 12500.0,
+                                          .A = 0.25,
+                                          .Iy = 5.2e-3,
+                                          .Iz = 5.2e-3,
+                                          .J = 8.8e-3,
+                                          .ky = 5.0 / 6.0,
+                                          .kz = 5.0 / 6.0}},
             mat::ElasticUpdate{}};
         elem::Beam<mat::Timoshenko3D, 3, kin::beam::Corotational> element{&domain.cell(0),
                                                                            section};
@@ -378,7 +384,7 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
         domain.build();
         elem::MITC4<mat::Shell3D, kin::shell::detail::Corotational> element{
             &domain.cell(0),
-            Material<mat::Shell3D>{mat::MindlinShellMaterial{30000.0, 0.2, 0.1},
+            Material<mat::Shell3D>{mat::MindlinShellMaterial{{.E = 30000.0, .nu = 0.2, .t = 0.1}},
                                    mat::ElasticUpdate{}}};
         check_element("corotational shell", domain, element,
                       {rigid_rotation(domain, Eigen::Vector3d{0.4, 0.0, 0.0})});

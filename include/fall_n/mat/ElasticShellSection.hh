@@ -2,10 +2,10 @@
 
 /// \file
 /// Elastic section law of a Reissner–Mindlin shell. mat::ElasticShellSection fills the 8 × 8
-/// block-diagonal section tangent of mat::detail::LinearElastic<Shell3D> from the Young's modulus
-/// E, the Poisson's ratio ν, the thickness t and the transverse shear correction factor k of a
-/// homogeneous isotropic shell. Implements the plate constitutive law of
-/// [Oñate2013_StructuralFEM2].
+/// block-diagonal section tangent of mat::detail::LinearElastic<Shell3D> from its constants
+/// mat::ShellParameters: the Young's modulus E, the Poisson's ratio ν, the thickness t and the
+/// transverse shear correction factor k of a homogeneous isotropic shell. Implements the plate
+/// constitutive law of [Oñate2013_StructuralFEM2].
 
 #include <iostream>
 #include <ostream>
@@ -14,6 +14,24 @@
 #include <fall_n/mat/detail/LinearElastic.hh>
 
 namespace fall_n::mat {
+
+/// Constants of the elastic shell section ElasticShellSection.
+///
+/// The fields follow the order of use: E, ν and t, then the shear correction factor. The
+/// properties have no meaningful default; a section built from the zero defaults has D = 0.
+struct ShellParameters {
+    /// Young's modulus E [F/L²]; 0 by default.
+    double E{0.0};
+    /// Poisson's ratio ν, −1 < ν < 1 [-]; 0 by default.
+    double nu{0.0};
+    /// Shell thickness t > 0 [L]; 0 by default.
+    double t{0.0};
+    /// Transverse shear correction factor k [-]; 5/6 by default.
+    double k{5.0 / 6.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] constexpr bool operator==(const ShellParameters&) const = default;
+};
 
 /// Elastic section law of a homogeneous isotropic Reissner–Mindlin shell, s = D e.
 ///
@@ -41,6 +59,8 @@ public:
     using Base::stress_type;
     /// 8 × 8 section tangent D.
     using Base::tangent_type;
+    /// Constants of the section.
+    using parameters_type = ShellParameters;
 
 private:
     double E_{0.0};               ///< Young's modulus E [F/L²].
@@ -101,15 +121,17 @@ public:
 
     /// Sets E, ν, t and k, then fills D.
     ///
-    /// \param E      Young's modulus [F/L²]
-    /// \param nu     Poisson's ratio [-]
-    /// \param t      shell thickness [L]
-    /// \param kappa  transverse shear correction factor [-], 5/6 by default
-    constexpr void build_tangent(
-        double E, double nu, double t, double kappa = 5.0 / 6.0)
+    /// \param parameters  constants of the section
+    constexpr void build_tangent(const ShellParameters& parameters)
     {
-        E_ = E;  nu_ = nu;  t_ = t;  k_ = kappa;
+        E_ = parameters.E;  nu_ = parameters.nu;  t_ = parameters.t;  k_ = parameters.k;
         build_tangent();
+    }
+
+    /// Constants the section was built from.
+    [[nodiscard]] constexpr ShellParameters parameters() const noexcept
+    {
+        return {.E = E_, .nu = nu_, .t = t_, .k = k_};
     }
 
     /// Replaces D with a given section tangent.
@@ -120,22 +142,16 @@ public:
     /// \param D  8 × 8 section tangent in the component order of the class
     void set_matrix(const tangent_type& D) { D_ = D; }
 
-    /// Section with the given parameters and D filled.
+    /// Section from its constants, with D filled, for example
+    /// ElasticShellSection{{.E = E, .nu = nu, .t = t}}.
     ///
-    /// \param E      Young's modulus [F/L²]
-    /// \param nu     Poisson's ratio [-]
-    /// \param t      shell thickness [L]
-    /// \param kappa  transverse shear correction factor [-], 5/6 by default
+    /// \param parameters  constants of the section
     /// \pre   −1 < ν < 1 and t > 0 (not checked)
-    constexpr ElasticShellSection(
-        double E, double nu, double t, double kappa = 5.0 / 6.0)
-        : E_{E}, nu_{nu}, t_{t}, k_{kappa}
+    constexpr explicit ElasticShellSection(const ShellParameters& parameters)
+        : E_{parameters.E}, nu_{parameters.nu}, t_{parameters.t}, k_{parameters.k}
     {
         build_tangent();
     }
-
-    /// Section with E = ν = t = 0, k = 5/6 and D = 0.
-    constexpr ElasticShellSection() = default;
 
     /// Writes E, ν, t, k and D to a stream.
     ///

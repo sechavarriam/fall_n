@@ -576,7 +576,8 @@ void run_beam_patch(const BeamField& field) {
     const std::vector<double> s =
         build_beam_chain<N, IntegratorT>(D, {0.0, 0.8, 1.5, 2.6, 3.0});
 
-    fall_n::mat::TimoshenkoBeamMaterial3D section{kE, kG, kArea, kIy, kIz, kJ, kShear, kShear};
+    fall_n::mat::TimoshenkoBeamMaterial3D section{{.E = kE, .G = kG, .A = kArea, .Iy = kIy,
+                                                   .Iz = kIz, .J = kJ, .ky = kShear, .kz = kShear}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};
 
@@ -817,7 +818,7 @@ void run_shell_patch(const Plate& plate, const ShellField& field) {
     fall_n::Domain<3> D;
     const PlateNodes mesh = build_plate_mesh<P>(D, plate);
 
-    fall_n::mat::MindlinShellMaterial section{kE, kNu, kThickness};
+    fall_n::mat::MindlinShellMaterial section{{.E = kE, .nu = kNu, .t = kThickness}};
     fall_n::Material<fall_n::mat::Shell3D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};
 

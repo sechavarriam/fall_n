@@ -55,7 +55,7 @@ struct MITC4Fixture {
     fall_n::mesh::Lagrange<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<3> geom;
-    fall_n::mat::MindlinShellMaterial relation{E, nu, t};
+    fall_n::mat::MindlinShellMaterial relation{{.E = E, .nu = nu, .t = t}};
     fall_n::Material<fall_n::mat::Shell3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     MITC4Fixture()
@@ -91,7 +91,7 @@ struct MITC9Fixture {
     fall_n::mesh::Lagrange<3, 3, 3> element;
     fall_n::gauss::Legendre<3, 3> integrator;  // 3×3 = 9 Gauss points
     fall_n::mesh::Cell<3> geom;
-    fall_n::mat::MindlinShellMaterial relation{E, nu, t};
+    fall_n::mat::MindlinShellMaterial relation{{.E = E, .nu = nu, .t = t}};
     fall_n::Material<fall_n::mat::Shell3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     MITC9Fixture()
@@ -135,7 +135,7 @@ struct MITC16Fixture {
     fall_n::mesh::Lagrange<3, 4, 4> element;
     fall_n::gauss::Legendre<4, 4> integrator;  // 4×4 = 16 Gauss points
     fall_n::mesh::Cell<3> geom;
-    fall_n::mat::MindlinShellMaterial relation{E, nu, t};
+    fall_n::mat::MindlinShellMaterial relation{{.E = E, .nu = nu, .t = t}};
     fall_n::Material<fall_n::mat::Shell3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     MITC16Fixture()
@@ -456,7 +456,7 @@ struct DistortedTiltedShellFixture {
     fall_n::mesh::Lagrange<3, P, P> element;
     fall_n::gauss::Legendre<P, P> integrator;
     fall_n::mesh::Cell<3> geom;
-    fall_n::mat::MindlinShellMaterial relation{E, nu, t};
+    fall_n::mat::MindlinShellMaterial relation{{.E = E, .nu = nu, .t = t}};
     fall_n::Material<fall_n::mat::Shell3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     DistortedTiltedShellFixture()

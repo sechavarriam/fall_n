@@ -416,7 +416,8 @@ TEST_CASE("isotropic linear elastic tangent is exact")
 TEST_CASE("Timoshenko 3D beam section tangent is exact")
 {
     using Law = fall_n::mat::ElasticSection3D;
-    const Law law{30000.0, 12500.0, 0.15, 3.125e-3, 1.125e-3, 2.8e-3};
+    const Law law{{.E = 30000.0, .G = 12500.0, .A = 0.15, .Iy = 3.125e-3, .Iz = 1.125e-3,
+                   .J = 2.8e-3}};
     const std::vector<StrainPoint<Law>> points{
         {"axial, bending, shear and twist",
          voigt6(-2.0e-4, 3.0e-3, -1.0e-3, 1.0e-4, -5.0e-5, 2.0e-4)}};
@@ -426,7 +427,7 @@ TEST_CASE("Timoshenko 3D beam section tangent is exact")
 TEST_CASE("Timoshenko 2D beam section tangent is exact")
 {
     using Law = fall_n::mat::ElasticSection2D;
-    const Law law{30000.0, 12500.0, 0.15, 3.125e-3};
+    const Law law{{.E = 30000.0, .G = 12500.0, .A = 0.15, .I = 3.125e-3}};
     const std::vector<StrainPoint<Law>> points{
         {"axial, bending and shear", voigt3(-2.0e-4, 3.0e-3, 1.0e-4)}};
     check_stateless_exact(law, points, kRelativeStep * 1.0e-3, 1.0);
@@ -435,7 +436,7 @@ TEST_CASE("Timoshenko 2D beam section tangent is exact")
 TEST_CASE("Mindlin shell section tangent is exact")
 {
     using Law = fall_n::mat::ElasticShellSection;
-    const Law law{30000.0, 0.2, 0.2};
+    const Law law{{.E = 30000.0, .nu = 0.2, .t = 0.2}};
     VecN<8> strain;
     strain << 2.0e-4, -1.0e-4, 5.0e-5, 1.0e-3, -2.0e-3, 5.0e-4, 1.0e-4, -2.0e-4;
     const std::vector<StrainPoint<Law>> points{

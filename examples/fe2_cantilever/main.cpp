@@ -118,7 +118,8 @@ std::optional<Eigen::Vector3d> run(std::string_view name,
     }
     domain.build();
 
-    const Material material{mat::ElasticSection3D{E, G, A, Iy, Iz, J, kappa, kappa}};
+    const Material material{mat::ElasticSection3D{{.E = E, .G = G, .A = A, .Iy = Iy, .Iz = Iz,
+                                                   .J = J, .ky = kappa, .kz = kappa}}};
     Model<BeamElement> model{domain, material};
     model.fix_x(0.0);
     model.setup();

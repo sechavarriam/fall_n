@@ -48,7 +48,9 @@ struct BeamN2Fixture {
     fall_n::gauss::Legendre<1> integrator; // N-1 = 1 GP
     fall_n::mesh::Cell<3> geom;
 
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.01,
+                                                        .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
+                                                        .ky = 5.0/6.0, .kz = 5.0/6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     BeamN2Fixture(double x0, double y0, double z0,
@@ -73,7 +75,9 @@ struct RefBeam3DFixture {
     fall_n::gauss::Legendre<1> integrator; // 1 GP (same as TimoshenkoBeamN<2>)
     fall_n::mesh::Cell<3> geom;
 
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.01,
+                                                        .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
+                                                        .ky = 5.0/6.0, .kz = 5.0/6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     RefBeam3DFixture(double x0, double y0, double z0,
@@ -98,7 +102,9 @@ struct BeamN3Fixture {
     fall_n::gauss::Legendre<2> integrator; // N-1 = 2 GPs
     fall_n::mesh::Cell<3> geom;
 
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.01,
+                                                        .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
+                                                        .ky = 5.0/6.0, .kz = 5.0/6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     // Straight 3-node beam along x: nodes at 0, L/2, L
@@ -137,7 +143,9 @@ struct BeamN4Fixture {
     fall_n::gauss::Legendre<3> integrator; // N-1 = 3 GPs
     fall_n::mesh::Cell<3> geom;
 
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.01,
+                                                        .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
+                                                        .ky = 5.0/6.0, .kz = 5.0/6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     // Straight 4-node beam along x: nodes at 0, L/3, 2L/3, L
@@ -451,9 +459,15 @@ TEST_CASE("N=2 element rejects a quadrature with the wrong point count") {
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<3> geom{element, integrator};
 
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{
-        200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0 / 6.0, 5.0 / 6.0
-    };
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{{
+        .E = 200.0,
+        .G = 80.0,
+        .A = 0.01,
+        .Iy = 8.33e-6,
+        .Iz = 8.33e-6,
+        .J = 1.41e-5,
+        .ky = 5.0 / 6.0,
+        .kz = 5.0 / 6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     CHECK_THROWS_AS(static_cast<void>(fall_n::elem::TimoshenkoBeam<2>{&geom, mat}), std::invalid_argument);

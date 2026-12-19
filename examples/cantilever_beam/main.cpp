@@ -94,7 +94,8 @@ bool run() {
 
     // The same linear elastic section at every integration point. The section law has no
     // internal variables, and its space, mat::Timoshenko3D, gives the type of the material.
-    const Material material{mat::ElasticSection3D{E, G, A, Iy, Iz, J, kappa, kappa}};
+    const Material material{mat::ElasticSection3D{{.E = E, .G = G, .A = A, .Iy = Iy, .Iz = Iz,
+                                                   .J = J, .ky = kappa, .kz = kappa}}};
 
     // One element per cell. A beam model names its element type: only continuum models take
     // it from the material. The clamp fixes all six DOFs of the node at x = 0; the tip load is

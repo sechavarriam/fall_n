@@ -121,7 +121,9 @@ TEST_CASE("section_snapshots of a fiber beam carry fibers") {
 TEST_CASE("section_snapshots of an elastic beam carry beam data and no fibers") {
     BeamFixture3D fix;
 
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_inst{200000.0, 80000.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_inst{{.E = 200000.0, .G = 80000.0, .A = 0.01,
+                                                    .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
+                                                    .ky = 5.0/6.0, .kz = 5.0/6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation> beam{&fix.geom, material};
@@ -176,7 +178,9 @@ TEST_CASE("CallableDamageCriterion injects a user criterion") {
     CHECK(custom.name() == "AlwaysHalf");
 
     BeamFixture3D fix;
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_inst{200000.0, 80000.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_inst{{.E = 200000.0, .G = 80000.0, .A = 0.01,
+                                                    .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
+                                                    .ky = 5.0/6.0, .kz = 5.0/6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{mat_inst, fall_n::mat::ElasticUpdate{}};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation> beam{&fix.geom, material};
     fall_n::elem::StructuralElement se{beam};
@@ -215,7 +219,7 @@ TEST_CASE("ground motion from file enters a BoundaryConditionSet") {
 TEST_CASE("section_snapshots of an elastic shell carry shell data and no fibers") {
     ShellFixture3D fix;
 
-    fall_n::mat::MindlinShellMaterial slab{25000.0, 0.2, 0.15};
+    fall_n::mat::MindlinShellMaterial slab{{.E = 25000.0, .nu = 0.2, .t = 0.15}};
     auto slab_material = fall_n::Material<fall_n::mat::Shell3D>{slab, fall_n::mat::ElasticUpdate{}};
     fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational> shell{&fix.geom, slab_material};
 

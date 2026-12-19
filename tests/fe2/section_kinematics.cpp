@@ -392,7 +392,8 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
     u[6] = 0.002;
 
     const double nu = 0.25, E = 200.0, G = E / (2.0 * (1.0 + nu));
-    fall_n::mat::TimoshenkoBeamMaterial3D elastic{E, G, 0.5, 0.2, 0.3, 0.1, 5.0 / 6.0, 5.0 / 6.0};
+    fall_n::mat::TimoshenkoBeamMaterial3D elastic{{.E = E, .G = G, .A = 0.5, .Iy = 0.2, .Iz = 0.3,
+                                                   .J = 0.1, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0}};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> one_material{
         &cell, fall_n::Material<fall_n::mat::Timoshenko3D>{elastic, fall_n::mat::ElasticUpdate{}}};
     const auto homogeneous = fall_n::fe2::sample_section(one_material, u, 0.0);

@@ -32,10 +32,14 @@ struct BeamFixture {
     fall_n::mesh::Lagrange<3, 2> element;
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<3> geom;
-    fall_n::mat::TimoshenkoBeamMaterial3D relation{200.0, 80.0, 0.4 * 0.8,
-                                      0.4 * 0.8 * 0.8 * 0.8 / 12.0,
-                                      0.8 * 0.4 * 0.4 * 0.4 / 12.0,
-                                      0.05, 5.0 / 6.0, 5.0 / 6.0};
+    fall_n::mat::TimoshenkoBeamMaterial3D relation{{.E = 200.0,
+                                      .G = 80.0,
+                                      .A = 0.4 * 0.8,
+                                      .Iy = 0.4 * 0.8 * 0.8 * 0.8 / 12.0,
+                                      .Iz = 0.8 * 0.4 * 0.4 * 0.4 / 12.0,
+                                      .J = 0.05,
+                                      .ky = 5.0 / 6.0,
+                                      .kz = 5.0 / 6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     BeamFixture()
@@ -66,7 +70,7 @@ struct ShellFixture {
     fall_n::mesh::Lagrange<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<3> geom;
-    fall_n::mat::MindlinShellMaterial relation{100.0, 0.25, 0.2};
+    fall_n::mat::MindlinShellMaterial relation{{.E = 100.0, .nu = 0.25, .t = 0.2}};
     fall_n::Material<fall_n::mat::Shell3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     ShellFixture()

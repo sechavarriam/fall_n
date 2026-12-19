@@ -19,7 +19,9 @@ struct BeamFixture {
     fall_n::mesh::Lagrange<3, 2> element;
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<3> geom;
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.5, 0.2, 0.3, 0.1, 5.0 / 6.0, 5.0 / 6.0};
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.5, .Iy = 0.2,
+                                                        .Iz = 0.3, .J = 0.1, .ky = 5.0 / 6.0,
+                                                        .kz = 5.0 / 6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     BeamFixture()
@@ -41,7 +43,7 @@ struct ShellFixture {
     fall_n::mesh::Lagrange<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<3> geom;
-    fall_n::mat::MindlinShellMaterial mat_instance{100.0, 0.25, 0.2};
+    fall_n::mat::MindlinShellMaterial mat_instance{{.E = 100.0, .nu = 0.25, .t = 0.2}};
     fall_n::Material<fall_n::mat::Shell3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     ShellFixture()

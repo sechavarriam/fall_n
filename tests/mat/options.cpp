@@ -5,6 +5,8 @@
 
 #include "doctest.h"
 
+#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 
@@ -51,4 +53,34 @@ TEST_CASE("KentParkParameters defaults are the unconfined concrete and the tensi
     CHECK(confined.confinement_factor() == 1.0 + 0.01 * 300.0 / 30.0);
     CHECK(confined.strain_at_peak() == -0.002 * (1.0 + 0.01 * 300.0 / 30.0));
     CHECK(confined.tensile_strength() == 3.0);
+}
+
+TEST_CASE("section parameter defaults are zero properties and the 5/6 shear factor") {
+    CHECK(fall_n::mat::Section3DParameters{}
+          == fall_n::mat::Section3DParameters{.E = 0.0, .G = 0.0, .A = 0.0, .Iy = 0.0,
+                                              .Iz = 0.0, .J = 0.0, .ky = 5.0 / 6.0,
+                                              .kz = 5.0 / 6.0});
+    CHECK(fall_n::mat::Section2DParameters{}
+          == fall_n::mat::Section2DParameters{.E = 0.0, .G = 0.0, .A = 0.0, .I = 0.0,
+                                              .k = 5.0 / 6.0});
+    CHECK(fall_n::mat::ShellParameters{}
+          == fall_n::mat::ShellParameters{.E = 0.0, .nu = 0.0, .t = 0.0, .k = 5.0 / 6.0});
+
+    // each section keeps its constants and fills the diagonal of D from them
+    const fall_n::mat::Section3DParameters beam{
+        .E = 200.0, .G = 80.0, .A = 0.01, .Iy = 8.0e-6, .Iz = 9.0e-6, .J = 1.0e-5};
+    const fall_n::mat::ElasticSection3D section3{beam};
+    CHECK(section3.parameters() == beam);
+    CHECK(section3.shear_correction_y() == 5.0 / 6.0);
+    CHECK(section3.shear_stiffness_z() == 5.0 / 6.0 * 80.0 * 0.01);
+
+    const fall_n::mat::Section2DParameters plane{.E = 10.0, .G = 5.0, .A = 2.0, .I = 0.5};
+    const fall_n::mat::ElasticSection2D section2{plane};
+    CHECK(section2.parameters() == plane);
+    CHECK(section2.shear_stiffness() == 5.0 / 6.0 * 5.0 * 2.0);
+
+    const fall_n::mat::ShellParameters slab{.E = 100.0, .nu = 0.25, .t = 0.2};
+    const fall_n::mat::ElasticShellSection shell{slab};
+    CHECK(shell.parameters() == slab);
+    CHECK(shell.shear_factor() == 5.0 / 6.0);
 }

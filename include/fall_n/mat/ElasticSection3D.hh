@@ -3,8 +3,8 @@
 /// \file
 /// Elastic section laws of Timoshenko beams. mat::ElasticSection3D (six generalized strains) and
 /// mat::ElasticSection2D (three) fill the diagonal section tangent of mat::detail::LinearElastic
-/// from E, G, the area, the second moments of area, the torsional constant and the shear
-/// correction factors; mat::FromPoissonTag selects the constructor that takes ν instead of G.
+/// from their constants mat::Section3DParameters and mat::Section2DParameters: E, G, the area,
+/// the second moments of area, the torsional constant and the shear correction factors.
 /// Implements the shear-deformable beam of [Timoshenko1921] with an uncoupled section.
 
 #include <iostream>
@@ -15,8 +15,54 @@
 
 namespace fall_n::mat {
 
-/// Tag that selects the ElasticSection3D constructor taking ν, which sets G = E/(2(1 + ν)).
-struct FromPoissonTag {};
+/// Constants of the elastic 3D beam section ElasticSection3D.
+///
+/// The fields follow the order of use: the moduli, the area, the second moments of area and the
+/// torsional constant, then the shear correction factors. For an isotropic material
+/// G = shear_modulus(E, ν). The properties have no meaningful default; a section built from the
+/// zero defaults has D = 0.
+struct Section3DParameters {
+    /// Young's modulus E [F/L²]; 0 by default.
+    double E{0.0};
+    /// Shear modulus G [F/L²]; 0 by default.
+    double G{0.0};
+    /// Cross-section area A [L²]; 0 by default.
+    double A{0.0};
+    /// Second moment of area about the local y axis, I_y = ∫ z² dA [L⁴]; 0 by default.
+    double Iy{0.0};
+    /// Second moment of area about the local z axis, I_z = ∫ y² dA [L⁴]; 0 by default.
+    double Iz{0.0};
+    /// Saint-Venant torsional constant J [L⁴]; 0 by default.
+    double J{0.0};
+    /// Shear correction factor k_y for V_y [-]; 5/6 by default, the factor of a solid rectangle.
+    /// About 9/10 suits a solid circle and about 1/2 a thin-walled tube.
+    double ky{5.0 / 6.0};
+    /// Shear correction factor k_z for V_z [-]; 5/6 by default.
+    double kz{5.0 / 6.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] constexpr bool operator==(const Section3DParameters&) const = default;
+};
+
+/// Constants of the elastic 2D beam section ElasticSection2D.
+///
+/// The fields follow the order of use, as in Section3DParameters. The properties have no
+/// meaningful default; a section built from the zero defaults has D = 0.
+struct Section2DParameters {
+    /// Young's modulus E [F/L²]; 0 by default.
+    double E{0.0};
+    /// Shear modulus G [F/L²]; 0 by default.
+    double G{0.0};
+    /// Cross-section area A [L²]; 0 by default.
+    double A{0.0};
+    /// Second moment of area I about the in-plane bending axis [L⁴]; 0 by default.
+    double I{0.0};
+    /// Shear correction factor k [-]; 5/6 by default.
+    double k{5.0 / 6.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] constexpr bool operator==(const Section2DParameters&) const = default;
+};
 
 /// Elastic section law of a 3D Timoshenko beam, s = D e with a diagonal D.
 ///
@@ -43,6 +89,8 @@ public:
     using Base::stress_type;
     /// 6 × 6 section tangent D.
     using Base::tangent_type;
+    /// Constants of the section.
+    using parameters_type = Section3DParameters;
 
 private:
     double E_{0.0};   ///< Young's modulus E [F/L²].
@@ -103,23 +151,19 @@ public:
 
     /// Sets the material and section properties, then fills D.
     ///
-    /// \param E   Young's modulus [F/L²]
-    /// \param G   shear modulus [F/L²]
-    /// \param A   cross-section area [L²]
-    /// \param Iy  second moment of area about the local y axis [L⁴]
-    /// \param Iz  second moment of area about the local z axis [L⁴]
-    /// \param J   Saint-Venant torsional constant [L⁴]
-    /// \param ky  shear correction factor along y [-], 5/6 by default
-    /// \param kz  shear correction factor along z [-], 5/6 by default
-    constexpr void build_tangent(
-        double E,  double G,
-        double A,  double Iy, double Iz, double J,
-        double ky = 5.0 / 6.0, double kz = 5.0 / 6.0)
+    /// \param parameters  constants of the section
+    constexpr void build_tangent(const Section3DParameters& parameters)
     {
-        E_ = E;  G_ = G;
-        A_ = A;  Iy_ = Iy;  Iz_ = Iz;  J_ = J;
-        ky_ = ky;  kz_ = kz;
+        E_ = parameters.E;  G_ = parameters.G;
+        A_ = parameters.A;  Iy_ = parameters.Iy;  Iz_ = parameters.Iz;  J_ = parameters.J;
+        ky_ = parameters.ky;  kz_ = parameters.kz;
         build_tangent();
+    }
+
+    /// Constants the section was built from.
+    [[nodiscard]] constexpr Section3DParameters parameters() const noexcept
+    {
+        return {.E = E_, .G = G_, .A = A_, .Iy = Iy_, .Iz = Iz_, .J = J_, .ky = ky_, .kz = kz_};
     }
 
     /// Replaces D with a given section tangent, for sections with coupled terms.
@@ -130,48 +174,16 @@ public:
     /// \param D  6 × 6 section tangent in the component order of the class
     void set_matrix(const tangent_type& D) { D_ = D; }
 
-    /// Section with the given material and section properties and D filled.
+    /// Section from its constants, with D filled, for example
+    /// ElasticSection3D{{.E = E, .G = G, .A = A, .Iy = Iy, .Iz = Iz, .J = J}}.
     ///
-    /// \param E   Young's modulus [F/L²]
-    /// \param G   shear modulus [F/L²]
-    /// \param A   cross-section area [L²]
-    /// \param Iy  second moment of area about the local y axis [L⁴]
-    /// \param Iz  second moment of area about the local z axis [L⁴]
-    /// \param J   Saint-Venant torsional constant [L⁴]
-    /// \param ky  shear correction factor along y [-], 5/6 by default
-    /// \param kz  shear correction factor along z [-], 5/6 by default
-    constexpr ElasticSection3D(
-        double E,  double G,
-        double A,  double Iy, double Iz, double J,
-        double ky = 5.0 / 6.0, double kz = 5.0 / 6.0)
-        : E_{E}, G_{G}, A_{A}, Iy_{Iy}, Iz_{Iz}, J_{J}, ky_{ky}, kz_{kz}
+    /// \param parameters  constants of the section
+    constexpr explicit ElasticSection3D(const Section3DParameters& parameters)
+        : E_{parameters.E}, G_{parameters.G}, A_{parameters.A}, Iy_{parameters.Iy},
+          Iz_{parameters.Iz}, J_{parameters.J}, ky_{parameters.ky}, kz_{parameters.kz}
     {
         build_tangent();
     }
-
-    /// Section with G = E/(2(1 + ν)) computed from the Poisson's ratio, and D filled.
-    ///
-    /// \param E   Young's modulus [F/L²]
-    /// \param nu  Poisson's ratio [-]
-    /// \param A   cross-section area [L²]
-    /// \param Iy  second moment of area about the local y axis [L⁴]
-    /// \param Iz  second moment of area about the local z axis [L⁴]
-    /// \param J   Saint-Venant torsional constant [L⁴]
-    /// \param ky  shear correction factor along y [-]
-    /// \param kz  shear correction factor along z [-]
-    /// \pre   ν > −1 (not checked)
-    constexpr ElasticSection3D(
-        double E,  double nu,
-        double A,  double Iy, double Iz, double J,
-        double ky, double kz,
-        FromPoissonTag)
-        : E_{E}, G_{E / (2.0 * (1.0 + nu))}, A_{A}, Iy_{Iy}, Iz_{Iz}, J_{J}, ky_{ky}, kz_{kz}
-    {
-        build_tangent();
-    }
-
-    /// Section with all properties zero, k_y = k_z = 5/6 and D = 0.
-    constexpr ElasticSection3D() = default;
 
     /// Writes the properties and D to a stream.
     ///
@@ -207,6 +219,8 @@ public:
     using Base::stress_type;
     /// 3 × 3 section tangent D.
     using Base::tangent_type;
+    /// Constants of the section.
+    using parameters_type = Section2DParameters;
 
 private:
     double E_{0.0};        ///< Young's modulus E [F/L²].
@@ -244,38 +258,30 @@ public:
 
     /// Sets the material and section properties, then fills D.
     ///
-    /// \param E  Young's modulus [F/L²]
-    /// \param G  shear modulus [F/L²]
-    /// \param A  cross-section area [L²]
-    /// \param I  second moment of area about the bending axis [L⁴]
-    /// \param k  shear correction factor [-], 5/6 by default
-    constexpr void build_tangent(
-        double E,  double G,
-        double A,  double I,
-        double k = 5.0 / 6.0)
+    /// \param parameters  constants of the section
+    constexpr void build_tangent(const Section2DParameters& parameters)
     {
-        E_ = E;  G_ = G;  A_ = A;  I_ = I;  k_ = k;
+        E_ = parameters.E;  G_ = parameters.G;  A_ = parameters.A;  I_ = parameters.I;
+        k_ = parameters.k;
         build_tangent();
     }
 
-    /// Section with the given material and section properties and D filled.
+    /// Constants the section was built from.
+    [[nodiscard]] constexpr Section2DParameters parameters() const noexcept
+    {
+        return {.E = E_, .G = G_, .A = A_, .I = I_, .k = k_};
+    }
+
+    /// Section from its constants, with D filled, for example
+    /// ElasticSection2D{{.E = E, .G = G, .A = A, .I = I}}.
     ///
-    /// \param E  Young's modulus [F/L²]
-    /// \param G  shear modulus [F/L²]
-    /// \param A  cross-section area [L²]
-    /// \param I  second moment of area about the bending axis [L⁴]
-    /// \param k  shear correction factor [-], 5/6 by default
-    constexpr ElasticSection2D(
-        double E,  double G,
-        double A,  double I,
-        double k = 5.0 / 6.0)
-        : E_{E}, G_{G}, A_{A}, I_{I}, k_{k}
+    /// \param parameters  constants of the section
+    constexpr explicit ElasticSection2D(const Section2DParameters& parameters)
+        : E_{parameters.E}, G_{parameters.G}, A_{parameters.A}, I_{parameters.I},
+          k_{parameters.k}
     {
         build_tangent();
     }
-
-    /// Section with all properties zero, k = 5/6 and D = 0.
-    constexpr ElasticSection2D() = default;
 
     /// Writes the properties and D to a stream.
     ///

@@ -248,7 +248,8 @@ TEST_CASE("a beam model names its element type and takes a section material from
 
     // Row 5: beam model.
     const double G = E / (2.0 * (1.0 + nu));
-    fall_n::Material section{mat::ElasticSection3D{E, G, 1.0, 0.1, 0.1, 0.1, 5.0 / 6.0, 5.0 / 6.0}};
+    fall_n::Material section{mat::ElasticSection3D{{.E = E, .G = G, .A = 1.0, .Iy = 0.1, .Iz = 0.1,
+                                                    .J = 0.1, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0}}};
     static_assert(std::same_as<decltype(section), fall_n::Material<mat::Timoshenko3D>>);
     fall_n::Model<elem::TimoshenkoBeam<2>> beam{domain, section};
     CHECK(beam.num_elements() == 1);

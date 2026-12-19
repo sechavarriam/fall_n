@@ -305,9 +305,15 @@ void build_cantilever_mesh(Domain<3>& domain)
 [[nodiscard]] StructModel::container_type elastic_beam_elements(Domain<3>& domain)
 {
     const SectionProperties section{};
-    mat::TimoshenkoBeamMaterial3D section_law{
-        kYoung, kShearModulus, section.area, section.inertia_y, section.inertia_z,
-        section.torsion, kShearCoefficient, kShearCoefficient};
+    mat::TimoshenkoBeamMaterial3D section_law{{
+        .E = kYoung,
+        .G = kShearModulus,
+        .A = section.area,
+        .Iy = section.inertia_y,
+        .Iz = section.inertia_z,
+        .J = section.torsion,
+        .ky = kShearCoefficient,
+        .kz = kShearCoefficient}};
     Material<mat::Timoshenko3D> material{section_law, mat::ElasticUpdate{}};
 
     StructModel::container_type elements;

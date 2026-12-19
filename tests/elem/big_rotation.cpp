@@ -142,7 +142,8 @@ Run run_plane(double top, const std::vector<double>& levels) {
     }
     D.build();
 
-    fall_n::mat::TimoshenkoBeamMaterial2D section{young, shear, area, inertia, shear_factor};
+    fall_n::mat::TimoshenkoBeamMaterial2D section{{.E = young, .G = shear, .A = area, .I = inertia,
+                                                   .k = shear_factor}};
     fall_n::Material<fall_n::mat::Timoshenko2D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};
     model.fix_x(0.0);
@@ -170,8 +171,14 @@ Run run_space(double top, const std::vector<double>& levels) {
     }
     D.build();
 
-    fall_n::mat::TimoshenkoBeamMaterial3D section{young,   shear,   area,         inertia,
-                                     inertia, torsion, shear_factor, shear_factor};
+    fall_n::mat::TimoshenkoBeamMaterial3D section{{.E = young,
+                                     .G = shear,
+                                     .A = area,
+                                     .Iy = inertia,
+                                     .Iz = inertia,
+                                     .J = torsion,
+                                     .ky = shear_factor,
+                                     .kz = shear_factor}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};
     model.fix_x(0.0);
