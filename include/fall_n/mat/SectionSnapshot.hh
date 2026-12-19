@@ -4,7 +4,8 @@
 /// Read-only snapshot of a structural section for post-processing: SectionSnapshot gathers the
 /// elastic properties of a beam (BeamSnapshot) or shell (ShellSnapshot) section and the state
 /// of each fiber of a fiber section (FiberSample, tagged by FiberRole)
-/// [Spacone1996_FibreBeamColumnModel]. The function section_snapshot of Material.hh fills it.
+/// [Spacone1996_FibreBeamColumnModel]. The function section_snapshot of Material.hh fills it from
+/// the laws that model BeamSectionLaw, ShellSectionLaw or FiberSampledLaw.
 
 #include <array>
 #include <cstddef>
@@ -133,4 +134,89 @@ struct SectionSnapshot {
     }
 };
 
+/// Beam section law that reports its elastic properties: young_modulus() E, shear_modulus() G
+/// and area() A, on a const law.
+///
+/// section_snapshot (Material.hh) fills the BeamSnapshot of such a law. ElasticSection3D,
+/// ElasticSection2D and FiberSection model it.
+///
+/// \tparam R  law type
+template <typename R>
+concept BeamSectionLaw = requires(const R& r) {
+    r.young_modulus();
+    r.shear_modulus();
+    r.area();
+};
+
+/// Shell section law that reports its elastic properties: young_modulus() E, poisson_ratio() ν
+/// and thickness() t, on a const law.
+///
+/// section_snapshot (Material.hh) fills the ShellSnapshot of such a law. ElasticShellSection
+/// models it.
+///
+/// \tparam R  law type
+template <typename R>
+concept ShellSectionLaw = requires(const R& r) {
+    r.young_modulus();
+    r.poisson_ratio();
+    r.thickness();
+};
+
+/// Section law that samples its fibers at a strain k of type K through
+/// fiber_field_snapshot(k), on a const law.
+///
+/// section_snapshot (Material.hh) stores the samples in SectionSnapshot::fibers. FiberSection
+/// models it.
+///
+/// \tparam R  law type
+/// \tparam K  strain type of the section
+template <typename R, typename K>
+concept FiberSampledLaw = requires(const R& r, const K& k) { r.fiber_field_snapshot(k); };
+
 }  // namespace fall_n::mat
+
+// Optional section properties that section_snapshot (Material.hh) reads one by one, each on a
+// const law, when the law reports them.
+namespace fall_n::mat::detail {
+
+/// Law with moment_of_inertia_y(), the second moment of area I_y [L⁴]. ElasticSection3D models
+/// it.
+template <typename R>
+concept InertiaY = requires(const R& r) { r.moment_of_inertia_y(); };
+
+/// Law with moment_of_inertia(), the second moment of area I of a plane section [L⁴].
+/// ElasticSection2D models it.
+template <typename R>
+concept Inertia = requires(const R& r) { r.moment_of_inertia(); };
+
+/// Law with moment_of_inertia_z(), the second moment of area I_z [L⁴]. ElasticSection3D models
+/// it.
+template <typename R>
+concept InertiaZ = requires(const R& r) { r.moment_of_inertia_z(); };
+
+/// Law with torsional_constant(), the torsion constant J [L⁴]. ElasticSection3D and
+/// FiberSection model it.
+template <typename R>
+concept TorsionConstant = requires(const R& r) { r.torsional_constant(); };
+
+/// Law with shear_correction_y(), the shear correction factor k_y [-]. ElasticSection3D and
+/// FiberSection model it.
+template <typename R>
+concept ShearCorrectionY = requires(const R& r) { r.shear_correction_y(); };
+
+/// Law with shear_correction_z(), the shear correction factor k_z [-]. ElasticSection3D and
+/// FiberSection model it.
+template <typename R>
+concept ShearCorrectionZ = requires(const R& r) { r.shear_correction_z(); };
+
+/// Law with shear_factor(), one shear correction factor k [-] for every direction.
+/// ElasticSection2D and ElasticShellSection model it.
+template <typename R>
+concept ShearFactor = requires(const R& r) { r.shear_factor(); };
+
+/// Law with shear_modulus(), the shear modulus G [F/L²]. ElasticShellSection and the beam
+/// sections model it.
+template <typename R>
+concept ShearModulus = requires(const R& r) { r.shear_modulus(); };
+
+}  // namespace fall_n::mat::detail

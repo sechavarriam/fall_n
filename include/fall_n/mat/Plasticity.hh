@@ -583,9 +583,7 @@ private:
         const vector_type& total_strain,
         const state_type& alpha) const
     {
-        if constexpr (requires {
-            return_.integrate_committed(*this, total_strain, alpha);
-        }) {
+        if constexpr (TolerantReturn<ReturnAlg, Plasticity>) {
             return return_.integrate_committed(*this, total_strain, alpha);
         } else {
             return return_.integrate(*this, total_strain, alpha);
@@ -797,7 +795,7 @@ public:
         os << "E  = " << E_  << ",  ν = " << nu_ << std::endl;
         os << "G  = " << G_  << ",  K = " << K_bulk_ << std::endl;
         os << "σ_y(current) = " << yield_stress() << std::endl;
-        if constexpr (requires { alpha_.eps_bar_p(); }) {
+        if constexpr (EquivalentPlasticStrain<state_type>) {
             os << "ε̄^p = " << alpha_.eps_bar_p() << std::endl;
         }
     }

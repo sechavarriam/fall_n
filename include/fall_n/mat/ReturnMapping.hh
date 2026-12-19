@@ -39,6 +39,25 @@ concept ReturnMapping = requires(
         -> std::same_as<typename Relation::response_type>;
 };
 
+/// An algorithm that also offers integrate_committed(relation, ε, α), on a const algorithm,
+/// which keeps the last iterate of a local solve that stops early instead of throwing, so that
+/// a commit cannot fail.
+///
+/// mat::Plasticity commits through it when the algorithm models it, and through integrate
+/// otherwise. ProblemReturn and NewtonReturn model it, RadialReturn does not.
+///
+/// \tparam A         the algorithm
+/// \tparam Relation  relation with vector_type and state_type, such as mat::Plasticity
+template <typename A, typename Relation>
+concept TolerantReturn = requires(
+    const A& algorithm,
+    const Relation& relation,
+    const typename Relation::vector_type& total_strain,
+    const typename Relation::state_type& alpha)
+{
+    algorithm.integrate_committed(relation, total_strain, alpha);
+};
+
 
 /// Backward-Euler radial return with the closed-form multiplier, the default of mat::Plasticity.
 ///

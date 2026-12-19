@@ -60,6 +60,45 @@ struct PointReport {
     double solution_norm{0.0};
 };
 
+/// Result of a local solve with a flag converged, convertible to bool.
+///
+/// local_solve_acceptable uses a result without the flag as it is. PointReport models it.
+///
+/// \tparam R  result type
+template <typename R>
+concept ConvergenceReport = requires(const R& r) {
+    { r.converged } -> std::convertible_to<bool>;
+};
+
+/// Result of a local solve with the norm residual_norm of the residual at the returned iterate.
+///
+/// throw_failure reads it into its message. PointReport models it.
+///
+/// \tparam R  result type
+template <typename R>
+concept ResidualReport = requires(const R& r) { r.residual_norm; };
+
+/// Result of a local solve with the three norms that is_stalled reads: residual_norm,
+/// newton_correction_norm and solution_norm.
+///
+/// local_solve_acceptable accepts an unconverged result that carries them when the iteration
+/// stalled at the precision of the unknown. PointReport models it.
+///
+/// \tparam R  result type
+template <typename R>
+concept StallReport = ResidualReport<R> && requires(const R& r) {
+    r.newton_correction_norm;
+    r.solution_norm;
+};
+
+/// Result of a local solve with its iteration count num_iter.
+///
+/// throw_failure reads it into its message. PointReport models it.
+///
+/// \tparam R  result type
+template <typename R>
+concept IterationReport = requires(const R& r) { r.num_iter; };
+
 /// Whether the solution of a local solve may be used.
 ///
 /// A result without a convergence flag is used as it is, and so is a converged one. A result
@@ -71,15 +110,11 @@ struct PointReport {
 template <typename ResultT>
 [[nodiscard]] bool local_solve_acceptable(const ResultT& result) noexcept
 {
-    if constexpr (requires { { result.converged } -> std::convertible_to<bool>; }) {
+    if constexpr (ConvergenceReport<ResultT>) {
         if (result.converged) {
             return true;
         }
-        if constexpr (requires {
-            result.residual_norm;
-            result.newton_correction_norm;
-            result.solution_norm;
-        }) {
+        if constexpr (StallReport<ResultT>) {
             return is_stalled(
                 result.residual_norm,
                 result.newton_correction_norm,
@@ -106,10 +141,10 @@ template <typename ResultT>
 {
     int iterations = 0;
     double residual_norm = std::numeric_limits<double>::quiet_NaN();
-    if constexpr (requires { result.num_iter; }) {
+    if constexpr (IterationReport<ResultT>) {
         iterations = static_cast<int>(result.num_iter);
     }
-    if constexpr (requires { result.residual_norm; }) {
+    if constexpr (ResidualReport<ResultT>) {
         residual_norm = static_cast<double>(result.residual_norm);
     }
     detail::throw_failure(where, iterations, residual_norm);

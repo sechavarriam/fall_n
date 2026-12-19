@@ -17,11 +17,45 @@
 
 namespace fall_n::mat {
 
+/// Strain type that takes a single component as a double through set_components(v).
+///
+/// make_strain fills a one-component strain through it. Strain<1> models it.
+///
+/// \tparam K  strain type
+template <typename K>
+concept ScalarSettable = requires(K& s, double v) { s.set_components(v); };
+
+/// Strain type that takes its K::num_components components, in Voigt order, through
+/// set_strain(v) with v an Eigen::Vector<double, K::num_components>.
+///
+/// make_strain prefers it for a strain with the Voigt size of the carrier.
+///
+/// \tparam K  strain type with num_components
+template <typename K>
+concept StrainSettable =
+    requires(K& s, const Eigen::Vector<double, static_cast<int>(K::num_components)>& v) {
+        s.set_strain(v);
+    };
+
+/// Strain type that takes its K::num_components components, in Voigt order, through
+/// set_components(v) with v an Eigen::Vector<double, K::num_components>.
+///
+/// make_strain uses it for a strain that is no StrainSettable, and to pad a strain of another
+/// size.
+///
+/// \tparam K  strain type with num_components
+template <typename K>
+concept ComponentSettable =
+    requires(K& s, const Eigen::Vector<double, static_cast<int>(K::num_components)>& v) {
+        s.set_components(v);
+    };
+
 /// A law's strain object built from the active strain of kin, in engineering Voigt form [-].
 ///
 /// When KinematicT has voigt_size<dim>() components the active strain is copied whole. A
-/// one-component type receives it through set_components(double), any other type through
-/// set_strain(v) or, failing that, set_components(v). A type with another number of components
+/// one-component type receives it through set_components(double) (ScalarSettable), any other
+/// type through set_strain(v) (StrainSettable) or, failing that, set_components(v)
+/// (ComponentSettable). A type with another number of components
 /// receives the first min(n, voigt_size<dim>()) entries through set_components and zeros in the
 /// rest. That branch keeps the erased Measures overloads of Material well-formed for beam and
 /// shell spaces and has no mechanical meaning. A beam strain BeamStrain<6, 3> has six
@@ -44,19 +78,13 @@ template <typename KinematicT, std::size_t dim>
 
     if constexpr (KinematicT::num_components == fall_n::math::voigt_size<dim>()) {
         if constexpr (KinematicT::num_components == 1 &&
-                      requires(KinematicT s, double v) { s.set_components(v); }) {
+                      ScalarSettable<KinematicT>) {
             state.set_components(kin.active_strain_voigt()(0));
         }
-        else if constexpr (requires(KinematicT s,
-                                    const Eigen::Vector<double, static_cast<int>(KinematicT::num_components)>& v) {
-            s.set_strain(v);
-        }) {
+        else if constexpr (StrainSettable<KinematicT>) {
             state.set_strain(kin.active_strain_voigt());
         }
-        else if constexpr (requires(KinematicT s,
-                                    const Eigen::Vector<double, static_cast<int>(KinematicT::num_components)>& v) {
-            s.set_components(v);
-        }) {
+        else if constexpr (ComponentSettable<KinematicT>) {
             state.set_components(kin.active_strain_voigt());
         }
         else {
@@ -64,10 +92,7 @@ template <typename KinematicT, std::size_t dim>
                 "KinematicT must provide set_strain(v) or set_components(v).");
         }
     }
-    else if constexpr (requires(KinematicT s,
-                                const Eigen::Vector<double, static_cast<int>(KinematicT::num_components)>& v) {
-        s.set_components(v);
-    }) {
+    else if constexpr (ComponentSettable<KinematicT>) {
         Eigen::Vector<double, static_cast<int>(KinematicT::num_components)> padded =
             Eigen::Vector<double, static_cast<int>(KinematicT::num_components)>::Zero();
         constexpr auto M = (KinematicT::num_components < fall_n::math::voigt_size<dim>())

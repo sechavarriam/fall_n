@@ -234,8 +234,8 @@ public:
 
 /// Internal fields of an instance for output.
 ///
-/// When material.state() exists and its type models FieldSource, the state writes its own
-/// fields through fields(state, snapshot).
+/// When the instance is Stateful and the type of material.state() models FieldSource, the state
+/// writes its own fields through fields(state, snapshot).
 ///
 /// \tparam MaterialType  instance type
 /// \param material  instance to read
@@ -244,7 +244,7 @@ template <typename MaterialType>
 FieldSnapshot field_snapshot(const MaterialType& material) {
    FieldSnapshot snap;
 
-   if constexpr (requires { material.state(); }) {
+   if constexpr (Stateful<const MaterialType>) {
       using State = std::remove_cvref_t<decltype(material.state())>;
       if constexpr (FieldSource<State>) {
          fields(material.state(), snap);
@@ -256,12 +256,13 @@ FieldSnapshot field_snapshot(const MaterialType& material) {
 
 /// Section properties and fiber samples of an instance for output.
 ///
-/// A law with young_modulus(), shear_modulus() and area() fills the beam block. Inertias,
-/// torsion constant and shear factors are read when the law has them, and shear_factor() fills
-/// both directions when per-axis factors are missing. A law with young_modulus(),
-/// poisson_ratio() and thickness() fills the shell block. A law with fiber_field_snapshot(ε)
-/// fills the fiber view at the stored strain. That view points into a cache owned by the law and
-/// stays valid until the next call on the same law or the end of the law.
+/// A BeamSectionLaw (young_modulus(), shear_modulus() and area()) fills the beam block.
+/// Inertias, torsion constant and shear factors are read when the law has them (the concepts
+/// of mat::detail in SectionSnapshot.hh), and shear_factor() fills both directions when
+/// per-axis factors are missing. A ShellSectionLaw (young_modulus(), poisson_ratio() and
+/// thickness()) fills the shell block. A FiberSampledLaw (fiber_field_snapshot(ε)) fills the
+/// fiber view at the stored strain. That view points into a cache owned by the law and stays
+/// valid until the next call on the same law or the end of the law.
 ///
 /// \tparam MaterialType  instance type with law() and strain()
 /// \param material  instance to read
@@ -272,64 +273,56 @@ SectionSnapshot section_snapshot(const MaterialType& material) {
 
    const auto& relation = material.law();
 
-   if constexpr (requires {
-      relation.young_modulus();
-      relation.shear_modulus();
-      relation.area();
-   }) {
+   if constexpr (BeamSectionLaw<decltype(relation)>) {
       BeamSnapshot beam;
       beam.young_modulus = relation.young_modulus();
       beam.shear_modulus = relation.shear_modulus();
       beam.area = relation.area();
 
-      if constexpr (requires { relation.moment_of_inertia_y(); }) {
+      if constexpr (detail::InertiaY<decltype(relation)>) {
          beam.inertia_y = relation.moment_of_inertia_y();
-      } else if constexpr (requires { relation.moment_of_inertia(); }) {
+      } else if constexpr (detail::Inertia<decltype(relation)>) {
          beam.inertia_y = relation.moment_of_inertia();
       }
 
-      if constexpr (requires { relation.moment_of_inertia_z(); }) {
+      if constexpr (detail::InertiaZ<decltype(relation)>) {
          beam.inertia_z = relation.moment_of_inertia_z();
       }
 
-      if constexpr (requires { relation.torsional_constant(); }) {
+      if constexpr (detail::TorsionConstant<decltype(relation)>) {
          beam.torsion_constant = relation.torsional_constant();
       }
 
-      if constexpr (requires { relation.shear_correction_y(); }) {
+      if constexpr (detail::ShearCorrectionY<decltype(relation)>) {
          beam.shear_factor_y = relation.shear_correction_y();
-      } else if constexpr (requires { relation.shear_factor(); }) {
+      } else if constexpr (detail::ShearFactor<decltype(relation)>) {
          beam.shear_factor_y = relation.shear_factor();
       }
 
-      if constexpr (requires { relation.shear_correction_z(); }) {
+      if constexpr (detail::ShearCorrectionZ<decltype(relation)>) {
          beam.shear_factor_z = relation.shear_correction_z();
-      } else if constexpr (requires { relation.shear_factor(); }) {
+      } else if constexpr (detail::ShearFactor<decltype(relation)>) {
          beam.shear_factor_z = relation.shear_factor();
       }
 
       snap.beam = beam;
    }
 
-   if constexpr (requires {
-      relation.young_modulus();
-      relation.poisson_ratio();
-      relation.thickness();
-   }) {
+   if constexpr (ShellSectionLaw<decltype(relation)>) {
       ShellSnapshot shell;
       shell.young_modulus = relation.young_modulus();
       shell.poisson_ratio = relation.poisson_ratio();
-      if constexpr (requires { relation.shear_modulus(); }) {
+      if constexpr (detail::ShearModulus<decltype(relation)>) {
          shell.shear_modulus = relation.shear_modulus();
       }
       shell.thickness = relation.thickness();
-      if constexpr (requires { relation.shear_factor(); }) {
+      if constexpr (detail::ShearFactor<decltype(relation)>) {
          shell.shear_factor = relation.shear_factor();
       }
       snap.shell = shell;
    }
 
-   if constexpr (requires { relation.fiber_field_snapshot(material.strain()); }) {
+   if constexpr (FiberSampledLaw<decltype(relation), decltype(material.strain())>) {
       snap.fibers = relation.fiber_field_snapshot(material.strain());
    }
 
@@ -344,8 +337,9 @@ class RefHolder;
 
 /// Stress at the carrier kin through integrator.
 ///
-/// Calls the integrator's kin::Measures overload when it has one. Otherwise the integrator
-/// receives make_strain<StateVariableT>(kin). The three holders share this routing.
+/// Calls the integrator's kin::Measures overload when it has one (KinematicStress). Otherwise
+/// the integrator receives make_strain<StateVariableT>(kin). The three holders share this
+/// routing.
 ///
 /// \tparam StateVariableT  strain type of the instance
 /// \tparam IntegratorT  stress update
@@ -361,7 +355,7 @@ auto dispatch_stress(
     const MaterialT& material,
     const fall_n::kin::Measures<Dim>& kin)
 {
-    if constexpr (requires { integrator.stress(material, kin); }) {
+    if constexpr (KinematicStress<IntegratorT, MaterialT, Dim>) {
         return integrator.stress(material, kin);
     } else {
         return integrator.stress(
@@ -386,7 +380,7 @@ auto dispatch_tangent(
     const MaterialT& material,
     const fall_n::kin::Measures<Dim>& kin)
 {
-    if constexpr (requires { integrator.tangent(material, kin); }) {
+    if constexpr (KinematicTangent<IntegratorT, MaterialT, Dim>) {
         return integrator.tangent(material, kin);
     } else {
         return integrator.tangent(
@@ -410,7 +404,7 @@ void dispatch_commit(
     MaterialT& material,
     const fall_n::kin::Measures<Dim>& kin)
 {
-    if constexpr (requires { integrator.commit(material, kin); }) {
+    if constexpr (KinematicCommit<IntegratorT, MaterialT, Dim>) {
         integrator.commit(material, kin);
     } else {
         integrator.commit(

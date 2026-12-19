@@ -241,6 +241,41 @@ concept SmoothDamageDriver =
         }
     );
 
+/// Damage driver that reads a strain object k of type K itself, driving(k), on a const
+/// driver.
+///
+/// FiniteStrainDamage passes it the strain object when the driver models it, and
+/// reference_measures(E) otherwise.
+///
+/// \tparam DrivingForceT  candidate driver type
+/// \tparam K              strain type
+template <typename DrivingForceT, typename K>
+concept StrainDamageDriver = requires(const DrivingForceT& driving, const K& k) { driving(k); };
+
+/// Damage driver that gives ∂Y/∂γ, the gradient of the driving force with respect to the
+/// engineering strain, at x through engineering_gradient(x), on a const driver.
+///
+/// FiniteStrainDamage reads it at a strain object and at a kin::Measures.
+///
+/// \tparam DrivingForceT  candidate driver type
+/// \tparam X              argument type: a strain type or a kin::Measures
+template <typename DrivingForceT, typename X>
+concept VoigtGradientDriver = requires(const DrivingForceT& driving, const X& x) {
+    driving.engineering_gradient(x);
+};
+
+/// Damage driver that gives ∂Y/∂E, the gradient of the driving force with respect to the
+/// Green-Lagrange strain, at x through gradient(x), on a const driver.
+///
+/// FiniteStrainDamage reads it at a kin::Measures when the driver is no VoigtGradientDriver.
+///
+/// \tparam DrivingForceT  candidate driver type
+/// \tparam X              argument type, a kin::Measures
+template <typename DrivingForceT, typename X>
+concept TensorGradientDriver = requires(const DrivingForceT& driving, const X& x) {
+    driving.gradient(x);
+};
+
 /// Exponential damage evolution d(κ) with a quadratic degradation function g(d).
 ///
 ///     d(κ) = 0 for κ ≤ κ₀,   d(κ) = 1 − exp(−(κ − κ₀)/κ_f) for κ > κ₀

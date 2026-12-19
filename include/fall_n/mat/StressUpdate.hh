@@ -4,15 +4,18 @@
 /// Stress updates, the policies a Material holds next to its instance to evaluate the stress σ,
 /// the tangent D, the commit and the revert of one material point. StressUpdate is the concept.
 /// ElasticUpdate and InelasticUpdate call the law directly, and ProblemUpdate solves a local
-/// nonlinear problem for a continuum law. The commit follows the return-mapping discipline of
-/// [SimoHughes1998_ComputationalInelasticity].
+/// nonlinear problem for a continuum law. KinematicStress, KinematicTangent and KinematicCommit
+/// name the updates that read a kin::Measures themselves. The commit follows the return-mapping
+/// discipline of [SimoHughes1998_ComputationalInelasticity].
 
 #include <concepts>
+#include <cstddef>
 #include <type_traits>
 #include <utility>
 
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/mat/ContinuumProblem.hh>
+#include <fall_n/mat/StateStorage.hh>
 
 namespace fall_n::mat {
 
@@ -38,6 +41,60 @@ concept StressUpdate = requires(
     { integrator.revert(site) };
 };
 
+/// Stress update that evaluates the stress of an instance of type S at a kin::Measures<dim>
+/// itself, through stress(instance, kin) on a const update and a const instance.
+///
+/// Material evaluates a continuum point through it, and through
+/// make_strain<strain_type>(kin) otherwise. ElasticUpdate, InelasticUpdate and ProblemUpdate
+/// model it for a continuum instance.
+///
+/// \tparam U    stress update type
+/// \tparam S    instance type
+/// \tparam dim  spatial dimension of the carrier
+template <typename U, typename S, std::size_t dim>
+concept KinematicStress =
+    requires(const U& u, const S& s, const fall_n::kin::Measures<dim>& kin) {
+        u.stress(s, kin);
+    };
+
+/// Stress update that evaluates the tangent of an instance of type S at a kin::Measures<dim>
+/// itself, through tangent(instance, kin) on a const update and a const instance.
+///
+/// Material routes the tangent of a continuum point as KinematicStress routes the stress.
+///
+/// \tparam U    stress update type
+/// \tparam S    instance type
+/// \tparam dim  spatial dimension of the carrier
+template <typename U, typename S, std::size_t dim>
+concept KinematicTangent =
+    requires(const U& u, const S& s, const fall_n::kin::Measures<dim>& kin) {
+        u.tangent(s, kin);
+    };
+
+/// Stress update that commits a converged kin::Measures<dim> of an instance of type S itself,
+/// through commit(instance, kin) on a const update and a mutable instance.
+///
+/// Material routes the commit of a continuum point as KinematicStress routes the stress.
+///
+/// \tparam U    stress update type
+/// \tparam S    instance type
+/// \tparam dim  spatial dimension of the carrier
+template <typename U, typename S, std::size_t dim>
+concept KinematicCommit =
+    requires(const U& u, S& s, const fall_n::kin::Measures<dim>& kin) {
+        u.commit(s, kin);
+    };
+
+/// Instance of a driven law whose law returns the α that the instance stores to its committed
+/// value, site.law().revert(site.algorithmic_state()), on a mutable instance.
+///
+/// InelasticUpdate and ProblemUpdate call it from revert when the instance models it; the
+/// expression stays whole because algorithmic_state() exists only for a DrivenLaw.
+///
+/// \tparam S  instance type
+template <typename S>
+concept RevertingSite = requires(S& site) { site.law().revert(site.algorithmic_state()); };
+
 namespace detail {
 
 /// Stores the committed strain k in the instance's storage and commits it in a trial storage.
@@ -50,7 +107,7 @@ inline void commit_storage(
 {
     site.storage().push(k);
 
-    if constexpr (requires { site.storage().commit(); }) {
+    if constexpr (CommittableStorage<decltype(site.storage())>) {
         site.storage().commit();
     }
 }
@@ -61,7 +118,7 @@ inline void commit_storage(
 template <typename ConstitutiveSiteT>
 inline void revert_storage(ConstitutiveSiteT& site)
 {
-    if constexpr (requires { site.storage().revert(); }) {
+    if constexpr (RevertibleStorage<decltype(site.storage())>) {
         site.storage().revert();
     }
 }
@@ -229,7 +286,7 @@ inline void commit_law(
 {
     if constexpr (DrivenLaw<RelationType<ConstitutiveSiteT>>) {
         site.law().commit(site.algorithmic_state(), k);
-    } else if constexpr (requires { site.law().commit(k); }) {
+    } else if constexpr (Committing<decltype(site.law()), decltype(k)>) {
         site.law().commit(k);
     }
 
@@ -262,7 +319,7 @@ inline void commit_continuum(
         } else {
             commit_law(site, k);
         }
-    } else if constexpr (requires { site.law().commit(kin); }) {
+    } else if constexpr (Committing<decltype(site.law()), decltype(kin)>) {
         site.law().commit(kin);
         commit_storage(site, k);
     } else {
@@ -445,9 +502,7 @@ struct InelasticUpdate {
     template <typename ConstitutiveSiteT>
     void revert(ConstitutiveSiteT& site) const
     {
-        if constexpr (requires {
-            site.law().revert(site.algorithmic_state());
-        }) {
+        if constexpr (RevertingSite<ConstitutiveSiteT>) {
             site.law().revert(site.algorithmic_state());
         }
         detail::revert_storage(site);
@@ -619,9 +674,7 @@ struct ProblemUpdate {
     template <typename ConstitutiveSiteT>
     void revert(ConstitutiveSiteT& site) const
     {
-        if constexpr (requires {
-            site.law().revert(site.algorithmic_state());
-        }) {
+        if constexpr (RevertingSite<ConstitutiveSiteT>) {
             site.law().revert(site.algorithmic_state());
         }
         detail::revert_storage(site);

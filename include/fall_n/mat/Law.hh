@@ -4,7 +4,9 @@
 /// The concepts of a constitutive law. KinematicMeasure and ConjugateStress describe a strain
 /// and its work-conjugate stress, and ConjugatePair binds them. Law, LinearLaw, InelasticLaw,
 /// DrivenLaw and InjectableLaw are the law tiers, and ShareableLaw tells whether one law object
-/// can serve several instances. initial_tangent is the tangent of a law before any history.
+/// can serve several instances. Stateful, Committing and InitialTangentLaw name the optional
+/// members that the instances and the stress updates call when a law has them.
+/// initial_tangent is the tangent of a law before any history.
 /// TangentMatrix names the tangent type of a pair, and
 /// InternalStateOf the internal-variable type of a law. Work-conjugate pairs follow
 /// [BonetWood2008] and the commit protocol [SimoHughes1998_ComputationalInelasticity].
@@ -148,6 +150,28 @@ concept DrivenLaw =
     };
 
 
+/// A law or an instance that reads its internal variables through state().
+///
+/// field_snapshot (Material.hh) writes the fields of that state when its type models
+/// FieldSource. Every InelasticLaw models it on a const object, and so does mat::Instance.
+///
+/// \tparam M  law or instance type, const-qualified for a read-only object
+template <typename M>
+concept Stateful = requires(M& m) { m.state(); };
+
+
+/// A law or an instance that accepts a converged value k of type K through commit(k).
+///
+/// An InelasticLaw commits its strain this way and mat::Instance the strain of its point. The
+/// stress updates commit through it a law that keeps its own α, ShareableLaw excludes such a
+/// law, and mat::sample_curve drives its site through it.
+///
+/// \tparam T  law or instance type
+/// \tparam K  converged value: a strain type or a kin::Measures
+template <typename T, typename K>
+concept Committing = requires(T& t, const K& k) { t.commit(k); };
+
+
 /// A law that one object can serve to several instances.
 ///
 /// A commit at one material point must not change the response at another. The concept holds for
@@ -160,7 +184,20 @@ template <typename R>
 concept ShareableLaw =
     Law<R> &&
     (DrivenLaw<R> ||
-     !requires(R& r, const typename R::strain_type& k) { r.commit(k); });
+     !Committing<R, typename R::strain_type>);
+
+
+/// A law that gives its tangent D₀ at the virgin point through initial_tangent(), on a const
+/// law.
+///
+/// initial_tangent(law) calls it first. An inelastic law that keeps α inside itself has to
+/// model it; FiberSection does.
+///
+/// \tparam R  law type
+template <typename R>
+concept InitialTangentLaw = requires(const R& r) {
+    { r.initial_tangent() } -> std::same_as<typename R::tangent_type>;
+};
 
 
 /// Tangent D₀ of the virgin point, at zero strain and before any commit.
@@ -177,9 +214,7 @@ template <Law R>
 [[nodiscard]] typename R::tangent_type initial_tangent(const R& law)
 {
     using strain_type = typename R::strain_type;
-    if constexpr (requires {
-                      { law.initial_tangent() } -> std::same_as<typename R::tangent_type>;
-                  }) {
+    if constexpr (InitialTangentLaw<R>) {
         return law.initial_tangent();
     } else if constexpr (DrivenLaw<R>) {
         return law.tangent(strain_type{}, typename R::state_type{});

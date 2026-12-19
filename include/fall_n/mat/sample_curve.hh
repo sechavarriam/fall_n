@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+#include <fall_n/mat/Law.hh>
+
 namespace fall_n::mat {
 
 /// One point of a sampled curve.
@@ -38,7 +40,7 @@ struct CurveSample {
 /// \param k  strain to commit
 template <typename SiteT, typename KinematicT>
 inline void commit_protocol_step(SiteT& site, const KinematicT& k) {
-    if constexpr (requires { site.commit(k); }) {
+    if constexpr (Committing<SiteT, KinematicT>) {
         site.commit(k);
     } else {
         static_assert(std::is_void_v<SiteT>,

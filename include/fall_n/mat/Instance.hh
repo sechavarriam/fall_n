@@ -177,7 +177,7 @@ public:
             law_->commit(k);
         }
         storage_.push(k);
-        if constexpr (requires { storage_.commit(); }) {
+        if constexpr (CommittableStorage<storage_type>) {
             storage_.commit();
         }
     }
@@ -231,14 +231,14 @@ public:
     /// the value is committed at once.
     void set_strain(const strain_type& e) {
         storage_.push(e);
-        if constexpr (requires { storage_.commit(); }) {
+        if constexpr (CommittableStorage<storage_type>) {
             storage_.commit();
         }
     }
     /// Stores strain e by move as the committed strain, as the copying overload does.
     void set_strain(strain_type&& e) {
         storage_.push(std::move(e));
-        if constexpr (requires { storage_.commit(); }) {
+        if constexpr (CommittableStorage<storage_type>) {
             storage_.commit();
         }
     }

@@ -48,6 +48,35 @@ concept PointProblem = requires(
     { problem.residual_norm(residual) } -> std::convertible_to<double>;
 };
 
+/// Local problem that gives the scale of its residual through residual_scale(relation,
+/// context), on a const problem, in the residual's own units.
+///
+/// The solvers judge convergence against max(atol, rtol·scale) (detail::residual_scale); a
+/// problem without the member leaves them with their absolute tolerance.
+///
+/// \tparam Problem   the local problem
+/// \tparam Relation  the constitutive relation the problem evaluates
+/// \tparam ContextT  the context type of the solve
+template <typename Problem, typename Relation, typename ContextT>
+concept ScaledProblem = requires(
+    const Problem& problem, const Relation& relation, const ContextT& context)
+{
+    problem.residual_scale(relation, context);
+};
+
+/// Local problem that maps an iterate x of type UnknownT back to its admissible set through
+/// project(x), on a const problem.
+///
+/// The solvers project every iterate through it (detail::project); a problem without the
+/// member leaves the iterate unchanged.
+///
+/// \tparam Problem   the local problem
+/// \tparam UnknownT  the unknown type of the problem
+template <typename Problem, typename UnknownT>
+concept ProjectedProblem = requires(const Problem& problem, UnknownT& unknown) {
+    problem.project(unknown);
+};
+
 namespace detail {
 
 /// Whether T, without cv and reference qualifiers, is arithmetic; selects the scalar branch.
@@ -80,7 +109,7 @@ template <typename Problem, typename Relation, typename ContextT>
     const Relation& relation,
     const ContextT& context)
 {
-    if constexpr (requires { problem.residual_scale(relation, context); }) {
+    if constexpr (ScaledProblem<Problem, Relation, ContextT>) {
         return problem.residual_scale(relation, context);
     } else {
         return 0.0;
@@ -91,7 +120,7 @@ template <typename Problem, typename Relation, typename ContextT>
 template <typename Problem, typename UnknownT>
 inline void project(const Problem& problem, UnknownT& unknown)
 {
-    if constexpr (requires { problem.project(unknown); }) {
+    if constexpr (ProjectedProblem<Problem, UnknownT>) {
         problem.project(unknown);
     }
 }

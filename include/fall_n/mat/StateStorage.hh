@@ -4,7 +4,8 @@
 /// Storage policies for the strain a material instance keeps. LastStrain keeps the last value,
 /// StrainHistory keeps every value in a growing VectorBuffer (HistoryState) or the last n in a
 /// RingBuffer (StrainRing<n>), and TrialStrain keeps a trial value next to a committed one.
-/// StrainStorage is the concept every policy models. HistoryBuffer constrains the backends of
+/// StrainStorage is the concept every policy models; CommittableStorage and RevertibleStorage
+/// name the commit and revert of a trial storage. HistoryBuffer constrains the backends of
 /// StrainHistory.
 
 #include <cassert>
@@ -22,7 +23,8 @@ namespace fall_n::mat {
 ///
 /// current() returns the value an instance reads and current_value_p() its address, null when
 /// the policy holds none. push() stores a value by copy or by move. A policy may add commit()
-/// and revert(). ConstitutiveState and the stress updates call them when present.
+/// and revert() (CommittableStorage, RevertibleStorage). ConstitutiveState and the stress
+/// updates call them when present.
 ///
 /// \tparam Policy  class template of one type parameter
 /// \tparam S  stored value type, a strain type
@@ -37,6 +39,24 @@ concept StrainStorage = requires(Policy<S> p, const Policy<S> cp, const S& lv, S
 /// Alias of StrainStorage.
 template <template <typename> class Policy, typename S>
 concept MemoryPolicyFor = StrainStorage<Policy, S>;
+
+/// Storage that keeps a pushed value as a trial and makes it the committed one through
+/// commit().
+///
+/// mat::Instance and the stress updates call commit() after the push of a converged strain
+/// when the storage models it. TrialStrain models it.
+///
+/// \tparam S  storage type, Policy<strain_type>
+template <typename S>
+concept CommittableStorage = requires(S& s) { s.commit(); };
+
+/// Storage that drops a pending trial value through revert().
+///
+/// The stress updates call it from revert when the storage models it. TrialStrain models it.
+///
+/// \tparam S  storage type, Policy<strain_type>
+template <typename S>
+concept RevertibleStorage = requires(S& s) { s.revert(); };
 
 }  // namespace fall_n::mat
 

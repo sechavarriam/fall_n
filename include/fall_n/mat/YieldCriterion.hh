@@ -3,8 +3,8 @@
 /// \file
 /// Vocabulary of the composable plasticity law mat::Plasticity: ElasticTrial (the elastic
 /// predictor), PlasticState (the internal variables α = (εᵖ, hardening state)) with its field
-/// export, and the concepts YieldCriterion, HardeningLaw, LinearHardening and FlowRule that the
-/// law composes.
+/// export, EquivalentPlasticStrain for the states that report ε̄ᵖ, and the concepts
+/// YieldCriterion, HardeningLaw, LinearHardening and FlowRule that the law composes.
 /// Follows the return-map structure of [SimoHughes1998_ComputationalInelasticity].
 
 #include <concepts>
@@ -80,6 +80,16 @@ struct PlasticState {
     PlasticState& operator=(PlasticState&&) noexcept = default;
 };
 
+/// Internal-variable state that reports the equivalent plastic strain ε̄ᵖ [-] through
+/// eps_bar_p(), on a const state.
+///
+/// fields exports ε̄ᵖ of such a state and Plasticity prints it. PlasticState models it when its
+/// hardening state carries a member eps_bar_p.
+///
+/// \tparam S  state type
+template <typename S>
+concept EquivalentPlasticStrain = requires(const S& s) { s.eps_bar_p(); };
+
 /// Exports the fields of a plastic state: εᵖ, and ε̄ᵖ when the hardening state carries one.
 ///
 /// \param s    state to export
@@ -89,7 +99,7 @@ template <std::size_t N, typename HardeningStateT>
 void fields(const PlasticState<N, HardeningStateT>& s, FieldSnapshot& out)
 {
     set_plastic_strain(out, s.eps_p());
-    if constexpr (requires { s.eps_bar_p(); }) {
+    if constexpr (EquivalentPlasticStrain<PlasticState<N, HardeningStateT>>) {
         out.eps_bar_p = s.eps_bar_p();
     }
 }

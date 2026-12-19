@@ -283,7 +283,7 @@ private:
     /// Calls the driver with the strain object when the driver accepts one; otherwise it calls
     /// the driver with reference_measures(E).
     [[nodiscard]] double driving_force(const strain_type& strain) const {
-        if constexpr (requires { driver_(strain); }) {
+        if constexpr (StrainDamageDriver<DrivingForceT, strain_type>) {
             return driver_(strain);
         } else {
             return driver_(reference_measures(to_tensor<dim>(strain)));
@@ -295,9 +295,7 @@ private:
     [[nodiscard]] gradient_type driver_gradient(
         const strain_type& strain) const
     {
-        if constexpr (requires {
-            driver_.engineering_gradient(strain);
-        }) {
+        if constexpr (VoigtGradientDriver<DrivingForceT, strain_type>) {
             return driver_.engineering_gradient(strain);
         } else {
             return driver_gradient(
@@ -313,13 +311,9 @@ private:
     [[nodiscard]] gradient_type driver_gradient(
         const fall_n::kin::Measures<dim>& kin) const
     {
-        if constexpr (requires {
-            driver_.engineering_gradient(kin);
-        }) {
+        if constexpr (VoigtGradientDriver<DrivingForceT, fall_n::kin::Measures<dim>>) {
             return driver_.engineering_gradient(kin);
-        } else if constexpr (requires {
-            driver_.gradient(kin);
-        }) {
+        } else if constexpr (TensorGradientDriver<DrivingForceT, fall_n::kin::Measures<dim>>) {
             return driver_.gradient(kin).voigt();
         } else {
             return gradient_type::Zero();
