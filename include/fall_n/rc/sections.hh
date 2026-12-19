@@ -19,6 +19,8 @@
 #include <fall_n/rc/SectionProperties.hh>
 
 #include <array>
+#include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -28,110 +30,85 @@ namespace fall_n::rc {
 //  Fiber placement helpers
 // ═════════════════════════════════════════════════════════════════════════
 
-/// Appends the fibers of a rectangular patch divided into ny × nz equal cells, one per cell.
+/// Rectangle of a fiber section divided into num_y × num_z equal cells, one fiber per cell.
+///
+/// The fields follow the order of use: the bounds, the number of cells along each axis and the
+/// role of every fiber, for example {.y = {-0.15, 0.15}, .z = {-0.25, 0.25}, .num_y = 1,
+/// .num_z = 50, .role = mat::FiberRole::unconfined}.
+struct FiberPatch {
+    /// Bounds {y_min, y_max} of the patch along y [L]; {0, 0} by default.
+    std::array<double, 2> y{0.0, 0.0};
+    /// Bounds {z_min, z_max} of the patch along z [L]; {0, 0} by default.
+    std::array<double, 2> z{0.0, 0.0};
+    /// Number of cells along y, positive [-]; 1 by default.
+    int num_y{1};
+    /// Number of cells along z, positive [-]; 1 by default.
+    int num_z{1};
+    /// Role stored in every fiber; mat::FiberRole::unknown by default.
+    mat::FiberRole role{mat::FiberRole::unknown};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const FiberPatch&) const = default;
+};
+
+/// Bars of a fiber section with one area and one role.
+///
+/// The positions are borrowed: they must outlive the call that reads them.
+struct BarSet {
+    /// Bar centers (y, z) [L]; empty by default.
+    std::span<const std::pair<double, double>> positions{};
+    /// Area of one bar [L²]; 0 by default.
+    double area{0.0};
+    /// Role stored in every fiber; mat::FiberRole::unknown by default.
+    mat::FiberRole role{mat::FiberRole::unknown};
+};
+
+/// Appends the fibers of a rectangular patch, one per cell.
 ///
 /// Each fiber sits at the centroid of its cell and has the area Δy Δz, with
-/// Δy = (y_max − y_min)/ny and Δz = (z_max − z_min)/nz. The y index is the outer loop.
+/// Δy = (y_max − y_min)/num_y and Δz = (z_max − z_min)/num_z. The y index is the outer loop.
 ///
 /// \tparam Factory          callable with no arguments that returns Material<mat::Uniaxial>
 /// \param fibers            fiber list, appended to
-/// \param y_min, y_max      bounds of the patch along y [L]
-/// \param ny                number of cells along y [-]
-/// \param z_min, z_max      bounds of the patch along z [L]
-/// \param nz                number of cells along z [-]
-/// \param material_role     role stored in every fiber
+/// \param patch             bounds, cell counts and role of the fibers
 /// \param material_factory  called once per fiber for a material with its own history
-/// \pre ny > 0 and nz > 0 (not checked)
+/// \pre patch.num_y > 0 and patch.num_z > 0 (not checked)
 template <typename Factory>
-void add_patch_fibers(
+void add_patch(
     std::vector<mat::Fiber>& fibers,
-    double y_min, double y_max, int ny,
-    double z_min, double z_max, int nz,
-    mat::FiberRole material_role,
+    const FiberPatch& patch,
     Factory&& material_factory)
 {
-    const double dy = (y_max - y_min) / static_cast<double>(ny);
-    const double dz = (z_max - z_min) / static_cast<double>(nz);
+    const double y_min = patch.y[0];
+    const double z_min = patch.z[0];
+    const double dy = (patch.y[1] - y_min) / static_cast<double>(patch.num_y);
+    const double dz = (patch.z[1] - z_min) / static_cast<double>(patch.num_z);
 
-    for (int iy = 0; iy < ny; ++iy) {
-        for (int iz = 0; iz < nz; ++iz) {
+    for (int iy = 0; iy < patch.num_y; ++iy) {
+        for (int iz = 0; iz < patch.num_z; ++iz) {
             const double y = y_min + (static_cast<double>(iy) + 0.5) * dy;
             const double z = z_min + (static_cast<double>(iz) + 0.5) * dz;
             const double A = dy * dz;
-            fibers.emplace_back(y, z, A, material_factory(), material_role);
+            fibers.emplace_back(y, z, A, material_factory(), patch.role);
         }
     }
 }
 
-/// Appends the fibers of a rectangular patch with the role mat::FiberRole::unknown.
+/// Appends one bar fiber at each position of a bar set, all with its area and role.
 ///
-/// Same as the overload with a role.
-template <typename Factory>
-void add_patch_fibers(
-    std::vector<mat::Fiber>& fibers,
-    double y_min, double y_max, int ny,
-    double z_min, double z_max, int nz,
-    Factory&& material_factory)
-{
-    add_patch_fibers(
-        fibers, y_min, y_max, ny, z_min, z_max, nz,
-        mat::FiberRole::unknown,
-        std::forward<Factory>(material_factory));
-}
-
-/// Appends one bar fiber at each (y, z) position, all with the same area.
-///
-/// \tparam N                number of positions
 /// \tparam Factory          callable with no arguments that returns Material<mat::Uniaxial>
 /// \param fibers            fiber list, appended to
-/// \param positions         bar centers (y, z) [L]
-/// \param area              area of one bar [L²]
-/// \param material_role     role stored in every fiber
+/// \param bars              positions, area and role of the bars
 /// \param material_factory  called once per fiber for a material with its own history
-template <std::size_t N, typename Factory>
-void add_rebar_fibers(
-    std::vector<mat::Fiber>& fibers,
-    const std::array<std::pair<double, double>, N>& positions,
-    double area,
-    mat::FiberRole material_role,
-    Factory&& material_factory)
-{
-    for (const auto& [y, z] : positions) {
-        fibers.emplace_back(y, z, area, material_factory(), material_role);
-    }
-}
-
-/// Appends one bar fiber at each (y, z) position of a vector, all with the same area.
-///
-/// Same as the overload on an array, for layouts whose bar count is known at run time, such as
-/// place_bars(const ColumnSpec&).
 template <typename Factory>
-void add_rebar_fibers(
+void add_bars(
     std::vector<mat::Fiber>& fibers,
-    const std::vector<std::pair<double, double>>& positions,
-    double area,
-    mat::FiberRole material_role,
+    const BarSet& bars,
     Factory&& material_factory)
 {
-    for (const auto& [y, z] : positions) {
-        fibers.emplace_back(y, z, area, material_factory(), material_role);
+    for (const auto& [y, z] : bars.positions) {
+        fibers.emplace_back(y, z, bars.area, material_factory(), bars.role);
     }
-}
-
-/// Appends one bar fiber at each (y, z) position with the role mat::FiberRole::unknown.
-///
-/// Same as the overload with a role.
-template <std::size_t N, typename Factory>
-void add_rebar_fibers(
-    std::vector<mat::Fiber>& fibers,
-    const std::array<std::pair<double, double>, N>& positions,
-    double area,
-    Factory&& material_factory)
-{
-    add_rebar_fibers(
-        fibers, positions, area,
-        mat::FiberRole::unknown,
-        std::forward<Factory>(material_factory));
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -219,15 +196,10 @@ make_fibers(const ColumnSpec& s,
             patch.role == RCSectionMaterialRole::confined_concrete
                 ? mat::FiberRole::confined
                 : mat::FiberRole::unconfined;
-        add_patch_fibers(
+        add_patch(
             fibers,
-            patch.y_min,
-            patch.y_max,
-            patch.ny,
-            patch.z_min,
-            patch.z_max,
-            patch.nz,
-            fiber_role,
+            {.y = {patch.y_min, patch.y_max}, .z = {patch.z_min, patch.z_max}, .num_y = patch.ny,
+             .num_z = patch.nz, .role = fiber_role},
             [&]() {
                 return patch.role ==
                                RCSectionMaterialRole::confined_concrete
@@ -236,11 +208,9 @@ make_fibers(const ColumnSpec& s,
             });
     }
 
-    add_rebar_fibers(
+    add_bars(
         fibers,
-        place_bars(s),
-        bar_area(s),
-        mat::FiberRole::steel,
+        {.positions = place_bars(s), .area = bar_area(s), .role = mat::FiberRole::steel},
         make_steel);
     return fibers;
 }
@@ -390,19 +360,20 @@ make_rc_rect_column_section(const RCRectColumnSpec& s) {
     // Cover concrete (4 patches)
     auto unconfined = [&] { return make_concrete({.fc = s.fpc}); };
 
-    add_patch_fibers(fibers, -y_edge, y_edge, 10, -z_edge, -z_core, 2,
-                     mat::FiberRole::unconfined, unconfined);
-    add_patch_fibers(fibers, -y_edge, y_edge, 10,  z_core,  z_edge, 2,
-                     mat::FiberRole::unconfined, unconfined);
-    add_patch_fibers(fibers, -y_edge, -y_core, 2, -z_core, z_core, 4,
-                     mat::FiberRole::unconfined, unconfined);
-    add_patch_fibers(fibers,  y_core,  y_edge, 2, -z_core, z_core, 4,
-                     mat::FiberRole::unconfined, unconfined);
+    add_patch(fibers, {.y = {-y_edge, y_edge}, .z = {-z_edge, -z_core}, .num_y = 10, .num_z = 2,
+                       .role = mat::FiberRole::unconfined}, unconfined);
+    add_patch(fibers, {.y = {-y_edge, y_edge}, .z = {z_core, z_edge}, .num_y = 10, .num_z = 2,
+                       .role = mat::FiberRole::unconfined}, unconfined);
+    add_patch(fibers, {.y = {-y_edge, -y_core}, .z = {-z_core, z_core}, .num_y = 2, .num_z = 4,
+                       .role = mat::FiberRole::unconfined}, unconfined);
+    add_patch(fibers, {.y = {y_core, y_edge}, .z = {-z_core, z_core}, .num_y = 2, .num_z = 4,
+                       .role = mat::FiberRole::unconfined}, unconfined);
 
     // Confined core
-    add_patch_fibers(
-        fibers, -y_core, y_core, 8, -z_core, z_core, 6,
-        mat::FiberRole::confined,
+    add_patch(
+        fibers,
+        {.y = {-y_core, y_core}, .z = {-z_core, z_core}, .num_y = 8, .num_z = 6,
+         .role = mat::FiberRole::confined},
         [&] {
             return make_concrete({.fc = s.fpc,
                                   .rho_s = s.rho_s,
@@ -439,10 +410,11 @@ make_rc_rect_column_section(const RCRectColumnSpec& s) {
         { 0.0, -z_bar}, { 0.0, z_bar}
     }};
 
-    add_rebar_fibers(
-        fibers, bars, A_bar,
-        mat::FiberRole::steel,
-        [&] { return make_steel_fiber_material(s.steel_E, s.steel_fy, s.steel_b); });
+    add_bars(
+        fibers,
+        {.positions = bars, .area = A_bar, .role = mat::FiberRole::steel},
+        [&] { return make_steel_fiber_material(
+            {.E = s.steel_E, .fy = s.steel_fy, .b = s.steel_b}); });
 
     mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
     return Material<mat::Timoshenko3D>{
@@ -528,22 +500,25 @@ make_section(const BeamSpec& s) {
     auto unconfined = [&] { return make_concrete({.fc = s.fpc}); };
 
     // Cover and core — all unconfined for beams
-    add_patch_fibers(fibers, -y_edge, y_edge, 6, -z_edge, -z_core, 2,
-                     mat::FiberRole::unconfined, unconfined);
-    add_patch_fibers(fibers, -y_edge, y_edge, 6,  z_core,  z_edge, 2,
-                     mat::FiberRole::unconfined, unconfined);
-    add_patch_fibers(fibers, -y_edge, -y_core, 2, -z_core, z_core, 6,
-                     mat::FiberRole::unconfined, unconfined);
-    add_patch_fibers(fibers,  y_core,  y_edge, 2, -z_core, z_core, 6,
-                     mat::FiberRole::unconfined, unconfined);
-    add_patch_fibers(fibers, -y_core,  y_core, 4, -z_core, z_core, 6,
-                     mat::FiberRole::unconfined, unconfined);
+    add_patch(fibers, {.y = {-y_edge, y_edge}, .z = {-z_edge, -z_core}, .num_y = 6, .num_z = 2,
+                       .role = mat::FiberRole::unconfined}, unconfined);
+    add_patch(fibers, {.y = {-y_edge, y_edge}, .z = {z_core, z_edge}, .num_y = 6, .num_z = 2,
+                       .role = mat::FiberRole::unconfined}, unconfined);
+    add_patch(fibers, {.y = {-y_edge, -y_core}, .z = {-z_core, z_core}, .num_y = 2, .num_z = 6,
+                       .role = mat::FiberRole::unconfined}, unconfined);
+    add_patch(fibers, {.y = {y_core, y_edge}, .z = {-z_core, z_core}, .num_y = 2, .num_z = 6,
+                       .role = mat::FiberRole::unconfined}, unconfined);
+    add_patch(fibers, {.y = {-y_core, y_core}, .z = {-z_core, z_core}, .num_y = 4, .num_z = 6,
+                       .role = mat::FiberRole::unconfined}, unconfined);
 
     // 6-bar reinforcement: 3 bottom + 3 top
-    add_rebar_fibers(
-        fibers, place_bars(s), bar_area(s.bar_diameter),
-        mat::FiberRole::steel,
-        [&] { return make_steel_fiber_material(s.steel_E, s.steel_fy, s.steel_b); });
+    add_bars(
+        fibers,
+        {.positions = place_bars(s),
+         .area = bar_area(s.bar_diameter),
+         .role = mat::FiberRole::steel},
+        [&] { return make_steel_fiber_material(
+            {.E = s.steel_E, .fy = s.steel_fy, .b = s.steel_b}); });
 
     mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
     return Material<mat::Timoshenko3D>{
@@ -577,20 +552,22 @@ make_elastic_section(const BeamSpec& s) {
 
     auto concrete = [&] { return make_elastic_uniaxial_material(Ec); };
 
-    add_patch_fibers(fibers, -y_edge, y_edge, 6, -z_edge, -z_core, 2,
-                     mat::FiberRole::unconfined, concrete);
-    add_patch_fibers(fibers, -y_edge, y_edge, 6,  z_core,  z_edge, 2,
-                     mat::FiberRole::unconfined, concrete);
-    add_patch_fibers(fibers, -y_edge, -y_core, 2, -z_core, z_core, 6,
-                     mat::FiberRole::unconfined, concrete);
-    add_patch_fibers(fibers,  y_core,  y_edge, 2, -z_core, z_core, 6,
-                     mat::FiberRole::unconfined, concrete);
-    add_patch_fibers(fibers, -y_core,  y_core, 4, -z_core, z_core, 6,
-                     mat::FiberRole::unconfined, concrete);
+    add_patch(fibers, {.y = {-y_edge, y_edge}, .z = {-z_edge, -z_core}, .num_y = 6, .num_z = 2,
+                       .role = mat::FiberRole::unconfined}, concrete);
+    add_patch(fibers, {.y = {-y_edge, y_edge}, .z = {z_core, z_edge}, .num_y = 6, .num_z = 2,
+                       .role = mat::FiberRole::unconfined}, concrete);
+    add_patch(fibers, {.y = {-y_edge, -y_core}, .z = {-z_core, z_core}, .num_y = 2, .num_z = 6,
+                       .role = mat::FiberRole::unconfined}, concrete);
+    add_patch(fibers, {.y = {y_core, y_edge}, .z = {-z_core, z_core}, .num_y = 2, .num_z = 6,
+                       .role = mat::FiberRole::unconfined}, concrete);
+    add_patch(fibers, {.y = {-y_core, y_core}, .z = {-z_core, z_core}, .num_y = 4, .num_z = 6,
+                       .role = mat::FiberRole::unconfined}, concrete);
 
-    add_rebar_fibers(
-        fibers, place_bars(s), bar_area(s.bar_diameter),
-        mat::FiberRole::steel,
+    add_bars(
+        fibers,
+        {.positions = place_bars(s),
+         .area = bar_area(s.bar_diameter),
+         .role = mat::FiberRole::steel},
         [&] { return make_elastic_uniaxial_material(s.steel_E); });
 
     mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};

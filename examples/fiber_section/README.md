@@ -30,9 +30,9 @@ and Paulay (1975, ch. 6).
 ## Model
 
 The concrete is one patch over the whole b × h, split into 50 rows 10 mm deep
-(`rc::add_patch_fibers`). The strain does not vary across the width for bending about y, so
+(`rc::add_patch`). The strain does not vary across the width for bending about y, so
 one fiber per row is enough. The eight bars are added on top of the patch
-(`rc::add_rebar_fibers`), and `mat::FiberSection3D` wrapped in a `Material<Timoshenko3D>`
+(`rc::add_bars`), and `mat::FiberSection3D` wrapped in a `Material<Timoshenko3D>`
 (`Material{std::move(section)}`, with the inelastic update that a law with state takes) holds
 them, as `rc::make_section` does. The ready-made sections `rc::make_section(ColumnSpec)`
 (8 or 12 bars around the perimeter and a confined core) and `rc::make_section(BeamSpec)`

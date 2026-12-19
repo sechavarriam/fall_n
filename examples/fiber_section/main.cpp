@@ -65,14 +65,17 @@ Section make_rc_section() {
             .E = Es, .fy = fy, .b = hardening}); };
 
     std::vector<fall_n::mat::Fiber> fibers;
-    fall_n::rc::add_patch_fibers(fibers, -0.5 * b, 0.5 * b, 1, -0.5 * h, 0.5 * h, num_rows,
-                                 fall_n::mat::FiberRole::unconfined, concrete);
+    fall_n::rc::add_patch(fibers, {.y = {-0.5 * b, 0.5 * b}, .z = {-0.5 * h, 0.5 * h}, .num_y = 1,
+                                   .num_z = num_rows, .role = fall_n::mat::FiberRole::unconfined}, concrete);
 
     const double y_bar = 0.5 * b - cover;  // outer bars of a row [m]
     const std::array<std::pair<double, double>, 8> bars{{
         {-y_bar, z_bar}, {-y_bar / 3, z_bar}, {y_bar / 3, z_bar}, {y_bar, z_bar},
         {-y_bar, -z_bar}, {-y_bar / 3, -z_bar}, {y_bar / 3, -z_bar}, {y_bar, -z_bar}}};
-    fall_n::rc::add_rebar_fibers(fibers, bars, bar_area, fall_n::mat::FiberRole::steel, steel);
+    fall_n::rc::add_bars(
+        fibers,
+        {.positions = bars, .area = bar_area, .role = fall_n::mat::FiberRole::steel},
+        steel);
 
     // Shear and torsion close elastically; they do not enter the bending response.
     const double G = fall_n::mat::shear_modulus(fall_n::rc::kent_park_modulus(fpc), 0.2);

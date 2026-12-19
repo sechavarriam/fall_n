@@ -409,6 +409,9 @@ fall_n_test(solve bordered_adapter
 fall_n_test(rc fiber_layout
     LIBS FULL  LABEL unit)
 
+fall_n_test(rc options
+    LIBS FULL  LABEL unit)
+
 fall_n_test(xfem enrichment
     LIBS FULL  LABEL unit)
 
