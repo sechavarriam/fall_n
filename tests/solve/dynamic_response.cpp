@@ -197,7 +197,7 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode") {
     const double dt = T_analytical / 100.0;
     const double t_final = 1.5 * T_analytical;
 
-    REQUIRE(dyn.solve(t_final, dt));
+    REQUIRE(dyn.solve({.end = t_final, .dt = dt}));
 
     // Zero crossings, located by linear interpolation between steps
     std::vector<double> crossings;
@@ -279,7 +279,7 @@ TEST_CASE("undamped free vibration conserves the amplitude and the energy") {
     });
 
     const double dt = T_analytical / 100.0;
-    REQUIRE(dyn.solve(10.0 * T_h, dt));
+    REQUIRE(dyn.solve({.end = 10.0 * T_h, .dt = dt}));
 
     const double sampling_floor = std::cos(0.5 * mode.omega * dt);
     MESSAGE("u_x range [" << min_ux << ", " << max_ux << "], u0 = " << u0
@@ -321,7 +321,7 @@ TEST_CASE("Rayleigh damping makes the amplitude decay") {
     dyn.set_initial_conditions(bcs);
 
     // Strong Rayleigh damping
-    dyn.set_rayleigh_damping(10.0, 0.002);
+    dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 10.0, .beta_K = 0.002});
 
     std::vector<double> times, ux_history;
 
@@ -332,7 +332,7 @@ TEST_CASE("Rayleigh damping makes the amplitude decay") {
     });
 
     double dt = T_analytical / 100.0;
-    bool ok = dyn.solve(3.0 * T_analytical, dt);
+    bool ok = dyn.solve({.end = 3.0 * T_analytical, .dt = dt});
     CHECK(ok);
 
     // Compare max|ux| in first quarter vs last quarter
@@ -366,13 +366,15 @@ TEST_CASE("damping factories return a damping model except none") {
     double alpha = 1.0, beta = 0.001;
     double omega1 = 10.0, omega2 = 50.0, xi = 0.05;
 
-    auto d1 = fall_n::solve::rayleigh(alpha, beta);
+    fall_n::solve::Damping d1 = fall_n::solve::Rayleigh{.alpha_M = alpha, .beta_K = beta};
     CHECK(static_cast<bool>(d1));
 
-    auto d2 = fall_n::solve::rayleigh_from_frequencies(omega1, omega2, xi, xi);
+    fall_n::solve::Damping d2 = fall_n::solve::Rayleigh::modal(
+        {.omega1 = omega1, .omega2 = omega2, .ratio = xi, .ratio2 = xi});
     CHECK(static_cast<bool>(d2));
 
-    auto d3 = fall_n::solve::rayleigh_from_single_ratio(omega1, omega2, xi);
+    fall_n::solve::Damping d3 =
+        fall_n::solve::Rayleigh::modal({.omega1 = omega1, .omega2 = omega2, .ratio = xi});
     CHECK(static_cast<bool>(d3));
 
     auto d4 = fall_n::solve::mass_proportional(alpha);
@@ -420,7 +422,7 @@ TEST_CASE("ground motion pulse gives a seismic response") {
     bcs.add_excitation(std::move(gm));
     dyn.set_pattern(bcs);
 
-    dyn.set_rayleigh_damping(0.5, 0.0001);
+    dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.5, .beta_K = 0.0001});
 
     std::vector<double> times, ux_hist;
 
@@ -433,7 +435,7 @@ TEST_CASE("ground motion pulse gives a seismic response") {
     double dt = T_analytical / 80.0;
     double t_final = t_pulse + 0.5 * T_analytical;
 
-    bool ok = dyn.solve(t_final, dt);
+    bool ok = dyn.solve({.end = t_final, .dt = dt});
     CHECK(ok);
 
     double max_response = 0.0;
@@ -490,7 +492,7 @@ TEST_CASE("simultaneous x and z ground motion excites both directions") {
     bcs.add_excitation(std::move(gm_z));
 
     dyn.set_pattern(bcs);
-    dyn.set_rayleigh_damping(0.5, 0.0001);
+    dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.5, .beta_K = 0.0001});
 
     double max_ux = 0.0, max_uz = 0.0;
 
@@ -501,7 +503,7 @@ TEST_CASE("simultaneous x and z ground motion excites both directions") {
     });
 
     double dt = T_analytical / 80.0;
-    bool ok = dyn.solve(t_pulse + 0.5 * T_analytical, dt);
+    bool ok = dyn.solve({.end = t_pulse + 0.5 * T_analytical, .dt = dt});
     CHECK(ok);
 
     CHECK(max_ux > 1e-10);
@@ -542,7 +544,7 @@ TEST_CASE("harmonic nodal forces drive a forced vibration") {
         bcs.add_load(std::move(fbc));
     }
     dyn.set_pattern(bcs);
-    dyn.set_rayleigh_damping(0.5, 0.0001);
+    dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.5, .beta_K = 0.0001});
 
     std::vector<double> t_vec, ux_vec;
 
@@ -554,7 +556,7 @@ TEST_CASE("harmonic nodal forces drive a forced vibration") {
 
     double T_f = 2.0 * M_PI / omega_f;
     double dt = T_f / 40.0;
-    bool ok = dyn.solve(3.0 * T_f, dt);
+    bool ok = dyn.solve({.end = 3.0 * T_f, .dt = dt});
     CHECK(ok);
 
     CHECK(t_vec.size() > 20);
@@ -601,7 +603,7 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
         bcs.add_initial_condition({nid, {u0_large, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     dyn.set_initial_conditions(bcs);
 
-    dyn.set_rayleigh_damping(1.0, 0.0005);
+    dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 1.0, .beta_K = 0.0005});
 
     int monitor_calls = 0;
     dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, Vec /*U*/, Vec /*V*/) {
@@ -611,7 +613,7 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
     double omega_est = (M_PI / 2.0) * std::sqrt(E_soft / rho);
     double T_est = 2.0 * M_PI / omega_est;
     double dt = T_est / 60.0;
-    bool ok = dyn.solve(1.0 * T_est, dt);
+    bool ok = dyn.solve({.end = 1.0 * T_est, .dt = dt});
     CHECK(ok);
     // The monitor runs, so the state is committed.
     CHECK(monitor_calls > 0);
@@ -657,7 +659,7 @@ TEST_CASE("generalized-alpha runs with spectral radius 1 and 0") {
         });
 
         double dt = T_analytical / 100.0;
-        bool ok = dyn.solve(1.5 * T_analytical, dt);
+        bool ok = dyn.solve({.end = 1.5 * T_analytical, .dt = dt});
 
         auto u_final = dyn.nodal_displacement(1);
         return std::make_tuple(ok, u_final[0], max_amp);

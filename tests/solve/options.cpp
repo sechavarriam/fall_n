@@ -6,11 +6,18 @@
 #include "doctest.h"
 
 #include <fall_n/solve/Control.hh>
+#include <fall_n/solve/Damping.hh>
 #include <fall_n/solve/Steps.hh>
+#include <fall_n/solve/TimeSpan.hh>
 
 TEST_CASE("Steps defaults are one step with four bisection levels") {
     CHECK(fall_n::solve::Steps{} == fall_n::solve::Steps{.count = 1, .max_bisections = 4});
     CHECK(fall_n::solve::Steps{.count = 20}.max_bisections == 4);
+}
+
+TEST_CASE("TimeSpan defaults start from the current time") {
+    CHECK(fall_n::solve::TimeSpan{}
+          == fall_n::solve::TimeSpan{.end = 0.0, .dt = 0.0, .start = std::nullopt});
 }
 
 TEST_CASE("a displacement target defaults to node 0, dof 0 and no load") {
@@ -30,4 +37,32 @@ TEST_CASE("a displacement target defaults to node 0, dof 0 and no load") {
         {{.node = 10, .dof = 0, .value = 0.01}, {.node = 11, .dof = 0, .value = 0.02}}, 0.5};
     CHECK(two.targets.size() == 2);
     CHECK(two.load_scale == 0.5);
+}
+
+TEST_CASE("Rayleigh coefficients default to no damping and follow the modal closed forms") {
+    CHECK(fall_n::solve::Rayleigh{} == fall_n::solve::Rayleigh{.alpha_M = 0.0, .beta_K = 0.0});
+    CHECK(fall_n::solve::RayleighTarget{}
+          == fall_n::solve::RayleighTarget{
+              .omega1 = 0.0, .omega2 = 0.0, .ratio = 0.0, .ratio2 = std::nullopt});
+
+    const double omega1 = 10.0;
+    const double omega2 = 50.0;
+    const double xi = 0.05;
+
+    // one ratio: a0 = 2 xi w1 w2 / (w1 + w2), a1 = 2 xi / (w1 + w2)
+    const auto single =
+        fall_n::solve::Rayleigh::modal({.omega1 = omega1, .omega2 = omega2, .ratio = xi});
+    CHECK(single.alpha_M == 2.0 * xi * omega1 * omega2 / (omega1 + omega2));
+    CHECK(single.beta_K == 2.0 * xi / (omega1 + omega2));
+
+    // two ratios: the solution of the 2x2 system
+    const double xi2 = 0.02;
+    const auto pair = fall_n::solve::Rayleigh::modal(
+        {.omega1 = omega1, .omega2 = omega2, .ratio = xi, .ratio2 = xi2});
+    CHECK(pair.alpha_M == 2.0 * omega1 * omega2 * (xi * omega2 - xi2 * omega1)
+                              / (omega2 * omega2 - omega1 * omega1));
+    CHECK(pair.beta_K == 2.0 * (xi2 * omega2 - xi * omega1) / (omega2 * omega2 - omega1 * omega1));
+    // the ratio at each target frequency is the one asked for
+    CHECK(pair.alpha_M / (2.0 * omega1) + pair.beta_K * omega1 / 2.0 == doctest::Approx(xi));
+    CHECK(pair.alpha_M / (2.0 * omega2) + pair.beta_K * omega2 / 2.0 == doctest::Approx(xi2));
 }

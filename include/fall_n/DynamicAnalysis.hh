@@ -35,6 +35,7 @@
 #include <fall_n/solve/Profile.hh>
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/Steppable.hh>
+#include <fall_n/solve/TimeSpan.hh>
 
 
 namespace fall_n {
@@ -673,27 +674,9 @@ public:
         model_->set_density(density_map, default_density);
     }
 
-    /// Sets Rayleigh damping C = a₀ M + a₁ K_0 with given coefficients (solve::rayleigh).
-    ///
-    /// \param alpha_M  mass-proportional coefficient a₀ [1/T]
-    /// \param beta_K   stiffness-proportional coefficient a₁ [T]
-    /// \pre called before setup(), or followed by refresh_mass_terms() (not checked)
-    void set_rayleigh_damping(double alpha_M, double beta_K) {
-        damping_ = solve::rayleigh(alpha_M, beta_K);
-    }
-
-    /// Sets Rayleigh damping C = a₀ M + a₁ K_0 with the ratio ξ at ω₁ and ω₂
-    /// (solve::rayleigh_from_single_ratio): a₀ = 2 ξ ω₁ ω₂ / (ω₁ + ω₂), a₁ = 2 ξ / (ω₁ + ω₂).
-    ///
-    /// \param omega1  first target circular frequency ω₁ [rad/T]
-    /// \param omega2  second target circular frequency ω₂ [rad/T]
-    /// \param xi      damping ratio ξ at both frequencies, fraction of critical [-]
-    /// \pre called before setup(), or followed by refresh_mass_terms() (not checked)
-    void set_rayleigh_damping(double omega1, double omega2, double xi) {
-        damping_ = solve::rayleigh_from_single_ratio(omega1, omega2, xi);
-    }
-
-    /// Sets any damping callable; setup() calls it with M and K_0.
+    /// Sets any damping callable; setup() calls it with M and K_0, for example
+    /// set_damping(solve::Rayleigh::modal({.omega1 = w1, .omega2 = w2, .ratio = 0.05})) for
+    /// C = a₀ M + a₁ K_0.
     ///
     /// \param da  the damping; an empty callable means no damping
     /// \pre called before setup(), or followed by refresh_mass_terms() (not checked)
@@ -1185,25 +1168,32 @@ public:
     }
 
 
-    /// Integrates from the current TS time (0 before the first step) to t_final with step dt.
+    /// Integrates over a time span.
     ///
-    /// It logs the interval (util::Level::info), calls the observer's on_start, runs TSSolve
-    /// (the TS monitor runs the post-step pipeline), logs the outcome (info, or warning when the
-    /// TS diverged), writes the final u + u_D into the model and calls on_end. The time step is matched at t_final (TS_EXACTFINALTIME_MATCHSTEP).
+    /// It sets the TS time to span.start when given, logs the interval (util::Level::info),
+    /// calls the observer's on_start, runs TSSolve (the TS monitor runs the post-step pipeline),
+    /// logs the outcome (info, or warning when the TS diverged), writes the final u + u_D into
+    /// the model and calls on_end. The time step is matched at span.end
+    /// (TS_EXACTFINALTIME_MATCHSTEP).
     ///
-    /// \param t_final  final time [T]
-    /// \param dt       time step Δt [T]
+    /// \param span  final time, time step and, optionally, initial time [T]
     /// \return true when the converged reason of the TS is not negative
     /// \throws petsc::Error when a step fails and the TS stops on failed steps (the PETSc
     ///         default); on_end is not called then
-    bool solve(double t_final, double dt) {
+    bool solve(const solve::TimeSpan& span) {
         setup();
 
-        FALL_N_PETSC_CHECK(TSSetTimeStep(ts_, dt));
-        FALL_N_PETSC_CHECK(TSSetMaxTime(ts_, t_final));
+        if (span.start) {
+            FALL_N_PETSC_CHECK(TSSetTime(ts_, *span.start));
+        }
+        FALL_N_PETSC_CHECK(TSSetTimeStep(ts_, span.dt));
+        FALL_N_PETSC_CHECK(TSSetMaxTime(ts_, span.end));
         FALL_N_PETSC_CHECK(TSSetExactFinalTime(ts_, TS_EXACTFINALTIME_MATCHSTEP));
 
-        util::info("DynamicAnalysis", "solving from t=0 to t={:.6f}, dt={:.6e}", t_final, dt);
+        PetscReal start_time = 0.0;
+        FALL_N_PETSC_CHECK(TSGetTime(ts_, &start_time));
+        util::info("DynamicAnalysis", "solving from t={:.6f} to t={:.6f}, dt={:.6e}",
+                   static_cast<double>(start_time), span.end, span.dt);
 
         // ── Observer: on_start ───────────────────────────────────────
         if (observer_.on_start)
@@ -1240,48 +1230,6 @@ public:
             VecAXPY(model_->displacement(), 1.0, model_->prescribed());
         }
         timer_.stop("post");
-
-        // ── Observer: on_end ─────────────────────────────────────────
-        if (observer_.on_end)
-            observer_.on_end(*model_);
-
-        return (reason >= 0);
-    }
-
-    /// Integrates from t_start to t_final with step dt, without log messages or timing.
-    ///
-    /// Same sequence as solve(t_final, dt) after setting the TS time to t_start, including the
-    /// final update of the model that adds the prescribed values of Model::prescribed().
-    ///
-    /// \param t_start  initial time [T]
-    /// \param t_final  final time [T]
-    /// \param dt       time step Δt [T]
-    /// \return true when the converged reason of the TS is not negative
-    bool solve(double t_start, double t_final, double dt) {
-        setup();
-
-        FALL_N_PETSC_CHECK(TSSetTime(ts_, t_start));
-        FALL_N_PETSC_CHECK(TSSetTimeStep(ts_, dt));
-        FALL_N_PETSC_CHECK(TSSetMaxTime(ts_, t_final));
-        FALL_N_PETSC_CHECK(TSSetExactFinalTime(ts_, TS_EXACTFINALTIME_MATCHSTEP));
-
-        // ── Observer: on_start ───────────────────────────────────────
-        if (observer_.on_start)
-            observer_.on_start(*model_);
-
-        FALL_N_PETSC_CHECK(TSSolve(ts_, u_));
-
-        TSConvergedReason reason;
-        FALL_N_PETSC_CHECK(TSGetConvergedReason(ts_, &reason));
-
-        // Write the final state into the model
-        {
-            DM dm = model_->dm();
-            VecSet(model_->displacement(), 0.0);
-            FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, u_, INSERT_VALUES, model_->displacement()));
-            FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, u_, INSERT_VALUES, model_->displacement()));
-            VecAXPY(model_->displacement(), 1.0, model_->prescribed());
-        }
 
         // ── Observer: on_end ─────────────────────────────────────────
         if (observer_.on_end)

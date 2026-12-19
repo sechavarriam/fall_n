@@ -268,7 +268,7 @@ TEST_CASE("step-by-step and batch solve agree") {
     TestFixture fix1;
     fall_n::DynamicAnalysis dyn1(*fix1.model);
     apply_ic(dyn1);
-    dyn1.solve(t_final, dt);
+    dyn1.solve({.end = t_final, .dt = dt});
     auto u_batch = dyn1.nodal_displacement(1);
 
     // step_to solve

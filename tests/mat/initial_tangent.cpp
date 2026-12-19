@@ -465,7 +465,7 @@ Eigen::MatrixXd stiffness_damping(double P)
 
     DynamicAnalysis dynamics{model};
     dynamics.set_density(2.4e-3);
-    dynamics.set_rayleigh_damping(0.0, 1.0);
+    dynamics.set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.0, .beta_K = 1.0});
     dynamics.setup();
 
     Mat dense = nullptr;

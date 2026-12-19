@@ -388,14 +388,14 @@ TEST_CASE("free vibration with Rayleigh damping") {
     dyn.set_initial_conditions(bcs);
 
     // Rayleigh damping: α_M=5.0, β_K=0.001 (moderate damping)
-    dyn.set_rayleigh_damping(5.0, 0.001);
+    dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 5.0, .beta_K = 0.001});
 
     double omega_est = (M_PI / 2.0) * std::sqrt(E_modulus / rho_density);
     double T_est = 2.0 * M_PI / omega_est;
     double dt = T_est / 100.0;
     double t_final = 3.0 * T_est;
 
-    bool ok = dyn.solve(t_final, dt);
+    bool ok = dyn.solve({.end = t_final, .dt = dt});
     REQUIRE(ok);
 
     auto u_final = dyn.nodal_displacement(1);
@@ -443,13 +443,13 @@ TEST_CASE("forced harmonic vibration") {
     dyn.set_pattern(bcs);
 
     // Light damping to reach steady state faster
-    dyn.set_rayleigh_damping(0.5, 0.0001);
+    dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.5, .beta_K = 0.0001});
 
     double T_f = 2.0 * M_PI / omega_f;  // forcing period
     double dt = T_f / 40.0;
     double t_final = 5.0 * T_f;  // 5 forcing cycles
 
-    bool ok = dyn.solve(t_final, dt);
+    bool ok = dyn.solve({.end = t_final, .dt = dt});
     REQUIRE(ok);
 
     auto u_final = dyn.nodal_displacement(1);
@@ -498,7 +498,7 @@ TEST_CASE("PVD writer") {
 
 TEST_CASE("damping assemblers and mass method concepts") {
     // DampingAssembler is a callable
-    fall_n::solve::Damping da = fall_n::solve::rayleigh(1.0, 0.001);
+    fall_n::solve::Damping da = fall_n::solve::Rayleigh{.alpha_M = 1.0, .beta_K = 0.001};
     CHECK(static_cast<bool>(da));
 
     fall_n::solve::Damping da_none = fall_n::solve::none();

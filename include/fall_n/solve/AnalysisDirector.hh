@@ -127,7 +127,7 @@ using PhaseGate = std::function<bool(const PhaseResult&)>;
 /// });
 /// director.add_phase("seismic", [&](const fall_n::solve::Handoff& prev) {
 ///     seismic.set_initial_displacement(prev.displacement);
-///     seismic.solve(30.0, 0.01);
+///     seismic.solve({.end = 30.0, .dt = 0.01});
 ///     return seismic.handoff();
 /// });
 /// auto result = director.run();

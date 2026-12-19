@@ -286,7 +286,7 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD") {
     double T_est = 2.0 * M_PI / omega_est;
     double dt = T_est / 50.0;
 
-    bool ok = dyn.solve(0.5 * T_est, dt);
+    bool ok = dyn.solve({.end = 0.5 * T_est, .dt = dt});
     REQUIRE(ok);
 
     auto u = dyn.nodal_displacement(1);

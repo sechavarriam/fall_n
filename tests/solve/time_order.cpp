@@ -190,7 +190,7 @@ Run integrate(double dt) {
         run.energy_drift = std::max(run.energy_drift, std::abs(energy / initial_energy - 1.0));
     });
 
-    REQUIRE(analysis.solve(final_time, dt));
+    REQUIRE(analysis.solve({.end = final_time, .dt = dt}));
 
     Vec U = nullptr;
     Vec V = nullptr;
@@ -464,7 +464,7 @@ TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)") {
             (u - phi * std::cos(static_cast<double>(step) * theta)).cwiseAbs().maxCoeff());
         last_step = step;
     });
-    REQUIRE(analysis.solve(modal_periods * period, dt));
+    REQUIRE(analysis.solve({.end = modal_periods * period, .dt = dt}));
 
     continuous_gap /= modal_amplitude;
     discrete_gap /= modal_amplitude;

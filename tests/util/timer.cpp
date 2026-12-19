@@ -329,7 +329,7 @@ TEST_CASE("dynamic analysis records its timer phases") {
     double dt = T_est / 20.0;
     double t_final = 0.25 * T_est;  // Just a few steps
 
-    bool ok = dyn.solve(t_final, dt);
+    bool ok = dyn.solve({.end = t_final, .dt = dt});
     CHECK(ok);
 
     const auto& timer = dyn.timer();
