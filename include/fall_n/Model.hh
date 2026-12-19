@@ -193,7 +193,7 @@ public:
     /// Spatial dimension [-]: ElementType::dim when the element declares it publicly (the truss,
     /// whose law works in the one-dimensional mat::Uniaxial), Space::dim otherwise.
     static constexpr std::size_t dim = [] {
-        if constexpr (requires { { ElementType::dim } -> std::convertible_to<std::size_t>; }) {
+        if constexpr (elem::Dimensional<ElementType>) {
             return static_cast<std::size_t>(ElementType::dim);
         } else {
             return static_cast<std::size_t>(Space::dim);
@@ -815,7 +815,7 @@ public:
         VecRestoreArrayRead(state_.get(), &u_arr);
 
         // Stress and strain at the material points.
-        if constexpr (requires { elements_.front().material_points(); }) {
+        if constexpr (elem::MaterialPointed<const element_type>) {
             state.elements.reserve(elements_.size());
             for (std::size_t e = 0; e < elements_.size(); ++e) {
                 typename ModelState<dim>::ElementValues ed;
@@ -825,9 +825,7 @@ public:
                 // Elements that know their reported stress (the updated Lagrangian
                 // continuum reports σ from the current configuration) read it from the
                 // element displacements; the others evaluate the law at the stored strain.
-                constexpr bool reports = requires(const Eigen::VectorXd& u) {
-                    elements_[e].reported_stress(std::size_t{0}, u);
-                };
+                constexpr bool reports = elem::StressReporting<const element_type>;
                 Eigen::VectorXd u_e;
                 if constexpr (reports)
                     u_e = elements_[e].reported_stress_input(state_.get());
@@ -943,7 +941,7 @@ public:
     void assemble_mass(Mat M) {
         FALL_N_PETSC_CHECK(MatZeroEntries(M));
         for (auto& element : elements_) {
-            if constexpr (requires { element.add_mass(M); }) {
+            if constexpr (elem::MassAssembling<element_type>) {
                 element.add_mass(M);
             }
         }
@@ -954,7 +952,7 @@ public:
     /// Sets the mass density ρ [M/L³] of every element that has one.
     void set_density(double rho) {
         for (auto& element : elements_) {
-            if constexpr (requires { element.set_density(rho); }) {
+            if constexpr (elem::DensitySettable<element_type>) {
                 element.set_density(rho);
             }
         }
@@ -971,13 +969,13 @@ public:
     {
         for (auto& element : elements_) {
             double rho = default_density;
-            if constexpr (requires { element.group(); }) {
+            if constexpr (elem::Grouped<element_type>) {
                 if (element.has_group()) {
                     auto it = density_map.find(element.group());
                     if (it != density_map.end()) rho = it->second;
                 }
             }
-            if constexpr (requires { element.set_density(rho); }) {
+            if constexpr (elem::DensitySettable<element_type>) {
                 element.set_density(rho);
             }
         }
@@ -987,7 +985,7 @@ public:
     /// keep their single form. See elem::Lumping.
     void set_lumping(elem::Lumping policy) {
         for (auto& element : elements_) {
-            if constexpr (requires { element.set_lumping(policy); }) {
+            if constexpr (elem::LumpingSettable<element_type>) {
                 element.set_lumping(policy);
             }
         }
@@ -999,7 +997,7 @@ public:
     /// the others, the type-erased handles among them, are skipped. The analyses call it after
     /// a solve and restore() calls it, so that output reads the strains of the current u.
     void update_strains(){
-        if constexpr (requires(element_type e, Model& m) { e.set_material_point_state(m); }) {
+        if constexpr (elem::StrainUpdating<element_type, Model>) {
             for (auto &element : elements_) {
                 element.set_material_point_state(*this);
             }

@@ -121,19 +121,14 @@ public:
 
 private:
 
-    /// True when the element type offers the local kernel of the parallel assembly.
+    /// True when the element type offers the local kernel of the parallel assembly,
+    /// elem::LocalKernel.
     ///
     /// The kernel is gather(u_local), which gives u_e, internal_force(u_e), which gives f_e,
     /// K_T(u_e), which gives K_e, and dofs(), the global indices. The assembly then evaluates
     /// the elements in parallel (util::parallel_for); otherwise it calls add_internal_force
     /// and add_K_T of each element, one after the other.
-    static constexpr bool has_local_kernel =
-        requires (element_type& elem, Vec u_local, const Eigen::VectorXd& u_e) {
-            { elem.gather(u_local) } -> std::same_as<Eigen::VectorXd>;
-            { elem.internal_force(u_e) } -> std::same_as<Eigen::VectorXd>;
-            { elem.K_T(u_e) } -> std::same_as<Eigen::MatrixXd>;
-            elem.dofs();
-        };
+    static constexpr bool has_local_kernel = elem::LocalKernel<element_type>;
 
     ModelType* model_;          ///< model being solved; not owned, never null
     petsc::OwnedSNES snes_{};   ///< nonlinear solver, created by the constructor
