@@ -18,24 +18,12 @@ static constexpr double tol       = 1e-4;
 
 namespace {
 
-class ElasticConcreteFactory final : public fall_n::ConcreteMaterialFactory {
-    double E_;
-    double nu_;
-public:
-    ElasticConcreteFactory(double E, double nu) : E_{E}, nu_{nu} {}
-
-    fall_n::Material<fall_n::mat::Solid3D> create() const override
-    {
-        fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_, nu_};
-        return fall_n::Material<fall_n::mat::Solid3D>{
-            mat_site, fall_n::mat::ElasticUpdate{}};
-    }
-
-    std::unique_ptr<fall_n::ConcreteMaterialFactory> clone() const override
-    {
-        return std::make_unique<ElasticConcreteFactory>(*this);
-    }
-};
+fall_n::Material<fall_n::mat::Solid3D> elastic_concrete(double E, double nu)
+{
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E, nu};
+    return fall_n::Material<fall_n::mat::Solid3D>{
+        mat_site, fall_n::mat::ElasticUpdate{}};
+}
 
 } // namespace
 
@@ -288,9 +276,9 @@ TEST_CASE("two-phase build of sub-models for identical elements") {
 }
 
 
-//  The solver depends on the material-factory contract rather than on a fixed
-//  Ko-Bathe material: an injected elastic factory sets the effective modulus.
-TEST_CASE("SubModelSolver honors an injected concrete factory") {
+//  The solver takes its concrete as a prototype rather than a fixed Ko-Bathe
+//  material: an injected elastic prototype sets the effective modulus.
+TEST_CASE("SubModelSolver honors an injected concrete prototype") {
     const double E = 1500.0;
     const double nu = 0.0;
     const double eps = 2.0e-4;
@@ -299,9 +287,7 @@ TEST_CASE("SubModelSolver honors an injected concrete factory") {
     auto coord = build_coordinator(ek);
     auto& sub = coord.domains()[0];
 
-    fall_n::fe2::SubModelSolver solver(
-        30.0,
-        std::make_unique<ElasticConcreteFactory>(E, nu));
+    fall_n::fe2::SubModelSolver solver(30.0, elastic_concrete(E, nu));
     const auto res = solver.solve(sub);
 
     CHECK(res.converged);

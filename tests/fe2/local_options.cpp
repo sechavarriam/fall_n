@@ -1,7 +1,8 @@
 // Checks the options of the fe2 local models value by value against the values the local models
 // used: every default of fe2::ContinuumLocalOptions and of its groups, the normalization that
 // the constructor of fe2::ContinuumLocal applies, the runtime state that set_options seeds, and
-// the VTK, trace and plane-activation settings of the XFEM patch.
+// the VTK, trace and plane-activation settings of the XFEM patch, the default materials and the
+// independence of the copies of a material prototype.
 
 #include <cmath>
 #include <limits>
@@ -15,6 +16,10 @@
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/fe2/VtkOptions.hh>
 #include <fall_n/fe2/XfemPatch.hh>
+#include <fall_n/mat/KoBathe3D.hh>
+#include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/Strain.hh>
+#include <fall_n/rc/detail/LocalMaterialDefaults.hh>
 
 namespace fe2 = fall_n::fe2;
 namespace io = fall_n::io;
@@ -241,4 +246,49 @@ TEST_CASE("a VTK group reaches the continuum local model as one value")
                                  .volume_fields = false};
     local.set_vtk(sparse);
     CHECK(local.options().vtk == sparse);
+}
+
+TEST_CASE("the default materials are the Ko-Bathe concrete and the steel the local model used")
+{
+    // G_f 0.06 N/mm, t_p from the fit of the law, l_b 100 mm, stabilized cracks, the secant
+    // tangent and the default options of the law
+    const fall_n::rc::detail::KoBatheConcrete concrete{.fc_MPa = 30.0};
+    CHECK(!concrete.ft_ratio.has_value());
+    CHECK(concrete.Gf_Nmm == 0.06);
+    CHECK(concrete.lb_mm == 100.0);
+    CHECK(concrete.tangent == fall_n::mat::Tangent::secant);
+    const auto stabilized = fall_n::mat::KoBathe3DCrackStabilization::stabilized_default();
+    CHECK(concrete.stabilization.eta_N == stabilized.eta_N);
+    CHECK(concrete.stabilization.eta_S == stabilized.eta_S);
+    CHECK(concrete.stabilization.smooth_closure == stabilized.smooth_closure);
+
+    // E_s 200000 MPa, f_y 420 MPa, b 0.01, the curvature parameters 20, 18.5 and 0.15, and no
+    // isotropic hardening
+    const auto& steel = fall_n::rc::detail::local_steel;
+    CHECK(steel.E == 200000.0);
+    CHECK(steel.fy == 420.0);
+    CHECK(steel.b == 0.01);
+    CHECK(steel.R0 == 20.0);
+    CHECK(steel.cR1 == 18.5);
+    CHECK(steel.cR2 == 0.15);
+    CHECK(steel.a1 == 0.0);
+    CHECK(steel.a2 == 1.0);
+}
+
+TEST_CASE("a copy of a material prototype keeps a history of its own")
+{
+    const auto prototype = fall_n::rc::detail::make_steel();
+    auto yielded = prototype;
+    const auto untouched = prototype;
+
+    // five times the yield strain, then back to zero strain
+    fall_n::mat::Strain<1> strain;
+    strain.set_components(5.0 * 420.0 / 200000.0);
+    yielded.commit(strain);
+    strain.set_components(0.0);
+
+    // the yielded copy unloads to a residual stress; the prototype and the other copy are virgin
+    CHECK(std::abs(yielded.stress(strain).components()) > 100.0);
+    CHECK(std::abs(prototype.stress(strain).components()) < 1.0e-12);
+    CHECK(std::abs(untouched.stress(strain).components()) < 1.0e-12);
 }

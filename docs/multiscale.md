@@ -114,7 +114,7 @@ is the one helper in millimetres. A metre/mm confusion is a 1000× error.
 ## Public surface
 
 The two-scale analysis lives in `include/fall_n/fe2/` (CMake target `fall_n::fall_n`).
-The local continuum-material factory boundary that supports it lives in
-`include/fall_n/rc/detail/LocalMaterialFactory.hh`; the Ko–Bathe/Menegotto reference
-defaults are one materials-module realization, and the seam is intended for
-future local-model variants (enriched/XFEM, DG local formulations).
+A continuum local model takes its materials as values, `fe2::Materials`: a concrete
+and a steel prototype that every element copies. The Ko–Bathe/Menegotto reference
+defaults are built in `include/fall_n/rc/detail/LocalMaterialDefaults.hh`, and any
+other `Material` of the same space takes their place.

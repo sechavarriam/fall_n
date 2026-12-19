@@ -1,6 +1,6 @@
 // Tests for NonlinearSubModelEvolver: reinforcement, adaptive sub-stepping and first-solve
 // ramps, homogenized responses per load mode, linearization and energy consistency,
-// crack summaries, checkpoints, the Ko-Bathe material factory, and the condensed tangent
+// crack summaries, checkpoints, the Ko-Bathe concrete parameters, and the condensed tangent
 // operator with its finite-difference validation and norm family.
 
 #include "tests/support/library.hh"
@@ -684,61 +684,55 @@ TEST_CASE_FIXTURE(QuietSolvers, "uninitialized checkpoint resets the persistent 
               || rerun.route == fe2::SolveRoute::first_single));
 }
 
-TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe factory maps fracture energy and length scale")
+TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe concrete maps fracture energy and length scale")
 {
-    KoBatheConcreteMaterialFactory defaults(30.0, 240.0);
-    const auto default_params = defaults.parameters();
+    const auto default_params = rc::detail::parameters({.fc_MPa = 30.0, .lb_mm = 240.0});
 
     INFO("default Gf = " << default_params.Gf << " N/mm, lb = "
          << default_params.lb << " mm, tp = " << default_params.tp);
 
-    // default factory keeps Ko-Bathe fracture energy at 0.06 N/mm
+    // the default concrete keeps the Ko-Bathe fracture energy at 0.06 N/mm
     CHECK(std::abs(default_params.Gf - 0.06) < 1.0e-12);
-    // default factory maps the provided crack-band length to lb
+    // the default concrete maps the given crack-band length to lb
     CHECK(std::abs(default_params.lb - 240.0) < 1.0e-12);
 
-    KoBatheConcreteMaterialFactory explicit_params(30.0, 180.0, 0.11, 0.08);
-    const auto explicit_kb = explicit_params.parameters();
+    const auto explicit_kb = rc::detail::parameters(
+        {.fc_MPa = 30.0, .ft_ratio = 0.08, .Gf_Nmm = 0.11, .lb_mm = 180.0});
 
-    // factory exposes an explicit fracture-energy override
+    // an explicit fracture energy reaches the Ko-Bathe parameters
     CHECK(std::abs(explicit_kb.Gf - 0.11) < 1.0e-12);
-    // factory exposes an explicit crack-band length override
+    // an explicit crack-band length reaches the Ko-Bathe parameters
     CHECK(std::abs(explicit_kb.lb - 180.0) < 1.0e-12);
-    // factory passes the explicit tensile-strength ratio into Ko-Bathe parameters
+    // an explicit tensile-strength ratio reaches the Ko-Bathe parameters
     CHECK(std::abs(explicit_kb.tp - 0.08) < 1.0e-12);
 
-    KoBatheConcreteMaterialFactory paper_like_factory(
-        30.0,
-        180.0,
-        0.11,
-        0.08,
-        mat::KoBathe3DCrackStabilization::paper());
-    const auto& paper_stab = paper_like_factory.crack_stabilization();
-    // factory can request the paper-reference normal crack retention
+    const rc::detail::KoBatheConcrete paper_like{
+        .fc_MPa = 30.0,
+        .ft_ratio = 0.08,
+        .Gf_Nmm = 0.11,
+        .lb_mm = 180.0,
+        .stabilization = mat::KoBathe3DCrackStabilization::paper()};
+    const auto& paper_stab = paper_like.stabilization;
+    // the concrete can request the paper-reference normal crack retention
     CHECK(std::abs(paper_stab.eta_N - mat::KoBatheParameters::eta_N) < 1.0e-12);
-    // factory can request the paper-reference shear crack retention
+    // the concrete can request the paper-reference shear crack retention
     CHECK(std::abs(paper_stab.eta_S - mat::KoBatheParameters::eta_S) < 1.0e-12);
-    // factory preserves the requested hard closure semantics
+    // the concrete keeps the requested hard closure semantics
     CHECK(!paper_stab.smooth_closure);
-    // factory keeps the default material tangent mode unless requested
-    CHECK(!paper_like_factory.use_consistent_tangent());
-    // default factory mode remains the fracture-sec tangent
-    CHECK(paper_like_factory.material_tangent_mode()
-              == mat::Tangent::secant);
+    // the default material tangent stays the fracture-secant one
+    CHECK(paper_like.tangent == mat::Tangent::secant);
 
-    KoBatheConcreteMaterialFactory consistent_factory(
-        30.0,
-        180.0,
-        0.11,
-        0.08,
-        mat::KoBathe3DCrackStabilization::stabilized_default(),
-        true);
-    // factory can request the adaptive numerical tangent audit mode for 3D Ko-Bathe
-    CHECK(consistent_factory.use_consistent_tangent());
-    // factory maps the requested tangent audit mode to the validated adaptive path
-    CHECK(consistent_factory.material_tangent_mode()
-              == mat::Tangent::
-                  central_fallback);
+    const rc::detail::KoBatheConcrete consistent{
+        .fc_MPa = 30.0,
+        .ft_ratio = 0.08,
+        .Gf_Nmm = 0.11,
+        .lb_mm = 180.0,
+        .tangent = mat::Tangent::central_fallback};
+    // the concrete can request the adaptive numerical tangent of 3D Ko-Bathe
+    CHECK(consistent.tangent == mat::Tangent::central_fallback);
+    // and builds a material with it
+    const auto material = rc::detail::make_concrete(consistent);
+    CHECK(material.tangent().norm() > 0.0);
 
     const double W = 0.20;
     const double H = 0.20;

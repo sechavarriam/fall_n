@@ -53,9 +53,6 @@
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/box.hh>
-// ConcreteMaterialFactory, the interface that gives the local model its material, has no
-// public header yet.
-#include <fall_n/rc/detail/LocalMaterialFactory.hh>
 #include <fall_n/petsc/Session.hh>
 
 using namespace fall_n;
@@ -86,16 +83,6 @@ constexpr std::array<double, 3> tip_force{0.5, 0.05, 0.02};  // F_x, F_y, F_z [M
 using BeamElement = elem::Beam<mat::Timoshenko3D, 3>;
 using Block       = fe2::ContinuumLocal<>;      // hexahedral prism, small strains
 using SiteModel   = fe2::ConjugateLocal<Block>;  // the prism, read at mid-span
-
-// Material of every hexahedron of the prism.
-struct ElasticBlockFactory final : ConcreteMaterialFactory {
-    Material<mat::Solid3D> create() const override {
-        return Material{mat::LinearElastic3D{E, nu}};
-    }
-    std::unique_ptr<ConcreteMaterialFactory> clone() const override {
-        return std::make_unique<ElasticBlockFactory>(*this);
-    }
-};
 
 // Largest relative errors over all steps and sites.
 struct Errors {
@@ -135,14 +122,14 @@ std::optional<Eigen::Vector3d> run(std::string_view name, fe2::Coupling coupling
                        .hex_order = mesh::Hex::hex27});
 
     // Each site couples the section point of its element (xi = 0) to its prism. The prism takes
-    // its material from the factory (the strength f'c, 0 here, is not used), has no bars
-    // (nullptr bar material) and writes no VTK (interval 0).
+    // its material from a linear elastic prototype that every hexahedron copies; it has no
+    // bars, so the default steel is not read.
     std::vector<std::pair<fe2::Site, SiteModel>> locals;
     for (std::size_t i = 0; i < coupled.size(); ++i) {
         // First solve in one increment, tight tolerances (atol in MN), the condensed tangent
         // without correction, and no VTK.
-        Block block{coordinator.domains()[i], 0.0, std::make_unique<ElasticBlockFactory>(),
-                    nullptr, ".",
+        Block block{coordinator.domains()[i],
+                    fe2::Materials{.concrete = Material{mat::LinearElastic3D{E, nu}}}, ".",
                     {.newton = {.max_iter = 20, .atol = 1.0e-12, .rtol = 1.0e-12},
                      .first = {.count = 1, .max_bisections = 0},
                      .tangent = {.correction = fe2::Correction::none, .floor = 0.0},

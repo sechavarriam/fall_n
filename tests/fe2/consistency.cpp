@@ -156,25 +156,11 @@ struct SectionProperties {
     };
 }
 
-class ElasticContinuumFactory final : public ConcreteMaterialFactory {
-    double young_;
-    double poisson_;
-
-public:
-    ElasticContinuumFactory(double young, double poisson)
-        : young_{young}, poisson_{poisson} {}
-
-    Material<mat::Solid3D> create() const override
-    {
-        mat::ContinuumIsotropicElasticMaterial site{young_, poisson_};
-        return Material<mat::Solid3D>{site, mat::ElasticUpdate{}};
-    }
-
-    std::unique_ptr<ConcreteMaterialFactory> clone() const override
-    {
-        return std::make_unique<ElasticContinuumFactory>(*this);
-    }
-};
+[[nodiscard]] Material<mat::Solid3D> elastic_continuum(double young, double poisson)
+{
+    mat::ContinuumIsotropicElasticMaterial site{young, poisson};
+    return Material<mat::Solid3D>{site, mat::ElasticUpdate{}};
+}
 
 // Local model with the elastic material, one load increment, tight local
 // tolerances, no tangent regularization and the condensed tangent.
@@ -182,9 +168,7 @@ public:
 {
     fe2::NonlinearSubModelEvolver evolver{
         sub,
-        30.0,
-        std::make_unique<ElasticContinuumFactory>(kYoung, kPoisson),
-        make_default_submodel_rebar_factory(),
+        fe2::Materials{.concrete = elastic_continuum(kYoung, kPoisson)},
         ".",
         {.newton = {.max_iter = 20, .atol = 1.0e-12, .rtol = 1.0e-12},
          .first = {.count = 1, .max_bisections = 0},

@@ -40,7 +40,6 @@
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
-#include <fall_n/rc/detail/LocalMaterialFactory.hh>
 #include <fall_n/rc/detail/LocalMaterialDefaults.hh>
 
 #include <fall_n/fe2/detail/ReactionHomogenizer.hh>
@@ -67,6 +66,22 @@
 
 namespace fall_n::fe2 {
 
+
+/// Materials of a continuum local model, prototypes that every element copies.
+///
+/// The first solve_step gives every concrete cell a copy of `concrete` and every bar cell a
+/// copy of `steel`, and a copy of a Material is deep, so the elements start from the virgin
+/// state of the prototypes and keep their own history. The prototypes are never evaluated.
+/// The fields follow the order of use.
+struct Materials {
+    /// Concrete of every hexahedral cell, mat::Solid3D. No default: the caller gives it, or
+    /// uses the constructor of ContinuumLocal that builds the Ko–Bathe concrete from f'c.
+    Material<mat::Solid3D> concrete;
+    /// Steel of every bar cell, mat::Uniaxial; Menegotto–Pinto steel with
+    /// rc::detail::local_steel (E_s = 200000 MPa, f_y = 420 MPa, b = 0.01) by default. Not
+    /// read when the domain has no bars.
+    Material<mat::Uniaxial> steel{rc::detail::make_steel()};
+};
 
 /// Persistent 3D reinforced-concrete local model of FE², driven by two macro beam sections.
 ///
@@ -97,7 +112,7 @@ namespace fall_n::fe2 {
 ///
 /// Units. The defaults assume lengths in m and stresses in MPa, so forces are in MN: f'c and the
 /// Ko–Bathe fits take MPa and band_length_mm converts the grid size to mm. With the default
-/// factory the concrete modulus is the Ko–Bathe initial E = 9K_e·G_e/(3K_e + G_e) of
+/// materials the concrete modulus is the Ko–Bathe initial E = 9K_e·G_e/(3K_e + G_e) of
 /// mat::KoBatheParameters, with K_e and G_e fitted from f'c
 /// [Ko-Bathe2026_NewConcreteMaterialModel]. This class uses neither 4700·√f'c nor 1000·f'c
 /// anywhere, and its tie stiffness α is set explicitly, not derived from a concrete modulus.
@@ -140,15 +155,10 @@ class ContinuumLocal {
 
     /// Local domain: mesh, faces, Dirichlet lists and bar embedding (not owned; must outlive this).
     LocalDomain* sub_;
-    /// f'c, concrete compressive strength [F/L²] in MPa, as given to the constructor.
-    double              fc_;
+    /// Material prototypes of the cells and the bars.
+    Materials materials_;
     /// Options, normalized (detail::normalize).
     ContinuumLocalOptions options_{};
-
-    /// Factory of the concrete material of every cell (owned).
-    std::unique_ptr<ConcreteMaterialFactory> concrete_factory_;
-    /// Factory of the steel material of every bar (owned).
-    std::unique_ptr<RebarMaterialFactory>    rebar_factory_;
 
     /// Model of the block, built by the first solve_step (owned).
     std::unique_ptr<MixedModel> model_;
@@ -932,7 +942,7 @@ class ContinuumLocal {
     ///
     /// The crack band takes the largest nominal side of a cell, not the cube root of its volume
     /// [BazantOh1983_CrackBandConcrete] [Ko-Bathe2026_NewConcreteMaterialModel]. The factor 10³
-    /// assumes the grid in m; the Ko–Bathe factory takes l_b in mm.
+    /// assumes the grid in m; the Ko–Bathe concrete takes l_b in mm.
     ///
     /// \param sub  local domain whose grid gives the nominal cell sides dx, dy, dz [L]
     /// \return l_b [mm]
@@ -1091,7 +1101,7 @@ public:
     /// Options type of the constructor and of options().
     using options_type = ContinuumLocalOptions;
 
-    /// Band length l_b = 10³·max(dx, dy, dz) [mm] that the default concrete factory receives.
+    /// Band length l_b = 10³·max(dx, dy, dz) [mm] of the default concrete.
     ///
     /// \param sub  local domain, with its grid in m
     /// \return l_b [mm]
@@ -1103,11 +1113,12 @@ public:
 
     /// Local model with the default materials: Ko–Bathe concrete and Menegotto–Pinto bars.
     ///
-    /// The concrete factory gets f'c and l_b = band_length_mm(sub) and builds the stabilized
-    /// Ko–Bathe law with its secant material tangent [Ko-Bathe2026_NewConcreteMaterialModel]; its
-    /// initial modulus is the Ko–Bathe E, not 4700·√f'c nor 1000·f'c. The bar factory uses
-    /// E_s = 200000 MPa, f_y = 420 MPa and b = 0.01 [MenegottoPinto1973_SteelHysteresis]. Nothing
-    /// is built until the first solve_step.
+    /// The concrete is the stabilized Ko–Bathe law for f'c and l_b = band_length_mm(sub), with
+    /// its secant material tangent (rc::detail::KoBatheConcrete)
+    /// [Ko-Bathe2026_NewConcreteMaterialModel]; its initial modulus is the Ko–Bathe E, not
+    /// 4700·√f'c nor 1000·f'c. The bars are Menegotto–Pinto steel with E_s = 200000 MPa,
+    /// f_y = 420 MPa and b = 0.01 [MenegottoPinto1973_SteelHysteresis]. No model is built until
+    /// the first solve_step.
     ///
     /// \param sub         local domain (not owned; must outlive this object and stay at its
     ///                    address)
@@ -1118,10 +1129,8 @@ public:
                                   std::string output_dir,
                                   const ContinuumLocalOptions& options = {})
         : sub_{&sub}
-        , fc_{fc_MPa}
-        , concrete_factory_{make_default_submodel_concrete_factory(
-              fc_MPa, default_local_length_scale_mm_(sub))}
-        , rebar_factory_{make_default_submodel_rebar_factory()}
+        , materials_{.concrete = rc::detail::make_concrete(
+              {.fc_MPa = fc_MPa, .lb_mm = default_local_length_scale_mm_(sub)})}
         , output_writer_{std::move(output_dir),
                          sub.element_id,
                          sub.output_id()}
@@ -1129,27 +1138,19 @@ public:
         adopt_options_(options);
     }
 
-    /// Local model with injected material factories.
+    /// Local model with the given materials.
     ///
-    /// \param sub               local domain (not owned; must outlive this object)
-    /// \param fc_MPa            f'c [F/L²] in MPa; stored only, the factory sets the concrete
-    /// \param concrete_factory  factory of the concrete of every cell (ownership taken)
-    /// \param rebar_factory     factory of the steel of every bar (ownership taken)
-    /// \param output_dir        directory of the VTK files
-    /// \param options           options, brought into range by detail::normalize
-    /// \pre concrete_factory is not null, and rebar_factory is not null when the domain has rebar
-    ///      (not checked; the first solve_step dereferences them)
+    /// \param sub         local domain (not owned; must outlive this object)
+    /// \param materials   prototypes of the concrete of every cell and the steel of every bar
+    /// \param output_dir  directory of the VTK files
+    /// \param options     options, brought into range by detail::normalize
     ContinuumLocal(
         LocalDomain& sub,
-        double fc_MPa,
-        std::unique_ptr<ConcreteMaterialFactory> concrete_factory,
-        std::unique_ptr<RebarMaterialFactory> rebar_factory,
+        Materials materials,
         std::string output_dir,
         const ContinuumLocalOptions& options = {})
         : sub_{&sub}
-        , fc_{fc_MPa}
-        , concrete_factory_{std::move(concrete_factory)}
-        , rebar_factory_{std::move(rebar_factory)}
+        , materials_{std::move(materials)}
         , output_writer_{std::move(output_dir),
                          sub.element_id,
                          sub.output_id()}
@@ -1218,10 +1219,9 @@ public:
     /// hooks capture the source; the destination rebuilds it when needed.
     ContinuumLocal(
         ContinuumLocal&& o) noexcept
-        : sub_{o.sub_}, fc_{o.fc_}
+        : sub_{o.sub_}
+        , materials_{std::move(o.materials_)}
         , options_{o.options_}
-        , concrete_factory_{std::move(o.concrete_factory_)}
-        , rebar_factory_{std::move(o.rebar_factory_)}
         , model_{std::move(o.model_)}, model_ready_{o.model_ready_}
         , ctx_{std::move(o.ctx_)}
         , snes_{std::exchange(o.snes_, nullptr)}
@@ -1267,10 +1267,9 @@ public:
             //  Drop this object's regularized driver before replacing the model it references.
             reset_local_engine_();
             destroy_petsc_objects();
-            sub_ = o.sub_; fc_ = o.fc_;
+            sub_ = o.sub_;
+            materials_ = std::move(o.materials_);
             options_ = o.options_;
-            concrete_factory_ = std::move(o.concrete_factory_);
-            rebar_factory_    = std::move(o.rebar_factory_);
             model_      = std::move(o.model_);
             model_ready_ = o.model_ready_;
             //  This object's SNES is gone (destroy_petsc_objects above), so its Context can go
@@ -1740,7 +1739,7 @@ public:
     ///
     /// Every route then records ‖D − Dᵀ‖, symmetrizes D ← ½(D + Dᵀ) and applies the correction
     /// of LocalTangent::correction. D inherits the material tangent the elements assemble; the
-    /// default Ko–Bathe factory gives the secant one. Entries pairing N or V with an axial or
+    /// default Ko–Bathe concrete gives the secant one. Entries pairing N or V with an axial or
     /// shear chord strain are [F], those pairing a moment with a rotation measure [F·L²], and the
     /// mixed ones [F·L].
     ///
@@ -2088,9 +2087,9 @@ private:
 
     /// Builds the model and loads it from zero to the imposed values: the first solve_step.
     ///
-    /// Every concrete cell gets a copy of the factory's concrete and every bar cell (2- or 3-node
-    /// truss) the factory's steel and its bar area; the face values, and in layers mode the
-    /// interior plane values, are prescribed before setup. Then the ties, the SNES and the
+    /// Every concrete cell gets a copy of the concrete prototype and every bar cell (2- or 3-node
+    /// truss) a copy of the steel prototype and its bar area; the face values, and in layers mode
+    /// the interior plane values, are prescribed before setup. Then the ties, the SNES and the
     /// optional state transfer, and the first ramp from a zero imposed vector to the target:
     /// adaptive (solve_ramp_with_tail_rescue_) when sub-stepping is on or bisections are allowed,
     /// otherwise N fixed increments that stop at the first failure, which rolls back the material
@@ -2101,8 +2100,8 @@ private:
     /// \throws std::runtime_error when the layers mode is on with more than one element layer and
     ///         no interior planes were given
     SolveReport first_solve() {
-        // 1. Materials from the factories.
-        Material<Policy> mat = concrete_factory_->create();
+        // 1. Materials, copies of the prototypes.
+        Material<Policy> mat = materials_.concrete;
 
         // Element list: elem::Continuum cells for the concrete, elem::Truss cells for the bars.
         std::vector<elem::FEM_Element> elems;
@@ -2121,7 +2120,7 @@ private:
 
         // Bar cells, num_cells_z per bar, each with the area of its bar.
         if (sub_->has_rebar()) {
-            Material<mat::Uniaxial> steel_mat = rebar_factory_->create();
+            Material<mat::Uniaxial> steel_mat = materials_.steel;
 
             const int nz = sub_->grid.num_cells_z;
             std::size_t bar_idx = 0;

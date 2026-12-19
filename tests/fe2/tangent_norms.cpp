@@ -21,23 +21,11 @@ namespace {
 
 /// Linear elastic host for the local model, so that a tangent comparison sees only the
 /// coupling law and not the nonlinearity of the concrete.
-class ElasticConcreteFactory final : public ConcreteMaterialFactory {
-    double E_;   ///< Young's modulus [F/L²]
-    double nu_;  ///< Poisson's ratio [-]
-public:
-    ElasticConcreteFactory(double E, double nu) : E_{E}, nu_{nu} {}
-
-    Material<mat::Solid3D> create() const override
-    {
-        mat::ContinuumIsotropicElasticMaterial law{E_, nu_};
-        return Material<mat::Solid3D>{law, mat::ElasticUpdate{}};
-    }
-
-    std::unique_ptr<ConcreteMaterialFactory> clone() const override
-    {
-        return std::make_unique<ElasticConcreteFactory>(*this);
-    }
-};
+[[nodiscard]] Material<mat::Solid3D> elastic_concrete(double E, double nu)
+{
+    mat::ContinuumIsotropicElasticMaterial law{E, nu};
+    return Material<mat::Solid3D>{law, mat::ElasticUpdate{}};
+}
 
 [[nodiscard]] fe2::BeamEnds make_ek(
     std::size_t id,
@@ -210,9 +198,9 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
     // the coupling gaps, so every coupling sits on the softened branch, where the
     // tangent of the law is zero.
     auto tangent = [&](bool bond_slip, fe2::TangentMode mode) {
-        fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0,
-                                    std::make_unique<ElasticConcreteFactory>(25742.96, 0.2),
-                                    make_default_submodel_rebar_factory(), ".",
+        fe2::NonlinearSubModelEvolver ev(coord.domains()[0],
+                                    fe2::Materials{.concrete = elastic_concrete(25742.96, 0.2)},
+                                    ".",
                                     {.bond = {.penalty = 1.0e3,
                                               .law = {.bond_slip_regularization = bond_slip,
                                                       .slip_scale = 1.0e-12,

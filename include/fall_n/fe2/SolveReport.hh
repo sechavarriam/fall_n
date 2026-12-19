@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include <Eigen/Dense>
@@ -21,7 +22,6 @@
 
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/Material.hh>
-#include <fall_n/rc/detail/LocalMaterialFactory.hh>
 #include <fall_n/rc/detail/LocalMaterialDefaults.hh>
 
 #include <fall_n/Model.hh>
@@ -227,38 +227,28 @@ struct RebarSteelConfig {
 /// NonlinearAnalysis::solve_incremental: 20 increments of the control p ∈ [0, 1] that scales the
 /// prescribed displacements, a failed increment split by bisection up to 8 levels deep, without
 /// body forces. Nothing persists between calls; the persistent local models of the coupling are
-/// separate classes. The concrete law comes from the concrete factory, Ko–Bathe concrete for f'c
-/// by default [Ko-Bathe2026_NewConcreteMaterialModel]. The bars of solve_reinforced use the rebar
-/// factory, or Menegotto–Pinto steel built from RebarSteelConfig when there is none.
+/// separate classes. The concrete law is a copy of the concrete prototype, Ko–Bathe concrete for
+/// f'c by default [Ko-Bathe2026_NewConcreteMaterialModel]. The bars of solve_reinforced copy the
+/// steel prototype, or Menegotto–Pinto steel built from RebarSteelConfig when there is none.
 class SubModelSolver {
 
     double fc_;  ///< concrete compressive strength f'c [MPa]
-    /// Factory of the concrete law (owned); null only after copying from an object without one.
-    std::unique_ptr<ConcreteMaterialFactory> concrete_factory_;
-    /// Factory of the bar law (owned); null selects the Menegotto–Pinto default.
-    std::unique_ptr<RebarMaterialFactory> rebar_factory_;
+    /// Prototype of the concrete law, copied by every solve.
+    Material<mat::Solid3D> concrete_;
+    /// Prototype of the bar law; empty selects Menegotto–Pinto steel from RebarSteelConfig.
+    std::optional<Material<mat::Uniaxial>> steel_{};
     /// Penalty tie of the embedded bars.
     EmbeddedLinePenaltyCouplingConfig penalty_coupling_config_{};
 
-    /// Copy of the concrete factory, or the default Ko–Bathe factory for fc_ when there is none.
-    [[nodiscard]] std::unique_ptr<ConcreteMaterialFactory>
-    clone_concrete_factory_() const
+    /// Copy of the steel prototype, or Menegotto–Pinto steel built from `steel` without one.
+    [[nodiscard]] Material<mat::Uniaxial>
+    steel_material_(const RebarSteelConfig& steel) const
     {
-        if (concrete_factory_) {
-            return concrete_factory_->clone();
+        if (steel_) {
+            return *steel_;
         }
-        return make_default_submodel_concrete_factory(fc_);
-    }
-
-    /// Copy of the rebar factory, or the default Menegotto–Pinto factory built from `steel`.
-    [[nodiscard]] std::unique_ptr<RebarMaterialFactory>
-    make_rebar_factory_(const RebarSteelConfig& steel) const
-    {
-        if (rebar_factory_) {
-            return rebar_factory_->clone();
-        }
-        return make_default_submodel_rebar_factory(
-            steel.E_s, steel.fy, steel.b, steel.R0, steel.cR1, steel.cR2);
+        return rc::detail::make_steel({.E = steel.E_s, .fy = steel.fy, .b = steel.b,
+                                       .R0 = steel.R0, .cR1 = steel.cR1, .cR2 = steel.cR2});
     }
 
     /// Penalty stiffness α of the bar tie (EmbeddedLinePenaltyMode).
@@ -280,57 +270,22 @@ public:
     /// \param fc_MPa  concrete compressive strength f'c [MPa], for example 30.0
     explicit SubModelSolver(double fc_MPa)
         : fc_{fc_MPa}
-        , concrete_factory_{make_default_submodel_concrete_factory(fc_MPa)}
+        , concrete_{rc::detail::make_concrete({.fc_MPa = fc_MPa})}
     {}
 
-    /// Solver with caller-supplied material factories.
+    /// Solver with caller-supplied material prototypes.
     ///
-    /// \param fc_MPa            concrete compressive strength f'c [MPa], used by the default
-    ///                          concrete law and by the penalty heuristic
-    /// \param concrete_factory  factory of the concrete law (ownership taken); null selects the
-    ///                          default Ko–Bathe law
-    /// \param rebar_factory     factory of the bar law (ownership taken); null selects
-    ///                          Menegotto–Pinto steel from the RebarSteelConfig of each call
+    /// \param fc_MPa    concrete compressive strength f'c [MPa], used by the penalty heuristic
+    /// \param concrete  prototype of the concrete law
+    /// \param steel     prototype of the bar law; empty selects Menegotto–Pinto steel from the
+    ///                  RebarSteelConfig of each call
     SubModelSolver(double fc_MPa,
-                   std::unique_ptr<ConcreteMaterialFactory> concrete_factory,
-                   std::unique_ptr<RebarMaterialFactory> rebar_factory = nullptr)
+                   Material<mat::Solid3D> concrete,
+                   std::optional<Material<mat::Uniaxial>> steel = std::nullopt)
         : fc_{fc_MPa}
-        , concrete_factory_{concrete_factory ? std::move(concrete_factory)
-                                             : make_default_submodel_concrete_factory(fc_MPa)}
-        , rebar_factory_{std::move(rebar_factory)}
+        , concrete_{std::move(concrete)}
+        , steel_{std::move(steel)}
     {}
-
-    /// Deep copy: the factories are cloned.
-    SubModelSolver(const SubModelSolver& other)
-        : fc_{other.fc_}
-        , concrete_factory_{other.concrete_factory_
-                                ? other.concrete_factory_->clone()
-                                : nullptr}
-        , rebar_factory_{other.rebar_factory_
-                             ? other.rebar_factory_->clone()
-                             : nullptr}
-        , penalty_coupling_config_{other.penalty_coupling_config_}
-    {}
-
-    /// Deep copy assignment: the factories are cloned.
-    SubModelSolver& operator=(const SubModelSolver& other)
-    {
-        if (this == &other) {
-            return *this;
-        }
-        fc_ = other.fc_;
-        concrete_factory_ =
-            other.concrete_factory_ ? other.concrete_factory_->clone() : nullptr;
-        rebar_factory_ =
-            other.rebar_factory_ ? other.rebar_factory_->clone() : nullptr;
-        penalty_coupling_config_ = other.penalty_coupling_config_;
-        return *this;
-    }
-
-    /// Move construction; the source keeps no factories.
-    SubModelSolver(SubModelSolver&&) noexcept = default;
-    /// Move assignment; the source keeps no factories.
-    SubModelSolver& operator=(SubModelSolver&&) noexcept = default;
 
     /// Sets how the penalty tie of the embedded bars chooses α.
     void set_embedded_line_coupling_config(
@@ -356,8 +311,8 @@ public:
 
         using Policy  = mat::Solid3D;
 
-        // 1. Material from the factory.
-        Material<Policy> mat = clone_concrete_factory_()->create();
+        // 1. Material, a copy of the prototype.
+        Material<Policy> mat = concrete_;
 
         // 2. Model on the local domain.
         Model<elem::Continuum<Policy, kin::SmallStrain>> M{sub.domain, mat};
@@ -489,7 +444,7 @@ public:
     /// \param sub          reinforced local domain: host hexahedra at cell indices
     ///                     [0, rebar_range.first), bar cells at [rebar_range.first,
     ///                     rebar_range.end), bar by bar (not owned; its domain is modified)
-    /// \param steel        parameters of the default bar law, used when no rebar factory is set
+    /// \param steel        parameters of the default bar law, used when no steel prototype is set
     /// \param rebar_range  cell index range of the bar cells
     /// \param rebar_areas  cross-section area of each bar [L²]
     /// \param nz           number of cells of each bar along z [-]
@@ -511,9 +466,8 @@ public:
         constexpr std::size_t NDOF = 3;
 
         // 1. Materials.
-        Material<Policy> concrete_mat = clone_concrete_factory_()->create();
-        Material<mat::Uniaxial> rebar_mat =
-            make_rebar_factory_(steel)->create();
+        Material<Policy> concrete_mat = concrete_;
+        Material<mat::Uniaxial> rebar_mat = steel_material_(steel);
 
         // 2. Heterogeneous element vector.
         using HexElement = elem::Continuum<Policy, kin::SmallStrain>;
