@@ -27,6 +27,22 @@
 
 namespace fall_n::mat {
 
+/// Position of a fiber in its cross-section, measured from the centroid along the local section
+/// axes.
+///
+/// The fields follow the order of the axes, for example FiberPosition{.y = 0.1, .z = -0.2}. A
+/// fiber of a 2D section gives y alone, FiberPosition{.y = 0.1}, and keeps z = 0.
+struct FiberPosition {
+    /// Coordinate y from the centroid along the local section axis [L]; 0 by default.
+    double y{0.0};
+    /// Coordinate z from the centroid along the local section axis [L]; 0 by default, the value
+    /// of every fiber of a 2D section.
+    double z{0.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const FiberPosition&) const = default;
+};
+
 /// One fiber of a cross-section: a tributary area at (y, z) with its own uniaxial law and history.
 ///
 /// y and z are measured from the section centroid along the local section axes. The fiber owns
@@ -39,31 +55,19 @@ struct Fiber {
 
     Material<Uniaxial> material;   ///< Uniaxial law with its history, owned and type-erased.
 
-    /// Fiber at (y, z) with area A and uniaxial law mat.
+    /// Fiber at a position with area A and uniaxial law mat, for example
+    /// Fiber{{.y = 0.1, .z = -0.2}, 4.0e-4, steel} in 3D or Fiber{{.y = 0.1}, 4.0e-4, steel} in
+    /// 2D.
     ///
-    /// \param y_    coordinate y from the centroid [L]
-    /// \param z_    coordinate z from the centroid [L]
-    /// \param A_    tributary area [L²]
-    /// \param mat   uniaxial law, moved into the fiber
-    /// \param role  role of the fiber (concrete, steel), unknown by default
-    Fiber(double y_,
-          double z_,
+    /// \param position  coordinates y and z from the centroid [L]; z = 0 in 2D
+    /// \param A_        tributary area [L²]
+    /// \param mat       uniaxial law, moved into the fiber
+    /// \param role      role of the fiber (concrete, steel), unknown by default
+    Fiber(FiberPosition position,
           double A_,
           Material<Uniaxial> mat,
           FiberRole role = FiberRole::unknown)
-        : y{y_}, z{z_}, A{A_}, role{role}, material{std::move(mat)} {}
-
-    /// Fiber of a 2D section at y, with z = 0.
-    ///
-    /// \param y_    coordinate y from the centroid [L]
-    /// \param A_    tributary area [L²]
-    /// \param mat   uniaxial law, moved into the fiber
-    /// \param role  role of the fiber (concrete, steel), unknown by default
-    Fiber(double y_,
-          double A_,
-          Material<Uniaxial> mat,
-          FiberRole role = FiberRole::unknown)
-        : y{y_}, z{0.0}, A{A_}, role{role}, material{std::move(mat)} {}
+        : y{position.y}, z{position.z}, A{A_}, role{role}, material{std::move(mat)} {}
 };
 
 

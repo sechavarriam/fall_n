@@ -362,7 +362,7 @@ template <typename Law>
                 fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::StrainHistory>{tension},
                 fall_n::mat::InelasticUpdate{}};
             fibers.emplace_back(
-                y, z, width * depth / (ny * nz), std::move(concrete));
+                fall_n::mat::FiberPosition{y, z}, width * depth / (ny * nz), std::move(concrete));
         }
     }
     for (const double y : {-0.11, 0.11}) {
@@ -373,7 +373,7 @@ template <typename Law>
                     .fy = 420.0,
                     .b = 0.01}},
                 fall_n::mat::InelasticUpdate{}};
-            fibers.emplace_back(y, z, 3.1416e-4, std::move(steel));
+            fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, 3.1416e-4, std::move(steel));
         }
     }
     return fall_n::mat::FiberSection3D{

@@ -200,7 +200,8 @@ fall_n::mat::FiberSection3D fiber_section() {
             fall_n::Material<fall_n::mat::Uniaxial> concrete{
                 fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::StrainHistory>{tension},
                 fall_n::mat::InelasticUpdate{}};
-            fibers.emplace_back(y, z, width * depth / (ny * nz), std::move(concrete));
+            fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, width * depth / (ny * nz),
+                                std::move(concrete));
         }
     }
     for (const double y : {-0.11, 0.11}) {
@@ -209,7 +210,7 @@ fall_n::mat::FiberSection3D fiber_section() {
                 fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::StrainHistory>{{
                         .E = 200000.0, .fy = 420.0, .b = 0.01}},
                 fall_n::mat::InelasticUpdate{}};
-            fibers.emplace_back(y, z, 3.1416e-4, std::move(steel));
+            fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, 3.1416e-4, std::move(steel));
         }
     }
     return fall_n::mat::FiberSection3D{{.G = 30000.0 / 2.4, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0,

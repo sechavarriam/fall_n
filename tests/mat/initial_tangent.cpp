@@ -100,7 +100,7 @@ TEST_CASE("fiber section: the tangent without a strain is the sum of the initial
     Eigen::Matrix<double, 6, 6> expected = Eigen::Matrix<double, 6, 6>::Zero();
     double area = 0.0;
     for (const auto& f : layout) {
-        law.add_fiber(mat::Fiber{f.y, f.z, f.area,
+        law.add_fiber(mat::Fiber{{f.y, f.z}, f.area,
                                  f.modulus == steel_modulus ? steel() : concrete()});
         Eigen::RowVector<double, 6> b;
         b << 1.0, -f.z, f.y, 0.0, 0.0, 0.0;

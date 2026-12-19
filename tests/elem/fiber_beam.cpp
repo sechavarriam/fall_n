@@ -82,7 +82,7 @@ void add_patch(
         for (int iz = 0; iz < nz; ++iz) {
             const double y = y_min + (static_cast<double>(iy) + 0.5) * dy;
             const double z = z_min + (static_cast<double>(iz) + 0.5) * dz;
-            fibers.emplace_back(y, z, dy * dz, material_factory());
+            fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, dy * dz, material_factory());
         }
     }
 }
@@ -110,7 +110,7 @@ fall_n::Material<fall_n::mat::Timoshenko3D> make_rc_beam_material() {
     }};
 
     for (const auto& [y, z] : bars) {
-        fibers.emplace_back(y, z, A_bar, make_steel());
+        fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, A_bar, make_steel());
     }
 
     fall_n::mat::FiberSection3D section{{.G = Gc, .ky = KAPPA, .kz = KAPPA,

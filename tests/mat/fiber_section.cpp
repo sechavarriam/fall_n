@@ -698,7 +698,7 @@ TEST_CASE("elastic 3D fiber section matches the exact section stiffness") {
                 std::move(elastic_inst),
                 fall_n::mat::ElasticUpdate{}
             );
-            fibers.emplace_back(y_c, z_c, A_f, std::move(mat));
+            fibers.emplace_back(fall_n::mat::FiberPosition{y_c, z_c}, A_f, std::move(mat));
         }
     }
 
@@ -776,7 +776,7 @@ TEST_CASE("3D fiber section under pure elastic bending") {
 
             fall_n::mat::Instance<fall_n::mat::detail::LinearElastic<fall_n::mat::Uniaxial>> elastic_inst(E);
             fall_n::Material<fall_n::mat::Uniaxial> mat(std::move(elastic_inst), fall_n::mat::ElasticUpdate{});
-            fibers.emplace_back(y_c, z_c, A_f, std::move(mat));
+            fibers.emplace_back(fall_n::mat::FiberPosition{y_c, z_c}, A_f, std::move(mat));
         }
     }
 
@@ -832,7 +832,7 @@ TEST_CASE("3D fiber section reaches the plastic moment") {
                     .E = E, .fy = fy, .b = b_h}},
             fall_n::mat::InelasticUpdate{}
         };
-        fibers.emplace_back(0.0, z_c, A_f, std::move(mat));
+        fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.0, .z = z_c}, A_f, std::move(mat));
     }
 
     double J = 0.001;  // arbitrary (not used for bending test)
@@ -898,7 +898,8 @@ TEST_CASE("elastic 2D fiber section") {
 
         fall_n::mat::Instance<fall_n::mat::detail::LinearElastic<fall_n::mat::Uniaxial>> elastic_inst(E);
         fall_n::Material<fall_n::mat::Uniaxial> mat(std::move(elastic_inst), fall_n::mat::ElasticUpdate{});
-        fibers.emplace_back(y_c, A_f, std::move(mat));  // 2D constructor (z=0)
+        // a 2D fiber gives y alone and keeps z = 0
+        fibers.emplace_back(fall_n::mat::FiberPosition{.y = y_c}, A_f, std::move(mat));
     }
 
     fall_n::mat::FiberSection2D section(G, 5.0/6.0, std::move(fibers));
@@ -958,7 +959,7 @@ TEST_CASE("reinforced concrete fiber section") {
                         .fc = fpc}},
                 fall_n::mat::InelasticUpdate{}
             };
-            fibers.emplace_back(y_c, z_c, A_f, std::move(mat));
+            fibers.emplace_back(fall_n::mat::FiberPosition{y_c, z_c}, A_f, std::move(mat));
         }
     }
 
@@ -978,7 +979,7 @@ TEST_CASE("reinforced concrete fiber section") {
                     .E = Es, .fy = fy, .b = bs}},
             fall_n::mat::InelasticUpdate{}
         };
-        fibers.emplace_back(y, z, A_bar, std::move(mat));
+        fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, A_bar, std::move(mat));
     }
 
     // Torsion constant (approximate rectangle)
@@ -1041,7 +1042,7 @@ TEST_CASE("fiber section update reaches the fibers") {
                     .E = E, .fy = fy, .b = b}},
             fall_n::mat::InelasticUpdate{}
         };
-        fibers.emplace_back(y, z, A, std::move(mat));
+        fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, A, std::move(mat));
     }
 
     fall_n::mat::FiberSection3D section{{.G = G, .ky = 5.0/6.0, .kz = 5.0/6.0, .J = 0.001},
@@ -1104,11 +1105,11 @@ namespace {
 // Two concrete fibers and one steel bar, all off the centroid.
 std::vector<fall_n::mat::Fiber> two_material_fibers(double fpc, double Es, double fy) {
     std::vector<fall_n::mat::Fiber> fibers;
-    fibers.emplace_back(-0.10, -0.15, 0.06,
+    fibers.emplace_back(fall_n::mat::FiberPosition{.y = -0.10, .z = -0.15}, 0.06,
                         fall_n::rc::make_concrete({.fc = fpc, .ft = 0.1 * fpc}));
-    fibers.emplace_back(0.10, 0.15, 0.06,
+    fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.10, .z = 0.15}, 0.06,
                         fall_n::rc::make_concrete({.fc = fpc, .ft = 0.1 * fpc}));
-    fibers.emplace_back(0.05, -0.20, 0.002,
+    fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.05, .z = -0.20}, 0.002,
                         fall_n::rc::make_steel_fiber_material({.E = Es, .fy = fy, .b = 0.01}));
     return fibers;
 }
@@ -1172,8 +1173,10 @@ TEST_CASE("Euler-Bernoulli fiber section reports the moment it integrates") {
     // Two fibers of area A at ±d: N = 2 E A ε₀ and M = 2 E A d² κ.
     const double E = 30000.0, A = 0.05, d = 0.2, eps = 1.0e-4, kappa = 2.0e-3;
     std::vector<fall_n::mat::Fiber> fibers;
-    fibers.emplace_back(-d, A, fall_n::rc::make_elastic_uniaxial_material(E));
-    fibers.emplace_back(+d, A, fall_n::rc::make_elastic_uniaxial_material(E));
+    fibers.emplace_back(fall_n::mat::FiberPosition{.y = -d}, A,
+                        fall_n::rc::make_elastic_uniaxial_material(E));
+    fibers.emplace_back(fall_n::mat::FiberPosition{.y = +d}, A,
+                        fall_n::rc::make_elastic_uniaxial_material(E));
     const fall_n::mat::FiberSection<fall_n::mat::EulerBernoulli2D> section{
         E / 2.4, 5.0 / 6.0, std::move(fibers)};
 
@@ -1220,4 +1223,27 @@ TEST_CASE("ShearTorsion defaults are the closure of a section without shear and 
     CHECK(section.shear_correction_y() == 0.9);
     CHECK(section.shear_correction_z() == 0.8);
     CHECK(section.torsional_constant() == 1.0e-3);
+}
+
+TEST_CASE("FiberPosition defaults to the centroid and places the fiber at its coordinates") {
+    CHECK(fall_n::mat::FiberPosition{} == fall_n::mat::FiberPosition{.y = 0.0, .z = 0.0});
+
+    const auto elastic = [] {
+        return fall_n::Material<fall_n::mat::Uniaxial>{
+            fall_n::mat::Instance<fall_n::mat::detail::LinearElastic<fall_n::mat::Uniaxial>>{
+                200.0},
+            fall_n::mat::ElasticUpdate{}};
+    };
+    const fall_n::mat::Fiber spatial{{.y = 0.1, .z = -0.2}, 4.0e-4, elastic(),
+                                     fall_n::mat::FiberRole::steel};
+    CHECK(spatial.y == 0.1);
+    CHECK(spatial.z == -0.2);
+    CHECK(spatial.A == 4.0e-4);
+    CHECK(spatial.role == fall_n::mat::FiberRole::steel);
+
+    // a 2D fiber gives y alone and keeps z = 0 and the unknown role
+    const fall_n::mat::Fiber planar{{.y = 0.1}, 4.0e-4, elastic()};
+    CHECK(planar.y == 0.1);
+    CHECK(planar.z == 0.0);
+    CHECK(planar.role == fall_n::mat::FiberRole::unknown);
 }

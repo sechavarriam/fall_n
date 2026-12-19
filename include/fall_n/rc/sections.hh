@@ -89,7 +89,7 @@ void add_patch(
             const double y = y_min + (static_cast<double>(iy) + 0.5) * dy;
             const double z = z_min + (static_cast<double>(iz) + 0.5) * dz;
             const double A = dy * dz;
-            fibers.emplace_back(y, z, A, material_factory(), patch.role);
+            fibers.emplace_back(mat::FiberPosition{y, z}, A, material_factory(), patch.role);
         }
     }
 }
@@ -107,7 +107,7 @@ void add_bars(
     Factory&& material_factory)
 {
     for (const auto& [y, z] : bars.positions) {
-        fibers.emplace_back(y, z, bars.area, material_factory(), bars.role);
+        fibers.emplace_back(mat::FiberPosition{y, z}, bars.area, material_factory(), bars.role);
     }
 }
 

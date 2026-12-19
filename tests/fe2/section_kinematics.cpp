@@ -404,8 +404,10 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
     // Concrete and steel with E_s = 8 E_c on 1/43 of the concrete area: E/E_c = 51/44.
     const double Ec = 30000.0, Gc = Ec / 2.4, Ac = 0.43, As = 0.01, Es = 8.0 * Ec;
     std::vector<fall_n::mat::Fiber> fibers;
-    fibers.emplace_back(0.0, 0.1, Ac, fall_n::rc::make_elastic_uniaxial_material(Ec));
-    fibers.emplace_back(0.1, 0.0, As, fall_n::rc::make_elastic_uniaxial_material(Es));
+    fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.0, .z = 0.1}, Ac,
+                        fall_n::rc::make_elastic_uniaxial_material(Ec));
+    fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.1, .z = 0.0}, As,
+                        fall_n::rc::make_elastic_uniaxial_material(Es));
     fall_n::mat::FiberSection3D section{{.G = Gc, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.1},
                                 std::move(fibers)};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> composite{
