@@ -498,6 +498,21 @@ fall_n_compile_fail(fe2 two_way_solver
     MATCH "static assertion failed: IteratedTwoWayFE2 requires a macro solver with trial-commit control")
 fall_n_compile_pass(fe2 ok)
 
+# Quadrature rules.
+fall_n_compile_fail(gauss legendre_order
+    MATCH "static assertion failed: Gauss-Legendre nodes are implemented only for orders 1 through 20")
+fall_n_compile_fail(gauss lobatto_order
+    MATCH "static assertion failed: Gauss-Lobatto nodes are implemented only for orders 1 through 10")
+fall_n_compile_fail(gauss radau_order
+    MATCH "static assertion failed: Gauss-Radau nodes are implemented only for orders 1 through 10")
+fall_n_compile_fail(gauss simplex_order
+    MATCH "static assertion failed: No default simplex quadrature rule for this .Dim, Order. pair")
+fall_n_compile_fail(gauss conical_dim
+    MATCH "static assertion failed: Stroud conical product implemented for Dim = 1, 2, 3")
+fall_n_compile_fail(gauss void_integrand
+    MATCH "static assertion failed: Quadrature requires a callable that returns a value")
+fall_n_compile_pass(gauss ok)
+
 # Consumer project.
 # A project outside this tree finds the installed package with find_package(fall_n 0.1),
 # builds and runs (tests/consumer). consumer.install installs into the build tree and
