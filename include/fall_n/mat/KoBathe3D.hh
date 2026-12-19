@@ -1704,16 +1704,6 @@ public:
     /// Initial Poisson's ratio ν [-].
     [[nodiscard]] double poisson_ratio() const noexcept { return params_.nu; }
 
-    /// Selects Tangent::central_fallback (true) or Tangent::secant (false).
-    ///
-    /// \param flag Whether the finite-difference tangent with fallback is wanted.
-    void set_consistent_tangent(bool flag) noexcept
-    {
-        material_tangent_mode_ = flag
-            ? Tangent::
-                central_fallback
-            : Tangent::secant;
-    }
     /// Whether the selected tangent is a finite-difference one (any mode but Tangent::secant).
     [[nodiscard]] bool consistent_tangent() const noexcept
     {
@@ -1782,13 +1772,6 @@ public:
         KoBathe3DOptions options = {})
         : KoBathe3D(
             KoBatheParameters(fc_MPa), crack_stabilization, options) {}
-
-    /// Law for f'c = 30 MPa with the stabilized crack policy and the default options.
-    KoBathe3D()
-        : KoBathe3D(
-            KoBatheParameters(30.0),
-            KoBathe3DCrackStabilization::stabilized_default())
-    {}
 
     ~KoBathe3D() = default;  ///< Defaulted; the law holds values only.
     /// Copies the coefficients, the crack policy, the options and the owned state.

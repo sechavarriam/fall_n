@@ -263,9 +263,6 @@ public:
         : KoBathePlaneStress(KoBatheParameters(fc_MPa))
     {}
 
-    /// Law for f'c = 30 MPa with the default coefficients.
-    KoBathePlaneStress() : KoBathePlaneStress(30.0) {}
-
     /// Prints f'c, the elastic constants, t_p with f_t and the crack count of the owned state.
     ///
     /// \param os Stream to write to.
