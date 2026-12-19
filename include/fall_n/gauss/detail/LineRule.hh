@@ -29,11 +29,13 @@ namespace fall_n::gauss::detail {
 ///                       n values usable in a constant expression. detail::LobattoTable and
 ///                       detail::RadauTable provide them. Not constrained by a concept, so a
 ///                       provider without these members fails to compile.
-/// \tparam n             number of points. The provider's tables check its range at compile
-///                       time.
+/// \tparam n             number of points, at least 1 (checked at compile time). The provider's
+///                       tables check the upper end of its range at compile time.
 template <typename RuleProvider, std::size_t n>
 class LineRule
 {
+    static_assert(n > 0, "A Gauss-Lobatto or Gauss-Radau rule needs at least one point");
+
     using LocalCoordView = std::span<const double>;   ///< View of the coordinate of one point.
     using NaturalArray   = std::array<double, 1>;     ///< Stored coordinate of one point.
     using PointArray     = std::array<NaturalArray, n>; ///< Stored coordinates of all points.
@@ -82,11 +84,15 @@ public:
     /// has type R, starts from the value-initialized R{} and adds w_i f(ξ_i) with +=, so R{}
     /// must be the zero of R, as it is for arithmetic types.
     ///
-    /// \param f  integrand, invocable with a std::span<const double>
+    /// \param f  integrand, invocable with a std::span<const double>; one that returns void
+    ///           fails a static_assert
     /// \pre   f does not throw (assumed). The operator is noexcept.
     /// \return the weighted sum over the n points
     constexpr decltype(auto) operator()(std::invocable<LocalCoordView> auto&& f) const noexcept {
         using ReturnType = std::invoke_result_t<decltype(f), LocalCoordView>;
+
+        static_assert(!std::is_void_v<ReturnType>,
+                      "Quadrature requires a callable that returns a value.");
 
         if constexpr (std::is_base_of_v<Eigen::MatrixBase<ReturnType>, ReturnType>) {
             using MatrixType =

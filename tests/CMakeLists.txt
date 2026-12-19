@@ -521,6 +521,10 @@ fall_n_compile_fail(gauss conical_dim
     MATCH "static assertion failed: Stroud conical product implemented for Dim = 1, 2, 3")
 fall_n_compile_fail(gauss void_integrand
     MATCH "static assertion failed: Quadrature requires a callable that returns a value")
+fall_n_compile_fail(gauss line_void
+    MATCH "static assertion failed: Quadrature requires a callable that returns a value")
+fall_n_compile_fail(gauss zero_points
+    MATCH "static assertion failed: A Gauss-Lobatto or Gauss-Radau rule needs at least one point")
 fall_n_compile_pass(gauss ok)
 
 # VTK export of frames.

@@ -27,6 +27,8 @@ namespace fall_n::gauss::detail {
 template <std::size_t... n> 
 class CellRule : public PointTable<(n*...), std::array<std::array<double, sizeof...(n)>,(n*...)>>
 { 
+  static_assert(((n > 0) && ...), "A Gauss-Legendre rule needs at least one point on every axis");
+
   static constexpr std::size_t dim    {sizeof...(n)}; ///< Number of axes d.
 
   
