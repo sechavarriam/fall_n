@@ -160,6 +160,53 @@ jobs:
           path: build-ci/Testing/Temporary/LastTest.log
           if-no-files-found: ignore
 
+  # Clang with libstdc++ 14, in Debug with the assertions of the standard library. The lane
+  # does not fail the workflow until its first green run (continue-on-error).
+  linux-clang:
+    name: Linux, Clang, Debug
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    container:
+      image: debian:trixie
+      options: --shm-size=2g
+    env:
+      PETSC_DIR: /usr/lib/petsc
+      OMP_NUM_THREADS: "1"
+      OMPI_MCA_rmaps_base_oversubscribe: "1"
+      OMPI_ALLOW_RUN_AS_ROOT: "1"
+      OMPI_ALLOW_RUN_AS_ROOT_CONFIRM: "1"
+    steps:
+      - name: Install git
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install the toolchain and the dependencies
+        run: |
+          apt-get install -y --no-install-recommends \
+            clang libomp-dev g++-14 cmake ninja-build pkg-config make \
+            libopenmpi-dev openmpi-bin libeigen3-dev libvtk9-dev petsc-dev
+          clang++ --version
+
+      - name: Configure
+        run: >-
+          cmake -S . -B build-clang -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          -DCMAKE_CXX_FLAGS=-D_GLIBCXX_ASSERTIONS
+          -DFALL_N_BUILD_EXAMPLES=OFF -DFALL_N_BUILD_BENCH=OFF -DFALL_N_BUILD_PERF=OFF
+
+      - name: Build the unit tests
+        run: cmake --build build-clang --parallel 4 --target fall_n_unit_tests
+
+      - name: Run the unit tests
+        run: >-
+          ctest --test-dir build-clang -L unit -E "comm_world"
+          --output-on-failure --parallel 4 --timeout 900
+
   windows-msys2:
     name: Windows, MSYS2 UCRT64
     runs-on: windows-latest
