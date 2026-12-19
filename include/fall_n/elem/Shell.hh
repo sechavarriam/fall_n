@@ -20,7 +20,6 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/elem/MaterialSection.hh>
-#include <fall_n/elem/detail/AssemblyPolicy.hh>
 #include <fall_n/FiniteElement.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/Material.hh>
@@ -55,13 +54,11 @@ namespace fall_n::elem {
 ///                          DOFs (default kin::shell::SmallRotation), other than the tag
 ///                          kin::shell::Corotational, which a static_assert rejects (known
 ///                          limitation T2)
-/// \tparam AsmPolicy        assembly policy; the element stores an instance and does not call it
 template <
     std::size_t       NNodes,
     typename          ShellPolicy,
     typename          MITCPolicy,
-    typename          KinematicPolicy = fall_n::kin::shell::SmallRotation,
-    typename          AsmPolicy       = assembly::DirectAssembly>
+    typename          KinematicPolicy = fall_n::kin::shell::SmallRotation>
 requires fall_n::kin::shell::Formulation<KinematicPolicy, static_cast<int>(6 * NNodes)>
 class Shell {
 
@@ -121,9 +118,6 @@ private:
     fall_n::mesh::Cell<dim>*          geometry_;
     /// One constitutive site per integration point of the cell, in rule order.
     std::vector<section_type>  sections_{};
-
-    /// Instance of the assembly policy; no member uses it.
-    [[no_unique_address]] AsmPolicy assembly_;
 
     /// Mass density ρ of the shell material [F·T²/L⁴]; zero means that the element has no
     /// mass.

@@ -20,7 +20,6 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/elem/MaterialSection.hh>
-#include <fall_n/elem/detail/AssemblyPolicy.hh>
 #include <fall_n/elem/Mass.hh>
 #include <fall_n/FiniteElement.hh>
 
@@ -57,10 +56,8 @@ namespace fall_n::elem {
 /// \tparam N           number of nodes, N ≥ 2
 /// \tparam BeamPolicy  section constitutive space with six generalized strains (default
 ///                     mat::Timoshenko3D)
-/// \tparam AsmPolicy   assembly policy; the element stores an instance and does not call it
 template <std::size_t N,
-          typename BeamPolicy  = fall_n::mat::Timoshenko3D,
-          typename AsmPolicy   = assembly::DirectAssembly>
+          typename BeamPolicy  = fall_n::mat::Timoshenko3D>
     requires (N >= 2)
 class TimoshenkoBeam {
 
@@ -107,9 +104,6 @@ private:
     fall_n::mesh::Cell<dim>*          geometry_;
     /// One constitutive site per station, in rule order.
     std::vector<section_type>  sections_{};
-
-    /// Instance of the assembly policy; no member uses it.
-    [[no_unique_address]] AsmPolicy assembly_;
 
     /// Element frame R; its rows are the local axes e₁, e₂, e₃ in global components.
     Eigen::Matrix3d R_ = Eigen::Matrix3d::Identity();

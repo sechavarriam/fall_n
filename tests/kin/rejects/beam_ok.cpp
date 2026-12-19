@@ -1,9 +1,8 @@
 // Positive control of the beam family: elem::Beam compiles with the two beam formulations, in 2D
-// and 3D, and with an assembly policy in its own slot after the formulation.
+// and 3D.
 
 #include <fall_n/FiniteElement.hh>
 #include <fall_n/elem/Beam.hh>
-#include <fall_n/elem/detail/AssemblyPolicy.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
 
@@ -20,5 +19,3 @@ static_assert(fall_n::FiniteElement<Beam<Timoshenko3D, 3, beam::SmallRotation>>)
 static_assert(fall_n::FiniteElement<Beam<Timoshenko3D, 3, beam::Corotational>>);
 static_assert(fall_n::FiniteElement<Beam<Timoshenko2D, 2, beam::SmallRotation>>);
 static_assert(fall_n::FiniteElement<Beam<Timoshenko2D, 2, beam::Corotational>>);
-static_assert(fall_n::FiniteElement<
-              Beam<Timoshenko3D, 3, beam::SmallRotation, assembly::CondensedAssembly>>);

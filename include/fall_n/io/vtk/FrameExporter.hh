@@ -55,22 +55,21 @@ namespace detail {
 template <typename T>
 struct is_beam : std::false_type {};
 
-/// True for every two-node 3D beam elem::Beam, whatever its kinematic formulation and its
-/// assembly policy.
-template <typename BeamPolicy, typename KinematicPolicy, typename AsmPolicy>
-struct is_beam<elem::Beam<BeamPolicy, 3, KinematicPolicy, AsmPolicy>> : std::true_type {};
+/// True for every two-node 3D beam elem::Beam, whatever its kinematic formulation.
+template <typename BeamPolicy, typename KinematicPolicy>
+struct is_beam<elem::Beam<BeamPolicy, 3, KinematicPolicy>> : std::true_type {};
 
 /// True for every N-node elem::TimoshenkoBeam.
-template <std::size_t N, typename BeamPolicy, typename AsmPolicy>
-struct is_beam<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> : std::true_type {};
+template <std::size_t N, typename BeamPolicy>
+struct is_beam<elem::TimoshenkoBeam<N, BeamPolicy>> : std::true_type {};
 
 /// True when T is a shell element type that Reduction supports; false by default.
 template <typename T>
 struct is_shell : std::false_type {};
 
 /// True for every MITC shell elem::Shell.
-template <std::size_t N, typename SP, typename MP, typename KP, typename AP>
-struct is_shell<elem::Shell<N, SP, MP, KP, AP>> : std::true_type {};
+template <std::size_t N, typename SP, typename MP, typename KP>
+struct is_shell<elem::Shell<N, SP, MP, KP>> : std::true_type {};
 
 /// Empty VTK double array named name, with num_components components per tuple.
 ///

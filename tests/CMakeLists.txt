@@ -287,9 +287,6 @@ fall_n_test(mesh model_life_cycle
 fall_n_test(math condense
     LIBS EIGEN  LABEL unit)
 
-fall_n_test(elem assembly_policy
-    LIBS EIGEN  LABEL unit)
-
 fall_n_test(geom section_shape
     LIBS FULL  LABEL unit)
 
@@ -494,11 +491,11 @@ fall_n_test(mat equivalent_strain
 fall_n_compile_fail(kin continuum_shell_kin
     MATCH "fall_n/kin/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, ..long long unsigned int.Space::dim.>. .with KinematicPolicy = fall_n::kin::shell::SmallRotation")
 fall_n_compile_fail(kin beam_not_kin
-    MATCH "fall_n/kin/beam/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, Dim>. .with KinematicPolicy = assembly::CondensedAssembly")
+    MATCH "fall_n/kin/beam/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, Dim>. .with KinematicPolicy = .unnamed.::NotAFormulation")
 fall_n_compile_fail(kin beam_continuum_kin
     MATCH "fall_n/kin/beam/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, Dim>. .with KinematicPolicy = fall_n::kin::TotalLagrangian")
 fall_n_compile_fail(kin shell_not_kin
-    MATCH "fall_n/kin/shell/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, static_cast<int>..6 . NNodes..>. .with KinematicPolicy = assembly::DirectAssembly")
+    MATCH "fall_n/kin/shell/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, static_cast<int>..6 . NNodes..>. .with KinematicPolicy = .unnamed.::NotAFormulation")
 fall_n_compile_fail(kin shell_beam_kin
     MATCH "fall_n/kin/shell/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, static_cast<int>..6 . NNodes..>. .with KinematicPolicy = fall_n::kin::beam::Corotational")
 fall_n_compile_fail(kin shell_corotational

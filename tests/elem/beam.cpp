@@ -1,4 +1,4 @@
-// Tests for BeamElement<BeamPolicy, Dim, AsmPolicy>: element length, rotation matrices,
+// Tests for elem::Beam<BeamPolicy, Dim>: element length, rotation matrices,
 // stiffness symmetry, analytical 2D Timoshenko entries, rotation invariance, rigid body
 // modes and section access, in 2D and 3D.
 

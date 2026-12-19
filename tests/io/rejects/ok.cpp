@@ -1,5 +1,5 @@
 // Positive control of io::vtk::FrameExporter: models of 3D beams (also with a corotational
-// formulation and with condensed assembly), of isoparametric Timoshenko beams, of MITC shells
+// formulation), of isoparametric Timoshenko beams, of MITC shells
 // and of the mixed handle elem::StructuralElement, with the default profiles and with a
 // circular outline and five samples through the thickness. The exporter reads only
 // element_type from the model at class scope.
@@ -19,12 +19,6 @@ namespace exporter = fall_n::io::vtk;
 
 struct BeamModel {
     using element_type = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
-};
-
-struct CondensedBeamModel {
-    using element_type = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3,
-                                            fall_n::kin::beam::SmallRotation,
-                                            assembly::CondensedAssembly>;
 };
 
 struct CorotationalBeamModel {
@@ -47,7 +41,6 @@ struct ShellModel {
 }  // namespace
 
 static_assert(sizeof(exporter::FrameExporter<BeamModel>) > 0);
-static_assert(sizeof(exporter::FrameExporter<CondensedBeamModel>) > 0);
 static_assert(sizeof(exporter::FrameExporter<CorotationalBeamModel>) > 0);
 static_assert(sizeof(exporter::FrameExporter<MixedModel>) > 0);
 static_assert(sizeof(exporter::FrameExporter<TimoshenkoModel>) > 0);

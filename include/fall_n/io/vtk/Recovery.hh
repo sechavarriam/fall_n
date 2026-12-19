@@ -164,13 +164,12 @@ struct Reduction;
 /// Recovery for the two-node 3D beam elem::Beam.
 ///
 /// \tparam BeamPolicy  section law space of the beam (a mat::BeamSpace)
-/// \tparam AsmPolicy   binds the third argument of elem::Beam, its kinematic policy
-///                     (kin::beam::SmallRotation or kin::beam::Corotational); the fourth, the
-///                     assembly policy, takes its default
-template <typename BeamPolicy, typename AsmPolicy>
-struct Reduction<elem::Beam<BeamPolicy, 3, AsmPolicy>> {
+/// \tparam KinematicPolicy  kinematic policy of the beam (kin::beam::SmallRotation or
+///                          kin::beam::Corotational)
+template <typename BeamPolicy, typename KinematicPolicy>
+struct Reduction<elem::Beam<BeamPolicy, 3, KinematicPolicy>> {
     /// Element type.
-    using element_type      = elem::Beam<BeamPolicy, 3, AsmPolicy>;
+    using element_type      = elem::Beam<BeamPolicy, 3, KinematicPolicy>;
     /// Generalized strain of the section, (ε, κ_y, κ_z, γ_y, γ_z, θ').
     using strain_type        = typename BeamPolicy::StateVariableT;
     /// Section resultants, (N, M_y, M_z, V_y, V_z, T).
@@ -297,11 +296,10 @@ struct Reduction<elem::Beam<BeamPolicy, 3, AsmPolicy>> {
 ///
 /// \tparam N           number of nodes
 /// \tparam BeamPolicy  section law space of the beam (a mat::BeamSpace)
-/// \tparam AsmPolicy   assembly policy of the element
-template <std::size_t N, typename BeamPolicy, typename AsmPolicy>
-struct Reduction<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> {
+template <std::size_t N, typename BeamPolicy>
+struct Reduction<elem::TimoshenkoBeam<N, BeamPolicy>> {
     /// Element type.
-    using element_type      = elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>;
+    using element_type      = elem::TimoshenkoBeam<N, BeamPolicy>;
     /// Generalized strain of the section, (ε, κ_y, κ_z, γ_y, γ_z, θ').
     using strain_type        = typename BeamPolicy::StateVariableT;
     /// Section resultants, (N, M_y, M_z, V_y, V_z, T).
@@ -448,14 +446,13 @@ struct Reduction<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> {
 /// \tparam ShellPolicy      section law space of the shell (a mat::ShellSpace)
 /// \tparam MITCPolicy       assumed-strain interpolation of the transverse shear
 /// \tparam KinematicPolicy  kinematic policy of the shell
-/// \tparam AsmPolicy        assembly policy of the element
 template <std::size_t NNodes, typename ShellPolicy, typename MITCPolicy,
-          typename KinematicPolicy, typename AsmPolicy>
+          typename KinematicPolicy>
 struct Reduction<
-    elem::Shell<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>>
+    elem::Shell<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy>>
 {
     /// Element type.
-    using element_type      = elem::Shell<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>;
+    using element_type      = elem::Shell<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy>;
     /// Generalized strain of the shell, (ε₁₁, ε₂₂, γ₁₂, κ₁₁, κ₂₂, κ₁₂, γ₁₃, γ₂₃).
     using strain_type        = typename ShellPolicy::StateVariableT;
     /// Shell resultants per unit length, (N₁₁, N₂₂, N₁₂, M₁₁, M₂₂, M₁₂, Q₁, Q₂).

@@ -20,7 +20,6 @@
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/elem/MaterialSection.hh>
 #include <fall_n/geom/SectionShape.hh>
-#include <fall_n/elem/detail/AssemblyPolicy.hh>
 #include <fall_n/FiniteElement.hh>
 #include <fall_n/kin.hh>
 
@@ -51,11 +50,9 @@ namespace fall_n::elem {
 /// \tparam Dim              spatial dimension, 2 or 3 (default BeamPolicy::dim)
 /// \tparam KinematicPolicy  beam formulation that models kin::beam::Formulation in Dim
 ///                          dimensions (default kin::beam::SmallRotation)
-/// \tparam AsmPolicy        assembly policy; the element stores an instance and does not call it
 template <typename BeamPolicy,
           std::size_t Dim = BeamPolicy::dim,
-          typename KinematicPolicy = fall_n::kin::beam::SmallRotation,
-          typename AsmPolicy = assembly::DirectAssembly>
+          typename KinematicPolicy = fall_n::kin::beam::SmallRotation>
     requires fall_n::kin::beam::Formulation<KinematicPolicy, Dim>
 class Beam {
 
@@ -100,9 +97,6 @@ private:
     fall_n::mesh::Cell<Dim>*          geometry_;
     /// One constitutive site per integration point of the cell, in rule order.
     std::vector<section_type>  sections_{};
-
-    /// Instance of the assembly policy; no member uses it.
-    [[no_unique_address]] AsmPolicy assembly_;
 
     /// Mass density ρ [F·T²/L⁴]; zero means that the element has no mass.
     double density_{0.0};
