@@ -452,6 +452,36 @@ fall_n_test(mat shear_retention_strut
 fall_n_test(mat equivalent_strain
     LIBS FULL  LABEL unit)
 
+# Compile-time rejections. Each fall_n_compile_fail source under tests/<ns>/rejects/ must fail
+# to compile with the diagnostic that MATCH names, in the format of GCC, and each family has a
+# fall_n_compile_pass source with the accepted combinations. A check takes the time of one
+# compilation, from a few seconds to a minute, and carries the labels unit, api and its
+# namespace whatever its time.
+
+# Element family against kinematic formulation.
+fall_n_compile_fail(kin continuum_shell_kin
+    MATCH "satisfaction of .FamilyRuntimeKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, KinematicPolicy>. .with KinematicPolicy = fall_n::kin::shell::SmallRotation")
+fall_n_compile_fail(kin beam_not_kin
+    MATCH "kin/beam/Formulation.hh:[0-9:]+ +required for the satisfaction of .Formulation<KinematicPolicy>. .with KinematicPolicy = assembly::CondensedAssembly")
+fall_n_compile_fail(kin beam_continuum_kin
+    MATCH "satisfaction of .FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, KinematicPolicy>. .with KinematicPolicy = fall_n::kin::TotalLagrangian")
+fall_n_compile_fail(kin shell_not_kin
+    MATCH "kin/shell/Formulation.hh:[0-9:]+ +required for the satisfaction of .Formulation<KinematicPolicy>. .with KinematicPolicy = assembly::DirectAssembly")
+fall_n_compile_fail(kin shell_beam_kin
+    MATCH "satisfaction of .FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, KinematicPolicy>. .with KinematicPolicy = fall_n::kin::beam::Corotational")
+fall_n_compile_fail(kin shell_corotational
+    MATCH "static assertion failed: kin::shell::Corotational is not available in fall_n 0.1 .known limitation T2")
+fall_n_compile_fail(kin xfem_beam_kin
+    MATCH "ShiftedHeavisideKinematicPolicyTraits<Policy>::available .with Policy = fall_n::kin::beam::SmallRotation.. evaluated to .false")
+fall_n_compile_fail(kin corotational_warns
+    MATCH "is deprecated: experimental: the continuum corotational formulation is not verified"
+    OPTIONS -Werror=deprecated-declarations)
+fall_n_compile_pass(kin continuum_ok
+    OPTIONS -Werror=deprecated-declarations)
+fall_n_compile_pass(kin beam_ok)
+fall_n_compile_pass(kin shell_ok)
+fall_n_compile_pass(kin xfem_ok)
+
 # Consumer project.
 # A project outside this tree finds the installed package with find_package(fall_n 0.1),
 # builds and runs (tests/consumer). consumer.install installs into the build tree and
