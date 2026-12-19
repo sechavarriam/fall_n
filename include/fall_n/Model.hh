@@ -1041,6 +1041,30 @@ public:
         create_dof_section();
     }
 
+    /// Makes one element_type per cell of the domain from a law, wrapped once in a
+    /// material_type (Material(L), which picks the stress update by the tier of the law), and
+    /// lays out the degrees of freedom as the first constructor does.
+    ///
+    /// \code
+    /// Model model{domain, mat::LinearElastic3D{200.0e3, 0.3}};
+    /// \endcode
+    ///
+    /// \tparam L  law type modeling mat::Law from which material_type is constructible, a law
+    ///            whose space_type is Space
+    /// \param domain           the domain; the model and the elements keep pointers into it
+    /// \param law              law of every element, moved into the material
+    /// \param dof_layout_hook  optional callback, see dof_hook_type
+    /// \pre the domain holds all its cells, built (not checked)
+    template <mat::Law L>
+        requires (std::constructible_from<material_type, L>
+                  && std::constructible_from<element_type, fall_n::mesh::Cell<dim>*,
+                                             material_type>)
+    Model(fall_n::Domain<dim> &domain,
+          L law,
+          dof_hook_type dof_layout_hook = {})
+        : Model(domain, material_type{std::move(law)}, std::move(dof_layout_hook))
+    {}
+
     /// Takes pre-built elements and lays out the degrees of freedom as the first constructor
     /// does.
     ///
@@ -1128,5 +1152,49 @@ public:
 /// (shell elements, whose space is mat::Shell3D, share its dimension and DOF count) and 6.
 /// fe2::BeamBridge reads its beams through StructuralElement::as.
 using FrameModel = Model<elem::StructuralElement, mat::Timoshenko3D, 6>;
+
+/// Deduces a model of small-strain continuum elements from a domain and a material of a
+/// continuum space with the dimension of the domain.
+///
+/// \code
+/// Model model{domain, steel};  // Model<elem::Continuum<mat::Solid3D, kin::SmallStrain>>
+/// \endcode
+///
+/// Beam and shell spaces are not continuum spaces, so a model of beams or shells names its
+/// element type.
+///
+/// \tparam d  spatial dimension of the domain
+/// \tparam S  constitutive space of the material, with S::is_continuum and S::dim == d
+template <std::size_t d, typename S>
+    requires (S::is_continuum && S::dim == d)
+Model(Domain<d>&, const Material<S>&) -> Model<elem::Continuum<S, kin::SmallStrain>>;
+
+/// Deduces a model of small-strain continuum elements from a domain and a law of a continuum
+/// space with the dimension of the domain; the model wraps the law in a Material.
+///
+/// \code
+/// Model model{domain, mat::LinearElastic3D{200.0e3, 0.3}};
+/// \endcode
+///
+/// \tparam d  spatial dimension of the domain
+/// \tparam L  law type modeling mat::Law, whose space_type is a continuum space of dimension
+///            d and from which a Material of that space is constructible
+template <std::size_t d, mat::Law L>
+    requires (L::space_type::is_continuum && L::space_type::dim == d
+              && std::constructible_from<Material<typename L::space_type>, L>)
+Model(Domain<d>&, L) -> Model<elem::Continuum<typename L::space_type, kin::SmallStrain>>;
+
+/// Deduces a model of the element type of pre-built elements.
+///
+/// \code
+/// Model model{domain, std::move(elements)};  // Model<E>
+/// \endcode
+///
+/// \tparam d  spatial dimension of the domain
+/// \tparam E  element type that declares space_type and ndof; a type-erased handle, which
+///            declares neither, needs the model type written out (FrameModel)
+template <std::size_t d, typename E>
+    requires requires { typename E::space_type; E::ndof; }
+Model(Domain<d>&, std::vector<E>) -> Model<E>;
 
 }  // namespace fall_n
