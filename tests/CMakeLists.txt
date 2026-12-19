@@ -290,6 +290,10 @@ fall_n_test(api element_concept
 fall_n_test(api deduction
     LIBS FULL  LABEL unit)
 
+# Positive and negative cases of the capability concepts that the library tests.
+fall_n_test(api concepts
+    LIBS FULL  LABEL unit)
+
 # Full names of six composite types (tools/naming/type_names.cpp). The program only prints
 # them, for the naming record; it checks nothing.
 fall_n_test(api type_names
