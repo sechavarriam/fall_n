@@ -96,11 +96,12 @@ TEST_CASE("fiber section: the tangent without a strain is the sum of the initial
                                         { 0.05,  0.20, 6.0e-4, steel_modulus}}};
     constexpr double G = 12500.0, ky = 5.0 / 6.0, kz = 5.0 / 6.0, J = 1.0e-3;
 
-    mat::FiberSection3D law{G, ky, kz, J};
+    mat::FiberSection3D law{{.G = G, .ky = ky, .kz = kz, .J = J}};
     Eigen::Matrix<double, 6, 6> expected = Eigen::Matrix<double, 6, 6>::Zero();
     double area = 0.0;
     for (const auto& f : layout) {
-        law.add_fiber(f.y, f.z, f.area, f.modulus == steel_modulus ? steel() : concrete());
+        law.add_fiber(mat::Fiber{f.y, f.z, f.area,
+                                 f.modulus == steel_modulus ? steel() : concrete()});
         Eigen::RowVector<double, 6> b;
         b << 1.0, -f.z, f.y, 0.0, 0.0, 0.0;
         expected += f.modulus * f.area * b.transpose() * b;

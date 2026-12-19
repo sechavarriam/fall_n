@@ -76,8 +76,9 @@ Section make_rc_section() {
 
     // Shear and torsion close elastically; they do not enter the bending response.
     const double G = fall_n::mat::shear_modulus(fall_n::rc::kent_park_modulus(fpc), 0.2);
-    fall_n::mat::FiberSection3D section{G, 5.0 / 6.0, 5.0 / 6.0,
-                                        fall_n::rc::torsion_constant(b, h), std::move(fibers)};
+    fall_n::mat::FiberSection3D section{
+        {.G = G, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = fall_n::rc::torsion_constant(b, h)},
+        std::move(fibers)};
     // The section keeps the fiber histories, so the material takes the inelastic update.
     return fall_n::Material{std::move(section)};
 }

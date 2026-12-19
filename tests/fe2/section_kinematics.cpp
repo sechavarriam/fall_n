@@ -406,7 +406,8 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
     std::vector<fall_n::mat::Fiber> fibers;
     fibers.emplace_back(0.0, 0.1, Ac, fall_n::rc::make_elastic_uniaxial_material(Ec));
     fibers.emplace_back(0.1, 0.0, As, fall_n::rc::make_elastic_uniaxial_material(Es));
-    fall_n::mat::FiberSection3D section{Gc, 5.0 / 6.0, 5.0 / 6.0, 0.1, std::move(fibers)};
+    fall_n::mat::FiberSection3D section{{.G = Gc, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.1},
+                                std::move(fibers)};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> composite{
         &cell,
         fall_n::Material<fall_n::mat::Timoshenko3D>{

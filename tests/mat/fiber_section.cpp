@@ -702,7 +702,7 @@ TEST_CASE("elastic 3D fiber section matches the exact section stiffness") {
         }
     }
 
-    fall_n::mat::FiberSection3D section(G, ky, kz, J, std::move(fibers));
+    fall_n::mat::FiberSection3D section{{.G = G, .ky = ky, .kz = kz, .J = J}, std::move(fibers)};
 
     // ── Evaluate tangent at zero strain ──────────────────────────────
     fall_n::mat::BeamStrain<6, 3> zero_strain;
@@ -780,7 +780,8 @@ TEST_CASE("3D fiber section under pure elastic bending") {
         }
     }
 
-    fall_n::mat::FiberSection3D section(G, 5.0/6.0, 5.0/6.0, J, std::move(fibers));
+    fall_n::mat::FiberSection3D section{{.G = G, .ky = 5.0/6.0, .kz = 5.0/6.0, .J = J},
+                                std::move(fibers)};
 
     // Apply pure curvature about y: κ_y = 0.001 rad/m
     double kappa_y = 0.001;
@@ -835,7 +836,8 @@ TEST_CASE("3D fiber section reaches the plastic moment") {
     }
 
     double J = 0.001;  // arbitrary (not used for bending test)
-    fall_n::mat::FiberSection3D section(G, 5.0/6.0, 5.0/6.0, J, std::move(fibers));
+    fall_n::mat::FiberSection3D section{{.G = G, .ky = 5.0/6.0, .kz = 5.0/6.0, .J = J},
+                                std::move(fibers)};
 
     // Push curvature to well past yield (ε_y = fy/E = 0.00125)
     // For full plastification: κ ≥ 2·ε_y / (H/2) = 2·0.00125 / 0.2 = 0.0125
@@ -986,7 +988,8 @@ TEST_CASE("reinforced concrete fiber section") {
     double J = a_max * b_min * b_min * b_min
              * (1.0/3.0 - 0.21 * r * (1.0 - r*r*r*r / 12.0));
 
-    fall_n::mat::FiberSection3D section(G, 5.0/6.0, 5.0/6.0, J, std::move(fibers));
+    fall_n::mat::FiberSection3D section{{.G = G, .ky = 5.0/6.0, .kz = 5.0/6.0, .J = J},
+                                std::move(fibers)};
 
     // Created with 104 fibers
     CHECK(section.num_fibers() == 104);  // 100 concrete + 4 steel
@@ -1041,7 +1044,8 @@ TEST_CASE("fiber section update reaches the fibers") {
         fibers.emplace_back(y, z, A, std::move(mat));
     }
 
-    fall_n::mat::FiberSection3D section(G, 5.0/6.0, 5.0/6.0, 0.001, std::move(fibers));
+    fall_n::mat::FiberSection3D section{{.G = G, .ky = 5.0/6.0, .kz = 5.0/6.0, .J = 0.001},
+                                std::move(fibers)};
 
     // Apply and commit curvature
     fall_n::mat::BeamStrain<6, 3> strain;
@@ -1116,7 +1120,8 @@ TEST_CASE("fiber section modulus is the initial axial rigidity over the area") {
     const double G = Ec / 2.4, ky = 0.80, kz = 0.70, J = 0.002;
 
     fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D> site{
-        fall_n::mat::FiberSection3D{G, ky, kz, J, two_material_fibers(fpc, Es, fy)}};
+        fall_n::mat::FiberSection3D{{.G = G, .ky = ky, .kz = kz, .J = J},
+        two_material_fibers(fpc, Es, fy)}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{site, fall_n::mat::InelasticUpdate{}};
 
     const double A  = 0.12 + 0.002;
@@ -1146,9 +1151,10 @@ TEST_CASE("fiber section modulus is the initial axial rigidity over the area") {
 TEST_CASE("fiber section built fiber by fiber has the modulus and area of the list") {
     const double G = 12500.0;
     auto fibers = two_material_fibers(30.0, 200000.0, 420.0);
-    const fall_n::mat::FiberSection3D from_list{G, 5.0 / 6.0, 5.0 / 6.0, 0.001, fibers};
+    const fall_n::mat::FiberSection3D from_list{{.G = G, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0,
+                                                 .J = 0.001}, fibers};
 
-    fall_n::mat::FiberSection3D grown{G, 5.0 / 6.0, 5.0 / 6.0, 0.001};
+    fall_n::mat::FiberSection3D grown{{.G = G, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.001}};
     CHECK(grown.young_modulus() == 0.0);  // no fibers, no rigidity
     for (const auto& fiber : fibers) grown.add_fiber(fiber);
 
@@ -1203,4 +1209,15 @@ TEST_CASE("fiber section accepts beam spaces only") {
 TEST_CASE("fibers of a section are read-only, so A and EA stay the sums over the fibers") {
     CHECK_FALSE(WritableFibers<fall_n::mat::FiberSection3D>);
     CHECK_FALSE(WritableFibers<fall_n::mat::FiberSection2D>);
+}
+
+TEST_CASE("ShearTorsion defaults are the closure of a section without shear and torsion") {
+    CHECK(fall_n::mat::ShearTorsion{}
+          == fall_n::mat::ShearTorsion{.G = 0.0, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.0});
+
+    const fall_n::mat::FiberSection3D section{{.G = 80.0, .ky = 0.9, .kz = 0.8, .J = 1.0e-3}};
+    CHECK(section.shear_modulus() == 80.0);
+    CHECK(section.shear_correction_y() == 0.9);
+    CHECK(section.shear_correction_z() == 0.8);
+    CHECK(section.torsional_constant() == 1.0e-3);
 }

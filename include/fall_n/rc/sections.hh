@@ -291,7 +291,7 @@ make_section(const ColumnSpec& s) {
                 .b = s.steel_b});
         });
 
-    mat::FiberSection3D section(Gc, s.ky, s.kz, J, std::move(fibers));
+    mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
     return Material<mat::Timoshenko3D>{
         mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)},
         mat::InelasticUpdate{}
@@ -321,7 +321,7 @@ make_elastic_section(const ColumnSpec& s) {
         [&] { return make_elastic_uniaxial_material(Ec); },
         [&] { return make_elastic_uniaxial_material(s.steel_E); });
 
-    mat::FiberSection3D section(Gc, s.ky, s.kz, J, std::move(fibers));
+    mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
     return Material<mat::Timoshenko3D>{
         mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)},
         mat::InelasticUpdate{}
@@ -444,7 +444,7 @@ make_rc_rect_column_section(const RCRectColumnSpec& s) {
         mat::FiberRole::steel,
         [&] { return make_steel_fiber_material(s.steel_E, s.steel_fy, s.steel_b); });
 
-    mat::FiberSection3D section(Gc, s.ky, s.kz, J, std::move(fibers));
+    mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
     return Material<mat::Timoshenko3D>{
         mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)},
         mat::InelasticUpdate{}
@@ -545,7 +545,7 @@ make_section(const BeamSpec& s) {
         mat::FiberRole::steel,
         [&] { return make_steel_fiber_material(s.steel_E, s.steel_fy, s.steel_b); });
 
-    mat::FiberSection3D section(Gc, s.ky, s.kz, J, std::move(fibers));
+    mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
     return Material<mat::Timoshenko3D>{
         mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)},
         mat::InelasticUpdate{}
@@ -593,7 +593,7 @@ make_elastic_section(const BeamSpec& s) {
         mat::FiberRole::steel,
         [&] { return make_elastic_uniaxial_material(s.steel_E); });
 
-    mat::FiberSection3D section(Gc, s.ky, s.kz, J, std::move(fibers));
+    mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
     return Material<mat::Timoshenko3D>{
         mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)},
         mat::InelasticUpdate{}

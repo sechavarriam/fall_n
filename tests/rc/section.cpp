@@ -226,10 +226,12 @@ fall_n::mat::FiberSection3D cracked_section(const fall_n::rc::ColumnSpec& spec)
                                           fall_n::mat::ElasticUpdate{}};
     };
     const auto steel = [] { return fall_n::rc::make_elastic_uniaxial_material(steel_modulus); };
-    return fall_n::mat::FiberSection3D{fall_n::mat::shear_modulus(concrete_modulus, spec.nu),
-                          spec.ky, spec.kz,
-                          fall_n::rc::torsion_constant(width, depth),
-                          fall_n::rc::make_fibers(spec, concrete, concrete, steel)};
+    return fall_n::mat::FiberSection3D{
+        {.G = fall_n::mat::shear_modulus(concrete_modulus, spec.nu),
+         .ky = spec.ky,
+         .kz = spec.kz,
+         .J = fall_n::rc::torsion_constant(width, depth)},
+        fall_n::rc::make_fibers(spec, concrete, concrete, steel)};
 }
 
 struct YieldState {

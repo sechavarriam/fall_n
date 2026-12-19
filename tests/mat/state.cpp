@@ -212,7 +212,8 @@ fall_n::mat::FiberSection3D fiber_section() {
             fibers.emplace_back(y, z, 3.1416e-4, std::move(steel));
         }
     }
-    return fall_n::mat::FiberSection3D{30000.0 / 2.4, 5.0 / 6.0, 5.0 / 6.0, 2.8e-3, std::move(fibers)};
+    return fall_n::mat::FiberSection3D{{.G = 30000.0 / 2.4, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0,
+                                        .J = 2.8e-3}, std::move(fibers)};
 }
 
 std::vector<double> section_respond(const fall_n::mat::FiberSection3D& section,

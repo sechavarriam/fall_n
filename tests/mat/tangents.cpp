@@ -377,7 +377,7 @@ template <typename Law>
         }
     }
     return fall_n::mat::FiberSection3D{
-        30000.0 / 2.4, 5.0 / 6.0, 5.0 / 6.0, 2.8e-3, std::move(fibers)};
+        {.G = 30000.0 / 2.4, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 2.8e-3}, std::move(fibers)};
 }
 
 }  // namespace

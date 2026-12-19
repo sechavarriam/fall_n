@@ -113,7 +113,8 @@ fall_n::Material<fall_n::mat::Timoshenko3D> make_rc_beam_material() {
         fibers.emplace_back(y, z, A_bar, make_steel());
     }
 
-    fall_n::mat::FiberSection3D section(Gc, KAPPA, KAPPA, torsion_constant(B, H), std::move(fibers));
+    fall_n::mat::FiberSection3D section{{.G = Gc, .ky = KAPPA, .kz = KAPPA,
+                                         .J = torsion_constant(B, H)}, std::move(fibers)};
     return fall_n::Material<fall_n::mat::Timoshenko3D>{
         fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{std::move(section)},
         fall_n::mat::InelasticUpdate{}

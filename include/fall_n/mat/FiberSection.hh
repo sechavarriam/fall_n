@@ -82,6 +82,24 @@ struct SectionReport {
 };
 
 
+/// Elastic closure of a fiber section for the shear and torsion that the fibers do not resolve.
+///
+/// The fields follow the order of use: the shear modulus, the shear correction factors and the
+/// torsional constant. The defaults are those of a fiber section without closure.
+struct ShearTorsion {
+    /// Shear modulus G [F/L²]; 0 by default.
+    double G{0.0};
+    /// Shear correction factor k_y [-]; 5/6 by default.
+    double ky{5.0 / 6.0};
+    /// Shear correction factor k_z [-], used in 3D only; 5/6 by default.
+    double kz{5.0 / 6.0};
+    /// Saint-Venant torsional constant J [L⁴], used in 3D only; 0 by default.
+    double J{0.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const ShearTorsion&) const = default;
+};
+
 /// Fiber section: integrates uniaxial fiber laws into the section resultants and their tangent.
 ///
 /// Plane sections remain plane, so the fiber at (y, z) has the strain
@@ -463,28 +481,15 @@ public:
         state_.num_fibers = fibers_.size();
     }
 
-    /// Appends a fiber at (y, z) with area A, law mat and an unknown role.
-    ///
-    /// \param y    coordinate y from the centroid [L]
-    /// \param z    coordinate z from the centroid [L]
-    /// \param A    tributary area [L²]
-    /// \param mat  uniaxial law, moved into the fiber
-    void add_fiber(double y, double z, double A, Material<Uniaxial> mat) {
-        add_fiber(Fiber{y, z, A, std::move(mat)});
-    }
 
 
     /// 3D section from its fibers and the elastic shear and torsion closure.
     ///
-    /// \param G       shear modulus [F/L²]
-    /// \param ky      shear correction factor along y [-]
-    /// \param kz      shear correction factor along z [-]
-    /// \param J       Saint-Venant torsional constant [L⁴]
-    /// \param fibers  fibers of the section, moved in; their areas sum to A
-    FiberSection(double G, double ky, double kz, double J,
-                 std::vector<Fiber> fibers)
+    /// \param closure  G, k_y, k_z and J of the closure
+    /// \param fibers   fibers of the section, moved in; their areas sum to A
+    FiberSection(const ShearTorsion& closure, std::vector<Fiber> fibers)
         : fibers_{std::move(fibers)},
-          G_{G}, ky_{ky}, kz_{kz}, J_{J}
+          G_{closure.G}, ky_{closure.ky}, kz_{closure.kz}, J_{closure.J}
     {
         for (const auto& f : fibers_) {
             A_total_ += f.A;
@@ -511,12 +516,9 @@ public:
 
     /// Section with no fibers, to be filled with add_fiber().
     ///
-    /// \param G   shear modulus [F/L²]
-    /// \param ky  shear correction factor along y [-]
-    /// \param kz  shear correction factor along z [-]
-    /// \param J   Saint-Venant torsional constant [L⁴]
-    FiberSection(double G, double ky, double kz, double J)
-        : G_{G}, ky_{ky}, kz_{kz}, J_{J} {}
+    /// \param closure  G, k_y, k_z and J of the closure
+    explicit FiberSection(const ShearTorsion& closure)
+        : G_{closure.G}, ky_{closure.ky}, kz_{closure.kz}, J_{closure.J} {}
 
     /// Section with no fibers, G = J = 0 and k_y = k_z = 5/6.
     FiberSection() = default;

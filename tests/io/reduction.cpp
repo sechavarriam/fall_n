@@ -100,7 +100,7 @@ TEST_CASE("a fiber section of one elastic material reconstructs the stresses of 
     }
     fall_n::Material<fall_n::mat::Timoshenko3D> fiber_material{
         fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{
-            fall_n::mat::FiberSection3D{G, k, k, 0.1, std::move(fibers)}},
+            fall_n::mat::FiberSection3D{{.G = G, .ky = k, .kz = k, .J = 0.1}, std::move(fibers)}},
         fall_n::mat::InelasticUpdate{}};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> fiber_beam{&fixture.geom, fiber_material};
 
@@ -139,7 +139,8 @@ TEST_CASE("a fiber section without shear stiffness reconstructs zero shear stres
     fibers.emplace_back(0.0, 0.0, 0.5, fall_n::rc::make_elastic_uniaxial_material(200.0));
     fall_n::Material<fall_n::mat::Timoshenko3D> fiber_material{
         fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{
-            fall_n::mat::FiberSection3D{0.0, 5.0 / 6.0, 5.0 / 6.0, 0.1, std::move(fibers)}},
+            fall_n::mat::FiberSection3D{{.G = 0.0, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.1},
+            std::move(fibers)}},
         fall_n::mat::InelasticUpdate{}};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> beam{&fixture.geom, fiber_material};
 
