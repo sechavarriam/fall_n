@@ -482,19 +482,10 @@ private:
     }
 
     /// Writes U into the model (sync_model) and commits the material state of every element at
-    /// that displacement.
+    /// that displacement (Model::commit).
     void commit_materials(Vec U) {
         sync_model(U);
-        for (auto& element : model_->elements()) {
-            element.commit(model_->displacement());
-        }
-    }
-
-    /// Puts every element back to its last committed material state.
-    void revert_materials() {
-        for (auto& element : model_->elements()) {
-            element.revert();
-        }
+        model_->commit(model_->displacement());
     }
 
 
@@ -1158,7 +1149,7 @@ public:
     /// \param checkpoint  copy taken from this analysis (not checked)
     void restore(const checkpoint_type& checkpoint) {
         setup();
-        revert_materials();
+        model_->revert();
         model_->restore(checkpoint.model);
 
         if (checkpoint.displacement && u_) {

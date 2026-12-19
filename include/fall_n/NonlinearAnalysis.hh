@@ -978,9 +978,9 @@ private:
 
     /// Commits the material state of every element at u and copies u into the model.
     ///
-    /// Each element receives the local field (u plus the prescribed values) in its commit().
-    /// The PETSc calls are not checked, and the local vector is not returned to the DM when
-    /// an element throws.
+    /// The model commits every element at the local field, u plus the prescribed values
+    /// (Model::commit). The PETSc calls are not checked, and the local vector is not returned to
+    /// the DM when an element throws.
     void commit_materials() {
         DM dm = model_->dm();
 
@@ -990,24 +990,11 @@ private:
         DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local);
         VecAXPY(u_local, 1.0, model_->prescribed());
 
-        for (auto& element : model_->elements()) {
-            element.commit(u_local);
-        }
+        model_->commit(u_local);
 
         VecSet(model_->displacement(), 0.0);
         VecCopy(u_local, model_->displacement());
         DMRestoreLocalVector(dm, &u_local);
-    }
-
-    /// Reverts the material state of every element to its last committed values.
-    ///
-    /// Constitutive evaluations of a failed Newton iteration can leave trial buffers in any
-    /// state; bisect_step calls this before every attempt and after a failed sub-increment,
-    /// and solve() after a failed solve, so that each attempt starts from the committed state.
-    void revert_materials() {
-        for (auto& element : model_->elements()) {
-            element.revert();
-        }
     }
 
 public:
@@ -1096,7 +1083,7 @@ public:
     ///                    (not checked)
     void restore(const checkpoint_type& checkpoint) {
         setup();
-        revert_materials();
+        model_->revert();
 
         if (checkpoint.displacement && u_) {
             FALL_N_PETSC_CHECK(VecCopy(checkpoint.displacement.get(), u_.get()));
@@ -1341,7 +1328,7 @@ public:
     /// failed attempt.
     void revert()
     {
-        revert_materials();
+        model_->revert();
     }
 
     /// Accepts a solution that an external kernel computed, as the end of one step at p.
@@ -1531,7 +1518,7 @@ public:
         }
 
         // Every profile failed: revert the material state, commit nothing
-        revert_materials();
+        model_->revert();
         trace(util::Level::warning,
             "solve() DIVERGED (reason={})",
             static_cast<int>(reason));
@@ -1647,7 +1634,7 @@ private:
         double norm = 0.0;
 
         for (const auto& profile : active_profiles()) {
-            revert_materials();
+            model_->revert();
             apply_fn_(p_target, f_ref_, f_ext_, model_);
             ctx_.f_ext = f_ext_;
             const bool used_predictor = predict(
@@ -1706,7 +1693,7 @@ private:
         }
 
         VecCopy(U_snap, u_);
-        revert_materials();
+        model_->revert();
 
         apply_fn_(p_current, f_ref_, f_ext_, model_);
         ctx_.f_ext = f_ext_;

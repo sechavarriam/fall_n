@@ -226,8 +226,8 @@ private:
         MatAssemblyEnd(K_, MAT_FINAL_ASSEMBLY);
     }
 
-    /// Commits the material state of every element at the current u_ and copies the local
-    /// displacement, prescribed values included, into the model's displacement vector.
+    /// Commits the material state of every element at the current u_ (Model::commit) and copies
+    /// the local displacement, prescribed values included, into the model's displacement vector.
     void commit_materials() {
         DM dm = model_->dm();
 
@@ -237,17 +237,10 @@ private:
         DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local);
         VecAXPY(u_local, 1.0, model_->prescribed());
 
-        for (auto& elem : model_->elements())
-            elem.commit(u_local);
+        model_->commit(u_local);
 
         VecCopy(u_local, model_->displacement());
         DMRestoreLocalVector(dm, &u_local);
-    }
-
-    /// Discards the trial material state of every element, back to the last commit.
-    void revert_materials() {
-        for (auto& elem : model_->elements())
-            elem.revert();
     }
 
     /// Destroys the owned PETSc objects and sets their handles to null.
@@ -454,7 +447,7 @@ public:
             VecCopy(u_trial_, u_);
             lambda_ = lambda_snapshot;
             delta_lambda_step_ = 0.0;
-            revert_materials();
+            model_->revert();
         }
 
         result.converged    = converged;
