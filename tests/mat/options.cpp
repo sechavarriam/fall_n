@@ -1,6 +1,9 @@
 // Checks the default of every field of the parameter and option structures of the material laws,
 // value by value, and that a law built from a structure keeps its values.
 
+#include <algorithm>
+#include <cmath>
+#include <optional>
 #include <stdexcept>
 
 #include "doctest.h"
@@ -11,6 +14,7 @@
 #include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/FixedCrackBand3D.hh>
 #include <fall_n/mat/KentPark.hh>
+#include <fall_n/mat/KoBatheParameters.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/Plasticity.hh>
 
@@ -170,4 +174,32 @@ TEST_CASE("DamageParameters defaults are those of the exponential damage evoluti
     static_assert(given.threshold() == 0.02);
     static_assert(given.softening_scale() == 0.05);
     static_assert(given.residual_stiffness() == 1.0e-6);
+}
+
+TEST_CASE("KoBatheSpec defaults are the automatic tensile ratio and the default crack band") {
+    using fall_n::mat::KoBatheParameters;
+    using fall_n::mat::KoBatheSpec;
+
+    // f'c has no default; an empty ratio selects the automatic one
+    CHECK(KoBatheSpec{}
+          == KoBatheSpec{.fc_MPa = 0.0, .ft_ratio = std::nullopt, .Gf_Nmm = 0.06, .lb_mm = 100.0});
+
+    // the empty ratio gives the automatic ratio clamp(0.3·f'c^(−1/3), 0.05, 0.10), at both
+    // bounds and between them, and G_f and l_b keep their defaults
+    for (const double fc : {20.0, 30.0, 60.0, 250.0}) {
+        const KoBatheParameters automatic{{.fc_MPa = fc}};
+        CHECK(automatic.fc == fc);
+        CHECK(automatic.tp == std::clamp(0.3 * std::pow(fc, -1.0 / 3.0), 0.05, 0.10));
+        CHECK(automatic.Gf == 0.06);
+        CHECK(automatic.lb == 100.0);
+    }
+
+    // a given ratio is clamped to [0.01, 0.10], and G_f and l_b are taken as given
+    const KoBatheParameters given{
+        {.fc_MPa = 30.0, .ft_ratio = 0.08, .Gf_Nmm = 0.11, .lb_mm = 180.0}};
+    CHECK(given.tp == 0.08);
+    CHECK(given.Gf == 0.11);
+    CHECK(given.lb == 180.0);
+    CHECK(KoBatheParameters{{.fc_MPa = 30.0, .ft_ratio = 0.005}}.tp == 0.01);
+    CHECK(KoBatheParameters{{.fc_MPa = 30.0, .ft_ratio = 0.2}}.tp == 0.10);
 }

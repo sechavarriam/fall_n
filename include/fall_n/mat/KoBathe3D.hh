@@ -1745,7 +1745,7 @@ public:
     }
     /// Law with the given coefficients, crack policy and options, and a virgin state.
     ///
-    /// \param params              Coefficients, usually KoBatheParameters(f'c, …).
+    /// \param params              Coefficients, usually KoBatheParameters({.fc_MPa = …}).
     /// \param crack_stabilization Crack policy; the stabilized preset by default.
     /// \param options             Switches; viscous_ratchet_beta is clamped to [0, 1].
     explicit KoBathe3D(
@@ -1760,7 +1760,7 @@ public:
               options_.crack_angle_threshold_deg))
     {}
 
-    /// Law from f'c alone, with the default t_p, G_f and l_b of KoBatheParameters.
+    /// Law from f'c alone, with the default t_p, G_f and l_b of KoBatheSpec.
     ///
     /// \param fc_MPa              f'c, compressive strength, positive [F/L²] in MPa.
     /// \param crack_stabilization Crack policy; the stabilized preset by default.
@@ -1771,7 +1771,7 @@ public:
             KoBathe3DCrackStabilization::stabilized_default(),
         KoBathe3DOptions options = {})
         : KoBathe3D(
-            KoBatheParameters(fc_MPa), crack_stabilization, options) {}
+            KoBatheParameters({.fc_MPa = fc_MPa}), crack_stabilization, options) {}
 
     ~KoBathe3D() = default;  ///< Defaulted; the law holds values only.
     /// Copies the coefficients, the crack policy, the options and the owned state.

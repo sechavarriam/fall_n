@@ -15,6 +15,7 @@
 // =============================================================================
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include <fall_n/mat/StressUpdate.hh>
@@ -100,8 +101,11 @@ public:
     }
     [[nodiscard]] mat::KoBatheParameters parameters() const noexcept
     {
-        return mat::KoBatheParameters{
-            fc_, tp_ratio_, fracture_energy_Nmm_, lb_};
+        return mat::KoBatheParameters{mat::KoBatheSpec{
+            .fc_MPa = fc_,
+            .ft_ratio = tp_ratio_ > 0.0 ? std::optional<double>{tp_ratio_} : std::nullopt,
+            .Gf_Nmm = fracture_energy_Nmm_,
+            .lb_mm = lb_}};
     }
 };
 

@@ -97,7 +97,7 @@ TEST_CASE("the bulk moduli are continuous where sigma_o passes -2 f'c") {
     // Both branches of K_s in Eq. (10a) give K_e/(1 + 2^(b−1)·A) at −σ_o/f'c = 2. Past it K_c is
     // the slope dσ_o/dε_v of the secant law ε_v = σ_o/K_s(σ_o).
     for (const double strength : {21.0, 30.0, 45.0}) {
-        const KoBatheParameters p{strength};
+        const KoBatheParameters p{{.fc_MPa = strength}};
         const double at_two = p.Ke / (1.0 + std::pow(2.0, p.b - 1.0) * p.A);
         const double below = p.fracture_moduli(-2.0 * (1.0 - 1.0e-9) * strength, 0.0).Ks;
         const double above = p.fracture_moduli(-2.0 * (1.0 + 1.0e-9) * strength, 0.0).Ks;
@@ -200,7 +200,7 @@ TEST_CASE("an open crack unloads along the secant to the origin") {
 }
 
 TEST_CASE("the crack envelope is the one of the source and ends at its vertex") {
-    const KoBatheParameters p{fc};
+    const KoBatheParameters p{{.fc_MPa = fc}};
     const double ft = p.tp * p.fc;
     for (const double sigma_o : {-1.5 * fc, -0.3 * fc, 0.0, 0.3 * ft, 0.9 * ft}) {
         for (const double theta : {0.0, 0.4, std::numbers::pi / 3.0}) {

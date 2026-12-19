@@ -38,7 +38,7 @@ static_assert(fall_n::mat::DrivenLaw<fall_n::mat::KoBathePlaneStress>,
 
 TEST_CASE("parameters derive from the compressive strength") {
     // fc = 30 MPa (typical normal concrete)
-    fall_n::mat::KoBatheParameters p(30.0);
+    const fall_n::mat::KoBatheParameters p({.fc_MPa = 30.0});
 
     CHECK(p.fc == 30.0);
 
@@ -526,7 +526,7 @@ TEST_CASE("KoBathe3DOptions defaults reproduce the default constructor bit for b
     CHECK(same_response(
         reference,
         run_ko_bathe_path(fall_n::mat::KoBathe3D{
-            fall_n::mat::KoBatheParameters(fc), stabilization, spelled_out})));
+            fall_n::mat::KoBatheParameters({.fc_MPa = fc}), stabilization, spelled_out})));
     // an unused threshold changes nothing while multi-crack stays off
     CHECK(same_response(
         reference,

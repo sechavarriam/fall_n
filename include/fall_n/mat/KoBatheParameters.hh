@@ -2,26 +2,51 @@
 
 /// \file
 /// Coefficients and scalar relations of the Ko–Bathe concrete law
-/// [Ko-Bathe2026_NewConcreteMaterialModel]: mat::KoBatheParameters, fitted from f'c, with the
-/// fracturing moduli, the crack envelope and the tension-softening band, and
-/// mat::surface_multiplier, the plastic multiplier of one failure surface. Stresses and moduli are
-/// in MPa, as the fits require.
+/// [Ko-Bathe2026_NewConcreteMaterialModel]: mat::KoBatheSpec, the input of the fits,
+/// mat::KoBatheParameters, fitted from it, with the fracturing moduli, the crack envelope and the
+/// tension-softening band, and mat::surface_multiplier, the plastic multiplier of one failure
+/// surface. Stresses and moduli are in MPa, as the fits require.
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 #include <fall_n/mat/detail/newton_acceptance.hh>
 
 namespace fall_n::mat {
 
+/// Input of the Ko–Bathe fits: the compressive strength, the tensile ratio and the crack band.
+///
+/// The fields follow the order of use: f'c, from which every coefficient is fitted, then the
+/// tensile ratio t_p, then G_f and l_b, which the tension-softening band reads, for example
+/// KoBatheSpec{.fc_MPa = 30.0, .lb_mm = 150.0}. The units are those of the fits.
+struct KoBatheSpec {
+    /// f'c, compressive strength, positive [F/L²] in MPa; 0 by default, which the caller must
+    /// replace.
+    double fc_MPa{0.0};
+    /// t_p = f_t/f'c, ratio of the tensile to the compressive strength, positive [-]; empty, the
+    /// default, selects the automatic ratio clamp(0.3·f'c^(−1/3), 0.05, 0.10). A given ratio is
+    /// clamped to [0.01, 0.10].
+    std::optional<double> ft_ratio{};
+    /// G_f, fracture energy [F/L] in N/mm; 0.06 N/mm by default.
+    double Gf_Nmm{0.06};
+    /// l_b, length over which the crack band spreads G_f [L] in mm; 100 mm by default.
+    double lb_mm{100.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const KoBatheSpec&) const = default;
+};
+
 /// Coefficients of the Ko–Bathe law, all derived from the compressive strength f'c.
 ///
 /// The fits of [Ko-Bathe2026_NewConcreteMaterialModel] take f'c in MPa and return moduli in MPa,
 /// so every stress of the law is in MPa [F/L²]. G_f in N/mm and l_b in mm keep the strain
-/// ε_TU = 2G_f/(f_t·l_b) dimensionless. The constructor computes every coefficient once; the
-/// 3D law and the plane-stress law share them.
+/// ε_TU = 2G_f/(f_t·l_b) dimensionless. The constructor computes every coefficient once from a
+/// KoBatheSpec; the 3D law and the plane-stress law share them.
 struct KoBatheParameters {
+    /// Input of the fits, KoBatheSpec.
+    using spec_type = KoBatheSpec;
 
     /// f'c, compressive strength, positive [F/L²] in MPa.
     double fc;
@@ -74,9 +99,9 @@ struct KoBatheParameters {
     /// s, exponent of the hydrostatic failure curve [-].
     static constexpr double hydro_s    = 0.8;
 
-    /// G_f, fracture energy [F/L] in N/mm; 0.06 N/mm by default.
+    /// G_f, fracture energy [F/L] in N/mm, KoBatheSpec::Gf_Nmm.
     double Gf;
-    /// l_b, length over which the crack band spreads G_f [L] in mm; 100 mm by default.
+    /// l_b, length over which the crack band spreads G_f [L] in mm, KoBatheSpec::lb_mm.
     double lb;
 
     /// η_N = 10⁻⁴, normal stiffness retained across an open crack
@@ -86,24 +111,18 @@ struct KoBatheParameters {
     /// [Ko-Bathe2026_NewConcreteMaterialModel] [-].
     static constexpr double eta_S = 0.1;
 
-    /// Computes every coefficient from f'c.
+    /// Computes every coefficient from the input of the fits.
     ///
     /// The fits of A, c, d, m and n switch at f'c = 31.7 MPa; b, k and l use one fit. The
-    /// tensile ratio is t_p = clamp(0.3·f'c^(−1/3), 0.05, 0.10) unless the caller gives one. A
+    /// tensile ratio is t_p = clamp(0.3·f'c^(−1/3), 0.05, 0.10) unless the spec gives one. A
     /// given ratio is clamped to [0.01, 0.10]: values below 0.05 give a more brittle response
     /// and serve to match the cracking threshold of another model, such as a fiber section with
     /// a low f_t. Pair them with KoBathe3DCrackStabilization::damage_rate_cap.
     ///
-    /// \param fc_MPa   f'c, compressive strength, positive [F/L²] in MPa.
-    /// \param tp_ratio t_p = f_t/f'c [-]; a value ≤ 0 selects the automatic ratio.
-    /// \param Gf_Nmm   G_f, fracture energy [F/L] in N/mm.
-    /// \param lb_mm    l_b, crack band length [L] in mm.
-    /// \pre fc_MPa > 0 (not checked).
-    explicit KoBatheParameters(double fc_MPa,
-                               double tp_ratio = 0.0,
-                               double Gf_Nmm  = 0.06,
-                               double lb_mm   = 100.0)
-        : fc(fc_MPa), Gf(Gf_Nmm), lb(lb_mm)
+    /// \param spec  f'c, the tensile ratio, G_f and l_b, for example {.fc_MPa = 30.0}
+    /// \pre spec.fc_MPa > 0 and a given spec.ft_ratio > 0 (not checked)
+    explicit KoBatheParameters(const KoBatheSpec& spec)
+        : fc(spec.fc_MPa), Gf(spec.Gf_Nmm), lb(spec.lb_mm)
     {
         // Elastic moduli in MPa [Ko-Bathe2026_NewConcreteMaterialModel, App. A].
         Ke = 11000.0 + 3.2 * fc;
@@ -135,8 +154,8 @@ struct KoBatheParameters {
 
         // Tensile strength ratio: a given ratio may go down to 0.01 to match the cracking
         // threshold of another model; the automatic ratio stays in [0.05, 0.10].
-        if (tp_ratio > 0.0) {
-            tp = std::clamp(tp_ratio, 0.01, 0.10);
+        if (spec.ft_ratio) {
+            tp = std::clamp(*spec.ft_ratio, 0.01, 0.10);
         } else {
             tp = std::clamp(0.3 * std::pow(fc, -1.0 / 3.0), 0.05, 0.10);
         }

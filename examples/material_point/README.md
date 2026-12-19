@@ -41,9 +41,9 @@ Units: strain [-], stress [MPa]. Tension is positive.
 - Kent–Park: f'c = 30 MPa, unconfined (ε₀ = −0.002, E_c = 2 f'c/ε₀ = 30 000 MPa), tensile
   strength f_t = 0.10 f'c = 3 MPa with linear softening to zero over 10 ε_cr (Kent and Park
   1971 for compression; the tension branch belongs to the law).
-- Ko–Bathe 3D: f'c = 30 MPa and the coefficients that `KoBatheParameters(f'c)` fits from it
-  (E = 28 524 MPa, ν = 0.072), with the default crack policy (Ko and Bathe 2026, Computers &
-  Structures 321, 108079).
+- Ko–Bathe 3D: f'c = 30 MPa and the coefficients that `KoBatheParameters({.fc_MPa = 30.0})`
+  fits from it (E = 28 524 MPa, ν = 0.072), with the default crack policy (Ko and Bathe 2026,
+  Computers & Structures 321, 108079).
 
 ## Checks
 

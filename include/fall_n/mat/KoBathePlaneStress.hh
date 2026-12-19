@@ -248,7 +248,7 @@ public:
 
     /// Law with the given coefficients and crack policy, and a virgin state.
     ///
-    /// \param params              Coefficients, usually KoBatheParameters(f'c, …).
+    /// \param params              Coefficients, usually KoBatheParameters({.fc_MPa = …}).
     /// \param crack_stabilization Crack policy; the retention factors of the source by default.
     explicit KoBathePlaneStress(
         KoBatheParameters params,
@@ -256,11 +256,11 @@ public:
         : solid_(std::move(params), crack_stabilization)
     {}
 
-    /// Law from f'c alone, with the default t_p, G_f and l_b of KoBatheParameters.
+    /// Law from f'c alone, with the default t_p, G_f and l_b of KoBatheSpec.
     ///
     /// \param fc_MPa f'c, compressive strength, positive [F/L²] in MPa.
     explicit KoBathePlaneStress(double fc_MPa)
-        : KoBathePlaneStress(KoBatheParameters(fc_MPa))
+        : KoBathePlaneStress(KoBatheParameters({.fc_MPa = fc_MPa}))
     {}
 
     /// Prints f'c, the elastic constants, t_p with f_t and the crack count of the owned state.
