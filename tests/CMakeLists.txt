@@ -482,6 +482,15 @@ fall_n_compile_pass(kin beam_ok)
 fall_n_compile_pass(kin shell_ok)
 fall_n_compile_pass(kin xfem_ok)
 
+# Line elements.
+fall_n_compile_fail(elem truss_dim
+    MATCH "static assertion failed: TrussElement supports 2D or 3D space")
+fall_n_compile_fail(elem truss_nodes
+    MATCH "static assertion failed: TrussElement currently supports 2-node and 3-node interpolation")
+fall_n_compile_fail(elem timoshenko_nodes
+    MATCH "the expression .N >= 2 .with N = 1.. evaluated to .false")
+fall_n_compile_pass(elem ok)
+
 # Consumer project.
 # A project outside this tree finds the installed package with find_package(fall_n 0.1),
 # builds and runs (tests/consumer). consumer.install installs into the build tree and
