@@ -205,10 +205,4 @@ TEST_CASE("evolver solves, reports a section response and restores checkpoints")
     CHECK(!evolver.committed_history().samples.empty());
     CHECK(evolver.committed_history()
               .last_committed() != nullptr);
-
-    const auto taxonomy =
-        fall_n::fe2::XfemLocal::local_model_taxonomy();
-    CHECK(taxonomy.discretization_kind ==
-          fall_n::LocalModelDiscretizationKind::xfem_enriched_continuum);
-    CHECK(taxonomy.suitable_for_future_multiscale_local_model);
 }

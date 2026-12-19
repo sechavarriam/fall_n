@@ -1086,30 +1086,6 @@ public:
         write_vtk_collections_();
     }
 
-    /// Static descriptor of the local model: an XFEM-enriched continuum with strong
-    /// discontinuities and discrete crack geometry.
-    ///
-    /// The descriptor declares embedded truss-line reinforcement, while the patch model carries
-    /// no bars (its VTK bars are drawn from the imposed strain), and its maturity entry does not
-    /// mark the model as experimental.
-    [[nodiscard]] static constexpr LocalModelTaxonomy local_model_taxonomy()
-        noexcept
-    {
-        return {
-            .discretization_kind =
-                LocalModelDiscretizationKind::xfem_enriched_continuum,
-            .fracture_representation_kind =
-                LocalFractureRepresentationKind::strong_discontinuity_enrichment,
-            .reinforcement_representation_kind =
-                LocalReinforcementRepresentationKind::embedded_truss_line,
-            .maturity_kind = LocalModelMaturityKind::promoted_baseline,
-            .supports_discrete_crack_geometry = true,
-            .requires_enriched_dofs = true,
-            .requires_skeleton_trace_unknowns = false,
-            .suitable_for_future_multiscale_local_model = true,
-            .notes = "Managed XFEM local model promoted for seismic FE2."};
-    }
-
 private:
     /// Builds the patch when it is missing or not initialized, with the stored output settings
     /// and with automatic plane activation during the solve off (finish_step activates planes).

@@ -13,7 +13,6 @@
 #include <cstddef>
 #include <type_traits>
 
-#include <fall_n/fe2/detail/taxonomy.hh>
 #include <fall_n/solve/Steppable.hh>
 
 namespace fall_n::fe2 {
@@ -62,65 +61,6 @@ concept ObservableSubscaleModel = requires(const T& t)
 {
     { t.element_id() } -> std::convertible_to<std::size_t>;
 };
-
-/// A subscale model whose instances describe themselves with a LocalModelTaxonomy through a
-/// const member local_model_taxonomy().
-///
-/// describe_subscale_model_taxonomy reads it first.
-///
-/// \tparam T  local model type; cv-qualifiers and references are removed
-template <typename T>
-concept InstanceTaxonomy = requires(const std::remove_cvref_t<T>& t) {
-    { t.local_model_taxonomy() } -> std::same_as<LocalModelTaxonomy>;
-};
-
-/// A subscale model type that describes itself with a LocalModelTaxonomy through a static
-/// member function local_model_taxonomy(), without an instance.
-///
-/// describe_subscale_model_taxonomy<T>() requires it.
-///
-/// \tparam T  local model type; cv-qualifiers and references are removed
-template <typename T>
-concept TypeTaxonomy = requires {
-    { std::remove_cvref_t<T>::local_model_taxonomy() } -> std::same_as<LocalModelTaxonomy>;
-};
-
-/// A subscale model that describes itself with a LocalModelTaxonomy, through a const member or a
-/// static member function local_model_taxonomy().
-template <typename T>
-concept TaxonomyAwareSubscaleModel = InstanceTaxonomy<T> || TypeTaxonomy<T>;
-
-/// Taxonomy of `model`: its member descriptor, else its static descriptor, else a
-/// default-constructed LocalModelTaxonomy.
-///
-/// \tparam T  any local model type
-/// \param model  model to describe
-/// \return the descriptor of the model
-template <typename T>
-[[nodiscard]] constexpr LocalModelTaxonomy
-describe_subscale_model_taxonomy(
-    const std::remove_cvref_t<T>& model) noexcept
-{
-    if constexpr (InstanceTaxonomy<T>) {
-        return model.local_model_taxonomy();
-    } else if constexpr (TypeTaxonomy<T>) {
-        return std::remove_cvref_t<T>::local_model_taxonomy();
-    } else {
-        return {};
-    }
-}
-
-/// Static taxonomy of the type T, without an instance.
-///
-/// \tparam T  local model type with a static local_model_taxonomy()
-/// \return the descriptor of the type
-template <typename T>
-    requires TypeTaxonomy<T>
-[[nodiscard]] constexpr LocalModelTaxonomy
-describe_subscale_model_taxonomy() noexcept
-{
-    return std::remove_cvref_t<T>::local_model_taxonomy();
-}
 
 /// A subscale model that accepts driving data of type DrivingStateT through
 /// t.apply_driving_state(state), to be used by the next solve_step.

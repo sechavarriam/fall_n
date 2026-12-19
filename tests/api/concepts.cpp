@@ -290,11 +290,6 @@ static_assert(!fe2::Silenceable<FrameSolver>);
 static_assert(fe2::ProfileBridge<FrameBridge>);
 static_assert(!fe2::ProfileBridge<Bare>);
 
-static_assert(fe2::InstanceTaxonomy<fe2::XfemLocal>);
-static_assert(!fe2::InstanceTaxonomy<ContinuumLocal>);
-static_assert(fe2::TypeTaxonomy<fe2::XfemLocal>);
-static_assert(!fe2::TypeTaxonomy<ContinuumLocal>);
-
 static_assert(fe2::MacroAware<ConjugateLocal>);
 static_assert(!fe2::MacroAware<ContinuumLocal>);
 static_assert(fe2::TangentSelectable<ContinuumLocal>);
