@@ -156,12 +156,14 @@ TEST_CASE("both evaluation routes read the committed history: small-strain 3D la
     check_routes("Ko-Bathe 3D, crushing", ko_bathe_solid(), strain_cycle(-2.0e-3));
     check_routes("cyclic crack band",
                  Material<mat::Solid3D>{mat::ContinuumCyclicCrackBandConcreteMaterial{
-                                            30.0, 25000.0, 0.2, 3.0, 0.1, 100.0},
+                                            {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0,
+                                             .Gf = 0.1, .band_width = 100.0}},
                                         mat::InelasticUpdate{}},
                  strain_cycle(1.0e-3));
     check_routes("fixed crack band",
                  Material<mat::Solid3D>{mat::ContinuumFixedCrackBandConcreteMaterial{
-                                            30.0, 25000.0, 0.2, 3.0, 0.1, 100.0},
+                                            {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0,
+                                             .Gf = 0.1, .band_width = 100.0}},
                                         mat::InelasticUpdate{}},
                  strain_cycle(1.0e-3));
 }

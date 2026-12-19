@@ -146,7 +146,8 @@ int main(int argc, char** argv)
 
     Material<mat::Solid3D> material{
         mat::ContinuumCyclicCrackBandConcreteMaterial{
-            mat::CyclicCrackBand3D{30.0, 30000.0, 0.2, 3.0, 0.06, 60.0}},
+            mat::CyclicCrackBand3D{
+                {.fc = 30.0, .E = 30000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.06, .band_width = 60.0}}},
         mat::InelasticUpdate{}};
 
     using ContElem = elem::Continuum<mat::Solid3D, kin::SmallStrain>;

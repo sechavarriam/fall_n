@@ -96,6 +96,9 @@ struct ShearRetention {
     double shield_strain{0.0};
     /// β_sh, retention reached when the strut shield is fully engaged [-].
     double shield_ratio{1.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const ShearRetention&) const = default;
 };
 
 /// State of the crack at which the retention is evaluated.

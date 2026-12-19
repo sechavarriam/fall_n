@@ -28,7 +28,8 @@ fall_n::mat::Strain<6> make_strain(double exx,
 
 fall_n::mat::FixedCrackBand3D make_concrete()
 {
-    return fall_n::mat::FixedCrackBand3D{30.0, 30000.0, 0.20, 2.0, 0.06, 100.0};
+    return fall_n::mat::FixedCrackBand3D{
+        {.fc = 30.0, .E = 30000.0, .nu = 0.20, .ft = 2.0, .Gf = 0.06, .band_width = 100.0}};
 }
 
 } // namespace

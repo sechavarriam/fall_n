@@ -14,6 +14,7 @@
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/mat/ShearRetention.hh>
+#include <fall_n/mat/CrackBandParameters.hh>
 
 #include <algorithm>
 #include <array>
@@ -116,6 +117,39 @@ enum class EquivalentStrain {
     mazars_shielded
 };
 
+/// Damage driver and tangent of CyclicCrackBand3D.
+///
+/// The fields follow the order of use: the equivalent strain that drives the damage with its
+/// constants, then the tangent that tangent() returns with the steps of its central
+/// differences. A field that is not finite, or outside the range its documentation gives, is
+/// ignored and the law keeps the default.
+struct CyclicCrackBand3DOptions {
+    /// Equivalent strain that drives the damage; EquivalentStrain::mazars by default.
+    EquivalentStrain driver{EquivalentStrain::mazars};
+    /// Ratio k = f_c/f_t of the de Vree equivalent strain [-]; 10 by default, used when > 1.
+    double de_vree_k{10.0};
+    /// Compressive strain ε_sh at which the compression shield of the shielded driver reaches
+    /// γ_res [-]; 10⁻³ by default, used when > 0.
+    double shield_strain{1.0e-3};
+    /// Residual shielding factor γ_res of the shielded driver [-]; 0 by default, used when in
+    /// [0, 1].
+    double shield_residual{0.0};
+    /// Tangent that tangent() returns; CyclicCrackBandConcrete3DTangentMode::SecantPositive by
+    /// default.
+    CyclicCrackBandConcrete3DTangentMode tangent{
+        CyclicCrackBandConcrete3DTangentMode::SecantPositive};
+    /// Relative step of the central differences [-]; 10⁻⁴ by default, used when > 0 and clamped
+    /// to [10⁻⁸, 10⁻²] where it is used.
+    double h_rel{1.0e-4};
+    /// Largest relative difference between the two step sizes for which a finite-difference
+    /// column replaces the secant column, in the fallback mode [-]; 0.5 by default, used when
+    /// > 0.
+    double fd_rtol{0.50};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const CyclicCrackBand3DOptions&) const = default;
+};
+
 /// Rotating smeared-crack concrete with scalar tensile damage, crack-band softening and closure.
 ///
 /// In the engineering Voigt order [ε_xx, ε_yy, ε_zz, γ_yz, γ_xz, γ_xy], a scalar damage is
@@ -159,6 +193,10 @@ public:
     using tangent_type = TangentMatrix<strain_type, stress_type>;
     /// Committed history of one material point.
     using state_type = CyclicCrackBandConcrete3DState;
+    /// Constants of the law.
+    using parameters_type = CrackBandParameters;
+    /// Damage driver and tangent of the law.
+    using options_type = CyclicCrackBand3DOptions;
 
     /// Alias of strain_type.
     using StrainT = strain_type;
@@ -214,28 +252,13 @@ private:
     double residual_compressive_strength_ratio_{0.20};
     /// Lower bound r_t of the retained tensile stiffness fraction 1 − d [-].
     double residual_tension_stiffness_ratio_{1.0e-6};
-    /// Shear retention β₀ of the crack at zero opening [-].
-    double residual_shear_stiffness_ratio_{0.20};
-    /// Shear retention β_∞ of the crack at large opening [-].
-    double large_opening_residual_shear_stiffness_ratio_{0.20};
-    /// Opening strain over which the retention decays exponentially from β₀ to β_∞ [-].
-    double shear_retention_decay_strain_{1.0};
-    /// Shear retention law of the crack.
-    CrackShearTransferLawKind shear_transfer_law_kind_{
-        CrackShearTransferLawKind::exponential};
-    /// Fraction of the lost shear stiffness that a closed crack recovers under the
-    /// closure-gated law [-].
-    double crack_closure_shear_gain_{1.0};
+    /// Shear retention of the crack, after admissible(); closure_scale is also the lower bound
+    /// m of the closure strain ε_cl in units of ε_cr.
+    ShearRetention shear_{};
     /// Fraction ρ of the compressive stress carried across a fully open crack [-].
     double open_crack_compression_transfer_ratio_{0.05};
-    /// Lower bound m of the closure strain ε_cl in units of ε_cr, also the closure scale of the
-    /// shear transfer law [-].
-    double crack_closure_strain_floor_multiplier_{1.0};
     /// Slope Z of the descending compression branch, per unit strain [-].
     double kent_park_z_slope_{0.0};
-    /// Additional shear retention floor from transverse reinforcement, read by the
-    /// stirrup_floor law [-]; zero by default.
-    double stirrup_shear_floor_ratio_{0.0};
     /// Equivalent strain that drives the damage.
     EquivalentStrain damage_driver_{
         EquivalentStrain::mazars};
@@ -245,11 +268,6 @@ private:
     double compression_shield_strain_{1.0e-3};
     /// Residual shielding factor γ_res of the shielded driver [-].
     double compression_shield_residual_{0.0};
-    /// Magnitude of ε_III at which the strut shield of the shear retention is fully engaged
-    /// [-]; zero switches the shield off.
-    double strut_shield_reference_strain_{0.0};
-    /// Shear retention that the strut shield reaches when fully engaged [-].
-    double strut_shield_max_ratio_{1.0};
     /// Tangent that tangent() returns.
     CyclicCrackBandConcrete3DTangentMode tangent_mode_{
         CyclicCrackBandConcrete3DTangentMode::SecantPositive};
@@ -494,7 +512,7 @@ private:
         const double historical_opening =
             std::max(kappa - crack_onset_strain(), 0.0);
         const double floor =
-            crack_closure_strain_floor_multiplier_ * crack_onset_strain();
+            shear_.closure_scale * crack_onset_strain();
         return std::max(historical_opening, floor);
     }
 
@@ -601,23 +619,32 @@ private:
                compression_stress(strain_component);
     }
 
-    /// Parameters of the crack shear transfer law, with the stirrup floor and the strut shield.
+    /// Shear retention of the law: the stirrup floor and the strut shield keep their defaults
+    /// when not finite or out of range, as the retention fields of the law document.
+    ///
+    /// \param shear  shear retention given to the constructor
+    /// \return       the same retention, with stirrup_floor_ratio ≥ 0, shield_strain ≥ 0 and
+    ///               shield_ratio in (0, 1] or their defaults
+    [[nodiscard]] static ShearRetention cyclic_shear(ShearRetention shear) noexcept
+    {
+        if (!(std::isfinite(shear.stirrup_floor_ratio) && shear.stirrup_floor_ratio >= 0.0)) {
+            shear.stirrup_floor_ratio = 0.0;
+        }
+        if (!(std::isfinite(shear.shield_strain) && shear.shield_strain >= 0.0)) {
+            shear.shield_strain = 0.0;
+        }
+        if (!(std::isfinite(shear.shield_ratio) && shear.shield_ratio > 0.0
+              && shear.shield_ratio <= 1.0)) {
+            shear.shield_ratio = 1.0;
+        }
+        return shear;
+    }
+
+    /// Shear retention of the crack, as stored, with the stirrup floor and the strut shield.
     [[nodiscard]] ShearRetention
     shear_transfer_parameters() const noexcept
     {
-        return {
-            .kind = shear_transfer_law_kind_,
-            .residual_ratio = residual_shear_stiffness_ratio_,
-            .large_opening_ratio =
-                large_opening_residual_shear_stiffness_ratio_,
-            .opening_decay_strain = shear_retention_decay_strain_,
-            .closure_shear_gain = crack_closure_shear_gain_,
-            .max_closed_ratio = 1.0,
-            .closure_scale =
-                crack_closure_strain_floor_multiplier_,
-            .stirrup_floor_ratio = stirrup_shear_floor_ratio_,
-            .shield_strain = strut_shield_reference_strain_,
-            .shield_ratio = strut_shield_max_ratio_};
+        return shear_;
     }
 
     /// Whether the crack normal follows the largest principal strain direction.
@@ -664,10 +691,10 @@ private:
         // Only the closure-gated law and the strut shield read the principal strains of the
         // trial strain; for the other laws the eigenvalue problem is skipped.
         const bool gate_reads_normal_strain =
-            shear_transfer_law_kind_ ==
+            shear_.kind ==
             CrackShearTransferLawKind::
                 closure_gated;
-        const bool strut_shield_armed = strut_shield_reference_strain_ > 0.0;
+        const bool strut_shield_armed = shear_.shield_strain > 0.0;
         double normal_strain = 0.0;
         // The strut shield reads the smallest principal strain ε_III, not the strain across the
         // crack, which stays positive when the concrete splits.
@@ -904,91 +931,56 @@ private:
     }
 
 public:
-    /// Law with the default parameters of the members (f'c = 30 MPa, E = 30000 MPa, f_t = 0.6 MPa,
-    /// G_f = 0.06 N/mm, h = 100 mm) and Z from f'c.
-    CyclicCrackBand3D()
-    {
-        init_z_slope();
-    }
-
-    /// Law from strengths, moduli, fracture energy and crack-band width.
+    /// Law from its constants and options, for example
+    /// CyclicCrackBand3D{{.fc = 30.0, .E = 30000.0, .ft = 2.0, .Gf = 0.06, .band_width = 100.0}}.
     ///
-    /// \param fpc_mpa                                       f'c > 0, in MPa [F/L²], floored at 1e-12
-    /// \param elastic_modulus_mpa                           E > 0 [F/L²], floored at 1e-12
-    /// \param poisson_like_ratio                            ν that sets G only, clamped to
-    ///                                                      [−0.99, 0.49] [-]
-    /// \param tensile_strength_mpa                          f_t > 0 [F/L²], floored at 1e-12
-    /// \param fracture_energy_nmm                           G_f > 0 [F/L], floored at 1e-12
-    /// \param characteristic_length_mm                      crack-band width h > 0 [L], floored
-    ///                                                      at 1e-9
-    /// \param residual_tension_stiffness_ratio              r_t, clamped to [1e-8, 1] [-]
-    /// \param residual_shear_stiffness_ratio                β₀, clamped to [1e-8, 1] [-]
-    /// \param open_crack_compression_transfer_ratio         ρ, clamped to [1e-6, 1] [-]
-    /// \param peak_compressive_strain                       ε_c0; its magnitude is used,
-    ///                                                      floored at 1e-12 [-]
-    /// \param residual_compressive_strength_ratio           r_c, clamped to [1e-8, 1] [-]
-    /// \param kent_park_z_slope                             Z [-]; a value that is not positive
-    ///                                                      and finite selects Z from f'c
-    /// \param large_opening_residual_shear_stiffness_ratio  β_∞ [-]; a negative value selects β₀;
-    ///                                                      clamped to [1e-8, 1]
-    /// \param shear_retention_decay_strain                  decay strain of the retention [-],
-    ///                                                      floored at 1e-12
-    /// \param shear_transfer_law_kind                       shear retention law of the crack
-    /// \param crack_closure_shear_gain                      clamped to [0, 1] [-]
-    CyclicCrackBand3D(
-        double fpc_mpa,
-        double elastic_modulus_mpa,
-        double poisson_like_ratio,
-        double tensile_strength_mpa,
-        double fracture_energy_nmm,
-        double characteristic_length_mm,
-        double residual_tension_stiffness_ratio = 1.0e-6,
-        double residual_shear_stiffness_ratio = 0.20,
-        double open_crack_compression_transfer_ratio = 0.05,
-        double peak_compressive_strain = -0.002,
-        double residual_compressive_strength_ratio = 0.20,
-        double kent_park_z_slope = 0.0,
-        double large_opening_residual_shear_stiffness_ratio = -1.0,
-        double shear_retention_decay_strain = 1.0,
-        CrackShearTransferLawKind
-            shear_transfer_law_kind =
-                CrackShearTransferLawKind::
-                    exponential,
-        double crack_closure_shear_gain = 1.0)
-        : fpc_mpa_{std::max(fpc_mpa, 1.0e-12)},
-          elastic_modulus_mpa_{std::max(elastic_modulus_mpa, 1.0e-12)},
-          tensile_strength_mpa_{std::max(tensile_strength_mpa, 1.0e-12)},
-          fracture_energy_nmm_{std::max(fracture_energy_nmm, 1.0e-12)},
-          characteristic_length_mm_{std::max(characteristic_length_mm, 1.0e-9)},
+    /// \param parameters  constants of the law; each field is floored or clamped as it says
+    /// \param options     damage driver and tangent; a field that its documentation calls
+    ///                    ignored keeps its default
+    explicit CyclicCrackBand3D(
+        const CrackBandParameters& parameters,
+        const CyclicCrackBand3DOptions& options = {})
+        : fpc_mpa_{std::max(parameters.fc, 1.0e-12)},
+          elastic_modulus_mpa_{std::max(parameters.E, 1.0e-12)},
+          tensile_strength_mpa_{std::max(parameters.ft, 1.0e-12)},
+          fracture_energy_nmm_{std::max(parameters.Gf, 1.0e-12)},
+          characteristic_length_mm_{std::max(parameters.band_width, 1.0e-9)},
           peak_compressive_strain_{-std::max(
-              std::abs(peak_compressive_strain), 1.0e-12)},
+              std::abs(parameters.peak_strain), 1.0e-12)},
           residual_compressive_strength_ratio_{
-              std::clamp(residual_compressive_strength_ratio, 1.0e-8, 1.0)},
+              std::clamp(parameters.residual_strength, 1.0e-8, 1.0)},
           residual_tension_stiffness_ratio_{
-              std::clamp(residual_tension_stiffness_ratio, 1.0e-8, 1.0)},
-          residual_shear_stiffness_ratio_{
-              std::clamp(residual_shear_stiffness_ratio, 1.0e-8, 1.0)},
-          large_opening_residual_shear_stiffness_ratio_{
-              std::clamp(
-                  large_opening_residual_shear_stiffness_ratio >= 0.0
-                      ? large_opening_residual_shear_stiffness_ratio
-                      : residual_shear_stiffness_ratio,
-                  1.0e-8,
-                  1.0)},
-          shear_retention_decay_strain_{
-              std::max(shear_retention_decay_strain, 1.0e-12)},
-          shear_transfer_law_kind_{shear_transfer_law_kind},
-          crack_closure_shear_gain_{
-              std::clamp(crack_closure_shear_gain, 0.0, 1.0)},
+              std::clamp(parameters.tension_floor, 1.0e-8, 1.0)},
+          shear_{admissible(cyclic_shear(parameters.shear))},
           open_crack_compression_transfer_ratio_{
-              std::clamp(open_crack_compression_transfer_ratio, 1.0e-6, 1.0)}
+              std::clamp(parameters.compression_transfer, 1.0e-6, 1.0)},
+          damage_driver_{options.driver},
+          de_vree_k_ratio_{
+              std::isfinite(options.de_vree_k) && options.de_vree_k > 1.0
+                  ? options.de_vree_k
+                  : 10.0},
+          compression_shield_strain_{
+              std::isfinite(options.shield_strain) && options.shield_strain > 0.0
+                  ? options.shield_strain
+                  : 1.0e-3},
+          compression_shield_residual_{
+              std::isfinite(options.shield_residual) && options.shield_residual >= 0.0
+                      && options.shield_residual <= 1.0
+                  ? options.shield_residual
+                  : 0.0},
+          tangent_mode_{options.tangent},
+          numerical_tangent_relative_step_{
+              std::isfinite(options.h_rel) && options.h_rel > 0.0 ? options.h_rel : 1.0e-4},
+          numerical_tangent_validation_tolerance_{
+              std::isfinite(options.fd_rtol) && options.fd_rtol > 0.0 ? options.fd_rtol : 0.50}
     {
         const double bounded_poisson =
-            std::clamp(poisson_like_ratio, -0.99, 0.49);
+            std::clamp(parameters.nu, -0.99, 0.49);
         G_ =
             elastic_modulus_mpa_ / (2.0 * (1.0 + bounded_poisson));
-        if (kent_park_z_slope > 0.0 && std::isfinite(kent_park_z_slope)) {
-            kent_park_z_slope_ = kent_park_z_slope;
+        if (parameters.z_slope && *parameters.z_slope > 0.0
+            && std::isfinite(*parameters.z_slope)) {
+            kent_park_z_slope_ = *parameters.z_slope;
         } else {
             init_z_slope();
         }
@@ -1055,14 +1047,14 @@ public:
     /// Shear retention β₀ of the crack at zero opening [-].
     [[nodiscard]] double residual_shear_stiffness_ratio() const noexcept
     {
-        return residual_shear_stiffness_ratio_;
+        return shear_.residual_ratio;
     }
 
     /// Shear retention β_∞ of the crack at large opening [-].
     [[nodiscard]] double large_opening_residual_shear_stiffness_ratio()
         const noexcept
     {
-        return large_opening_residual_shear_stiffness_ratio_;
+        return shear_.large_opening_ratio;
     }
 
     /// Crack opening w = max(κ − ε_cr, 0) h of a committed state [L].
@@ -1094,7 +1086,7 @@ public:
     /// Opening strain over which the retention decays from β₀ to β_∞ [-].
     [[nodiscard]] double shear_retention_decay_strain() const noexcept
     {
-        return shear_retention_decay_strain_;
+        return shear_.opening_decay_strain;
     }
 
     /// Slope Z of the descending compression branch [-].
@@ -1150,91 +1142,11 @@ public:
         }
     }
 
-    /// Selects the tangent that tangent() returns.
-    void set_material_tangent_mode(
-        CyclicCrackBandConcrete3DTangentMode mode) noexcept
-    {
-        tangent_mode_ = mode;
-    }
-
     /// Tangent that tangent() returns.
     [[nodiscard]] CyclicCrackBandConcrete3DTangentMode
     material_tangent_mode() const noexcept
     {
         return tangent_mode_;
-    }
-
-    /// Selects AdaptiveCentralDifferenceWithSecantFallback when enabled, SecantPositive otherwise.
-    void set_consistent_tangent(bool enabled) noexcept
-    {
-        tangent_mode_ = enabled
-            ? CyclicCrackBandConcrete3DTangentMode::
-                  AdaptiveCentralDifferenceWithSecantFallback
-            : CyclicCrackBandConcrete3DTangentMode::SecantPositive;
-    }
-
-    /// Sets the additional shear retention floor of the stirrup_floor law [-].
-    ///
-    /// Typically ρ_v f_yv/τ_ref, the transverse reinforcement ratio times its yield stress over a
-    /// reference shear stress. It does not decay with the opening. A value that is not finite
-    /// and ≥ 0 is ignored; zero, the default, adds nothing.
-    void set_stirrup_shear_floor_ratio(double ratio) noexcept
-    {
-        if (std::isfinite(ratio) && ratio >= 0.0) {
-            stirrup_shear_floor_ratio_ = ratio;
-        }
-    }
-
-    /// Selects the equivalent strain that drives the damage; EquivalentStrain::mazars by default.
-    void set_damage_driver(EquivalentStrain driver) noexcept
-    {
-        damage_driver_ = driver;
-    }
-
-    /// Sets k = f_c/f_t of the de Vree equivalent strain; a value that is not finite and > 1 is
-    /// ignored.
-    void set_de_vree_k_ratio(double k) noexcept
-    {
-        if (std::isfinite(k) && k > 1.0) {
-            de_vree_k_ratio_ = k;
-        }
-    }
-
-    /// Sets the strain ε_sh and the residual factor γ_res of the shielded damage driver.
-    ///
-    /// \param shield_strain  ε_sh [-]; ignored unless finite and > 0
-    /// \param residual       γ_res [-]; ignored unless finite and in [0, 1]
-    void set_compression_shield(double shield_strain,
-                                double residual = 0.0) noexcept
-    {
-        if (std::isfinite(shield_strain) && shield_strain > 0.0) {
-            compression_shield_strain_ = shield_strain;
-        }
-        if (std::isfinite(residual) && residual >= 0.0 && residual <= 1.0) {
-            compression_shield_residual_ = residual;
-        }
-    }
-
-    /// Sets the strut shield of the shear retention.
-    ///
-    /// The retention rises toward max_ratio as ε_III goes from 0 to −reference_strain, so a
-    /// compressed strut keeps its shear stiffness. reference_strain = 0, the default, switches
-    /// the shield off.
-    ///
-    /// \param reference_strain  magnitude of ε_III for full engagement [-]; ignored unless
-    ///                          finite and ≥ 0
-    /// \param max_ratio         retention at full engagement [-]; ignored unless finite and in
-    ///                          (0, 1]
-    void set_strut_shear_shield(double reference_strain,
-                                double max_ratio = 1.0) noexcept
-    {
-        if (std::isfinite(reference_strain) && reference_strain >= 0.0) {
-            strut_shield_reference_strain_ = reference_strain;
-        }
-        if (std::isfinite(max_ratio) && max_ratio > 0.0 &&
-            max_ratio <= 1.0) {
-            strut_shield_max_ratio_ = max_ratio;
-        }
     }
 
     /// Whether tangent() returns a finite-difference tangent, any mode other than SecantPositive.
@@ -1244,22 +1156,18 @@ public:
                CyclicCrackBandConcrete3DTangentMode::SecantPositive;
     }
 
-    /// Sets the relative step of the central differences [-]; ignored unless finite and > 0.
-    void set_numerical_tangent_relative_step(double step) noexcept
+    /// Options as stored, with the ignored fields at their defaults.
+    [[nodiscard]] CyclicCrackBand3DOptions options() const noexcept
     {
-        if (std::isfinite(step) && step > 0.0) {
-            numerical_tangent_relative_step_ = step;
-        }
+        return {.driver = damage_driver_,
+                .de_vree_k = de_vree_k_ratio_,
+                .shield_strain = compression_shield_strain_,
+                .shield_residual = compression_shield_residual_,
+                .tangent = tangent_mode_,
+                .h_rel = numerical_tangent_relative_step_,
+                .fd_rtol = numerical_tangent_validation_tolerance_};
     }
 
-    /// Sets the validation tolerance of the fallback mode [-]; ignored unless finite and > 0.
-    void set_numerical_tangent_validation_tolerance(
-        double tolerance) noexcept
-    {
-        if (std::isfinite(tolerance) && tolerance > 0.0) {
-            numerical_tangent_validation_tolerance_ = tolerance;
-        }
-    }
 
     /// Advances a committed state to a converged strain.
     ///

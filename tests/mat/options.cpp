@@ -5,8 +5,10 @@
 
 #include "doctest.h"
 
+#include <fall_n/mat/CyclicCrackBand3D.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
+#include <fall_n/mat/FixedCrackBand3D.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 
@@ -83,4 +85,57 @@ TEST_CASE("section parameter defaults are zero properties and the 5/6 shear fact
     const fall_n::mat::ElasticShellSection shell{slab};
     CHECK(shell.parameters() == slab);
     CHECK(shell.shear_factor() == 5.0 / 6.0);
+}
+
+TEST_CASE("CrackBandParameters and CyclicCrackBand3DOptions defaults are those of the laws") {
+    using fall_n::mat::CrackShearTransferLawKind;
+    using Mode = fall_n::mat::CyclicCrackBandConcrete3DTangentMode;
+
+    // the member defaults of the laws, field by field
+    CHECK(fall_n::mat::CrackBandParameters{}
+          == fall_n::mat::CrackBandParameters{
+              .fc = 30.0, .E = 30000.0, .nu = 0.20, .ft = 0.6, .Gf = 0.06, .band_width = 100.0,
+              .tension_floor = 1.0e-6, .compression_transfer = 0.05, .peak_strain = -0.002,
+              .residual_strength = 0.20, .z_slope = std::nullopt,
+              .shear = {.kind = CrackShearTransferLawKind::exponential,
+                        .residual_ratio = 0.20,
+                        .large_opening_ratio = 0.20,
+                        .opening_decay_strain = 1.0,
+                        .closure_shear_gain = 1.0,
+                        .max_closed_ratio = 1.0,
+                        .closure_scale = 1.0,
+                        .stirrup_floor_ratio = 0.0,
+                        .shield_strain = 0.0,
+                        .shield_ratio = 1.0}});
+    CHECK(fall_n::mat::CyclicCrackBand3DOptions{}
+          == fall_n::mat::CyclicCrackBand3DOptions{
+              .driver = fall_n::mat::EquivalentStrain::mazars,
+              .de_vree_k = 10.0,
+              .shield_strain = 1.0e-3,
+              .shield_residual = 0.0,
+              .tangent = Mode::SecantPositive,
+              .h_rel = 1.0e-4,
+              .fd_rtol = 0.50});
+
+    // a law built from the defaults keeps them, with G = E/(2(1 + ν)) and Z from f'c
+    const fall_n::mat::CyclicCrackBand3D cyclic{fall_n::mat::CrackBandParameters{}};
+    const fall_n::mat::FixedCrackBand3D fixed{fall_n::mat::CrackBandParameters{}};
+    const double eps_50u = (3.0 + 0.29 * 30.0) / (145.0 * 30.0 - 1000.0);
+    CHECK(cyclic.z_slope() == 0.5 / (eps_50u - 0.002));
+    CHECK(fixed.z_slope() == cyclic.z_slope());
+    CHECK(cyclic.fpc_mpa() == 30.0);
+    CHECK(cyclic.cracking_strain() == 0.6 / 30000.0);
+    fall_n::mat::CyclicCrackBand3D::strain_type shear;
+    shear.set_components((Eigen::Matrix<double, 6, 1>{} << 0.0, 0.0, 0.0, 1.0e-6, 0.0, 0.0)
+                             .finished());
+    const auto cyclic_tangent = cyclic.tangent(shear, {});
+    CHECK(cyclic_tangent(3, 3) == 12500.0);
+    CHECK(cyclic.options() == fall_n::mat::CyclicCrackBand3DOptions{});
+    CHECK(cyclic.residual_shear_stiffness_ratio() == 0.20);
+    CHECK(cyclic.large_opening_residual_shear_stiffness_ratio() == 0.20);
+
+    // a field out of its range is ignored and keeps the default
+    const fall_n::mat::CyclicCrackBand3D ignored{
+        fall_n::mat::CrackBandParameters{}, {.de_vree_k = 0.5, .h_rel = -1.0, .fd_rtol = 0.0}};
+    CHECK(ignored.options() == fall_n::mat::CyclicCrackBand3DOptions{});
 }

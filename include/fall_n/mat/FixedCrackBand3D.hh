@@ -14,6 +14,7 @@
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/mat/ShearRetention.hh>
+#include <fall_n/mat/CrackBandParameters.hh>
 
 #include <algorithm>
 #include <array>
@@ -139,6 +140,8 @@ public:
     using tangent_type = TangentMatrix<strain_type, stress_type>;
     /// Committed history of one material point.
     using state_type = FixedCrackBandConcrete3DState;
+    /// Constants of the law.
+    using parameters_type = CrackBandParameters;
 
     /// Alias of strain_type.
     using StrainT = strain_type;
@@ -188,23 +191,11 @@ private:
     double residual_compressive_strength_ratio_{0.20};
     /// Lower bound r_t of the retained tensile stiffness fraction 1 − d [-].
     double residual_tension_stiffness_ratio_{1.0e-6};
-    /// Shear retention β₀ of a crack at zero opening [-].
-    double residual_shear_stiffness_ratio_{0.20};
-    /// Shear retention β_∞ of a crack at large opening [-].
-    double large_opening_residual_shear_stiffness_ratio_{0.20};
-    /// Opening strain over which the retention decays exponentially from β₀ to β_∞ [-].
-    double shear_retention_decay_strain_{1.0};
-    /// Shear retention law of a crack.
-    CrackShearTransferLawKind shear_transfer_law_kind_{
-        CrackShearTransferLawKind::exponential};
-    /// Fraction of the lost shear stiffness that a closed crack recovers under the
-    /// closure-gated law [-].
-    double crack_closure_shear_gain_{1.0};
+    /// Shear retention of a crack, after admissible(); closure_scale is also the lower bound
+    /// m of the closure strain ε_cl in units of ε_cr.
+    ShearRetention shear_{};
     /// Fraction ρ of the compressive stress carried across a fully open crack [-].
     double open_crack_compression_transfer_ratio_{0.05};
-    /// Lower bound m of the closure strain ε_cl in units of ε_cr, also the closure scale of the
-    /// shear transfer law [-].
-    double crack_closure_strain_floor_multiplier_{1.0};
     /// Slope Z of the descending compression branch, per unit strain [-].
     double kent_park_z_slope_{0.0};
     /// Largest |cos θ| between a principal direction and a stored crack normal for that
@@ -355,7 +346,7 @@ private:
         const double historical_opening =
             std::max(kappa - crack_onset_strain(), 0.0);
         const double floor =
-            crack_closure_strain_floor_multiplier_ * crack_onset_strain();
+            shear_.closure_scale * crack_onset_strain();
         return std::max(historical_opening, floor);
     }
 
@@ -417,20 +408,11 @@ private:
                compression_stress(strain_component);
     }
 
-    /// Parameters of the crack shear transfer law, without stirrup floor and strut shield.
+    /// Shear retention of a crack, as stored.
     [[nodiscard]] ShearRetention
     shear_transfer_parameters() const noexcept
     {
-        return {
-            .kind = shear_transfer_law_kind_,
-            .residual_ratio = residual_shear_stiffness_ratio_,
-            .large_opening_ratio =
-                large_opening_residual_shear_stiffness_ratio_,
-            .opening_decay_strain = shear_retention_decay_strain_,
-            .closure_shear_gain = crack_closure_shear_gain_,
-            .max_closed_ratio = 1.0,
-            .closure_scale =
-                crack_closure_strain_floor_multiplier_};
+        return shear_;
     }
 
     /// Shear retention floor β of one axis from the crack shear transfer law [-].
@@ -781,91 +763,33 @@ private:
     }
 
 public:
-    /// Law with the default parameters of the members (f'c = 30 MPa, E = 30000 MPa, f_t = 0.6 MPa,
-    /// G_f = 0.06 N/mm, h = 100 mm) and Z from f'c.
-    FixedCrackBand3D()
-    {
-        init_z_slope();
-    }
-
-    /// Law from strengths, moduli, fracture energy and crack-band width.
+    /// Law from its constants, for example
+    /// FixedCrackBand3D{{.fc = 30.0, .E = 30000.0, .ft = 2.0, .Gf = 0.06, .band_width = 100.0}}.
     ///
-    /// \param fpc_mpa                                       f'c > 0, in MPa [F/L²], floored at 1e-12
-    /// \param elastic_modulus_mpa                           E > 0 [F/L²], floored at 1e-12
-    /// \param poisson_like_ratio                            ν that sets G only, clamped to
-    ///                                                      [−0.99, 0.49] [-]
-    /// \param tensile_strength_mpa                          f_t > 0 [F/L²], floored at 1e-12
-    /// \param fracture_energy_nmm                           G_f > 0 [F/L], floored at 1e-12
-    /// \param characteristic_length_mm                      crack-band width h > 0 [L], floored
-    ///                                                      at 1e-9
-    /// \param residual_tension_stiffness_ratio              r_t, clamped to [1e-8, 1] [-]
-    /// \param residual_shear_stiffness_ratio                β₀, clamped to [1e-8, 1] [-]
-    /// \param open_crack_compression_transfer_ratio         ρ, clamped to [1e-6, 1] [-]
-    /// \param peak_compressive_strain                       ε_c0; its magnitude is used,
-    ///                                                      floored at 1e-12 [-]
-    /// \param residual_compressive_strength_ratio           r_c, clamped to [1e-8, 1] [-]
-    /// \param kent_park_z_slope                             Z [-]; a value that is not positive
-    ///                                                      and finite selects Z from f'c
-    /// \param large_opening_residual_shear_stiffness_ratio  β_∞ [-]; a negative value selects β₀;
-    ///                                                      clamped to [1e-8, 1]
-    /// \param shear_retention_decay_strain                  decay strain of the retention [-],
-    ///                                                      floored at 1e-12
-    /// \param shear_transfer_law_kind                       shear retention law of a crack
-    /// \param crack_closure_shear_gain                      clamped to [0, 1] [-]
-    FixedCrackBand3D(
-        double fpc_mpa,
-        double elastic_modulus_mpa,
-        double poisson_like_ratio,
-        double tensile_strength_mpa,
-        double fracture_energy_nmm,
-        double characteristic_length_mm,
-        double residual_tension_stiffness_ratio = 1.0e-6,
-        double residual_shear_stiffness_ratio = 0.20,
-        double open_crack_compression_transfer_ratio = 0.05,
-        double peak_compressive_strain = -0.002,
-        double residual_compressive_strength_ratio = 0.20,
-        double kent_park_z_slope = 0.0,
-        double large_opening_residual_shear_stiffness_ratio = -1.0,
-        double shear_retention_decay_strain = 1.0,
-        CrackShearTransferLawKind
-            shear_transfer_law_kind =
-                CrackShearTransferLawKind::
-                    exponential,
-        double crack_closure_shear_gain = 1.0)
-        : fpc_mpa_{std::max(fpc_mpa, 1.0e-12)},
-          elastic_modulus_mpa_{std::max(elastic_modulus_mpa, 1.0e-12)},
-          tensile_strength_mpa_{std::max(tensile_strength_mpa, 1.0e-12)},
-          fracture_energy_nmm_{std::max(fracture_energy_nmm, 1.0e-12)},
-          characteristic_length_mm_{std::max(characteristic_length_mm, 1.0e-9)},
+    /// \param parameters  constants of the law; each field is floored or clamped as it says
+    explicit FixedCrackBand3D(const CrackBandParameters& parameters)
+        : fpc_mpa_{std::max(parameters.fc, 1.0e-12)},
+          elastic_modulus_mpa_{std::max(parameters.E, 1.0e-12)},
+          tensile_strength_mpa_{std::max(parameters.ft, 1.0e-12)},
+          fracture_energy_nmm_{std::max(parameters.Gf, 1.0e-12)},
+          characteristic_length_mm_{std::max(parameters.band_width, 1.0e-9)},
           peak_compressive_strain_{-std::max(
-              std::abs(peak_compressive_strain), 1.0e-12)},
+              std::abs(parameters.peak_strain), 1.0e-12)},
           residual_compressive_strength_ratio_{
-              std::clamp(residual_compressive_strength_ratio, 1.0e-8, 1.0)},
+              std::clamp(parameters.residual_strength, 1.0e-8, 1.0)},
           residual_tension_stiffness_ratio_{
-              std::clamp(residual_tension_stiffness_ratio, 1.0e-8, 1.0)},
-          residual_shear_stiffness_ratio_{
-              std::clamp(residual_shear_stiffness_ratio, 1.0e-8, 1.0)},
-          large_opening_residual_shear_stiffness_ratio_{
-              std::clamp(
-                  large_opening_residual_shear_stiffness_ratio >= 0.0
-                      ? large_opening_residual_shear_stiffness_ratio
-                      : residual_shear_stiffness_ratio,
-                  1.0e-8,
-                  1.0)},
-          shear_retention_decay_strain_{
-              std::max(shear_retention_decay_strain, 1.0e-12)},
-          shear_transfer_law_kind_{shear_transfer_law_kind},
-          crack_closure_shear_gain_{
-              std::clamp(crack_closure_shear_gain, 0.0, 1.0)},
+              std::clamp(parameters.tension_floor, 1.0e-8, 1.0)},
+          shear_{admissible(parameters.shear)},
           open_crack_compression_transfer_ratio_{
-              std::clamp(open_crack_compression_transfer_ratio, 1.0e-6, 1.0)}
+              std::clamp(parameters.compression_transfer, 1.0e-6, 1.0)}
     {
         const double bounded_poisson =
-            std::clamp(poisson_like_ratio, -0.99, 0.49);
+            std::clamp(parameters.nu, -0.99, 0.49);
         G_ =
             elastic_modulus_mpa_ / (2.0 * (1.0 + bounded_poisson));
-        if (kent_park_z_slope > 0.0 && std::isfinite(kent_park_z_slope)) {
-            kent_park_z_slope_ = kent_park_z_slope;
+        if (parameters.z_slope && *parameters.z_slope > 0.0
+            && std::isfinite(*parameters.z_slope)) {
+            kent_park_z_slope_ = *parameters.z_slope;
         } else {
             init_z_slope();
         }
@@ -899,14 +823,14 @@ public:
     /// Shear retention β₀ of a crack at zero opening [-].
     [[nodiscard]] double residual_shear_stiffness_ratio() const noexcept
     {
-        return residual_shear_stiffness_ratio_;
+        return shear_.residual_ratio;
     }
 
     /// Shear retention β_∞ of a crack at large opening [-].
     [[nodiscard]] double large_opening_residual_shear_stiffness_ratio()
         const noexcept
     {
-        return large_opening_residual_shear_stiffness_ratio_;
+        return shear_.large_opening_ratio;
     }
 
     /// Slope Z of the descending compression branch [-].

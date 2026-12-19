@@ -56,7 +56,8 @@ fall_n::mat::CyclicCrackBand3D::tangent_type finite_difference_tangent(
 
 fall_n::mat::CyclicCrackBand3D reference_concrete()
 {
-    return fall_n::mat::CyclicCrackBand3D{30.0, 30000.0, 0.20, 2.0, 0.06, 100.0};
+    return fall_n::mat::CyclicCrackBand3D{
+        {.fc = 30.0, .E = 30000.0, .nu = 0.20, .ft = 2.0, .Gf = 0.06, .band_width = 100.0}};
 }
 
 } // namespace
@@ -140,9 +141,9 @@ TEST_CASE("tension cracks, unloads with degraded stiffness and closes in compres
 
 TEST_CASE("larger crack-band length softens faster at fixed strain") {
     fall_n::mat::CyclicCrackBand3D short_band{
-        30.0, 30000.0, 0.20, 2.0, 0.06, 50.0};
+        {.fc = 30.0, .E = 30000.0, .nu = 0.20, .ft = 2.0, .Gf = 0.06, .band_width = 50.0}};
     fall_n::mat::CyclicCrackBand3D long_band{
-        30.0, 30000.0, 0.20, 2.0, 0.06, 200.0};
+        {.fc = 30.0, .E = 30000.0, .nu = 0.20, .ft = 2.0, .Gf = 0.06, .band_width = 200.0}};
     auto short_state = CyclicCrackBandConcrete3DState{};
     auto long_state = CyclicCrackBandConcrete3DState{};
     const auto strain = make_strain(5.0e-4, 0.0, 0.0);
@@ -161,19 +162,19 @@ TEST_CASE("confined concrete follows the confined Kent-Park envelope") {
     const double eps50h = 0.75 * 0.015 * std::sqrt(0.19 / 0.08);
     const double z_slope =
         0.5 / std::max(eps50u + eps50h + confined_eps0, 1.0e-6);
-    fall_n::mat::CyclicCrackBand3D confined{
-        confined_fpc,
-        30000.0,
-        0.20,
-        2.0,
-        0.06,
-        100.0,
-        1.0e-6,
-        0.20,
-        0.05,
-        confined_eps0,
-        0.20,
-        z_slope};
+    fall_n::mat::CyclicCrackBand3D confined{{
+        .fc = confined_fpc,
+        .E = 30000.0,
+        .nu = 0.20,
+        .ft = 2.0,
+        .Gf = 0.06,
+        .band_width = 100.0,
+        .tension_floor = 1.0e-6,
+        .compression_transfer = 0.05,
+        .peak_strain = confined_eps0,
+        .residual_strength = 0.20,
+        .z_slope = z_slope,
+        .shear = {.residual_ratio = 0.20, .large_opening_ratio = 0.20}}};
     auto confined_state = CyclicCrackBandConcrete3DState{};
     const auto peak_strain = make_strain(0.0, 0.0, confined_eps0);
     const auto peak_stress =
@@ -189,21 +190,20 @@ TEST_CASE("confined concrete follows the confined Kent-Park envelope") {
 }
 
 TEST_CASE("open-crack shear retention decays with crack opening") {
-    fall_n::mat::CyclicCrackBand3D degrading_shear{
-        30.0,
-        30000.0,
-        0.20,
-        0.6,
-        0.06,
-        800.0,
-        1.0e-6,
-        0.01,
-        0.05,
-        -0.002,
-        0.20,
-        0.0,
-        0.001,
-        0.015};
+    fall_n::mat::CyclicCrackBand3D degrading_shear{{
+        .fc = 30.0,
+        .E = 30000.0,
+        .nu = 0.20,
+        .ft = 0.6,
+        .Gf = 0.06,
+        .band_width = 800.0,
+        .tension_floor = 1.0e-6,
+        .compression_transfer = 0.05,
+        .peak_strain = -0.002,
+        .residual_strength = 0.20,
+        .shear = {.residual_ratio = 0.01,
+                  .large_opening_ratio = 0.001,
+                  .opening_decay_strain = 0.015}}};
     const auto small_opening = make_strain(4.0e-3, 0.0, 0.0);
     const auto large_opening = make_strain(4.0e-2, 0.0, 0.0);
     const auto small_tangent =
@@ -218,16 +218,19 @@ TEST_CASE("open-crack shear retention decays with crack opening") {
 }
 
 TEST_CASE("adaptive central-difference tangent in a cracked state") {
-    fall_n::mat::CyclicCrackBand3D tangent_checked{
-        30.0,
-        30000.0,
-        0.20,
-        2.0,
-        0.06,
-        100.0,
-        0.02,
-        0.05,
-        0.05};
+    const fall_n::mat::CrackBandParameters checked_concrete{
+        .fc = 30.0,
+        .E = 30000.0,
+        .nu = 0.20,
+        .ft = 2.0,
+        .Gf = 0.06,
+        .band_width = 100.0,
+        .tension_floor = 0.02,
+        .compression_transfer = 0.05,
+        .shear = {.residual_ratio = 0.05, .large_opening_ratio = 0.05}};
+    const fall_n::mat::CyclicCrackBand3D tangent_checked{
+        checked_concrete,
+        {.tangent = fall_n::mat::CyclicCrackBandConcrete3DTangentMode::AdaptiveCentralDifference}};
     auto state = CyclicCrackBandConcrete3DState{};
     tangent_checked.commit(
         state,
@@ -235,9 +238,6 @@ TEST_CASE("adaptive central-difference tangent in a cracked state") {
     const auto trial =
         make_strain(6.0e-4, 1.5e-4, -2.5e-4, 1.3e-4, 0.5e-4, 0.2e-4);
 
-    tangent_checked.set_material_tangent_mode(
-        fall_n::mat::CyclicCrackBandConcrete3DTangentMode::
-            AdaptiveCentralDifference);
     const auto consistent = tangent_checked.tangent(trial, state);
     const auto reference =
         finite_difference_tangent(tangent_checked, trial, state, 5.0e-8);
@@ -259,11 +259,12 @@ TEST_CASE("adaptive central-difference tangent in a cracked state") {
     CHECK(softening_tangent(0, 0) < 0.0);
 
     // The variant with a secant fallback stays finite as well.
-    tangent_checked.set_material_tangent_mode(
-        fall_n::mat::CyclicCrackBandConcrete3DTangentMode::
-            AdaptiveCentralDifferenceWithSecantFallback);
+    const fall_n::mat::CyclicCrackBand3D with_fallback{
+        checked_concrete,
+        {.tangent = fall_n::mat::CyclicCrackBandConcrete3DTangentMode::
+             AdaptiveCentralDifferenceWithSecantFallback}};
     const auto fallback_tangent =
-        tangent_checked.tangent(trial, state);
+        with_fallback.tangent(trial, state);
     CHECK(fallback_tangent.allFinite());
 }
 
@@ -272,10 +273,12 @@ TEST_CASE("compression gate with a rotating crack keeps committed stresses") {
     // direction has rotated since the previous step.
     using fall_n::mat::CrackShearTransferLawKind;
     const auto make_concrete = [](fall_n::mat::CrackShearTransferLawKind kind) {
-        return fall_n::mat::CyclicCrackBand3D{
-            30.0, 30000.0, 0.20, 2.0, 0.06, 100.0,
-            1.0e-6, 0.05, 0.05, -0.002, 0.20, 0.0, -1.0, 1.0,
-            kind, 1.0};
+        return fall_n::mat::CyclicCrackBand3D{{
+            .fc = 30.0, .E = 30000.0, .nu = 0.20, .ft = 2.0, .Gf = 0.06, .band_width = 100.0,
+            .tension_floor = 1.0e-6, .compression_transfer = 0.05, .peak_strain = -0.002,
+            .residual_strength = 0.20,
+            .shear = {.kind = kind, .residual_ratio = 0.05, .large_opening_ratio = 0.05,
+                      .opening_decay_strain = 1.0, .closure_shear_gain = 1.0}}};
     };
     const auto gated =
         make_concrete(fall_n::mat::CrackShearTransferLawKind::closure_gated);

@@ -27,6 +27,7 @@
 #include <fall_n/mat/ContinuumProblem.hh>
 #include <fall_n/mat/CrackRecord.hh>
 #include <fall_n/mat/ShearRetention.hh>
+#include <fall_n/mat/CrackBandParameters.hh>
 #include <fall_n/mat/CyclicCrackBand3D.hh>
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/ElasticSection3D.hh>

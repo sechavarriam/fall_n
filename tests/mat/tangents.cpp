@@ -600,7 +600,9 @@ TEST_CASE("J2 uniaxial-stress Newton consistency return keeps the consistent tan
 TEST_CASE("cyclic crack-band concrete returns a secant tangent by default")
 {
     using Law = fall_n::mat::CyclicCrackBand3D;
-    const Law law{30.0, 30000.0, 0.2, 3.0, 0.1, 100.0};
+    const fall_n::mat::CrackBandParameters concrete{
+        .fc = 30.0, .E = 30000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1, .band_width = 100.0};
+    const Law law{concrete};
     const double h = kRelativeStep * 1.0e-3;
 
     // Crack onset 1e-4, softening scale 3.3e-4, crack closure strain
@@ -624,16 +626,16 @@ TEST_CASE("cyclic crack-band concrete returns a secant tangent by default")
     // The audit mode returns a central difference of the same response with
     // a step of 0.5e-4 times the strain scale; its truncation error is of
     // order (step / softening scale)^2, about 1e-8.
-    Law numerical = law;
-    numerical.set_material_tangent_mode(
-        fall_n::mat::CyclicCrackBandConcrete3DTangentMode::AdaptiveCentralDifference);
+    const Law numerical{
+        concrete,
+        {.tangent = fall_n::mat::CyclicCrackBandConcrete3DTangentMode::AdaptiveCentralDifference}};
     check_exact(numerical, loading, h, 30.0, 1.0e-5);
 }
 
 TEST_CASE("fixed crack-band concrete returns a secant tangent")
 {
     using Law = fall_n::mat::FixedCrackBand3D;
-    const Law law{30.0, 30000.0, 0.2, 3.0, 0.1, 100.0};
+    const Law law{{.fc = 30.0, .E = 30000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1, .band_width = 100.0}};
     const double h = kRelativeStep * 1.0e-3;
 
     // The opening forms one crack close to x; on unloading every local

@@ -420,7 +420,8 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
         check_law<fall_n::mat::Solid3D>(
             {"cyclic crack-band concrete 3D",
              fall_n::Material<fall_n::mat::Solid3D>{
-                 fall_n::mat::InelasticMaterial<fall_n::mat::CyclicCrackBand3D>{30.0, 30000.0, 0.2, 3.0, 0.1, 100.0},
+                 fall_n::mat::InelasticMaterial<fall_n::mat::CyclicCrackBand3D>{
+                     {.fc = 30.0, .E = 30000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1, .band_width = 100.0}},
                  fall_n::mat::InelasticUpdate{}},
              {scaled(opened, 0.5)},
              scaled(opened, 0.25),
@@ -431,7 +432,8 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
         check_law<fall_n::mat::Solid3D>(
             {"fixed crack-band concrete 3D",
              fall_n::Material<fall_n::mat::Solid3D>{
-                 fall_n::mat::InelasticMaterial<fall_n::mat::FixedCrackBand3D>{30.0, 30000.0, 0.2, 3.0, 0.1, 100.0},
+                 fall_n::mat::InelasticMaterial<fall_n::mat::FixedCrackBand3D>{
+                     {.fc = 30.0, .E = 30000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1, .band_width = 100.0}},
                  fall_n::mat::InelasticUpdate{}},
              {opened},
              scaled(opened, 0.5),
