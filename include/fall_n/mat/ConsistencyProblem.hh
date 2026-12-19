@@ -146,17 +146,16 @@ struct ConsistencyProblem {
             context.flow_direction);
     }
 
-    /// Clamps a negative Δγ to zero after each Newton update.
+    /// Projection of a Newton iterate onto Δγ ≥ 0: a negative Δγ becomes zero.
     ///
     /// Δγ ≥ 0 is the loading condition of rate-independent plasticity: the plastic strain
     /// cannot run against the flow direction [SimoHughes1998_ComputationalInelasticity].
     ///
-    /// \param delta_gamma  iterate Δγ, replaced by max(Δγ, 0) [-]
-    void project(double& delta_gamma) const noexcept
+    /// \param delta_gamma  iterate Δγ [-]
+    /// \return max(Δγ, 0) [-]
+    [[nodiscard]] double project(double delta_gamma) const noexcept
     {
-        if (delta_gamma < 0.0) {
-            delta_gamma = 0.0;
-        }
+        return delta_gamma < 0.0 ? 0.0 : delta_gamma;
     }
 };
 

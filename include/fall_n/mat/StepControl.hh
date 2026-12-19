@@ -101,7 +101,7 @@ struct Backtracking {
         double scale = 1.0;
         for (int i = 0; i < MaxBacktracks; ++i) {
             typename Problem::unknown_type candidate_unknown = unknown + scale * delta_unknown;
-            detail::project(problem, candidate_unknown);
+            candidate_unknown = detail::project(problem, candidate_unknown);
             const auto candidate_residual =
                 problem.residual(relation, context, candidate_unknown);
             const double candidate_norm =

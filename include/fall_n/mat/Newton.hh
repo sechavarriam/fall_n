@@ -249,7 +249,7 @@ struct Newton {
                 break;
             }
             detail::advance(unknown, controlled_delta);
-            detail::project(problem, unknown);
+            unknown = detail::project(problem, unknown);
         }
 
         const auto residual = problem.residual(relation, context, unknown);

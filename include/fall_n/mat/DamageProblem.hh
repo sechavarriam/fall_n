@@ -576,11 +576,16 @@ struct DamageProblem {
         return residual.norm();
     }
 
-    /// Projects an iterate onto the admissible set κ ≥ 0, 0 ≤ d ≤ 1; the local solver calls it
-    /// after each correction.
-    void project(unknown_type& unknown) const {
-        unknown(0) = std::max(0.0, unknown(0));
-        unknown(1) = std::clamp(unknown(1), 0.0, 1.0);
+    /// Projection of an iterate onto the admissible set κ ≥ 0, 0 ≤ d ≤ 1; the local solver
+    /// replaces each corrected iterate by it.
+    ///
+    /// \param unknown  iterate (κ, d)
+    /// \return (max(κ, 0), clamp(d, 0, 1))
+    [[nodiscard]] unknown_type project(const unknown_type& unknown) const {
+        unknown_type projected = unknown;
+        projected(0) = std::max(0.0, unknown(0));
+        projected(1) = std::clamp(unknown(1), 0.0, 1.0);
+        return projected;
     }
 
     /// True when the trial damage d(κₙ₊₁) exceeds dₙ by more than 10⁻¹⁴, a round-off margin on

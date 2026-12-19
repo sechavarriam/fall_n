@@ -1109,7 +1109,7 @@ struct HalfSpaceProblem {
         return jacobian_type::Identity();
     }
     [[nodiscard]] double residual_norm(const residual_type& r) const { return r.norm(); }
-    void project(unknown_type& x) const { x = x.cwiseMax(0.0); }
+    [[nodiscard]] unknown_type project(const unknown_type& x) const { return x.cwiseMax(0.0); }
 };
 
 } // namespace
@@ -1184,6 +1184,21 @@ TEST_CASE("backtracking evaluates the projected candidates the solver would take
         problem, relation, context, x, Eigen::Vector2d{-r}, r.norm());
     CHECK(smallest == 0.0);
     CHECK((step + r).norm() == 0.0);
+}
+
+TEST_CASE("a projection returns the admissible iterate and leaves its argument unchanged") {
+    const fall_n::mat::ConsistencyProblem<> consistency{};
+    CHECK(consistency.project(-0.25) == 0.0);
+    CHECK(consistency.project(0.25) == 0.25);
+
+    const HalfSpaceProblem half_space{};
+    const Eigen::Vector2d x{-1.0, 0.5};
+    CHECK((fall_n::mat::detail::project(half_space, x) == Eigen::Vector2d{0.0, 0.5}));
+    CHECK((x == Eigen::Vector2d{-1.0, 0.5}));
+
+    // a problem without project leaves the iterate as it is
+    const ArcTangentProblem arc_tangent{};
+    CHECK(fall_n::mat::detail::project(arc_tangent, -0.5) == -0.5);
 }
 
 

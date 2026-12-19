@@ -296,7 +296,7 @@ struct DirectSingleStepLocalSolver {
         const auto delta = DirectSolver{}.solve(jacobian, residual);
 
         detail::advance(unknown, delta);
-        detail::project(problem, unknown);
+        unknown = detail::project(problem, unknown);
 
         const auto final_residual = problem.residual(relation, context, unknown);
         return {

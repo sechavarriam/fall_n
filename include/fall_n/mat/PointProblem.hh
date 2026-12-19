@@ -20,8 +20,8 @@ namespace fall_n::mat {
 /// residual(relation, context, x) for r(x), jacobian(relation, context, x) for ∂r/∂x at x, and
 /// residual_norm(r), the norm the solver compares with its tolerance. The context holds what
 /// stays fixed during the solve, such as the trial state and the committed state. A problem
-/// may also provide project(x), which maps an iterate back to its admissible set after each
-/// update (see detail::project), and residual_scale(relation, context), the size of r in its
+/// may also provide project(x), which returns the iterate mapped back to its admissible set after
+/// each update (see detail::project), and residual_scale(relation, context), the size of r in its
 /// own units, against which the solver judges convergence (see detail::residual_scale).
 ///
 /// \tparam Problem   the local problem
@@ -64,17 +64,17 @@ concept ScaledProblem = requires(
     problem.residual_scale(relation, context);
 };
 
-/// Local problem that maps an iterate x of type UnknownT back to its admissible set through
-/// project(x), on a const problem.
+/// Local problem that maps an iterate x of type UnknownT back to its admissible set: project(x),
+/// on a const problem, returns the projected iterate as an UnknownT.
 ///
-/// The solvers project every iterate through it (detail::project); a problem without the
+/// The solvers replace every iterate by its projection (detail::project); a problem without the
 /// member leaves the iterate unchanged.
 ///
 /// \tparam Problem   the local problem
 /// \tparam UnknownT  the unknown type of the problem
 template <typename Problem, typename UnknownT>
-concept ProjectedProblem = requires(const Problem& problem, UnknownT& unknown) {
-    problem.project(unknown);
+concept ProjectedProblem = requires(const Problem& problem, const UnknownT& unknown) {
+    { problem.project(unknown) } -> std::same_as<UnknownT>;
 };
 
 namespace detail {
@@ -116,12 +116,14 @@ template <typename Problem, typename Relation, typename ContextT>
     }
 }
 
-/// Calls problem.project(x) when the problem declares it; leaves x unchanged otherwise.
+/// Projection of an iterate: problem.project(x) when the problem declares it, x otherwise.
 template <typename Problem, typename UnknownT>
-inline void project(const Problem& problem, UnknownT& unknown)
+[[nodiscard]] inline UnknownT project(const Problem& problem, const UnknownT& unknown)
 {
     if constexpr (ProjectedProblem<Problem, UnknownT>) {
-        problem.project(unknown);
+        return problem.project(unknown);
+    } else {
+        return unknown;
     }
 }
 
