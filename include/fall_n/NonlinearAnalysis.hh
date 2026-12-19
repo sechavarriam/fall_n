@@ -29,7 +29,6 @@
 #include <fall_n/util/Log.hh>
 #include <fall_n/util/Timer.hh>
 #include <fall_n/util/parallel_for.hh>
-#include <fall_n/solve/Route.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/Control.hh>
 #include <fall_n/solve/Profile.hh>
@@ -92,19 +91,6 @@ namespace fall_n {
 ///                    dimension and DOF count fix the analysis
 template <typename ModelType>
 class NonlinearAnalysis {
-public:
-    /// Compile-time tag of the solution route of this analysis, the incremental Newton route.
-    using analysis_route_tag =
-        solve::AnalysisRouteTag<solve::AnalysisRouteKind::nonlinear_incremental_newton>;
-    /// Solution route of this analysis, AnalysisRouteKind::nonlinear_incremental_newton.
-    static constexpr solve::AnalysisRouteKind analysis_route_kind =
-        solve::AnalysisRouteKind::nonlinear_incremental_newton;
-    /// Support record of the incremental Newton route, as solve/Route.hh declares it.
-    ///
-    /// It lists the support level, the evidence and the step-control capabilities.
-    static constexpr solve::AnalysisRouteAuditScope analysis_route_audit_scope =
-        solve::canonical_analysis_route_audit_scope(analysis_route_kind);
-
 private:
     /// Spatial dimension of the model, ModelType::dim.
     static constexpr auto dim = ModelType::dim;

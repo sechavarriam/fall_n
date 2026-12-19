@@ -29,7 +29,6 @@
 #include <fall_n/util/Log.hh>
 #include <fall_n/util/Timer.hh>
 #include <fall_n/util/parallel_for.hh>
-#include <fall_n/solve/Route.hh>
 #include <fall_n/solve/Damping.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/Profile.hh>
@@ -90,17 +89,6 @@ namespace fall_n {
 ///                    dimension and DOF count fix the analysis
 template <typename ModelType>
 class DynamicAnalysis {
-public:
-    /// Tag type of the analysis route, implicit second-order dynamics.
-    using analysis_route_tag =
-        solve::AnalysisRouteTag<solve::AnalysisRouteKind::implicit_second_order_dynamics>;
-    /// Kind of the analysis route, AnalysisRouteKind::implicit_second_order_dynamics.
-    static constexpr solve::AnalysisRouteKind analysis_route_kind =
-        solve::AnalysisRouteKind::implicit_second_order_dynamics;
-    /// Support record of the route: support level, evidence level and capability flags.
-    static constexpr solve::AnalysisRouteAuditScope analysis_route_audit_scope =
-        solve::canonical_analysis_route_audit_scope(analysis_route_kind);
-
 private:
     static constexpr auto dim = ModelType::dim;  ///< spatial dimension of the model
 

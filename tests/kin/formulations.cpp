@@ -1,6 +1,6 @@
 // Tests the kinematic policies (SmallStrain, TotalLagrangian, Corotational) through their
 // gradient-based (_from_gradients) API, which depends only on Eigen, plus the compile-time
-// formulation, family and analysis-route audit tables.
+// formulation, family and audit tables.
 //
 // The random displacements come from one seeded generator shared by the test cases, so the
 // values each case sees depend on running the cases in file order (the doctest default).
@@ -11,7 +11,6 @@
 
 #include "doctest.h"
 
-#include <fall_n/solve/Route.hh>
 #include <fall_n/math/Tensor2.hh>
 #include <fall_n/math/SymmetricTensor2.hh>
 #include <fall_n/math/Tensor4.hh>
@@ -115,56 +114,11 @@ TEST_CASE("policy traits and audit tables") {
     static_assert(fall_n::kin::ReferencePlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::reference);
     static_assert(fall_n::kin::CurrentPlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::current);
     static_assert(fall_n::kin::CorotatedPlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::corotated);
-    static_assert(fall_n::solve::canonical_analysis_route_audit_scope(
-                      fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
-                      .supports_checkpoint_restart);
-    static_assert(fall_n::solve::canonical_analysis_route_audit_scope(
-                      fall_n::solve::AnalysisRouteKind::implicit_second_order_dynamics)
-                      .supports_inertial_terms);
-    static_assert(fall_n::solve::canonical_analysis_route_audit_scope(
-                      fall_n::solve::AnalysisRouteKind::arc_length_continuation)
-                      .requires_scope_disclaimer());
-    static_assert(fall_n::solve::canonical_family_formulation_analysis_route_row(
-                      fall_n::kin::ElementFamilyKind::continuum_solid_3d,
-                      fall_n::kin::FormulationKind::total).size() == 4);
-    static_assert(fall_n::solve::canonical_family_formulation_analysis_route_table().size() == 48);
-    static_assert(fall_n::solve::count_normatively_supported_analysis_routes(
-                      fall_n::kin::ElementFamilyKind::continuum_solid_3d,
-                      fall_n::kin::FormulationKind::total) == 1);
-    static_assert(fall_n::solve::count_runtime_declared_analysis_routes(
-                      fall_n::kin::ElementFamilyKind::continuum_solid_3d,
-                      fall_n::kin::FormulationKind::total) == 3);
-    static_assert(fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
-                      fall_n::kin::ElementFamilyKind::continuum_solid_3d,
-                      fall_n::kin::FormulationKind::total,
-                      fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
-                      .is_reference_route_for_scope());
-    static_assert(fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
-                      fall_n::kin::ElementFamilyKind::continuum_solid_3d,
-                      fall_n::kin::FormulationKind::total,
-                      fall_n::solve::AnalysisRouteKind::implicit_second_order_dynamics)
-                      .requires_scope_disclaimer());
-    static_assert(fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
-                      fall_n::kin::ElementFamilyKind::beam_1d,
-                      fall_n::kin::FormulationKind::corotational,
-                      fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
-                      .has_runtime_path);
-    static_assert(!fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
-                       fall_n::kin::ElementFamilyKind::beam_1d,
-                       fall_n::kin::FormulationKind::corotational,
-                       fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
-                       .supports_normatively());
-    static_assert(fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
-                      fall_n::kin::ElementFamilyKind::shell_2d,
-                      fall_n::kin::FormulationKind::small_strain,
-                      fall_n::solve::AnalysisRouteKind::linear_static)
-                      .is_reference_route_for_scope());
     // One runtime marker per group of static_asserts above.
     CHECK(true);  // SmallStrain
     CHECK(true);  // TotalLagrangian
     CHECK(true);  // audit status
     CHECK(true);  // family audit table helpers
-    CHECK(true);  // analysis route audit helpers
 }
 
 

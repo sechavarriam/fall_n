@@ -22,7 +22,6 @@
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/util/DomainError.hh>
 #include <fall_n/util/Log.hh>
-#include <fall_n/solve/Route.hh>
 #include <fall_n/solve/Control.hh>
 
 
@@ -103,17 +102,6 @@ struct ArcReport {
 template <typename ModelType>
 class ArcLength {
 public:
-    /// Tag that AnalysisRouteTaggedSolver detects: this solver follows the arc-length route.
-    using analysis_route_tag =
-        AnalysisRouteTag<AnalysisRouteKind::arc_length_continuation>;
-    /// Analysis route this solver implements, AnalysisRouteKind::arc_length_continuation.
-    static constexpr AnalysisRouteKind analysis_route_kind =
-        AnalysisRouteKind::arc_length_continuation;
-    /// Declared scope of the arc-length route (partial support, interface-declared evidence,
-    /// not recommended), read by solver_analysis_route_audit_scope_v.
-    static constexpr AnalysisRouteAuditScope analysis_route_audit_scope =
-        canonical_analysis_route_audit_scope(analysis_route_kind);
-
     /// Model type that the solver drives, ModelType.
     using model_type = ModelType;
     /// Element type stored by the model.

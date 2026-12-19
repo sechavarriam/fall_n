@@ -148,7 +148,7 @@ struct ArcFixture {
 // =============================================================================
 
 // The static_asserts carry these checks; each CHECK(true) marks a group that compiled.
-TEST_CASE("solver, element and model types satisfy the audited concepts") {
+TEST_CASE("the incremental analyses satisfy Steppable") {
     // NonlinearAnalysis
     static_assert(fall_n::solve::Steppable<NLA>,
         "NonlinearAnalysis must satisfy SteppableSolver");
@@ -157,25 +157,6 @@ TEST_CASE("solver, element and model types satisfy the audited concepts") {
     // DynamicAnalysis
     static_assert(fall_n::solve::Steppable<DynA>,
         "DynamicAnalysis must satisfy SteppableSolver");
-    CHECK(true);
-
-    static_assert(fall_n::solve::AnalysisRouteTaggedSolver<LinA>);
-    static_assert(fall_n::solve::AnalysisRouteTaggedSolver<NLA>);
-    static_assert(fall_n::solve::AnalysisRouteTaggedSolver<NLA_TL>);
-    static_assert(fall_n::solve::AnalysisRouteTaggedSolver<DynA>);
-    static_assert(fall_n::solve::AnalysisRouteTaggedSolver<DynTL>);
-    static_assert(fall_n::solve::AnalysisRouteTaggedSolver<ArcTL>);
-    static_assert(fall_n::solve::solver_analysis_route_kind_v<LinA> ==
-                  fall_n::solve::AnalysisRouteKind::linear_static);
-    static_assert(fall_n::solve::solver_analysis_route_kind_v<NLA> ==
-                  fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton);
-    static_assert(fall_n::solve::solver_analysis_route_kind_v<DynTL> ==
-                  fall_n::solve::AnalysisRouteKind::implicit_second_order_dynamics);
-    static_assert(fall_n::solve::solver_analysis_route_kind_v<ArcTL> ==
-                  fall_n::solve::AnalysisRouteKind::arc_length_continuation);
-    static_assert(fall_n::solve::solver_analysis_route_audit_scope_v<NLA_TL>.supports_checkpoint_restart);
-    static_assert(!fall_n::solve::solver_analysis_route_audit_scope_v<ArcTL>.supports_checkpoint_restart);
-    // Analysis solvers expose audited route tags.
     CHECK(true);
 }
 

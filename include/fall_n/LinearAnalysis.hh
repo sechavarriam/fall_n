@@ -16,7 +16,6 @@
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/util/Timer.hh>
-#include <fall_n/solve/Route.hh>
 #include <fall_n/solve/Profile.hh>
 
 namespace fall_n {
@@ -82,17 +81,6 @@ public:
     using model_type = ModelType;
     /// Element type stored by the model.
     using element_type = typename ModelType::element_type;
-    /// Compile-time tag of the solution route of this analysis, the linear static route.
-    using analysis_route_tag =
-        solve::AnalysisRouteTag<solve::AnalysisRouteKind::linear_static>;
-    /// Solution route of this analysis, AnalysisRouteKind::linear_static.
-    static constexpr solve::AnalysisRouteKind analysis_route_kind =
-        solve::AnalysisRouteKind::linear_static;
-    /// Support record of the linear static route, as solve/Route.hh declares it.
-    ///
-    /// It lists the support level, the evidence and the step-control capabilities.
-    static constexpr solve::AnalysisRouteAuditScope analysis_route_audit_scope =
-        solve::canonical_analysis_route_audit_scope(analysis_route_kind);
 
     /// Timer with the wall-clock time of the stages of solve().
     const util::Timer& timer() const { return timer_; }

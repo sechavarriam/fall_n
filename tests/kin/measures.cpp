@@ -1,13 +1,12 @@
 // Tests the continuum constitutive interface: constitutive kinematics per formulation,
 // direct continuum and spatial overloads of hyperelastic relations and erased materials,
-// formulation and analysis-route audit traits, and configuration point semantics.
+// formulation audit traits, and configuration point semantics.
 
 #include <cmath>
 #include <cstddef>
 
 #include "doctest.h"
 
-#include <fall_n/solve/Route.hh>
 #include <fall_n/math/Tensor2.hh>
 #include <fall_n/math/SymmetricTensor2.hh>
 #include <fall_n/math/Tensor4.hh>
@@ -313,46 +312,6 @@ TEST_CASE("kinematic formulation trait audit") {
         fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::beam_1d)
             ->formulation_kind == fall_n::kin::FormulationKind::corotational &&
         !fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::shell_2d).has_value()));
-    CHECK((fall_n::solve::canonical_analysis_route_audit_scope(fall_n::solve::AnalysisRouteKind::linear_static)
-            .is_reference_route() &&
-        fall_n::solve::canonical_analysis_route_audit_scope(fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
-            .supports_trial_state_control &&
-        fall_n::solve::canonical_analysis_route_audit_scope(fall_n::solve::AnalysisRouteKind::implicit_second_order_dynamics)
-            .supports_checkpoint_restart &&
-        fall_n::solve::canonical_analysis_route_audit_scope(fall_n::solve::AnalysisRouteKind::arc_length_continuation)
-            .requires_scope_disclaimer()));
-    CHECK((fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
-            fall_n::kin::ElementFamilyKind::continuum_solid_3d,
-            fall_n::kin::FormulationKind::total,
-            fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
-            .is_reference_route_for_scope() &&
-        fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
-            fall_n::kin::ElementFamilyKind::continuum_solid_3d,
-            fall_n::kin::FormulationKind::updated,
-            fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
-            .supports_normatively() &&
-        fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
-            fall_n::kin::ElementFamilyKind::continuum_solid_3d,
-            fall_n::kin::FormulationKind::total,
-            fall_n::solve::AnalysisRouteKind::implicit_second_order_dynamics)
-            .requires_scope_disclaimer() &&
-        fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
-            fall_n::kin::ElementFamilyKind::beam_1d,
-            fall_n::kin::FormulationKind::corotational,
-            fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
-            .has_runtime_path &&
-        !fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
-             fall_n::kin::ElementFamilyKind::beam_1d,
-             fall_n::kin::FormulationKind::corotational,
-             fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
-             .supports_normatively() &&
-        fall_n::solve::canonical_family_formulation_analysis_route_table().size() == 48 &&
-        fall_n::solve::count_normatively_supported_analysis_routes(
-            fall_n::kin::ElementFamilyKind::continuum_solid_3d,
-            fall_n::kin::FormulationKind::small_strain) == 3 &&
-        fall_n::solve::count_runtime_declared_analysis_routes(
-            fall_n::kin::ElementFamilyKind::continuum_solid_3d,
-            fall_n::kin::FormulationKind::updated) == 3));
 }
 
 TEST_CASE("configuration points and motion semantics") {
