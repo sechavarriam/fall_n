@@ -331,7 +331,7 @@ public:
             std::hypot(state.forces[3], state.forces[4]);
         has_audit_sample_ = true;
         std::visit([&](auto& model) {
-            if constexpr (requires { model.set_macro_state(state); }) {
+            if constexpr (MacroAware<decltype(model)>) {
                 model.set_macro_state(state);
             }
         }, model_);
@@ -355,10 +355,7 @@ public:
         FdTangentOptions settings) noexcept
     {
         std::visit([&](auto& model) {
-            if constexpr (requires {
-                              model.set_fd_tangent(
-                                  settings);
-                          }) {
+            if constexpr (FdTangentSettable<decltype(model)>) {
                 model.set_fd_tangent(settings);
             }
         }, model_);
@@ -444,7 +441,7 @@ public:
     {
         return std::visit([&](const auto& model)
             -> const SiteSample& {
-            if constexpr (requires { model.last_sample(); }) {
+            if constexpr (Sampling<decltype(model)>) {
                 return model.last_sample();
             } else {
                 return audit_boundary_sample_;
@@ -457,7 +454,7 @@ public:
     [[nodiscard]] bool has_committed_sample() const noexcept
     {
         return std::visit([&](const auto& model) {
-            if constexpr (requires { model.has_committed_sample(); }) {
+            if constexpr (SampleCommitting<decltype(model)>) {
                 return model.has_committed_sample();
             } else {
                 return has_audit_sample_;
@@ -470,7 +467,7 @@ public:
     {
         return std::visit([&](const auto& model)
             -> const PatchSpec& {
-            if constexpr (requires { model.patch(); }) {
+            if constexpr (Patched<decltype(model)>) {
                 return model.patch();
             } else {
                 return audit_patch_;
@@ -485,7 +482,7 @@ public:
     {
         return std::visit([&](const auto& model)
             -> const Transition& {
-            if constexpr (requires { model.last_transition(); }) {
+            if constexpr (TransitionReporting<decltype(model)>) {
                 return model.last_transition();
             } else {
                 return audit_transition_control_;
@@ -609,7 +606,7 @@ public:
         return std::visit([](const auto& model)
             -> const std::vector<
                 PlaneRecord>& {
-            if constexpr (requires { model.plane_records(); }) {
+            if constexpr (PlaneRecording<decltype(model)>) {
                 return model.plane_records();
             } else {
                 return empty;
@@ -625,10 +622,7 @@ public:
         const std::filesystem::path& path) const
     {
         std::visit([&](const auto& model) {
-            if constexpr (requires {
-                              model.write_cell_volumes(
-                                  path);
-                          }) {
+            if constexpr (VolumeWriting<decltype(model)>) {
                 model.write_cell_volumes(path);
             }
         }, model_);
@@ -638,7 +632,7 @@ public:
     [[nodiscard]] std::size_t num_active_planes() const noexcept
     {
         return std::visit([](const auto& model) -> std::size_t {
-            if constexpr (requires { model.num_active_planes(); }) {
+            if constexpr (PlaneCounting<decltype(model)>) {
                 return model.num_active_planes();
             } else {
                 return 0;
@@ -650,7 +644,7 @@ public:
     [[nodiscard]] int last_plane_id() const noexcept
     {
         return std::visit([](const auto& model) -> int {
-            if constexpr (requires { model.last_plane_id(); }) {
+            if constexpr (PlaneTracking<decltype(model)>) {
                 return model.last_plane_id();
             } else {
                 return 0;
@@ -663,9 +657,7 @@ public:
     [[nodiscard]] mat::CrackReport trial_cracks() const noexcept
     {
         return std::visit([](const auto& model) {
-            if constexpr (requires {
-                              model.trial_cracks();
-                          }) {
+            if constexpr (TrialCrackReporting<decltype(model)>) {
                 return model.trial_cracks();
             } else {
                 return model.crack_summary();
@@ -680,7 +672,7 @@ public:
     void set_vtk_root(const std::filesystem::path& root)
     {
         std::visit([&](auto& model) {
-            if constexpr (requires { model.set_vtk_root(root); }) {
+            if constexpr (VtkRootSettable<decltype(model)>) {
                 model.set_vtk_root(root);
             }
         }, model_);
@@ -692,7 +684,7 @@ public:
     void set_crack_filter(io::vtk::CrackFilter mode) noexcept
     {
         std::visit([&](auto& model) {
-            if constexpr (requires { model.set_crack_filter(mode); }) {
+            if constexpr (CrackFilterSettable<decltype(model)>) {
                 model.set_crack_filter(mode);
             }
         }, model_);
@@ -705,9 +697,7 @@ public:
         io::vtk::FieldSet profile) noexcept
     {
         std::visit([&](auto& model) {
-            if constexpr (requires {
-                              model.set_point_fields(profile);
-                          }) {
+            if constexpr (PointFieldSettable<decltype(model)>) {
                 model.set_point_fields(profile);
             }
         }, model_);
@@ -719,7 +709,7 @@ public:
     void set_placement(io::vtk::Placement frame) noexcept
     {
         std::visit([&](auto& model) {
-            if constexpr (requires { model.set_placement(frame); }) {
+            if constexpr (PlacementSettable<decltype(model)>) {
                 model.set_placement(frame);
             }
         }, model_);
@@ -731,9 +721,7 @@ public:
     void set_vtk_emit_volume_fields(bool value) noexcept
     {
         std::visit([&](auto& model) {
-            if constexpr (requires {
-                              model.set_vtk_emit_volume_fields(value);
-                          }) {
+            if constexpr (VolumeFieldSettable<decltype(model)>) {
                 model.set_vtk_emit_volume_fields(value);
             }
         }, model_);

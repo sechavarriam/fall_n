@@ -1715,4 +1715,15 @@ private:
 // XfemLocal models the local-model protocol of the coupling analysis.
 static_assert(LocalModel<XfemLocal>);
 
+// The optional capabilities that fe2::Analysis and fe2::LocalVariant call on XfemLocal.
+static_assert(MacroAware<XfemLocal> && TangentSelectable<XfemLocal>
+              && FdTangentSettable<XfemLocal>);
+static_assert(Sampling<const XfemLocal> && SampleCommitting<const XfemLocal>
+              && Patched<const XfemLocal> && TransitionReporting<const XfemLocal>);
+static_assert(PlaneRecording<const XfemLocal> && VolumeWriting<const XfemLocal>
+              && PlaneCounting<const XfemLocal> && PlaneTracking<const XfemLocal>);
+static_assert(VtkRootSettable<XfemLocal> && CrackFilterSettable<XfemLocal>
+              && PointFieldSettable<XfemLocal> && PlacementSettable<XfemLocal>
+              && VolumeFieldSettable<XfemLocal>);
+
 }  // namespace fall_n::fe2

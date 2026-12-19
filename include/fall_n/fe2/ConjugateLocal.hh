@@ -23,6 +23,7 @@
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/fe2/LocalModel.hh>
+#include <fall_n/mat/Newton.hh>
 
 namespace fall_n::fe2 {
 
@@ -852,7 +853,7 @@ private:
 
         for (int solve = 1; solve < settings_.max_solves; ++solve)
         {
-            if constexpr (requires { result.converged; }) {
+            if constexpr (mat::ConvergenceReport<decltype(result)>) {
                 if (!result.converged) {
                     break;
                 }
@@ -1084,9 +1085,7 @@ public:
     {
         macro_state_ = state;
         has_macro_state_ = true;
-        if constexpr (requires(Inner& m, const SectionState& s) {
-                          m.set_macro_state(s);
-                      }) {
+        if constexpr (MacroAware<Inner>) {
             inner_.set_macro_state(state);
         }
     }
@@ -1100,7 +1099,7 @@ public:
     ///
     /// \param mode  tangent mode requested from the wrapped model
     void set_tangent_mode(TangentMode mode)
-        requires requires(Inner& m) { m.set_tangent_mode(mode); }
+        requires TangentSelectable<Inner>
     {
         inner_.set_tangent_mode(mode);
     }
@@ -1112,9 +1111,7 @@ public:
     ///                    (FdTangentOptions in the library's local models)
     /// \param settings    options, moved to the wrapped model
     template <typename SettingsT>
-        requires requires(Inner& m, SettingsT s) {
-            m.set_fd_tangent(s);
-        }
+        requires FdTangentSettable<Inner, SettingsT>
     void set_fd_tangent(SettingsT settings)
     {
         inner_.set_fd_tangent(std::move(settings));

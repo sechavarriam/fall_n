@@ -62,7 +62,9 @@ struct PointReport {
 
 /// Result of a local solve with a flag converged, convertible to bool.
 ///
-/// local_solve_acceptable uses a result without the flag as it is. PointReport models it.
+/// local_solve_acceptable uses a result without the flag as it is, and fe2::Analysis and
+/// fe2::ConjugateLocal read the flag of the step result of a local model through it.
+/// PointReport models it.
 ///
 /// \tparam R  result type
 template <typename R>

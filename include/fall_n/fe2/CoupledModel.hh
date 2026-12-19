@@ -5,14 +5,30 @@
 /// and, for every coupling site, the Site and the local model that represents it. fe2::Analysis
 /// owns one and drives it [FeyelChaboche2000_FE2].
 
+#include <concepts>
 #include <cstddef>
+#include <span>
 #include <utility>
 #include <vector>
 
 #include <fall_n/fe2/SectionResponse.hh>
+#include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/fe2/LocalModel.hh>
 
 namespace fall_n::fe2 {
+
+/// Bridge that samples the section kinematics of a macro beam at any stations through
+/// extract_profile(element_id, stations), convertible to std::vector<SectionKinematics>.
+///
+/// fe2::Analysis drives a LayerDriven local model with that profile when its bridge models it.
+/// BeamBridge models it.
+///
+/// \tparam B  bridge type
+template <typename B>
+concept ProfileBridge = requires(B& bridge, std::span<const double> stations) {
+    { bridge.extract_profile(std::size_t{}, stations) }
+        -> std::convertible_to<std::vector<SectionKinematics>>;
+};
 
 /// Bridge to the macro model, coupling sites and local models of a two-scale FE² problem.
 ///
@@ -24,8 +40,8 @@ namespace fall_n::fe2 {
 /// fe2::SectionState (generalized strain and resultants) of a site; inject(response) and
 /// clear(site), which set and remove the homogenized section law at a site; and
 /// extract_ends(element_id), which returns the fe2::BeamEnds of a macro beam.
-/// extract_profile(element_id, stations) is used when the bridge has it. fe2::BeamBridge
-/// provides all five.
+/// extract_profile(element_id, stations) is used when the bridge has it (ProfileBridge).
+/// fe2::BeamBridge provides all five.
 ///
 /// \tparam MacroBridgeT  bridge to the macro model with the members above; held by value
 /// \tparam LocalModelT   local model type; models fe2::LocalModel

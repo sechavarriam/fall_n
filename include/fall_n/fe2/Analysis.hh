@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <concepts>
 #include <cstddef>
 #include <cmath>
 #include <limits>
@@ -28,8 +29,50 @@
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/fe2/GapScales.hh>
+#include <fall_n/mat/Newton.hh>
 
 namespace fall_n::fe2 {
+
+// Optional capabilities of the macro solver of fe2::Analysis, beyond solve::Checkpointable and
+// the step-size interface of solve. NonlinearAnalysis and DynamicAnalysis model them; the
+// analysis reads or calls each member only on a solver that models the concept naming it.
+
+/// Macro solver that reports why its last solve stopped through converged_reason(), on a const
+/// solver; fe2::Analysis copies it into its report.
+///
+/// \tparam S  macro solver type
+template <typename S>
+concept ReasonReporting = requires(const S& solver) { solver.converged_reason(); };
+
+/// Macro solver that reports the iterations of its last solve through num_iter(), on a const
+/// solver; fe2::Analysis copies them into its report.
+///
+/// \tparam S  macro solver type
+template <typename S>
+concept IterationReporting = requires(const S& solver) { solver.num_iter(); };
+
+/// Macro solver that reports the residual norm of its last solve through residual_norm(),
+/// convertible to double, on a const solver; fe2::Analysis copies it into its report.
+///
+/// \tparam S  macro solver type
+template <typename S>
+concept ResidualReporting = requires(const S& solver) {
+    { solver.residual_norm() } -> std::convertible_to<double>;
+};
+
+/// Macro solver that counts its steps through num_steps(), convertible to int; fe2::Analysis
+/// records the step it attempts.
+///
+/// \tparam S  macro solver type
+template <typename S>
+concept StepCounting = requires(S& solver) { { solver.num_steps() } -> std::convertible_to<int>; };
+
+/// Macro solver whose observers can be kept silent through set_observer_notifications(flag), a
+/// bool; fe2::Analysis silences them while a coupled step stays a trial.
+///
+/// \tparam S  macro solver type
+template <typename S>
+concept Silenceable = requires(S& solver, bool flag) { solver.set_observer_notifications(flag); };
 
 /// Two-scale FE² analysis: a macro beam solver coupled to one local model per coupling site.
 ///
@@ -584,21 +627,15 @@ private:
     /// solve into the report, each one when the macro solver has it.
     void capture_macro_solver_diagnostics_()
     {
-        if constexpr (requires(const MacroSolverT& solver) {
-                          { solver.converged_reason() };
-                      }) {
+        if constexpr (ReasonReporting<MacroSolverT>) {
             last_report_.macro_solver_reason =
                 static_cast<int>(macro_solver_->converged_reason());
         }
-        if constexpr (requires(const MacroSolverT& solver) {
-                          { solver.num_iter() };
-                      }) {
+        if constexpr (IterationReporting<MacroSolverT>) {
             last_report_.macro_solver_iterations =
                 static_cast<int>(macro_solver_->num_iter());
         }
-        if constexpr (requires(const MacroSolverT& solver) {
-                          { solver.residual_norm() } -> std::convertible_to<double>;
-                      }) {
+        if constexpr (ResidualReporting<MacroSolverT>) {
             last_report_.macro_solver_function_norm =
                 macro_solver_->residual_norm();
         }
@@ -610,9 +647,7 @@ private:
     {
         last_report_.attempted_state_valid = true;
         last_report_.attempted_macro_time = macro_solver_->time();
-        if constexpr (requires(MacroSolverT& solver) {
-                          { solver.num_steps() } -> std::convertible_to<int>;
-                      }) {
+        if constexpr (StepCounting<MacroSolverT>) {
             last_report_.attempted_macro_step = macro_solver_->num_steps();
         }
     }
@@ -872,9 +907,7 @@ private:
             macro_solver_->set_commit_rule(!enabled);
         }
 
-        if constexpr (requires(MacroSolverT& solver, bool flag) {
-                          solver.set_observer_notifications(flag);
-                      }) {
+        if constexpr (Silenceable<MacroSolverT>) {
             macro_solver_->set_observer_notifications(!enabled);
         }
     }
@@ -962,17 +995,11 @@ private:
     /// when the local model has set_tangent_mode or set_fd_tangent.
     void configure_local_tangent_policy_(LocalModelT& local_model) const
     {
-        if constexpr (requires(LocalModelT& lm, TangentMode mode) {
-                          lm.set_tangent_mode(mode);
-                      }) {
+        if constexpr (TangentSelectable<LocalModelT>) {
             local_model.set_tangent_mode(
                 local_tangent_computation_mode_);
         }
-        if constexpr (requires(
-                          LocalModelT& lm,
-                          FdTangentOptions settings) {
-                          lm.set_fd_tangent(settings);
-                      }) {
+        if constexpr (FdTangentSettable<LocalModelT>) {
             local_model.set_fd_tangent(
                 local_fd_tangent_settings_);
         }
@@ -994,21 +1021,7 @@ private:
     {
         const auto element_id = model_.site(site_index).element_id;
 
-        if constexpr (
-            requires(LocalModelT& lm,
-                     std::span<const SectionKinematics> kins) {
-                { lm.has_layers() }
-                    -> std::convertible_to<bool>;
-                { lm.stations() }
-                    -> std::convertible_to<std::vector<double>>;
-                lm.drive_profile(kins);
-            }
-            && requires(MacroBridgeT& bridge,
-                        std::span<const double> stations) {
-                { bridge.extract_profile(
-                      std::size_t{}, stations) }
-                    -> std::convertible_to<std::vector<SectionKinematics>>;
-            })
+        if constexpr (LayerDriven<LocalModelT> && ProfileBridge<MacroBridgeT>)
         {
             if (local_model.has_layers()) {
                 const auto stations = local_model.stations();
@@ -1032,11 +1045,7 @@ private:
     /// step Δt [T].
     [[nodiscard]] bool macro_solver_supports_increment_control_() const
     {
-        if constexpr (requires(MacroSolverT& solver, double dp) {
-                          { solver.time_step() }
-                              -> std::convertible_to<double>;
-                          solver.set_time_step(dp);
-                      }) {
+        if constexpr (solve::StepSizeControllable<MacroSolverT>) {
             return true;
         } else {
             return false;
@@ -1047,31 +1056,18 @@ private:
     /// for static and dynamic macro solvers.
     [[nodiscard]] bool macro_solver_supports_time_step_control_() const
     {
-        if constexpr (requires(MacroSolverT& solver, double dt) {
-                          { solver.time_step() }
-                              -> std::convertible_to<double>;
-                          solver.set_time_step(dt);
-                      }) {
+        if constexpr (solve::StepSizeControllable<MacroSolverT>) {
             return true;
         } else {
             return false;
         }
     }
 
-    /// Increment of the next macro step, time_step() [T or -], or 0 when the macro solver has no
-    /// time_step(). The two constexpr branches test the same expression, so the second is never
-    /// taken.
+    /// Increment of the next macro step, time_step() [T or -], or 0 when the macro solver is no
+    /// solve::StepSizeReadable.
     [[nodiscard]] double macro_solver_current_increment_() const
     {
-        if constexpr (requires(MacroSolverT& solver) {
-                          { solver.time_step() }
-                              -> std::convertible_to<double>;
-                      }) {
-            return macro_solver_->time_step();
-        } else if constexpr (requires(MacroSolverT& solver) {
-                                 { solver.time_step() }
-                                     -> std::convertible_to<double>;
-                             }) {
+        if constexpr (solve::StepSizeReadable<MacroSolverT>) {
             return macro_solver_->time_step();
         } else {
             return 0.0;
@@ -1079,8 +1075,8 @@ private:
     }
 
     /// Sets the increment of the next macro step through set_time_step when increment > 0 and the
-    /// solver has set_time_step; otherwise does nothing. The two constexpr branches test the same
-    /// expression, so the second is never taken. The value stays set for the steps that follow.
+    /// solver is solve::StepSizeSettable; otherwise does nothing. The value stays set for the
+    /// steps that follow.
     ///
     /// \param increment  increment Δp [-] or time step Δt [T]
     void macro_solver_set_increment_(double increment)
@@ -1088,13 +1084,7 @@ private:
         if (!(increment > 0.0)) {
             return;
         }
-        if constexpr (requires(MacroSolverT& solver, double dt) {
-                          solver.set_time_step(dt);
-                      }) {
-            macro_solver_->set_time_step(increment);
-        } else if constexpr (requires(MacroSolverT& solver, double dp) {
-                                 solver.set_time_step(dp);
-                             }) {
+        if constexpr (solve::StepSizeSettable<MacroSolverT>) {
             macro_solver_->set_time_step(increment);
         }
     }
@@ -1160,10 +1150,7 @@ private:
                 configure_local_tangent_policy_(local_model);
 
                 update_local_model_kinematics_(local_model, i);
-                if constexpr (requires(LocalModelT& lm,
-                                        const SectionState& state) {
-                                  lm.set_macro_state(state);
-                              }) {
+                if constexpr (MacroAware<LocalModelT>) {
                     local_model.set_macro_state(macro_state);
                 }
 
@@ -1175,7 +1162,7 @@ private:
                 response.site = model_.site(i);
                 refresh_spectrum(response);
                 bool converged = true;
-                if constexpr (requires { result.converged; }) {
+                if constexpr (mat::ConvergenceReport<decltype(result)>) {
                     if (!result.converged) {
                         response.status = ResponseStatus::solve_failed;
                         converged = false;
@@ -1677,10 +1664,7 @@ private:
         const double macro_step_start_time = macro_solver_->time();
         double macro_trial_increment = 0.0;
         bool macro_trial_increment_available = false;
-        if constexpr (requires(MacroSolverT& solver) {
-                          { solver.time_step() }
-                              -> std::convertible_to<double>;
-                      }) {
+        if constexpr (solve::StepSizeReadable<MacroSolverT>) {
             macro_trial_increment = macro_solver_->time_step();
             macro_trial_increment_available = macro_trial_increment > 0.0;
         }
@@ -1727,9 +1711,7 @@ private:
                                           candidate,
                                       double requested_increment) -> bool {
                 macro_solver_->restore(macro_checkpoint);
-                if constexpr (requires(MacroSolverT& solver, double dp) {
-                                  solver.set_time_step(dp);
-                              }) {
+                if constexpr (solve::StepSizeSettable<MacroSolverT>) {
                     if (requested_increment > 0.0) {
                         macro_solver_->set_time_step(requested_increment);
                     }
@@ -1737,11 +1719,7 @@ private:
                 inject_or_clear_(candidate);
                 const auto macro_t0 = std::chrono::steady_clock::now();
                 bool ok = false;
-                if constexpr (requires(MacroSolverT& solver, double dp) {
-                                  { solver.time_step() }
-                                      -> std::convertible_to<double>;
-                                  solver.set_time_step(dp);
-                              }) {
+                if constexpr (solve::StepSizeControllable<MacroSolverT>) {
                     if (requested_increment > 0.0
                         && macro_step_target_time > macro_step_start_time)
                     {
@@ -1884,10 +1862,7 @@ private:
                     configure_local_tangent_policy_(local_model);
 
                     update_local_model_kinematics_(local_model, i);
-                    if constexpr (requires(LocalModelT& lm,
-                                            const SectionState& state) {
-                                      lm.set_macro_state(state);
-                                  }) {
+                    if constexpr (MacroAware<LocalModelT>) {
                         local_model.set_macro_state(macro_state);
                     }
 
@@ -1900,7 +1875,7 @@ private:
                     current[i].site = model_.site(i);
                     refresh_spectrum(current[i]);
                     bool converged = true;
-                    if constexpr (requires { result.converged; }) {
+                    if constexpr (mat::ConvergenceReport<decltype(result)>) {
                         if (!result.converged) {
                             current[i].status = ResponseStatus::solve_failed;
                             converged = false;
@@ -2211,11 +2186,7 @@ private:
             const auto attempt_hybrid_macro = [&]() -> bool {
                 const auto macro_t0 = std::chrono::steady_clock::now();
                 bool ok = false;
-                if constexpr (requires(MacroSolverT& solver, double dp) {
-                                  { solver.time_step() }
-                                      -> std::convertible_to<double>;
-                                  solver.set_time_step(dp);
-                              }) {
+                if constexpr (solve::StepSizeControllable<MacroSolverT>) {
                     if (macro_trial_increment > 0.0) {
                         macro_solver_->set_time_step(
                             macro_trial_increment);
