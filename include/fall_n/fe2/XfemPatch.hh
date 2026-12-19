@@ -652,7 +652,7 @@ public:
             model_ = std::make_unique<model_type>(*domain_, std::move(elements));
 
             for (PetscInt node_id : grid_->face_nodes(mesh::BoxFace::z_min)) {
-                model_->fix_node(static_cast<std::size_t>(node_id));
+                model_->fix(static_cast<std::size_t>(node_id));
             }
             top_face_nodes_ = grid_->face_nodes(mesh::BoxFace::z_max);
             for (PetscInt node_id : top_face_nodes_) {
