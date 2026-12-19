@@ -903,9 +903,9 @@ public:
 
     /// Sets u and u̇ from the initial conditions of a pattern.
     ///
-    /// Both vectors are zeroed; Pattern::apply_initial_displacement and apply_initial_velocity
-    /// write the listed nodes in local vectors, which are scattered to u and u̇ (INSERT_VALUES),
-    /// so values at constrained degrees of freedom drop out.
+    /// Both vectors are zeroed; Pattern::fill_initial writes the listed nodes in local vectors,
+    /// which are scattered to u and u̇ (INSERT_VALUES), so values at constrained degrees of
+    /// freedom drop out.
     ///
     /// \param bcs  the pattern; only read during the call
     void set_initial_conditions(const bc::Pattern<dim>& bcs) {
@@ -923,8 +923,7 @@ public:
         VecSet(u_local, 0.0);
         VecSet(v_local, 0.0);
 
-        bcs.apply_initial_displacement(u_local, *model_);
-        bcs.apply_initial_velocity(v_local, *model_);
+        bcs.fill_initial(u_local, v_local, *model_);
 
         DMLocalToGlobal(dm, u_local, INSERT_VALUES, u_);
         DMLocalToGlobal(dm, v_local, INSERT_VALUES, v_);

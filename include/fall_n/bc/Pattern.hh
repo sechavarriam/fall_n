@@ -230,9 +230,9 @@ struct UniformExcitation {
 
 /// Initial displacement and velocity of the first dim degrees of freedom of one node.
 ///
-/// Pattern::apply_initial_displacement and apply_initial_velocity write these values. Nodes
-/// without an InitialCondition start from rest at zero displacement, because
-/// DynamicAnalysis::set_initial_conditions zeroes both vectors before it writes them.
+/// Pattern::fill_initial writes these values. Nodes without an InitialCondition start from
+/// rest at zero displacement, because DynamicAnalysis::set_initial_conditions zeroes both
+/// vectors before it writes them.
 ///
 /// \tparam dim  number of components, the spatial dimension of the model
 template <std::size_t dim>
@@ -415,18 +415,21 @@ class Pattern {
     }
 
 
-    /// Writes the initial displacements u_0 of the listed nodes into a local vector.
+    /// Writes the initial displacements u_0 and velocities u̇_0 of the listed nodes into two
+    /// local vectors.
     ///
     /// Inserts the values (INSERT_VALUES) at the first min(dim, num_dofs()) degrees of freedom
-    /// of each node and assembles the vector. Entries of other nodes keep their values; the
-    /// caller zeroes the vector first.
+    /// of each node. It writes every displacement and assembles u_local, then writes every
+    /// velocity and assembles v_local. Entries of other nodes keep their values; the caller
+    /// zeroes the vectors first.
     ///
     /// \tparam ModelT   model type whose domain().node(id) returns a Node, such as Model
     /// \param u_local  local vector of the DM of the model [L]; modified, not owned
+    /// \param v_local  local vector of the DM of the model [L/T]; modified, not owned
     /// \param model    the model whose nodes the conditions name; only read
     /// \pre every condition names an existing node (not checked)
     template <typename ModelT>
-    void apply_initial_displacement(Vec u_local, ModelT& model) const
+    void fill_initial(Vec u_local, Vec v_local, ModelT& model) const
     {
         for (const auto& ic : initial_conditions_)
             write_translations(u_local, model.domain().node(ic.node_id), ic.displacement,
@@ -434,20 +437,7 @@ class Pattern {
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(u_local));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(u_local));
-    }
 
-
-    /// Writes the initial velocities u̇_0 of the listed nodes into a local vector.
-    ///
-    /// Same behavior as apply_initial_displacement.
-    ///
-    /// \tparam ModelT   model type whose domain().node(id) returns a Node, such as Model
-    /// \param v_local  local vector of the DM of the model [L/T]; modified, not owned
-    /// \param model    the model whose nodes the conditions name; only read
-    /// \pre every condition names an existing node (not checked)
-    template <typename ModelT>
-    void apply_initial_velocity(Vec v_local, ModelT& model) const
-    {
         for (const auto& ic : initial_conditions_)
             write_translations(v_local, model.domain().node(ic.node_id), ic.velocity,
                                INSERT_VALUES);

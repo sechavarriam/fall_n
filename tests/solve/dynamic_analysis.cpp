@@ -193,13 +193,21 @@ TEST_CASE("a nodal load on a node with rotations sets only the translations") {
     REQUIRE(VecRestoreArrayRead(f, &a) == 0);
 
     REQUIRE(VecSet(f, 7.0) == 0);
-    bcs.apply_initial_displacement(f, model);
+    Vec v;
+    REQUIRE(VecDuplicate(f, &v) == 0);
+    REQUIRE(VecSet(v, 7.0) == 0);
+    bcs.fill_initial(f, v, model);
     REQUIRE(VecGetArrayRead(f, &a) == 0);
     for (int k = 0; k < 3; ++k) CHECK(a[k] == doctest::Approx(0.1 * (k + 1)));
     for (int k = 3; k < 6; ++k) CHECK(a[k] == 7.0);   // rotations keep their values
     REQUIRE(VecRestoreArrayRead(f, &a) == 0);
+    REQUIRE(VecGetArrayRead(v, &a) == 0);
+    for (int k = 0; k < 3; ++k) CHECK(a[k] == 0.0);
+    for (int k = 3; k < 6; ++k) CHECK(a[k] == 7.0);
+    REQUIRE(VecRestoreArrayRead(v, &a) == 0);
 
     ISLocalToGlobalMappingDestroy(&map);
+    VecDestroy(&v);
     VecDestroy(&f);
 }
 
