@@ -326,12 +326,8 @@ TEST_CASE("revert after a converged SNES solve") {
     VecNorm(M.displacement(), NORM_2, &norm);
     CHECK(norm > 1e-14);
 
-    // Reverting all elements after convergence is safe.
-    CHECK_NOTHROW([&] {
-        for (auto& elem : M.elements()) {
-            elem.revert();
-        }
-    }());
+    // Reverting every element of the model after convergence is safe.
+    CHECK_NOTHROW(M.revert());
 }
 
 // =============================================================================

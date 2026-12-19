@@ -337,10 +337,8 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
     double eps_p_before = snap_before.has_equivalent_plastic_strain()
                         ? *snap_before.eps_bar_p : 0.0;
 
-    // ── Explicit revert ──
-    for (auto& elem : M.elements()) {
-        elem.revert();
-    }
+    // ── Explicit revert of every element ──
+    M.revert();
 
     // Revert restores the committed state, which the solver has already
     // committed, so nothing changes (idempotent).

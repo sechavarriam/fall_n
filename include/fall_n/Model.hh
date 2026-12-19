@@ -375,6 +375,29 @@ public:
         update_strains();
     }
 
+    /// Commits the material state of every element at the local field u_local.
+    ///
+    /// Each element advances its material history to the state at u_local (commit(u_local) of
+    /// the element). The vectors of the model do not change; an analysis that accepts a step
+    /// builds u_local from its solution and prescribed(), and copies it into displacement()
+    /// itself.
+    ///
+    /// \param u_local  local vector of the DM with the total displacement, prescribed values
+    ///                 included; borrowed
+    void commit(Vec u_local) {
+        for (auto& element : elements_) {
+            element.commit(u_local);
+        }
+    }
+
+    /// Returns the material state of every element to its last commit (revert() of the
+    /// element). The vectors of the model do not change.
+    void revert() {
+        for (auto& element : elements_) {
+            element.revert();
+        }
+    }
+
 private:
 
     /// Has every element set the number of degrees of freedom of its nodes.
