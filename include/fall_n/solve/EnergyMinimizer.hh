@@ -23,18 +23,6 @@
 
 namespace fall_n::solve {
 
-/// A solve::Backend that also reports the incremental potential between two states.
-///
-/// b.incremental_energy(u, u_ref) returns Π(u) − Π(u_ref) [F·L] at the applied control, with the
-/// committed history frozen, so that R = ∇Π and K_T = ∇²Π within a step.
-/// \tparam B  backend type, used through a non-const reference
-template <typename B>
-concept EnergyBackend =
-    Backend<B> &&
-    requires(B& b, Vec u, Vec u_ref) {
-        { b.incremental_energy(u, u_ref) } -> std::convertible_to<double>;
-    };
-
 /// Options of solve::EnergyMinimizer.
 struct EnergyOptions {
     /// TAO type name; "bntr" (TAOBNTR, the bounded Newton trust-region method, run here without

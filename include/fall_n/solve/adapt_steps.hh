@@ -196,12 +196,12 @@ make_record(
     return record;
 }
 
-/// Sets the solver's own pseudo-time step to increment when it has set_time_step(double), so
-/// that step_to covers the attempt in one increment; does nothing otherwise.
+/// Sets the solver's own pseudo-time step to increment when it is StepSizeSettable, so that
+/// step_to covers the attempt in one increment; does nothing otherwise.
 template <typename SolverT>
 void try_set_step(SolverT& solver, double increment)
 {
-    if constexpr (requires { solver.set_time_step(increment); }) {
+    if constexpr (StepSizeSettable<SolverT>) {
         solver.set_time_step(increment);
     }
 }

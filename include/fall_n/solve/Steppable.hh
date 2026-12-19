@@ -2,10 +2,11 @@
 
 /// \file
 /// Concepts of the analysis engines that advance one step at a time: solve::Steppable,
-/// solve::Checkpointable and solve::TrialControllable. Also solve::Handoff, the borrowed
-/// state that one engine passes to the next. NonlinearAnalysis, whose time axis is the
-/// control parameter p, and DynamicAnalysis, whose time axis is the physical time t, model
-/// the three concepts.
+/// solve::Checkpointable and solve::TrialControllable, and the step-size interface
+/// solve::StepSizeReadable, solve::StepSizeSettable and solve::StepSizeControllable. Also
+/// solve::Handoff, the borrowed state that one engine passes to the next. NonlinearAnalysis,
+/// whose time axis is the control parameter p, and DynamicAnalysis, whose time axis is the
+/// physical time t, model these concepts.
 
 #include <concepts>
 #include <petsc.h>
@@ -89,6 +90,36 @@ concept TrialControllable =
     { solver.set_commit_rule(enabled) } -> std::same_as<void>;
     { solver.commit() } -> std::same_as<void>;
 };
+
+/// Engine that reports the size of its next step through time_step(), convertible to double:
+/// the increment Δp of the control parameter [-] for NonlinearAnalysis, the time step Δt [T] for
+/// DynamicAnalysis.
+///
+/// fe2::Analysis reads the increment of the macro step through it.
+///
+/// \tparam S  engine type, used through a non-const reference
+template <typename S>
+concept StepSizeReadable = requires(S& solver) {
+    { solver.time_step() } -> std::convertible_to<double>;
+};
+
+/// Engine whose next step size is set through set_time_step(h), h a double: Δp [-] or Δt [T],
+/// as for StepSizeReadable.
+///
+/// solve::adapt_steps and fe2::Analysis size the next step through it.
+///
+/// \tparam S  engine type, used through a non-const reference
+template <typename S>
+concept StepSizeSettable = requires(S& solver, double h) { solver.set_time_step(h); };
+
+/// Engine whose step size is read and set, StepSizeReadable and StepSizeSettable.
+///
+/// fe2::Analysis shortens and restores the macro step through it. NonlinearAnalysis and
+/// DynamicAnalysis model it.
+///
+/// \tparam S  engine type, used through a non-const reference
+template <typename S>
+concept StepSizeControllable = StepSizeReadable<S> && StepSizeSettable<S>;
 
 
 /// State that one analysis engine hands to the next, such as a preload to a dynamic run.

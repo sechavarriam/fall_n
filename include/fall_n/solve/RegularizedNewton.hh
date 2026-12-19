@@ -3,7 +3,8 @@
 /// Natural-parameter continuation with a shifted Newton iteration per step:
 /// solve::RegularizedNewton solves (K_T + μI) δu = −R with μ scheduled by a solve::ShiftSchedule
 /// (solve::LevenbergMarquardt, solve::NoShift) and an optional solve::Deflation
-/// (solve::PowerDeflation), over a solve::Backend such as solve::AnalysisAdapter
+/// (solve::PowerDeflation), over a solve::Backend such as solve::AnalysisAdapter; an
+/// EnergyBackend adds the incremental potential that the energy line search reads
 /// [Levenberg1944_LeastSquares] [Marquardt1963_Algorithm] [KelleyKeyes1998_PseudoTransient].
 /// solve::ContinuationReport records a step of this engine and of solve::EnergyMinimizer.
 
@@ -214,6 +215,19 @@ concept Backend =
         b.residual(u, r);
         b.K_T(u, k);
         b.commit(u, p);
+    };
+
+/// A solve::Backend that also reports the incremental potential between two states.
+///
+/// b.incremental_energy(u, u_ref) returns Π(u) − Π(u_ref) [F·L] at the applied control, with the
+/// committed history frozen, so that R = ∇Π and K_T = ∇²Π within a step. solve::EnergyMinimizer
+/// requires it, and solve::RegularizedNewton runs its energy line search over such a backend.
+/// \tparam B  backend type, used through a non-const reference
+template <typename B>
+concept EnergyBackend =
+    Backend<B> &&
+    requires(B& b, Vec u, Vec u_ref) {
+        { b.incremental_energy(u, u_ref) } -> std::convertible_to<double>;
     };
 
 /// Options of solve::RegularizedNewton.
@@ -558,11 +572,8 @@ private:
                 };
                 bool accept_step = residual_accept(rnew);
                 // Energy line search (see RegularizedOptions::energy_search), compiled only
-                //  for a backend with incremental_energy.
-                if constexpr (requires(Backend& b, Vec x, Vec y) {
-                                  { b.incremental_energy(x, y) }
-                                      -> std::convertible_to<double>;
-                              }) {
+                //  for an EnergyBackend.
+                if constexpr (EnergyBackend<Backend>) {
                     if (cfg_.energy_search && accept_step) {
                         double alpha = 1.0;
                         double e =
