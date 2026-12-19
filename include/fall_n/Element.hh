@@ -18,6 +18,7 @@
 #include <Eigen/Core>
 
 #include <fall_n/FiniteElement.hh>
+#include <fall_n/elem/Capabilities.hh>
 #include <fall_n/elem/Mass.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/elem/PointRecord.hh>
@@ -173,8 +174,8 @@ class FEM_Element {
     /// Implementation of Interface for one element type T: holds the element by value and
     /// forwards every call to it.
     ///
-    /// For an optional member, a requires expression tests whether T provides it, and the
-    /// default of Interface applies otherwise. field_snapshots and point_snapshots are built
+    /// For an optional member, the concept of elem/Capabilities.hh that names it tests whether
+    /// T provides it, and the default of Interface applies otherwise. field_snapshots and point_snapshots are built
     /// here from T::material_points() when T has it.
     ///
     /// \tparam T  concrete element type, a model of FiniteElement
@@ -212,7 +213,7 @@ class FEM_Element {
 
         /// Forwards to T::gather when T has it; empty otherwise.
         Eigen::VectorXd gather(Vec u_local) override {
-            if constexpr (requires { element_.gather(u_local); })
+            if constexpr (Gathering<T>)
                 return element_.gather(u_local);
             else
                 return {};
@@ -220,7 +221,7 @@ class FEM_Element {
         /// Forwards to T::internal_force when T has it; empty otherwise.
         Eigen::VectorXd
         internal_force(const Eigen::VectorXd& u_e) override {
-            if constexpr (requires { element_.internal_force(u_e); })
+            if constexpr (LocalForce<T>)
                 return element_.internal_force(u_e);
             else
                 return {};
@@ -228,14 +229,14 @@ class FEM_Element {
         /// Forwards to T::K_T when T has it; empty otherwise.
         Eigen::MatrixXd
         K_T(const Eigen::VectorXd& u_e) override {
-            if constexpr (requires { element_.K_T(u_e); })
+            if constexpr (LocalTangent<T>)
                 return element_.K_T(u_e);
             else
                 return {};
         }
         /// Forwards to T::dofs when T has it; a static empty vector otherwise.
         const std::vector<PetscInt>& dofs() override {
-            if constexpr (requires { element_.dofs(); })
+            if constexpr (DofIndexed<T>)
                 return element_.dofs();
             else {
                 static const std::vector<PetscInt> empty;
@@ -245,29 +246,29 @@ class FEM_Element {
 
         /// Forwards to T::density when T has it; 0 otherwise.
         double density() const override {
-            if constexpr (requires { element_.density(); })
+            if constexpr (Inertial<const T>)
                 return element_.density();
             else
                 return 0.0;
         }
         /// Forwards to T::set_density when T has it; no operation otherwise.
         void set_density(double rho) override {
-            if constexpr (requires { element_.set_density(rho); })
+            if constexpr (DensitySettable<T>)
                 element_.set_density(rho);
         }
         /// Forwards to T::add_mass when T has it; no operation otherwise.
         void add_mass(Mat M) override {
-            if constexpr (requires { element_.add_mass(M); })
+            if constexpr (MassAssembling<T>)
                 element_.add_mass(M);
         }
         /// Forwards to T::set_lumping when T has it; no operation otherwise.
         void set_lumping(Lumping policy) override {
-            if constexpr (requires { element_.set_lumping(policy); })
+            if constexpr (LumpingSettable<T>)
                 element_.set_lumping(policy);
         }
         /// Forwards to T::lumping when T has it; Lumping::consistent otherwise.
         Lumping lumping() const override {
-            if constexpr (requires { element_.lumping(); })
+            if constexpr (LumpingReadable<const T>)
                 return element_.lumping();
             else
                 return Lumping::consistent;
@@ -276,7 +277,7 @@ class FEM_Element {
         /// Forwards to T::fields when T has it; empty otherwise.
         std::vector<PointRecord>
         fields(Vec u_local) const override {
-            if constexpr (requires { element_.fields(u_local); })
+            if constexpr (FieldReporting<const T>)
                 return element_.fields(u_local);
             else
                 return {};
@@ -287,7 +288,7 @@ class FEM_Element {
         /// diagnostics of the last constitutive evaluation of the Newton iteration are kept.
         std::vector<fall_n::mat::FieldSnapshot>
         field_snapshots() const override {
-            if constexpr (requires { element_.material_points(); }) {
+            if constexpr (MaterialPointed<const T>) {
                 std::vector<fall_n::mat::FieldSnapshot> out;
                 const auto& mps = element_.material_points();
                 out.reserve(mps.size());
@@ -315,7 +316,7 @@ class FEM_Element {
         ///                 reported_stress, and may be null otherwise
         std::vector<PointSnapshot>
         point_snapshots([[maybe_unused]] Vec u_local) const override {
-            if constexpr (requires { element_.material_points(); }) {
+            if constexpr (MaterialPointed<const T>) {
                 std::vector<PointSnapshot> out;
                 const auto& mps = element_.material_points();
                 out.reserve(mps.size());
@@ -323,15 +324,13 @@ class FEM_Element {
                 // These two flags are set and never read; the position is read in the loop.
                 [[maybe_unused]] bool has_geometry = false;
                 const void* geom_ptr = nullptr;
-                if constexpr (requires { element_.cell(); }) {
+                if constexpr (CellBound<const T>) {
                     geom_ptr = element_.cell();
                     has_geometry = true;
                 }
 
                 // u_local may be null: only the updated Lagrangian continuum reads it.
-                constexpr bool reports = requires(const Eigen::VectorXd& u) {
-                    element_.reported_stress(std::size_t{0}, u);
-                };
+                constexpr bool reports = StressReporting<const T>;
                 Eigen::VectorXd u_e;
                 if constexpr (reports)
                     u_e = element_.reported_stress_input(u_local);
@@ -341,7 +340,7 @@ class FEM_Element {
                     PointSnapshot snap;
 
                     // Position x(ξ_g) stored in the integration point g of the cell.
-                    if constexpr (requires { element_.cell(); }) {
+                    if constexpr (CellBound<const T>) {
                         const auto& gpts = element_.cell()->integration_points();
                         if (gp_idx < gpts.size()) {
                             snap.position = Eigen::Vector3d{
@@ -544,6 +543,15 @@ public:
 static_assert(FiniteElement<FEM_Element>,
     "FEM_Element must satisfy the FiniteElement concept");
 
+// The handle offers every optional member it forwards, so callers never probe it.
+static_assert(LocalKernel<FEM_Element>);
+static_assert(Gathering<FEM_Element> && LocalForce<FEM_Element> && LocalTangent<FEM_Element>
+              && DofIndexed<FEM_Element>);
+static_assert(Inertial<const FEM_Element> && DensitySettable<FEM_Element>
+              && MassAssembling<FEM_Element>);
+static_assert(LumpingSettable<FEM_Element> && LumpingReadable<const FEM_Element>);
+static_assert(FieldReporting<const FEM_Element>);
+
 }  // namespace fall_n::elem
 
 
@@ -678,53 +686,53 @@ class StructuralElement {
 
         /// Forwards to T::gather when T has it; empty otherwise.
         Eigen::VectorXd gather(Vec u_local) const override {
-            if constexpr (requires { element_.gather(u_local); })
+            if constexpr (Gathering<const T>)
                 return element_.gather(u_local);
             else return {};
         }
         /// Forwards to T::internal_force when T has it; empty otherwise.
         Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) override {
-            if constexpr (requires { element_.internal_force(u_e); })
+            if constexpr (LocalForce<T>)
                 return element_.internal_force(u_e);
             else return {};
         }
         /// Forwards to T::K_T when T has it; empty otherwise.
         Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) override {
-            if constexpr (requires { element_.K_T(u_e); })
+            if constexpr (LocalTangent<T>)
                 return element_.K_T(u_e);
             else return {};
         }
         /// Forwards to T::dofs when T has it; a static empty vector otherwise.
         const std::vector<PetscInt>& dofs() override {
-            if constexpr (requires { element_.dofs(); })
+            if constexpr (DofIndexed<T>)
                 return element_.dofs();
             else { static const std::vector<PetscInt> empty; return empty; }
         }
 
         /// Forwards to T::density when T has it; 0 otherwise.
         double density() const override {
-            if constexpr (requires { element_.density(); })
+            if constexpr (Inertial<const T>)
                 return element_.density();
             else return 0.0;
         }
         /// Forwards to T::set_density when T has it; no operation otherwise.
         void set_density(double rho) override {
-            if constexpr (requires { element_.set_density(rho); })
+            if constexpr (DensitySettable<T>)
                 element_.set_density(rho);
         }
         /// Forwards to T::add_mass when T has it; no operation otherwise.
         void add_mass(Mat M) override {
-            if constexpr (requires { element_.add_mass(M); })
+            if constexpr (MassAssembling<T>)
                 element_.add_mass(M);
         }
         /// Forwards to T::set_lumping when T has it; no operation otherwise.
         void set_lumping(Lumping policy) override {
-            if constexpr (requires { element_.set_lumping(policy); })
+            if constexpr (LumpingSettable<T>)
                 element_.set_lumping(policy);
         }
         /// Forwards to T::lumping when T has it; Lumping::consistent otherwise.
         Lumping lumping() const override {
-            if constexpr (requires { element_.lumping(); })
+            if constexpr (LumpingReadable<const T>)
                 return element_.lumping();
             else
                 return Lumping::consistent;
@@ -740,7 +748,7 @@ class StructuralElement {
         /// The mat::SectionSnapshot of every section of T, in order; empty when T has no
         /// sections().
         std::vector<fall_n::mat::SectionSnapshot> section_snapshots() const override {
-            if constexpr (requires { element_.sections(); }) {
+            if constexpr (Sectioned<const T>) {
                 const auto& secs = element_.sections();
                 std::vector<fall_n::mat::SectionSnapshot> result;
                 result.reserve(secs.size());
@@ -881,5 +889,14 @@ public:
 // The handle models FiniteElement, so Model and the analyses accept it as an element type.
 static_assert(FiniteElement<StructuralElement>,
     "StructuralElement must satisfy the FiniteElement concept");
+
+// The handle offers every optional member it forwards, so callers never probe it.
+static_assert(LocalKernel<StructuralElement>);
+static_assert(Gathering<const StructuralElement> && LocalForce<StructuralElement>
+              && LocalTangent<StructuralElement> && DofIndexed<StructuralElement>);
+static_assert(Inertial<const StructuralElement> && DensitySettable<StructuralElement>
+              && MassAssembling<StructuralElement>);
+static_assert(LumpingSettable<StructuralElement> && LumpingReadable<const StructuralElement>);
+static_assert(SectionReporting<const StructuralElement>);
 
 }  // namespace fall_n::elem

@@ -1,0 +1,225 @@
+#pragma once
+
+/// \file
+/// Optional capabilities of an element type beyond the protocol of fall_n::FiniteElement: the
+/// local kernel of the parallel assembly, mass, output records, material points, sections and
+/// the global displacement of frame elements. elem::FEM_Element and elem::StructuralElement
+/// forward a member when the held element models the concept that names it, Model calls it on
+/// the elements that have it, and the exporters and step triggers read it.
+///
+/// Each concept tests a mutable lvalue of E. A caller that holds a const element passes the
+/// const-qualified type, so that the concept sees the overloads the caller can call:
+/// elem::Inertial<const T> for a density read on a const element.
+
+#include <concepts>
+#include <cstddef>
+
+#include <petsc.h>
+
+#include <Eigen/Core>
+
+#include <fall_n/elem/Mass.hh>
+
+namespace fall_n::elem {
+
+/// Element type that declares the dimension of its space publicly, a static member dim
+/// convertible to std::size_t.
+///
+/// Model takes its spatial dimension from such an element type and from its constitutive space
+/// otherwise; elem::Truss, whose law works in the one-dimensional mat::Uniaxial, declares it.
+///
+/// \tparam E  element type
+template <typename E>
+concept Dimensional = requires { { E::dim } -> std::convertible_to<std::size_t>; };
+
+/// Element that reads its displacements u_e from a local vector of the DM through
+/// gather(u_local).
+///
+/// The handles forward gather when the held element models it.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept Gathering = requires(E& e, Vec u_local) { e.gather(u_local); };
+
+/// Element that computes its internal force f_e from its displacements u_e through
+/// internal_force(u_e), without writing to PETSc.
+///
+/// The handles forward internal_force when the held element models it.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept LocalForce = requires(E& e, const Eigen::VectorXd& u_e) { e.internal_force(u_e); };
+
+/// Element that computes its tangent stiffness K_e from its displacements u_e through
+/// K_T(u_e), without writing to PETSc.
+///
+/// The handles forward K_T when the held element models it.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept LocalTangent = requires(E& e, const Eigen::VectorXd& u_e) { e.K_T(u_e); };
+
+/// Element that lists the local indices of its degrees of freedom, the rows of u_e, through
+/// dofs().
+///
+/// The handles forward dofs when the held element models it.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept DofIndexed = requires(E& e) { e.dofs(); };
+
+/// Element with the whole local kernel of the parallel assembly: gather(u_local) and
+/// internal_force(u_e) return an Eigen::VectorXd, K_T(u_e) an Eigen::MatrixXd, and dofs()
+/// lists the indices.
+///
+/// NonlinearAnalysis evaluates the elements of such a type in parallel and adds their
+/// contributions afterwards; otherwise it calls add_internal_force and add_K_T one element
+/// after the other. elem::Continuum and the handles model it.
+///
+/// \tparam E  element type
+template <typename E>
+concept LocalKernel = requires(E& e, Vec u_local, const Eigen::VectorXd& u_e) {
+    { e.gather(u_local) } -> std::same_as<Eigen::VectorXd>;
+    { e.internal_force(u_e) } -> std::same_as<Eigen::VectorXd>;
+    { e.K_T(u_e) } -> std::same_as<Eigen::MatrixXd>;
+    e.dofs();
+};
+
+/// Element with a mass density ρ [M/L³], read through density().
+///
+/// The handles forward density when the held element models it and report 0 otherwise.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept Inertial = requires(E& e) { e.density(); };
+
+/// Element whose mass density ρ [M/L³] is set through set_density(rho).
+///
+/// Model::set_density and the handles set it on the elements that model it.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept DensitySettable = requires(E& e, double rho) { e.set_density(rho); };
+
+/// Element that adds its mass matrix M_e into a global matrix through add_mass(M).
+///
+/// Model::assemble_mass and the handles call it on the elements that model it.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept MassAssembling = requires(E& e, Mat M) { e.add_mass(M); };
+
+/// Element whose form of the mass matrix is chosen through set_lumping(policy), an
+/// elem::Lumping.
+///
+/// Model::set_lumping and the handles set it on the elements that model it.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept LumpingSettable = requires(E& e, Lumping policy) { e.set_lumping(policy); };
+
+/// Element that reports the form of its mass matrix through lumping().
+///
+/// The handles forward lumping when the held element models it and report
+/// Lumping::consistent otherwise.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept LumpingReadable = requires(E& e) { e.lumping(); };
+
+/// Element that writes one output record per integration point through fields(u_local), u_local
+/// a local vector of the DM.
+///
+/// elem::FEM_Element forwards fields, and the VTK model exporter reads the integration-point
+/// fields of an element without material points through it.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept FieldReporting = requires(E& e, Vec u_local) { e.fields(u_local); };
+
+/// Element that exposes its material points, mat::Material instances, through
+/// material_points().
+///
+/// elem::FEM_Element builds its field and point snapshots from them, Model::snapshot copies
+/// their strain and stress, and the VTK model exporter projects their fields.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept MaterialPointed = requires(E& e) { e.material_points(); };
+
+/// Element bound to a mesh cell, returned as a pointer through cell().
+///
+/// elem::FEM_Element places the point snapshots at the integration points of the cell, and the
+/// VTK model exporter checks that every element has one.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept CellBound = requires(E& e) { e.cell(); };
+
+/// Element that reports the stress paired with the stored strain of a material point,
+/// reported_stress(gp, u_e), from its displacements u_e.
+///
+/// The updated Lagrangian continuum reports σ in the current configuration this way. Model,
+/// elem::FEM_Element and the VTK model exporter read the stress through it; for the other
+/// elements they evaluate the law at the stored strain.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept StressReporting = requires(E& e, const Eigen::VectorXd& u_e) {
+    e.reported_stress(std::size_t{0}, u_e);
+};
+
+/// Element that exposes its material sections through sections().
+///
+/// elem::StructuralElement builds its section snapshots from them.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept Sectioned = requires(E& e) { e.sections(); };
+
+/// Element that reports a mat::SectionSnapshot per section through section_snapshots().
+///
+/// elem::StructuralElement models it. The damage triggers of solve evaluate only the elements
+/// that model it.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept SectionReporting = requires(E& e) { e.section_snapshots(); };
+
+/// Element that interpolates its total displacement in global axes at a natural coordinate xi
+/// of type Xi, global_displacement(xi, u_local), from a local vector of the DM.
+///
+/// The VTK frame exporter warps beams (Xi = double) and shells (Xi = std::array<double, 2>)
+/// with it, so that the corotational rigid motion is kept, and reads the local degrees of
+/// freedom otherwise. elem::Beam and elem::Shell model it.
+///
+/// \tparam E   element type, const-qualified for a const element
+/// \tparam Xi  natural coordinate type
+template <typename E, typename Xi>
+concept DisplacementSource = requires(E& e, const Xi& xi, Vec u_local) {
+    e.global_displacement(xi, u_local);
+};
+
+/// Element that names the physical group of its cell through group().
+///
+/// Model::set_density reads the density of an element from the group when the element models
+/// it.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept Grouped = requires(E& e) { e.group(); };
+
+/// Element that recomputes the strain of its material points from the displacements of a
+/// model of type ModelType through set_material_point_state(model), without committing.
+///
+/// Model::update_strains calls it on every element when the element type models it.
+/// elem::Continuum models it.
+///
+/// \tparam E          element type
+/// \tparam ModelType  model type that holds the displacements
+template <typename E, typename ModelType>
+concept StrainUpdating = requires(E& e, ModelType& model) {
+    e.set_material_point_state(model);
+};
+
+}  // namespace fall_n::elem

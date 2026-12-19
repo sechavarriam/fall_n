@@ -6,11 +6,12 @@
 
 #include <fall_n/elem/MaterialSection.hh>
 #include <fall_n/elem/Beam.hh>
+#include <fall_n/elem/Mass.hh>
+#include <fall_n/elem/Capabilities.hh>
 #include <fall_n/elem/MaterialPoint.hh>
 #include <fall_n/elem/PointRecord.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/elem/FrameBuilder.hh>
-#include <fall_n/elem/Mass.hh>
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/elem/Truss.hh>

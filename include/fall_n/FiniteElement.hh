@@ -23,7 +23,7 @@ namespace fall_n {
 ///
 /// The kinematic operators (B, N), the material points and the output stay out of the
 /// protocol: each element type defines its own. Optional capabilities (local-vector assembly,
-/// mass, output) are detected with requires expressions where they are used.
+/// mass, output) are the concepts of elem/Capabilities.hh, tested where they are used.
 ///
 /// \tparam E  element type; in the requirements e is a mutable element and ce a const one
 template <typename E>
