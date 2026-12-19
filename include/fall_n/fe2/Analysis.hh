@@ -1060,17 +1060,6 @@ private:
         }
     }
 
-    /// Same test as macro_solver_supports_increment_control_: the step-size interface is one
-    /// for static and dynamic macro solvers.
-    [[nodiscard]] bool macro_solver_supports_time_step_control_() const
-    {
-        if constexpr (solve::StepSizeControllable<MacroSolverT>) {
-            return true;
-        } else {
-            return false;
-        }
-    }
-
     /// Increment of the next macro step, time_step() [T or -], or 0 when the macro solver is no
     /// solve::StepSizeReadable.
     [[nodiscard]] double macro_solver_current_increment_() const
@@ -1101,8 +1090,7 @@ private:
     /// step-size interface.
     [[nodiscard]] bool macro_solver_supports_one_way_cutback_() const
     {
-        return macro_solver_supports_time_step_control_()
-            || macro_solver_supports_increment_control_();
+        return macro_solver_supports_increment_control_();
     }
 
     /// Solves every local model once at the current macro state, through the executor.
