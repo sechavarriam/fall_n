@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <array>
+#include <format>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -297,12 +298,20 @@ public:
   /// Binds material point g to integration point g of the cell, for every g; the constructor
   /// with a material calls it.
   ///
-  /// \pre the cell has placed its integration points and there are no more material points
-  ///      than integration points (not checked)
-  constexpr inline auto bind_points() noexcept{
+  /// \throws std::logic_error when the element has more material points than the cell has
+  ///         integration points, as before the cell places them (Domain::build or
+  ///         Domain::setup_integration_points)
+  constexpr inline auto bind_points(){
+    auto& points = geometry_->integration_points();
+    if (material_points_.size() > points.size()) {
+      throw std::logic_error(std::format(
+          "fall_n::elem::Continuum::bind_points: the cell has {} integration points for {} "
+          "material points; place them first with Domain::build() or "
+          "Domain::setup_integration_points()", points.size(), material_points_.size()));
+    }
     std::size_t count{0};
     for (auto &point : material_points_){
-      point.bind(geometry_->integration_points()[count++]);
+      point.bind(points[count++]);
     }
   };
 
@@ -708,9 +717,10 @@ public:
   /// Element with one copy of material per integration point, bound to the integration
   /// points of the cell.
   ///
-  /// \param geometry  cell of the element, not owned; it must outlive the element and have
-  ///                  placed its integration points (not checked)
+  /// \param geometry  cell of the element, not owned; it must outlive the element
   /// \param material  material copied into every material point
+  /// \throws std::logic_error when the cell has not placed its integration points
+  ///         (bind_points)
   Continuum(fall_n::mesh::Cell<dim> *geometry, material_type material) : geometry_{geometry}{
     const auto n_gp = geometry_->num_points();
     material_points_.reserve(n_gp);
