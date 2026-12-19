@@ -552,7 +552,7 @@ public:
         if (!sub.rebar_embeddings.empty()) {
             const auto num_bars = sub.rebar_diameters.size();
             penalty.setup(sub.domain, sub.grid, sub.rebar_embeddings,
-                          num_bars, penalty_alpha_(), /*skip_minz_maxz=*/true,
+                          num_bars, penalty_alpha_(), rc::BarEnds::free,
                           sub.grid.hex);
         }
 

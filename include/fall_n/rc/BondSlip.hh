@@ -628,6 +628,14 @@ inline void add_stiffness(
 
 namespace fall_n::rc {
 
+/// Whether RebarTie::setup ties the end nodes of every bar to the host.
+enum class BarEnds {
+    /// The end nodes at z = 0 and z = length stay untied. The default.
+    free,
+    /// The end nodes are tied like every other bar node.
+    tied
+};
+
 /// Penalty ties of embedded bar nodes to the displacement interpolated by their hexahedral host.
 ///
 /// setup() builds one Tie per bar node that has DOFs. add_internal_force() and add_tangent()
@@ -657,8 +665,8 @@ public:
     /// \param embeddings      host cell and natural coordinates of every bar node
     /// \param num_bars        number of longitudinal bars [-]
     /// \param alpha           penalty stiffness α per node [F/L]
-    /// \param skip_minz_maxz  true leaves the end nodes of every bar, at z = 0 and z = length,
-    ///                        untied
+    /// \param ends            whether the end nodes of every bar, at z = 0 and z = length, are
+    ///                        tied; BarEnds::free, the default, leaves them untied
     /// \param order           kind of hexahedral cell of the host mesh, grid.hex
     /// \pre embeddings has at least num_bars · (step · num_cells_z + 1) entries (checked)
     /// \pre order equals grid.hex (not checked)
@@ -668,7 +676,7 @@ public:
                const std::vector<Embedding>& embeddings,
                std::size_t num_bars,
                double alpha,
-               bool skip_minz_maxz = true,
+               BarEnds ends = BarEnds::free,
                mesh::Hex order = mesh::Hex::hex27)
     {
         alpha_ = alpha;
@@ -680,7 +688,7 @@ public:
 
         for (std::size_t bar = 0; bar < num_bars; ++bar) {
             for (std::size_t iz = 0; iz < rebar_nodes_per_bar; ++iz) {
-                if (skip_minz_maxz &&
+                if (ends == BarEnds::free &&
                     (iz == 0 || iz + 1 == rebar_nodes_per_bar)) {
                     continue;
                 }
