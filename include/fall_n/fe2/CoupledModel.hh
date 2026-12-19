@@ -45,6 +45,30 @@ public:
     explicit CoupledModel(MacroBridgeT macro_bridge)
         : macro_bridge_{std::move(macro_bridge)} {}
 
+    /// Coupled model with one site per entry of locals, in the order of locals.
+    ///
+    /// Each entry pairs the coupling site with the local model that represents it, as add()
+    /// takes them. Both template arguments deduce:
+    ///
+    /// \code
+    /// std::vector<std::pair<fe2::Site, Local>> locals;
+    /// locals.emplace_back(bridge.find_site(element_id), std::move(local));
+    /// fe2::CoupledModel sites{bridge, std::move(locals)};
+    /// \endcode
+    ///
+    /// \param macro_bridge  bridge to the macro model, moved in
+    /// \param locals        site and local model of every coupling site, moved in
+    CoupledModel(MacroBridgeT macro_bridge,
+                 std::vector<std::pair<Site, LocalModelT>> locals)
+        : macro_bridge_{std::move(macro_bridge)}
+    {
+        sites_.reserve(locals.size());
+        local_models_.reserve(locals.size());
+        for (auto& [site, model] : locals) {
+            add(std::move(site), std::move(model));
+        }
+    }
+
     /// Appends a coupling site and the local model that represents it.
     ///
     /// \param site   section integration point of the macro beam, moved in

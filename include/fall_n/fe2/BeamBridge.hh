@@ -31,14 +31,24 @@ namespace fall_n::fe2 {
 /// generalized strain e and its resultants s pair as the power sᵀė, in the component order
 /// [ε₀, κ_y, κ_z, γ_y, γ_z, θ_x′] and [N, M_y, M_z, V_y, V_z, T].
 ///
+/// On a model that stores its beams by value both template arguments deduce from the model,
+/// and on a model of type-erased elements the beam type is written out:
+///
+/// \code
+/// fe2::BeamBridge bridge{model};  // fe2::BeamBridge<decltype(model), element_type>
+/// fe2::BeamBridge<FrameModel, elem::Beam<mat::Timoshenko3D, 3>> frame_bridge{frame};
+/// \endcode
+///
 /// \tparam MacroModelT   model with elements() and displacement() (Vec of the model DOFs):
 ///                       a Model of BeamElementT, built from (domain, material) like any
 ///                       other model, or a model of type-erased elements with as<T>(), such
 ///                       as FrameModel
 /// \tparam BeamElementT  beam element that models BeamInterpolable and provides num_points(),
 ///                       xi(gp), local_dofs(Vec), point_resultants, override_tangent,
-///                       override_forces and clear_overrides
-template <typename MacroModelT, typename BeamElementT>
+///                       override_forces and clear_overrides; MacroModelT::element_type by
+///                       default, which fits a model that stores its beams by value
+template <typename MacroModelT,
+          typename BeamElementT = typename MacroModelT::element_type>
 class BeamBridge {
     /// Macro model; not owned, never null.
     MacroModelT* model_{nullptr};
