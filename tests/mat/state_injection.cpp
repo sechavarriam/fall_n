@@ -27,7 +27,8 @@ static bool approx_eq(double a, double b, double tol = 1e-12) {
 // Cycle a steel through several reversals, extract its state, inject it into a
 // fresh steel with the same parameters and compare both responses.
 TEST_CASE("Menegotto-Pinto steel state round trip") {
-    fall_n::mat::MenegottoPinto steel(200000.0, 420.0, 0.01, 20.0, 18.5, 0.15);
+    fall_n::mat::MenegottoPinto steel{{.E = 200000.0, .fy = 420.0, .b = 0.01, .R0 = 20.0,
+                                       .cR1 = 18.5, .cR2 = 0.15}};
 
     // Cycle through several reversals
     const double ey = 420.0 / 200000.0;  // yield strain
@@ -49,7 +50,8 @@ TEST_CASE("Menegotto-Pinto steel state round trip") {
     CHECK(state.yielded);
     CHECK(state.eps_p_max > 0.0);
 
-    fall_n::mat::MenegottoPinto steel2(200000.0, 420.0, 0.01, 20.0, 18.5, 0.15);
+    fall_n::mat::MenegottoPinto steel2{{.E = 200000.0, .fy = 420.0, .b = 0.01, .R0 = 20.0,
+                                        .cR1 = 18.5, .cR2 = 0.15}};
     steel2.set_state(state);
 
     // Stress and tangent agree at several test strains.
@@ -107,7 +109,7 @@ TEST_CASE("Ko-Bathe 3D concrete state round trip") {
 
 TEST_CASE("type-erased state injection through Material") {
     // Cycle a raw steel to build state.
-    fall_n::mat::MenegottoPinto raw_steel(200000.0, 420.0, 0.01);
+    fall_n::mat::MenegottoPinto raw_steel{{.E = 200000.0, .fy = 420.0, .b = 0.01}};
 
     const double ey = 420.0 / 200000.0;
     std::vector<double> strains = {0.0, 3.0*ey, -2.0*ey, 5.0*ey};
@@ -120,7 +122,8 @@ TEST_CASE("type-erased state injection through Material") {
 
     // A type-erased Material<UniaxialMaterial> built from a fresh steel.
     fall_n::Material<fall_n::mat::Uniaxial> mat{
-        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{200000.0, 420.0, 0.01},
+        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{{
+                .E = 200000.0, .fy = 420.0, .b = 0.01}},
         fall_n::mat::InelasticUpdate{}
     };
 

@@ -114,7 +114,8 @@ namespace {
 fall_n::Material<fall_n::mat::Uniaxial> steel_bar()
 {
     return fall_n::Material<fall_n::mat::Uniaxial>{
-        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{200000.0, 420.0, 0.01},
+        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{{
+                .E = 200000.0, .fy = 420.0, .b = 0.01}},
         fall_n::mat::InelasticUpdate{}};
 }
 

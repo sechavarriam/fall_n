@@ -64,9 +64,10 @@ double stress_scalar(const fall_n::mat::Stress<1>& stress) {
 }
 
 std::vector<fall_n::mat::CurveSample> sample_menegotto_curve() {
-    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{
-        200000.0, 420.0, 0.01
-    };
+    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{{
+        .E = 200000.0,
+        .fy = 420.0,
+        .b = 0.01}};
 
     const auto protocol = make_uniaxial_protocol(
         {0.0, 0.012, -0.010, 0.018, -0.006, 0.0},
@@ -77,7 +78,8 @@ std::vector<fall_n::mat::CurveSample> sample_menegotto_curve() {
 }
 
 std::vector<fall_n::mat::CurveSample> sample_kent_park_curve() {
-    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{30.0, 3.0};
+    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{{
+            .fc = 30.0, .ft = 3.0}};
 
     const auto protocol = make_uniaxial_protocol(
         {0.0, -0.0045, -0.0010, 0.0003, -0.0060, 0.0},

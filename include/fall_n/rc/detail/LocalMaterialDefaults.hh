@@ -130,7 +130,8 @@ public:
 
     Material<mat::Uniaxial> create() const override
     {
-        mat::MenegottoPinto steel_impl{E_, fy_, b_, R0_, cR1_, cR2_};
+        mat::MenegottoPinto steel_impl{{.E = E_, .fy = fy_, .b = b_, .R0 = R0_, .cR1 = cR1_,
+                                        .cR2 = cR2_}};
         mat::InelasticMaterial<mat::MenegottoPinto> steel_inst{std::move(steel_impl)};
         return Material<mat::Uniaxial>{
             std::move(steel_inst), mat::InelasticUpdate{}};

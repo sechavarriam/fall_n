@@ -191,14 +191,14 @@ fall_n::mat::FiberSection3D fiber_section() {
     constexpr int ny = 4;
     constexpr int nz = 6;
     const fall_n::mat::KentParkParameters tension{
-        .ft = 3.0, .softening = 10.0, .residual_tangent = 0.0};
+        .fc = 30.0, .ft = 3.0, .softening = 10.0, .residual_tangent = 0.0};
     std::vector<fall_n::mat::Fiber> fibers;
     for (int iy = 0; iy < ny; ++iy) {
         for (int iz = 0; iz < nz; ++iz) {
             const double y = -0.5 * width + (iy + 0.5) * width / ny;
             const double z = -0.5 * depth + (iz + 0.5) * depth / nz;
             fall_n::Material<fall_n::mat::Uniaxial> concrete{
-                fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::StrainHistory>{30.0, tension},
+                fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::StrainHistory>{tension},
                 fall_n::mat::InelasticUpdate{}};
             fibers.emplace_back(y, z, width * depth / (ny * nz), std::move(concrete));
         }
@@ -206,7 +206,8 @@ fall_n::mat::FiberSection3D fiber_section() {
     for (const double y : {-0.11, 0.11}) {
         for (const double z : {-0.21, 0.21}) {
             fall_n::Material<fall_n::mat::Uniaxial> steel{
-                fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::StrainHistory>{200000.0, 420.0, 0.01},
+                fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::StrainHistory>{{
+                        .E = 200000.0, .fy = 420.0, .b = 0.01}},
                 fall_n::mat::InelasticUpdate{}};
             fibers.emplace_back(y, z, 3.1416e-4, std::move(steel));
         }
@@ -363,7 +364,7 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
         const double ey = 420.0 / 200000.0;
         check_law<fall_n::mat::Uniaxial>(
             {"Menegotto-Pinto steel",
-             fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{200000.0, 420.0, 0.01},
+             fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{{.E = 200000.0, .fy = 420.0, .b = 0.01}},
                                         fall_n::mat::InelasticUpdate{}},
              {strain1(3.0 * ey), strain1(-2.0 * ey)},
              strain1(0.5 * ey),
@@ -371,11 +372,11 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
     }
     SUBCASE("Kent-Park concrete") {
         const fall_n::mat::KentParkParameters tension{
-            .ft = 3.0, .softening = 10.0,
+            .fc = 30.0, .ft = 3.0, .softening = 10.0,
             .transition = 0.25};
         check_law<fall_n::mat::Uniaxial>(
             {"Kent-Park concrete",
-             fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::InelasticMaterial<fall_n::mat::KentPark>{30.0, tension},
+             fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::InelasticMaterial<fall_n::mat::KentPark>{tension},
                                         fall_n::mat::InelasticUpdate{}},
              {strain1(-2.5e-3), strain1(6.0e-4)},
              strain1(-2.0e-3),  // on the unloading line, which a deeper compression moves

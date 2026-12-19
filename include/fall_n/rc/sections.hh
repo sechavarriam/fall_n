@@ -141,14 +141,12 @@ void add_rebar_fibers(
 /// Menegotto–Pinto cyclic steel law with the inelastic update
 /// [MenegottoPinto1973_SteelHysteresis].
 ///
-/// \param E   Young's modulus E_s [F/L²]
-/// \param fy  yield stress f_y [F/L²]
-/// \param b   strain-hardening ratio b, hardening modulus over E_s [-]
+/// \param steel  constants of the steel, for example {.E = 200000.0, .fy = 420.0, .b = 0.01}
 /// \return the fiber material, with a virgin history
 inline Material<mat::Uniaxial>
-make_steel_fiber_material(double E, double fy, double b) {
+make_steel_fiber_material(const mat::MenegottoPintoParameters& steel) {
     return Material<mat::Uniaxial>{
-        mat::InelasticMaterial<mat::MenegottoPinto>{E, fy, b},
+        mat::InelasticMaterial<mat::MenegottoPinto>{steel},
         mat::InelasticUpdate{}
     };
 }
@@ -163,76 +161,19 @@ make_elastic_uniaxial_material(double E) {
     return Material<mat::Uniaxial>{std::move(elastic_inst), mat::ElasticUpdate{}};
 }
 
-/// Unconfined Kent–Park concrete with the tensile strength f_t = 0.10 f'c
-/// [KentPark1971_FlexuralMembersConfinedConcrete].
+/// Kent–Park concrete with the inelastic update [KentPark1971_FlexuralMembersConfinedConcrete].
 ///
-/// The other tension parameters keep the defaults of KentParkParameters, so the tensile stress
-/// drops to zero at the cracking strain.
+/// ρ_s = 0 gives unconfined concrete. ρ_s > 0 raises the strength to K f'c,
+/// K = 1 + ρ_s f_yh/f'c, and the slope of the descending branch depends on
+/// ε_50h = 0.75 ρ_s √(h'/s_h). An empty f_t selects f_t = 0.10 f'c.
 ///
-/// \param fpc  compressive strength f'c [F/L²], in MPa
+/// \param concrete  constants of the concrete, for example {.fc = 30.0} or
+///                  {.fc = 30.0, .rho_s = 0.01, .fy_hoop = 420.0, .h_core = 0.25, .s_hoop = 0.1}
 /// \return the fiber material with the inelastic update, with a virgin history
 inline Material<mat::Uniaxial>
-make_unconfined_concrete(double fpc) {
+make_concrete(const mat::KentParkParameters& concrete) {
     return Material<mat::Uniaxial>{
-        mat::InelasticMaterial<mat::KentPark>{fpc, 0.10 * fpc},
-        mat::InelasticUpdate{}
-    };
-}
-
-/// Unconfined Kent–Park concrete with the given tension branch.
-///
-/// \param fpc      compressive strength f'c [F/L²], in MPa
-/// \param tension  tension branch; tension.ft ≤ 0 selects f_t = 0.10 f'c
-/// \return the fiber material with the inelastic update, with a virgin history
-inline Material<mat::Uniaxial>
-make_unconfined_concrete(double fpc, mat::KentParkParameters tension) {
-    if (tension.ft <= 0.0) {
-        tension.ft = 0.10 * fpc;
-    }
-    return Material<mat::Uniaxial>{
-        mat::InelasticMaterial<mat::KentPark>{fpc, tension},
-        mat::InelasticUpdate{}
-    };
-}
-
-/// Confined Kent–Park concrete with the tensile strength f_t = 0.10 f'c
-/// [KentPark1971_FlexuralMembersConfinedConcrete].
-///
-/// The confinement raises the strength to K f'c, K = 1 + ρ_s f_yh/f'c, and the slope of the
-/// descending branch depends on ε_50h = 0.75 ρ_s √(h'/s_h). The other tension parameters keep
-/// the defaults of KentParkParameters.
-///
-/// \param fpc      compressive strength f'c of the unconfined concrete [F/L²], in MPa
-/// \param rho_s    volume of transverse steel over volume of the confined core ρ_s [-]
-/// \param fyh      yield stress f_yh of the transverse steel [F/L²], in MPa
-/// \param h_prime  width h' of the confined core [L]
-/// \param sh       spacing s_h of the hoops [L]
-/// \return the fiber material with the inelastic update, with a virgin history
-inline Material<mat::Uniaxial>
-make_confined_concrete(double fpc, double rho_s,
-                       double fyh, double h_prime, double sh) {
-    return Material<mat::Uniaxial>{
-        mat::InelasticMaterial<mat::KentPark>{fpc, 0.10 * fpc, rho_s, fyh, h_prime, sh},
-        mat::InelasticUpdate{}
-    };
-}
-
-/// Confined Kent–Park concrete with the given tension branch.
-///
-/// Same as the overload without tension parameters; tension.ft ≤ 0 selects f_t = 0.10 f'c.
-inline Material<mat::Uniaxial>
-make_confined_concrete(double fpc,
-                       mat::KentParkParameters tension,
-                       double rho_s,
-                       double fyh,
-                       double h_prime,
-                       double sh) {
-    if (tension.ft <= 0.0) {
-        tension.ft = 0.10 * fpc;
-    }
-    return Material<mat::Uniaxial>{
-        mat::InelasticMaterial<mat::KentPark>{
-            fpc, tension, rho_s, fyh, h_prime, sh},
+        mat::InelasticMaterial<mat::KentPark>{concrete},
         mat::InelasticUpdate{}
     };
 }
@@ -325,28 +266,29 @@ make_section(const ColumnSpec& s) {
     const double J  = torsion_constant(s.b, s.h);
     const double y_core = 0.5 * s.b - s.cover;
     const double z_core = 0.5 * s.h - s.cover;
-    const mat::KentParkParameters concrete_tension{
-        .ft = s.concrete_ft_ratio * s.fpc,
+    const double ft = s.concrete_ft_ratio * s.fpc;
+    const mat::KentParkParameters cover{
+        .fc = s.fpc,
+        .ft = ft > 0.0 ? std::optional<double>{ft} : std::nullopt,
         .softening = s.concrete_tension_softening_multiplier,
         .residual_tangent = s.concrete_tension_residual_tangent_ratio,
         .transition = s.concrete_tension_transition_multiplier,
     };
+    mat::KentParkParameters core = cover;
+    core.rho_s = s.rho_s;
+    core.fy_hoop = s.tie_fy;
+    core.h_core = 2.0 * std::min(y_core, z_core);
+    core.s_hoop = s.tie_spacing;
 
     auto fibers = make_fibers(
         s,
-        [&] { return make_unconfined_concrete(s.fpc, concrete_tension); },
+        [&] { return make_concrete(cover); },
+        [&] { return make_concrete(core); },
         [&] {
-            return make_confined_concrete(
-                s.fpc,
-                concrete_tension,
-                s.rho_s,
-                s.tie_fy,
-                2.0 * std::min(y_core, z_core),
-                s.tie_spacing);
-        },
-        [&] {
-            return make_steel_fiber_material(
-                s.steel_E, s.steel_fy, s.steel_b);
+            return make_steel_fiber_material({
+                .E = s.steel_E,
+                .fy = s.steel_fy,
+                .b = s.steel_b});
         });
 
     mat::FiberSection3D section(Gc, s.ky, s.kz, J, std::move(fibers));
@@ -446,7 +388,7 @@ make_rc_rect_column_section(const RCRectColumnSpec& s) {
     const double z_core = z_edge - s.cover;
 
     // Cover concrete (4 patches)
-    auto unconfined = [&] { return make_unconfined_concrete(s.fpc); };
+    auto unconfined = [&] { return make_concrete({.fc = s.fpc}); };
 
     add_patch_fibers(fibers, -y_edge, y_edge, 10, -z_edge, -z_core, 2,
                      mat::FiberRole::unconfined, unconfined);
@@ -462,10 +404,11 @@ make_rc_rect_column_section(const RCRectColumnSpec& s) {
         fibers, -y_core, y_core, 8, -z_core, z_core, 6,
         mat::FiberRole::confined,
         [&] {
-            return make_confined_concrete(
-                s.fpc, s.rho_s, s.tie_fy,
-                2.0 * std::min(y_core, z_core),
-                s.tie_spacing);
+            return make_concrete({.fc = s.fpc,
+                                  .rho_s = s.rho_s,
+                                  .fy_hoop = s.tie_fy,
+                                  .h_core = 2.0 * std::min(y_core, z_core),
+                                  .s_hoop = s.tie_spacing});
         });
 
     // 12-bar reinforcement pattern:
@@ -582,7 +525,7 @@ make_section(const BeamSpec& s) {
     const double y_core = y_edge - s.cover;
     const double z_core = z_edge - s.cover;
 
-    auto unconfined = [&] { return make_unconfined_concrete(s.fpc); };
+    auto unconfined = [&] { return make_concrete({.fc = s.fpc}); };
 
     // Cover and core — all unconfined for beams
     add_patch_fibers(fibers, -y_edge, y_edge, 6, -z_edge, -z_core, 2,

@@ -1,0 +1,54 @@
+// Checks the default of every field of the parameter and option structures of the material laws,
+// value by value, and that a law built from a structure keeps its values.
+
+#include <stdexcept>
+
+#include "doctest.h"
+
+#include <fall_n/mat/KentPark.hh>
+#include <fall_n/mat/MenegottoPinto.hh>
+
+TEST_CASE("MenegottoPintoParameters defaults are the curvature and hardening defaults of the law") {
+    const fall_n::mat::MenegottoPintoParameters defaults{};
+    // E, fy and b have no default; R0, cR1, cR2, a1 and a2 are the defaults of the law
+    CHECK(defaults == fall_n::mat::MenegottoPintoParameters{
+                          .E = 0.0, .fy = 0.0, .b = 0.0,
+                          .R0 = 20.0, .cR1 = 18.5, .cR2 = 0.15, .a1 = 0.0, .a2 = 1.0});
+
+    const fall_n::mat::MenegottoPinto steel{{.E = 200000.0, .fy = 420.0, .b = 0.01}};
+    CHECK(steel.young_modulus() == 200000.0);
+    CHECK(steel.yield_stress() == 420.0);
+    CHECK(steel.hardening_ratio() == 0.01);
+    CHECK(steel.R0() == 20.0);
+    CHECK(steel.cR1() == 18.5);
+    CHECK(steel.cR2() == 0.15);
+    // the law returns the structure it was built from
+    CHECK(steel.parameters()
+          == fall_n::mat::MenegottoPintoParameters{.E = 200000.0, .fy = 420.0, .b = 0.01});
+}
+
+TEST_CASE("KentParkParameters defaults are the unconfined concrete and the tension cut-off") {
+    const fall_n::mat::KentParkParameters defaults{};
+    // f'c has no default; f_t empty selects 0.10 f'c, ρ_s = 0 is unconfined concrete and the
+    // tension branch is a cut-off at the cracking strain
+    CHECK(defaults == fall_n::mat::KentParkParameters{
+                          .fc = 0.0, .ft = std::nullopt,
+                          .rho_s = 0.0, .fy_hoop = 0.0, .h_core = 0.0, .s_hoop = 0.0,
+                          .softening = 0.0, .residual_tangent = 1.0e-6, .transition = 0.0});
+
+    const fall_n::mat::KentPark unconfined{{.fc = 30.0}};
+    CHECK(unconfined.tensile_strength() == 0.10 * 30.0);
+    CHECK(unconfined.confinement_factor() == 1.0);
+    CHECK(unconfined.strain_at_peak() == -0.002);
+    CHECK(unconfined.initial_modulus() == 2.0 * 30.0 / 0.002);
+    CHECK(unconfined.tension_softening_multiplier() == 0.0);
+    CHECK(unconfined.tension_crack_transition_multiplier() == 0.0);
+    // a cut-off: the softening line ends where it starts
+    CHECK(unconfined.zero_stress_strain() == unconfined.cracking_strain());
+
+    const fall_n::mat::KentPark confined{
+        {.fc = 30.0, .ft = 3.0, .rho_s = 0.01, .fy_hoop = 300.0, .h_core = 250.0, .s_hoop = 100.0}};
+    CHECK(confined.confinement_factor() == 1.0 + 0.01 * 300.0 / 30.0);
+    CHECK(confined.strain_at_peak() == -0.002 * (1.0 + 0.01 * 300.0 / 30.0));
+    CHECK(confined.tensile_strength() == 3.0);
+}

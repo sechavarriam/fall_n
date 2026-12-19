@@ -47,7 +47,8 @@ static constexpr double FY_HIGH  = 1.0e12;    // MPa (effectively infinite yield
 static constexpr double B_HARD   = 0.01;      // hardening ratio (irrelevant)
 
 fall_n::Material<fall_n::mat::Uniaxial> make_elastic_steel() {
-    fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto> inst{E_STEEL, FY_HIGH, B_HARD};
+    fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto> inst{{
+            .E = E_STEEL, .fy = FY_HIGH, .b = B_HARD}};
     return fall_n::Material<fall_n::mat::Uniaxial>{std::move(inst), fall_n::mat::InelasticUpdate{}};
 }
 

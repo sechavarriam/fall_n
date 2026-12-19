@@ -2,7 +2,7 @@
 
 /// \file
 /// Uniaxial cyclic concrete law fall_n::mat::KentPark, with its history KentParkState and its
-/// tension parameters KentParkParameters. Compression follows the Kent and Park envelope with
+/// constants KentParkParameters. Compression follows the Kent and Park envelope with
 /// the confinement factor of Scott, Park and Priestley (1982), unloads linearly and reloads along
 /// the same line; tension softens linearly, with Hermite cubics that smooth the tension peak and
 /// the reclosure path [KentPark1971_FlexuralMembersConfinedConcrete] [ParkPaulay1975_RCStructures].
@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstddef>
 #include <iostream>
+#include <optional>
 
 #include <Eigen/Dense>
 
@@ -71,21 +72,42 @@ inline void fields(const KentParkState& s, FieldSnapshot& out)
 }
 static_assert(FieldSource<KentParkState>);
 
-/// Tension branch of KentPark: strength, softening span, residual tangent and peak smoothing.
+/// Constants of KentPark: compressive and tensile strength, confinement by hoops and the tension
+/// branch.
+///
+/// The fields follow the order of use: f'c and f_t, the four confinement constants of Scott, Park
+/// and Priestley (1982), then the shape of the tension branch. ρ_s = 0, the default, is unconfined
+/// concrete and leaves f_yh, h' and s_h unread. f'c has no meaningful default; a law built from
+/// the zero default is not usable.
 struct KentParkParameters {
-    /// Tensile strength f_t [F/L²]. A value ≤ 0 selects f_t = 0.10 f'c.
-    double ft{0.0};
-    /// Length of the linear softening branch in units of the cracking strain ε_cr = f_t/E_c [-].
-    /// The stress falls from f_t at ε_cr to zero at ε_cr (1 + softening). Zero cuts the stress
-    /// to zero at ε_cr; a negative value is taken as zero.
+    /// Peak compressive strength f'c > 0 of the unconfined concrete, in MPa [F/L²]; 0 by default,
+    /// which the caller must replace.
+    double fc{0.0};
+    /// Tensile strength f_t > 0 [F/L²]; empty, the default, selects f_t = 0.10 f'c.
+    std::optional<double> ft{};
+    /// Volume of transverse reinforcement over volume of the confined core ρ_s ≥ 0 [-]; 0 by
+    /// default, which is unconfined concrete.
+    double rho_s{0.0};
+    /// Yield stress f_yh of the transverse reinforcement [F/L²]; 0 by default. Read when ρ_s > 0.
+    double fy_hoop{0.0};
+    /// Width h' of the confined core [L]; 0 by default. Read when ρ_s > 0.
+    double h_core{0.0};
+    /// Spacing s_h > 0 of the hoops [L]; 0 by default. Read when ρ_s > 0.
+    double s_hoop{0.0};
+    /// Length of the linear softening branch in units of the cracking strain ε_cr = f_t/E_c [-],
+    /// 0 by default. The stress falls from f_t at ε_cr to zero at ε_cr (1 + softening). Zero cuts
+    /// the stress to zero at ε_cr; a negative value is taken as zero.
     double softening{0.0};
-    /// Tangent on the zero-stress tension branch as a fraction of E_c [-]. It keeps the tangent
-    /// nonzero after full softening; a negative value is taken as zero.
+    /// Tangent on the zero-stress tension branch as a fraction of E_c [-]; 10⁻⁶ by default. It
+    /// keeps the tangent nonzero after full softening; a negative value is taken as zero.
     double residual_tangent{1.0e-6};
-    /// Rounding of the peak [-], clamped to [0, 1]: 0 keeps the corner at f_t and 1 is the widest
-    /// parabolic arc that keeps the strength f_t and the zero-stress strain ε_t0. It acts only on
-    /// a softening branch.
+    /// Rounding of the peak [-], clamped to [0, 1]; 0 by default. 0 keeps the corner at f_t and 1
+    /// is the widest parabolic arc that keeps the strength f_t and the zero-stress strain ε_t0.
+    /// It acts only on a softening branch.
     double transition{0.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const KentParkParameters&) const = default;
 };
 
 /// Uniaxial cyclic concrete: Kent–Park compression envelope and a softening tension branch.
@@ -137,6 +159,8 @@ public:
     using tangent_type = Eigen::Matrix<double, 1, 1>;
     /// Committed history of one material point.
     using state_type = KentParkState;
+    /// Constants of the law.
+    using parameters_type = KentParkParameters;
 
     /// Number of strain components, one.
     static constexpr std::size_t num_components = 1;
@@ -188,6 +212,14 @@ private:
     /// Committed state read by the overloads that take no state argument.
     KentParkState state_{};
 
+    /// Stress and tangent of the law at one strain.
+    struct Response {
+        /// Stress σ [F/L²].
+        double sigma{0.0};
+        /// Tangent D = dσ/dε [F/L²].
+        double tangent{0.0};
+    };
+
     /// Sets f_t, ε_cr, the softening line and the rounded peak from the tension parameters.
     ///
     /// The arc is a parabola on [ε_x − δ, ε_x + δ] with slope E_c at its start and −E_ts at its
@@ -199,7 +231,7 @@ private:
     /// \param tension  tension parameters; needs f'c and E_c already set
     void init_tension(const KentParkParameters& tension) noexcept
     {
-        ft_ = tension.ft > 0.0 ? tension.ft : 0.10 * fc_;
+        ft_ = tension.ft ? *tension.ft : 0.10 * fc_;
         softening_ = std::max(tension.softening, 0.0);
         D_res_ =
             std::max(tension.residual_tangent, 0.0) * Ec_;
@@ -240,18 +272,15 @@ private:
     /// ε ≥ ε_t0 and under a cut-off.
     ///
     /// \param eps  tensile strain past the peak [-]
-    /// \param sig  receives σ [F/L²]
-    /// \param Et   receives D = dσ/dε [F/L²]
-    void softening(double eps, double& sig, double& Et) const noexcept
+    /// \return     σ and D = dσ/dε [F/L²]
+    [[nodiscard]] Response softening(double eps) const noexcept
     {
         if (softening_ > 0.0 && eps < eps_t_zero_) {
-            sig = std::max(sig_t_corner_ - Ets_ * (eps - eps_t_corner_), 0.0);
-            Et = -Ets_;
-            return;
+            return {.sigma = std::max(sig_t_corner_ - Ets_ * (eps - eps_t_corner_), 0.0),
+                    .tangent = -Ets_};
         }
 
-        sig = 0.0;
-        Et = D_res_;
+        return {.sigma = 0.0, .tangent = D_res_};
     }
 
     /// Parabolic arc of the rounded peak.
@@ -260,17 +289,13 @@ private:
     /// σ = E_c ε − (E_c + E_ts) x²/(4δ).
     ///
     /// \param eps  tensile strain in [ε_x − δ, ε_x + δ] [-]
-    /// \param sig  receives σ [F/L²]
-    /// \param Et   receives D = dσ/dε [F/L²]
-    void transition(
-        double eps,
-        double& sig,
-        double& Et) const noexcept
+    /// \return     σ and D = dσ/dε [F/L²]
+    [[nodiscard]] Response transition(double eps) const noexcept
     {
         const double x = eps - eps_t_start_;
         const double curvature = (Ec_ + Ets_) / (eps_t_end_ - eps_t_start_);
-        sig = Ec_ * eps - 0.5 * curvature * x * x;
-        Et = Ec_ - curvature * x;
+        return {.sigma = Ec_ * eps - 0.5 * curvature * x * x,
+                .tangent = Ec_ - curvature * x};
     }
 
     /// Sets Z, the residual strength and ε_u of unconfined concrete (ε_50h = 0).
@@ -290,19 +315,14 @@ private:
 
     /// Sets Z, the residual strength and ε_u of confined concrete.
     ///
-    /// \param rho_s    volume of transverse reinforcement over volume of the confined core [-]
-    /// \param h_prime  width h' of the confined core [L]
-    /// \param sh       spacing s_h of the hoops [L]
-    void init_confined(
-        double rho_s,
-        double /*fyh*/,
-        double h_prime,
-        double sh) noexcept
+    /// \param confinement  constants of the law; reads ρ_s, h' and s_h
+    void init_confined(const KentParkParameters& confinement) noexcept
     {
         const double eps_50u = std::max(
             (3.0 + 0.29 * fc_) / (145.0 * fc_ - 1000.0),
             1.0e-6);
-        const double eps_50h = 0.75 * rho_s * std::sqrt(h_prime / sh);
+        const double eps_50h =
+            0.75 * confinement.rho_s * std::sqrt(confinement.h_core / confinement.s_hoop);
         const double denom_z = std::max(eps_50u + eps_50h + eps0_, 1.0e-6);
         Z_ = 0.5 / denom_z;
         fc_res_ = 0.2 * Kconf_ * fc_;
@@ -312,91 +332,73 @@ private:
     /// Monotonic compression envelope and its slope, for ε ≤ 0.
     ///
     /// \param eps  compressive strain ε ≤ 0 [-]
-    /// \param sig  receives σ ≤ 0 [F/L²]
-    /// \param Et   receives D = dσ/dε [F/L²]; 10⁻⁶ E_c on the residual plateau
-    void compression_envelope(double eps, double& sig, double& Et) const noexcept
+    /// \return     σ ≤ 0 and D = dσ/dε [F/L²]; D = 10⁻⁶ E_c on the residual plateau
+    [[nodiscard]] Response compression_envelope(double eps) const noexcept
     {
         const double eta = eps / eps0_;
         const double fpc_K = Kconf_ * fc_;
 
         if (eps >= eps0_) {
-            sig = -fpc_K * (2.0 * eta - eta * eta);
-            Et = -fpc_K * (2.0 - 2.0 * eta) / eps0_;
-            return;
+            return {.sigma = -fpc_K * (2.0 * eta - eta * eta),
+                    .tangent = -fpc_K * (2.0 - 2.0 * eta) / eps0_};
         }
 
         const double descent = 1.0 - Z_ * (eps0_ - eps);
         if (descent >= 0.2) {
-            sig = -fpc_K * descent;
-            Et = -fpc_K * Z_;
-            return;
+            return {.sigma = -fpc_K * descent, .tangent = -fpc_K * Z_};
         }
 
-        sig = -fc_res_;
-        Et = 1.0e-6 * Ec_;
+        return {.sigma = -fc_res_, .tangent = 1.0e-6 * Ec_};
     }
 
     /// Monotonic tension envelope: elastic line, rounded peak and softening line.
     ///
     /// \param eps  tensile strain ε ≥ 0 [-]
-    /// \param sig  receives σ ≥ 0 [F/L²]
-    /// \param Et   receives D = dσ/dε [F/L²]
-    void tension_envelope(double eps, double& sig, double& Et) const noexcept
+    /// \return     σ ≥ 0 and D = dσ/dε [F/L²]
+    [[nodiscard]] Response tension_envelope(double eps) const noexcept
     {
         if (eps <= eps_t_start_) {
-            sig = Ec_ * eps;
-            Et = Ec_;
-            return;
+            return {.sigma = Ec_ * eps, .tangent = Ec_};
         }
 
         if (eps < eps_t_end_) {
-            transition(eps, sig, Et);
-            return;
+            return transition(eps);
         }
 
-        softening(eps, sig, Et);
+        return softening(eps);
     }
 
     /// Stress and tangent at a trial strain from a committed state, by the cyclic rules of the class.
     ///
     /// \param eps          trial strain ε [-]
-    /// \param sig          receives σ [F/L²]
-    /// \param Et           receives D = dσ/dε [F/L²]
     /// \param local_state  committed state, taken by value and not returned
-    void evaluate(double eps, double& sig, double& Et, KentParkState local_state) const
+    /// \return             σ and D = dσ/dε at ε [F/L²]
+    [[nodiscard]] Response evaluate(double eps, KentParkState local_state) const
     {
         if (eps <= local_state.eps_min) {
-            compression_envelope(eps, sig, Et);
-            return;
+            return compression_envelope(eps);
         }
 
         if (eps > 0.0) {
             if (eps < local_state.eps_t_max && local_state.eps_t_max > eps_t_start_) {
                 const double slope = local_state.sigma_t_max / local_state.eps_t_max;
-                sig = slope * eps;
-                Et = slope > 0.0 ? slope : D_res_;
-                return;
+                return {.sigma = slope * eps, .tangent = slope > 0.0 ? slope : D_res_};
             }
-            tension_envelope(eps, sig, Et);
-            return;
+            return tension_envelope(eps);
         }
 
         const double denom = local_state.eps_min - local_state.eps_pl;
         if (std::abs(denom) < 1.0e-30) {
-            sig = 0.0;
-            Et = Ec_;
-            return;
+            return {.sigma = 0.0, .tangent = Ec_};
         }
 
         if (eps >= local_state.eps_pl) {
-            sig = 0.0;
-            Et = 1.0e-6 * Ec_;
-            return;
+            return {.sigma = 0.0, .tangent = 1.0e-6 * Ec_};
         }
 
         const double ratio = (eps - local_state.eps_pl) / denom;
-        sig = local_state.sigma_at_min * ratio;
-        Et = local_state.sigma_at_min / denom;
+        return {.sigma = local_state.sigma_at_min * ratio,
+                .tangent = local_state.sigma_at_min / denom};
     }
 
     /// Advances a committed state to a converged strain and the stress evaluated there.
@@ -411,9 +413,8 @@ private:
     void advance(KentParkState& state, double eps, double sig) const noexcept
     {
         if (eps < state.eps_min) {
-            double Et_env = 0.0;
             state.eps_min = eps;
-            compression_envelope(eps, state.sigma_at_min, Et_env);
+            state.sigma_at_min = compression_envelope(eps).sigma;
             state.eps_pl = eps - state.sigma_at_min / Ec_;
             state.branch = KentParkBranch::compression_envelope;
         } else if (eps <= 0.0) {
@@ -421,9 +422,7 @@ private:
         }
 
         if (eps > 0.0) {
-            double sig_t = 0.0;
-            double Et_t = 0.0;
-            tension_envelope(eps, sig_t, Et_t);
+            const double sig_t = tension_envelope(eps).sigma;
             if (eps > state.eps_t_max) {
                 state.eps_t_max = eps;
                 state.sigma_t_max = sig_t;
@@ -437,80 +436,31 @@ private:
     }
 
 public:
-    /// Zero-strength law (f'c = 0); assign a constructed law before evaluating.
-    KentPark() = default;
-
-    /// Unconfined concrete: K = 1, ε_c0 = −0.002 and E_c = 1000 f'c.
+    /// Concrete from its constants, for example KentPark{{.fc = 30.0, .ft = 3.0}}.
     ///
-    /// \param fpc      peak compressive strength f'c > 0, in MPa [F/L²]
-    /// \param tension  tension branch parameters
-    /// \pre  f'c > 1000/145 MPa, so that ε_50u is positive (not checked)
-    explicit KentPark(double fpc, KentParkParameters tension = {})
-        : fc_{fpc}, eps0_{-0.002}, Kconf_{1.0}
+    /// Unconfined concrete (ρ_s = 0) takes K = 1, ε_c0 = −0.002 and E_c = 1000 f'c. Confined
+    /// concrete (ρ_s > 0) takes K = 1 + ρ_s f_yh/f'c, ε_c0 = −0.002 K and E_c = 2 K f'c/|ε_c0|.
+    ///
+    /// \param parameters  constants of the law
+    /// \pre  f'c > 1000/145 MPa, so that ε_50u is positive, f_t > 0 when given, and s_h > 0 when
+    ///       ρ_s > 0 (not checked)
+    explicit KentPark(const KentParkParameters& parameters)
+        : fc_{parameters.fc}
     {
-        Ec_ = 2.0 * fc_ / std::abs(eps0_);
-        init_tension(tension);
-        init_unconfined();
+        if (parameters.rho_s > 0.0) {
+            eps0_ = -0.002 * (1.0 + parameters.rho_s * parameters.fy_hoop / parameters.fc);
+            Kconf_ = 1.0 + parameters.rho_s * parameters.fy_hoop / parameters.fc;
+            Ec_ = 2.0 * Kconf_ * fc_ / std::abs(eps0_);
+            init_tension(parameters);
+            init_confined(parameters);
+        } else {
+            eps0_ = -0.002;
+            Kconf_ = 1.0;
+            Ec_ = 2.0 * fc_ / std::abs(eps0_);
+            init_tension(parameters);
+            init_unconfined();
+        }
     }
-
-    /// Unconfined concrete with tensile strength f_t and a tension cut-off at ε_cr.
-    ///
-    /// \param fpc  peak compressive strength f'c > 0, in MPa [F/L²]
-    /// \param ft   tensile strength f_t [F/L²]; a value ≤ 0 selects 0.10 f'c
-    KentPark(double fpc, double ft)
-        : KentPark(
-              fpc,
-              KentParkParameters{.ft = ft})
-    {}
-
-    /// Confined concrete: K = 1 + ρ_s f_yh/f'c, ε_c0 = −0.002 K and E_c = 2 K f'c/|ε_c0|.
-    ///
-    /// \param fpc      peak compressive strength f'c > 0 of the unconfined concrete, in MPa [F/L²]
-    /// \param tension  tension branch parameters
-    /// \param rho_s    volume of transverse reinforcement over volume of the confined core [-]
-    /// \param fyh      yield stress f_yh of the transverse reinforcement [F/L²]
-    /// \param h_prime  width h' of the confined core [L]
-    /// \param sh       spacing s_h of the hoops [L]
-    /// \pre  f'c > 1000/145 MPa and s_h > 0 (not checked)
-    KentPark(
-        double fpc,
-        KentParkParameters tension,
-        double rho_s,
-        double fyh,
-        double h_prime,
-        double sh)
-        : fc_{fpc},
-          eps0_{-0.002 * (1.0 + rho_s * fyh / fpc)},
-          Kconf_{1.0 + rho_s * fyh / fpc}
-    {
-        Ec_ = 2.0 * Kconf_ * fc_ / std::abs(eps0_);
-        init_tension(tension);
-        init_confined(rho_s, fyh, h_prime, sh);
-    }
-
-    /// Confined concrete with tensile strength f_t and a tension cut-off at ε_cr.
-    ///
-    /// \param fpc      peak compressive strength f'c > 0 of the unconfined concrete, in MPa [F/L²]
-    /// \param ft       tensile strength f_t [F/L²]; a value ≤ 0 selects 0.10 f'c
-    /// \param rho_s    volume of transverse reinforcement over volume of the confined core [-]
-    /// \param fyh      yield stress f_yh of the transverse reinforcement [F/L²]
-    /// \param h_prime  width h' of the confined core [L]
-    /// \param sh       spacing s_h of the hoops [L]
-    KentPark(
-        double fpc,
-        double ft,
-        double rho_s,
-        double fyh,
-        double h_prime,
-        double sh)
-        : KentPark(
-              fpc,
-              KentParkParameters{.ft = ft},
-              rho_s,
-              fyh,
-              h_prime,
-              sh)
-    {}
 
     ~KentPark() = default;                                       ///< Destroys the law.
     KentPark(const KentPark&) = default;                         ///< Copies parameters and state.
@@ -527,11 +477,8 @@ public:
         const strain_type& strain,
         const state_type& state) const
     {
-        double sig = 0.0;
-        double Et = 0.0;
-        evaluate(strain.components(), sig, Et, state);
         stress_type stress;
-        stress.set_components(sig);
+        stress.set_components(evaluate(strain.components(), state).sigma);
         return stress;
     }
 
@@ -544,11 +491,8 @@ public:
         const strain_type& strain,
         const state_type& state) const
     {
-        double sig = 0.0;
-        double Et = 0.0;
-        evaluate(strain.components(), sig, Et, state);
         tangent_type C;
-        C(0, 0) = Et;
+        C(0, 0) = evaluate(strain.components(), state).tangent;
         return C;
     }
 
@@ -558,11 +502,8 @@ public:
     /// \param strain  converged strain ε [-]
     void commit(state_type& state, const strain_type& strain) const
     {
-        double sig = 0.0;
-        double Et = 0.0;
         const double eps = strain.components();
-        evaluate(eps, sig, Et, state);
-        advance(state, eps, sig);
+        advance(state, eps, evaluate(eps, state).sigma);
     }
 
     /// Stress at a trial strain from the law's own committed state.
@@ -588,11 +529,8 @@ public:
     /// \param strain  converged strain ε [-]
     void commit(const strain_type& strain)
     {
-        double sig = 0.0;
-        double Et = 0.0;
         const double eps = strain.components();
-        evaluate(eps, sig, Et, state_);
-        advance(state_, eps, sig);
+        advance(state_, eps, evaluate(eps, state_).sigma);
     }
 
     /// The law's own committed state.

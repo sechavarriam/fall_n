@@ -65,6 +65,9 @@ fall_n_test(mat tangents
 fall_n_test(mat menegotto_pinto
     LIBS EIGEN  LABEL unit)
 
+fall_n_test(mat options
+    LIBS EIGEN  LABEL unit)
+
 fall_n_test(mat voigt_vector
     LIBS EIGEN  LABEL unit)
 

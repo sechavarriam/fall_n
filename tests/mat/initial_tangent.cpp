@@ -42,14 +42,14 @@ constexpr double steel_modulus = 200000.0;         // MPa
 
 Material<mat::Uniaxial> concrete()
 {
-    return Material<mat::Uniaxial>{mat::InelasticMaterial<mat::KentPark>{fpc},
+    return Material<mat::Uniaxial>{mat::InelasticMaterial<mat::KentPark>{{.fc = fpc}},
                                    mat::InelasticUpdate{}};
 }
 
 Material<mat::Uniaxial> steel()
 {
     return Material<mat::Uniaxial>{
-        mat::InelasticMaterial<mat::MenegottoPinto>{steel_modulus, 420.0, 0.01},
+        mat::InelasticMaterial<mat::MenegottoPinto>{{.E = steel_modulus, .fy = 420.0, .b = 0.01}},
         mat::InelasticUpdate{}};
 }
 

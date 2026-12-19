@@ -52,14 +52,14 @@ constexpr double bar_area(double d) noexcept {
 
 fall_n::Material<fall_n::mat::Uniaxial> make_steel() {
     return fall_n::Material<fall_n::mat::Uniaxial>{
-        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{ES, FY, BH},
+        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{{.E = ES, .fy = FY, .b = BH}},
         fall_n::mat::InelasticUpdate{}
     };
 }
 
 fall_n::Material<fall_n::mat::Uniaxial> make_concrete() {
     return fall_n::Material<fall_n::mat::Uniaxial>{
-        fall_n::mat::InelasticMaterial<fall_n::mat::KentPark>{FPC, 0.10 * FPC},
+        fall_n::mat::InelasticMaterial<fall_n::mat::KentPark>{{.fc = FPC, .ft = 0.10 * FPC}},
         fall_n::mat::InelasticUpdate{}
     };
 }

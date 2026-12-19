@@ -57,11 +57,12 @@ using Section = fall_n::Material<fall_n::mat::Timoshenko3D>;
 // Fiber section: one concrete patch over the whole b x h, split into rows (the strain does
 // not vary across the width under κ_y), and the eight bars on top of it.
 Section make_rc_section() {
-    // Concrete without tensile strength, as flexural theory assumes. Kent–Park reads
-    // f_t ≤ 0 as 0.10 f'c, so a negligible positive f_t stands for zero.
-    const fall_n::mat::KentParkParameters no_tension{.ft = 1.0e-6 * fpc};
-    const auto concrete = [&] { return fall_n::rc::make_unconfined_concrete(fpc, no_tension); };
-    const auto steel = [] { return fall_n::rc::make_steel_fiber_material(Es, fy, hardening); };
+    // Concrete without tensile strength, as flexural theory assumes. Kent–Park reads an
+    // empty f_t as 0.10 f'c, so a negligible positive f_t stands for zero.
+    const fall_n::mat::KentParkParameters no_tension{.fc = fpc, .ft = 1.0e-6 * fpc};
+    const auto concrete = [&] { return fall_n::rc::make_concrete(no_tension); };
+    const auto steel = [] { return fall_n::rc::make_steel_fiber_material({
+            .E = Es, .fy = fy, .b = hardening}); };
 
     std::vector<fall_n::mat::Fiber> fibers;
     fall_n::rc::add_patch_fibers(fibers, -0.5 * b, 0.5 * b, 1, -0.5 * h, 0.5 * h, num_rows,

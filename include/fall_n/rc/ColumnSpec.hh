@@ -118,7 +118,7 @@ struct ColumnSpec {
     double fpc;  ///< compressive strength f'c of the unconfined concrete [F/L²], in MPa
     double nu;   ///< Poisson's ratio ν of the concrete [-], for G = E_c / (2 (1 + ν))
     /// Tensile strength over compressive strength f_t/f'c [-]. A product f_t ≤ 0 selects
-    /// f_t = 0.10 f'c in the concrete factories.
+    /// f_t = 0.10 f'c in make_section.
     double concrete_ft_ratio = 0.10;
     /// Tension softening span in cracking strains [-], KentParkParameters::softening.
     double concrete_tension_softening_multiplier = 0.0;

@@ -39,7 +39,7 @@ them, as `rc::make_section` does. The ready-made sections `rc::make_section(Colu
 (three bars per face) do not build this layout, so the example composes it from the same
 helpers.
 
-Concrete follows the Kent–Park law (`rc::make_unconfined_concrete`) and the bars the
+Concrete follows the Kent–Park law (`rc::make_concrete`) and the bars the
 Menegotto–Pinto law (`rc::make_steel_fiber_material`). The concrete has no tensile strength,
 as flexural theory assumes. `KentParkParameters` reads f_t ≤ 0 as f_t = 0.10 f'c, so the
 example passes f_t = 1e-6 f'c, which is zero in practice. With the library default

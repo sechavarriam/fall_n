@@ -56,6 +56,28 @@ struct StateHolder<Relation, true> {
     }
 };
 
+/// Placeholder parameter type of a law that declares no parameters_type.
+struct NoParameters {};
+
+/// Parameters type of a law: Relation::parameters_type, or NoParameters when the law has none.
+///
+/// \tparam Relation  law type
+template <typename Relation>
+struct ParametersOf {
+    /// NoParameters.
+    using type = NoParameters;
+};
+
+/// Parameters type of a law that declares parameters_type.
+///
+/// \tparam Relation  law type with a member parameters_type
+template <typename Relation>
+    requires requires { typename Relation::parameters_type; }
+struct ParametersOf<Relation> {
+    /// Relation::parameters_type.
+    using type = typename Relation::parameters_type;
+};
+
 }  // namespace detail
 
 /// One constitutive law with the strain stored at one material point and, for a driven law, the
@@ -274,6 +296,16 @@ public:
         requires std::constructible_from<Relation, Args...>
     explicit Instance(Args&&... args)
         : law_{std::make_shared<Relation>(std::forward<Args>(args)...)}
+    {}
+
+    /// Builds a private law from its parameters, for a law that declares parameters_type and
+    /// takes it alone, for example Instance<MenegottoPinto>{{.E = 200000.0, .fy = 420.0}}.
+    ///
+    /// \param parameters  parameters of the law
+    explicit Instance(const typename detail::ParametersOf<Relation>::type& parameters)
+        requires std::constructible_from<
+            Relation, const typename detail::ParametersOf<Relation>::type&>
+        : law_{std::make_shared<Relation>(parameters)}
     {}
 
     /// Shares relation with every instance built from the same pointer.

@@ -65,6 +65,35 @@ struct MenegottoPintoState {
 
 namespace fall_n::mat {
 
+/// Constants of the uniaxial steel law MenegottoPinto.
+///
+/// The fields follow the order of use: E, f_y and b are the inputs of every bar, R₀, c_R1 and c_R2
+/// shape the curvature of the branches, and a₁, a₂ switch on the isotropic hardening. E, f_y and
+/// b have no meaningful default; a law built from the zero defaults is not usable. The other
+/// defaults are typical of reinforcing bars [hystereticDeteriorarionRC_filippou1983].
+struct MenegottoPintoParameters {
+    /// Initial elastic modulus E₀ > 0 [F/L²]; 0 by default, which the caller must replace.
+    double E{0.0};
+    /// Initial yield stress f_y > 0 [F/L²]; 0 by default, which the caller must replace.
+    double fy{0.0};
+    /// Hardening ratio b = E_h/E₀, typically 0.005 to 0.02 [-]; 0 by default.
+    double b{0.0};
+    /// Curvature R₀ of the virgin branch, typically 15 to 25 [-]; 20 by default.
+    double R0{20.0};
+    /// Curvature degradation amplitude c_R1 of R(ξ) [-]; 18.5 by default.
+    double cR1{18.5};
+    /// Curvature degradation constant c_R2 of R(ξ) [-]; 0.15 by default.
+    double cR2{0.15};
+    /// Isotropic hardening amplitude a₁ [-]; a₁ ≤ 0 switches the hardening off; 0 by default.
+    double a1{0.0};
+    /// Isotropic hardening saturation strain a₂ ≥ 0 [-]; 0 applies the whole hardening at the
+    /// first plastic strain; 1 by default.
+    double a2{1.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const MenegottoPintoParameters&) const = default;
+};
+
 /// Uniaxial cyclic steel: Menegotto–Pinto curve with the curvature degradation of Filippou et al.
 ///
 /// With (ε_r, σ_r) the last reversal and (ε₀, σ₀) the intersection of the asymptotes of the
@@ -108,6 +137,8 @@ public:
     using tangent_type           = Eigen::Matrix<double, 1, 1>;
     /// Committed history of one material point.
     using state_type = MenegottoPintoState;
+    /// Constants of the law.
+    using parameters_type = MenegottoPintoParameters;
 
     /// Number of strain components, one.
     static constexpr std::size_t num_components   = 1;
@@ -143,6 +174,13 @@ private:
     /// Committed state read by the overloads that take no state argument.
     MenegottoPintoState state_{};
 
+    /// Stress and tangent of the law at one strain.
+    struct Response {
+        /// Stress σ [F/L²].
+        double sigma{0.0};
+        /// Tangent D = dσ/dε [F/L²].
+        double tangent{0.0};
+    };
 
     /// Stress and tangent at a trial strain from a committed state, by the rules of the class.
     ///
@@ -151,11 +189,9 @@ private:
     /// R(ξ). A strain change below 1e-20 keeps the active direction.
     ///
     /// \param eps          trial strain ε [-]
-    /// \param sig          receives σ [F/L²]
-    /// \param Et           receives D = dσ/dε [F/L²]
     /// \param local_state  committed state, taken by value and not returned
-    void evaluate(double eps, double& sig, double& Et,
-                  MenegottoPintoState local_state) const
+    /// \return             σ and D = dσ/dε at ε [F/L²]
+    [[nodiscard]] Response evaluate(double eps, MenegottoPintoState local_state) const
     {
         // The virgin branch already follows the curve from the origin toward (±ε_y, ±f_y). The
         // curve is tangent to E₀ at the origin, so the response stays almost elastic well below
@@ -183,9 +219,7 @@ private:
         // Coincident reversal and target points: the branch has no extent.
         double denom = local_state.eps_0 - local_state.eps_r;
         if (std::abs(denom) < 1e-30) {
-            sig = local_state.sigma_r;
-            Et  = Es_;
-            return;
+            return {.sigma = local_state.sigma_r, .tangent = Es_};
         }
 
         double eps_star = (eps - local_state.eps_r) / denom;
@@ -202,8 +236,8 @@ private:
 
         // Back to physical stress and tangent.
         double sig_range = local_state.sigma_0 - local_state.sigma_r;
-        sig = sig_star * sig_range + local_state.sigma_r;
-        Et  = dsig_deps_star * sig_range / denom;
+        return {.sigma = sig_star * sig_range + local_state.sigma_r,
+                .tangent = dsig_deps_star * sig_range / denom};
     }
 
 
@@ -312,12 +346,8 @@ public:
         const strain_type& strain,
         const state_type& state) const
     {
-        double eps = strain.components();
-        double sig, Et;
-        evaluate(eps, sig, Et, state);
-
         stress_type stress;
-        stress.set_components(sig);
+        stress.set_components(evaluate(strain.components(), state).sigma);
         return stress;
     }
 
@@ -330,12 +360,8 @@ public:
         const strain_type& strain,
         const state_type& state) const
     {
-        double eps = strain.components();
-        double sig, Et;
-        evaluate(eps, sig, Et, state);
-
         tangent_type C;
-        C(0, 0) = Et;
+        C(0, 0) = evaluate(strain.components(), state).tangent;
         return C;
     }
 
@@ -344,10 +370,8 @@ public:
     /// \param state   committed history, updated in place
     /// \param strain  converged strain ε [-]
     void commit(state_type& state, const strain_type& strain) const {
-        double eps = strain.components();
-        double sig, Et;
-        evaluate(eps, sig, Et, state);
-        advance(state, eps, sig);
+        const double eps = strain.components();
+        advance(state, eps, evaluate(eps, state).sigma);
     }
 
     /// Stress at a trial strain from the law's own committed state.
@@ -355,12 +379,8 @@ public:
     /// \param strain  trial strain ε [-]
     /// \return        stress σ [F/L²]
     [[nodiscard]] stress_type stress(const strain_type& strain) const {
-        double eps = strain.components();
-        double sig, Et;
-        evaluate(eps, sig, Et, state_);
-
         stress_type stress;
-        stress.set_components(sig);
+        stress.set_components(evaluate(strain.components(), state_).sigma);
         return stress;
     }
 
@@ -369,12 +389,8 @@ public:
     /// \param strain  trial strain ε [-]
     /// \return        D = dσ/dε [F/L²]
     [[nodiscard]] tangent_type tangent(const strain_type& strain) const {
-        double eps = strain.components();
-        double sig, Et;
-        evaluate(eps, sig, Et, state_);
-
         tangent_type C;
-        C(0, 0) = Et;
+        C(0, 0) = evaluate(strain.components(), state_).tangent;
         return C;
     }
 
@@ -382,10 +398,8 @@ public:
     ///
     /// \param strain  converged strain ε [-]
     void commit(const strain_type& strain) {
-        double eps = strain.components();
-        double sig, Et;
-        evaluate(eps, sig, Et, state_);
-        advance(state_, eps, sig);
+        const double eps = strain.components();
+        advance(state_, eps, evaluate(eps, state_).sigma);
     }
 
     /// The law's own committed state.
@@ -413,34 +427,26 @@ public:
     [[nodiscard]] double cR1()             const noexcept { return cR1_; }
     /// Curvature degradation constant c_R2 [-].
     [[nodiscard]] double cR2()             const noexcept { return cR2_; }
+    /// Constants the law was built from.
+    [[nodiscard]] MenegottoPintoParameters parameters() const noexcept
+    {
+        return {.E = Es_, .fy = fy_, .b = b_, .R0 = R0_, .cR1 = cR1_, .cR2 = cR2_,
+                .a1 = a1_, .a2 = a2_};
+    }
 
 
-    /// Steel with all parameters; the defaults are typical of reinforcing bars.
+    /// Steel from its constants, for example
+    /// MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}.
     ///
-    /// \param E0   initial elastic modulus E₀ > 0 [F/L²]
-    /// \param fy   initial yield stress f_y > 0 [F/L²]
-    /// \param b    hardening ratio b = E_h/E₀, typically 0.005 to 0.02 [-]
-    /// \param R0   curvature R₀ of the virgin branch, typically 15 to 25 [-]
-    /// \param cR1  curvature degradation amplitude c_R1 [-]
-    /// \param cR2  curvature degradation constant c_R2 [-]
-    /// \param a1   isotropic hardening amplitude a₁ [-]; a₁ ≤ 0 switches it off
-    /// \param a2   isotropic hardening saturation strain a₂ [-]
+    /// \param parameters  constants of the law
     /// \pre  E₀ > 0, f_y > 0, 0 ≤ b < 1 and a₂ ≥ 0 (not checked)
-    constexpr MenegottoPinto(
-        double E0, double fy, double b,
-        double R0  = 20.0,
-        double cR1 = 18.5,
-        double cR2 = 0.15,
-        double a1  = 0.0,
-        double a2  = 1.0)
-        : Es_{E0}, fy_{fy}, b_{b},
-          R0_{R0}, cR1_{cR1}, cR2_{cR2},
-          a1_{a1}, a2_{a2},
-          ey_{fy / E0}, Eh_{b * E0}
+    constexpr explicit MenegottoPinto(const MenegottoPintoParameters& parameters)
+        : Es_{parameters.E}, fy_{parameters.fy}, b_{parameters.b},
+          R0_{parameters.R0}, cR1_{parameters.cR1}, cR2_{parameters.cR2},
+          a1_{parameters.a1}, a2_{parameters.a2},
+          ey_{parameters.fy / parameters.E}, Eh_{parameters.b * parameters.E}
     {}
 
-    /// Zero-parameter law (E₀ = f_y = 0); assign a constructed law before evaluating.
-    constexpr MenegottoPinto() = default;
     ~MenegottoPinto() = default;                                   ///< Destroys the law.
 
     MenegottoPinto(const MenegottoPinto&)               = default;  ///< Copies parameters and state.

@@ -348,6 +348,7 @@ template <typename Law>
     constexpr int nz = 6;
     // Linear tension softening that ends at zero stress with a zero slope.
     const fall_n::mat::KentParkParameters tension{
+        .fc = 30.0,
         .ft = 3.0,
         .softening = 10.0,
         .residual_tangent = 0.0};
@@ -358,7 +359,7 @@ template <typename Law>
             const double y = -0.5 * width + (iy + 0.5) * width / ny;
             const double z = -0.5 * depth + (iz + 0.5) * depth / nz;
             fall_n::Material<fall_n::mat::Uniaxial> concrete{
-                fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::StrainHistory>{30.0, tension},
+                fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::StrainHistory>{tension},
                 fall_n::mat::InelasticUpdate{}};
             fibers.emplace_back(
                 y, z, width * depth / (ny * nz), std::move(concrete));
@@ -367,8 +368,10 @@ template <typename Law>
     for (const double y : {-0.11, 0.11}) {
         for (const double z : {-0.21, 0.21}) {
             fall_n::Material<fall_n::mat::Uniaxial> steel{
-                fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::StrainHistory>{
-                    200000.0, 420.0, 0.01},
+                fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::StrainHistory>{{
+                    .E = 200000.0,
+                    .fy = 420.0,
+                    .b = 0.01}},
                 fall_n::mat::InelasticUpdate{}};
             fibers.emplace_back(y, z, 3.1416e-4, std::move(steel));
         }
@@ -482,7 +485,7 @@ TEST_CASE("Menegotto-Pinto tangent is exact on every branch")
     // branch chosen from the committed reversal point.
     constexpr double E0 = 200000.0;
     constexpr double fy = 420.0;
-    const fall_n::mat::MenegottoPinto steel{E0, fy, 0.01};
+    const fall_n::mat::MenegottoPinto steel{{.E = E0, .fy = fy, .b = 0.01}};
     const double ey = fy / E0;
     const std::vector<UniaxialProbe> probes{
         {"virgin branch below yield", {}, 0.5 * ey},
@@ -497,12 +500,11 @@ TEST_CASE("Menegotto-Pinto tangent is exact on every branch")
 
 TEST_CASE("Kent-Park tangent is exact on its smooth branches")
 {
-    const fall_n::mat::KentPark concrete{
-        30.0,
-        fall_n::mat::KentParkParameters{
-            .ft = 3.0,
-            .softening = 10.0,
-            .transition = 0.25}};
+    const fall_n::mat::KentPark concrete{{
+        .fc = 30.0,
+        .ft = 3.0,
+        .softening = 10.0,
+        .transition = 0.25}};
     const double Ec = concrete.initial_modulus();
     const double h = kRelativeStep * 2.0e-3;
 

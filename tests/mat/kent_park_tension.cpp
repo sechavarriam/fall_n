@@ -64,17 +64,17 @@ constexpr double fpc = 30.0;
 std::vector<KentParkParameters> tension_branches()
 {
     return {
-        {.ft = 3.0},                                          // cut-off
-        {.ft = 3.0, .softening = 0.5},                        // steep softening
-        {.ft = 3.0, .softening = 0.5, .transition = 0.5},     // rounded peak
-        {.ft = 3.0, .softening = 10.0, .transition = 0.5},    // long softening branch
+        {.fc = fpc, .ft = 3.0},                                          // cut-off
+        {.fc = fpc, .ft = 3.0, .softening = 0.5},                        // steep softening
+        {.fc = fpc, .ft = 3.0, .softening = 0.5, .transition = 0.5},     // rounded peak
+        {.fc = fpc, .ft = 3.0, .softening = 10.0, .transition = 0.5},    // long softening branch
     };
 }
 
 }  // namespace
 
 TEST_CASE("cracked concrete does not regain tensile strength under a cut-off") {
-    KentPark law(fpc, KentParkParameters{.ft = 3.0});
+    KentPark law{{.fc = fpc, .ft = 3.0}};
     const double eps_cr = law.cracking_strain();
 
     commit(law, 5.0 * eps_cr);  // through the crack, with no strength left
@@ -89,13 +89,13 @@ TEST_CASE("cracked concrete does not regain tensile strength under a cut-off") {
 TEST_CASE("reloading never exceeds the stress left at the largest tensile strain") {
     for (const auto& branch : tension_branches()) {
         INFO("softening " << branch.softening << ", transition " << branch.transition);
-        KentPark law(fpc, branch);
+        KentPark law{branch};
         const double eps_cr = law.cracking_strain();
         const double eps_0 = std::max(law.zero_stress_strain(), 1.5 * eps_cr);
 
         for (double f : {0.2, 0.5, 0.8, 1.2}) {
             const double eps_max = eps_cr + f * (eps_0 - eps_cr);
-            KentPark fiber(fpc, branch);
+            KentPark fiber{branch};
             commit(fiber, eps_max);
             const double left = fiber.state().sigma_t_max;
             for (int i = 0; i < 200; ++i) {
@@ -112,7 +112,7 @@ TEST_CASE("compression history adds no stress to the open gap") {
         INFO("softening " << branch.softening << ", transition " << branch.transition);
         // A small tensile excursion below cracking, and one past it.
         for (double tensile : {0.2, 3.0}) {
-            KentPark law(fpc, branch);
+            KentPark law{branch};
             commit(law, -0.003);
             const double eps_pl = law.state().eps_pl;
             REQUIRE(eps_pl < -5.0e-4);
@@ -131,8 +131,8 @@ TEST_CASE("the rounded peak reaches the tensile strength and does not exceed it"
     for (double softening : {0.5, 2.0, 10.0, 40.0}) {
         for (double transition : {0.1, 0.5, 1.0}) {
             INFO("softening " << softening << ", transition " << transition);
-            const KentPark law(fpc, KentParkParameters{
-                .ft = 3.0, .softening = softening, .transition = transition});
+            const KentPark law{{
+                .fc = fpc, .ft = 3.0, .softening = softening, .transition = transition}};
             const double eps_0 = law.zero_stress_strain();
             double peak = 0.0;
             for (int i = 1; i <= 20000; ++i)
@@ -146,7 +146,7 @@ TEST_CASE("the rounded peak reaches the tensile strength and does not exceed it"
 }
 
 TEST_CASE("a rounded peak keeps the tension tangent continuous") {
-    const KentPark law(fpc, KentParkParameters{.ft = 3.0, .softening = 2.0, .transition = 0.5});
+    const KentPark law{{.fc = fpc, .ft = 3.0, .softening = 2.0, .transition = 0.5}};
     const double eps_0 = law.zero_stress_strain();
     const double h = 1.0e-9;
     double previous = tangent_at(law, 1.0e-3 * eps_0);
@@ -166,7 +166,7 @@ TEST_CASE("a closed strain cycle never returns more work than it took") {
         INFO("softening " << branch.softening << ", transition " << branch.transition);
         for (double compression : {0.0, -0.001, -0.003}) {
             for (double tensile : {0.3, 0.9, 1.2, 1.4, 4.0}) {
-                KentPark law(fpc, branch);
+                KentPark law{branch};
                 const double e_t = tensile * law.cracking_strain();
                 INFO("compression " << compression << ", tension " << tensile << " eps_cr");
                 if (compression < 0.0) work(law, 0.0, {compression, 0.0});

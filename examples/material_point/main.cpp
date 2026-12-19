@@ -105,8 +105,8 @@ std::vector<Row> drive_uniaxial_stress(SolidPoint& point, const std::vector<doub
 
 int run() {
     // Laws with their parameters. Ko–Bathe returns the derivative of its stress as tangent.
-    const MenegottoPinto steel_law{E, fy, b, R0, cR1, cR2};
-    const KentPark concrete_law{fc, fall_n::mat::KentParkParameters{.ft = ft, .softening = 10.0}};
+    const MenegottoPinto steel_law{{.E = E, .fy = fy, .b = b, .R0 = R0, .cR1 = cR1, .cR2 = cR2}};
+    const KentPark concrete_law{{.fc = fc, .ft = ft, .softening = 10.0}};
     KoBathe3D solid_law{fc};
     solid_law.set_material_tangent_mode(fall_n::mat::Tangent::consistent);
 

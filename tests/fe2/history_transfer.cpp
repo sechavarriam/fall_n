@@ -39,7 +39,7 @@ constexpr std::string_view tag = "fall_n::MenegottoPintoState:v1";
 
 // Drives a macro steel fiber along a cyclic strain path and records its history.
 struct MacroFiberHistory {
-    mat::MenegottoPinto steel{E, fy, b};
+    mat::MenegottoPinto steel{{.E = E, .fy = fy, .b = b}};
     MenegottoPintoState state{};
     fe2::history::Key key = macro_site_key();
     std::vector<fe2::history::Sample> history;
