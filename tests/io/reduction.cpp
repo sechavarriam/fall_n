@@ -58,7 +58,7 @@ struct ShellFixture {
     }
 
     auto make_shell() {
-        return ShellElement<fall_n::mat::Shell3D>{&geom, mat};
+        return fall_n::elem::MITC4<>{&geom, mat};
     }
 };
 
@@ -171,7 +171,7 @@ TEST_CASE("shell through-thickness reconstruction is linear") {
     u[22] = 0.1;
 
     using Policy =
-        fall_n::io::vtk::Reduction<ShellElement<fall_n::mat::Shell3D>>;
+        fall_n::io::vtk::Reduction<fall_n::elem::MITC4<>>;
     const auto top = Policy::thickness_point(shell, u, {0.0, 0.0}, 0.5);
     const auto bottom = Policy::thickness_point(shell, u, {0.0, 0.0}, -0.5);
 

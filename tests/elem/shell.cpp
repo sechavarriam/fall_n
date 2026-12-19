@@ -65,7 +65,6 @@ struct MITC4Fixture {
         geom.set_plex_id(0);
     }
 
-    auto make_original() { return ShellElement<fall_n::mat::Shell3D>{&geom, material}; }
     auto make_mitc4() { return fall_n::elem::MITC4<>{&geom, material}; }
     auto make_corot_mitc4() { return fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
 };
@@ -173,24 +172,6 @@ void check_free_shell_stiffness(ShellElem& elem, int n_dofs) {
 }
 
 } // anonymous namespace
-
-
-TEST_CASE("MITC4 shell matches the plain shell element") {
-    MITC4Fixture fix;
-
-    auto original = fix.make_original();
-    auto mitc4    = fix.make_mitc4();
-
-    auto K_orig = original.K();
-    auto K_mitc = mitc4.K();
-
-    // Same formulation through different code paths: identical stiffness
-    const double diff = (K_orig - K_mitc).norm();
-    const double rel  = diff / K_orig.norm();
-
-    INFO("||K_orig - K_mitc|| / ||K_orig|| = " << rel);
-    CHECK(rel < 1e-10);
-}
 
 
 TEST_CASE("MITC9 shell stiffness properties") {
@@ -521,11 +502,6 @@ TEST_CASE("MITC16 rigid rotations about in-plane axes are force-free on a distor
     check_in_plane_rigid_rotations<DistortedTiltedShellFixture<4, fall_n::elem::MITC16<>>>();
 }
 
-TEST_CASE("plain shell rigid rotations about in-plane axes are force-free on a distorted tilted element") {
-    check_in_plane_rigid_rotations<
-        DistortedTiltedShellFixture<2, ShellElement<fall_n::mat::Shell3D>>>();
-}
-
 
 namespace {
 
@@ -643,11 +619,6 @@ TEST_CASE("MITC9 internal force equals K u with drilling rotations on a distorte
 
 TEST_CASE("MITC16 internal force equals K u with drilling rotations on a distorted tilted element") {
     check_internal_force_is_K_u<DistortedTiltedShellFixture<4, fall_n::elem::MITC16<>>>();
-}
-
-TEST_CASE("plain shell internal force equals K u with drilling rotations on a distorted tilted element") {
-    check_internal_force_is_K_u<
-        DistortedTiltedShellFixture<2, ShellElement<fall_n::mat::Shell3D>>>();
 }
 
 TEST_CASE("corotational MITC4 tangent matches the internal force along the rotations") {

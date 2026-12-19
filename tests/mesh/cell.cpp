@@ -728,7 +728,7 @@ struct ShellFixture {
     }
 
     auto make_shell() {
-        return ShellElement<fall_n::mat::Shell3D>{&geom, mat};
+        return fall_n::elem::MITC4<>{&geom, mat};
     }
 };
 

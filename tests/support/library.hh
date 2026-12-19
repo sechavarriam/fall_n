@@ -40,7 +40,6 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
-#include <fall_n/elem/detail/ShellElement.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/elem/Shell.hh>
 

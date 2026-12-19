@@ -25,7 +25,7 @@
 namespace {
 
 using BeamElem = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
-using ShellElem = ShellElement<fall_n::mat::Shell3D>;
+using ShellElem = fall_n::elem::MITC4<>;
 
 struct BeamFixture {
     fall_n::Node<3> n0, n1;

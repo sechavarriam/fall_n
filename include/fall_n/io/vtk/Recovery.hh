@@ -18,7 +18,6 @@
 
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
-#include <fall_n/elem/detail/ShellElement.hh>
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 
@@ -151,8 +150,8 @@ struct ShellPoint {
 
 /// Recovery of the point fields of element type ElementT for export.
 ///
-/// Declared only: the specializations below cover elem::Beam in 3D, elem::TimoshenkoBeam,
-/// ShellElement and elem::Shell, and an element type without one cannot be exported. Each
+/// Declared only: the specializations below cover elem::Beam in 3D, elem::TimoshenkoBeam and
+/// elem::Shell, and an element type without one cannot be exported. Each
 /// provides the aliases element_type, strain_type, resultants_type, dofs_type and sample_type
 /// and the static functions to_global, local_state and sample; the beams add section_point
 /// (elem::TimoshenkoBeam also fiber_point) and the shells thickness_point and
@@ -442,145 +441,6 @@ struct Reduction<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> {
     }
 };
 
-/// Recovery for the four-node flat shell ShellElement.
-///
-/// \tparam ShellPolicy  section law space of the shell (a mat::ShellSpace)
-/// \tparam AsmPolicy    assembly policy of the element
-template <typename ShellPolicy, typename AsmPolicy>
-struct Reduction<ShellElement<ShellPolicy, AsmPolicy>> {
-    /// Element type.
-    using element_type      = ShellElement<ShellPolicy, AsmPolicy>;
-    /// Generalized strain of the shell, (ε₁₁, ε₂₂, γ₁₂, κ₁₁, κ₂₂, κ₁₂, γ₁₃, γ₂₃).
-    using strain_type        = typename ShellPolicy::StateVariableT;
-    /// Shell resultants per unit length, (N₁₁, N₂₂, N₁₂, M₁₁, M₂₂, M₁₂, Q₁, Q₂).
-    using resultants_type    = typename ShellPolicy::stress_type;
-    /// Local DOFs u_loc of the element, (u_x, u_y, u_z, θ_x, θ_y, θ_z) for each of its four
-    /// nodes [L, rad].
-    using dofs_type   = Eigen::Vector<double, 24>;
-    /// State of one integration point.
-    using sample_type   = SectionSample<strain_type, resultants_type>;
-
-    /// Rotates v_local from the element frame to global components, Rᵀ v_local.
-    ///
-    /// \param R        element frame; row i is the local axis e_i in global components [-]
-    /// \param v_local  vector in local components
-    static Eigen::Vector3d to_global(const Eigen::Matrix3d& R,
-                                     const Eigen::Vector3d& v_local) {
-        return R.transpose() * v_local;
-    }
-
-    /// Local DOFs u_loc = T u_e of the element for the configuration in state.
-    ///
-    /// \param state  local PETSc vector of the model DOFs, not owned
-    static dofs_type local_state(const element_type& element, Vec state) {
-        return element.local_dofs(state);
-    }
-
-    /// State of integration point gp for the local DOFs u_loc, as Reduction<elem::Beam>::sample
-    /// with the translation of the mid-surface at (ξ_g, η_g).
-    ///
-    /// \pre gp < element.num_points() (not checked)
-    static sample_type sample(const element_type& element,
-                                     const dofs_type& u_loc,
-                                     std::size_t gp)
-    {
-        sample_type sample;
-        const auto& geom = element.geometry();
-        const auto xi = geom.xi(gp);
-        const auto& R = element.rotation();
-
-        sample.reference_position = Eigen::Map<const Eigen::Vector3d>(
-            geom.position(xi).data());
-        sample.displacement = to_global(
-            R, element.local_translation({xi[0], xi[1]}, u_loc));
-        sample.frame = R.transpose();
-        sample.strain = element.point_strain(gp, u_loc);
-        sample.resultants = element.point_resultants(gp, u_loc);
-        sample.section = element.sections()[gp].snapshot();
-        sample.point_id = gp;
-        sample.weight = geom.weight(gp);
-        return sample;
-    }
-
-    /// Fields at the natural coordinates xi of the mid-surface and the fraction
-    /// thickness_factor of the thickness, see ShellPoint.
-    ///
-    /// The thickness t and the moduli E, ν, G come from the snapshot of the section at the
-    /// first integration point and serve every point of the element. Without shell properties
-    /// t = 0, so the point lies on the mid-surface and the stresses stay NaN.
-    ///
-    /// \param element           element to read
-    /// \param u_loc             local DOFs of the element [L, rad]
-    /// \param xi                natural coordinates (ξ, η) of the mid-surface point [-]
-    /// \param thickness_factor  fraction ζ of the thickness, −½ bottom face, ½ top face [-]
-    static ShellPoint thickness_point(
-        const element_type& element,
-        const dofs_type& u_loc,
-        const std::array<double, 2>& xi,
-        double thickness_factor)
-    {
-        ShellPoint out;
-        const auto& geom = element.geometry();
-        const auto& R = element.rotation();
-
-        out.reference_position = Eigen::Map<const Eigen::Vector3d>(
-            geom.position(xi).data());
-        auto mid_u = element.local_translation(xi, u_loc);
-        const auto theta = element.local_rotation(xi, u_loc);
-        const auto membrane = element.strain_at(xi, u_loc);
-
-        double thickness = 0.0;
-        double E = 0.0;
-        double nu = 0.0;
-        double G = 0.0;
-        if (!element.sections().empty()) {
-            const auto snapshot = element.sections().front().snapshot();
-            if (snapshot.has_shell()) {
-                thickness = snapshot.shell->thickness;
-                E = snapshot.shell->young_modulus;
-                nu = snapshot.shell->poisson_ratio;
-                G = snapshot.shell->shear_modulus;
-            }
-        }
-
-        const double z = thickness_factor * thickness;
-        const Eigen::Vector3d offset_local{0.0, 0.0, z};
-        out.reference_position += to_global(R, offset_local);
-        out.displacement = to_global(R, mid_u + theta.cross(offset_local));
-        out.offset = z;
-
-        out.strain_xx = membrane[0] + z * membrane[3];
-        out.strain_yy = membrane[1] + z * membrane[4];
-        out.gamma_xy = membrane[2] + z * membrane[5];
-        out.gamma_xz = membrane[6];
-        out.gamma_yz = membrane[7];
-
-        if (thickness > 0.0 && E > 0.0) {
-            const double coeff = E / (1.0 - nu * nu);
-            out.stress_xx = coeff * (out.strain_xx + nu * out.strain_yy);
-            out.stress_yy = coeff * (nu * out.strain_xx + out.strain_yy);
-            out.stress_xy = G * out.gamma_xy;
-            out.stress_xz = G * out.gamma_xz;
-            out.stress_yz = G * out.gamma_yz;
-        }
-
-        return out;
-    }
-
-    /// thickness_point at the natural coordinates of the integration point of site.
-    ///
-    /// \param thickness_factor  fraction ζ of the thickness, −½ bottom face, ½ top face [-]
-    static ShellPoint reconstruct_thickness_point_at_material_site(
-        const element_type& element,
-        const dofs_type& u_loc,
-        const sample_type& site,
-        double thickness_factor)
-    {
-        const auto xi = element.geometry().xi(site.point_id);
-        return thickness_point(element, u_loc, {xi[0], xi[1]}, thickness_factor);
-    }
-};
-
 /// Recovery for the MITC shell elem::Shell (MITC4, MITC9, MITC16), small-rotation or
 /// corotational.
 ///
@@ -649,11 +509,16 @@ struct Reduction<
     }
 
     /// Fields at the natural coordinates xi of the mid-surface and the fraction
-    /// thickness_factor of the thickness, as Reduction<ShellElement>::thickness_point.
+    /// thickness_factor of the thickness, see ShellPoint.
     ///
-    /// The thickness and the moduli come from the section at the first integration point. The
-    /// displacement is built from the local DOFs, so for the corotational policy it lacks the
-    /// rigid motion; FrameExporter replaces it on the surface block.
+    /// The thickness t and the moduli E, ν, G come from the snapshot of the section at the
+    /// first integration point and serve every point of the element. Without shell properties
+    /// t = 0, so the point lies on the mid-surface and the stresses stay NaN. The displacement is
+    /// built from the local DOFs, so for the corotational policy it lacks the rigid motion;
+    /// FrameExporter replaces it on the surface block.
+    ///
+    /// \param element           element to read
+    /// \param u_loc             local DOFs of the element [L, rad]
     ///
     /// \param xi                natural coordinates (ξ, η) of the mid-surface point [-]
     /// \param thickness_factor  fraction ζ of the thickness, −½ bottom face, ½ top face [-]

@@ -68,10 +68,6 @@ struct is_beam<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> : std::true_type 
 template <typename T>
 struct is_shell : std::false_type {};
 
-/// True for the four-node flat shell ShellElement.
-template <typename ShellPolicy, typename AsmPolicy>
-struct is_shell<ShellElement<ShellPolicy, AsmPolicy>> : std::true_type {};
-
 /// True for every MITC shell elem::Shell.
 template <std::size_t N, typename SP, typename MP, typename KP, typename AP>
 struct is_shell<elem::Shell<N, SP, MP, KP, AP>> : std::true_type {};
@@ -1352,8 +1348,7 @@ protected:
 ///
 /// The accepted types, matched exactly and in this order, are elem::Beam<mat::Timoshenko3D, 3>
 /// with the small-rotation and the corotational policy, elem::TimoshenkoBeam<2>, <3> and <4>,
-/// ShellElement<mat::Shell3D>, and elem::MITC4, MITC9 and MITC16 with the small-rotation and
-/// the corotational policy.
+/// and elem::MITC4, MITC9 and MITC16 with the small-rotation and the corotational policy.
 ///
 /// \tparam F  callable with a const reference to each accepted type
 /// \throws std::runtime_error  when element has any other type
@@ -1377,10 +1372,6 @@ void dispatch(const elem::StructuralElement& element, F&& visitor) {
     }
     if (const auto* beam = element.template as<elem::TimoshenkoBeam<4>>()) {
         visitor(*beam);
-        return;
-    }
-    if (const auto* shell = element.template as<ShellElement<mat::Shell3D>>()) {
-        visitor(*shell);
         return;
     }
     // MITC shells: small-rotation, then corotational.

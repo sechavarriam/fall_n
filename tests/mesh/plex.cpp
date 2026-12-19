@@ -9,7 +9,7 @@
 namespace {
 
 using BeamElem = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
-using ShellElem = ShellElement<fall_n::mat::Shell3D>;
+using ShellElem = fall_n::elem::MITC4<>;
 using StructuralModel = fall_n::FrameModel;
 
 // One two-node beam and one four-node shell sharing an edge.

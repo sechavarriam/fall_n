@@ -14,7 +14,7 @@
 
 #include <fall_n/Domain.hh>
 #include <fall_n/elem/Beam.hh>
-#include <fall_n/elem/detail/ShellElement.hh>
+#include <fall_n/elem/Shell.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/Material.hh>
 
@@ -40,15 +40,15 @@ namespace fall_n::elem {
 ///                      (mesh::Cell<3>*, Material<FrameMatPol>); by default the two-node
 ///                      Timoshenko beam elem::Beam with corotational kinematics
 /// \tparam ShellElemT   shell element, a model of FiniteElement constructible from
-///                      (mesh::Cell<3>*, Material<ShellMatPol>); by default ShellElement, the
-///                      four-node MITC4 Mindlin–Reissner shell
+///                      (mesh::Cell<3>*, Material<ShellMatPol>); by default elem::MITC4, the
+///                      four-node Mindlin–Reissner shell with small rotations
 /// \tparam FrameMatPol  constitutive space of the frame materials, mat::Timoshenko3D by
 ///                      default; it must be the one that FrameElemT takes
 /// \tparam ShellMatPol  constitutive space of the shell materials, mat::Shell3D by default; it
 ///                      must be the one that ShellElemT takes
 template <
     typename FrameElemT   = Beam<mat::Timoshenko3D, 3, kin::beam::Corotational>,
-    typename ShellElemT   = ShellElement<mat::Shell3D>,
+    typename ShellElemT   = MITC4<mat::Shell3D>,
     typename FrameMatPol  = mat::Timoshenko3D,
     typename ShellMatPol  = mat::Shell3D>
 class FrameBuilder {
