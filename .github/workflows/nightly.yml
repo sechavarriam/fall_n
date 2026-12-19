@@ -69,6 +69,12 @@ jobs:
           ctest --test-dir build-san -L "^(unit|integration)$" -E "comm_world"
           --output-on-failure --parallel 4 --timeout 1800
 
+      # The job log needs admin rights; annotations name each failed test with the lines
+      # of its output that explain the failure.
+      - name: Name the failed tests
+        if: failure()
+        run: sh tools/ci/annotate_failures.sh build-san
+
   # Line coverage of include/ by the unit and integration tests, kept as an artifact (the
   # HTML report and a Cobertura XML).
   coverage:
@@ -116,6 +122,12 @@ jobs:
         run: >-
           ctest --test-dir build-cov -L "^(unit|integration)$" -E "comm_world"
           --output-on-failure --parallel 4 --timeout 1800
+
+      # The job log needs admin rights; annotations name each failed test with the lines
+      # of its output that explain the failure.
+      - name: Name the failed tests
+        if: failure()
+        run: sh tools/ci/annotate_failures.sh build-cov
 
       - name: Coverage report
         run: |

@@ -154,6 +154,12 @@ jobs:
             echo "No published headers yet."
           fi
 
+      # The job log needs admin rights; annotations name each failed test with the lines
+      # of its output that explain the failure.
+      - name: Name the failed tests
+        if: failure()
+        run: sh tools/ci/annotate_failures.sh build-ci
+
       - name: Upload the CTest log
         if: always()
         uses: actions/upload-artifact@v4
@@ -208,6 +214,12 @@ jobs:
         run: >-
           ctest --test-dir build-clang -L "^unit$" -E "comm_world"
           --output-on-failure --parallel 4 --timeout 900
+
+      # The job log needs admin rights; annotations name each failed test with the lines
+      # of its output that explain the failure.
+      - name: Name the failed tests
+        if: failure()
+        run: sh tools/ci/annotate_failures.sh build-clang
 
   windows-msys2:
     name: Windows, MSYS2 UCRT64
@@ -358,6 +370,12 @@ jobs:
             echo "$changes"
             exit 1
           fi
+
+      # The job log needs admin rights; annotations name each failed test with the lines
+      # of its output that explain the failure.
+      - name: Name the failed tests
+        if: failure()
+        run: sh tools/ci/annotate_failures.sh build-dev
 
       - name: Upload the CTest log
         if: always()
