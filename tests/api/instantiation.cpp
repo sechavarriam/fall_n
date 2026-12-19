@@ -134,7 +134,7 @@ TEST_CASE("1D continuum element: consistent mass of a bar of length 2") {
     domain.add_node(1, 2.0);
     std::array<PetscInt, 2> conn{0, 1};
     domain.add_cell<fall_n::mesh::Lagrange<1, 2>>(fall_n::gauss::Legendre<2>{}, 0, conn.data());
-    domain.bind_points();
+    domain.setup_integration_points();
 
     fall_n::elem::Continuum<fall_n::mat::Uniaxial> bar{&domain.cell(0), steel_bar()};
     bar.set_density(3.0);
@@ -150,7 +150,7 @@ TEST_CASE("2D continuum element: consistent mass of a 2 x 1 quadrilateral") {
     std::array<PetscInt, 4> conn{0, 1, 2, 3};
     domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2>{}, 0, conn.data());
-    domain.bind_points();
+    domain.setup_integration_points();
 
     fall_n::elem::Continuum<fall_n::mat::Plane2D> quad{&domain.cell(0), concrete_plane()};
     quad.set_density(3.0);
