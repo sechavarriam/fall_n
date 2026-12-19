@@ -355,7 +355,6 @@ public:
                                const std::string& vtk_prefix = "") {
 
         using Policy  = mat::Solid3D;
-        constexpr std::size_t NDOF = 3;
 
         // 1. Material from the factory.
         Material<Policy> mat = clone_concrete_factory_()->create();
@@ -376,7 +375,7 @@ public:
         //    vector by p ∈ [0, 1]. The solver settings come from the typed profile that
         //    solve_incremental applies on every attempt, Newton with backtracking and a direct
         //    LU solve, and no global PETSc option is changed.
-        NonlinearAnalysis<Policy, kin::SmallStrain, NDOF> nl{&M};
+        NonlinearAnalysis nl{M};
 
         // Snapshot of the full prescribed displacement vector.
         Vec u_full;
@@ -560,7 +559,7 @@ public:
         // 5. Incremental solve. The solver settings come from the typed profile that
         //    solve_incremental applies on every attempt, Newton with backtracking and a direct
         //    LU solve, and no global PETSc option is changed.
-        NonlinearAnalysis<Policy, kin::SmallStrain, NDOF, elem::FEM_Element> nl{&M};
+        NonlinearAnalysis nl{M};
 
         if (!sub.rebar_embeddings.empty()) {
             nl.set_residual_hook(

@@ -223,11 +223,7 @@ public:
     /// node (the enriched DOFs follow them).
     using model_type = Model<element_type>;
     /// Nonlinear analysis of model_type; solve_sample creates one per solve.
-    using analysis_type =
-        NonlinearAnalysis<mat::Solid3D,
-                          kin::SmallStrain,
-                          3,
-                          element_type>;
+    using analysis_type = NonlinearAnalysis<model_type>;
 
     /// Value copy of the whole state of a patch, taken by checkpoint() and put back by restore().
     struct checkpoint_type {
@@ -804,7 +800,7 @@ public:
 
         const auto t0 = std::chrono::steady_clock::now();
         try {
-            analysis_type analysis{model_.get()};
+            analysis_type analysis{*model_};
             analysis.set_log(options_.log_steps);
             bool ok = false;
             if (options_.incremental) {

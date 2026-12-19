@@ -325,7 +325,7 @@ class ContinuumLocal {
     std::vector<SectionKinematics> layer_kins_{};
 
     /// Nonlinear analysis that hosts the regularized driver.
-    using LocalNL = NonlinearAnalysis<Policy, KinematicPolicy, NDOF, elem::FEM_Element>;
+    using LocalNL = NonlinearAnalysis<MixedModel>;
     /// Regularized Newton driver over the energy adapter of LocalNL.
     using LocalEnergyEngine =
         solve::RegularizedNewton<solve::EnergyAdapter<LocalNL>>;
@@ -506,7 +506,7 @@ class ContinuumLocal {
             return;
         }
 
-        engine_nl_ = std::make_unique<LocalNL>(model_.get());
+        engine_nl_ = std::make_unique<LocalNL>(*model_);
         engine_nl_->set_log(false);
         engine_nl_->set_commit_rule(false);
         engine_nl_->set_residual_hook(
