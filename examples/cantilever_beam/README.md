@@ -7,11 +7,13 @@ against the closed-form tip deflection of Timoshenko beam theory.
 
 - A frame mesh built in code: nodes on the x axis and two-node line cells
   (`mesh::Lagrange<3, 2>`), each with one Gauss-Legendre point (`gauss::Legendre<1>`).
-- A linear elastic section, `mat::TimoshenkoBeamMaterial3D`, from E, G, A, I_y, I_z, J and
-  the shear correction factors.
-- A `Model` of `elem::Beam` elements (the frame element of the library, small rotations),
-  clamped with `fix_x` and loaded at the tip with `add_load`.
-- A linear static solve with `LinearAnalysis`, a direct LU factorization by default.
+- A linear elastic section law, `mat::ElasticSection3D`, from E, G, A, I_y, I_z, J and the
+  shear correction factors, wrapped in a `Material` that takes its space from the law
+  (`Material material{law}`).
+- A `Model<elem::Beam<...>>` of beam elements (the frame element of the library, small
+  rotations), clamped with `fix_x` and loaded at the tip with `add_load`.
+- A linear static solve with `LinearAnalysis analysis{model}`, a direct LU factorization by
+  default.
 - Nodal displacements read back with `io::translation`.
 
 ## Problem

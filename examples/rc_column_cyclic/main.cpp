@@ -64,7 +64,6 @@ constexpr std::size_t top = num_elements * (nodes_per_element - 1);  // id of th
 
 using Element     = elem::TimoshenkoBeam<nodes_per_element>;
 using ColumnModel = Model<Element>;
-using Analysis    = NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, Element>;
 
 // Top displacement u_x at the end of every lateral step, from 0 at step 0 [m].
 std::vector<double> lateral_protocol() {
@@ -114,7 +113,8 @@ bool run() {
         elements.emplace_back(&cell, material);
     }
 
-    ColumnModel model{domain, std::move(elements)};
+    // The model type, Model<Element>, comes from the elements.
+    Model model{domain, std::move(elements)};
     model.fix_z(0.0);              // clamp at the base
     model.prescribe(top, 0, 0.0);  // u_x of the top node is driven by the protocol
     model.setup();
@@ -135,7 +135,7 @@ bool run() {
 
     // Newton with backtracking and a direct LU solve, the default profile; a step that fails
     // is bisected up to 4 levels before the run stops.
-    Analysis analysis{&model};
+    NonlinearAnalysis analysis{model};
     analysis.set_log(false);
     analysis.begin_incremental(total_steps, 4, std::move(loading));
 

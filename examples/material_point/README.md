@@ -3,10 +3,11 @@
 Single material points driven through prescribed strain histories, with no finite element.
 
 Each point is a `fall_n::Material`, the same handle that trusses, fibers and continuum
-elements hold. It wraps an instance of a law (`fall_n::mat::InelasticMaterial<Law>`), which
-keeps the committed history, and the update `fall_n::mat::InelasticUpdate`. At every step the
-program asks the point for its stress and tangent at the prescribed strain and then commits
-that strain. The example shows four points.
+elements hold, built from a copy of its law (`fall_n::Material point{law}`). It wraps an
+instance of the law (`fall_n::mat::Instance<Law>`), which keeps the committed history, and the
+update that the tier of the law selects, `fall_n::mat::InelasticUpdate` for these laws with
+internal variables. At every step the program asks the point for its stress and tangent at the
+prescribed strain and then commits that strain. The example shows four points.
 
 | Point | Law | Strain history |
 |---|---|---|

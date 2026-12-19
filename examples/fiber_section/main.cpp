@@ -10,6 +10,7 @@
 //
 // Units: m, MN, MPa (MN/m²). Moments are printed and written in kN·m.
 
+#include <fall_n/Material.hh>
 #include <fall_n/mat/BeamStrain.hh>
 #include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/KentPark.hh>
@@ -76,8 +77,8 @@ Section make_rc_section() {
     const double G = fall_n::mat::shear_modulus(fall_n::rc::kent_park_modulus(fpc), 0.2);
     fall_n::mat::FiberSection3D section{G, 5.0 / 6.0, 5.0 / 6.0,
                                         fall_n::rc::torsion_constant(b, h), std::move(fibers)};
-    return Section{fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{std::move(section)},
-                   fall_n::mat::InelasticUpdate{}};
+    // The section keeps the fiber histories, so the material takes the inelastic update.
+    return fall_n::Material{std::move(section)};
 }
 
 // Newton's method on N(ε₀) = −P at fixed κ_y, with the slope dN/dε₀ = D(0,0) of the section

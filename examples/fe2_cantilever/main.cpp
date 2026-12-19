@@ -30,6 +30,8 @@
 #include <optional>
 #include <print>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include <Eigen/Dense>
 #include <petscsys.h>
@@ -47,7 +49,8 @@
 #include <fall_n/fe2/CoupledModel.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/io/query.hh>
-#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/box.hh>
 // ConcreteMaterialFactory, the interface that gives the local model its material, has no
@@ -81,18 +84,13 @@ constexpr std::array<double, 3> tip_force{0.5, 0.05, 0.02};  // F_x, F_y, F_z [M
 // Two-node beam with small rotations. The macro model stores the beams by value, built from the
 // domain and the section material like any other model, and BeamBridge reads and writes them.
 using BeamElement = elem::Beam<mat::Timoshenko3D, 3>;
-using MacroModel  = Model<BeamElement>;
-using MacroSolver = NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, BeamElement>;
-using MacroBridge = fe2::BeamBridge<MacroModel, BeamElement>;
 using Block       = fe2::ContinuumLocal<>;      // hexahedral prism, small strains
 using SiteModel   = fe2::ConjugateLocal<Block>;  // the prism, read at mid-span
-using TwoScale    = fe2::Analysis<MacroSolver, MacroBridge, SiteModel, fe2::SerialExecutor>;
 
 // Material of every hexahedron of the prism.
 struct ElasticBlockFactory final : ConcreteMaterialFactory {
     Material<mat::Solid3D> create() const override {
-        return Material<mat::Solid3D>{mat::ContinuumIsotropicElasticMaterial{E, nu},
-                                      mat::ElasticUpdate{}};
+        return Material{mat::LinearElastic3D{E, nu}};
     }
     std::unique_ptr<ConcreteMaterialFactory> clone() const override {
         return std::make_unique<ElasticBlockFactory>(*this);
@@ -120,40 +118,43 @@ std::optional<Eigen::Vector3d> run(std::string_view name,
     }
     domain.build();
 
-    const Material<mat::Timoshenko3D> material{
-        mat::TimoshenkoBeamMaterial3D{E, G, A, Iy, Iz, J, kappa, kappa}, mat::ElasticUpdate{}};
-    MacroModel model{domain, material};
+    const Material material{mat::ElasticSection3D{E, G, A, Iy, Iz, J, kappa, kappa}};
+    Model<BeamElement> model{domain, material};
     model.fix_x(0.0);
     model.setup();
     model.add_load(num_elements, tip_force[0], tip_force[1], tip_force[2], 0.0, 0.0, 0.0);
 
+    // The bridge reads the macro beams; its beam type is the element type of the model.
+    fe2::BeamBridge bridge{model};
+
     // One prism per coupled element, laid on the element between its end sections; its width
     // runs along the local z axis of the beam and its height along the local y axis.
     fe2::Coordinator coordinator;
-    for (const std::size_t e : coupled) coordinator.add(MacroBridge{model}.extract_ends(e));
+    for (const std::size_t e : coupled) coordinator.add(bridge.extract_ends(e));
     coordinator.build({.width = b, .height = h, .nx = 2, .ny = 2, .nz = 4,
                        .hex_order = mesh::Hex::hex27});
 
     // Each site couples the section point of its element (xi = 0) to its prism. The prism takes
     // its material from the factory (the strength f'c, 0 here, is not used), has no bars
     // (nullptr bar material) and writes no VTK (interval 0).
-    fe2::CoupledModel<MacroBridge, SiteModel> sites{MacroBridge{model}};
+    std::vector<std::pair<fe2::Site, SiteModel>> locals;
     for (std::size_t i = 0; i < coupled.size(); ++i) {
         Block block{coordinator.domains()[i], 0.0, std::make_unique<ElasticBlockFactory>(),
                     nullptr, ".", 0};
         block.set_incremental_params(1, 0);             // first solve in one increment
         block.set_snes_params(20, 1.0e-12, 1.0e-12);    // iterations, atol [MN], rtol [-]
         block.set_regularization_policy(fe2::Correction::none, 0.0);  // tangent as condensed
-        sites.add(sites.bridge().find_site(coupled[i]),
-                  SiteModel{std::move(block), {.station = fe2::Station::midspan}});
+        locals.emplace_back(bridge.find_site(coupled[i]),
+                            SiteModel{std::move(block), {.station = fe2::Station::midspan}});
     }
+    fe2::CoupledModel sites{bridge, std::move(locals)};
 
-    MacroSolver solver{&model};
+    NonlinearAnalysis solver{model};
     solver.set_log(false);
     // The predictor of each two-way step is the local law of the last accepted state, which in
     // the elastic case is already the fixed point, so a tight tolerance costs no iterations.
-    TwoScale analysis{solver, std::move(sites), std::move(algorithm),
-                      std::make_unique<fe2::Tolerances>(1.0e-8, 1.0e-8)};
+    fe2::Analysis analysis{solver, std::move(sites), std::move(algorithm),
+                           std::make_unique<fe2::Tolerances>(1.0e-8, 1.0e-8)};
     analysis.set_section_dimensions(b, h);
     // Builds every prism and solves it once in the unloaded state.
     if (!analysis.initialize_local_models()) return std::nullopt;

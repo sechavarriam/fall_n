@@ -18,7 +18,7 @@
 #include <fall_n/Model.hh>
 #include <fall_n/bc/Selector.hh>
 #include <fall_n/io/query.hh>
-#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mesh/box.hh>
 #include <fall_n/petsc/Session.hh>
 
@@ -56,12 +56,13 @@ int run() {
                                                   .num_cells_z = 4,
                                                   .origin = {W / 2, H / 2, 0.0}});
 
-    // Isotropic linear elastic material, integrated without internal variables.
-    fall_n::Material<fall_n::mat::Solid3D> material{
-        fall_n::mat::ContinuumIsotropicElasticMaterial{E, nu}, fall_n::mat::ElasticUpdate{}};
+    // Isotropic linear elastic material. Its space, mat::Solid3D, comes from the law, and so
+    // does its stress update: the law has no internal variables, so it is the elastic one.
+    fall_n::Material material{fall_n::mat::LinearElastic3D{E, nu}};
 
-    // One small-strain continuum element per cell, all with the same material.
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> model{domain, material};
+    // One small-strain continuum element per cell, all with the same material; the element
+    // type, elem::Continuum<mat::Solid3D>, comes from the material.
+    fall_n::Model model{domain, material};
 
     // Symmetry planes: each one holds only the displacement normal to it.
     model.prescribe(fall_n::bc::PlaneSelector{0, 0.0}, 0);  // u_x = 0 on x = 0
@@ -74,7 +75,7 @@ int run() {
     model.apply_surface_traction("loaded", 0.0, 0.0, sigma);
 
     // Assembles K u = f on the free degrees of freedom and solves it (direct LU).
-    fall_n::LinearAnalysis<fall_n::mat::Solid3D> analysis{&model};
+    fall_n::LinearAnalysis analysis{model};
     if (!analysis.solve()) {
         std::cerr << "cube_linear: the linear solve did not converge\n";
         return 1;

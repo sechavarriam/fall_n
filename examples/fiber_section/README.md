@@ -33,7 +33,8 @@ The concrete is one patch over the whole b × h, split into 50 rows 10 mm deep
 (`rc::add_patch_fibers`). The strain does not vary across the width for bending about y, so
 one fiber per row is enough. The eight bars are added on top of the patch
 (`rc::add_rebar_fibers`), and `mat::FiberSection3D` wrapped in a `Material<Timoshenko3D>`
-holds them, as `rc::make_section` does. The ready-made sections `rc::make_section(ColumnSpec)`
+(`Material{std::move(section)}`, with the inelastic update that a law with state takes) holds
+them, as `rc::make_section` does. The ready-made sections `rc::make_section(ColumnSpec)`
 (8 or 12 bars around the perimeter and a confined core) and `rc::make_section(BeamSpec)`
 (three bars per face) do not build this layout, so the example composes it from the same
 helpers.

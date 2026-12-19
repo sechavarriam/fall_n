@@ -33,7 +33,7 @@
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/io/query.hh>
-#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/Session.hh>
 
@@ -68,8 +68,6 @@ constexpr double tolerance = 1.0e-3;  // on the relative error of the tip deflec
 // theta_z). The model stores the elements by value and takes its space and its six DOFs per
 // node from the element.
 using BeamElement = elem::Beam<mat::Timoshenko3D, 3>;
-using BeamModel   = Model<BeamElement>;
-using Analysis    = LinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, BeamElement>;
 
 // Closed-form Timoshenko deflection w(x) of the cantilever [m].
 double reference_deflection(double x) {
@@ -94,19 +92,20 @@ bool run() {
     }
     domain.build();
 
-    // The same linear elastic section at every integration point.
-    const mat::TimoshenkoBeamMaterial3D section{E, G, A, Iy, Iz, J, kappa, kappa};
-    const Material<mat::Timoshenko3D> material{section, mat::ElasticUpdate{}};
+    // The same linear elastic section at every integration point. The section law has no
+    // internal variables, and its space, mat::Timoshenko3D, gives the type of the material.
+    const Material material{mat::ElasticSection3D{E, G, A, Iy, Iz, J, kappa, kappa}};
 
-    // One element per cell. The clamp fixes all six DOFs of the node at x = 0; the tip load is
+    // One element per cell. A beam model names its element type: only continuum models take
+    // it from the material. The clamp fixes all six DOFs of the node at x = 0; the tip load is
     // given as (F_x, F_y, F_z, M_x, M_y, M_z) [MN, MN m] and goes in after setup().
-    BeamModel model{domain, material};
+    Model<BeamElement> model{domain, material};
     model.fix_x(0.0);
     model.setup();
     model.add_load(num_elements, 0.0, 0.0, P, 0.0, 0.0, 0.0);
 
     // One assembly and one direct LU solve of K u = f.
-    Analysis analysis{&model};
+    LinearAnalysis analysis{model};
     if (!analysis.solve()) {
         std::println(std::cerr, "cantilever_beam: the linear solve did not converge");
         return false;

@@ -9,11 +9,10 @@
 // checks and their references. Units: strain [-], stress [MPa]; tension is positive.
 
 #include <fall_n/Material.hh>
-#include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/Strain.hh>
 #include <fall_n/petsc/Session.hh>
 
 #include <Eigen/Dense>
@@ -31,7 +30,7 @@
 
 namespace {
 
-using fall_n::mat::InelasticMaterial, fall_n::mat::InelasticUpdate, fall_n::mat::Strain;
+using fall_n::mat::Strain;
 using fall_n::mat::KentPark, fall_n::mat::KoBathe3D, fall_n::mat::MenegottoPinto;
 
 // Menegotto–Pinto steel with the parameters of Filippou, Popov and Bertero (1983).
@@ -111,11 +110,14 @@ int run() {
     KoBathe3D solid_law{fc};
     solid_law.set_material_tangent_mode(fall_n::mat::Tangent::consistent);
 
-    // Material points: an instance of the law and the update that commits its history.
-    UniaxialPoint steel{InelasticMaterial<MenegottoPinto>{steel_law}, InelasticUpdate{}};
-    UniaxialPoint seeded{InelasticMaterial<MenegottoPinto>{steel_law}, InelasticUpdate{}};
-    UniaxialPoint concrete{InelasticMaterial<KentPark>{concrete_law}, InelasticUpdate{}};
-    SolidPoint solid{InelasticMaterial<KoBathe3D>{solid_law}, InelasticUpdate{}};
+    // Material points, each built from a copy of its law: an instance of the law, which keeps
+    // the committed history, and the update that commits it. The space of the point comes from
+    // the law, and the update from its tier: these laws have internal variables, so it is the
+    // inelastic one.
+    fall_n::Material steel{steel_law};      // Material<mat::Uniaxial>
+    fall_n::Material seeded{steel_law};
+    fall_n::Material concrete{concrete_law};
+    fall_n::Material solid{solid_law};      // Material<mat::Solid3D>
 
     // History to seed: the law advances an explicit state along 0 → 4 ε_y → 0, and the seeded
     // point receives a copy of it.

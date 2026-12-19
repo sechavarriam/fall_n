@@ -8,8 +8,9 @@ two-way.
 
 - A macro cantilever of two-node Timoshenko beam elements (`elem::Beam`, one section point
   per element, at mid-span) with an elastic section. The model stores the beams by value,
-  built from the domain and the section material like any other model, and `fe2::BeamBridge`
-  reads and writes their sections.
+  built from the domain and the section material like any other model, and
+  `fe2::BeamBridge bridge{model}`, which takes its beam type from the model, reads and writes
+  their sections.
 - Downscaling: `fe2::BeamBridge::extract_ends` reads the end sections of a beam element, and
   `fe2::Coordinator` builds a hexahedral prism on that element. `fe2::ContinuumLocal` moves
   both end faces of the prism as rigid planes and solves it.
@@ -17,7 +18,8 @@ two-way.
   the prism stiffness onto the face motions gives the 6 × 6 section tangent.
   `fe2::ConjugateLocal` with `Station::midspan` carries both from face B to mid-span, where
   the macro element has its section point.
-- `fe2::CoupledModel` pairs each site with its local model. `fe2::Analysis` runs the load
+- `fe2::CoupledModel sites{bridge, std::move(locals)}` pairs each site with its local model.
+  `fe2::Analysis`, built from the macro `NonlinearAnalysis` and the sites, runs the load
   steps with `SerialExecutor`, first one-way (`OneWayDownscaling`: a macro step, then the local
   solves, and nothing returns to the macro scale), then two-way (`IteratedTwoWayFE2`: a
   staggered iteration until the macro and local forces agree within `Tolerances`).
