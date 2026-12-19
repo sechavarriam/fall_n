@@ -2,11 +2,12 @@
 
 /// \file
 /// Type-erased constitutive handles. Material<MaterialPolicy> owns one material instance and one
-/// stress update behind a virtual interface, MaterialRef and MaterialConstRef view a pair owned
-/// elsewhere, and mat::StateRef carries internal variables for state injection. The holders of
-/// mat::detail adapt any instance and update to that interface. Implements the external
-/// polymorphism pattern [Cleeland1997_ExternalPolymorphism] as value-semantic type erasure
-/// [Iglberger2023_DesignPrinciplesCpp].
+/// stress update behind a virtual interface; built from a law alone (Material{law}), it deduces
+/// its space and picks the update by the tier of the law. MaterialRef and MaterialConstRef view
+/// a pair owned elsewhere, and mat::StateRef carries internal variables for state injection. The
+/// holders of mat::detail adapt any instance and update to that interface. Implements the
+/// external polymorphism pattern [Cleeland1997_ExternalPolymorphism] as value-semantic type
+/// erasure [Iglberger2023_DesignPrinciplesCpp].
 
 #include <array>
 #include <concepts>
@@ -19,6 +20,8 @@
 #include <utility>
 
 #include <fall_n/mat/DeformationLaw.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/Law.hh>
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
@@ -822,6 +825,28 @@ public:
    }
 };
 
+/// True when T is a specialization of mat::Instance, false for any other type.
+///
+/// \tparam T  type to classify
+template <typename T>
+inline constexpr bool is_instance_v = false;
+
+/// True: Instance<R, S> is a specialization of mat::Instance.
+///
+/// \tparam R  law of the instance
+/// \tparam S  strain storage of the instance
+template <typename R, template <typename> class S>
+inline constexpr bool is_instance_v<Instance<R, S>> = true;
+
+/// Stress update that the one-argument constructor of Material pairs with a law of type L.
+///
+/// InelasticUpdate for a law with internal variables (InelasticLaw), whose commit advances
+/// them, and ElasticUpdate for any other law, which has no state to commit.
+///
+/// \tparam L  law type modeling Law
+template <Law L>
+using DefaultUpdate = std::conditional_t<InelasticLaw<L>, InelasticUpdate, ElasticUpdate>;
+
 }  // namespace mat::detail
 
 /// Non-owning read-only handle to an instance and a stress update owned elsewhere.
@@ -1101,6 +1126,29 @@ public:
       holder_ = std::make_unique<Model>(std::move(material), std::move(integrator));
    }
 
+   /// Takes ownership of a law, in a mat::Instance with the default storage (mat::LastStrain),
+   /// with the stress update chosen by the tier of the law.
+   ///
+   /// The update is mat::InelasticUpdate for a law with internal variables (mat::InelasticLaw)
+   /// and mat::ElasticUpdate for any other law, as mat::detail::DefaultUpdate states. Another
+   /// storage or update, such as mat::ProblemUpdate, goes through the two-argument
+   /// constructor. The class template argument deduces from the law:
+   ///
+   /// \code
+   /// Material steel{mat::LinearElastic3D{200.0e3, 0.3}};  // Material<mat::Solid3D>
+   /// \endcode
+   ///
+   /// \tparam L  law type modeling mat::Law, whose space_type is MaterialPolicy; a mat::Instance
+   ///            is not accepted, since it already names its storage
+   /// \param law  the law, moved into the instance
+   template <mat::Law L>
+      requires (!mat::detail::is_instance_v<L>
+                && std::same_as<typename L::space_type, MaterialPolicy>
+                && mat::StressUpdate<mat::detail::DefaultUpdate<L>, mat::Instance<L>>)
+   explicit Material(L law)
+      : Material(mat::Instance<L>{std::move(law)}, mat::detail::DefaultUpdate<L>{})
+   {}
+
    /// Deep copy of other's instance and update.
    Material(const Material& other)
       : holder_(other.holder_->clone_owned())
@@ -1180,6 +1228,13 @@ public:
    friend class MaterialConstRef<MaterialPolicy>;
    friend class MaterialRef<MaterialPolicy>;
 };
+
+/// Deduces the constitutive space of a Material built from a law: Material<L::space_type>.
+///
+/// \tparam L  law type modeling mat::Law with a space_type; not a mat::Instance
+template <mat::Law L>
+   requires (!mat::detail::is_instance_v<L>)
+Material(L) -> Material<typename L::space_type>;
 
 template<class MaterialPolicy>
 MaterialConstRef<MaterialPolicy>::MaterialConstRef(Material<MaterialPolicy>& other) {
