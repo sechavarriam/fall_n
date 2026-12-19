@@ -7,8 +7,13 @@
 /// PETSc copy of the state that a failed step rolls back to, and ModelState, a copy of the
 /// solved state without PETSc handles.
 
+#include <algorithm>
 #include <cstddef>
+#include <format>
 #include <optional>
+#include <span>
+#include <string_view>
+#include <utility>
 
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
@@ -172,14 +177,18 @@ namespace fall_n {
 
 /// Discrete model: the elements on a Domain, with their constraints, loads and PETSc storage.
 ///
-/// Life cycle. A constructor makes one element per cell of the domain (or takes pre-built
-/// elements), has every element declare the degrees of freedom of its nodes, runs the optional
-/// DOF hook and lays out the PETSc section on the DMPlex of the domain. The caller then fixes
-/// and prescribes degrees of freedom, and setup() adds these constraints to the section,
-/// creates the vectors and the matrix and writes the prescribed values. Loads are added after
-/// setup(). Constrained degrees of freedom are absent from the global vectors of the DM; the
-/// local vectors keep them, and the analyses add prescribed() to the local displacement before
-/// they evaluate the elements [PETScUsersManual2026].
+/// Life cycle. A constructor takes a built domain (Domain::build), makes one element per cell
+/// of the domain (or takes pre-built elements), has every element declare the degrees of
+/// freedom of its nodes, runs the optional DOF hook and lays out the PETSc section on the
+/// DMPlex of the domain. The caller then fixes and prescribes degrees of freedom, and setup()
+/// adds these constraints to the section, creates the vectors and the matrix and writes the
+/// prescribed values. setup() runs once: a later call does nothing, and the analyses call it
+/// before they first use the model. After it the constrained degrees of freedom are final and
+/// only their values may change: a call that would constrain another one throws
+/// std::logic_error. Loads added before setup() wait for it and enter loads() in call order,
+/// and after it they enter at once. Constrained degrees of freedom are absent from the global
+/// vectors of the DM; the local vectors keep them, and the analyses add prescribed() to the
+/// local displacement before they evaluate the elements [PETScUsersManual2026].
 ///
 /// Vocabulary, as in namespace bc: fixing sets a degree of freedom to zero, prescribing sets it
 /// to a value, add_load adds a nodal force; loads() and prescribed() hold them. The stiffness
@@ -262,6 +271,12 @@ private:
     fall_n::petsc::OwnedVec state_{};       ///< local displacement vector u, see displacement()
 
     fall_n::petsc::OwnedMat K_{};  ///< global matrix with the sparsity of the DM, see K()
+
+    /// True once setup() has run: the section holds the constraints and the vectors exist.
+    bool is_set_up_{false};
+    /// Loads added before setup(), in call order: user id of the node and one component per
+    /// degree of freedom. setup() adds them into loads() and empties the list.
+    std::vector<std::pair<std::size_t, std::vector<PetscScalar>>> queued_loads_{};
 
     /// Duplicates src into the empty owner dst (VecDuplicate, then VecCopy); no effect when src
     /// is null.
@@ -391,16 +406,12 @@ private:
         }
     };
 
-public:
-
     /// Lays out the PETSc section of the local degrees of freedom: num_dofs() of every node at
     /// its plex id and none at the cells.
     ///
     /// The DMPlex holds cells and vertices only; cells of different dimension may coexist, and
-    /// the degrees of freedom live on the vertices. Every constructor calls it; setup() adds the
-    /// constraints later.
-    ///
-    /// \pre called once (not checked); a second call leaks the previous section
+    /// the degrees of freedom live on the vertices. Every constructor calls it once; setup()
+    /// adds the constraints later.
     void create_dof_section (){
 
         PetscInt pStart, pEnd;
@@ -424,9 +435,7 @@ public:
     ///
     /// First it drops every constrained index that is not below the DOF count of its node
     /// (the array overloads of prescribe write ndof indices, which may exceed it), and a node
-    /// left without constrained indices loses its entry.
-    ///
-    /// \pre called once, by setup() (not checked)
+    /// left without constrained indices loses its entry. setup() calls it once.
     void setup_constraints(){
         for (auto it = constraints_.begin(); it != constraints_.end(); ) {
             PetscInt point_dof = 0;
@@ -499,9 +508,7 @@ public:
     /// Fixed degrees of freedom stay zero, so a model with fixed degrees of freedom only leaves
     /// the vector untouched. NonlinearAnalysis and DynamicAnalysis evaluate the internal forces
     /// with the full u, prescribed values included; LinearAnalysis moves the coupling K_fc u_c
-    /// to its right-hand side.
-    ///
-    /// \pre setup_constraints and create_vectors have run, as in setup() (not checked)
+    /// to its right-hand side. setup() calls it after setup_constraints and create_vectors.
     void fill_prescribed(){
         bool has_nonzero = false;
 
@@ -529,42 +536,74 @@ public:
         }
     }
 
-    /// Completes the model once its constraints are set: constraints in the section, vectors,
-    /// prescribed values and matrix.
+    /// Adds one load into loads() at the degrees of freedom of its node and assembles the
+    /// vector.
     ///
-    /// \pre every fix and prescribe call that constrains a degree of freedom comes before it,
-    ///      and it runs once (neither checked)
-    /// \post displacement(), prescribed(), loads() and K() exist, and every node holds the
-    ///       indices of its degrees of freedom
-    void setup(){
-        setup_constraints();
-        create_vectors();
-        fill_prescribed();
-        create_matrix();
-    };
+    /// \param node_idx  user id of the node
+    /// \param force     one component per degree of freedom of the node
+    /// \throws std::runtime_error when the number of components differs from the DOF count of
+    ///         the node
+    void add_load_now(std::size_t node_idx, std::span<const PetscScalar> force){
+        PetscSection local_section = nullptr;
+        PetscInt num_dofs = 0;
+        PetscInt offset   = 0;
+        const auto plex_id = domain_->node(node_idx).plex_id.value();
 
-    // Constraints on one node. The constrained local indices of a node are kept in increasing
-    // order, as PetscSectionSetConstraintIndices requires.
+        DMGetLocalSection(domain_->plex.dm, &local_section);
+        PetscSectionGetDof(local_section, plex_id, &num_dofs);
 
-    /// Prescribes one degree of freedom of a node to value; with the default value 0 it fixes
-    /// it.
-    ///
-    /// A second call for the same node and degree of freedom replaces the value.
-    ///
-    /// \param node_idx   user id of the node, the key of Domain::node(id)
-    /// \param local_dof  index of the degree of freedom within the node; setup() drops an index
-    ///                   that is not below the DOF count of the node
-    /// \param value      prescribed value, [L] for a translation, [rad] for a rotation
-    /// \pre a degree of freedom that is not constrained yet is constrained before setup(),
-    ///      which lays out the section once (not checked); after setup() only the value of a
-    ///      constrained one may change, through set_prescribed
-    void prescribe(std::size_t node_idx, std::size_t local_dof,
-                       double value = 0.0) noexcept
+        if (force.size() != static_cast<std::size_t>(num_dofs))
+            throw std::runtime_error("Force components size mismatch.");
+
+        PetscSectionGetOffset(local_section, plex_id, &offset);
+
+        std::vector<PetscInt> dofs(force.size());
+        for (PetscInt i = 0; i < num_dofs; ++i) {
+            dofs[static_cast<std::size_t>(i)] = offset + i;
+        }
+
+        VecSetValuesLocal(loads_.get(), num_dofs, dofs.data(), force.data(), ADD_VALUES);
+
+        VecAssemblyBegin (loads_.get());
+        VecAssemblyEnd   (loads_.get());
+    }
+
+    /// Throws std::logic_error naming call when setup() has run and the degree of freedom is
+    /// not constrained.
+    void require_constrained_after_setup(std::string_view call, std::size_t node_idx,
+                                         std::size_t local_dof) const
     {
-        auto& node    = domain_->node(node_idx);
-        auto  plex_id = node.plex_id.value();
-        auto  dof     = static_cast<PetscInt>(local_dof);
+        if (is_set_up_ && !is_constrained(node_idx, local_dof)) {
+            throw std::logic_error(std::format(
+                "fall_n::Model::{}: degree of freedom {} of node {} is not constrained, and "
+                "setup() has already laid out the degrees of freedom; fix or prescribe it "
+                "before Model::setup(), and after it change only its value (set_prescribed)",
+                call, local_dof, node_idx));
+        }
+    }
 
+    /// Throws std::logic_error naming call when setup() has run and the constrained local
+    /// indices of the node differ from dofs, so that the call would change the section.
+    void require_same_constraints_after_setup(std::string_view call, std::size_t node_idx,
+                                              PetscInt plex_id,
+                                              const std::vector<PetscInt>& dofs) const
+    {
+        if (!is_set_up_) return;
+        const auto it = constraints_.find(plex_id);
+        if (it == constraints_.end() || it->second.first != dofs) {
+            throw std::logic_error(std::format(
+                "fall_n::Model::{}: the call changes which degrees of freedom of node {} are "
+                "constrained, and setup() has already laid them out; fix or prescribe them "
+                "before Model::setup(), and after it change only their values (set_prescribed)",
+                call, node_idx));
+        }
+    }
+
+    /// Stores value for one degree of freedom of a node in the constraints: it replaces the
+    /// value of a constrained one and inserts a new one, keeping the indices in increasing
+    /// order.
+    void store_constraint(PetscInt plex_id, PetscInt dof, double value)
+    {
         auto& [dof_indices, values] = constraints_[plex_id];
 
         // Keep the indices in increasing order.
@@ -582,6 +621,98 @@ public:
         }
     }
 
+    /// Changes the value of a constrained degree of freedom in the constraints and writes it
+    /// into prescribed() without assembling the vector.
+    ///
+    /// \throws std::logic_error naming call before setup(), or when the degree of freedom is
+    ///         not constrained
+    void queue_prescribed_value(std::string_view call, std::size_t node_idx,
+                                std::size_t local_dof, double value)
+    {
+        if (!is_set_up_) {
+            throw std::logic_error(std::format(
+                "fall_n::Model::{}: called before setup(), which creates prescribed(); give the "
+                "value with prescribe before Model::setup(), or call setup() first", call));
+        }
+        require_constrained_after_setup(call, node_idx, local_dof);
+
+        auto& node = domain_->node(node_idx);
+        store_constraint(node.plex_id.value(), static_cast<PetscInt>(local_dof), value);
+
+        auto all_dofs = node.dofs();
+        VecSetValueLocal(prescribed_.get(),
+                         all_dofs[local_dof],
+                         static_cast<PetscScalar>(value),
+                         INSERT_VALUES);
+    }
+
+    /// The domain, after a check that Domain::build has run on it.
+    ///
+    /// \throws std::logic_error when Domain::is_built() is false or a node has no plex id
+    static fall_n::Domain<dim>* require_built(fall_n::Domain<dim>& domain)
+    {
+        const auto has_plex_id = [](const auto& node) { return node.plex_id.has_value(); };
+        if (!domain.is_built()
+            || !std::ranges::all_of(std::as_const(domain).nodes(), has_plex_id)) {
+            throw std::logic_error(
+                "fall_n::Model: the domain is not built; call Domain::build() after its last "
+                "add_node and add_cell, before the Model is constructed");
+        }
+        return std::addressof(domain);
+    }
+
+public:
+
+    /// Completes the model once its constraints are set: constraints in the section, vectors,
+    /// prescribed values and matrix, then the loads added before it, in call order.
+    ///
+    /// The first call does the work and a later call does nothing. LinearAnalysis,
+    /// NonlinearAnalysis, DynamicAnalysis and solve::ArcLength call it before they first use
+    /// the model, so a model whose caller did not set it up is set up there.
+    ///
+    /// \post displacement(), prescribed(), loads() and K() exist, every node holds the indices
+    ///       of its degrees of freedom, and the constrained degrees of freedom are final: fix
+    ///       and prescribe may change only their values
+    void setup(){
+        if (is_set_up_) return;
+
+        setup_constraints();
+        create_vectors();
+        fill_prescribed();
+        create_matrix();
+        is_set_up_ = true;
+
+        for (const auto& [node_idx, force] : queued_loads_) {
+            add_load_now(node_idx, force);
+        }
+        queued_loads_.clear();
+    };
+
+    // Constraints on one node. The constrained local indices of a node are kept in increasing
+    // order, as PetscSectionSetConstraintIndices requires.
+
+    /// Prescribes one degree of freedom of a node to value; with the default value 0 it fixes
+    /// it.
+    ///
+    /// A second call for the same node and degree of freedom replaces the value.
+    ///
+    /// After setup() it changes only the stored value of a constrained degree of freedom, and
+    /// set_prescribed also writes it into prescribed().
+    ///
+    /// \param node_idx   user id of the node, the key of Domain::node(id)
+    /// \param local_dof  index of the degree of freedom within the node; setup() drops an index
+    ///                   that is not below the DOF count of the node
+    /// \param value      prescribed value, [L] for a translation, [rad] for a rotation
+    /// \throws std::logic_error when setup() has run and the degree of freedom is not
+    ///         constrained, since setup() lays out the section once
+    void prescribe(std::size_t node_idx, std::size_t local_dof,
+                       double value = 0.0)
+    {
+        require_constrained_after_setup("prescribe", node_idx, local_dof);
+        store_constraint(domain_->node(node_idx).plex_id.value(),
+                         static_cast<PetscInt>(local_dof), value);
+    }
+
     /// Changes the value of a constrained degree of freedom, in the constraints and in
     /// prescribed(), and assembles the vector.
     ///
@@ -591,12 +722,12 @@ public:
     /// \param node_idx   user id of the node
     /// \param local_dof  index of the degree of freedom within the node
     /// \param value      prescribed value, [L] for a translation, [rad] for a rotation
-    /// \pre the degree of freedom was fixed or prescribed before setup(), and setup() has run
-    ///      (neither checked); otherwise the degree of freedom stays free in the section
+    /// \throws std::logic_error before setup(), or when the degree of freedom was not fixed or
+    ///         prescribed before setup()
     void set_prescribed(std::size_t node_idx, std::size_t local_dof,
-                              double value) noexcept
+                              double value)
     {
-        queue_prescribed(node_idx, local_dof, value);
+        queue_prescribed_value("set_prescribed", node_idx, local_dof, value);
         flush_prescribed();
     }
 
@@ -608,19 +739,12 @@ public:
     /// \param node_idx   user id of the node
     /// \param local_dof  index of the degree of freedom within the node
     /// \param value      prescribed value, [L] for a translation, [rad] for a rotation
-    /// \pre as for set_prescribed (not checked)
+    /// \throws std::logic_error as set_prescribed
     void queue_prescribed(std::size_t node_idx,
                                        std::size_t local_dof,
-                                       double value) noexcept
+                                       double value)
     {
-        prescribe(node_idx, local_dof, value);
-
-        auto& node = domain_->node(node_idx);
-        auto all_dofs = node.dofs();
-        VecSetValueLocal(prescribed_.get(),
-                         all_dofs[local_dof],
-                         static_cast<PetscScalar>(value),
-                         INSERT_VALUES);
+        queue_prescribed_value("queue_prescribed", node_idx, local_dof, value);
     }
 
     /// Assembles prescribed() after queued edits, so that the residual and Jacobian callbacks
@@ -637,14 +761,16 @@ public:
     /// Fixes every degree of freedom of a node, replacing any earlier constraint on it.
     ///
     /// \param node_idx  user id of the node
-    /// \pre setup() has not run yet (not checked)
-    void fix(std::size_t node_idx) noexcept {
+    /// \throws std::logic_error when setup() has run and a degree of freedom of the node is not
+    ///         constrained; with every one constrained, it sets their values to zero
+    void fix(std::size_t node_idx) {
         auto& node = domain_->node(node_idx);
         auto  num_dofs = node.num_dofs();
         auto  plex_id  = node.plex_id.value();
 
         auto dofs_idx = std::vector<PetscInt>(num_dofs);
         std::iota(dofs_idx.begin(), dofs_idx.end(), 0);
+        require_same_constraints_after_setup("fix", node_idx, plex_id, dofs_idx);
 
         constraints_[plex_id] = {std::move(dofs_idx),
                                  std::vector<PetscScalar>(num_dofs, 0.0)};
@@ -656,12 +782,26 @@ public:
     /// \param node_idx  user id of the node
     /// \param values    one value per degree of freedom, [L] for translations and [rad] for
     ///                  rotations; setup() drops those beyond the DOF count of the node
-    /// \pre setup() has not run yet (not checked)
+    /// \throws std::logic_error when setup() has run and the constrained degrees of freedom of
+    ///         the node are not exactly the first min(ndof, DOF count) ones; with those, it
+    ///         changes their values and drops the values beyond the DOF count
     void prescribe(std::size_t node_idx,
-                        const std::array<double, ndof>& values) noexcept
+                        const std::array<double, ndof>& values)
     {
         auto& node    = domain_->node(node_idx);
         auto  plex_id = node.plex_id.value();
+
+        if (is_set_up_) {
+            const auto n = std::min<std::size_t>(ndof, node.num_dofs());
+            auto dofs_idx = std::vector<PetscInt>(n);
+            std::iota(dofs_idx.begin(), dofs_idx.end(), 0);
+            require_same_constraints_after_setup("prescribe", node_idx, plex_id, dofs_idx);
+
+            auto vals = std::vector<PetscScalar>(
+                values.begin(), values.begin() + static_cast<std::ptrdiff_t>(n));
+            constraints_[plex_id] = {std::move(dofs_idx), std::move(vals)};
+            return;
+        }
 
         auto dofs_idx = std::vector<PetscInt>(ndof);
         std::iota(dofs_idx.begin(), dofs_idx.end(), 0);
@@ -672,9 +812,10 @@ public:
 
     // Constraints on every node that a predicate accepts: any callable on const Node<dim>&
     // that returns bool. bc/Selector.hh provides planes, boxes, spheres, id lists and their
-    // combinations. Like the overloads above, they belong before setup(). The constraint on
-    // Predicate keeps these templates out of overload resolution when the first argument is a
-    // node id.
+    // combinations. Like the overloads above, they constrain degrees of freedom before
+    // setup() and throw std::logic_error after it unless only values change; the nodes before
+    // the one that throws keep their new constraints. The constraint on Predicate keeps these
+    // templates out of overload resolution when the first argument is a node id.
 
     /// Prescribes one degree of freedom of every node that the predicate accepts; with the
     /// default value 0 it fixes it.
@@ -685,7 +826,7 @@ public:
     template <typename Predicate>
         requires std::predicate<Predicate&, const fall_n::Node<dim>&>
     void prescribe(Predicate&& where, std::size_t local_dof,
-                             double value = 0.0) noexcept
+                             double value = 0.0)
     {
         for (const auto& node : domain_->nodes()) {
             if (where(node)) {
@@ -704,7 +845,7 @@ public:
     /// \param where  predicate on const Node<dim>&, called once per node
     template <typename Predicate>
         requires std::predicate<Predicate&, const fall_n::Node<dim>&>
-    void fix(Predicate&& where) noexcept
+    void fix(Predicate&& where)
     {
         for (const auto& node : domain_->nodes()) {
             if (where(node)) {
@@ -721,7 +862,7 @@ public:
     template <typename Predicate>
         requires std::predicate<Predicate&, const fall_n::Node<dim>&>
     void prescribe(Predicate&& where,
-                   const std::array<double, ndof>& values) noexcept
+                   const std::array<double, ndof>& values)
     {
         for (const auto& node : domain_->nodes()) {
             if (where(node)) {
@@ -730,45 +871,39 @@ public:
         }
     }
 
-    /// Adds a nodal load into loads(), one component per degree of freedom of the node, and
-    /// assembles the vector.
+    /// Adds a nodal load into loads(), one component per degree of freedom of the node.
     ///
     /// The components add (ADD_VALUES) to what the vector holds, so loads on one node sum.
+    /// After setup() the load enters loads() at once and the vector is assembled. Before it
+    /// the load waits, and setup() adds the waiting loads in call order, so loads() holds the
+    /// sum that the same calls made after setup() give.
     ///
     /// \param node_idx          user id of the node
     /// \param force_components  one value per degree of freedom of the node, in its order:
     ///                          forces [F] at translations, moments [F·L] at rotations
     /// \throws std::runtime_error when the number of components differs from the DOF count of
     ///         the node
-    /// \pre setup() has run (not checked)
     void add_load(std::size_t node_idx, auto... force_components)
     requires (std::is_convertible_v<decltype(force_components), PetscScalar> && ...){
-        
+
         const PetscScalar force[] = {static_cast<PetscScalar>(force_components)...};
 
-        PetscSection local_section = nullptr;
-        PetscInt num_dofs = 0;
-        PetscInt offset   = 0;
-        const auto plex_id = domain_->node(node_idx).plex_id.value();
+        if (!is_set_up_) {
+            // The section of the constructor holds the DOF count of every node.
+            PetscInt num_dofs = 0;
+            const auto plex_id = domain_->node(node_idx).plex_id.value();
+            FALL_N_PETSC_CHECK(PetscSectionGetDof(dof_section_.get(), plex_id, &num_dofs));
+            if (sizeof...(force_components) != static_cast<std::size_t>(num_dofs))
+                throw std::runtime_error("Force components size mismatch.");
 
-        DMGetLocalSection(domain_->plex.dm, &local_section);
-        PetscSectionGetDof(local_section, plex_id, &num_dofs);
-
-        if (sizeof...(force_components) != static_cast<std::size_t>(num_dofs))
-            throw std::runtime_error("Force components size mismatch.");
-
-        PetscSectionGetOffset(local_section, plex_id, &offset);
-
-        std::array<PetscInt, sizeof...(force_components)> dofs{};
-        for (PetscInt i = 0; i < num_dofs; ++i) {
-            dofs[static_cast<std::size_t>(i)] = offset + i;
+            queued_loads_.emplace_back(node_idx,
+                                       std::vector<PetscScalar>(std::begin(force),
+                                                                std::end(force)));
+            return;
         }
 
-        VecSetValuesLocal(loads_.get(), num_dofs, dofs.data(), force, ADD_VALUES);
-
-        VecAssemblyBegin (loads_.get());
-        VecAssemblyEnd   (loads_.get());
-    }   
+        add_load_now(node_idx, force);
+    }
 
     /// Adds into loads() the consistent nodal forces of a uniform traction t̄ on a group of
     /// boundary faces, f_a = ∫_Γ N_a t̄ dA [Hughes2000_FEMlinearStaticDynamic].
@@ -888,7 +1023,7 @@ public:
     /// True when at least one degree of freedom of the node is fixed or prescribed.
     ///
     /// \param node_idx  user id of the node
-    [[nodiscard]] bool is_constrained(std::size_t node_idx) const noexcept {
+    [[nodiscard]] bool is_constrained(std::size_t node_idx) const {
         auto plex_id = domain_->node(node_idx).plex_id.value();
         return constraints_.find(plex_id) != constraints_.end();
     }
@@ -898,7 +1033,7 @@ public:
     /// \param node_idx   user id of the node
     /// \param local_dof  index of the degree of freedom within the node
     [[nodiscard]] bool is_constrained(std::size_t node_idx,
-                                          std::size_t local_dof) const noexcept
+                                          std::size_t local_dof) const
     {
         auto plex_id = domain_->node(node_idx).plex_id.value();
         auto it = constraints_.find(plex_id);
@@ -914,7 +1049,7 @@ public:
     /// \param node_idx   user id of the node
     /// \param local_dof  index of the degree of freedom within the node
     [[nodiscard]] double prescribed_value(std::size_t node_idx,
-                                          std::size_t local_dof) const noexcept
+                                          std::size_t local_dof) const
     {
         auto plex_id = domain_->node(node_idx).plex_id.value();
         auto it = constraints_.find(plex_id);
@@ -1028,12 +1163,12 @@ public:
     /// \param domain           the domain; the model and the elements keep pointers into it
     /// \param default_mat      material of every element, copied into each
     /// \param dof_layout_hook  optional callback, see dof_hook_type
-    /// \pre the domain holds all its cells, built (not checked)
+    /// \throws std::logic_error when the domain is not built (Domain::build)
     Model(fall_n::Domain<dim> &domain,
           material_type default_mat,
           dof_hook_type dof_layout_hook = {})
         requires (std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, material_type>)
-        : domain_(std::addressof(domain))
+        : domain_(require_built(domain))
     {
         elements_.reserve(domain_->num_cells());
 
@@ -1066,7 +1201,7 @@ public:
     /// \param domain           the domain; the model and the elements keep pointers into it
     /// \param law              law of every element, moved into the material
     /// \param dof_layout_hook  optional callback, see dof_hook_type
-    /// \pre the domain holds all its cells, built (not checked)
+    /// \throws std::logic_error when the domain is not built (Domain::build)
     template <mat::Law L>
         requires (std::constructible_from<material_type, L>
                   && std::constructible_from<element_type, fall_n::mesh::Cell<dim>*,
@@ -1086,10 +1221,11 @@ public:
     /// \param domain           the domain; the model keeps a pointer to it
     /// \param pre_built        the elements, moved in; their cells belong to domain (not checked)
     /// \param dof_layout_hook  optional callback, see dof_hook_type
+    /// \throws std::logic_error when the domain is not built (Domain::build)
     Model(fall_n::Domain<dim> &domain,
           container_type pre_built,
           dof_hook_type dof_layout_hook = {})
-        : domain_(std::addressof(domain)),
+        : domain_(require_built(domain)),
           elements_(std::move(pre_built))
     {
         DMSetVecType(domain_->plex.dm, VECSTANDARD);
@@ -1115,13 +1251,14 @@ public:
     /// \param default_mat      material of the cells whose group is not in the map (a cell
     ///                         without a group included); none by default
     /// \param dof_layout_hook  optional callback, see dof_hook_type
+    /// \throws std::logic_error when the domain is not built (Domain::build)
     /// \throws std::runtime_error when a cell's group is not in the map and default_mat is empty
     Model(fall_n::Domain<dim> &domain,
           const std::map<std::string, material_type>& material_map,
           std::optional<material_type> default_mat = std::nullopt,
           dof_hook_type dof_layout_hook = {})
         requires (std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, material_type>)
-        : domain_(std::addressof(domain))
+        : domain_(require_built(domain))
     {
         elements_.reserve(domain_->num_cells());
 
