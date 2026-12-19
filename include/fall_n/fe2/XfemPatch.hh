@@ -39,6 +39,8 @@
 #include <fall_n/fe2/VtkReport.hh>
 #include <fall_n/io/vtk/OutputOptions.hh>
 #include <fall_n/fe2/PatchSpec.hh>
+#include <fall_n/fe2/VtkOptions.hh>
+#include <fall_n/solve/Steppable.hh>
 #include <fall_n/xfem/CohesiveLaw.hh>
 #include <fall_n/xfem/jump.hh>
 #include <fall_n/xfem/Continuum.hh>
@@ -128,8 +130,9 @@ struct XfemPatchOptions {
     /// transition_steps load steps; when false, it runs one NonlinearAnalysis::solve at the
     /// boundary written by apply_sample.
     bool incremental{true};
-    /// When true, the nonlinear analysis of each solve logs its iterations.
-    bool log_steps{false};
+    /// solve::Trace::on makes the nonlinear analysis of each solve log its iterations;
+    /// solve::Trace::off by default.
+    solve::Trace trace{solve::Trace::off};
     /// Load steps of the incremental transition [-], raised to 1 at use.
     int transition_steps{3};
     /// Bisection levels allowed per load step of the incremental transition [-], raised to 0
@@ -144,6 +147,16 @@ struct XfemPatchOptions {
     /// f_y, yield strength of the observation bars [F/L²], floored at 1; it only scales the
     /// yield_ratio array of the VTK output.
     double observation_rebar_yield_strength_mpa{420.0};
+    /// Files and arrays of write_vtk; VtkOptions{} by default. interval and axes are not read.
+    VtkOptions vtk{};
+};
+
+/// When an XfemPatch tries the activation of automatic crack planes.
+enum class PlaneActivation {
+    /// solve_sample tries one activation after each converged solve (the default).
+    after_solve,
+    /// Only activate_planes activates planes.
+    on_demand
 };
 
 }  // namespace fall_n::fe2
@@ -263,8 +276,8 @@ public:
         bool has_pending_boundary{false};
         /// Whether a solve has converged since the last build.
         bool has_accepted_boundary{false};
-        /// Whether solve_sample tries a plane activation after a converged solve.
-        bool plane_activation{true};
+        /// When automatic crack planes are activated.
+        PlaneActivation plane_activation{PlaneActivation::after_solve};
         /// Whether the model was built.
         bool initialized{false};
         /// Copy of the model state (displacements, prescribed values, elements), present when
@@ -356,7 +369,7 @@ public:
         checkpoint.has_pending_boundary = has_pending_boundary_;
         checkpoint.has_accepted_boundary = has_accepted_boundary_;
         checkpoint.plane_activation =
-            automatic_activation_during_solve_;
+            plane_activation_;
         checkpoint.initialized = initialized_;
         if (initialized_ && model_) {
             checkpoint.model = model_->checkpoint();
@@ -431,7 +444,7 @@ public:
         plane_sequence_records_ = checkpoint.plane_records;
         has_pending_boundary_ = checkpoint.has_pending_boundary;
         has_accepted_boundary_ = checkpoint.has_accepted_boundary;
-        automatic_activation_during_solve_ =
+        plane_activation_ =
             checkpoint.plane_activation;
         initialized_ = checkpoint.initialized && model_ != nullptr;
     }
@@ -448,44 +461,21 @@ public:
         options_.max_cuts = std::max(0, max_bisections);
     }
 
-    /// Sets the files and arrays that write_vtk produces.
-    void set_vtk_level(io::vtk::OutputLevel profile) noexcept
+    /// Replaces the VTK options of write_vtk, XfemPatchOptions::vtk.
+    ///
+    /// \param vtk  files and arrays of the next writes
+    void set_vtk(const VtkOptions& vtk) noexcept
     {
-        vtk_output_profile_ = profile;
+        options_.vtk = vtk;
     }
 
-    /// Sets the crack files that write_vtk produces.
-    void set_crack_filter(io::vtk::CrackFilter mode) noexcept
+    /// Sets when automatic crack planes are activated: after each converged solve
+    /// (PlaneActivation::after_solve, the default) or only by activate_planes.
+    ///
+    /// \param activation  activation rule
+    void set_plane_activation(PlaneActivation activation) noexcept
     {
-        vtk_crack_filter_mode_ = mode;
-    }
-
-    /// Sets the quadrature-point arrays of the mesh output of write_vtk.
-    void set_point_fields(
-        io::vtk::FieldSet profile) noexcept
-    {
-        vtk_gauss_field_profile_ = profile;
-    }
-
-    /// Sets the configuration (reference, current or both) of the output of write_vtk.
-    void set_placement(io::vtk::Placement frame) noexcept
-    {
-        vtk_placement_frame_ = frame;
-    }
-
-    /// When false, write_vtk writes neither material fields nor the quadrature-point file,
-    /// whatever the output level.
-    void set_vtk_emit_volume_fields(bool value) noexcept
-    {
-        vtk_emit_volume_fields_ = value;
-    }
-
-    /// When true (the default), solve_sample tries one plane activation after each converged
-    /// solve; when false, only activate_planes activates planes.
-    void set_automatic_crack_plane_activation_during_solve(
-        bool enabled) noexcept
-    {
-        automatic_activation_during_solve_ = enabled;
+        plane_activation_ = activation;
     }
 
     /// Tries one automatic crack-plane activation at the current displacement.
@@ -502,23 +492,10 @@ public:
         maybe_activate_automatic_crack_plane_after_accepted_step_(sample);
     }
 
-    /// Files and arrays that write_vtk produces.
-    [[nodiscard]] io::vtk::OutputLevel vtk_level() const noexcept
+    /// Options of the patch, with the transition plan last set by set_transition.
+    [[nodiscard]] const XfemPatchOptions& options() const noexcept
     {
-        return vtk_output_profile_;
-    }
-
-    /// Quadrature-point arrays of the mesh output of write_vtk.
-    [[nodiscard]] io::vtk::FieldSet
-    point_fields() const noexcept
-    {
-        return vtk_gauss_field_profile_;
-    }
-
-    /// Configuration of the output of write_vtk.
-    [[nodiscard]] io::vtk::Placement placement() const noexcept
-    {
-        return vtk_placement_frame_;
+        return options_;
     }
 
     /// Builds the mesh, the elements, the crack planes and the boundary of the patch.
@@ -801,7 +778,7 @@ public:
         const auto t0 = std::chrono::steady_clock::now();
         try {
             analysis_type analysis{*model_};
-            analysis.set_log(options_.log_steps ? solve::Trace::on : solve::Trace::off);
+            analysis.set_log(options_.trace);
             bool ok = false;
             if (options_.incremental) {
                 const auto target =
@@ -882,7 +859,7 @@ public:
             } else {
                 last_response_ = response;
             }
-            if (ok && automatic_activation_during_solve_) {
+            if (ok && plane_activation_ == PlaneActivation::after_solve) {
                 maybe_activate_automatic_crack_plane_after_accepted_step_(
                     sample);
             }
@@ -1169,9 +1146,9 @@ public:
                 prefix.string() + "_current_rebar_tubes.vtu";
 
             io::vtk::ModelExporter exporter{*model_};
-            exporter.set_point_fields(vtk_gauss_field_profile_);
+            exporter.set_point_fields(options_.vtk.point_fields);
             exporter.set_current_point_coordinates(
-                vtk_placement_frame_ == io::vtk::Placement::current);
+                options_.vtk.placement == io::vtk::Placement::current);
             if (patch_.vtk_global_placement) {
                 Eigen::Matrix3d basis = Eigen::Matrix3d::Identity();
                 for (int r = 0; r < 3; ++r) {
@@ -1190,10 +1167,10 @@ public:
                                     patch_.vtk_displacement_offset[2]});
             }
             exporter.set_displacement();
-            if (vtk_output_profile_ != io::vtk::OutputLevel::minimal &&
-                vtk_emit_volume_fields_) {
+            if (options_.vtk.level != io::vtk::OutputLevel::minimal &&
+                options_.vtk.volume_fields) {
                 exporter.compute_material_fields();
-                if (vtk_output_profile_ == io::vtk::OutputLevel::padded) {
+                if (options_.vtk.level == io::vtk::OutputLevel::padded) {
                     exporter.add_crack_defaults();
                 }
             }
@@ -1204,17 +1181,17 @@ public:
                     : patch_.site,
                 1.0);
             exporter.write_mesh(snapshot.mesh_path);
-            if (vtk_output_profile_ != io::vtk::OutputLevel::minimal &&
-                vtk_emit_volume_fields_) {
+            if (options_.vtk.level != io::vtk::OutputLevel::minimal &&
+                options_.vtk.volume_fields) {
                 exporter.write_gauss_points(snapshot.gauss_path);
             } else {
                 snapshot.gauss_path.clear();
             }
 
-            if (vtk_placement_frame_ == io::vtk::Placement::both) {
+            if (options_.vtk.placement == io::vtk::Placement::both) {
                 io::vtk::ModelExporter current_exporter{*model_};
                 current_exporter.set_point_fields(
-                    vtk_gauss_field_profile_);
+                    options_.vtk.point_fields);
                 current_exporter.set_current_point_coordinates(true);
                 if (patch_.vtk_global_placement) {
                     Eigen::Matrix3d basis = Eigen::Matrix3d::Identity();
@@ -1238,10 +1215,10 @@ public:
                             patch_.vtk_displacement_offset[2]});
                 }
                 current_exporter.set_displacement();
-                if (vtk_output_profile_ != io::vtk::OutputLevel::minimal &&
-                    vtk_emit_volume_fields_) {
+                if (options_.vtk.level != io::vtk::OutputLevel::minimal &&
+                    options_.vtk.volume_fields) {
                     current_exporter.compute_material_fields();
-                    if (vtk_output_profile_ ==
+                    if (options_.vtk.level ==
                         io::vtk::OutputLevel::padded)
                     {
                         current_exporter
@@ -1256,8 +1233,8 @@ public:
                     1.0);
                 current_exporter.write_mesh(
                     prefix.string() + "_current_mesh.vtu");
-                if (vtk_output_profile_ != io::vtk::OutputLevel::minimal &&
-                    vtk_emit_volume_fields_) {
+                if (options_.vtk.level != io::vtk::OutputLevel::minimal &&
+                    options_.vtk.volume_fields) {
                     current_exporter.write_gauss_points(
                         prefix.string() + "_current_gauss.vtu");
                 }
@@ -1268,13 +1245,13 @@ public:
 
             write_observation_rebar_vtu_(
                 snapshot.rebar_path,
-                vtk_placement_frame_ == io::vtk::Placement::current,
+                options_.vtk.placement == io::vtk::Placement::current,
                 false);
             write_observation_rebar_vtu_(
                 snapshot.rebar_tubes_path,
-                vtk_placement_frame_ == io::vtk::Placement::current,
+                options_.vtk.placement == io::vtk::Placement::current,
                 true);
-            if (vtk_placement_frame_ == io::vtk::Placement::both) {
+            if (options_.vtk.placement == io::vtk::Placement::both) {
                 write_observation_rebar_vtu_(
                     snapshot.current_rebar_path,
                     true,
@@ -1290,17 +1267,17 @@ public:
             snapshot.num_planes = num_active_planes();
             snapshot.last_plane_id =
                 last_plane_id();
-            if (vtk_output_profile_ != io::vtk::OutputLevel::minimal) {
+            if (options_.vtk.level != io::vtk::OutputLevel::minimal) {
                 const auto parent_element_id = patch_.vtk_global_placement
                     ? patch_.vtk_parent_element_id
                     : patch_.site;
                 const bool write_raw =
-                    vtk_crack_filter_mode_ == io::vtk::CrackFilter::all ||
-                    vtk_crack_filter_mode_ == io::vtk::CrackFilter::both;
+                    options_.vtk.crack_filter == io::vtk::CrackFilter::all ||
+                    options_.vtk.crack_filter == io::vtk::CrackFilter::both;
                 const bool write_visible =
-                    vtk_crack_filter_mode_ ==
+                    options_.vtk.crack_filter ==
                         io::vtk::CrackFilter::visible ||
-                    vtk_crack_filter_mode_ == io::vtk::CrackFilter::both;
+                    options_.vtk.crack_filter == io::vtk::CrackFilter::both;
                 if (write_raw) {
                     write_crack_records_vtu_(
                         snapshot.cracks_path,
@@ -2966,19 +2943,6 @@ private:
     XfemPatchOptions options_{};
     /// Specification of the patch, with its current crack planes.
     PatchSpec patch_{};
-    /// Files and arrays of write_vtk (default full).
-    io::vtk::OutputLevel vtk_output_profile_{io::vtk::OutputLevel::full};
-    /// Crack files of write_vtk (default both).
-    io::vtk::CrackFilter vtk_crack_filter_mode_{
-        io::vtk::CrackFilter::both};
-    /// Quadrature-point arrays of the mesh output (default full).
-    io::vtk::FieldSet vtk_gauss_field_profile_{
-        io::vtk::FieldSet::full};
-    /// Configuration of the VTK output (default reference).
-    io::vtk::Placement vtk_placement_frame_{
-        io::vtk::Placement::reference};
-    /// Whether write_vtk writes material fields and the quadrature-point file.
-    bool vtk_emit_volume_fields_{true};
     /// Domain of the patch, owned; null before a build.
     std::unique_ptr<Domain<3>> domain_{};
     /// Structured grid of the mesh; empty before a build.
@@ -3022,8 +2986,8 @@ private:
     /// Whether a solve has converged since the last build, or before a rebuild after a plane
     /// activation.
     bool has_accepted_boundary_{false};
-    /// Whether solve_sample tries a plane activation after a converged solve (default true).
-    bool automatic_activation_during_solve_{true};
+    /// When automatic crack planes are activated (default after each converged solve).
+    PlaneActivation plane_activation_{PlaneActivation::after_solve};
     /// Whether the model is built.
     bool initialized_{false};
 };

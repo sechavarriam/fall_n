@@ -1069,11 +1069,7 @@ class ContinuumLocal {
     /// Passes the VTK settings of the options to the writer.
     void apply_vtk_options_() noexcept
     {
-        output_writer_.set_profile(options_.vtk.level);
-        output_writer_.set_crack_filter(options_.vtk.crack_filter);
-        output_writer_.set_point_fields(options_.vtk.point_fields);
-        output_writer_.set_placement(options_.vtk.placement);
-        output_writer_.set_emit_volume_fields(options_.vtk.volume_fields);
+        output_writer_.set_options(options_.vtk);
     }
 
     /// Takes normalized options at construction: seeds the sub-step rule and the first
@@ -1128,7 +1124,6 @@ public:
         , rebar_factory_{make_default_submodel_rebar_factory()}
         , output_writer_{std::move(output_dir),
                          sub.element_id,
-                         io::vtk::OutputLevel::full,
                          sub.output_id()}
     {
         adopt_options_(options);
@@ -1157,7 +1152,6 @@ public:
         , rebar_factory_{std::move(rebar_factory)}
         , output_writer_{std::move(output_dir),
                          sub.element_id,
-                         io::vtk::OutputLevel::full,
                          sub.output_id()}
     {
         adopt_options_(options);
@@ -1201,43 +1195,12 @@ public:
         apply_vtk_options_();
     }
 
-    /// Sets which crack files are written: all cracks, the visible ones, or both
-    /// (VtkOptions::crack_filter).
+    /// Replaces the VTK options, ContinuumLocalOptions::vtk (VtkSettable).
     ///
-    /// \param mode  crack file selection
-    void set_crack_filter(io::vtk::CrackFilter mode) noexcept
+    /// \param vtk  VTK output from the next write on
+    void set_vtk(const VtkOptions& vtk) noexcept
     {
-        options_.vtk.crack_filter = mode;
-        apply_vtk_options_();
-    }
-
-    /// Sets the set of integration-point arrays written to VTK (VtkOptions::point_fields).
-    ///
-    /// \param profile  field set
-    void set_point_fields(
-        io::vtk::FieldSet profile) noexcept
-    {
-        options_.vtk.point_fields = profile;
-        apply_vtk_options_();
-    }
-
-    /// Sets the configuration of the VTK geometry: reference, current or both
-    /// (VtkOptions::placement).
-    ///
-    /// \param frame  placement of the written coordinates
-    void set_placement(io::vtk::Placement frame) noexcept
-    {
-        options_.vtk.placement = frame;
-        apply_vtk_options_();
-    }
-
-    /// Turns the volume fields (continuum and integration-point data) of the VTK output on or off
-    /// (VtkOptions::volume_fields).
-    ///
-    /// \param value  false writes only the geometry, the crack planes and the bars
-    void set_vtk_emit_volume_fields(bool value) noexcept
-    {
-        options_.vtk.volume_fields = value;
+        options_.vtk = vtk;
         apply_vtk_options_();
     }
 

@@ -2312,8 +2312,8 @@ void test_dual_hold()
     held_settings.anchor = fe2::DualAnchor::applied_strain;
     WrappedBilinear kinematic{BilinearBendingModel{}};
     WrappedBilinear held{BilinearBendingModel{}, held_settings};
-    held.set_dual_hold(true);
-    kinematic.set_dual_hold(true);
+    held.hold();
+    kinematic.hold();
     check(held.is_held(), "the hold is recorded in dual mode");
     check(!kinematic.is_held(), "and does not apply in kinematic mode");
 
@@ -2359,7 +2359,11 @@ void test_dual_hold()
     double worst_defect = 0.0;
     double worst_gap = 0.0;
     for (std::size_t i = 0; i < 16; ++i) {
-        released.set_dual_hold(i < release_at);
+        if (i < release_at) {
+            released.hold();
+        } else {
+            released.release();
+        }
         const auto& point = history.points[i];
         const double moment = accepted_macro_step(released, point);
         if (i >= release_at) {
@@ -2397,13 +2401,13 @@ void test_dual_hold()
 
     // (d) The hold is a driving input: a rollback does not change it.
     const auto checkpoint = released.checkpoint();
-    released.set_dual_hold(true);
+    released.hold();
     released.restore(checkpoint);
     check(released.is_held(), "a rollback does not release the hold");
 
     // (e) Held, it does not require the macro moment.
     WrappedBilinear bare{BilinearBendingModel{}, incremental_settings(kD0)};
-    bare.set_dual_hold(true);
+    bare.hold();
     const auto faces = faces_from_strain(kLength, bending_strain(1.0e-4));
     bare.drive(faces.a, faces.b);
     bool threw = false;

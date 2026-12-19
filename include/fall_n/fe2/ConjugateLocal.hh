@@ -948,7 +948,7 @@ private:
     /// inner corrections restore it.
     solve::CommitRule commit_rule_{solve::CommitRule::automatic};
 
-    /// Hold of the dual operator (set_dual_hold); a driving input, like the kinematics, and not
+    /// Hold of the dual operator (hold, release); a driving input, like the kinematics, and not
     /// part of the checkpoint.
     bool dual_hold_{false};
 
@@ -1041,7 +1041,7 @@ public:
         return work_;
     }
 
-    /// Holds or releases the dual operator.
+    /// Holds the dual operator.
     ///
     /// While held, the dual operator hands the macro kinematics through, like the kinematic
     /// operator, and keeps its accepted (curvature, moment) pair and its secants current, so
@@ -1049,9 +1049,10 @@ public:
     /// A driver uses it for a one-way warm-up on the kinematic path before the first coupled
     /// step. A driving input: it is not part of the checkpoint, and it has no effect in
     /// Downscaling::kinematic.
-    ///
-    /// \param held  true to hold, false to release
-    void set_dual_hold(bool held) noexcept { dual_hold_ = held; }
+    void hold() noexcept { dual_hold_ = true; }
+
+    /// Releases the dual operator held by hold(); the dual map starts from the accepted state.
+    void release() noexcept { dual_hold_ = false; }
 
     /// Whether the dual operator is held (always false in Downscaling::kinematic).
     [[nodiscard]] bool is_held() const noexcept

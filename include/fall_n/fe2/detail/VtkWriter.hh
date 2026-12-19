@@ -29,6 +29,7 @@
 #include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 #include <fall_n/mat/CrackRecord.hh>
+#include <fall_n/fe2/VtkOptions.hh>
 #include <fall_n/io/vtk/OutputOptions.hh>
 
 namespace fall_n::fe2::detail {
@@ -907,17 +908,15 @@ public:
     /// Writer without directory or collections; configure a real writer before writing.
     VtkWriter() = default;
 
-    /// Writer of one site in a directory, with its four collections.
+    /// Writer of one site in a directory, with its four collections and the default
+    /// VtkOptions.
     ///
     /// \param output_dir         directory of the files
     /// \param parent_element_id  macro element that hosts the site
-    /// \param profile            output level
     /// \param site_id            id of the site in names and arrays; the default (the largest
     ///                           std::size_t) selects parent_element_id
     VtkWriter(std::string output_dir,
                          std::size_t parent_element_id,
-                         io::vtk::OutputLevel profile =
-                             io::vtk::OutputLevel::full,
                          std::size_t site_id =
                              std::numeric_limits<std::size_t>::max())
         : output_dir_{std::move(output_dir)}
@@ -925,7 +924,6 @@ public:
         , site_id_{site_id == std::numeric_limits<std::size_t>::max()
                        ? parent_element_id
                        : site_id}
-        , profile_{profile}
     {
         pvd_mesh_.emplace(output_dir_ + "/nlsub_"
                           + std::to_string(site_id_) + "_mesh");
@@ -937,34 +935,17 @@ public:
                            + std::to_string(site_id_) + "_rebar");
     }
 
-    /// Sets the output level.
-    void set_profile(io::vtk::OutputLevel profile) noexcept
+    /// Takes the output level, the crack filter, the quadrature-point arrays, the placement and
+    /// the volume fields of `options`; interval and axes belong to the caller.
+    ///
+    /// \param options  VTK options of the local model
+    void set_options(const VtkOptions& options) noexcept
     {
-        profile_ = profile;
-    }
-
-    /// Sets which crack-plane files are written.
-    void set_crack_filter(io::vtk::CrackFilter mode) noexcept
-    {
-        crack_filter_mode_ = mode;
-    }
-
-    /// Sets the quadrature-point arrays of the cloud files.
-    void set_point_fields(io::vtk::FieldSet profile) noexcept
-    {
-        gauss_field_profile_ = profile;
-    }
-
-    /// Sets the configuration in which mesh and quadrature points are placed.
-    void set_placement(io::vtk::Placement frame) noexcept
-    {
-        placement_frame_ = frame;
-    }
-
-    /// Enables or disables the continuum volume fields (see emit_volume_fields_).
-    void set_emit_volume_fields(bool value) noexcept
-    {
-        emit_volume_fields_ = value;
+        profile_ = options.level;
+        crack_filter_mode_ = options.crack_filter;
+        gauss_field_profile_ = options.point_fields;
+        placement_frame_ = options.placement;
+        emit_volume_fields_ = options.volume_fields;
     }
 
     /// Whether volume fields are enabled; the minimal output level suppresses them anyway.

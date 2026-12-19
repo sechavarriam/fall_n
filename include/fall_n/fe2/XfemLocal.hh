@@ -326,8 +326,6 @@ public:
             Eigen::Vector<double, 6>::Zero()};
         /// Sub-step plan of the last solve.
         Transition last_transition{};
-        /// Policy of the sub-step plan.
-        TransitionOptions transitions{};
         /// macro_state holds a state.
         bool has_macro_state{false};
         /// trial_sample holds a sample.
@@ -354,16 +352,19 @@ public:
     ///
     /// \param parent_element_id  index of the host macro element
     /// \param patch              patch geometry, mesh and crack planes
-    /// \param options            materials, boundary map and solve options of the patch
+    /// \param options            materials, boundary map, solve and VTK options of the patch
+    /// \param transitions        policy of the sub-step plan of every patch solve
     /// \pre patch.length_m is the length of the host element, because the loaded face receives
     ///      the relative translation of the two element ends (not checked)
     XfemLocal(
         std::size_t parent_element_id,
         PatchSpec patch,
-        XfemPatchOptions options = {})
+        XfemPatchOptions options = {},
+        TransitionOptions transitions = {})
         : parent_element_id_{parent_element_id}
         , patch_{std::move(patch)}
         , options_{options}
+        , adaptive_transition_policy_{transitions}
     {
         if (patch_.site == 0 && parent_element_id_ != 0 &&
             !patch_.inferred_crack &&
@@ -435,16 +436,7 @@ public:
         fd_settings_ = settings;
     }
 
-    /// Sets the policy of the adaptive sub-step plan.
-    ///
-    /// \param policy  sub-step policy
-    void set_transitions(
-        TransitionOptions policy) noexcept
-    {
-        adaptive_transition_policy_ = policy;
-    }
-
-    /// Policy of the adaptive sub-step plan.
+    /// Policy of the adaptive sub-step plan, given to the constructor.
     [[nodiscard]] TransitionOptions
     transitions() const noexcept
     {
@@ -458,83 +450,22 @@ public:
         return last_transition_control_;
     }
 
-    /// Sets the VTK output level of the patch; the value is kept for a patch built later.
+    /// Replaces the VTK options of the patch, XfemPatchOptions::vtk (VtkSettable); they are kept
+    /// for a patch built later.
     ///
-    /// \param profile  output level; minimal writes no point or crack files
-    void set_vtk_level(io::vtk::OutputLevel profile) noexcept
+    /// \param vtk  files and arrays of the next writes; interval and axes are not read
+    void set_vtk(const VtkOptions& vtk) noexcept
     {
-        vtk_output_profile_ = profile;
+        options_.vtk = vtk;
         if (adapter_) {
-            adapter_->set_vtk_level(profile);
+            adapter_->set_vtk(vtk);
         }
     }
 
-    /// Sets which crack files the patch writes (all cracks, the visible ones, or both); the
-    /// value is kept for a patch built later.
-    ///
-    /// \param mode  crack file selection
-    void set_crack_filter(io::vtk::CrackFilter mode) noexcept
+    /// Options of the patch, given to the constructor, with the VTK options of the last set_vtk.
+    [[nodiscard]] const XfemPatchOptions& options() const noexcept
     {
-        vtk_crack_filter_mode_ = mode;
-        if (adapter_) {
-            adapter_->set_crack_filter(mode);
-        }
-    }
-
-    /// Sets the integration-point arrays that the patch writes; the value is kept for a patch
-    /// built later.
-    ///
-    /// \param profile  field set
-    void set_point_fields(
-        io::vtk::FieldSet profile) noexcept
-    {
-        vtk_gauss_field_profile_ = profile;
-        if (adapter_) {
-            adapter_->set_point_fields(profile);
-        }
-    }
-
-    /// Sets the configuration of the VTK geometry (reference, current or both); the value is
-    /// kept for a patch built later.
-    ///
-    /// \param frame  placement of the written coordinates
-    void set_placement(io::vtk::Placement frame) noexcept
-    {
-        vtk_placement_frame_ = frame;
-        if (adapter_) {
-            adapter_->set_placement(frame);
-        }
-    }
-
-    /// Turns the volume fields of the VTK output on or off; the value is kept for a patch built
-    /// later.
-    ///
-    /// \param value  false writes no continuum or integration-point fields
-    void set_vtk_emit_volume_fields(bool value) noexcept
-    {
-        vtk_emit_volume_fields_ = value;
-        if (adapter_) {
-            adapter_->set_vtk_emit_volume_fields(value);
-        }
-    }
-
-    /// VTK output level.
-    [[nodiscard]] io::vtk::OutputLevel vtk_level() const noexcept
-    {
-        return vtk_output_profile_;
-    }
-
-    /// Integration-point field set of the VTK output.
-    [[nodiscard]] io::vtk::FieldSet
-    point_fields() const noexcept
-    {
-        return vtk_gauss_field_profile_;
-    }
-
-    /// Configuration of the VTK geometry.
-    [[nodiscard]] io::vtk::Placement placement() const noexcept
-    {
-        return vtk_placement_frame_;
+        return options_;
     }
 
     /// Solves the patch for the current macro state at the pseudo-time `time`.
@@ -861,7 +792,6 @@ public:
                          : std::nullopt,
             .committed_control = committed_control_,
             .last_transition = last_transition_control_,
-            .transitions = adaptive_transition_policy_,
             .has_macro_state = has_macro_state_,
             .has_trial_sample = has_trial_sample_,
             .has_committed_sample = has_committed_sample_,
@@ -898,7 +828,6 @@ public:
         committed_material_history_ = checkpoint.committed_history;
         committed_control_ = checkpoint.committed_control;
         last_transition_control_ = checkpoint.last_transition;
-        adaptive_transition_policy_ = checkpoint.transitions;
         has_macro_state_ = checkpoint.has_macro_state;
         has_trial_sample_ = checkpoint.has_trial_sample;
         has_committed_sample_ = checkpoint.has_committed_sample;
@@ -912,16 +841,10 @@ public:
             if (!adapter_) {
                 adapter_.emplace(options_);
             }
-            adapter_->set_vtk_level(vtk_output_profile_);
-            adapter_->set_crack_filter(vtk_crack_filter_mode_);
-            adapter_->set_point_fields(vtk_gauss_field_profile_);
-            adapter_->set_placement(vtk_placement_frame_);
-            adapter_->set_vtk_emit_volume_fields(vtk_emit_volume_fields_);
-            adapter_->set_automatic_crack_plane_activation_during_solve(
-                false);
+            adapter_->set_vtk(options_.vtk);
+            adapter_->set_plane_activation(PlaneActivation::on_demand);
             adapter_->restore(*checkpoint.adapter);
-            adapter_->set_automatic_crack_plane_activation_during_solve(
-                false);
+            adapter_->set_plane_activation(PlaneActivation::on_demand);
             initialized_ = checkpoint.adapter->initialized;
         } else {
             adapter_.reset();
@@ -1200,12 +1123,7 @@ private:
             return true;
         }
         adapter_.emplace(options_);
-        adapter_->set_vtk_level(vtk_output_profile_);
-        adapter_->set_crack_filter(vtk_crack_filter_mode_);
-        adapter_->set_point_fields(vtk_gauss_field_profile_);
-        adapter_->set_placement(vtk_placement_frame_);
-        adapter_->set_vtk_emit_volume_fields(vtk_emit_volume_fields_);
-        adapter_->set_automatic_crack_plane_activation_during_solve(false);
+        adapter_->set_plane_activation(PlaneActivation::on_demand);
         initialized_ = adapter_->initialize_managed_local_model(patch_);
         return initialized_;
     }
@@ -1696,18 +1614,6 @@ private:
     int step_count_{0};                 ///< finished macro steps (finish_step calls) [-]
     bool has_committed_control_{false};  ///< committed_control_ holds a control vector
     bool vtk_output_configured_{false};  ///< set_vtk_root has opened the collections
-    /// VTK output level, passed to the patch.
-    io::vtk::OutputLevel vtk_output_profile_{io::vtk::OutputLevel::full};
-    /// Crack file selection, passed to the patch.
-    io::vtk::CrackFilter vtk_crack_filter_mode_{
-        io::vtk::CrackFilter::both};
-    /// Integration-point field set, passed to the patch.
-    io::vtk::FieldSet vtk_gauss_field_profile_{
-        io::vtk::FieldSet::full};
-    /// Configuration of the VTK geometry, passed to the patch.
-    io::vtk::Placement vtk_placement_frame_{
-        io::vtk::Placement::reference};
-    bool vtk_emit_volume_fields_{true};  ///< write the volume fields, passed to the patch
     std::filesystem::path vtk_output_dir_{};  ///< output folder of the site
     std::optional<io::vtk::PvdWriter> pvd_mesh_{};    ///< collection of the mesh files
     std::optional<io::vtk::PvdWriter> pvd_gauss_{};   ///< collection of the point files
@@ -1725,8 +1631,6 @@ static_assert(Sampling<const XfemLocal> && SampleCommitting<const XfemLocal>
               && Patched<const XfemLocal> && TransitionReporting<const XfemLocal>);
 static_assert(PlaneRecording<const XfemLocal> && VolumeWriting<const XfemLocal>
               && PlaneCounting<const XfemLocal> && PlaneTracking<const XfemLocal>);
-static_assert(VtkRootSettable<XfemLocal> && CrackFilterSettable<XfemLocal>
-              && PointFieldSettable<XfemLocal> && PlacementSettable<XfemLocal>
-              && VolumeFieldSettable<XfemLocal>);
+static_assert(VtkRootSettable<XfemLocal> && VtkSettable<XfemLocal>);
 
 }  // namespace fall_n::fe2

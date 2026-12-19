@@ -678,51 +678,14 @@ public:
         }, model_);
     }
 
-    /// Sets which crack files the held model writes: all cracks, the visible ones, or both.
+    /// Replaces the VTK options of the held model, every alternative through its set_vtk.
     ///
-    /// \param mode  crack file selection
-    void set_crack_filter(io::vtk::CrackFilter mode) noexcept
+    /// \param vtk  VTK output from the next write on
+    void set_vtk(const VtkOptions& vtk) noexcept
     {
         std::visit([&](auto& model) {
-            if constexpr (CrackFilterSettable<decltype(model)>) {
-                model.set_crack_filter(mode);
-            }
-        }, model_);
-    }
-
-    /// Sets the integration-point arrays that the held model writes to VTK.
-    ///
-    /// \param profile  field set
-    void set_point_fields(
-        io::vtk::FieldSet profile) noexcept
-    {
-        std::visit([&](auto& model) {
-            if constexpr (PointFieldSettable<decltype(model)>) {
-                model.set_point_fields(profile);
-            }
-        }, model_);
-    }
-
-    /// Sets the configuration of the VTK geometry of the held model: reference, current or both.
-    ///
-    /// \param frame  placement of the written coordinates
-    void set_placement(io::vtk::Placement frame) noexcept
-    {
-        std::visit([&](auto& model) {
-            if constexpr (PlacementSettable<decltype(model)>) {
-                model.set_placement(frame);
-            }
-        }, model_);
-    }
-
-    /// Turns the volume fields of the VTK output of the held model on or off.
-    ///
-    /// \param value  false writes no continuum or integration-point fields
-    void set_vtk_emit_volume_fields(bool value) noexcept
-    {
-        std::visit([&](auto& model) {
-            if constexpr (VolumeFieldSettable<decltype(model)>) {
-                model.set_vtk_emit_volume_fields(value);
+            if constexpr (VtkSettable<decltype(model)>) {
+                model.set_vtk(vtk);
             }
         }, model_);
     }

@@ -185,7 +185,7 @@ concept RequestedSubscaleModel =
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/fe2/SectionKinematics.hh>   // SectionKinematics
 #include <fall_n/fe2/TangentOptions.hh>
-#include <fall_n/io/vtk/OutputOptions.hh>
+#include <fall_n/fe2/VtkOptions.hh>
 
 namespace fall_n::fe2 {
 
@@ -422,48 +422,14 @@ concept VtkRootSettable = requires(L& model, const std::filesystem::path& root) 
     model.set_vtk_root(root);
 };
 
-/// Local model whose crack files are chosen through set_crack_filter(mode), an
-/// io::vtk::CrackFilter.
+/// Local model whose VTK output follows a VtkOptions given through set_vtk(options).
 ///
 /// fe2::LocalVariant forwards it. ContinuumLocal and XfemLocal model it.
 ///
 /// \tparam L  local model type
 template <typename L>
-concept CrackFilterSettable = requires(L& model, io::vtk::CrackFilter mode) {
-    model.set_crack_filter(mode);
-};
-
-/// Local model whose integration-point arrays in VTK are chosen through
-/// set_point_fields(profile), an io::vtk::FieldSet.
-///
-/// fe2::LocalVariant forwards it. ContinuumLocal and XfemLocal model it.
-///
-/// \tparam L  local model type
-template <typename L>
-concept PointFieldSettable = requires(L& model, io::vtk::FieldSet profile) {
-    model.set_point_fields(profile);
-};
-
-/// Local model whose VTK geometry is written in the configuration chosen through
-/// set_placement(frame), an io::vtk::Placement.
-///
-/// fe2::LocalVariant forwards it. ContinuumLocal and XfemLocal model it.
-///
-/// \tparam L  local model type
-template <typename L>
-concept PlacementSettable = requires(L& model, io::vtk::Placement frame) {
-    model.set_placement(frame);
-};
-
-/// Local model whose volume fields in VTK are turned on or off through
-/// set_vtk_emit_volume_fields(value), value a bool.
-///
-/// fe2::LocalVariant forwards it. ContinuumLocal and XfemLocal model it.
-///
-/// \tparam L  local model type
-template <typename L>
-concept VolumeFieldSettable = requires(L& model, bool value) {
-    model.set_vtk_emit_volume_fields(value);
+concept VtkSettable = requires(L& model, const VtkOptions& options) {
+    model.set_vtk(options);
 };
 
 }  // namespace fall_n::fe2

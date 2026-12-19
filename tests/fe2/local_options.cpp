@@ -1,6 +1,7 @@
 // Checks the options of the fe2 local models value by value against the values the local models
 // used: every default of fe2::ContinuumLocalOptions and of its groups, the normalization that
-// the constructor of fe2::ContinuumLocal applies, and the runtime state that set_options seeds.
+// the constructor of fe2::ContinuumLocal applies, the runtime state that set_options seeds, and
+// the VTK, trace and plane-activation settings of the XFEM patch.
 
 #include <cmath>
 #include <limits>
@@ -13,6 +14,7 @@
 #include <fall_n/fe2/ContinuumLocalOptions.hh>
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/fe2/VtkOptions.hh>
+#include <fall_n/fe2/XfemPatch.hh>
 
 namespace fe2 = fall_n::fe2;
 namespace io = fall_n::io;
@@ -206,4 +208,37 @@ TEST_CASE("ContinuumLocal runs with the normalized options and set_options seeds
     local.set_options(next);
     CHECK(!local.is_substepping());
     CHECK(local.options().tangent.norm == fe2::Norm::relative);
+}
+
+TEST_CASE("the XFEM patch keeps its VTK settings, its trace and its plane activation by default")
+{
+    const fe2::XfemPatchOptions options{};
+    // full output level, both crack files, every point field, reference placement, volume fields
+    CHECK(options.vtk == fe2::VtkOptions{});
+    // no trace of the patch solves
+    CHECK(options.trace == fall_n::solve::Trace::off);
+    CHECK(options.transition_steps == 3);
+    CHECK(options.max_cuts == 6);
+
+    // automatic crack planes are tried after each converged solve
+    const fe2::XfemPatch patch{};
+    CHECK(patch.checkpoint().plane_activation == fe2::PlaneActivation::after_solve);
+    CHECK(patch.options().vtk == fe2::VtkOptions{});
+}
+
+TEST_CASE("a VTK group reaches the continuum local model as one value")
+{
+    fe2::Coordinator coordinator;
+    coordinator.add(rest_ends());
+    coordinator.build(fe2::LocalSpec{0.20, 0.20, 2, 2, 4});
+
+    fe2::ContinuumLocal<> local{coordinator.domains()[0], 30.0, "."};
+    const fe2::VtkOptions sparse{.interval = 0,
+                                 .level = fall_n::io::vtk::OutputLevel::minimal,
+                                 .crack_filter = fall_n::io::vtk::CrackFilter::visible,
+                                 .point_fields = fall_n::io::vtk::FieldSet::damage,
+                                 .placement = fall_n::io::vtk::Placement::current,
+                                 .volume_fields = false};
+    local.set_vtk(sparse);
+    CHECK(local.options().vtk == sparse);
 }
