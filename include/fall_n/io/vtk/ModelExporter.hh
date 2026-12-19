@@ -34,6 +34,7 @@
 #include <vtkUnstructuredGrid.h>
 #include <vtkXMLUnstructuredGridWriter.h>
 
+#include <fall_n/elem/Capabilities.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/Branch.hh>
 #include <fall_n/io/vtk/Legend.hh>
