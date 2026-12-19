@@ -1635,7 +1635,7 @@ private:
             return *requested;
         }
 
-        if constexpr (requires(const element_type& e) { e.cell(); }) {
+        if constexpr (elem::CellBound<const element_type>) {
             for (const auto& element : model_->elements()) {
                 const auto* geom = element.cell();
                 if (geom == nullptr) {
@@ -1952,7 +1952,7 @@ public:
         std::optional<Projection> requested_strategy =
             std::nullopt)
     {
-        if constexpr (requires(element_type e) { e.material_points(); }) {
+        if constexpr (elem::MaterialPointed<element_type>) {
             clear_material_field_buffers();
 
             auto& domain  = model_->domain();
@@ -1994,9 +1994,7 @@ public:
                 const auto& mat_points = element.material_points();
                 // As in Model::snapshot: an element with reported_stress gives the stress
                 // that pairs with its stored strain (σ for the updated Lagrangian continuum).
-                constexpr bool reports = requires(const Eigen::VectorXd& u) {
-                    element.reported_stress(std::size_t{0}, u);
-                };
+                constexpr bool reports = elem::StressReporting<const element_type>;
                 Eigen::VectorXd u_e;
                 if constexpr (reports)
                     u_e = element.reported_stress_input(model_->displacement());
@@ -2261,9 +2259,7 @@ public:
         //  from fields(u). An element that does not export returns none and
         //  its integration points get zero strain and stress.
         //
-        else if constexpr (requires(const element_type& e, Vec u) {
-                               { e.fields(u) };
-                           })
+        else if constexpr (elem::FieldReporting<const element_type>)
         {
             clear_material_field_buffers();
 

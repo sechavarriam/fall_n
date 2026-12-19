@@ -400,7 +400,7 @@ BeamPoint reconstruct_beam_point(
 
     out.reference_position = x_ref_mid + R.transpose() * offset_local;
 
-    if constexpr (requires { element.global_displacement(xi, u_petsc); }) {
+    if constexpr (elem::DisplacementSource<decltype(element), double>) {
         if (u_petsc) {
             out.displacement = element.global_displacement(xi, u_petsc)
                 + R.transpose() * theta.cross(offset_local);
@@ -637,7 +637,7 @@ protected:
                 const Eigen::Vector3d x = Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
                 Eigen::Vector3d u;
-                if constexpr (requires { element.global_displacement(xi, displacement_); }) {
+                if constexpr (elem::DisplacementSource<decltype(element), double>) {
                     if (displacement_) {
                         u = element.global_displacement(xi, displacement_);
                     } else {
@@ -1054,7 +1054,7 @@ protected:
                     const Eigen::Vector3d x = site.reference_position + R.transpose() * offset_local;
 
                     Eigen::Vector3d u_disp;
-                    if constexpr (requires { element.global_displacement(xi, displacement_); }) {
+                    if constexpr (elem::DisplacementSource<decltype(element), double>) {
                         if (displacement_) {
                             u_disp = element.global_displacement(xi, displacement_)
                                 + R.transpose() * theta.cross(offset_local);
@@ -1126,7 +1126,7 @@ protected:
                 const Eigen::Vector3d x = Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
                 Eigen::Vector3d u;
-                if constexpr (requires { element.global_displacement(grid.points[0], displacement_); }) {
+                if constexpr (elem::DisplacementSource<decltype(element), std::array<double, 2>>) {
                     if (displacement_) {
                         u = element.global_displacement(grid.points[i], displacement_);
                     } else {
@@ -1189,7 +1189,7 @@ protected:
 
                     // The total global displacement replaces the one from the local DOFs,
                     // which lacks the rigid motion of a corotational shell.
-                    if constexpr (requires { element.global_displacement(grid.points[0], displacement_); }) {
+                    if constexpr (elem::DisplacementSource<decltype(element), std::array<double, 2>>) {
                         if (displacement_) {
                             const auto theta = element.local_rotation(grid.points[i], u_loc);
                             const Eigen::Vector3d offset{0.0, 0.0, field.offset};
@@ -1563,7 +1563,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         // so the warped polylines of adjacent elements stay connected; the
                         // corotational local DOFs hold only the deformational part.
                         Eigen::Vector3d u;
-                        if constexpr (requires { element.global_displacement(xi, displacement_); }) {
+                        if constexpr (elem::DisplacementSource<decltype(element), double>) {
                             if (displacement_) {
                                 u = element.global_displacement(xi, displacement_);
                             } else {
@@ -1626,7 +1626,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                             Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
                         Eigen::Vector3d u;
-                        if constexpr (requires { element.global_displacement(grid.points[0], displacement_); }) {
+                        if constexpr (elem::DisplacementSource<decltype(element), std::array<double, 2>>) {
                             if (displacement_) {
                                 u = element.global_displacement(grid.points[i], displacement_);
                             } else {
@@ -1793,7 +1793,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
 
                             // The total global displacement replaces the one from the local
                             // DOFs, which lacks the rigid motion of a corotational shell.
-                            if constexpr (requires { element.global_displacement(grid.points[0], displacement_); }) {
+                            if constexpr (elem::DisplacementSource<decltype(element), std::array<double, 2>>) {
                                 if (displacement_) {
                                     const auto theta = element.local_rotation(grid.points[i], u_loc);
                                     const Eigen::Vector3d offset{0.0, 0.0, field.offset};
@@ -2203,7 +2203,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                 site.reference_position + R.transpose() * offset_local;
 
                             Eigen::Vector3d u_disp;
-                            if constexpr (requires { element.global_displacement(xi, displacement_); }) {
+                            if constexpr (elem::DisplacementSource<decltype(element), double>) {
                                 if (displacement_) {
                                     u_disp = element.global_displacement(xi, displacement_)
                                         + R.transpose() * theta.cross(offset_local);
