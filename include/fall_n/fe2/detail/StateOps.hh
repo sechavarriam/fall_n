@@ -19,8 +19,7 @@ namespace fall_n::fe2::detail {
 /// PETSc return codes are not checked.
 ///
 /// \tparam ModelT  model with dm() (a DM), prescribed() and displacement() (Vec of the DM's
-///                 local layout), and elements(), a range of elements with commit(Vec) and
-///                 revert()
+///                 local layout), commit(Vec) and revert(), as fall_n::Model
 template <typename ModelT>
 class StateOps {
     /// Model whose state the operations change; not owned, may be null.
@@ -77,21 +76,20 @@ public:
         });
     }
 
-    /// Commits every element at the total displacement and then synchronizes as sync().
+    /// Commits every element at the total displacement (Model::commit) and then synchronizes as
+    /// sync().
     ///
     /// Each element advances its material histories to the state at u_free + u_imposed, so
     /// call it only for an accepted step. Does nothing without a model or solver vector.
-    void commit_state() const
+    void commit() const
     {
         with_total_local_displacement_([&](Vec u_local) {
-            for (auto& elem : model_->elements()) {
-                elem.commit(u_local);
-            }
+            model_->commit(u_local);
             VecCopy(u_local, model_->displacement());
         });
     }
 
-    /// Reverts every element to its last committed material state.
+    /// Reverts every element to its last committed material state (Model::revert).
     ///
     /// The displacement vectors do not change. Does nothing without a model.
     void revert() const
@@ -100,9 +98,7 @@ public:
             return;
         }
 
-        for (auto& elem : model_->elements()) {
-            elem.revert();
-        }
+        model_->revert();
     }
 };
 

@@ -1857,7 +1857,7 @@ public:
     /// Commits the material history of every element at the current total displacement and
     /// synchronizes the model's displacement vector.
     void commit() {
-        make_state_ops_().commit_state();
+        make_state_ops_().commit();
     }
 
     /// Returns the material state of every element to its last commit; the displacement vectors
