@@ -158,11 +158,11 @@ Constraints must exist **before** `setup()` because `setup()` bakes them into th
 ```cpp
 model.constrain_dof(node_id, 0, 0.0);               // one DOF of one node
 model.constrain_node(node_id, {0.0, 0.0, 0.0});     // all DOFs, given values
-model.constrain_dof_where(fn::PlaneSelector{0, 0.0}, 0);  // roller: u_x only,
+model.constrain_dof_where(fn::bc::OnPlane{0, 0.0}, 0);  // roller: u_x only,
                                                           // whole x=0 plane
 ```
 
-Selectors are plain predicates `f(const Node<3>&) -> bool` — `fn::PlaneSelector`, `fn::BoxSelector`, `fn::SphereSelector`, or any lambda.
+Selectors are plain predicates `f(const Node<3>&) -> bool` — `fn::bc::OnPlane`, `fn::BoxSelector`, `fn::SphereSelector`, or any lambda.
 
 On the load side, splitting the total force equally among the four corner nodes is not a shortcut here — for a bilinear face under uniform traction the consistent nodal loads *are* four equal shares. On refined or higher-order meshes use the consistent Neumann route instead, which integrates $f_I = \int_\Gamma N_I\, \mathbf{t}\, dA$ by surface quadrature:
 

@@ -77,7 +77,7 @@ TEST_CASE("plane selector") {
     fall_n::Node<3> n2{1, 5.0, 1.0, 2.0};
     fall_n::Node<3> n3{2, 0.0, 3.0, 2.0};
 
-    fall_n::bc::PlaneSelector sel{0, 0.0};  // x = 0 plane
+    fall_n::bc::OnPlane sel{0, 0.0};  // x = 0 plane
 
     CHECK(sel(n1) == true);
     CHECK(sel(n2) == false);
@@ -88,23 +88,23 @@ TEST_CASE("plane selector tolerance") {
     fall_n::Node<3> n1{0, 1e-7, 0.0, 0.0};   // within default tol (1e-6)
     fall_n::Node<3> n2{0, 2e-6, 0.0, 0.0};   // outside default tol
 
-    fall_n::bc::PlaneSelector sel{0, 0.0};
+    fall_n::bc::OnPlane sel{0, 0.0};
 
     CHECK(sel(n1) == true);
     CHECK(sel(n2) == false);
 
     // A tight custom tolerance rejects 1e-7.
-    fall_n::bc::PlaneSelector tight{0, 0.0, 1e-8};
+    fall_n::bc::OnPlane tight{0, 0.0, 1e-8};
     CHECK(tight(n1) == false);
 }
 
 TEST_CASE("plane selector on each axis") {
     fall_n::Node<3> n{0, 1.0, 2.0, 3.0};
 
-    CHECK(fall_n::bc::PlaneSelector{0, 1.0}(n) == true);
-    CHECK(fall_n::bc::PlaneSelector{1, 2.0}(n) == true);
-    CHECK(fall_n::bc::PlaneSelector{2, 3.0}(n) == true);
-    CHECK(fall_n::bc::PlaneSelector{0, 2.0}(n) == false);
+    CHECK(fall_n::bc::OnPlane{0, 1.0}(n) == true);
+    CHECK(fall_n::bc::OnPlane{1, 2.0}(n) == true);
+    CHECK(fall_n::bc::OnPlane{2, 3.0}(n) == true);
+    CHECK(fall_n::bc::OnPlane{0, 2.0}(n) == false);
 }
 
 TEST_CASE("box selector") {
@@ -151,8 +151,8 @@ TEST_CASE("selector combinators") {
     fall_n::Node<3> n{0, 0.0, 0.0, 0.0};      // at origin
     fall_n::Node<3> m{1, 5.0, 5.0, 5.0};      // far away
 
-    auto on_x0 = fall_n::bc::PlaneSelector{0, 0.0};
-    auto on_y0 = fall_n::bc::PlaneSelector{1, 0.0};
+    auto on_x0 = fall_n::bc::OnPlane{0, 0.0};
+    auto on_y0 = fall_n::bc::OnPlane{1, 0.0};
 
     // AND: both planes
     auto corner = fall_n::bc::select_and(on_x0, on_y0);
@@ -185,7 +185,7 @@ TEST_CASE("two-dimensional selectors") {
     fall_n::Node<2> n{0, 1.0, 2.0};
     fall_n::Node<2> m{1, 5.0, 5.0};
 
-    fall_n::bc::PlaneSelector sel{0, 1.0};
+    fall_n::bc::OnPlane sel{0, 1.0};
     CHECK(sel(n) == true);
     CHECK(sel(m) == false);
 
@@ -349,7 +349,7 @@ TEST_CASE("constrain_dof_where on a plane") {
         if (std::abs(node.coord(0) - X_FIXED) < 1e-6) ++n_on_plane;
 
     // Constrain only u_x (DOF 0) on the x=0 plane
-    M.prescribe(fall_n::bc::PlaneSelector{0, X_FIXED}, 0, 0.0);
+    M.prescribe(fall_n::bc::OnPlane{0, X_FIXED}, 0, 0.0);
 
     CHECK(M.num_constraints() == n_on_plane);
 
@@ -379,7 +379,7 @@ TEST_CASE("constrain_where fixes all DOFs") {
         if (std::abs(node.coord(0) - X_FIXED) < 1e-6) ++n_on_plane;
 
     // Clamp all DOFs at x=0
-    M.constrain_where(fall_n::bc::PlaneSelector{0, X_FIXED});
+    M.constrain_where(fall_n::bc::OnPlane{0, X_FIXED});
 
     // Three constrained DOFs per node
     CHECK(M.num_constraints() == n_on_plane * 3);
@@ -406,7 +406,7 @@ TEST_CASE("constrain_where with prescribed values") {
 
     // Impose u = (0.01, 0.0, -0.01) at the tip x=10
     std::array<double, 3> imposed = {0.01, 0.0, -0.01};
-    M.constrain_where(fall_n::bc::PlaneSelector{0, X_TIP}, imposed);
+    M.constrain_where(fall_n::bc::OnPlane{0, X_TIP}, imposed);
 
     bool all_correct = true;
     for (const auto& node : D.nodes()) {
@@ -460,8 +460,8 @@ TEST_CASE("composite selector constraint") {
 
     // Fix nodes on the intersection x=0 AND y=0
     auto corner_selector = fall_n::bc::select_and(
-        fall_n::bc::PlaneSelector{0, 0.0},
-        fall_n::bc::PlaneSelector{1, 0.0}
+        fall_n::bc::OnPlane{0, 0.0},
+        fall_n::bc::OnPlane{1, 0.0}
     );
 
     M.constrain_where(corner_selector);
@@ -490,7 +490,7 @@ TEST_CASE("roller support deflects more than a clamped support") {
         fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
         BeamModel M{D, mat};
 
-        M.constrain_where(fall_n::bc::PlaneSelector{0, X_FIXED});
+        M.constrain_where(fall_n::bc::OnPlane{0, X_FIXED});
         M.setup();
 
         D.add_faces_on_plane("Load", 0, X_TIP);
@@ -511,17 +511,17 @@ TEST_CASE("roller support deflects more than a clamped support") {
         fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
         BeamModel M{D, mat};
 
-        M.prescribe(fall_n::bc::PlaneSelector{0, X_FIXED}, 0, 0.0);
+        M.prescribe(fall_n::bc::OnPlane{0, X_FIXED}, 0, 0.0);
         // Remove rigid body modes: fix u_y and u_z at the origin ...
-        auto at_origin = fall_n::bc::select_and(fall_n::bc::PlaneSelector{0, 0.0},
-            fall_n::bc::select_and(fall_n::bc::PlaneSelector{1, 0.0},
-                           fall_n::bc::PlaneSelector{2, 0.0}));
+        auto at_origin = fall_n::bc::select_and(fall_n::bc::OnPlane{0, 0.0},
+            fall_n::bc::select_and(fall_n::bc::OnPlane{1, 0.0},
+                           fall_n::bc::OnPlane{2, 0.0}));
         M.prescribe(at_origin, 1, 0.0);
         M.prescribe(at_origin, 2, 0.0);
         // ... and u_y at (0, 0, z_max) against rotation about x
-        auto at_z_top = fall_n::bc::select_and(fall_n::bc::PlaneSelector{0, 0.0},
-            fall_n::bc::select_and(fall_n::bc::PlaneSelector{1, 0.0},
-                           fall_n::bc::PlaneSelector{2, 0.8}));
+        auto at_z_top = fall_n::bc::select_and(fall_n::bc::OnPlane{0, 0.0},
+            fall_n::bc::select_and(fall_n::bc::OnPlane{1, 0.0},
+                           fall_n::bc::OnPlane{2, 0.8}));
         M.prescribe(at_z_top, 1, 0.0);
         M.setup();
 
@@ -667,7 +667,7 @@ TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     BeamModel M{D, mat};
-    M.constrain_where(fall_n::bc::PlaneSelector{2, 0.0});
+    M.constrain_where(fall_n::bc::OnPlane{2, 0.0});
     M.setup();
     const auto tip = static_cast<std::size_t>(
         grid.node_id(grid.num_nodes_x() - 1, grid.num_nodes_y() - 1, grid.num_nodes_z() - 1));
@@ -697,7 +697,7 @@ TEST_CASE("LinearAnalysis gives the same field when solved twice") {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     BeamModel M{D, mat};
-    M.constrain_where(fall_n::bc::PlaneSelector{2, 0.0});
+    M.constrain_where(fall_n::bc::OnPlane{2, 0.0});
     M.setup();
     const auto tip = static_cast<std::size_t>(
         grid.node_id(grid.num_nodes_x() - 1, grid.num_nodes_y() - 1, grid.num_nodes_z() - 1));

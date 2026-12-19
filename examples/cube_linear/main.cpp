@@ -65,9 +65,9 @@ int run() {
     fall_n::Model model{domain, material};
 
     // Symmetry planes: each one holds only the displacement normal to it.
-    model.prescribe(fall_n::bc::PlaneSelector{0, 0.0}, 0);  // u_x = 0 on x = 0
-    model.prescribe(fall_n::bc::PlaneSelector{1, 0.0}, 1);  // u_y = 0 on y = 0
-    model.prescribe(fall_n::bc::PlaneSelector{2, 0.0}, 2);  // u_z = 0 on z = 0
+    model.prescribe(fall_n::bc::OnPlane{0, 0.0}, 0);  // u_x = 0 on x = 0
+    model.prescribe(fall_n::bc::OnPlane{1, 0.0}, 1);  // u_y = 0 on y = 0
+    model.prescribe(fall_n::bc::OnPlane{2, 0.0}, 2);  // u_z = 0 on z = 0
     model.setup();
 
     // Uniform traction σ e_z on the face z = L, integrated into consistent nodal forces.

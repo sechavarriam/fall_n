@@ -725,17 +725,17 @@ public:
     /// Fixes every degree of freedom of the nodes on the plane x = val: the translations and,
     /// on frame and shell nodes, the rotations.
     ///
-    /// For one direction only, prescribe(bc::PlaneSelector{0, val}, dof) fixes a single degree
+    /// For one direction only, prescribe(bc::OnPlane{0, val}, dof) fixes a single degree
     /// of freedom on the plane.
     ///
     /// \param val  x coordinate of the plane [L]
     /// \param tol  absolute tolerance on |x − val| [L]
-    void fix_x(const double val, const double tol = 1.0e-6) noexcept { constrain_where(fall_n::bc::PlaneSelector{0, val, tol}); }
+    void fix_x(const double val, const double tol = 1.0e-6) noexcept { constrain_where(fall_n::bc::OnPlane{0, val, tol}); }
     /// Fixes every degree of freedom of the nodes on the plane z = val; see fix_x.
     ///
     /// \param val  z coordinate of the plane [L]
     /// \param tol  absolute tolerance on |z − val| [L]
-    void fix_z(const double val, const double tol = 1.0e-6) noexcept { constrain_where(fall_n::bc::PlaneSelector{2, val, tol}); }
+    void fix_z(const double val, const double tol = 1.0e-6) noexcept { constrain_where(fall_n::bc::OnPlane{2, val, tol}); }
 
     /// Adds a nodal load into loads(), one component per degree of freedom of the node, and
     /// assembles the vector.

@@ -2,7 +2,7 @@
 
 /// \file
 /// Node selectors of namespace fall_n::bc: the concept NodeSelector, the geometric predicates
-/// PlaneSelector, BoxSelector and SphereSelector, the id list Ids, and the combinators
+/// OnPlane, BoxSelector and SphereSelector, the id list Ids, and the combinators
 /// SelectorAnd, SelectorOr and SelectorNot with their builders select_and, select_or and
 /// select_not. Model::constrain_where and Model::prescribe take any of them, or any
 /// other callable from a node to bool, and constrain the nodes it selects.
@@ -28,10 +28,10 @@ namespace fall_n::bc {
 /// reference and do not state this concept.
 ///
 /// \code
-/// model.prescribe(fall_n::bc::PlaneSelector{.axis = 0, .at = 0.0}, 0);  // u_x on x = 0
+/// model.prescribe(fall_n::bc::OnPlane{.axis = 0, .at = 0.0}, 0);  // u_x on x = 0
 /// model.constrain_where([](const auto& n) { return n.coord(2) > 5.0; });       // nodes with z > 5
-/// model.constrain_where(fall_n::bc::select_and(fall_n::bc::PlaneSelector{0, 0.0},
-///                                              fall_n::bc::PlaneSelector{1, 0.0}));  // the z axis
+/// model.constrain_where(fall_n::bc::select_and(fall_n::bc::OnPlane{0, 0.0},
+///                                              fall_n::bc::OnPlane{1, 0.0}));        // the z axis
 /// \endcode
 ///
 /// \tparam S      the selector type
@@ -47,10 +47,10 @@ concept NodeSelector = requires(const S& s, const NodeT& n) {
 /// The test is strict, while BoxSelector and SphereSelector include their bound.
 ///
 /// \code
-/// fall_n::bc::PlaneSelector base{.axis = 2, .at = 0.0};                  // nodes with z = 0
-/// fall_n::bc::PlaneSelector top{.axis = 2, .at = 3.2, .atol = 1.0e-4};   // nodes with z = 3.2
+/// fall_n::bc::OnPlane base{.axis = 2, .at = 0.0};                 // nodes with z = 0
+/// fall_n::bc::OnPlane top{.axis = 2, .at = 3.2, .atol = 1.0e-4};  // nodes with z = 3.2
 /// \endcode
-struct PlaneSelector {
+struct OnPlane {
     /// Index of the coordinate axis normal to the plane: 0 = x, 1 = y, 2 = z. It must lie in
     /// 0 ≤ axis < dim of the node (not checked).
     int    axis;
