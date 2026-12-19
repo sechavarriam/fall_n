@@ -1087,16 +1087,22 @@ public:
         director_ = std::move(dir);
     }
 
-    /// Chooses whether the post-step pipeline commits the material state (true, the default).
-    /// With false the caller commits through commit().
-    void set_commit_rule(bool enabled) { commit_rule_ = enabled; }
-    /// True when the post-step pipeline commits the material state.
-    [[nodiscard]] bool commit_rule() const noexcept { return commit_rule_; }
+    /// Chooses whether the post-step pipeline commits the material state
+    /// (solve::CommitRule::automatic, the default) or leaves it to the caller, who commits
+    /// through commit() (solve::CommitRule::manual).
+    void set_commit_rule(solve::CommitRule rule) {
+        commit_rule_ = (rule == solve::CommitRule::automatic);
+    }
+    /// Who commits the material state of an accepted step.
+    [[nodiscard]] solve::CommitRule commit_rule() const noexcept {
+        return commit_rule_ ? solve::CommitRule::automatic : solve::CommitRule::manual;
+    }
 
     /// Chooses whether the post-step pipeline calls the observer's on_step and the monitor
-    /// callback (true, the default); on_start and on_end of solve() are not affected.
-    void set_observer_notifications(bool enabled) {
-        notify_ = enabled;
+    /// callback (solve::Notification::on, the default); on_start and on_end of solve() are not
+    /// affected.
+    void set_observer_notifications(solve::Notification notification) {
+        notify_ = (notification == solve::Notification::on);
     }
 
     /// Commits the current TS solution: writes it into the model, commits the material state of

@@ -151,7 +151,7 @@ std::optional<Eigen::Vector3d> run(std::string_view name,
     fe2::CoupledModel sites{bridge, std::move(locals)};
 
     NonlinearAnalysis solver{model};
-    solver.set_log(false);
+    solver.set_log(fall_n::solve::Trace::off);
     // The predictor of each two-way step is the local law of the last accepted state, which in
     // the elastic case is already the fixed point, so a tight tolerance costs no iterations.
     fe2::Analysis analysis{solver, std::move(sites), std::move(algorithm),

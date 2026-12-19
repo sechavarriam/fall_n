@@ -107,7 +107,7 @@ template <typename SolverT, typename ModelT>
 Run roll_up(ModelT& model, std::size_t lateral, double top, const std::vector<double>& levels) {
     const auto tip = static_cast<std::size_t>(elements);
     SolverT solver{model};
-    solver.set_log(false);
+    solver.set_log(fall_n::solve::Trace::off);
     solver.set_profiles({fall_n::make_newton_basic_profile()});
 
     Run run;

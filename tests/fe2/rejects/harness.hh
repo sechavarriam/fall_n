@@ -31,7 +31,7 @@ struct MacroSolver {
 
 /// Macro solver with the trial-commit control of solve::TrialControllable.
 struct TrialMacroSolver : MacroSolver {
-    void set_commit_rule(bool enabled);
+    void set_commit_rule(fall_n::solve::CommitRule rule);
     void commit();
 };
 

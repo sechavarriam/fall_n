@@ -110,6 +110,14 @@ using PhaseCallback = std::function<Handoff(const Handoff&)>;
 /// The gate of the first phase is not evaluated.
 using PhaseGate = std::function<bool(const PhaseResult&)>;
 
+/// What a failed phase does to the run of an AnalysisDirector.
+enum class PhaseFailure {
+    /// The run stops at the failed phase. The default.
+    stop,
+    /// The run goes on with the next phase.
+    proceed
+};
+
 
 /// Runs registered phases in order on one model and passes the state from phase to phase.
 ///
@@ -159,12 +167,13 @@ public:
         return *this;
     }
 
-    /// Chooses whether a failed phase stops the run (false, the default) or the run goes on
-    /// with the next phase (true).
+    /// Chooses whether a failed phase stops the run (PhaseFailure::stop, the default) or the run
+    /// goes on with the next phase (PhaseFailure::proceed).
     ///
+    /// \param rule  what a failed phase does to the run
     /// \return this director, for chained calls
-    AnalysisDirector& set_continue_on_failure(bool value) noexcept {
-        continue_on_failure_ = value;
+    AnalysisDirector& set_on_failure(PhaseFailure rule) noexcept {
+        continue_on_failure_ = (rule == PhaseFailure::proceed);
         return *this;
     }
 
@@ -176,7 +185,7 @@ public:
     /// the Handoff of the last phase that succeeded (an empty Handoff before the first
     /// success), and its wall time is measured with std::chrono::steady_clock. A non-null
     /// returned displacement marks success and makes the Handoff the input of the next phases;
-    /// a null one marks failure, which ends the run unless set_continue_on_failure(true).
+    /// a null one marks failure, which ends the run unless set_on_failure(PhaseFailure::proceed).
     ///
     /// \return the results of the phases that were reached
     /// \throws whatever a phase callback or gate throws; the results gathered so far are lost

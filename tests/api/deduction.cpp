@@ -229,7 +229,7 @@ TEST_CASE("a cube of Hex8 cells deduces its material, model and analysis, and so
     fall_n::NonlinearAnalysis nl{model};
     static_assert(std::same_as<decltype(nl), fall_n::NonlinearAnalysis<SolidModel>>);
     CHECK(&nl.model() == &model);
-    nl.set_log(false);
+    nl.set_log(fall_n::solve::Trace::off);
     CHECK(nl.solve());
 
     // A unit traction on a unit cube with free lateral faces stretches it by 1 / E.

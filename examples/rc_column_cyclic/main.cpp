@@ -136,8 +136,8 @@ bool run() {
     // Newton with backtracking and a direct LU solve, the default profile; a step that fails
     // is bisected up to 4 levels before the run stops.
     NonlinearAnalysis analysis{model};
-    analysis.set_log(false);
-    analysis.begin_incremental(total_steps, 4, std::move(loading));
+    analysis.set_log(fall_n::solve::Trace::off);
+    analysis.begin_incremental({.count = total_steps, .max_bisections = 4}, std::move(loading));
 
     std::ofstream csv{"rc_column_cyclic.csv"};
     std::println(csv, "step,drift_pct,top_displacement_mm,base_shear_kN,converged");

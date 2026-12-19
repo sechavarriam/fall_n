@@ -801,7 +801,7 @@ public:
         const auto t0 = std::chrono::steady_clock::now();
         try {
             analysis_type analysis{*model_};
-            analysis.set_log(options_.log_steps);
+            analysis.set_log(options_.log_steps ? solve::Trace::on : solve::Trace::off);
             bool ok = false;
             if (options_.incremental) {
                 const auto target =

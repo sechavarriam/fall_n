@@ -8,6 +8,7 @@
 #include <fall_n/solve/Control.hh>
 #include <fall_n/solve/Damping.hh>
 #include <fall_n/solve/Steps.hh>
+#include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/TimeSpan.hh>
 
 TEST_CASE("Steps defaults are one step with four bisection levels") {
@@ -65,4 +66,10 @@ TEST_CASE("Rayleigh coefficients default to no damping and follow the modal clos
     // the ratio at each target frequency is the one asked for
     CHECK(pair.alpha_M / (2.0 * omega1) + pair.beta_K * omega1 / 2.0 == doctest::Approx(xi));
     CHECK(pair.alpha_M / (2.0 * omega2) + pair.beta_K * omega2 / 2.0 == doctest::Approx(xi2));
+}
+
+TEST_CASE("the switches of the analysis engines default to their first enumerator") {
+    CHECK(fall_n::solve::CommitRule{} == fall_n::solve::CommitRule::automatic);
+    CHECK(fall_n::solve::Notification{} == fall_n::solve::Notification::on);
+    CHECK(fall_n::solve::Trace{} == fall_n::solve::Trace::on);
 }

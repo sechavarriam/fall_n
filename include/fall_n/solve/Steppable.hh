@@ -72,12 +72,38 @@ concept Checkpointable =
     { solver.restore(checkpoint) } -> std::same_as<void>;
 };
 
+/// Who commits the material state of an accepted step of an analysis engine.
+enum class CommitRule {
+    /// The engine commits the material state of every accepted step. The default.
+    automatic,
+    /// An accepted step only copies its solution into the model and leaves the material state
+    /// as a trial state; the caller commits it.
+    manual
+};
+
+/// Whether the post-step pipeline of an engine calls the observer's on_step and its monitor.
+enum class Notification {
+    /// The pipeline notifies after every accepted step. The default.
+    on,
+    /// The pipeline sends no step notification.
+    off
+};
+
+/// Whether an analysis engine writes its step trace through util::Log.
+enum class Trace {
+    /// The engine writes the trace. The default.
+    on,
+    /// The engine writes no trace.
+    off
+};
+
 /// Engine whose accepted steps can be left as trial states, to be committed by the caller.
 ///
 /// Requirements, checked at compile time:
-/// - `set_commit_rule(enabled)` takes a bool and returns void. With true, every accepted
-///   step commits the material state of the model. With false, an accepted step only copies
-///   its solution into the model and leaves the material state as a trial state;
+/// - `set_commit_rule(rule)` takes a CommitRule and returns void. With CommitRule::automatic,
+///   every accepted step commits the material state of the model. With CommitRule::manual, an
+///   accepted step only copies its solution into the model and leaves the material state as a
+///   trial state;
 /// - `commit()` returns void and commits the current trial state.
 ///
 /// The concept does not require Steppable.
@@ -85,9 +111,9 @@ concept Checkpointable =
 /// \tparam S  engine type
 template <typename S>
 concept TrialControllable =
-    requires(S& solver, bool enabled)
+    requires(S& solver, CommitRule rule)
 {
-    { solver.set_commit_rule(enabled) } -> std::same_as<void>;
+    { solver.set_commit_rule(rule) } -> std::same_as<void>;
     { solver.commit() } -> std::same_as<void>;
 };
 

@@ -78,8 +78,9 @@ struct HarnessSolver {
         return solve::StepVerdict::proceed;
     }
 
-    void set_commit_rule(bool enabled)
+    void set_commit_rule(fall_n::solve::CommitRule rule)
     {
+        const bool enabled = rule == fall_n::solve::CommitRule::automatic;
         auto_commit = enabled;
         if (enabled) {
             trial_step = committed_step;

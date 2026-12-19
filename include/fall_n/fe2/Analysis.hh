@@ -68,12 +68,15 @@ concept ResidualReporting = requires(const S& solver) {
 template <typename S>
 concept StepCounting = requires(S& solver) { { solver.num_steps() } -> std::convertible_to<int>; };
 
-/// Macro solver whose observers can be kept silent through set_observer_notifications(flag), a
-/// bool; fe2::Analysis silences them while a coupled step stays a trial.
+/// Macro solver whose observers can be kept silent through
+/// set_observer_notifications(solve::Notification); fe2::Analysis silences them while a coupled
+/// step stays a trial.
 ///
 /// \tparam S  macro solver type
 template <typename S>
-concept Silenceable = requires(S& solver, bool flag) { solver.set_observer_notifications(flag); };
+concept Silenceable = requires(S& solver, solve::Notification notification) {
+    solver.set_observer_notifications(notification);
+};
 
 /// Two-scale FE² analysis: a macro beam solver coupled to one local model per coupling site.
 ///
@@ -900,16 +903,18 @@ private:
     }
 
     /// Trial mode of the macro solver. With `enabled`, accepted macro steps stay trial states
-    /// (set_commit_rule(false)) and the observers of the solver are not notified; without, the
-    /// solver commits and notifies. Each part applies only when the solver has the member.
+    /// (solve::CommitRule::manual) and the observers of the solver are not notified; without,
+    /// the solver commits and notifies. Each part applies only when the solver has the member.
     void set_macro_trial_mode_(bool enabled)
     {
         if constexpr (solve::TrialControllable<MacroSolverT>) {
-            macro_solver_->set_commit_rule(!enabled);
+            macro_solver_->set_commit_rule(
+                enabled ? solve::CommitRule::manual : solve::CommitRule::automatic);
         }
 
         if constexpr (Silenceable<MacroSolverT>) {
-            macro_solver_->set_observer_notifications(!enabled);
+            macro_solver_->set_observer_notifications(
+                enabled ? solve::Notification::off : solve::Notification::on);
         }
     }
 

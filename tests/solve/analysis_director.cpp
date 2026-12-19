@@ -268,7 +268,7 @@ TEST_CASE("director aborts after a failing phase") {
 
 TEST_CASE("director continues after a failing phase when asked to") {
     fall_n::solve::AnalysisDirector director;
-    director.set_continue_on_failure(true);
+    director.set_on_failure(fall_n::solve::PhaseFailure::proceed);
 
     // Phase 1: fails
     director.add_phase("failing", [](const fall_n::solve::Handoff&) {
@@ -362,7 +362,7 @@ TEST_CASE("report summary counts succeeded and failed phases") {
     NLFixture f1, f2;
 
     fall_n::solve::AnalysisDirector director;
-    director.set_continue_on_failure(true);
+    director.set_on_failure(fall_n::solve::PhaseFailure::proceed);
 
     director.add_phase("ok1", [&](const fall_n::solve::Handoff&) {
         NLA nl{*f1.model};

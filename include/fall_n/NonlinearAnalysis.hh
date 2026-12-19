@@ -1038,19 +1038,23 @@ public:
 
     /// Chooses whether accepted steps commit the material state.
     ///
-    /// \param enabled  true (the default): every accepted step commits the material state of
-    ///                 every element and calls the step callbacks. false: an accepted step only
-    ///                 copies its solution into the model, the trial state stays uncommitted,
-    ///                 no step callback or observer on_step runs, and the caller commits with
-    ///                 commit(). As every attempt of the incremental path first reverts the
-    ///                 trial state, the sub-increments of a requested step are then not
-    ///                 committed between one another, and the material update of the step
-    ///                 spans it whole from the last committed state.
-    void set_commit_rule(bool enabled) { commit_rule_ = enabled; }
-    /// True when accepted steps commit the material state; see set_commit_rule.
-    [[nodiscard]] bool commit_rule() const noexcept { return commit_rule_; }
+    /// \param rule  solve::CommitRule::automatic (the default): every accepted step commits the
+    ///              material state of every element and calls the step callbacks.
+    ///              solve::CommitRule::manual: an accepted step only copies its solution into
+    ///              the model, the trial state stays uncommitted, no step callback or observer
+    ///              on_step runs, and the caller commits with commit(). As every attempt of the
+    ///              incremental path first reverts the trial state, the sub-increments of a
+    ///              requested step are then not committed between one another, and the
+    ///              material update of the step spans it whole from the last committed state.
+    void set_commit_rule(solve::CommitRule rule) {
+        commit_rule_ = (rule == solve::CommitRule::automatic);
+    }
+    /// Who commits the material state of an accepted step; see set_commit_rule.
+    [[nodiscard]] solve::CommitRule commit_rule() const noexcept {
+        return commit_rule_ ? solve::CommitRule::automatic : solve::CommitRule::manual;
+    }
 
-    /// Commits the trial state of the materials at u; the manual commit of set_commit_rule(false).
+    /// Commits the trial state of the materials at u; the commit of solve::CommitRule::manual.
     ///
     /// It also recomputes the strains of the material points.
     void commit() {
@@ -2091,9 +2095,9 @@ public:
     /// info, the attempts of each solver profile at debug, and the runs that stop at warning.
     /// It affects only the messages of this analysis; observers and summaries keep their own
     /// control.
-    void set_log(bool enabled) noexcept
+    void set_log(solve::Trace trace) noexcept
     {
-        log_ = enabled;
+        log_ = (trace == solve::Trace::on);
     }
 
 
