@@ -24,8 +24,17 @@ import sys
 
 RANK = {ns: r for r, ns in enumerate(
     ["util", "petsc", "optim", "math", "gauss", "geom", "mesh", "bc", "kin", "mat", "rc",
-     "elem", "xfem", "model", "solve", "io", "fe2"])}
-INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.M)
+     "elem", "xfem", "model", "solve", "io", "fe2", "all"])}
+# Quoted includes and the angle-bracket includes of the library (<fall_n/...>).
+INCLUDE = re.compile(r'^\s*#\s*include\s+(?:"([^"]+)"|<(fall_n/[^>]+)>)', re.M)
+# Layer of the headers at the root of include/fall_n/: the root nouns live in the layer of
+# their namespace (Domain and Node in mesh, Material in mat, Element and FiniteElement in
+# elem), the analyses in solve, and fall_n.hh includes every layer. The umbrella <ns>.hh
+# belongs to its namespace.
+ROOT = {"Domain.hh": "mesh", "Node.hh": "mesh", "Material.hh": "mat", "Element.hh": "elem",
+        "FiniteElement.hh": "elem", "Model.hh": "model", "LinearAnalysis.hh": "solve",
+        "NonlinearAnalysis.hh": "solve", "DynamicAnalysis.hh": "solve", "fall_n.hh": "all",
+        "version.hh": "util"}
 
 
 def load_layers(root: pathlib.Path):
@@ -36,7 +45,11 @@ def load_layers(root: pathlib.Path):
         for p in inc.rglob("*.hh"):
             rel = p.relative_to(inc).as_posix()
             head = rel.split("/")[0]
-            layers["include:" + rel] = (head if head in RANK else "model", "public")
+            if "/" in rel:
+                ns = head if head in RANK else "model"
+            else:
+                ns = ROOT.get(rel, rel[:-3] if rel[:-3] in RANK else "model")
+            layers["include:" + rel] = (ns, "public")
     table = root / "tools" / "naming" / "destinations.csv"
     if table.exists():
         for r in csv.DictReader(open(table, encoding="utf-8")):
@@ -81,7 +94,7 @@ def main(argv=None) -> int:
         text = f.read_text(encoding="utf-8", errors="replace")
         for m in INCLUDE.finditer(text):
             line = text.count("\n", 0, m.start()) + 1
-            p = resolve(root, f, m.group(1))
+            p = resolve(root, f, m.group(1) or m.group(2))
             if p is None:
                 continue
             dk = key_of(root, p)
