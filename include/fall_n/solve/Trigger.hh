@@ -18,6 +18,7 @@
 
 #include <petscvec.h>
 
+#include <fall_n/elem/Capabilities.hh>
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/DemandCriterion.hh>
 
@@ -106,8 +107,8 @@ auto pause_on_displacement(double u_max)
 /// at every later step. The ratio is a strain demand ratio for the built-in criteria, not a
 /// damage variable.
 ///
-/// When the element type of the model has no section_snapshots() member, no element is
-/// evaluated and the director never fires; this holds for continuum elements.
+/// When the element type of the model is no elem::SectionReporting, no element is evaluated
+/// and the director never fires; this holds for continuum elements.
 ///
 /// \tparam ModelT      model type of the analysis; its elements must bind to
 ///                     const elem::StructuralElement& when they have section_snapshots()
@@ -144,7 +145,7 @@ auto pause_on_damage(const FailureCriterion& criterion,
             const auto& elem = model.elements()[e];
 
             // Only elements with section snapshots (frame elements) are evaluated.
-            if constexpr (requires { elem.section_snapshots(); }) {
+            if constexpr (fall_n::elem::SectionReporting<decltype(elem)>) {
                 auto info = crit->evaluate(elem, e, u_local);
                 if (info.ratio > max_damage) {
                     max_damage = info.ratio;
