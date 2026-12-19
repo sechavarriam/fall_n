@@ -10,6 +10,7 @@
 #include <iostream>
 #include <ostream>
 
+#include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/detail/LinearElastic.hh>
 
 namespace fall_n::mat {
@@ -148,5 +149,9 @@ public:
         os << stiffness_matrix() << std::endl;
     }
 };
+
+// The section reports its elastic properties to section_snapshot.
+static_assert(ShellSectionLaw<ElasticShellSection> && detail::ShearModulus<ElasticShellSection>
+              && detail::ShearFactor<ElasticShellSection>);
 
 }  // namespace fall_n::mat

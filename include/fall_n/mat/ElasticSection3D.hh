@@ -10,6 +10,7 @@
 #include <iostream>
 #include <ostream>
 
+#include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/detail/LinearElastic.hh>
 
 namespace fall_n::mat {
@@ -312,5 +313,16 @@ static_assert(
 static_assert(
     LinearLaw<detail::LinearElastic<Timoshenko3D>>,
     "LinearElastic<Timoshenko3D> must satisfy LinearLaw");
+
+// Both sections report their elastic properties to section_snapshot: the 3D section per axis,
+// the plane section with one inertia and one shear factor.
+static_assert(BeamSectionLaw<ElasticSection3D> && BeamSectionLaw<ElasticSection2D>);
+static_assert(detail::InertiaY<ElasticSection3D> && detail::InertiaZ<ElasticSection3D>
+              && detail::TorsionConstant<ElasticSection3D>
+              && detail::ShearCorrectionY<ElasticSection3D>
+              && detail::ShearCorrectionZ<ElasticSection3D>
+              && detail::ShearModulus<ElasticSection3D>);
+static_assert(detail::Inertia<ElasticSection2D> && detail::ShearFactor<ElasticSection2D>
+              && detail::ShearModulus<ElasticSection2D>);
 
 }  // namespace fall_n::mat

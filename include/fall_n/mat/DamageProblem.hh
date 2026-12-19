@@ -16,6 +16,7 @@
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/mat/ContinuumProblem.hh>
+#include <fall_n/mat/PointProblem.hh>
 
 
 namespace fall_n::mat {
@@ -625,5 +626,8 @@ struct DamageProblem {
         };
     }
 };
+
+// The damage update projects its iterates onto κ ≥ 0, 0 ≤ d ≤ 1.
+static_assert(ProjectedProblem<DamageProblem, DamageProblem::unknown_type>);
 
 }  // namespace fall_n::mat
