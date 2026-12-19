@@ -52,7 +52,8 @@ Warnings are errors in the development toolchain (`FALL_N_WERROR=ON`).
   container genuinely needs it. Do not introduce CRTP; the tree contains
   none.
 - Put compile-time knowledge in the type system (kinematic formulation,
-  work-conjugate pairing, route maturity) rather than in runtime flags.
+  work-conjugate pairing, the interface an element calls) rather than in
+  runtime flags.
 - Constitutive and model state advance through explicit commit, rollback
   and checkpoint chains.
 - Headers are self-contained and header-first; PETSc handles live in the

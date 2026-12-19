@@ -40,4 +40,5 @@ to the toctree below.
 0011-three-written-records
 0012-warnings-as-errors
 0013-curated-api-reference
+0014-admissibility-as-interface-concepts
 ```

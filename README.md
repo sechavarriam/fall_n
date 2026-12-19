@@ -46,9 +46,10 @@ project at the Universidad Nacional de Colombia.
   genuinely need it. The tree contains no CRTP: static reuse such as
   `Strain<N>` deriving from `VoigtVector<N>` is plain inheritance from a
   base parameterized by the component count.
-- **Semantics in the type system.** Kinematic formulation, work-conjugate
-  stress/strain pairing, and analysis-route maturity are encoded as
-  compile-time metadata rather than runtime flags.
+- **Semantics in the type system.** Kinematic formulation and work-conjugate
+  stress/strain pairing are encoded as compile-time metadata rather than
+  runtime flags, and each element accepts a formulation through a concept that
+  checks the members the element calls.
 - **State discipline.** Constitutive and model state advance through explicit
   commit / rollback / checkpoint chains, so a diverged solve never corrupts
   the next step.

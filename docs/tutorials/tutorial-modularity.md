@@ -452,58 +452,32 @@ run time. Where a decision genuinely is run-time data (the solver cascade,
 the station *count*), it is a typed value with a guarded constructor
 instead.
 
-Concepts also give the library a second power — **refusing combinations that
-were never audited**. The primary audit trait defaults to unavailable, and
-only reviewed (family, policy) pairs specialize it:
-
-```cpp
-template <ElementFamilyKind Family, typename Policy>
-struct FamilyKinematicPolicyAuditTraits {
-    static constexpr bool available = false;   // unaudited pairs opt out
-    // ...
-};
-// beam_1d specializes SmallRotation and Corotational only;
-// continuum_solid_3d specializes SmallStrain, TotalLagrangian,
-// UpdatedLagrangian, and Corotational.
-```
-
-Element templates then demand an audited pairing in their `requires` clause.
-This is `BeamElement`'s actual signature (`src/elements/BeamElement.hh`):
+Concepts also give the library a second power — **refusing combinations whose
+members do not exist**. Each element family names the interface it calls as a
+concept, and its `requires` clause demands it. This is the signature of
+`elem::Beam`:
 
 ```cpp
 template <typename BeamPolicy,
           std::size_t Dim = BeamPolicy::dim,
-          typename KinematicPolicy = beam::SmallRotation,
-          typename AsmPolicy = assembly::DirectAssembly>
-    requires beam::BeamKinematicPolicyConcept<KinematicPolicy> &&
-             continuum::FamilyNormativelySupportedKinematicPolicy<
-                 continuum::ElementFamilyKind::beam_1d,
-                 KinematicPolicy>
-class BeamElement { /* ... */ };
+          typename KinematicPolicy = kin::beam::SmallRotation>
+    requires kin::beam::Formulation<KinematicPolicy, Dim>
+class Beam { /* ... */ };
 ```
 
-So this line is a *compile error*, not a runtime surprise:
+`kin::beam::Formulation` checks `State`, `Kinematics`, `make_axes`, `evaluate`,
+`global_force`, `global_tangent` and `commit`, the members the beam calls. So
+this line is a *compile error*, not a runtime surprise:
 
 ```cpp
-// error: constraints not satisfied — the beam_1d family has no audited
-// TotalLagrangian row, so this type simply does not exist:
-BeamElement<TimoshenkoBeam3D, 3, continuum::TotalLagrangian> bad{&geom, mat};
+// error: constraints not satisfied — kin::TotalLagrangian is a continuum
+// formulation and has no beam State, Kinematics or make_axes:
+elem::Beam<mat::Timoshenko3D, 3, kin::TotalLagrangian> bad{&geom, mat};
 ```
-
-The same philosophy extends up to the validation plan. The compile-time
-catalog `src/validation/ReducedRCColumnStructuralMatrixCatalog.hh`
-enumerates every (node count × quadrature family × formulation) cell of the
-beam family — 9 × 4 × 4 rows — and *keeps the unsupported ones in the
-matrix on purpose*, tagged `unavailable_in_current_family` with a written
-rationale ("TotalLagrangian and UpdatedLagrangian are not current runtime
-formulations for the beam family; enabling them would require a distinct
-finite-kinematics beam path rather than a trivial flag"). The type system
-rejects the combination, and the catalog documents *that* it is rejected and
-why, so neither the code nor the thesis over-claims.
 
 The four axes you exercised are therefore cheap to swap precisely because
 they are expensive to add — a new family, policy, profile, or control scheme
-enters through a concept, an audit row, and a test, and only then becomes
+enters through a concept and a test, and only then becomes
 one more type you can drop into the fixtures above.
 
 ## Complete listing

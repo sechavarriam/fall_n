@@ -43,7 +43,7 @@ Your first model and first analysis, from a working build.
 :link: concepts
 :link-type: doc
 
-The architecture: concepts over inheritance, formulation × analysis route,
+The architecture: concepts over inheritance, formulation × element family,
 and the commit/rollback state discipline.
 :::
 

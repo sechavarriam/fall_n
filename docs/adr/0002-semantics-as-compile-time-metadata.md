@@ -1,6 +1,6 @@
 # ADR 0002 — Encode physical/numerical semantics as compile-time metadata
 
-**Status:** accepted
+**Status:** superseded by {doc}`0014-admissibility-as-interface-concepts`
 
 ## Context
 

@@ -15,10 +15,10 @@ storage and operations, as `Strain<N>` and `Stress<N>` do from
 `VoigtVector<N>`, the base is parameterized by the component count and
 not by the derived type.
 
-**Semantics in the type system.** Kinematic formulation, the work-conjugate
-stress/strain pairing, and analysis-route maturity are compile-time metadata,
-not runtime flags. An unsupported combination is a compile error rather than a
-silent runtime fallback.
+**Semantics in the type system.** Kinematic formulation and the
+work-conjugate stress/strain pairing are compile-time metadata, not runtime
+flags. An element paired with a formulation it cannot call is a compile error
+rather than a silent runtime fallback.
 
 **State discipline.** Constitutive and model state advance through explicit
 commit / rollback / checkpoint chains, so a diverged solve never corrupts the
@@ -72,27 +72,30 @@ $$
 
 for the total-Lagrangian case, with the analogous statement per formulation.
 
-## Formulation × analysis route
+## Formulation × element family
 
-Not every element family supports every formulation, and not every
-formulation has a validated solver route. The library encodes this as
-`constexpr` catalogs (`src/analysis/AnalysisRouteCatalog.hh` and companions)
-so that a model/solver combination which is merely *admissible* is
-distinguished from one that is *reference-grade*.
+Each element family takes its kinematic formulation as a template argument and
+accepts it through a concept that checks the members the element calls:
 
-The audit layers answer, in order:
+- `kin::Formulation<P, dim>` for `elem::Continuum`: `is_spatial`,
+  `has_geometric_stiffness`, `b_matrix`, `evaluate`, `geometric_stiffness`
+  when the formulation has one, and the `KinematicFormulationTraits<P>` record
+  that `make_measures` reads. `xfem::Continuum` refines it to the four
+  formulations whose enriched kinematics it implements.
+- `kin::beam::Formulation<P, Dim>` for `elem::Beam`: `is_linear`, `State`,
+  `Kinematics`, `make_axes`, `evaluate`, `global_force`, `global_tangent` and
+  `commit`.
+- `kin::shell::Formulation<P, NumDofs>` for `elem::Shell`: `is_linear`,
+  `make_axes`, and the local-DOF, frame and tangent members of its linear or
+  nonlinear path.
 
-1. What does a formulation mean mathematically? (`continuum/`)
-2. Is it available for this element family? (`FormulationScopeAudit.hh`)
-3. Is there a validated solver route for it? (`AnalysisRouteAudit.hh`)
-4. Is a concrete `Model + Solver` slice instantiated and audited?
-   (`ComputationalModelSliceAudit.hh`)
-
-:::{note}
-These catalogs are metadata for the thesis validation campaign as much as for
-the code. Treat them as the normative statement of what the library currently
-claims to support.
-:::
+A formulation of another family lacks those members, so the pairing does not
+compile. Two formulations have the interface and stay outside the verified
+surface of fall_n 0.1. `kin::shell::Corotational` is rejected by a
+`static_assert` of `elem::Shell` that names known limitation T2. The continuum
+`kin::Corotational` is accepted as experimental (known limitation T3): every use
+of the name warns at compile time, and `Model::setup` logs one warning for a
+model whose elements use it.
 
 ## Quadrature contract
 

@@ -21,13 +21,14 @@ context, consequences and the alternatives that were weighed.
    → {doc}`adr/0001-concepts-over-inheritance`,
    {doc}`adr/0005-type-erasure-boundaries`
 
-2. **Semantics in the type system.** Kinematic formulation, the work-conjugate
-   stress/strain pairing, and the maturity of an analysis route are encoded as
-   compile-time metadata (`constexpr` audit catalogs and concepts), not runtime
-   flags. An unsupported `element × formulation × route` combination is a
-   compile error, and the catalogs double as the library's *normative statement
-   of what it currently claims to support*. →
-   {doc}`adr/0002-semantics-as-compile-time-metadata`,
+2. **Semantics in the type system.** Kinematic formulation and the
+   work-conjugate stress/strain pairing are encoded as compile-time metadata
+   (`KinematicFormulationTraits`), not runtime flags. Each element family
+   accepts a formulation through a concept that checks the members the element
+   calls (`kin::Formulation`, `kin::beam::Formulation`,
+   `kin::shell::Formulation`), so an element paired with a formulation of
+   another family is a compile error. →
+   {doc}`adr/0014-admissibility-as-interface-concepts`,
    {doc}`adr/0008-reference-cell-quadrature`
 
 3. **Explicit state discipline.** Constitutive and model state advance through

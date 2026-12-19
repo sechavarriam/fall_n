@@ -23,8 +23,9 @@ layouts.
 The continuum and structural elements are further parameterised by a kinematic
 policy that fixes the strain measure and its work-conjugate stress (see
 {doc}`concepts`): `SmallStrain`, `TotalLagrangian`, `UpdatedLagrangian`,
-`Corotational`. The policy is compile-time; an element family only accepts the
-formulations its audit catalog marks as supported.
+`Corotational`. The policy is compile-time; an element family accepts a
+formulation through a concept that checks the members the element calls
+(`kin::Formulation`, `kin::beam::Formulation`, `kin::shell::Formulation`).
 
 ## Assembly
 
@@ -46,7 +47,7 @@ rotary inertia); the lumped option uses row-sum, not HRZ.
 :::
 
 :::{note}
-**MITC shell drilling penalty.** `MITCShellElement` and `ShellElement` apply a
+**MITC shell drilling penalty.** `MITCShellElement` applies a
 small penalty spring on the drilling rotation $\theta_3$ of every node. Its
 stiffness is `drill_penalty_factor_ = 1e-3` times the largest diagonal entry of
 the element's reference elastic stiffness, fixed at construction, and the same
