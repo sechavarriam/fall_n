@@ -47,6 +47,8 @@
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/Serendipity.hh>
 #include <fall_n/mesh/Simplex.hh>
+#include <fall_n/solve/EnergyMinimizer.hh>
+#include <fall_n/solve/RegularizedNewton.hh>
 #include <fall_n/solve/Steppable.hh>
 
 namespace {
@@ -60,7 +62,7 @@ namespace solve = fall_n::solve;
 /// A type with no member at all: the negative case of every capability.
 struct Bare {};
 
-// ── Mocks for capabilities that no library type offers ─────────────────────────────────────
+// ── Mocks for capabilities that no library type offers ───────────────────────────────────────────
 
 /// Law that returns its internal variables to a given α.
 struct RevertingLaw {
@@ -99,7 +101,7 @@ using ConjugateLocal = fe2::ConjugateLocal<ContinuumLocal>;
 
 }  // namespace
 
-// ── mesh: bound cells ───────────────────────────────────────────────────────────────────────
+// ── mesh: bound cells ────────────────────────────────────────────────────────────────────────────
 
 static_assert(mesh::Manifold<mesh::Lagrange<3, 2, 2, 2>>);
 static_assert(mesh::Manifold<mesh::Simplex<3, 2, 1>>);
@@ -110,7 +112,7 @@ static_assert(!mesh::Parametric<Bare>);
 static_assert(mesh::Faceted<mesh::Lagrange<3, 2, 2, 2>>);
 static_assert(!mesh::Faceted<Bare>);
 
-// ── mat: laws and instances ─────────────────────────────────────────────────────────────────
+// ── mat: laws and instances ──────────────────────────────────────────────────────────────────────
 
 static_assert(mat::Stateful<const mat::MenegottoPinto>);
 static_assert(mat::Stateful<const Steel>);
@@ -203,7 +205,7 @@ static_assert(!mat::TolerantReturn<mat::RadialReturn, J2>);
 static_assert(mat::EquivalentPlasticStrain<J2::state_type>);
 static_assert(!mat::EquivalentPlasticStrain<mat::Strain<6>>);
 
-// ── elem: element capabilities ──────────────────────────────────────────────────────────────
+// ── elem: element capabilities ───────────────────────────────────────────────────────────────────
 
 static_assert(elem::Dimensional<Truss3>);
 static_assert(!elem::Dimensional<Bare>);
@@ -258,7 +260,7 @@ static_assert(elem::StrainUpdating<SolidElement, SolidModel>);
 static_assert(!elem::StrainUpdating<elem::FEM_Element, fall_n::Model<elem::FEM_Element,
                                                                     mat::Solid3D, 3>>);
 
-// ── solve: step-size interface ──────────────────────────────────────────────────────────────
+// ── solve: step-size interface and backends ──────────────────────────────────────────────────────
 
 static_assert(solve::StepSizeReadable<FrameSolver>);
 static_assert(solve::StepSizeReadable<DynamicSolver>);
@@ -269,7 +271,11 @@ static_assert(solve::StepSizeControllable<FrameSolver>);
 static_assert(solve::StepSizeControllable<DynamicSolver>);
 static_assert(!solve::StepSizeControllable<Bare>);
 
-// ── fe2: macro solver, bridge and local models ──────────────────────────────────────────────
+// The energy adapter adds the incremental potential to the backend of a nonlinear analysis.
+static_assert(solve::EnergyBackend<solve::EnergyAdapter<fall_n::NonlinearAnalysis<SolidModel>>>);
+static_assert(!solve::EnergyBackend<solve::AnalysisAdapter<fall_n::NonlinearAnalysis<SolidModel>>>);
+
+// ── fe2: macro solver, bridge and local models ───────────────────────────────────────────────────
 
 // The static macro solver reports its Newton iteration; the dynamic one counts its steps and
 // can silence its observers.
