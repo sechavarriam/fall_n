@@ -524,6 +524,25 @@ fall_n_compile_fail(io thickness_samples
     MATCH "static assertion failed: ShellThicknessProfile needs at least two samples")
 fall_n_compile_pass(io ok)
 
+# Constitutive laws and material points.
+fall_n_compile_fail(mat plasticity_plane
+    MATCH "static assertion failed: Plasticity supports the three-dimensional space")
+fall_n_compile_fail(mat radial_return
+    MATCH "static assertion failed: ReturnAlg cannot integrate this law")
+fall_n_compile_fail(mat ring_capacity
+    MATCH "static assertion failed: RingBuffer requires Capacity > 0")
+fall_n_compile_fail(mat initial_tangent
+    MATCH "static assertion failed: A law that keeps its history inside itself needs initial_tangent")
+fall_n_compile_fail(mat curve_commit
+    MATCH "static assertion failed: commit_protocol_step requires a site with commit")
+fall_n_compile_fail(mat make_strain
+    MATCH "static assertion failed: KinematicT must provide set_strain.v. or set_components.v.")
+fall_n_compile_fail(mat measures_plain
+    MATCH "static assertion failed: A law that reads kin::Measures needs both stress.kin. and tangent.kin.")
+fall_n_compile_fail(mat measures_driven
+    MATCH "static assertion failed: A driven law that reads kin::Measures needs stress.kin, alpha.")
+fall_n_compile_pass(mat ok)
+
 # Consumer project.
 # A project outside this tree finds the installed package with find_package(fall_n 0.1),
 # builds and runs (tests/consumer). consumer.install installs into the build tree and

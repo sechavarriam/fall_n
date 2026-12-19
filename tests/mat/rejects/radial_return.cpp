@@ -1,0 +1,39 @@
+// RadialReturn, the default return algorithm of mat::Plasticity, is the closed form for a
+// hardening law with a constant modulus. A law whose modulus varies, here a saturating one,
+// needs NewtonReturn<>, and its evaluation through RadialReturn is rejected.
+
+#include <cmath>
+
+#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/Plasticity.hh>
+
+namespace fall_n_test::mat_rejects {
+
+// sigma_y = s_inf - (s_inf - s_0) exp(-b eps_bar_p), with s_0 = 1, s_inf = 2 and b = 10.
+struct SaturatingHardening {
+    using state_type = IsotropicHardeningState;
+
+    [[nodiscard]] double yield_stress(const state_type& state) const
+    {
+        return 2.0 - std::exp(-10.0 * state.eps_bar_p);
+    }
+    [[nodiscard]] double modulus(const state_type& state) const
+    {
+        return 10.0 * std::exp(-10.0 * state.eps_bar_p);
+    }
+    [[nodiscard]] state_type evolve(const state_type& state, double delta_gamma) const
+    {
+        return state_type{state.eps_bar_p + std::sqrt(2.0 / 3.0) * delta_gamma};
+    }
+};
+
+using Law = fall_n::mat::Plasticity<fall_n::mat::Solid3D, fall_n::mat::VonMises,
+                                    SaturatingHardening>;
+
+Law::stress_type evaluate(const Law& law, const Law::strain_type& strain,
+                          const Law::state_type& alpha)
+{
+    return law.stress(strain, alpha);
+}
+
+}  // namespace fall_n_test::mat_rejects
