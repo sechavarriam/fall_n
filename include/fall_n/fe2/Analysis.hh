@@ -34,8 +34,9 @@
 namespace fall_n::fe2 {
 
 // Optional capabilities of the macro solver of fe2::Analysis, beyond solve::Checkpointable and
-// the step-size interface of solve. NonlinearAnalysis and DynamicAnalysis model them; the
-// analysis reads or calls each member only on a solver that models the concept naming it.
+// the step-size interface of solve. NonlinearAnalysis models the first four, DynamicAnalysis
+// StepCounting and Silenceable; the analysis reads or calls each member only on a solver that
+// models the concept naming it.
 
 /// Macro solver that reports why its last solve stopped through converged_reason(), on a const
 /// solver; fe2::Analysis copies it into its report.

@@ -175,9 +175,9 @@ concept CellBound = requires(E& e) { e.cell(); };
 /// Element that reports the stress paired with the stored strain of a material point,
 /// reported_stress(gp, u_e), from its displacements u_e.
 ///
-/// The updated Lagrangian continuum reports σ in the current configuration this way. Model,
-/// elem::FEM_Element and the VTK model exporter read the stress through it; for the other
-/// elements they evaluate the law at the stored strain.
+/// elem::Continuum models it; its updated Lagrangian form reports σ in the current
+/// configuration this way. Model, elem::FEM_Element and the VTK model exporter read the stress
+/// through it; for the other elements they evaluate the law at the stored strain.
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>
