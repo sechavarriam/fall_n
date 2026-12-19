@@ -103,11 +103,10 @@ struct Errors {
     double forces{0.0};                 // N, M_y, M_z, local against macro [-]
 };
 
-// Builds both scales, runs the load steps with `algorithm`, writes one CSV row per step and
-// site and returns the tip translation [m], or nothing when a step fails. Every PETSc object
+// Builds both scales, runs the load steps in the mode `coupling`, writes one CSV row per step
+// and site and returns the tip translation [m], or nothing when a step fails. Every PETSc object
 // lives in this function, so it is gone before the PETSc session ends.
-std::optional<Eigen::Vector3d> run(std::string_view name,
-                                   std::unique_ptr<fe2::CouplingAlgorithm> algorithm,
+std::optional<Eigen::Vector3d> run(std::string_view name, fe2::Coupling coupling,
                                    std::ofstream& csv, Errors& errors) {
     // Macro mesh: nodes 0 to n on the x axis, one two-node cell with one Gauss point per element.
     Domain<3> domain;
@@ -153,12 +152,16 @@ std::optional<Eigen::Vector3d> run(std::string_view name,
     NonlinearAnalysis solver{model};
     solver.set_log(fall_n::solve::Trace::off);
     // The predictor of each two-way step is the local law of the last accepted state, which in
-    // the elastic case is already the fixed point, so a tight tolerance costs no iterations.
-    fe2::Analysis analysis{solver, std::move(sites), std::move(algorithm),
-                           std::make_unique<fe2::Tolerances>(1.0e-8, 1.0e-8)};
-    analysis.set_section_dimensions(b, h);
+    // the elastic case is already the fixed point, so a tight tolerance costs no iterations. A
+    // two-way step runs at most 8 staggered iterations; the one-way run ignores the budget and
+    // the tolerances.
+    fe2::Analysis analysis{solver, std::move(sites),
+                           {.coupling = coupling,
+                            .max_iter = 8,
+                            .rtol = {.force = 1.0e-8, .tangent = 1.0e-8},
+                            .section = {.width = b, .height = h}}};
     // Builds every prism and solves it once in the unloaded state.
-    if (!analysis.initialize_local_models()) return std::nullopt;
+    if (!analysis.initialize()) return std::nullopt;
 
     const std::array<double, 3> reference{E * A, E * Iy, E * Iz};
     solver.begin_incremental({.count = num_steps, .max_bisections = 0});
@@ -203,8 +206,8 @@ bool run_all() {
                       "N_macro_MN,My_macro_MNm,Mz_macro_MNm,EA_MN,EIy_MNm2,EIz_MNm2");
 
     Errors errors;
-    const auto one_way = run("one_way", std::make_unique<fe2::OneWayDownscaling>(), csv, errors);
-    const auto two_way = run("two_way", std::make_unique<fe2::IteratedTwoWayFE2>(8), csv, errors);
+    const auto one_way = run("one_way", fe2::Coupling::one_way, csv, errors);
+    const auto two_way = run("two_way", fe2::Coupling::two_way, csv, errors);
     if (!one_way || !two_way || !csv) return false;
 
     // Timoshenko cantilever: F_y bends the beam about its local z axis, F_z about local y [m].

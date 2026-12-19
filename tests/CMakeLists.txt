@@ -189,6 +189,9 @@ fall_n_test(fe2 executor
 fall_n_test(fe2 runtime
     LIBS FULL  LABEL unit)
 
+fall_n_test(fe2 options
+    LIBS FULL  LABEL unit)
+
 fall_n_test(mat type_erasure
     LIBS FULL  LABEL unit)
 

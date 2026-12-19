@@ -175,13 +175,30 @@ static_assert(std::same_as<
         std::declval<Bridge&>(),
         std::declval<std::vector<std::pair<fe2::Site, fe2::AffineLocal>>>()}),
     Coupled>);
-// fe2::Analysis{macro, sites, algorithm} deduces its macro solver, bridge and local model.
+// fe2::Analysis{macro, sites} and fe2::Analysis{macro, sites, options} deduce the macro solver,
+// the bridge and the local model, with SerialExecutor; an executor argument sets the fourth.
+using CoupledAnalysis = fe2::Analysis<fall_n::NonlinearAnalysis<BeamModel>, Bridge,
+                                      fe2::AffineLocal, fe2::SerialExecutor>;
+static_assert(std::same_as<
+    decltype(fe2::Analysis{std::declval<fall_n::NonlinearAnalysis<BeamModel>&>(),
+                           std::declval<Coupled>()}),
+    CoupledAnalysis>);
 static_assert(std::same_as<
     decltype(fe2::Analysis{std::declval<fall_n::NonlinearAnalysis<BeamModel>&>(),
                            std::declval<Coupled>(),
-                           std::declval<std::unique_ptr<fe2::CouplingAlgorithm>>()}),
+                           fe2::AnalysisOptions{.coupling = fe2::Coupling::one_way}}),
+    CoupledAnalysis>);
+static_assert(std::same_as<
+    decltype(fe2::Analysis{std::declval<fall_n::NonlinearAnalysis<BeamModel>&>(),
+                           std::declval<Coupled>(), fe2::AnalysisOptions{},
+                           fe2::OpenMPExecutor{}}),
     fe2::Analysis<fall_n::NonlinearAnalysis<BeamModel>, Bridge, fe2::AffineLocal,
-                  fe2::SerialExecutor>>);
+                  fe2::OpenMPExecutor>>);
+// The options are a constructor argument, read back through options(); the analysis is neither
+// copied nor moved.
+static_assert(std::same_as<CoupledAnalysis::options_type, fe2::AnalysisOptions>);
+static_assert(!std::is_copy_constructible_v<CoupledAnalysis>
+              && !std::is_move_constructible_v<CoupledAnalysis>);
 
 // ── Construction rows ──────────────────────────────────────────────────────────
 

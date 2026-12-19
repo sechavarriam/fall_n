@@ -8,18 +8,22 @@
 /// Geers2010_ComputationalHomogenizationTrends]; checkpoints of both scales; a report per step.
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <concepts>
 #include <cstddef>
 #include <cmath>
+#include <exception>
 #include <limits>
 #include <memory>
 #include <span>
 #include <optional>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
+#include <fall_n/fe2/AnalysisOptions.hh>
 #include <fall_n/fe2/Relaxation.hh>
 #include <fall_n/fe2/TangentOptions.hh>
 #include <fall_n/fe2/RuntimeOptions.hh>
@@ -78,6 +82,16 @@ concept Silenceable = requires(S& solver, solve::Notification notification) {
     solver.set_observer_notifications(notification);
 };
 
+/// What fe2::Analysis::initialize keeps of the first solve of the local models.
+enum class Seed {
+    /// When every local solve succeeds, the responses become the accepted feedback: the
+    /// predictor of the first two-way step and the reference of the jump limiter. The default.
+    predictor,
+    /// The responses are not kept as feedback; the first two-way step starts without a
+    /// predictor.
+    none
+};
+
 /// Two-scale FE² analysis: a macro beam solver coupled to one local model per coupling site.
 ///
 /// Each local model represents a section integration point (Site) of a macro beam. The macro
@@ -88,14 +102,15 @@ concept Silenceable = requires(S& solver, solve::Notification notification) {
 /// [-, 1/L, 1/L, -, -, 1/L]. The bridge injects it into the macro section as the affine law
 ///     s(e) = f + D (e − e_ref).
 ///
-/// step() advances one macro step in the mode of the CouplingAlgorithm:
-/// - before coupling_start_step, or without sites, the macro solver steps alone;
+/// The analysis is configured once, at construction, by AnalysisOptions (options()). step()
+/// advances one macro step in the mode AnalysisOptions::coupling:
+/// - before AnalysisOptions::start_step, or without sites, the macro solver steps alone;
 /// - Coupling::one_way: a macro step with no injected law, then every local model at the macro
 ///   state reached; nothing returns to the macro model (perform_one_way_downscaling_);
 /// - Coupling::lagged: a macro step with the laws of the previous step, then every local model,
 ///   whose responses become the laws of the next step (perform_lagged_feedback_);
 /// - Coupling::two_way: a staggered fixed point between the macro step and the local models,
-///   accepted by the CouplingConvergence, with a fallback regime when it fails
+///   accepted by the Tolerances AnalysisOptions::rtol, with a fallback regime when it fails
 ///   (perform_iterated_two_way_fe2_).
 ///
 /// Accepted versus converged: CouplingReport::converged and last_converged() are true whenever
@@ -103,7 +118,7 @@ concept Silenceable = requires(S& solver, solve::Notification notification) {
 /// rule (Recovery mode HybridObservationWindow) also reports converged = true, with
 /// regime = Regime::hybrid and stop_reason = StopReason::hybrid_done, although the iterates
 /// never met the exchange tolerance. Only regime = Regime::strict with
-/// stop_reason = StopReason::converged means that the CouplingConvergence accepted the exchange.
+/// stop_reason = StopReason::converged means that the Tolerances accepted the exchange.
 /// One-way and lagged steps test no exchange tolerance: converged means that the macro step and
 /// every local solve succeeded.
 ///
@@ -152,6 +167,9 @@ class Analysis {
     using LocalCheckpointT = typename std::remove_cvref_t<LocalModelT>::checkpoint_type;
 
 public:
+    /// Options of the analysis.
+    using options_type = AnalysisOptions;
+
     /// Copy of the state of both scales, made by checkpoint() and put back by restore().
     ///
     /// It does not hold the CouplingReport, the step counters of the fallback regime, the
@@ -173,21 +191,19 @@ private:
     MacroSolverT* macro_solver_{nullptr};   ///< macro solver, not owned; outlives the analysis
     ExecutorT executor_{};                  ///< executor of the per-site local solves
 
-    /// Coupling mode and iteration budget, owned; not null (not checked).
-    std::unique_ptr<CouplingAlgorithm>   algorithm_;
-    /// Acceptance test of a two-way iterate, owned; not null (not checked).
-    std::unique_ptr<CouplingConvergence> convergence_;
-    /// Relaxation prototype, owned; every site relaxes with its own clone (site_relaxations_).
+    /// Options in force, normalized at construction (detail::normalize).
+    AnalysisOptions options_{};
+    /// Relaxation prototype built from options_.relaxation, owned and not null; every site
+    /// relaxes with its own clone (site_relaxations_).
     std::unique_ptr<detail::Relaxer>    relaxation_;
-    /// One relaxation instance per coupling site, cloned from relaxation_ at first use. A
-    /// stateful policy (Aitken) then keeps the history of each site apart from the others; a
-    /// stateless one gives the same result as a single shared instance.
+    /// One relaxation instance per coupling site, cloned from relaxation_ at first use. The
+    /// Aitken relaxer then keeps the history of each site apart from the others; a stateless
+    /// one gives the same result as a single shared instance.
     mutable std::vector<std::unique_ptr<detail::Relaxer>> site_relaxations_{};
 
     /// Relaxation instance of site `site`, cloned from relaxation_ at its first use.
     ///
     /// \param site  index of the site [-]
-    /// \pre relaxation_ is not null (not checked)
     [[nodiscard]] detail::Relaxer& site_relaxation_(std::size_t site) const
     {
         if (site_relaxations_.size() <= site) {
@@ -199,50 +215,6 @@ private:
         return *site_relaxations_[site];
     }
 
-    /// 1-based index of the first coupled step [-]; earlier steps run the macro solver alone.
-    int    coupling_start_step_{0};
-    /// Width of the macro section [L]: it sets the scales of the residual norms (make_scales)
-    /// and goes to LocalModel::response.
-    double section_width_{0.30};
-    /// Height of the macro section [L], with the same two uses as section_width_.
-    double section_height_{0.30};
-    /// Perturbation of the generalized strain that LocalModel::response uses for
-    /// finite-difference tangents [units of e].
-    double tangent_perturbation_{1.0e-6};
-    /// Tangent mode requested from every local model that has set_tangent_mode.
-    TangentMode local_tangent_computation_mode_{
-        TangentMode::condensed};
-    /// Finite-difference settings handed to every local model that has set_fd_tangent.
-    FdTangentOptions
-        local_fd_tangent_settings_{};
-    /// Norm of the force residual between macro section forces and local resultants.
-    Norm force_residual_norm_{
-        Norm::state_weighted};
-    /// Norm of the tangent residual between two successive section tangents.
-    Norm tangent_residual_norm_{
-        Norm::state_weighted};
-    /// True when the predictor filter runs (apply_predictor_admissibility_filter_).
-    bool predictor_admissibility_filter_enabled_{false};
-    /// Lower bound on the smallest eigenvalue of the symmetric part of a predicted tangent
-    /// [units of D].
-    double predictor_min_symmetric_eigenvalue_{0.0};
-    int predictor_admissibility_backtrack_attempts_{0};     ///< blends tried by the filter [-]
-    double predictor_admissibility_backtrack_factor_{0.5};  ///< attempt k blends with factorᵏ [-]
-    int macro_step_cutback_attempts_{0};     ///< shorter macro increments tried per solve [-]
-    double macro_step_cutback_factor_{0.5};  ///< attempt k uses the increment times factorᵏ [-]
-    /// Retries of a one-way step after a local failure, each with a shorter macro increment [-].
-    int one_way_micro_cutback_attempts_{0};
-    double one_way_micro_cutback_factor_{0.5};  ///< retry k uses the increment times factorᵏ [-]
-    /// Smallest increment of a one-way retry [T or -]; 0 sets no bound.
-    double one_way_micro_cutback_min_increment_{0.0};
-    /// Blends of the predictor toward the baseline tried after a failed two-way macro solve [-].
-    int macro_failure_backtrack_attempts_{0};
-    double macro_failure_backtrack_factor_{0.5};  ///< attempt k blends with α = factorᵏ [-]
-    AdaptiveRelaxation site_adaptive_relaxation_{};  ///< per-site adaptive relaxation, two-way
-    Regularization two_way_tangent_regularization_{};  ///< regularization of two-way tangents
-    JumpLimit two_way_feedback_limiter_{};  ///< limit on the jump from the accepted feedback
-    GapLimit two_way_force_feedback_limiter_{};  ///< limit on the gap to the macro forces
-    Recovery two_way_failure_recovery_policy_{};  ///< regime of a two-way step that fails
     /// Steps accepted in the hybrid regime since construction [-]; never reset, not by
     /// restore() either.
     int hybrid_window_steps_{0};
@@ -250,12 +222,12 @@ private:
     int hybrid_success_steps_{0};
     std::size_t analysis_steps_{0};  ///< accepted steps [-]
 
-    /// Report of the last step(), initialize_local_models() or restore().
+    /// Report of the last step(), initialize() or restore().
     CouplingReport last_report_{};
     /// Responses of the last local solve, accepted or not, in site order.
     std::vector<SectionResponse> last_responses_{};
-    /// Feedback held for the next step, in site order: written by initialize_local_models (with
-    /// seed_predictor and no failure), by every lagged step (failed responses included), by an
+    /// Feedback held for the next step, in site order: written by initialize (with
+    /// Seed::predictor and no failure), by every lagged step (failed responses included), by an
     /// accepted strict two-way step, and by a hybrid step whose evolve_locals solve succeeded at
     /// every site. In the last case it holds responses that never met the exchange tolerance.
     std::vector<SectionResponse> last_converged_responses_{};
@@ -314,8 +286,8 @@ private:
         return *scale;
     }
 
-    /// Regularizes the section tangent D of a two-way iterate in the mode set by
-    /// set_two_way_tangent_regularization; the resultants are kept.
+    /// Regularizes the section tangent D of a two-way iterate in the mode of
+    /// AnalysisOptions::regularization; the resultants are kept.
     ///
     /// - blend and blend_spectral, with a reference D_P: D ← α D + (1 − α) D_P, α = blend_alpha;
     /// - spectral_floor and blend_spectral: D ← floor_spectrum(D, d, negative_floor,
@@ -337,7 +309,7 @@ private:
         SectionResponse& response,
         const SectionResponse* reference)
     {
-        const auto mode = two_way_tangent_regularization_.mode;
+        const auto mode = options_.regularization.mode;
         if (mode == Regularizer::none) {
             return;
         }
@@ -352,7 +324,7 @@ private:
             reference != nullptr)
         {
             const double alpha = std::clamp(
-                two_way_tangent_regularization_.blend_alpha, 0.0, 1.0);
+                options_.regularization.blend_alpha, 0.0, 1.0);
             tangent = alpha * tangent + (1.0 - alpha) * reference->tangent;
         }
 
@@ -361,15 +333,15 @@ private:
         {
             tangent = floor_spectrum(
                 tangent, scale,
-                two_way_tangent_regularization_.negative_floor,
-                two_way_tangent_regularization_.positive_floor);
+                options_.regularization.negative_floor,
+                options_.regularization.positive_floor);
         }
 
         if (mode == Regularizer::secant_column) {
             // Each component is compared with a fraction of its own reference stiffness,
             // never with a scale built from the other components.
             const double ratio = std::max(
-                0.0, two_way_tangent_regularization_.positive_floor);
+                0.0, options_.regularization.positive_floor);
             for (int j = 0; j < 6; ++j) {
                 const double positive_floor = ratio * scale[j];
                 const bool valid_column =
@@ -459,7 +431,7 @@ private:
     /// Jump limiter: pulls a two-way iterate R toward the last accepted feedback A of its site
     /// when their relative force jump exceeds the limit.
     ///
-    /// With JumpLimit enabled, a reference and limit > 0: if g = force_gap_(R, A) > limit, R
+    /// With a JumpLimit, a reference and limit > 0: if g = force_gap_(R, A) > limit, R
     /// becomes α R + (1 − α) A (detail::blend, resultants and tangent) with
     /// α = clamp(limit / g, min_alpha, 1), marked not consistent with the correction
     /// jump_limiter. With min_alpha > limit / g the jump stays above the limit.
@@ -470,14 +442,14 @@ private:
         SectionResponse& response,
         const SectionResponse* accepted_reference) const
     {
-        if (!two_way_feedback_limiter_.enabled ||
+        if (!options_.jump_limit ||
             accepted_reference == nullptr)
         {
             return;
         }
 
         const double limit =
-            std::max(0.0, two_way_feedback_limiter_.limit);
+            std::max(0.0, options_.jump_limit->limit);
         if (limit <= 0.0) {
             return;
         }
@@ -489,7 +461,7 @@ private:
 
         double alpha = limit / gap;
         alpha = std::clamp(
-            alpha, two_way_feedback_limiter_.min_alpha, 1.0);
+            alpha, options_.jump_limit->min_alpha, 1.0);
         if (alpha >= 1.0) {
             return;
         }
@@ -504,7 +476,7 @@ private:
     /// Gap limiter: pulls the resultants f of a two-way iterate toward the macro section forces
     /// f_mac of its site when their scaled gap exceeds the limit; the tangent is kept.
     ///
-    /// With GapLimit enabled and limit > 0, g is the larger of the force residual and the
+    /// With a GapLimit and limit > 0, g is the larger of the force residual and the
     /// largest component residual (force_residual_metric_ with the scales W of the force norm).
     /// If g > limit: f ← f_mac + α (f − f_mac) with α = clamp(limit / g, min_alpha, 1), then every
     /// component with |W_i (f_i − f_mac,i)| > limit · max(1, |W_i f_mac,i|) is clipped to that
@@ -518,17 +490,17 @@ private:
         SectionResponse& response,
         const SectionState& macro_state) const
     {
-        if (!two_way_force_feedback_limiter_.enabled) {
+        if (!options_.gap_limit) {
             return;
         }
 
         const double limit =
-            std::max(0.0, two_way_force_feedback_limiter_.limit);
+            std::max(0.0, options_.gap_limit->limit);
         if (limit <= 0.0) {
             return;
         }
 
-        const auto scales = residual_scales_(force_residual_norm_, macro_state);
+        const auto scales = residual_scales_(options_.force_norm, macro_state);
         const auto metrics = measure_gap(
             macro_state.forces, response.forces, scales);
         const double gap =
@@ -539,7 +511,7 @@ private:
 
         double alpha = limit / gap;
         alpha = std::clamp(
-            alpha, two_way_force_feedback_limiter_.min_alpha, 1.0);
+            alpha, options_.gap_limit->min_alpha, 1.0);
         if (alpha >= 1.0) {
             return;
         }
@@ -582,8 +554,8 @@ private:
     {
         return make_scales(
             norm,
-            section_width_,
-            section_height_,
+            options_.section.width,
+            options_.section.height,
             macro_state.strain,
             macro_state.forces);
     }
@@ -675,7 +647,7 @@ private:
         std::array<double, 6>* component_scales = nullptr,
         double* max_component_gap = nullptr) const
     {
-        const auto scales = residual_scales_(force_residual_norm_, macro_state);
+        const auto scales = residual_scales_(options_.force_norm, macro_state);
         const auto metrics = measure_gap(
             macro_state.forces, response.forces, scales);
         if (component_scales) {
@@ -709,7 +681,7 @@ private:
         double* max_column_gap = nullptr) const
     {
         const auto scales =
-            residual_scales_(tangent_residual_norm_, macro_state);
+            residual_scales_(options_.tangent_norm, macro_state);
         const auto metrics = measure_gap(
             current.tangent, previous.tangent, scales);
         if (row_scales) {
@@ -769,21 +741,23 @@ private:
     }
 
     /// True when the smallest eigenvalue of the symmetric part of the predicted tangent is at
-    /// least predictor_min_symmetric_eigenvalue_.
-    [[nodiscard]] bool is_predictor_response_admissible_(
-        const SectionResponse& response) const
+    /// least `min_eigen` [units of D].
+    [[nodiscard]] static bool is_predictor_response_admissible_(
+        const SectionResponse& response,
+        double min_eigen)
     {
-        return response.tangent_min_symmetric_eigenvalue
-            >= predictor_min_symmetric_eigenvalue_;
+        return response.tangent_min_symmetric_eigenvalue >= min_eigen;
     }
 
     /// True when every predicted response is admissible (is_predictor_response_admissible_).
     ///
     /// \param responses           predicted responses
+    /// \param min_eigen           PredictorFilter::min_eigen [units of D]
     /// \param inadmissible_sites  when not null, cleared and filled with the sites that fail
-    [[nodiscard]] bool predictor_is_admissible_(
+    [[nodiscard]] static bool predictor_is_admissible_(
         const std::vector<SectionResponse>& responses,
-        std::vector<Site>* inadmissible_sites = nullptr) const
+        double min_eigen,
+        std::vector<Site>* inadmissible_sites = nullptr)
     {
         bool admissible = true;
         if (inadmissible_sites) {
@@ -791,7 +765,7 @@ private:
         }
 
         for (const auto& response : responses) {
-            if (!is_predictor_response_admissible_(response)) {
+            if (!is_predictor_response_admissible_(response, min_eigen)) {
                 admissible = false;
                 if (inadmissible_sites) {
                     inadmissible_sites->push_back(response.site);
@@ -832,12 +806,12 @@ private:
         return zero_baseline;
     }
 
-    /// Predictor filter: when some predicted tangent has a symmetric part whose smallest
-    /// eigenvalue is below predictor_min_symmetric_eigenvalue_, blends the whole predictor
-    /// toward the baseline.
+    /// Predictor filter (AnalysisOptions::predictor): when some predicted tangent has a
+    /// symmetric part whose smallest eigenvalue is below PredictorFilter::min_eigen, blends the
+    /// whole predictor toward the baseline.
     ///
-    /// Attempt k = 1, …, attempts replaces every predicted response P_i by α P_i + (1 − α) B_i
-    /// (detail::blend) with α = factorᵏ, and stops at the first admissible set. When no attempt
+    /// Attempt k = 1, …, max_cuts replaces every predicted response P_i by α P_i + (1 − α) B_i
+    /// (detail::blend) with α = cut_factorᵏ, and stops at the first admissible set. When no attempt
     /// is admissible the predictor keeps the blend of the last attempt and the report marks the
     /// filter unsatisfied; without a baseline for every site the predictor is left as it is and
     /// marked the same way. Blending toward the zero baseline scales the tangent by α, so it can
@@ -854,14 +828,15 @@ private:
         last_report_.predictor_inadmissible_sites.clear();
         last_report_.predictor_admissibility_satisfied = true;
 
-        if (!predictor_admissibility_filter_enabled_
+        if (!options_.predictor
             || predictor.size() != model_.num_sites())
         {
             return;
         }
+        const PredictorFilter& filter = *options_.predictor;
 
         if (predictor_is_admissible_(
-                predictor, &last_report_.predictor_inadmissible_sites))
+                predictor, filter.min_eigen, &last_report_.predictor_inadmissible_sites))
         {
             return;
         }
@@ -878,11 +853,11 @@ private:
 
         auto filtered = predictor;
         for (int attempt = 1;
-             attempt <= predictor_admissibility_backtrack_attempts_;
+             attempt <= filter.max_cuts;
              ++attempt)
         {
             const double alpha = std::pow(
-                predictor_admissibility_backtrack_factor_, attempt);
+                filter.cut_factor, attempt);
             filtered = predictor;
             for (std::size_t i = 0; i < filtered.size(); ++i) {
                 detail::blend(filtered[i], baseline[i], alpha);
@@ -891,7 +866,7 @@ private:
             last_report_.predictor_admissibility_last_alpha = alpha;
 
             if (predictor_is_admissible_(
-                    filtered, &last_report_.predictor_inadmissible_sites))
+                    filtered, filter.min_eigen, &last_report_.predictor_inadmissible_sites))
             {
                 predictor = std::move(filtered);
                 last_report_.predictor_inadmissible_sites =
@@ -937,11 +912,11 @@ private:
     }
 
     /// True when there are sites and the step about to run, number num_steps() + 1, is at or
-    /// after coupling_start_step_.
+    /// after AnalysisOptions::start_step.
     [[nodiscard]] bool should_couple_this_step_() const
     {
         return model_.num_sites() > 0
-            && static_cast<int>(analysis_steps_) + 1 >= coupling_start_step_;
+            && static_cast<int>(analysis_steps_) + 1 >= options_.start_step;
     }
 
     /// Copies the counters and timings of the local runtime into the report.
@@ -1005,11 +980,11 @@ private:
     {
         if constexpr (TangentSelectable<LocalModelT>) {
             local_model.set_tangent_mode(
-                local_tangent_computation_mode_);
+                options_.tangent.mode);
         }
         if constexpr (FdTangentSettable<LocalModelT>) {
             local_model.set_fd_tangent(
-                local_fd_tangent_settings_);
+                options_.tangent.fd);
         }
     }
 
@@ -1154,7 +1129,7 @@ private:
                 auto result = local_model.solve_step(time);
                 const auto solve_t1 = std::chrono::steady_clock::now();
                 response = local_model.response(
-                    section_width_, section_height_, tangent_perturbation_);
+                    options_.section.width, options_.section.height, options_.tangent.h);
                 response.site = model_.site(i);
                 refresh_spectrum(response);
                 bool converged = true;
@@ -1197,8 +1172,8 @@ private:
         failed_submodels = last_report_.num_failed;
     }
 
-    /// Macro step without local solves, for the steps before coupling_start_step and for a
-    /// model without sites.
+    /// Macro step without local solves, for the steps before AnalysisOptions::start_step and for
+    /// a model without sites.
     ///
     /// With the trial mode off the macro solver commits the step; the laws held at the sites
     /// stay injected. The report has stop_reason uncoupled, or macro_failed when the step fails.
@@ -1210,9 +1185,9 @@ private:
 
         last_report_ = CouplingReport{};
         initialize_report_norms_(
-            last_report_, force_residual_norm_, tangent_residual_norm_);
+            last_report_, options_.force_norm, options_.tangent_norm);
         last_responses_.clear();
-        last_report_.coupling = algorithm_->mode();
+        last_report_.coupling = options_.coupling;
         last_report_.num_iter = 1;
         last_report_.stop_reason =
             StopReason::uncoupled;
@@ -1242,13 +1217,13 @@ private:
     /// (solve_locals_once_); when none fails, it closes their step (finalize_local_models_, with
     /// the responses stored as accepted seeds) and returns true.
     ///
-    /// Retries after a local failure, when the macro solver has the step-size interface and an
-    /// increment Δ₀ > 0: attempt k = 1, …, set_one_way_micro_cutback attempts restores both
+    /// Retries after a local failure (AnalysisOptions::local_cutback), when the macro solver has
+    /// the step-size interface and an increment Δ₀ > 0: attempt k = 1, …, max_cuts restores both
     /// scales from the stored checkpoints and takes one macro step of
-    /// Δ_k = max(Δ_min, Δ₀ · factorᵏ), so a recovered step ends at t₀ + Δ_k, short of t₀ + Δ₀;
-    /// Δ_k stays set in the macro solver for the steps that follow. The retries stop early when
-    /// Δ_k is not below the restored increment, when a failure happened at Δ_min, or when
-    /// factor is 0.
+    /// Δ_k = max(min_h, Δ₀ · cut_factorᵏ), so a recovered step ends at t₀ + Δ_k, short of
+    /// t₀ + Δ₀; Δ_k stays set in the macro solver for the steps that follow. The retries stop
+    /// early when Δ_k is not below the restored increment, when a failure happened at min_h, or
+    /// when cut_factor is 0.
     ///
     /// When the attempts end on a local failure it returns false with stop_reason local_failed:
     /// the local models are back at their stored checkpoints, but the macro solver is not
@@ -1260,7 +1235,7 @@ private:
     {
         last_report_ = CouplingReport{};
         initialize_report_norms_(
-            last_report_, force_residual_norm_, tangent_residual_norm_);
+            last_report_, options_.force_norm, options_.tangent_norm);
         last_responses_.clear();
         last_report_.coupling = Coupling::one_way;
         last_report_.regime = Regime::one_way;
@@ -1283,14 +1258,12 @@ private:
             macro_solver_supports_one_way_cutback_()
             && nominal_increment > 0.0;
         const int max_cutback_attempts =
-            cutback_supported ? std::max(0, one_way_micro_cutback_attempts_)
+            cutback_supported ? std::max(0, options_.local_cutback.max_cuts)
                               : 0;
         const double cutback_factor =
-            std::clamp(one_way_micro_cutback_factor_, 0.0, 1.0);
+            std::clamp(options_.local_cutback.cut_factor, 0.0, 1.0);
         const double min_increment =
-            one_way_micro_cutback_min_increment_ > 0.0
-                ? one_way_micro_cutback_min_increment_
-                : 0.0;
+            options_.local_cutback.min_h.value_or(0.0);
         const auto restore_step_start = [&]() {
             macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0;
@@ -1442,7 +1415,7 @@ private:
     {
         last_report_ = CouplingReport{};
         initialize_report_norms_(
-            last_report_, force_residual_norm_, tangent_residual_norm_);
+            last_report_, options_.force_norm, options_.tangent_norm);
         last_responses_.clear();
         last_report_.coupling = Coupling::lagged;
         last_report_.num_iter = 1;
@@ -1545,22 +1518,22 @@ private:
     /// Otherwise it stores checkpoints of the macro solver and of every local model (auto-commit
     /// off), reads the increment Δ₀ = time_step() when the macro solver has it, fixes the target
     /// t₁ = t₀ + Δ₀ (t₁ = t₀ without a positive Δ₀), turns the trial mode of the macro solver on
-    /// and runs iterations k = 0, 1, … up to max(2, CouplingAlgorithm::max_iterations()). The
-    /// predictor P of iteration 0 is the last accepted feedback (none for the first step unless
-    /// initialize_local_models seeded it); that of iteration k > 0 is the iterate R of
-    /// iteration k − 1. One iteration:
+    /// and runs iterations k = 0, 1, … up to max(2, AnalysisOptions::max_iter). The predictor P
+    /// of iteration 0 is the last accepted feedback (none for the first step unless initialize
+    /// seeded it); that of iteration k > 0 is the iterate R of iteration k − 1. One iteration:
     /// 1. Predictor filter (apply_predictor_admissibility_filter_).
     /// 2. Macro solve from the stored checkpoint with P injected (try_macro_step). With the
     ///    step-size interface and t₁ > t₀ it sets time_step(Δ) and calls step_to(t₁), which
     ///    succeeds when the verdict is not StepVerdict::stop and time() ≥ t₁ − 10⁻¹² (a pause
     ///    before t₁ counts as a failure); otherwise it calls step(). NonlinearAnalysis (Δ = Δp)
     ///    and DynamicAnalysis (Δ = Δt) take the same branch.
-    /// 3. Macro cutback, after a failed solve: Δ · factorᵏ for k = 1, …, set_macro_step_cutback
-    ///    attempts, from the increment Δ of this iteration, each a step_to(t₁) in shorter steps
-    ///    to the same target. The first success keeps its increment for the later iterations.
-    /// 4. Macro backtracking, when the solve still fails: for k = 1, …,
-    ///    set_macro_failure_backtracking attempts, P becomes α P₀ + (1 − α) B (detail::blend),
-    ///    with P₀ the predictor before the filter, α = factorᵏ and B the last predictor with which
+    /// 3. Macro cutback (AnalysisOptions::macro_cutback), after a failed solve:
+    ///    Δ · cut_factorᵏ for k = 1, …, max_cuts, from the increment Δ of this iteration, each a
+    ///    step_to(t₁) in shorter steps to the same target. The first success keeps its
+    ///    increment for the later iterations.
+    /// 4. Macro backtracking (AnalysisOptions::backtrack), when the solve still fails: for
+    ///    k = 1, …, max_cuts, P becomes α P₀ + (1 − α) B (detail::blend), with P₀ the
+    ///    predictor before the filter, α = cut_factorᵏ and B the last predictor with which
     ///    the macro solve succeeded in this step (the last accepted feedback at first, a zero law
     ///    when there is none for every site), and steps 2 and 3 run again. When the macro solve
     ///    still fails the iterations end (staggered macro failure).
@@ -1574,7 +1547,7 @@ private:
     ///    (limit_two_way_feedback_gap_); gap limiter (limit_two_way_force_gap_to_macro_); force
     ///    and tangent residuals of R; diagnostics and a SiteRecord.
     /// 7. When a local model failed the iterations end. Otherwise R becomes the next predictor,
-    ///    and the iterate is accepted when CouplingConvergence::is_converged(report) is true.
+    ///    and the iterate is accepted when it meets AnalysisOptions::rtol (detail::is_converged).
     ///
     /// The residuals of step 6 compare the final iterate R with the macro state solved with P:
     ///     r_f = ‖W (f_mac − f_R)‖ / max(1, ‖W f_mac‖, ‖W f_R‖),
@@ -1600,7 +1573,7 @@ private:
     /// Nothing in this class acts on it.
     ///
     /// Hybrid regime, when no iterate was accepted, with Recovery mode HybridObservationWindow and
-    /// fewer than max_hybrid_steps hybrid steps since construction (0 sets no bound): both
+    /// fewer than max_hybrid_steps hybrid steps since construction (empty sets no bound): both
     /// scales return to the step start and the macro step is taken once more with the last
     /// accepted feedback injected (every law cleared when there is none), with the increment of
     /// the last iteration and without cutback or backtracking. If that fails, clear_on_failure is
@@ -1629,7 +1602,7 @@ private:
     ///         scales are then left in the middle of the step
     bool perform_iterated_two_way_fe2_()
     {
-        if (two_way_failure_recovery_policy_.mode ==
+        if (options_.recovery.mode ==
             TwoWayFailureRecoveryMode::OneWayOnly)
         {
             const bool ok = perform_one_way_downscaling_();
@@ -1643,7 +1616,7 @@ private:
 
         last_report_ = CouplingReport{};
         initialize_report_norms_(
-            last_report_, force_residual_norm_, tangent_residual_norm_);
+            last_report_, options_.force_norm, options_.tangent_norm);
         last_responses_.clear();
         last_report_.coupling = Coupling::two_way;
         last_report_.regime = Regime::strict;
@@ -1683,7 +1656,7 @@ private:
 
         bool accepted = false;
         bool staggered_macro_failed = false;
-        const int max_iter = std::max(2, algorithm_->max_iterations());
+        const int max_iter = std::max(2, options_.max_iter);
         std::vector<double> previous_iteration_force_residuals(
             model_.num_sites(),
             std::numeric_limits<double>::quiet_NaN());
@@ -1752,17 +1725,17 @@ private:
                 }
 
                 if (!macro_trial_increment_available
-                    || macro_step_cutback_attempts_ <= 0)
+                    || options_.macro_cutback.max_cuts <= 0)
                 {
                     return false;
                 }
 
                 for (int attempt = 1;
-                     attempt <= macro_step_cutback_attempts_;
+                     attempt <= options_.macro_cutback.max_cuts;
                      ++attempt)
                 {
                     const double factor =
-                        std::pow(macro_step_cutback_factor_, attempt);
+                        std::pow(options_.macro_cutback.cut_factor, attempt);
                     const double reduced_increment =
                         initial_increment * factor;
                     last_report_.macro_step_cutback_attempts = attempt;
@@ -1798,15 +1771,15 @@ private:
             if (!macro_ok
                 && active_predictor.size() == model_.num_sites()
                 && macro_backtrack_baseline.size() == model_.num_sites()
-                && macro_failure_backtrack_attempts_ > 0)
+                && options_.backtrack.max_cuts > 0)
             {
                 for (int attempt = 1;
-                     attempt <= macro_failure_backtrack_attempts_;
+                     attempt <= options_.backtrack.max_cuts;
                      ++attempt)
                 {
                     last_report_.macro_backtracking_attempts = attempt;
                     last_report_.macro_backtracking_last_alpha =
-                        std::pow(macro_failure_backtrack_factor_, attempt);
+                        std::pow(options_.backtrack.cut_factor, attempt);
                     active_predictor = predictor;
                     for (std::size_t i = 0; i < active_predictor.size(); ++i) {
                         detail::blend(
@@ -1864,7 +1837,8 @@ private:
                         local_model.solve_step(macro_solver_->time());
                     const auto solve_t1 = std::chrono::steady_clock::now();
                     current[i] = local_model.response(
-                        section_width_, section_height_, tangent_perturbation_);
+                        options_.section.width, options_.section.height,
+                        options_.tangent.h);
                     current[i].site = model_.site(i);
                     refresh_spectrum(current[i]);
                     bool converged = true;
@@ -1989,39 +1963,40 @@ private:
 
                 // Adaptive relaxation, when the force residual of the site grew beyond
                 // growth_limit times that of the previous iteration: blend toward P with
-                // α = max(min_alpha, factor^k) and keep the attempt with the smallest residual.
+                // α = max(min_alpha, cut_factor^k) and keep the attempt with the smallest
+                // residual.
                 const double previous_force_residual =
                     i < previous_iteration_force_residuals.size()
                         ? previous_iteration_force_residuals[i]
                         : std::numeric_limits<double>::quiet_NaN();
-                if (site_adaptive_relaxation_.enabled
+                if (options_.adaptive
                     && active_predictor.size() == model_.num_sites()
                     && iter > 0
                     && std::isfinite(previous_force_residual)
                     && previous_force_residual > 0.0
                     && last_report_.force_residuals_rel[i]
-                        > site_adaptive_relaxation_.growth_limit
+                        > options_.adaptive->growth_limit
                         * previous_force_residual)
                 {
+                    const AdaptiveRelaxation& adaptive = *options_.adaptive;
                     SectionResponse best = current[i];
                     double best_force_residual =
                         last_report_.force_residuals_rel[i];
                     const auto once_relaxed = current[i];
                     const auto growth_cap =
-                        site_adaptive_relaxation_.growth_limit
+                        adaptive.growth_limit
                         * previous_force_residual;
 
                     for (int attempt = 1;
-                         attempt <= site_adaptive_relaxation_
-                                        .max_cuts;
+                         attempt <= adaptive.max_cuts;
                          ++attempt)
                     {
                         auto trial = once_relaxed;
                         double alpha = std::pow(
-                            site_adaptive_relaxation_.factor,
+                            adaptive.cut_factor,
                             attempt);
                         alpha = std::max(
-                            site_adaptive_relaxation_.min_alpha, alpha);
+                            adaptive.min_alpha, alpha);
                         detail::blend(
                             trial, active_predictor[i], alpha);
                         const double trial_force_residual =
@@ -2036,7 +2011,7 @@ private:
                                 break;
                             }
                         }
-                        if (alpha <= site_adaptive_relaxation_.min_alpha) {
+                        if (alpha <= adaptive.min_alpha) {
                             break;
                         }
                     }
@@ -2125,7 +2100,7 @@ private:
             predictor = current;
 
             if (last_report_.num_failed == 0
-                && convergence_->is_converged(last_report_))
+                && detail::is_converged(options_.rtol, last_report_))
             {
                 accepted = true;
                 break;
@@ -2141,14 +2116,14 @@ private:
         // report it as such. Returns false when the regime is off, exhausted or its macro step
         // fails; see the function comment.
         auto try_hybrid_observation_window = [&]() -> bool {
-            if (two_way_failure_recovery_policy_.mode !=
+            if (options_.recovery.mode !=
                 TwoWayFailureRecoveryMode::HybridObservationWindow)
             {
                 return false;
             }
-            if (two_way_failure_recovery_policy_.max_hybrid_steps > 0 &&
+            if (options_.recovery.max_hybrid_steps &&
                 hybrid_window_steps_ >=
-                    two_way_failure_recovery_policy_.max_hybrid_steps)
+                    *options_.recovery.max_hybrid_steps)
             {
                 last_report_.hybrid_reason =
                     "hybrid_max_steps_exhausted";
@@ -2208,8 +2183,7 @@ private:
             bool used_cleared_feedback = false;
 
             if (!macro_ok
-                && two_way_failure_recovery_policy_
-                       .clear_on_failure
+                && options_.recovery.clear_on_failure
                 && has_last_feedback)
             {
                 used_cleared_feedback = true;
@@ -2238,7 +2212,7 @@ private:
             macro_solver_->commit();
             set_macro_trial_mode_(false);
 
-            if (two_way_failure_recovery_policy_.evolve_locals) {
+            if (options_.recovery.evolve_locals) {
                 // Advance the local models under the committed macro state and refresh the
                 // feedback from them (Recovery::evolve_locals), so that the local state does not
                 // stay at the last strict step through a run of hybrid steps. This solve resets
@@ -2356,15 +2330,15 @@ private:
                 : max_force_gap_(current, last_converged_responses_);
 
         const bool strict_work_gate =
-            two_way_failure_recovery_policy_.mode ==
+            options_.recovery.mode ==
                 TwoWayFailureRecoveryMode::StrictTwoWay
-            && two_way_failure_recovery_policy_.strict_jump
+            && options_.recovery.strict_jump
             && !last_converged_responses_.empty()
-            && two_way_failure_recovery_policy_.jump_rtol > 0.0;
+            && options_.recovery.jump_rtol > 0.0;
         if (strict_work_gate
             && (!std::isfinite(accepted_work_gap)
                 || accepted_work_gap >
-                    two_way_failure_recovery_policy_.jump_rtol))
+                    options_.recovery.jump_rtol))
         {
             macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0; i < model_.num_sites(); ++i) {
@@ -2409,10 +2383,10 @@ private:
         if (hybrid_window_steps_ > 0) {
             const bool stable_force =
                 last_report_.max_force_residual_rel <=
-                two_way_failure_recovery_policy_.residual_rtol;
+                options_.recovery.residual_rtol;
             const bool stable_work =
                 last_report_.force_jump <=
-                two_way_failure_recovery_policy_.jump_rtol;
+                options_.recovery.jump_rtol;
             bool finite_tangent = true;
             for (const auto& response : current) {
                 finite_tangent =
@@ -2425,7 +2399,7 @@ private:
             }
             last_report_.return_ready =
                 hybrid_success_steps_ >=
-                two_way_failure_recovery_policy_.return_steps;
+                options_.recovery.return_steps;
         } else {
             hybrid_success_steps_ = 0;
             last_report_.return_ready = true;
@@ -2437,251 +2411,50 @@ private:
     }
 
 public:
-    /// Analysis of `model` driven by `macro_solver`.
+    /// Analysis of `model` driven by `macro_solver`, with `options`.
+    ///
+    /// The options are brought into range once by detail::normalize, and options() returns them
+    /// as the analysis runs them. Nothing is checked or rejected. Every site relaxes with its own
+    /// copy of the relaxation of the options.
     ///
     /// \param macro_solver  macro analysis engine, not owned; it must outlive the analysis
     ///                      (not checked)
     /// \param model         bridge, sites and local models, moved in
-    /// \param algorithm     coupling mode and iteration budget, owned; not null (not checked)
-    /// \param convergence   acceptance test of a two-way iterate, owned; Tolerances with 0.05
-    ///                      on every residual when omitted; not null (not checked)
-    /// \param relaxation    relaxation prototype, owned and cloned once per site; NoRelaxation
-    ///                      when omitted; not null (not checked)
+    /// \param options       options of the coupling; AnalysisOptions{} by default
     /// \param executor      executor of the local solves
     Analysis(
         MacroSolverT& macro_solver,
         ModelT model,
-        std::unique_ptr<CouplingAlgorithm> algorithm,
-        std::unique_ptr<CouplingConvergence> convergence =
-            std::make_unique<Tolerances>(),
-        std::unique_ptr<detail::Relaxer> relaxation =
-            std::make_unique<NoRelaxation>(),
+        const AnalysisOptions& options = {},
         ExecutorT executor = {})
         : model_{std::move(model)}
         , macro_solver_{&macro_solver}
         , executor_{std::move(executor)}
-        , algorithm_{std::move(algorithm)}
-        , convergence_{std::move(convergence)}
-        , relaxation_{std::move(relaxation)}
+        , options_{detail::normalize(options)}
+        , relaxation_{detail::make_relaxer(options_.relaxation)}
     {
+        local_runtime_.resize(model_.num_sites());
+        local_runtime_.set_options(options_.runtime);
         local_runtime_.resize(model_.num_sites());
     }
 
-    /// Sets the 1-based index of the first coupled step; the steps before it run the macro solver
-    /// alone. 0 (the default) and 1 couple from the first step.
-    ///
-    /// \param step  index of the step [-]
-    void set_coupling_start_step(int step) { coupling_start_step_ = step; }
-    /// Sets the size of the macro section, which scales the residual norms (make_scales) and
-    /// goes to LocalModel::response. A size that is not positive and finite leaves the norms
-    /// unscaled.
-    ///
-    /// \param w  section width [L]; 0.30 by default
-    /// \param h  section height [L]; 0.30 by default
-    void set_section_dimensions(double w, double h) {
-        section_width_ = w;
-        section_height_ = h;
-    }
-    /// Sets the perturbation of the generalized strain that LocalModel::response uses for
-    /// finite-difference tangents.
-    ///
-    /// \param h  perturbation [units of e]; 1e-6 by default
-    void set_tangent_perturbation(double h) { tangent_perturbation_ = h; }
-    /// Sets the tangent mode requested from every local model that has set_tangent_mode, before
-    /// each of its solves; TangentMode::condensed by default.
-    void set_local_tangent_computation_mode(TangentMode mode)
-    {
-        local_tangent_computation_mode_ = mode;
-    }
-    /// Sets the finite-difference settings handed to every local model that has set_fd_tangent,
-    /// before each of its solves.
-    void set_local_finite_difference_tangent_settings(
-        FdTangentOptions settings)
-    {
-        local_fd_tangent_settings_ = settings;
-    }
-    /// Sets the backtracking of a failed two-way macro solve: attempt k blends the predicted laws
-    /// toward the baseline with α = factorᵏ (perform_iterated_two_way_fe2_, step 4).
-    ///
-    /// \param attempts  number of attempts [-]; a negative value counts as 0, which disables it
-    /// \param factor    blend factor [-], clamped to [0, 1]
-    void set_macro_failure_backtracking(int attempts, double factor = 0.5)
-    {
-        macro_failure_backtrack_attempts_ = std::max(0, attempts);
-        macro_failure_backtrack_factor_ = std::clamp(factor, 0.0, 1.0);
-    }
-    /// Sets the macro cutback of a two-way iteration: after a failed macro solve, attempt k
-    /// reaches the same target t₁ in steps of Δ · factorᵏ (perform_iterated_two_way_fe2_,
-    /// step 3). It needs the step-size interface of the macro solver. With factor = 0 an attempt
-    /// has a zero increment and takes one step() with the increment of the stored checkpoint.
-    ///
-    /// \param attempts  number of attempts [-]; a negative value counts as 0, which disables it
-    /// \param factor    reduction factor [-], clamped to [0, 1]
-    void set_macro_step_cutback(int attempts, double factor = 0.5)
-    {
-        macro_step_cutback_attempts_ = std::max(0, attempts);
-        macro_step_cutback_factor_ = std::clamp(factor, 0.0, 1.0);
-    }
-    /// Sets the retries of a one-way step after a local failure: retry k takes one macro step of
-    /// max(min_increment, Δ₀ · factorᵏ) from the start of the step
-    /// (perform_one_way_downscaling_). It needs the step-size interface of the macro solver.
-    ///
-    /// \param attempts       number of retries [-]; a negative value counts as 0, which disables
-    ///                       them
-    /// \param factor         reduction factor [-], clamped to [0, 1]
-    /// \param min_increment  smallest increment [T or -]; 0 (or negative) sets no bound
-    void set_one_way_micro_cutback(int attempts,
-                                   double factor = 0.5,
-                                   double min_increment = 0.0)
-    {
-        one_way_micro_cutback_attempts_ = std::max(0, attempts);
-        one_way_micro_cutback_factor_ = std::clamp(factor, 0.0, 1.0);
-        one_way_micro_cutback_min_increment_ = std::max(0.0, min_increment);
-    }
-    /// Sets the adaptive relaxation of a two-way iteration k > 0: when the force residual of a
-    /// site exceeds growth_limit times that of the previous iteration, the relaxed iterate is
-    /// blended toward the predictor with α = max(min_alpha, factorᵐ), m = 1, …, max_cuts; the
-    /// attempt with the smallest residual is kept, and the search stops once the residual is
-    /// within growth_limit times the previous one or α reaches min_alpha.
-    ///
-    /// \param settings  enabled flag and parameters; growth_limit is raised to at least 1,
-    ///                  max_cuts to at least 0, and factor and min_alpha are clamped to [0, 1]
-    void set_site_adaptive_relaxation(
-        AdaptiveRelaxation settings)
-    {
-        settings.growth_limit =
-            std::max(1.0, settings.growth_limit);
-        settings.max_cuts =
-            std::max(0, settings.max_cuts);
-        settings.factor =
-            std::clamp(settings.factor, 0.0, 1.0);
-        settings.min_alpha = std::clamp(settings.min_alpha, 0.0, 1.0);
-        site_adaptive_relaxation_ = settings;
-    }
-    /// Sets the regularization of the section tangent of every two-way iterate
-    /// (regularize_two_way_tangent_) and of the responses refreshed in the hybrid regime.
-    ///
-    /// \param settings  mode and parameters; blend_alpha is clamped to [0, 1] and both floors
-    ///                  are raised to at least 0
-    void set_two_way_tangent_regularization(
-        Regularization settings)
-    {
-        settings.blend_alpha =
-            std::clamp(settings.blend_alpha, 0.0, 1.0);
-        settings.negative_floor =
-            std::max(0.0, settings.negative_floor);
-        settings.positive_floor =
-            std::max(0.0, settings.positive_floor);
-        two_way_tangent_regularization_ = settings;
-    }
-    /// Sets the jump limiter of two-way iterates (limit_two_way_feedback_gap_), which bounds the
-    /// relative force jump from the last accepted feedback.
-    ///
-    /// \param settings  enabled flag, limit [-] raised to at least 0 (0 disables it) and
-    ///                  min_alpha [-] clamped to [0, 1]
-    void set_two_way_feedback_limiter(
-        JumpLimit settings)
-    {
-        settings.limit = std::max(0.0, settings.limit);
-        settings.min_alpha = std::clamp(settings.min_alpha, 0.0, 1.0);
-        two_way_feedback_limiter_ = settings;
-    }
-    /// Sets the gap limiter of two-way iterates (limit_two_way_force_gap_to_macro_), which bounds
-    /// the scaled gap between the local resultants and the macro section forces. With it on,
-    /// every component force residual is at most `limit`, so a limit at or below the component
-    /// force tolerance meets that part of the convergence test by construction.
-    ///
-    /// \param settings  enabled flag, limit [-] raised to at least 0 and min_alpha [-] clamped to
-    ///                  [0, 1]; a limit of 0 disables it
-    void set_two_way_force_feedback_limiter(
-        GapLimit settings)
-    {
-        settings.limit = std::max(0.0, settings.limit);
-        settings.min_alpha = std::clamp(settings.min_alpha, 0.0, 1.0);
-        settings.enabled = settings.enabled && settings.limit > 0.0;
-        two_way_force_feedback_limiter_ = settings;
-    }
-    /// Sets the regime of a two-way step: strict (StrictTwoWay, with the optional jump gate),
-    /// with the hybrid fallback (HybridObservationWindow) or one-way only (OneWayOnly); see
-    /// perform_iterated_two_way_fe2_.
-    ///
-    /// \param policy  mode and parameters; max_hybrid_steps is raised to at least 0 (0 sets no
-    ///                bound), return_steps to at least 1, jump_rtol and residual_rtol [-] to at
-    ///                least 0
-    void set_two_way_failure_recovery_policy(
-        Recovery policy) noexcept
-    {
-        policy.max_hybrid_steps = std::max(0, policy.max_hybrid_steps);
-        policy.return_steps =
-            std::max(1, policy.return_steps);
-        policy.jump_rtol =
-            std::max(0.0, policy.jump_rtol);
-        policy.residual_rtol =
-            std::max(0.0, policy.residual_rtol);
-        two_way_failure_recovery_policy_ = policy;
-    }
-    /// Regime of a two-way step, as set (after its clamps).
-    [[nodiscard]] const Recovery&
-    two_way_failure_recovery_policy() const noexcept
-    {
-        return two_way_failure_recovery_policy_;
-    }
-    /// Sets the predictor filter of two-way iterations (apply_predictor_admissibility_filter_).
-    ///
-    /// \param min_symmetric_eigenvalue  lower bound on the smallest eigenvalue of the symmetric
-    ///                                  part of every predicted tangent [units of D]
-    /// \param backtrack_attempts        number of blends [-]; 0 or less disables the filter
-    /// \param backtrack_factor          attempt k blends with α = factorᵏ [-], clamped to [0, 1]
-    void set_predictor_admissibility_filter(
-        double min_symmetric_eigenvalue,
-        int backtrack_attempts,
-        double backtrack_factor = 0.5)
-    {
-        predictor_admissibility_filter_enabled_ = backtrack_attempts > 0;
-        predictor_min_symmetric_eigenvalue_ = min_symmetric_eigenvalue;
-        predictor_admissibility_backtrack_attempts_ =
-            std::max(0, backtrack_attempts);
-        predictor_admissibility_backtrack_factor_ =
-            std::clamp(backtrack_factor, 0.0, 1.0);
-    }
-    /// Sets the options of the local runtime: adaptive activation of sites, reuse of accepted
-    /// seed checkpoints, and timing of the local solves.
-    void set_local_subproblem_runtime_settings(
-        RuntimeOptions settings)
-    {
-        local_runtime_.set_options(std::move(settings));
-        local_runtime_.resize(model_.num_sites());
-    }
-    /// Sets the norm of the force residual (force_residual_metric_); applies from the next
-    /// report.
-    void set_force_residual_norm(Norm norm) noexcept {
-        force_residual_norm_ = norm;
-    }
-    /// Sets the norm of the tangent residual (tangent_residual_metric_); applies from the next
-    /// report.
-    void set_tangent_residual_norm(Norm norm) noexcept {
-        tangent_residual_norm_ = norm;
-    }
+    // Not copyable or movable: the analysis drives one macro solver that it does not own.
+    Analysis(const Analysis&) = delete;
+    Analysis& operator=(const Analysis&) = delete;
+    Analysis(Analysis&&) = delete;
+    Analysis& operator=(Analysis&&) = delete;
 
-    /// Norm of the force residual; Norm::state_weighted by default.
-    [[nodiscard]] Norm force_residual_norm() const noexcept
-    {
-        return force_residual_norm_;
-    }
-
-    /// Norm of the tangent residual; Norm::state_weighted by default.
-    [[nodiscard]] Norm tangent_residual_norm()
-        const noexcept
-    {
-        return tangent_residual_norm_;
-    }
+    /// Options in force, after detail::normalize.
+    [[nodiscard]] const AnalysisOptions& options() const noexcept { return options_; }
 
     /// Bridge, sites and local models.
     [[nodiscard]] ModelT& model() noexcept { return model_; }
     /// Bridge, sites and local models, read-only.
     [[nodiscard]] const ModelT& model() const noexcept { return model_; }
 
-    /// Report of the last step(), initialize_local_models() or restore().
+    /// Report of the last step(), initialize() or restore(). CouplingReport::num_iter holds the
+    /// staggered iterations of a two-way step, 1 for the other steps and 0 after initialize()
+    /// or restore().
     ///
     /// Read converged together with regime and stop_reason: converged = true with
     /// regime = Regime::hybrid marks a step accepted by the fallback rule without meeting the
@@ -2692,23 +2465,17 @@ public:
 
     /// Responses of the last local solve, in site order, as the local models returned them: in a
     /// two-way step those of the last iteration before relaxation, regularization and limiters,
-    /// or those of the evolve_locals solve of a hybrid step; after initialize_local_models() the
-    /// initial responses with e_ref set to the macro strain; empty after a macro-only step.
+    /// or those of the evolve_locals solve of a hybrid step; after initialize() the initial
+    /// responses with e_ref set to the macro strain; empty after a macro-only step.
     [[nodiscard]] const std::vector<SectionResponse>&
     responses() const noexcept {
         return last_responses_;
     }
 
-    /// Iterations of the last step, CouplingReport::num_iter [-]: staggered iterations of a
-    /// two-way step, 1 for the other steps, 0 after initialize_local_models() or restore().
-    [[nodiscard]] int last_staggered_iterations() const noexcept {
-        return last_report_.num_iter;
-    }
-
-    /// Name of the relaxation prototype in force ("none", "constant", "aitken"), or "none"
-    /// without one, so that a run log records which policy ran and not only its factor.
+    /// Name of the relaxation in force ("none", "constant", "aitken"), so that a run log records
+    /// which relaxation ran and not only its factor.
     [[nodiscard]] std::string_view relaxation_name() const noexcept {
-        return relaxation_ ? relaxation_->name() : std::string_view{"none"};
+        return relaxation_->name();
     }
 
     /// CouplingReport::converged of the last step: true when the step was accepted, including a
@@ -2788,7 +2555,7 @@ public:
         set_macro_trial_mode_(false);
         last_report_ = CouplingReport{};
         initialize_report_norms_(
-            last_report_, force_residual_norm_, tangent_residual_norm_);
+            last_report_, options_.force_norm, options_.tangent_norm);
     }
 
     /// Solves every local model once at the current macro state, before the first coupled
@@ -2801,17 +2568,17 @@ public:
     /// num_steps() does not change. The report has stop_reason not_run, or init_failed when a
     /// local model failed.
     ///
-    /// \param seed_predictor  when true and no local model failed, the responses become the
-    ///                        accepted feedback: the predictor of the first two-way step and the
-    ///                        reference of the jump limiter
+    /// \param seed  Seed::predictor (the default): when no local model failed, the responses
+    ///              become the accepted feedback, the predictor of the first two-way step and the
+    ///              reference of the jump limiter; Seed::none: they do not
     /// \return true when every local solve succeeded
-    bool initialize_local_models(bool seed_predictor = true)
+    [[nodiscard]] bool initialize(Seed seed = Seed::predictor)
     {
         last_report_ = CouplingReport{};
         initialize_report_norms_(
-            last_report_, force_residual_norm_, tangent_residual_norm_);
+            last_report_, options_.force_norm, options_.tangent_norm);
         last_responses_.clear();
-        last_report_.coupling = algorithm_->mode();
+        last_report_.coupling = options_.coupling;
         last_report_.num_iter = 0;
         last_report_.stop_reason = StopReason::not_run;
 
@@ -2841,7 +2608,7 @@ public:
             last_report_.stop_reason =
                 StopReason::init_failed;
         }
-        if (seed_predictor && last_report_.converged) {
+        if (seed == Seed::predictor && last_report_.converged) {
             last_converged_responses_ = responses;
         }
         last_responses_ = responses;
@@ -2849,9 +2616,10 @@ public:
         return last_report_.converged;
     }
 
-    /// Advances one macro step in the coupling mode of the algorithm.
+    /// Advances one macro step in the coupling mode AnalysisOptions::coupling.
     ///
-    /// Before coupling_start_step, or without sites, the macro solver takes the step alone.
+    /// Before AnalysisOptions::start_step, or without sites, the macro solver takes the step
+    /// alone.
     /// Otherwise the step runs as Coupling::one_way, Coupling::lagged or Coupling::two_way (see
     /// the class comment and perform_one_way_downscaling_, perform_lagged_feedback_ and
     /// perform_iterated_two_way_fe2_). report() describes the outcome.
@@ -2867,7 +2635,7 @@ public:
             return perform_macro_only_step_();
         }
 
-        switch (algorithm_->mode()) {
+        switch (options_.coupling) {
             case Coupling::one_way:
                 return perform_one_way_downscaling_();
             case Coupling::lagged:
@@ -2879,5 +2647,22 @@ public:
         return false;
     }
 };
+
+/// Deduces the macro solver, the bridge and the local model of an Analysis from its macro solver
+/// and its coupled model; the executor is SerialExecutor.
+template <class MacroSolverT, class MacroBridgeT, class LocalModelT>
+Analysis(MacroSolverT&, CoupledModel<MacroBridgeT, LocalModelT>)
+    -> Analysis<MacroSolverT, MacroBridgeT, LocalModelT>;
+
+/// Deduces the macro solver, the bridge and the local model of an Analysis built with options;
+/// the executor is SerialExecutor.
+template <class MacroSolverT, class MacroBridgeT, class LocalModelT>
+Analysis(MacroSolverT&, CoupledModel<MacroBridgeT, LocalModelT>, AnalysisOptions)
+    -> Analysis<MacroSolverT, MacroBridgeT, LocalModelT>;
+
+/// Deduces the four parameters of an Analysis built with options and an executor.
+template <class MacroSolverT, class MacroBridgeT, class LocalModelT, class ExecutorT>
+Analysis(MacroSolverT&, CoupledModel<MacroBridgeT, LocalModelT>, AnalysisOptions, ExecutorT)
+    -> Analysis<MacroSolverT, MacroBridgeT, LocalModelT, ExecutorT>;
 
 }  // namespace fall_n::fe2

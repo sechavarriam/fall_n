@@ -27,7 +27,7 @@ struct EnrichmentOptions {
     /// Smallest principal strain magnitude of the site that admits activation [-].
     double min_strain{2.5e-3};
     /// First macro step at which activation is admissible [-]; the role of
-    /// fe2::Analysis::set_coupling_start_step for the coupling.
+    /// fe2::AnalysisOptions::start_step for the coupling.
     int first_step{10};
 };
 

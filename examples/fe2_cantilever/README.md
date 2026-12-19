@@ -19,10 +19,11 @@ two-way.
   `fe2::ConjugateLocal` with `Station::midspan` carries both from face B to mid-span, where
   the macro element has its section point.
 - `fe2::CoupledModel sites{bridge, std::move(locals)}` pairs each site with its local model.
-  `fe2::Analysis`, built from the macro `NonlinearAnalysis` and the sites, runs the load
-  steps with `SerialExecutor`, first one-way (`OneWayDownscaling`: a macro step, then the local
-  solves, and nothing returns to the macro scale), then two-way (`IteratedTwoWayFE2`: a
-  staggered iteration until the macro and local forces agree within `Tolerances`).
+  `fe2::Analysis`, built from the macro `NonlinearAnalysis`, the sites and its
+  `fe2::AnalysisOptions`, runs the load steps with `SerialExecutor`, first one-way
+  (`Coupling::one_way`: a macro step, then the local solves, and nothing returns to the macro
+  scale), then two-way (`Coupling::two_way`: a staggered iteration until the macro and local
+  forces agree within the tolerances `rtol`).
 
 ## Problem
 

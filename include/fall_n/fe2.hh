@@ -16,6 +16,7 @@
 #include <fall_n/fe2/Relaxation.hh>
 #include <fall_n/fe2/RuntimeOptions.hh>
 #include <fall_n/fe2/TangentOptions.hh>
+#include <fall_n/fe2/AnalysisOptions.hh>
 #include <fall_n/fe2/tangent_floor.hh>
 #include <fall_n/fe2/Analysis.hh>
 #include <fall_n/fe2/Coordinator.hh>

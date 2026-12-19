@@ -79,6 +79,9 @@ struct RuntimeOptions {
     /// Threshold t_d on the degradation of the last accepted response [-]; inactive until the
     /// site has an accepted response.
     double activation_operator_degradation{0.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const RuntimeOptions&) const = default;
 };
 
 /// Counters of one site, accumulated since the last detail::Runtime::reset_records().

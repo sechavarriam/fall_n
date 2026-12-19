@@ -866,26 +866,25 @@ template <typename LocalModelT>
         fe2::Site{.element_id = 0, .section_point = 0, .xi = 0.0},
         std::move(local_model));
 
+    // The same recovery as the column driver: if the exchange does not
+    // close, the step advances through the hybrid window, with no bound on
+    // the number of hybrid steps, and the local models evolve and commit
+    // under the final macro state.
     AnalysisT analysis(
         solver,
         std::move(model),
-        std::make_unique<fe2::IteratedTwoWayFE2>(3),
-        std::make_unique<fe2::Tolerances>(0.03, 0.03),
-        std::make_unique<fe2::NoRelaxation>());
-    analysis.set_coupling_start_step(1);
-    analysis.set_section_dimensions(kWidth, kHeight);
-
-    // The same policy as the column driver: if the exchange does not
-    // close, the step advances through the hybrid window and the local
-    // models evolve and commit under the final macro state.
-    fe2::Recovery recovery{};
-    recovery.mode = fe2::TwoWayFailureRecoveryMode::HybridObservationWindow;
-    recovery.max_hybrid_steps = 0;
-    recovery.evolve_locals = true;
-    analysis.set_two_way_failure_recovery_policy(recovery);
+        {.coupling = fe2::Coupling::two_way,
+         .max_iter = 3,
+         .rtol = {.force = 0.03, .tangent = 0.03},
+         .relaxation = fe2::NoRelaxation{},
+         .start_step = 1,
+         .section = {.width = kWidth, .height = kHeight},
+         .recovery = {.mode = fe2::TwoWayFailureRecoveryMode::HybridObservationWindow,
+                      .max_hybrid_steps = std::nullopt,
+                      .evolve_locals = true}});
 
     LoopOutcome out;
-    out.all_steps_ok = analysis.initialize_local_models();
+    out.all_steps_ok = analysis.initialize();
     for (int step = 0; step < steps; ++step) {
         const bool ok = analysis.step();
         out.all_steps_ok = out.all_steps_ok && ok;
@@ -1189,7 +1188,7 @@ template <typename ModelT>
     const std::vector<Vec6>& history)
 {
     WorkTotals totals;
-    // Unloaded state, as initialize_local_models() leaves it.
+    // Unloaded state, as initialize() leaves it.
     auto previous = accepted_step(model, macro_stiffness, Vec6::Zero());
     for (const auto& strain : history) {
         const auto current = accepted_step(model, macro_stiffness, strain);

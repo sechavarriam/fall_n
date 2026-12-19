@@ -1,11 +1,12 @@
 #pragma once
 
 /// \file
-/// Options of the finite-difference section tangent of a local model (FdScheme,
-/// FdTangentOptions), the step rule select_fd_step, and the relative gaps relative_gap and
-/// max_column_gap with which check_tangent compares a section tangent with a reference and
-/// records the verdict in a SectionResponse. The local models own the perturbed solves; this
-/// header fixes only the step rule and the acceptance test [NocedalWright2006_NumericalOptimization].
+/// Options of the section tangent of a local model (FdScheme, FdTangentOptions, and the request
+/// of the coupling, TangentOptions), the step rule select_fd_step, and the relative gaps
+/// relative_gap and max_column_gap with which check_tangent compares a section tangent with a
+/// reference and records the verdict in a SectionResponse. The local models own the perturbed
+/// solves; this header fixes only the step rule and the acceptance test
+/// [NocedalWright2006_NumericalOptimization].
 
 #include <algorithm>
 #include <array>
@@ -55,6 +56,29 @@ struct FdTangentOptions {
     /// tangent keeps the perturbation sizes of the evaluation that produced it, so the reuse
     /// stays visible in the response.
     double reuse_rtol{0.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] constexpr bool operator==(const FdTangentOptions&) const = default;
+};
+
+/// Section tangent that fe2::Analysis requests from its local models (the tangent group of
+/// AnalysisOptions).
+///
+/// Before every local solve the analysis passes `mode` to a local model that models
+/// TangentSelectable and `fd` to one that models FdTangentSettable, and it asks every local model
+/// for its response with the step `h`. The fields follow that order of use.
+struct TangentOptions {
+    /// How the local model computes the section tangent; TangentMode::condensed by default.
+    TangentMode mode{TangentMode::condensed};
+    /// Step rule and tolerances of a finite-difference tangent; FdTangentOptions{} by default.
+    FdTangentOptions fd{};
+    /// Finite-difference step h [-] of LocalModel::response (SectionRequest::h): a perturbed face
+    /// degree of freedom moves by at least h times the length of the local model; 10⁻⁶ by
+    /// default.
+    double h{1.0e-6};
+
+    /// Memberwise equality.
+    [[nodiscard]] constexpr bool operator==(const TangentOptions&) const = default;
 };
 
 /// Finite-difference step for one control of value x.

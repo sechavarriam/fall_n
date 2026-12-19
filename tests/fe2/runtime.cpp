@@ -284,14 +284,11 @@ TEST_CASE("adaptive activation skips low-demand sites")
     RuntimeAnalysis analysis(
         solver,
         std::move(model),
-        std::make_unique<fe2::LaggedFeedbackCoupling>(),
-        std::make_unique<fall_n::fe2::Tolerances>(),
-        std::make_unique<fe2::NoRelaxation>());
-    analysis.set_coupling_start_step(1);
-    analysis.set_local_subproblem_runtime_settings(
-        fall_n::fe2::RuntimeOptions{
-            .adaptive_activation_enabled = true,
-            .activation_generalized_strain_norm = 0.50});
+        {.coupling = fe2::Coupling::lagged,
+         .relaxation = fe2::NoRelaxation{},
+         .start_step = 1,
+         .runtime = {.adaptive_activation_enabled = true,
+                     .activation_generalized_strain_norm = 0.50}});
 
     const bool ok = analysis.step();
 
@@ -320,14 +317,11 @@ TEST_CASE("seed reuse restores the last accepted local checkpoint")
     RuntimeAnalysis analysis(
         solver,
         std::move(model),
-        std::make_unique<fe2::LaggedFeedbackCoupling>(),
-        std::make_unique<fall_n::fe2::Tolerances>(),
-        std::make_unique<fe2::NoRelaxation>());
-    analysis.set_coupling_start_step(1);
-    analysis.set_local_subproblem_runtime_settings(
-        fall_n::fe2::RuntimeOptions{
-            .seed_state_reuse_enabled = true,
-            .restore_seed_before_solve = true});
+        {.coupling = fe2::Coupling::lagged,
+         .relaxation = fe2::NoRelaxation{},
+         .start_step = 1,
+         .runtime = {.seed_state_reuse_enabled = true,
+                     .restore_seed_before_solve = true}});
 
     // The first step saves one accepted local checkpoint.
     CHECK(analysis.step());

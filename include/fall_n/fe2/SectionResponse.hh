@@ -209,48 +209,6 @@ enum class Feedback {
     none
 };
 
-/// Settings of the recovery from a failed two-way step.
-///
-/// The analysis clamps max_hybrid_steps to ≥ 0, return_steps to ≥ 1 and both tolerances to ≥ 0.
-/// The force jump is J = max over sites of ‖s − s_acc‖ / max(1, ‖s‖, ‖s_acc‖), Euclidean and
-/// unscaled, between the step's section forces s and those of the last accepted step s_acc.
-struct Recovery {
-    /// What a failed two-way step does.
-    TwoWayFailureRecoveryMode mode{TwoWayFailureRecoveryMode::StrictTwoWay};
-    /// Largest number of hybrid steps over the whole analysis; the counter is never reset.
-    /// 0 sets no limit [-].
-    int max_hybrid_steps{0};
-    /// After the first hybrid step, number of consecutive strict steps that must pass the
-    /// return gate before CouplingReport::return_ready is set [-]. The gate asks
-    /// max_force_residual_rel ≤ residual_rtol, J ≤ jump_rtol and a finite tangent at every site.
-    /// The flag is informational: the analysis tries the strict iteration at every step.
-    int return_steps{5};
-    /// Tolerance on the force jump J for the return gate and for the strict gate [-].
-    double jump_rtol{0.05};
-    /// Tolerance on CouplingReport::max_force_residual_rel for the return gate [-].
-    double residual_rtol{0.05};
-    /// In StrictTwoWay mode, rejects a converged step whose force jump J exceeds jump_rtol or is
-    /// not finite. Requires jump_rtol > 0 and an accepted response; the rejected step is rolled
-    /// back and reported with StopReason::max_iter.
-    bool strict_jump{false};
-    /// Evolves the local models inside the hybrid window as well. After the macro commit the
-    /// local models are solved again under the final macro state; when all of them converge
-    /// their history is committed and the last accepted feedback is refreshed from that
-    /// response, and when one fails all are restored to the step start. Without it the local
-    /// models stay frozen at the last strict step, every hybrid step imposes a growing kinematic
-    /// jump on that stale state, and the injected affine law (s₀, ε̄₀) extrapolates from an
-    /// outdated reference, which can feed a staggered divergence. Off by default, so that the
-    /// window only observes.
-    bool evolve_locals{false};
-    /// Last resort inside the hybrid window: when the macro solve fails even with the last
-    /// accepted feedback injected, the step is retried once with the injection cleared (macro
-    /// section law at the coupling sites, reported as Feedback::cleared). A typical case is a
-    /// load reversal, where the refreshed condensed tangent of a heavily cracked local model is
-    /// too degraded for the macro Newton iteration. The local models still evolve when
-    /// evolve_locals is set, so the coupling can resume at the next step. Off by default.
-    bool clear_on_failure{false};
-};
-
 /// Correction applied to the operator of a SectionResponse (SectionResponse::correction).
 ///
 /// spd_projection and diagonal_floor are policies of the local homogenizer; the other kinds are
@@ -301,59 +259,6 @@ enum class Regularizer {
     /// diagonal max(positive_floor · d_j, 10⁻¹², |D_jj|, |D_ref,jj|, |s_j / ε̄_j|), each term taken
     /// when it is finite (the secant s_j / ε̄_j when |ε̄_j| > 10⁻¹⁴).
     secant_column
-};
-
-/// Settings of the two-way tangent regularization (Regularizer).
-///
-/// The analysis clamps blend_alpha to [0, 1] and both floors to ≥ 0. The spectral scale of a
-/// site is σ = max(max_k |λ̃_k|, ‖D̃‖/6, 1) over the scaled symmetric tangent D̃ (floor_spectrum).
-struct Regularization {
-    /// Requested regularization.
-    Regularizer mode{
-        Regularizer::none};
-    /// Weight α of the current tangent in the blend D ← α D + (1 − α) D_ref [-].
-    double blend_alpha{0.35};
-    /// Negative scaled eigenvalues below −negative_floor · σ are raised to that value [-].
-    double negative_floor{0.25};
-    /// Scaled eigenvalues in [0, positive_floor · σ) are raised to positive_floor · σ;
-    /// secant_column uses it as a fraction of each component's reference stiffness [-].
-    double positive_floor{0.02};
-};
-
-/// Limit on the relative force jump of a response against the last accepted response.
-///
-/// With J = ‖s − s_acc‖ / max(1, ‖s‖, ‖s_acc‖) (Euclidean, unscaled) above `limit`, the response
-/// is blended toward the accepted one with α = clamp(limit / J, min_alpha, 1); there is no limit
-/// before the first accepted response. Forces
-/// s ← α s + (1 − α) s_acc (both evaluated at the current reference strain when both responses
-/// are consistent) and D ← α D + (1 − α) D_acc. The response gets Correction::jump_limiter and
-/// consistent = false; `regularized` is left unchanged.
-struct JumpLimit {
-    /// Applies the limit.
-    bool enabled{false};
-    /// Largest relative force jump J allowed [-]; ≤ 0 disables the limit.
-    double limit{0.05};
-    /// Lower bound of the blend weight α [-]; the analysis clamps it to [0, 1].
-    double min_alpha{0.01};
-};
-
-/// Limit on the gap between the section forces of a response and the macro section forces.
-///
-/// The gap is the larger of the Euclidean and the largest component gap between the macro forces
-/// s_M and the response forces s, in the force-residual norm of the analysis. Above `limit` the
-/// forces move to s ← s_M + α (s − s_M), α = clamp(limit / gap, min_alpha, 1), and then each
-/// scaled component is clipped to |W_i (s_i − s_M,i)| ≤ limit · max(1, |W_i s_M,i|). The response
-/// gets Correction::gap_limiter, regularized = true and consistent = false; the tangent is kept.
-/// The force residual of the analysis is measured after this limiter, so its component residual
-/// is at most `limit` by construction: with limit ≤ the component force tolerance of Tolerances,
-/// that part of the convergence test passes whatever the local response.
-struct GapLimit {
-    /// Applies the limit; the analysis also clears it when limit ≤ 0.
-    bool enabled{false};
-    /// Largest scaled gap to the macro forces allowed [-].
-    double limit{0.05};
-    /// Lower bound of the pull factor α [-]; the analysis clamps it to [0, 1].
-    double min_alpha{0.0};
 };
 
 /// A coupling site: one section integration point of one macro beam element.

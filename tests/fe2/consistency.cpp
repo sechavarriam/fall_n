@@ -533,14 +533,15 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
     TwoScaleAnalysis analysis(
         solver,
         std::move(two_scale_model),
-        std::make_unique<fe2::IteratedTwoWayFE2>(8),
-        std::make_unique<fe2::Tolerances>(1.0e-10, 1.0e-10),
-        std::make_unique<fe2::NoRelaxation>(),
+        {.coupling = fe2::Coupling::two_way,
+         .max_iter = 8,
+         .rtol = {.force = 1.0e-10, .tangent = 1.0e-10},
+         .relaxation = fe2::NoRelaxation{},
+         .start_step = 1,
+         .section = {.width = kWidth, .height = kHeight}},
         fe2::SerialExecutor{});
-    analysis.set_coupling_start_step(1);
-    analysis.set_section_dimensions(kWidth, kHeight);
 
-    REQUIRE(analysis.initialize_local_models());
+    REQUIRE(analysis.initialize());
     solver.begin_incremental({.count = kLoadSteps, .max_bisections = 0});
     for (int step = 1; step <= kLoadSteps; ++step) {
         INFO("load step " << step);
@@ -549,7 +550,7 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
         CHECK(analysis.report().stop_reason
               == fe2::StopReason::converged);
         MESSAGE("load step " << step << ": "
-                << analysis.last_staggered_iterations() << " staggered iterations");
+                << analysis.report().num_iter << " staggered iterations");
     }
 
     // the coupled section carries the local response

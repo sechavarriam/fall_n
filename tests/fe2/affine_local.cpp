@@ -312,10 +312,10 @@ TEST_CASE("multiscale analysis runs with the affine operator subscale model")
     AnalysisT analysis(
         solver,
         std::move(model),
-        std::make_unique<fe2::LaggedFeedbackCoupling>(),
-        std::make_unique<fall_n::fe2::Tolerances>(1.0e-12, 1.0e-12),
-        std::make_unique<fe2::NoRelaxation>());
-    analysis.set_coupling_start_step(1);
+        {.coupling = fe2::Coupling::lagged,
+         .rtol = {.force = 1.0e-12, .tangent = 1.0e-12},
+         .relaxation = fe2::NoRelaxation{},
+         .start_step = 1});
 
     const bool ok = analysis.step();
     const auto expected_strain = generalized_vector(1.0);
@@ -373,11 +373,11 @@ TEST_CASE("OpenMP executor reproduces the serial coupled steps on thread-safe lo
         AnalysisT analysis(
             solver,
             std::move(model),
-            std::make_unique<fe2::LaggedFeedbackCoupling>(),
-            std::make_unique<fall_n::fe2::Tolerances>(1.0e-12, 1.0e-12),
-            std::make_unique<fe2::NoRelaxation>(),
+            {.coupling = fe2::Coupling::lagged,
+             .rtol = {.force = 1.0e-12, .tangent = 1.0e-12},
+             .relaxation = fe2::NoRelaxation{},
+             .start_step = 1},
             std::move(executor));
-        analysis.set_coupling_start_step(1);
 
         std::vector<Eigen::Vector<double, 6>> forces;
         std::vector<Eigen::Matrix<double, 6, 6>> tangents;
