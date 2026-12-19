@@ -367,6 +367,9 @@ fall_n_test(kin newton_convergence
 fall_n_test(kin updated_lagrangian
     LIBS FULL  LABEL unit)
 
+fall_n_test(kin experimental_warning
+    LIBS FULL  LABEL unit)
+
 fall_n_test(geom lagrange_cell
     LIBS FULL  LABEL unit)
 

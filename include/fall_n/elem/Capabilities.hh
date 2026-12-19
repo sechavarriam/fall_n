@@ -3,9 +3,10 @@
 /// \file
 /// Optional capabilities of an element type beyond the protocol of fall_n::FiniteElement: the
 /// local kernel of the parallel assembly, mass, output records, material points, sections and
-/// the global displacement of frame elements. elem::FEM_Element and elem::StructuralElement
-/// forward a member when the held element models the concept that names it, Model calls it on
-/// the elements that have it, and the exporters and step triggers read it.
+/// the global displacement of frame elements, and the element types whose formulation is
+/// experimental. elem::FEM_Element and elem::StructuralElement forward a member when the held
+/// element models the concept that names it, Model calls it on the elements that have it, and
+/// the exporters and step triggers read it.
 ///
 /// Each concept tests a mutable lvalue of E. A caller that holds a const element passes the
 /// const-qualified type, so that the concept sees the overloads the caller can call:
@@ -19,6 +20,7 @@
 #include <Eigen/Core>
 
 #include <fall_n/elem/Mass.hh>
+#include <fall_n/kin/Corotational.hh>
 
 namespace fall_n::elem {
 
@@ -31,6 +33,29 @@ namespace fall_n::elem {
 /// \tparam E  element type
 template <typename E>
 concept Dimensional = requires { { E::dim } -> std::convertible_to<std::size_t>; };
+
+/// Element type whose kinematic formulation fall_n 0.1 ships as experimental: a continuum
+/// element, elem::Continuum or xfem::Continuum, whose kinematics_type is the corotational
+/// formulation kin::detail::Corotational, the type that kin::Corotational names (known
+/// limitation T3).
+///
+/// Model::setup logs one warning for a model that holds such an element.
+///
+/// \tparam E  element type
+template <typename E>
+concept Experimental =
+    std::same_as<typename E::kinematics_type, fall_n::kin::detail::Corotational>;
+
+/// Whether element uses a kinematic formulation that fall_n 0.1 ships as experimental:
+/// Experimental<E>, the same for every element of the type. elem::FEM_Element has an overload
+/// that asks the element it holds.
+///
+/// \tparam E  element type
+template <typename E>
+[[nodiscard]] constexpr bool experimental(const E& /*element*/) noexcept
+{
+    return Experimental<E>;
+}
 
 /// Element that reads its displacements u_e from a local vector of the DM through
 /// gather(u_local).

@@ -122,6 +122,8 @@ class FEM_Element {
         virtual std::size_t num_points() const  = 0;
         /// DMPlex point id of the cell of the element.
         virtual PetscInt    plex_id()               const  = 0;
+        /// Whether the element models Experimental.
+        virtual bool        experimental() const noexcept = 0;
 
         /// Element displacement vector u_e read from a local vector; empty by default.
         virtual Eigen::VectorXd gather(Vec /*u_local*/) {
@@ -210,6 +212,8 @@ class FEM_Element {
         std::size_t num_points() const  override { return element_.num_points(); }
         /// Forwards to T::plex_id.
         PetscInt    plex_id()               const  override { return element_.plex_id(); }
+        /// Experimental<T>.
+        bool        experimental() const noexcept override { return Experimental<T>; }
 
         /// Forwards to T::gather when T has it; empty otherwise.
         Eigen::VectorXd gather(Vec u_local) override {
@@ -475,6 +479,10 @@ public:
     auto num_points() const -> std::size_t { return impl_->num_points(); }
     /// DMPlex point id of the cell of the element.
     auto plex_id()               const -> PetscInt    { return impl_->plex_id(); }
+    /// Whether the held element uses a kinematic formulation that fall_n 0.1 ships as
+    /// experimental (it models Experimental): the corotational continuum formulation, known
+    /// limitation T3.
+    [[nodiscard]] bool experimental() const noexcept { return impl_->experimental(); }
 
     /// Element displacement vector u_e read from a local vector of the DM, in the order of
     /// dofs(); empty when the element does not provide gather.
@@ -551,6 +559,14 @@ static_assert(Inertial<const FEM_Element> && DensitySettable<FEM_Element>
               && MassAssembling<FEM_Element>);
 static_assert(LumpingSettable<FEM_Element> && LumpingReadable<const FEM_Element>);
 static_assert(FieldReporting<const FEM_Element>);
+
+/// Whether the element held by handle uses a kinematic formulation that fall_n 0.1 ships as
+/// experimental, FEM_Element::experimental. It takes the place of the template experimental,
+/// which a type-erased handle does not answer.
+[[nodiscard]] inline bool experimental(const FEM_Element& handle) noexcept
+{
+    return handle.experimental();
+}
 
 }  // namespace fall_n::elem
 

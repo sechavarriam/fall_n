@@ -652,6 +652,22 @@ private:
         return std::addressof(domain);
     }
 
+    /// Logs one warning through util::warning when an element of the model uses a kinematic
+    /// formulation that fall_n 0.1 ships as experimental (elem::experimental): the corotational
+    /// continuum formulation, known limitation T3. util::set_level(util::Level::error) silences
+    /// it.
+    void warn_experimental() const {
+        const bool found = std::ranges::any_of(
+            elements_, [](const element_type& element) { return elem::experimental(element); });
+        if (found) {
+            util::warning("Model",
+                          "the corotational continuum formulation (kin::Corotational) is "
+                          "experimental and not verified in fall_n 0.1 (known limitation T3); "
+                          "use kin::SmallStrain, kin::TotalLagrangian or kin::UpdatedLagrangian "
+                          "for verified results");
+        }
+    }
+
 public:
 
     /// Completes the model once its constraints are set: constraints in the section, vectors,
@@ -659,7 +675,9 @@ public:
     ///
     /// The first call does the work and a later call does nothing. LinearAnalysis,
     /// NonlinearAnalysis, DynamicAnalysis and solve::ArcLength call it before they first use
-    /// the model, so a model whose caller did not set it up is set up there.
+    /// the model, so a model whose caller did not set it up is set up there. When an element
+    /// uses the experimental corotational continuum formulation, the first call logs one warning
+    /// (warn_experimental).
     ///
     /// \post displacement(), prescribed(), loads() and K() exist, every node holds the indices
     ///       of its degrees of freedom, and the constrained degrees of freedom are final: fix
@@ -667,6 +685,7 @@ public:
     void setup(){
         if (is_set_up_) return;
 
+        warn_experimental();
         setup_constraints();
         create_vectors();
         fill_prescribed();
