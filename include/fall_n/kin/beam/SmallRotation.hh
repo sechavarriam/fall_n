@@ -2,8 +2,7 @@
 
 /// \file
 /// Geometrically linear kinematics of the 2-node beam element, kin::beam::SmallRotation: the
-/// reference frame is the local frame at every state. Also its BeamKinematicFormulationTraits
-/// record and its registration for the beam_1d element family.
+/// reference frame is the local frame at every state.
 
 #include <cmath>
 #include <cstddef>
@@ -12,7 +11,6 @@
 
 #include <fall_n/kin/beam/Formulation.hh>
 #include <fall_n/kin/beam/Axes.hh>
-#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin::beam {
 
@@ -164,31 +162,4 @@ struct SmallRotation {
 static_assert(Formulation<SmallRotation, 2>);
 static_assert(Formulation<SmallRotation, 3>);
 
-/// The small-rotation beam is a small-strain formulation.
-template <>
-struct BeamKinematicFormulationTraits<SmallRotation> {
-    /// Formulation kind: small strain.
-    static constexpr FormulationKind formulation_kind =
-        FormulationKind::small_strain;
-    /// Declared support scope of this formulation for the beam_1d family.
-    static constexpr FamilyFormulationAuditScope audit_scope =
-        canonical_family_formulation_audit_scope(
-            ElementFamilyKind::beam_1d,
-            formulation_kind);
-};
-
 }  // namespace fall_n::kin::beam
-
-namespace fall_n::kin {
-
-/// Registers SmallRotation as a kinematic formulation of the beam_1d element family.
-template <>
-struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::beam_1d, beam::SmallRotation> {
-    /// The formulation can be used with the beam_1d family.
-    static constexpr bool available = true;
-    /// Declared support scope, taken from BeamKinematicFormulationTraits.
-    static constexpr FamilyFormulationAuditScope audit_scope =
-        beam::BeamKinematicFormulationTraits<beam::SmallRotation>::audit_scope;
-};
-
-}  // namespace fall_n::kin

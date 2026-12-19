@@ -2,9 +2,9 @@
 
 /// \file
 /// Small-strain continuum formulation kin::SmallStrain: ε = sym(∇u) with the linear
-/// strain–displacement matrix B₀ on the reference domain Ω₀, its KinematicFormulationTraits
-/// record and its registration for the continuum solid family. Strain vectors use engineering
-/// shear in the Voigt order {11, 22, 33, 23, 13, 12} [bathe2014_FiniteElementProcedures].
+/// strain–displacement matrix B₀ on the reference domain Ω₀, and its KinematicFormulationTraits
+/// record. Strain vectors use engineering shear in the Voigt order {11, 22, 33, 23, 13, 12}
+/// [bathe2014_FiniteElementProcedures].
 
 #include <array>
 #include <cstddef>
@@ -17,7 +17,6 @@
 #include <fall_n/kin/Formulation.hh>
 #include <fall_n/kin/Evaluation.hh>
 #include <fall_n/kin/gradients.hh>
-#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin {
 
@@ -167,7 +166,7 @@ struct SmallStrain {
     }
 };
 
-/// Record of SmallStrain: pair (ε, σ), reference assembly and volume, maturity implemented.
+/// Record of SmallStrain: pair (ε, σ), reference assembly and volume.
 template <>
 struct KinematicFormulationTraits<SmallStrain> {
     static constexpr FormulationKind kind = FormulationKind::small_strain;
@@ -180,8 +179,6 @@ struct KinematicFormulationTraits<SmallStrain> {
         ConfigurationKind::reference,
         ConfigurationKind::current
     };
-    static constexpr FormulationMaturity maturity = FormulationMaturity::implemented;
-    static constexpr bool pair_is_normatively_audited = true;
     static constexpr VirtualWorkCompatibilityKind virtual_work_compatibility =
         VirtualWorkCompatibilityKind::linearized_equivalent;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
@@ -189,24 +186,10 @@ struct KinematicFormulationTraits<SmallStrain> {
         conjugate_pair,
         assembly_configuration,
         volume_measure,
-        virtual_work_compatibility,
-        pair_is_normatively_audited
+        virtual_work_compatibility
     };
-    static constexpr FormulationAuditScope audit_scope =
-        canonical_formulation_audit_scope(kind);
-    static constexpr FamilyFormulationAuditScope family_audit_scope =
-        canonical_family_formulation_audit_scope(ElementFamilyKind::continuum_solid_3d,
-                                                 kind);
 };
 
 static_assert(Formulation<SmallStrain>);
-
-/// Registers SmallStrain as available for the continuum solid family, with its family scope.
-template <>
-struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, SmallStrain> {
-    static constexpr bool available = true;
-    static constexpr FamilyFormulationAuditScope audit_scope =
-        KinematicFormulationTraits<SmallStrain>::family_audit_scope;
-};
 
 }  // namespace fall_n::kin

@@ -4,8 +4,8 @@
 /// Strain and stress measures of continuum mechanics and their work-conjugate pairing: the enums
 /// kin::StrainMeasure (ε, E, e), kin::StressMeasure (σ, S) and kin::FormulationKind with their
 /// labels, kin::are_work_conjugate and kin::ConjugateMeasureSemantics [BonetWood2008]
-/// [Holzapfel2000]. Also declares descriptive types for configurations, placements, the
-/// virtual-work statement and the declared status of each formulation, which kin::Measures and
+/// [Holzapfel2000]. Also declares descriptive types for configurations, placements and the
+/// virtual-work statement of each formulation, which kin::Measures and
 /// KinematicFormulationTraits carry [MarsdenHughes1994_MathematicalFoundationsOfElasticity].
 
 #include <array>
@@ -86,14 +86,6 @@ enum class FormulationKind {
     corotational
 };
 
-/// Implementation status that the library declares for a formulation.
-enum class FormulationMaturity {
-    implemented,  ///< implemented in full
-    partial,      ///< runs, with parts unverified
-    placeholder,  ///< declared, without a working path
-    proposed      ///< planned only
-};
-
 /// Volume element of the internal virtual work of a formulation.
 enum class VolumeMeasureKind {
     reference,  ///< dV of the reference configuration Ω₀
@@ -106,15 +98,6 @@ enum class VirtualWorkCompatibilityKind {
     exact,                  ///< the exact virtual work of a work-conjugate pair
     linearized_equivalent,  ///< its geometrically linear limit
     unaudited_placeholder   ///< not verified against the exact virtual work
-};
-
-/// Strongest evidence the library holds for a formulation, in increasing order.
-enum class AuditEvidenceLevel {
-    none,                    ///< no evidence
-    interface_declared,      ///< only the interface exists
-    regression_tested,       ///< dedicated regression tests
-    validation_benchmarked,  ///< compared with benchmark results
-    reference_baseline       ///< the formulation the others are compared with
 };
 
 /// Empty type that names the configuration Kind at compile time.
@@ -358,17 +341,6 @@ static_assert(fall_n::util::is_complete(labels(FormulationKind{})));
     return fall_n::util::to_string(kind);
 }
 
-/// Text of a FormulationMaturity, "unknown_maturity" for a value outside the enumeration.
-[[nodiscard]] constexpr std::string_view to_string(FormulationMaturity maturity) noexcept {
-    switch (maturity) {
-        case FormulationMaturity::implemented:  return "implemented";
-        case FormulationMaturity::partial:      return "partial";
-        case FormulationMaturity::placeholder:  return "placeholder";
-        case FormulationMaturity::proposed:     return "proposed";
-    }
-    return "unknown_maturity";
-}
-
 /// Text of a VolumeMeasureKind, "unknown_volume_measure" for a value outside the enumeration.
 [[nodiscard]] constexpr std::string_view to_string(VolumeMeasureKind kind) noexcept {
     switch (kind) {
@@ -388,18 +360,6 @@ static_assert(fall_n::util::is_complete(labels(FormulationKind{})));
         case VirtualWorkCompatibilityKind::unaudited_placeholder:  return "unaudited_placeholder";
     }
     return "unknown_virtual_work_compatibility";
-}
-
-/// Text of an AuditEvidenceLevel, "unknown_audit_evidence" for a value outside the enumeration.
-[[nodiscard]] constexpr std::string_view to_string(AuditEvidenceLevel level) noexcept {
-    switch (level) {
-        case AuditEvidenceLevel::none:                   return "none";
-        case AuditEvidenceLevel::interface_declared:     return "interface_declared";
-        case AuditEvidenceLevel::regression_tested:      return "regression_tested";
-        case AuditEvidenceLevel::validation_benchmarked: return "validation_benchmarked";
-        case AuditEvidenceLevel::reference_baseline:     return "reference_baseline";
-    }
-    return "unknown_audit_evidence";
 }
 
 /// Whether a strain measure and a stress measure form a work-conjugate pair [BonetWood2008].
@@ -464,8 +424,6 @@ struct VirtualWorkSemantics {
     VolumeMeasureKind volume_measure{VolumeMeasureKind::reference};
     /// Relation of the statement to the exact virtual work of the pair.
     VirtualWorkCompatibilityKind compatibility{VirtualWorkCompatibilityKind::linearized_equivalent};
-    /// True when the library declares the pair verified for the formulation.
-    bool pair_is_normatively_audited{true};
 
     /// Whether the pair is work-conjugate (see ConjugateMeasureSemantics::is_work_conjugate).
     [[nodiscard]] constexpr bool has_work_conjugate_pair() const noexcept {
@@ -477,73 +435,6 @@ struct VirtualWorkSemantics {
     [[nodiscard]] constexpr bool is_exact() const noexcept {
         return compatibility == VirtualWorkCompatibilityKind::exact &&
                has_work_conjugate_pair();
-    }
-
-    /// Whether the statement is declared verified: the pair is declared verified, the
-    /// compatibility is not unaudited_placeholder and the pair is work-conjugate. False for the
-    /// corotational statement only.
-    [[nodiscard]] constexpr bool is_normatively_acceptable() const noexcept {
-        return pair_is_normatively_audited &&
-               compatibility != VirtualWorkCompatibilityKind::unaudited_placeholder &&
-               has_work_conjugate_pair();
-    }
-};
-
-/// Declared scope, status and evidence of a formulation for the 3D continuum element.
-struct FormulationAuditScope {
-    FormulationKind formulation_kind{FormulationKind::small_strain};  ///< formulation described
-    FormulationMaturity maturity{FormulationMaturity::proposed};      ///< implementation status
-    VirtualWorkSemantics virtual_work{};                              ///< virtual-work statement
-    AuditEvidenceLevel evidence_level{AuditEvidenceLevel::none};      ///< strongest evidence held
-    bool has_continuum_3d_path{false};       ///< the 3D continuum element can use it
-    bool supports_finite_kinematics{false};  ///< it represents finite strains or rotations
-    bool validated_for_continuum_3d{false};  ///< declared validated in the 3D continuum element
-    bool default_reference_path{false};      ///< the default finite-kinematics formulation
-    /// Recommended for models that need finite kinematics.
-    bool recommended_for_new_finite_kinematics_work{false};
-    bool has_dedicated_regression_tests{false};  ///< regression tests of its own exist
-
-    /// Whether the 3D continuum element can run it: it has a path and its maturity is
-    /// implemented or partial.
-    [[nodiscard]] constexpr bool has_runtime_path() const noexcept {
-        return has_continuum_3d_path &&
-               maturity != FormulationMaturity::placeholder &&
-               maturity != FormulationMaturity::proposed;
-    }
-
-    /// Whether evidence_level is regression_tested or stronger.
-    [[nodiscard]] constexpr bool has_validation_evidence() const noexcept {
-        return evidence_level == AuditEvidenceLevel::regression_tested ||
-               evidence_level == AuditEvidenceLevel::validation_benchmarked ||
-               evidence_level == AuditEvidenceLevel::reference_baseline;
-    }
-
-    /// Whether it is the default, recommended and validated finite-kinematics formulation, with
-    /// evidence. True for the total Lagrangian formulation only.
-    [[nodiscard]] constexpr bool is_reference_finite_kinematics_path() const noexcept {
-        return supports_finite_kinematics &&
-               default_reference_path &&
-               recommended_for_new_finite_kinematics_work &&
-               validated_for_continuum_3d &&
-               has_validation_evidence();
-    }
-
-    /// Whether it supports finite kinematics with a runtime path, validation, evidence and a
-    /// virtual-work statement declared verified. True for total and updated Lagrangian.
-    [[nodiscard]] constexpr bool supports_finite_kinematics_normatively() const noexcept {
-        return supports_finite_kinematics &&
-               has_runtime_path() &&
-               validated_for_continuum_3d &&
-               has_validation_evidence() &&
-               virtual_work.is_normatively_acceptable();
-    }
-
-    /// Whether results need a statement of the finite-kinematics limits: true unless the
-    /// formulation supports finite kinematics fully and is recommended for it, that is, for every
-    /// formulation except total Lagrangian.
-    [[nodiscard]] constexpr bool requires_finite_kinematics_scope_disclaimer() const noexcept {
-        return !supports_finite_kinematics_normatively() ||
-               !recommended_for_new_finite_kinematics_work;
     }
 };
 
@@ -585,8 +476,7 @@ canonical_conjugate_pair(StrainMeasure strain_measure) noexcept
 ///  - small_strain: (ε, σ) over Ω₀ with dV, the geometrically linear limit.
 ///  - total: (E, S) over Ω₀ with dV, exact.
 ///  - updated: (e, σ) over Ω with dv = det F dV, exact.
-///  - corotational: (ε, σ) in the corotated frame, not verified, and the pair is not declared
-///    verified.
+///  - corotational: (ε, σ) in the corotated frame, not verified against the exact virtual work.
 ///
 /// Deviation from [Holzapfel2000] in the corotational statement: with R the polar rotation, the
 /// corotated strain ê = sym(RᵀF) − I is the Biot strain U − I, whose work conjugate is the
@@ -606,8 +496,7 @@ canonical_virtual_work_semantics(FormulationKind formulation_kind) noexcept
                 canonical_conjugate_pair(StrainMeasure::infinitesimal),
                 ConfigurationKind::reference,
                 VolumeMeasureKind::reference,
-                VirtualWorkCompatibilityKind::linearized_equivalent,
-                true
+                VirtualWorkCompatibilityKind::linearized_equivalent
             };
         case FormulationKind::total:
             return {
@@ -615,8 +504,7 @@ canonical_virtual_work_semantics(FormulationKind formulation_kind) noexcept
                 canonical_conjugate_pair(StrainMeasure::green_lagrange),
                 ConfigurationKind::reference,
                 VolumeMeasureKind::reference,
-                VirtualWorkCompatibilityKind::exact,
-                true
+                VirtualWorkCompatibilityKind::exact
             };
         case FormulationKind::updated:
             return {
@@ -624,8 +512,7 @@ canonical_virtual_work_semantics(FormulationKind formulation_kind) noexcept
                 canonical_conjugate_pair(StrainMeasure::almansi),
                 ConfigurationKind::current,
                 VolumeMeasureKind::current,
-                VirtualWorkCompatibilityKind::exact,
-                true
+                VirtualWorkCompatibilityKind::exact
             };
         case FormulationKind::corotational:
             return {
@@ -638,69 +525,7 @@ canonical_virtual_work_semantics(FormulationKind formulation_kind) noexcept
                 },
                 ConfigurationKind::corotated,
                 VolumeMeasureKind::corotated,
-                VirtualWorkCompatibilityKind::unaudited_placeholder,
-                false
-            };
-    }
-    return {};
-}
-
-/// Declared scope, status and evidence of each formulation for the 3D continuum element.
-[[nodiscard]] constexpr FormulationAuditScope
-canonical_formulation_audit_scope(FormulationKind formulation_kind) noexcept
-{
-    switch (formulation_kind) {
-        case FormulationKind::small_strain:
-            return {
-                FormulationKind::small_strain,
-                FormulationMaturity::implemented,
-                canonical_virtual_work_semantics(FormulationKind::small_strain),
-                AuditEvidenceLevel::regression_tested,
-                true,
-                false,
-                true,
-                false,
-                false,
-                true
-            };
-        case FormulationKind::total:
-            return {
-                FormulationKind::total,
-                FormulationMaturity::implemented,
-                canonical_virtual_work_semantics(FormulationKind::total),
-                AuditEvidenceLevel::reference_baseline,
-                true,
-                true,
-                true,
-                true,
-                true,
-                true
-            };
-        case FormulationKind::updated:
-            return {
-                FormulationKind::updated,
-                FormulationMaturity::partial,
-                canonical_virtual_work_semantics(FormulationKind::updated),
-                AuditEvidenceLevel::regression_tested,
-                true,
-                true,
-                true,
-                false,
-                false,
-                true
-            };
-        case FormulationKind::corotational:
-            return {
-                FormulationKind::corotational,
-                FormulationMaturity::partial,
-                canonical_virtual_work_semantics(FormulationKind::corotational),
-                AuditEvidenceLevel::regression_tested,
-                true,
-                true,
-                false,
-                false,
-                false,
-                true
+                VirtualWorkCompatibilityKind::unaudited_placeholder
             };
     }
     return {};

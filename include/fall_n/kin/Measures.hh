@@ -39,8 +39,8 @@ namespace fall_n::kin {
 /// describes an undeformed small-strain point: the pair (ε, σ), zero strains, F = R = I and
 /// det F = 1.
 ///
-/// The fields from kind to formulation_audit, and the queries that read them, describe the
-/// formulation rather than the deformation. make_measures copies them from
+/// The fields from kind to virtual_work_compatibility, and the queries that read them, describe
+/// the formulation rather than the deformation. make_measures copies them from
 /// KinematicFormulationTraits.
 ///
 /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3 (math::voigt_size requires math::Embeddable)
@@ -73,14 +73,6 @@ struct Measures {
     /// How the formulation's virtual work relates to the exact one: exact, linearized, unverified.
     VirtualWorkCompatibilityKind virtual_work_compatibility{
         VirtualWorkCompatibilityKind::linearized_equivalent};
-    /// Implementation status the library declares for the formulation.
-    FormulationMaturity formulation_maturity{FormulationMaturity::implemented};
-    /// True when the library declares the pair (strain_measure, stress_measure) verified for the
-    /// formulation. False under the corotational formulation.
-    bool measure_pair_is_normatively_audited{true};
-    /// Declared scope, status and evidence of the formulation (FormulationAuditScope).
-    FormulationAuditScope formulation_audit =
-        canonical_formulation_audit_scope(FormulationKind::small_strain);
 
     /// Active strain measure in engineering Voigt form, shear γ_ij = 2ε_ij [-].
     ///
@@ -152,11 +144,6 @@ struct Measures {
         return measure_semantics().is_work_conjugate();
     }
 
-    /// Whether the pair is work-conjugate and declared verified for the formulation.
-    [[nodiscard]] bool has_normatively_audited_work_conjugacy() const noexcept {
-        return measure_pair_is_normatively_audited && has_work_conjugate_measure_pair();
-    }
-
     /// Virtual-work statement of the formulation, assembled from the fields of this carrier.
     [[nodiscard]] VirtualWorkSemantics virtual_work_semantics() const noexcept {
         return {
@@ -164,36 +151,13 @@ struct Measures {
             measure_semantics(),
             assembly_configuration,
             volume_measure,
-            virtual_work_compatibility,
-            measure_pair_is_normatively_audited
+            virtual_work_compatibility
         };
     }
 
     /// Whether the formulation integrates the exact virtual work of a conjugate pair (TL and UL).
     [[nodiscard]] bool has_exact_virtual_work_semantics() const noexcept {
         return virtual_work_semantics().is_exact();
-    }
-
-    /// Whether the virtual-work statement is declared verified: true except under the
-    /// corotational formulation.
-    [[nodiscard]] bool has_normatively_acceptable_virtual_work_semantics() const noexcept {
-        return virtual_work_semantics().is_normatively_acceptable();
-    }
-
-    /// Whether the formulation is declared validated for the 3D continuum element.
-    [[nodiscard]] bool has_validated_continuum_3d_formulation_path() const noexcept {
-        return formulation_audit.validated_for_continuum_3d;
-    }
-
-    /// Whether the formulation is the reference finite-kinematics path, true for TotalLagrangian.
-    [[nodiscard]] bool is_reference_finite_kinematics_path() const noexcept {
-        return formulation_audit.is_reference_finite_kinematics_path();
-    }
-
-    /// Whether results of the formulation need a statement of its finite-kinematics limits:
-    /// true under every formulation except TotalLagrangian.
-    [[nodiscard]] bool requires_finite_kinematics_scope_disclaimer() const noexcept {
-        return formulation_audit.requires_finite_kinematics_scope_disclaimer();
     }
 };
 
@@ -225,8 +189,7 @@ namespace fall_n::kin {
 /// Fills a Measures from the kinematics of one integration point under the formulation Policy.
 ///
 /// strain_measure, stress_measure and the descriptive fields (kind, description_kind, the three
-/// configurations, volume_measure, virtual_work_compatibility, formulation_maturity,
-/// measure_pair_is_normatively_audited, formulation_audit) are copied from
+/// configurations, volume_measure, virtual_work_compatibility) are copied from
 /// KinematicFormulationTraits<Policy>. strain, F, rotation and detF are copied from gp. The
 /// strain tensors depend on the formulation [BonetWood2008]:
 ///
@@ -274,9 +237,6 @@ template <typename Policy, std::size_t dim>
     kin.stress_measure_configuration = Traits::conjugate_pair.stress_configuration;
     kin.volume_measure = Traits::volume_measure;
     kin.virtual_work_compatibility = Traits::virtual_work_compatibility;
-    kin.formulation_maturity = Traits::maturity;
-    kin.measure_pair_is_normatively_audited = Traits::pair_is_normatively_audited;
-    kin.formulation_audit = Traits::audit_scope;
     kin.strain_measure = Traits::conjugate_pair.strain_measure;
     kin.stress_measure = Traits::conjugate_pair.stress_measure;
     kin.strain = gp.strain;

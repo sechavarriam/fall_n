@@ -69,17 +69,6 @@ class Continuum
   static constexpr std::size_t ndof = Space::dim;
   /// Kinematic formulation of the element, KinematicPolicy.
   using kinematics_type = KinematicPolicy;
-  /// Element family of the element, continuum_solid_3d, as the formulation registry knows it.
-  static constexpr fall_n::kin::ElementFamilyKind element_family_kind =
-      fall_n::kin::ElementFamilyKind::continuum_solid_3d;
-  /// Formulation kind of KinematicPolicy (small strain, total, updated or corotational), from
-  /// its traits.
-  static constexpr fall_n::kin::FormulationKind formulation_kind =
-      fall_n::kin::KinematicFormulationTraits<KinematicPolicy>::kind;
-  /// Support level and test evidence of KinematicPolicy for the continuum_solid_3d family,
-  /// from its traits.
-  static constexpr fall_n::kin::FamilyFormulationAuditScope family_formulation_audit_scope =
-      fall_n::kin::KinematicFormulationTraits<KinematicPolicy>::family_audit_scope;
 
   private:
   /// Strain that the material points store, in Voigt notation with engineering shear.

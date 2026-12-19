@@ -3,8 +3,8 @@
 /// \file
 /// Experimental corotational continuum formulation: the implementation kin::detail::Corotational
 /// (ε̂ = sym(RᵀF) − I with R σ̂ Rᵀ), the deprecated public alias kin::Corotational (known
-/// limitation T3), its KinematicFormulationTraits record and its registration for the continuum
-/// solid family [Crisfield1997_Vol2], [Holzapfel2000].
+/// limitation T3) and its KinematicFormulationTraits record [Crisfield1997_Vol2],
+/// [Holzapfel2000].
 
 #include <array>
 #include <cstddef>
@@ -20,7 +20,6 @@
 #include <fall_n/kin/gradients.hh>
 #include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/kin/TotalLagrangian.hh>
-#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin {
 
@@ -338,7 +337,7 @@ using Corotational [[deprecated(
     detail::Corotational;
 
 
-/// Record of the corotational formulation: pair (ε̂, σ̂) in the corotated frame, maturity partial.
+/// Record of the corotational formulation: pair (ε̂, σ̂) in the corotated frame.
 template <>
 struct KinematicFormulationTraits<detail::Corotational> {
     static constexpr FormulationKind kind = FormulationKind::corotational;
@@ -351,8 +350,6 @@ struct KinematicFormulationTraits<detail::Corotational> {
         ConfigurationKind::corotated,
         ConfigurationKind::corotated
     };
-    static constexpr FormulationMaturity maturity = FormulationMaturity::partial;
-    static constexpr bool pair_is_normatively_audited = false;
     static constexpr VirtualWorkCompatibilityKind virtual_work_compatibility =
         VirtualWorkCompatibilityKind::unaudited_placeholder;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
@@ -360,24 +357,10 @@ struct KinematicFormulationTraits<detail::Corotational> {
         conjugate_pair,
         assembly_configuration,
         volume_measure,
-        virtual_work_compatibility,
-        pair_is_normatively_audited
+        virtual_work_compatibility
     };
-    static constexpr FormulationAuditScope audit_scope =
-        canonical_formulation_audit_scope(kind);
-    static constexpr FamilyFormulationAuditScope family_audit_scope =
-        canonical_family_formulation_audit_scope(ElementFamilyKind::continuum_solid_3d,
-                                                 kind);
 };
 
 static_assert(Formulation<detail::Corotational>);
-
-/// Registers the corotational formulation as available for the continuum solid family.
-template <>
-struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, detail::Corotational> {
-    static constexpr bool available = true;
-    static constexpr FamilyFormulationAuditScope audit_scope =
-        KinematicFormulationTraits<detail::Corotational>::family_audit_scope;
-};
 
 }  // namespace fall_n::kin

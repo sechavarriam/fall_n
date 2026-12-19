@@ -2,8 +2,8 @@
 
 /// \file
 /// Compile-time interface of the kinematic formulations of the 2-node beam element, passed to
-/// elem::Beam as a template argument: the concept kin::beam::Formulation, the empty history
-/// kin::beam::NoState and the primary template kin::beam::BeamKinematicFormulationTraits.
+/// elem::Beam as a template argument: the concept kin::beam::Formulation and the empty history
+/// kin::beam::NoState.
 
 #include <concepts>
 #include <cstddef>
@@ -60,9 +60,5 @@ concept Formulation =
 /// \tparam Dim space dimension, 2 or 3.
 template <std::size_t Dim>
 struct NoState {};
-
-/// Formulation kind of a beam formulation and its declared support scope for the beam family.
-template <typename Policy>
-struct BeamKinematicFormulationTraits;
 
 }  // namespace fall_n::kin::beam

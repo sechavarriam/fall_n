@@ -1,6 +1,6 @@
 // Tests the kinematic policies (SmallStrain, TotalLagrangian, Corotational) through their
-// gradient-based (_from_gradients) API, which depends only on Eigen, plus the compile-time
-// formulation, family and audit tables.
+// gradient-based (_from_gradients) API, which depends only on Eigen, plus their compile-time
+// traits and the concepts that admit a formulation in an element.
 //
 // The random displacements come from one seeded generator shared by the test cases, so the
 // values each case sees depend on running the cases in file order (the doctest default).
@@ -17,7 +17,6 @@
 #include <fall_n/math/stress.hh>
 #include <fall_n/math/strain.hh>
 #include <fall_n/kin/StrainMeasure.hh>
-#include <fall_n/kin/detail/scope.hh>
 #include <fall_n/kin/Measures.hh>
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/DamageProblem.hh>
@@ -44,7 +43,7 @@ double rand_small() { return dist(rng); }
 //  Compile-time trait verification
 // =============================================================================
 
-TEST_CASE("policy traits and audit tables") {
+TEST_CASE("policy traits") {
     // SmallStrain
     static_assert(fall_n::kin::SmallStrain::is_linear);
     static_assert(!fall_n::kin::SmallStrain::has_geometric_stiffness);
@@ -58,10 +57,6 @@ TEST_CASE("policy traits and audit tables") {
     // Additional policy slots
     static_assert(fall_n::kin::Formulation<fall_n::kin::UpdatedLagrangian>);
     static_assert(fall_n::kin::Formulation<fall_n::kin::detail::Corotational>);
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::maturity == fall_n::kin::FormulationMaturity::implemented);
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::maturity == fall_n::kin::FormulationMaturity::implemented);
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::maturity == fall_n::kin::FormulationMaturity::partial);
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::detail::Corotational>::maturity == fall_n::kin::FormulationMaturity::partial);
     static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::virtual_work_compatibility ==
                   fall_n::kin::VirtualWorkCompatibilityKind::linearized_equivalent);
     static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::virtual_work_compatibility ==
@@ -70,46 +65,6 @@ TEST_CASE("policy traits and audit tables") {
                   fall_n::kin::VirtualWorkCompatibilityKind::exact);
     static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::detail::Corotational>::virtual_work_compatibility ==
                   fall_n::kin::VirtualWorkCompatibilityKind::unaudited_placeholder);
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::audit_scope.is_reference_finite_kinematics_path());
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::audit_scope.requires_finite_kinematics_scope_disclaimer());
-    static_assert(!fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::audit_scope.supports_finite_kinematics);
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::detail::Corotational>::audit_scope.has_runtime_path());
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::family_audit_scope.is_reference_geometric_nonlinearity_path());
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::family_audit_scope.requires_geometric_nonlinearity_scope_disclaimer());
-    static_assert(fall_n::kin::beam::BeamKinematicFormulationTraits<fall_n::kin::beam::Corotational>::audit_scope.is_reference_geometric_nonlinearity_path());
-    static_assert(fall_n::kin::shell::ShellKinematicFormulationTraits<fall_n::kin::shell::detail::Corotational>::audit_scope.requires_geometric_nonlinearity_scope_disclaimer());
-    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::SmallStrain>);
-    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::TotalLagrangian>);
-    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::UpdatedLagrangian>);
-    static_assert(!fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::detail::Corotational>);
-    static_assert(fall_n::kin::FamilyReferenceGeometricNonlinearityKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::TotalLagrangian>);
-    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::beam::SmallRotation>);
-    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::beam::Corotational>);
-    static_assert(!fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::TotalLagrangian>);
-    static_assert(fall_n::kin::FamilyReferenceGeometricNonlinearityKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::beam::Corotational>);
-    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::shell::SmallRotation>);
-    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::shell::detail::Corotational>);
-    static_assert(!fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::UpdatedLagrangian>);
-    static_assert(!fall_n::kin::canonical_family_formulation_audit_scope(
-        fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::FormulationKind::total).supports_normatively());
-    static_assert(!fall_n::kin::canonical_family_formulation_audit_scope(
-        fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::FormulationKind::updated).supports_normatively());
-    static_assert(fall_n::kin::canonical_family_formulation_audit_row(fall_n::kin::ElementFamilyKind::continuum_solid_3d).size() == 4);
-    static_assert(fall_n::kin::canonical_family_formulation_audit_table().size() == 12);
-    static_assert(fall_n::kin::count_normatively_supported_family_formulations(fall_n::kin::ElementFamilyKind::continuum_solid_3d) == 3);
-    static_assert(fall_n::kin::count_normatively_supported_family_formulations(fall_n::kin::ElementFamilyKind::beam_1d) == 2);
-    static_assert(fall_n::kin::count_normatively_supported_family_formulations(fall_n::kin::ElementFamilyKind::shell_2d) == 2);
-    static_assert(fall_n::kin::find_family_linear_reference_path(fall_n::kin::ElementFamilyKind::continuum_solid_3d).has_value());
-    static_assert(fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::continuum_solid_3d)
-                      .has_value());
-    static_assert(fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::continuum_solid_3d)
-                      ->formulation_kind == fall_n::kin::FormulationKind::total);
-    static_assert(fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::beam_1d)
-                      .has_value());
-    static_assert(fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::beam_1d)
-                      ->formulation_kind == fall_n::kin::FormulationKind::corotational);
-    static_assert(!fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::shell_2d)
-                       .has_value());
     static_assert(fall_n::kin::ReferencePlacement<3>::from_configuration == fall_n::kin::ConfigurationKind::material_body);
     static_assert(fall_n::kin::ReferencePlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::reference);
     static_assert(fall_n::kin::CurrentPlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::current);
@@ -117,8 +72,7 @@ TEST_CASE("policy traits and audit tables") {
     // One runtime marker per group of static_asserts above.
     CHECK(true);  // SmallStrain
     CHECK(true);  // TotalLagrangian
-    CHECK(true);  // audit status
-    CHECK(true);  // family audit table helpers
+    CHECK(true);  // traits and placements
 }
 
 

@@ -3,8 +3,8 @@
 /// \file
 /// Total Lagrangian continuum formulation kin::TotalLagrangian: Green–Lagrange strain E with the
 /// second Piola–Kirchhoff stress S on Ω₀, the matrix B(F) and the initial-stress stiffness K_σ,
-/// its KinematicFormulationTraits record and its registration for the continuum solid family
-/// [bathe2014_FiniteElementProcedures], [BonetWood2008].
+/// and its KinematicFormulationTraits record [bathe2014_FiniteElementProcedures],
+/// [BonetWood2008].
 
 #include <array>
 #include <cstddef>
@@ -19,7 +19,6 @@
 #include <fall_n/kin/Evaluation.hh>
 #include <fall_n/kin/gradients.hh>
 #include <fall_n/kin/SmallStrain.hh>
-#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin {
 
@@ -358,7 +357,7 @@ struct TotalLagrangian {
     }
 };
 
-/// Record of TotalLagrangian: pair (E, S) on the reference configuration, maturity implemented.
+/// Record of TotalLagrangian: pair (E, S) on the reference configuration.
 template <>
 struct KinematicFormulationTraits<TotalLagrangian> {
     static constexpr FormulationKind kind = FormulationKind::total;
@@ -371,8 +370,6 @@ struct KinematicFormulationTraits<TotalLagrangian> {
         ConfigurationKind::reference,
         ConfigurationKind::reference
     };
-    static constexpr FormulationMaturity maturity = FormulationMaturity::implemented;
-    static constexpr bool pair_is_normatively_audited = true;
     static constexpr VirtualWorkCompatibilityKind virtual_work_compatibility =
         VirtualWorkCompatibilityKind::exact;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
@@ -380,24 +377,10 @@ struct KinematicFormulationTraits<TotalLagrangian> {
         conjugate_pair,
         assembly_configuration,
         volume_measure,
-        virtual_work_compatibility,
-        pair_is_normatively_audited
+        virtual_work_compatibility
     };
-    static constexpr FormulationAuditScope audit_scope =
-        canonical_formulation_audit_scope(kind);
-    static constexpr FamilyFormulationAuditScope family_audit_scope =
-        canonical_family_formulation_audit_scope(ElementFamilyKind::continuum_solid_3d,
-                                                 kind);
 };
 
 static_assert(Formulation<TotalLagrangian>);
-
-/// Registers TotalLagrangian as available for the continuum solid family, with its family scope.
-template <>
-struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, TotalLagrangian> {
-    static constexpr bool available = true;
-    static constexpr FamilyFormulationAuditScope audit_scope =
-        KinematicFormulationTraits<TotalLagrangian>::family_audit_scope;
-};
 
 }  // namespace fall_n::kin

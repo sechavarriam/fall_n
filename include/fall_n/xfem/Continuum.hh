@@ -12,7 +12,6 @@
 #include <fall_n/xfem/DofLayout.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 
-#include <fall_n/kin/detail/scope.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/Material.hh>
@@ -193,18 +192,6 @@ public:
     static constexpr std::size_t dim = 3;
     /// Standard displacement DOFs per node, 3. The enriched DOFs follow them.
     static constexpr std::size_t ndof = dim;
-    /// Element family of the element, continuum_solid_3d, as the formulation registry knows it.
-    static constexpr kin::ElementFamilyKind element_family_kind =
-        kin::ElementFamilyKind::continuum_solid_3d;
-    /// Formulation kind of KinematicPolicy, from its traits.
-    static constexpr kin::FormulationKind formulation_kind =
-        kin::KinematicFormulationTraits<KinematicPolicy>::
-            kind;
-    /// Support level of KinematicPolicy for the continuum_solid_3d family, from its traits.
-    static constexpr kin::FamilyFormulationAuditScope
-        family_formulation_audit_scope =
-            kin::KinematicFormulationTraits<
-                KinematicPolicy>::family_audit_scope;
 
 private:
     /// Column of the element vectors: one component of a node, standard or enriched for a plane.

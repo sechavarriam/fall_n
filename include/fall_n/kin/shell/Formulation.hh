@@ -2,8 +2,7 @@
 
 /// \file
 /// Compile-time interface of the kinematic formulations of the flat shell element elem::Shell:
-/// the concept kin::shell::Formulation and the primary template
-/// kin::shell::ShellKinematicFormulationTraits.
+/// the concept kin::shell::Formulation.
 
 #include <concepts>
 
@@ -54,9 +53,5 @@ concept Formulation =
           { P::template tension_stiffness<NumDofs>(u_global, T, cell, R) }
               -> std::convertible_to<Eigen::Matrix<double, NumDofs, NumDofs>>;
       }));
-
-/// Formulation kind and scope record of a shell kinematic formulation, one specialization each.
-template <typename Policy>
-struct ShellKinematicFormulationTraits;
 
 }  // namespace fall_n::kin::shell

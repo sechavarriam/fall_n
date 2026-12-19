@@ -81,16 +81,6 @@ public:
     static constexpr std::size_t ndof = 6;
     /// Kinematic formulation of the element, KinematicPolicy.
     using kinematics_type = KinematicPolicy;
-    /// Element family of the element, shell_2d, as the formulation registry knows it.
-    static constexpr fall_n::kin::ElementFamilyKind element_family_kind =
-        fall_n::kin::ElementFamilyKind::shell_2d;
-    /// Formulation kind of KinematicPolicy, from its traits.
-    static constexpr fall_n::kin::FormulationKind formulation_kind =
-        fall_n::kin::shell::ShellKinematicFormulationTraits<KinematicPolicy>::formulation_kind;
-    /// Support level and test evidence of KinematicPolicy for the shell_2d family, from its
-    /// traits.
-    static constexpr fall_n::kin::FamilyFormulationAuditScope family_formulation_audit_scope =
-        fall_n::kin::shell::ShellKinematicFormulationTraits<KinematicPolicy>::audit_scope;
 
 private:
     /// Spatial dimension, always 3.

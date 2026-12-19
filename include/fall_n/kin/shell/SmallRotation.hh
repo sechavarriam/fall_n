@@ -1,9 +1,7 @@
 #pragma once
 
 /// \file
-/// Small-rotation formulation of the flat shell element MITCShellElement,
-/// kin::shell::SmallRotation, with its ShellKinematicFormulationTraits record and its
-/// registration for the shell family.
+/// Small-rotation formulation of the flat shell element elem::Shell, kin::shell::SmallRotation.
 
 #include <array>
 
@@ -11,7 +9,6 @@
 
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/kin/shell/Formulation.hh>
-#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin::shell {
 
@@ -19,7 +16,7 @@ namespace fall_n::kin::shell {
 ///
 /// The local DOFs are the global DOFs rotated into the reference frame, u_loc = T·u, with no
 /// removal of rigid-body motion, and no geometric stiffness enters the tangent. The formulation
-/// holds for small displacements and small rotations. It is the default of MITCShellElement.
+/// holds for small displacements and small rotations. It is the default of elem::Shell.
 struct SmallRotation {
 
     /// True: the frame is fixed and the local DOFs are T·u.
@@ -56,7 +53,7 @@ struct SmallRotation {
 
     /// Returns the reference frame unchanged, since this frame does not follow the motion.
     ///
-    /// MITCShellElement calls update_frame only when is_linear is false, so it does not call
+    /// elem::Shell calls update_frame only when is_linear is false, so it does not call
     /// this member.
     ///
     /// \param R_ref     reference frame from make_axes, rows e₁, e₂, e₃ [-]
@@ -89,31 +86,4 @@ struct SmallRotation {
 
 static_assert(Formulation<SmallRotation>);
 
-/// SmallRotation is the small-strain formulation of the shell family.
-template <>
-struct ShellKinematicFormulationTraits<SmallRotation> {
-    /// Kind of the formulation: small strain.
-    static constexpr FormulationKind formulation_kind =
-        FormulationKind::small_strain;
-    /// Scope record of the shell family for this kind.
-    static constexpr FamilyFormulationAuditScope audit_scope =
-        canonical_family_formulation_audit_scope(
-            ElementFamilyKind::shell_2d,
-            formulation_kind);
-};
-
 }  // namespace fall_n::kin::shell
-
-namespace fall_n::kin {
-
-/// Registers SmallRotation as available to the shell family, with its scope record.
-template <>
-struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::shell_2d, shell::SmallRotation> {
-    /// True: MITCShellElement accepts the formulation.
-    static constexpr bool available = true;
-    /// Scope record taken from ShellKinematicFormulationTraits.
-    static constexpr FamilyFormulationAuditScope audit_scope =
-        shell::ShellKinematicFormulationTraits<shell::SmallRotation>::audit_scope;
-};
-
-}  // namespace fall_n::kin

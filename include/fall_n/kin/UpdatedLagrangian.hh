@@ -2,9 +2,8 @@
 
 /// \file
 /// Updated Lagrangian continuum formulation kin::UpdatedLagrangian: Almansi strain e with the
-/// Cauchy stress σ on the current domain Ω, the spatial matrix B_x and the spatial K_σ, its
-/// KinematicFormulationTraits record and its registration for the continuum solid family
-/// [BonetWood2008], [Belytschko2014_NonlinearFEM].
+/// Cauchy stress σ on the current domain Ω, the spatial matrix B_x and the spatial K_σ, and its
+/// KinematicFormulationTraits record [BonetWood2008], [Belytschko2014_NonlinearFEM].
 
 #include <array>
 #include <cstddef>
@@ -22,7 +21,6 @@
 #include <fall_n/kin/gradients.hh>
 #include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/kin/TotalLagrangian.hh>
-#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin {
 
@@ -35,8 +33,7 @@ namespace fall_n::kin {
 /// where 𝕔 = (det F)⁻¹ φ_*(∂S/∂E) is the spatial tangent of math::spatial_tangent and G maps δu
 /// to ∂δu_a/∂x_j [BonetWood2008], [Belytschko2014_NonlinearFEM]. The element runs the reference
 /// quadrature and multiplies each integrand by det F, as is_spatial requests. The point strain is
-/// e = ½(I − b⁻¹), and the material returns σ and 𝕔. Known limitation:
-/// KinematicFormulationTraits<UpdatedLagrangian> records the maturity FormulationMaturity::partial.
+/// e = ½(I − b⁻¹), and the material returns σ and 𝕔.
 struct UpdatedLagrangian {
     /// False: B_x and e depend on u_e.
     static constexpr bool is_linear    = false;
@@ -263,7 +260,7 @@ struct UpdatedLagrangian {
     }
 };
 
-/// Record of UpdatedLagrangian: pair (e, σ) on the current configuration, maturity partial.
+/// Record of UpdatedLagrangian: pair (e, σ) on the current configuration.
 template <>
 struct KinematicFormulationTraits<UpdatedLagrangian> {
     static constexpr FormulationKind kind = FormulationKind::updated;
@@ -276,8 +273,6 @@ struct KinematicFormulationTraits<UpdatedLagrangian> {
         ConfigurationKind::current,
         ConfigurationKind::current
     };
-    static constexpr FormulationMaturity maturity = FormulationMaturity::partial;
-    static constexpr bool pair_is_normatively_audited = true;
     static constexpr VirtualWorkCompatibilityKind virtual_work_compatibility =
         VirtualWorkCompatibilityKind::exact;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
@@ -285,24 +280,10 @@ struct KinematicFormulationTraits<UpdatedLagrangian> {
         conjugate_pair,
         assembly_configuration,
         volume_measure,
-        virtual_work_compatibility,
-        pair_is_normatively_audited
+        virtual_work_compatibility
     };
-    static constexpr FormulationAuditScope audit_scope =
-        canonical_formulation_audit_scope(kind);
-    static constexpr FamilyFormulationAuditScope family_audit_scope =
-        canonical_family_formulation_audit_scope(ElementFamilyKind::continuum_solid_3d,
-                                                 kind);
 };
 
 static_assert(Formulation<UpdatedLagrangian>);
-
-/// Registers UpdatedLagrangian as available for the continuum solid family, with its family scope.
-template <>
-struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, UpdatedLagrangian> {
-    static constexpr bool available = true;
-    static constexpr FamilyFormulationAuditScope audit_scope =
-        KinematicFormulationTraits<UpdatedLagrangian>::family_audit_scope;
-};
 
 }  // namespace fall_n::kin

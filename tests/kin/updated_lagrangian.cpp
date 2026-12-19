@@ -26,7 +26,6 @@
 #include <fall_n/math/stress.hh>
 #include <fall_n/math/strain.hh>
 #include <fall_n/kin/StrainMeasure.hh>
-#include <fall_n/kin/detail/scope.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/kin/Measures.hh>
 #include <fall_n/mat/StoredEnergy.hh>

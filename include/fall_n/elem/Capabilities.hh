@@ -32,22 +32,6 @@ namespace fall_n::elem {
 template <typename E>
 concept Dimensional = requires { { E::dim } -> std::convertible_to<std::size_t>; };
 
-/// Element type that declares its element family, its kinematic formulation and the support
-/// record of the pair: the static members element_family_kind, formulation_kind and
-/// family_formulation_audit_scope.
-///
-/// Model republishes them for such an element type; the type-erased handles, which may hold
-/// elements of several families, declare none. elem::Continuum, elem::Beam, elem::Shell and
-/// xfem::Continuum model it.
-///
-/// \tparam E  element type
-template <typename E>
-concept FamilyTagged = requires {
-    E::element_family_kind;
-    E::formulation_kind;
-    E::family_formulation_audit_scope;
-};
-
 /// Element that reads its displacements u_e from a local vector of the DM through
 /// gather(u_local).
 ///

@@ -1,11 +1,10 @@
 #pragma once
 
 /// \file
-/// Corotational formulation of the flat shell element MITCShellElement: the implementation
-/// kin::shell::detail::Corotational, the public tag kin::shell::Corotational (not available in
-/// fall_n 0.1, known limitation T2) and the traits that register them for the shell family. The
-/// corotational split of the element motion follows, in outline, Felippa and Haugen (2005) and
-/// Battini and Pacoste (2006).
+/// Corotational formulation of the flat shell element elem::Shell: the implementation
+/// kin::shell::detail::Corotational and the public tag kin::shell::Corotational (not available in
+/// fall_n 0.1, known limitation T2). The corotational split of the element motion follows, in
+/// outline, Felippa and Haugen (2005) and Battini and Pacoste (2006).
 
 #include <array>
 #include <cstddef>
@@ -18,7 +17,6 @@
 #include <fall_n/kin/shell/Formulation.hh>
 #include <fall_n/kin/shell/SmallRotation.hh>
 #include <fall_n/kin/shell/jacobian.hh>
-#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin::shell {
 
@@ -203,7 +201,7 @@ struct Corotational {
 
     /// Local DOFs u_loc = T·u without removal of the rigid motion, as in SmallRotation.
     ///
-    /// MITCShellElement calls the five-argument overload whenever is_linear is false, so it does
+    /// elem::Shell calls the five-argument overload whenever is_linear is false, so it does
     /// not call this one.
     ///
     /// \tparam TotalDofs  number of element DOFs, 6 per node
@@ -344,47 +342,7 @@ private:
 /// element that names it as its formulation fails to compile. Use kin::shell::SmallRotation.
 struct Corotational : detail::Corotational {};
 
-
 static_assert(Formulation<detail::Corotational>);
-
-/// detail::Corotational is the corotational formulation of the shell family.
-template <>
-struct ShellKinematicFormulationTraits<detail::Corotational> {
-    /// Kind of the formulation: corotational.
-    static constexpr FormulationKind formulation_kind =
-        FormulationKind::corotational;
-    /// Scope record of the shell family for this kind.
-    static constexpr FamilyFormulationAuditScope audit_scope =
-        canonical_family_formulation_audit_scope(
-            ElementFamilyKind::shell_2d,
-            formulation_kind);
-};
+static_assert(Formulation<Corotational>);
 
 }  // namespace fall_n::kin::shell
-
-namespace fall_n::kin {
-
-/// Registers detail::Corotational as available to the shell family, with its scope record.
-template <>
-struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::shell_2d, shell::detail::Corotational> {
-    /// True: MITCShellElement accepts the implementation type.
-    static constexpr bool available = true;
-    /// Scope record taken from ShellKinematicFormulationTraits.
-    static constexpr FamilyFormulationAuditScope audit_scope =
-        shell::ShellKinematicFormulationTraits<shell::detail::Corotational>::audit_scope;
-};
-
-/// Registers the tag kin::shell::Corotational with the scope record of its implementation.
-///
-/// The tag passes the family constraint of the element so that the element's own
-/// static_assert, which names limitation T2, is the diagnostic the user sees.
-template <>
-struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::shell_2d, shell::Corotational> {
-    /// True, so that the tag reaches the static_assert of MITCShellElement.
-    static constexpr bool available = true;
-    /// Scope record of the implementation detail::Corotational.
-    static constexpr FamilyFormulationAuditScope audit_scope =
-        shell::ShellKinematicFormulationTraits<shell::detail::Corotational>::audit_scope;
-};
-
-}  // namespace fall_n::kin

@@ -3,9 +3,8 @@
 /// \file
 /// Corotational kinematics of the 2-node beam element, kin::beam::Corotational, with exponential
 /// and logarithmic maps and a consistent tangent, with its State<3> and Kinematics<2|3>
-/// specializations, its BeamKinematicFormulationTraits record and its registration for the
-/// beam_1d family. Implements [Crisfield1991_NLFEA_Vol1, Sec. 7.3] in 2D and Battini and Pacoste
-/// (2002) in 3D.
+/// specializations. Implements [Crisfield1991_NLFEA_Vol1, Sec. 7.3] in 2D and Battini and
+/// Pacoste (2002) in 3D.
 
 #include <array>
 #include <cstddef>
@@ -18,7 +17,6 @@
 #include <fall_n/kin/beam/Axes.hh>
 #include <fall_n/kin/beam/SmallRotation.hh>
 #include <fall_n/kin/beam/detail/rotation.hh>
-#include <fall_n/kin/detail/scope.hh>
 
 namespace fall_n::kin::beam {
 
@@ -475,31 +473,4 @@ struct Corotational::Kinematics<3> {
 static_assert(Formulation<Corotational, 2>);
 static_assert(Formulation<Corotational, 3>);
 
-/// The corotational beam is a corotational formulation.
-template <>
-struct BeamKinematicFormulationTraits<Corotational> {
-    /// Formulation kind: corotational.
-    static constexpr FormulationKind formulation_kind =
-        FormulationKind::corotational;
-    /// Declared support scope of this formulation for the beam_1d family.
-    static constexpr FamilyFormulationAuditScope audit_scope =
-        canonical_family_formulation_audit_scope(
-            ElementFamilyKind::beam_1d,
-            formulation_kind);
-};
-
 }  // namespace fall_n::kin::beam
-
-namespace fall_n::kin {
-
-/// Registers Corotational as a kinematic formulation of the beam_1d element family.
-template <>
-struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::beam_1d, beam::Corotational> {
-    /// The formulation can be used with the beam_1d family.
-    static constexpr bool available = true;
-    /// Declared support scope, taken from BeamKinematicFormulationTraits.
-    static constexpr FamilyFormulationAuditScope audit_scope =
-        beam::BeamKinematicFormulationTraits<beam::Corotational>::audit_scope;
-};
-
-}  // namespace fall_n::kin

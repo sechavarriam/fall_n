@@ -1,6 +1,6 @@
 // Tests the continuum constitutive interface: constitutive kinematics per formulation,
 // direct continuum and spatial overloads of hyperelastic relations and erased materials,
-// formulation audit traits, and configuration point semantics.
+// formulation traits, and configuration point semantics.
 
 #include <cmath>
 #include <cstddef>
@@ -13,7 +13,6 @@
 #include <fall_n/math/stress.hh>
 #include <fall_n/math/strain.hh>
 #include <fall_n/kin/StrainMeasure.hh>
-#include <fall_n/kin/detail/scope.hh>
 #include <fall_n/kin/Measures.hh>
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/DamageProblem.hh>
@@ -56,12 +55,9 @@ TEST_CASE("constitutive kinematics for small strain") {
     CHECK(kin.kind == fall_n::kin::FormulationKind::small_strain);
     CHECK(kin.description_kind == fall_n::kin::KinematicDescriptionKind::linearized);
     CHECK(kin.assembly_configuration == fall_n::kin::ConfigurationKind::reference);
-    CHECK(kin.measure_pair_is_normatively_audited);
-    CHECK(kin.has_normatively_audited_work_conjugacy());
+    CHECK(kin.has_work_conjugate_measure_pair());
     CHECK(kin.virtual_work_compatibility == fall_n::kin::VirtualWorkCompatibilityKind::linearized_equivalent);
-    CHECK(kin.has_normatively_acceptable_virtual_work_semantics());
-    CHECK(kin.requires_finite_kinematics_scope_disclaimer());
-    CHECK(!kin.is_reference_finite_kinematics_path());
+    CHECK(!kin.has_exact_virtual_work_semantics());
     CHECK(max_abs_diff(kin.active_strain_voigt(), gp.strain) < 1e-14);
     CHECK(max_abs_diff(kin.infinitesimal.voigt_engineering(), gp.strain) < 1e-14);
     CHECK(max_abs_diff(kin.green_lagrange.voigt_engineering(), gp.strain) < 1e-14);
@@ -87,10 +83,8 @@ TEST_CASE("constitutive kinematics for total Lagrangian") {
     CHECK(kin.description_kind == fall_n::kin::KinematicDescriptionKind::material);
     CHECK((kin.strain_measure_configuration == fall_n::kin::ConfigurationKind::reference &&
         kin.stress_measure_configuration == fall_n::kin::ConfigurationKind::reference));
-    CHECK(kin.has_normatively_audited_work_conjugacy());
+    CHECK(kin.has_work_conjugate_measure_pair());
     CHECK(kin.has_exact_virtual_work_semantics());
-    CHECK(kin.is_reference_finite_kinematics_path());
-    CHECK(kin.has_validated_continuum_3d_formulation_path());
     CHECK(max_abs_diff(kin.green_lagrange.voigt_engineering(), E.voigt_engineering()) < 1e-14);
     CHECK(max_abs_diff(kin.active_strain_voigt(), E.voigt_engineering()) < 1e-14);
     CHECK(approx(kin.detF, F.determinant(), 1e-14));
@@ -117,11 +111,8 @@ TEST_CASE("constitutive kinematics for updated Lagrangian") {
     CHECK(kin.description_kind == fall_n::kin::KinematicDescriptionKind::spatial);
     CHECK((kin.strain_measure_configuration == fall_n::kin::ConfigurationKind::current &&
         kin.stress_measure_configuration == fall_n::kin::ConfigurationKind::current));
-    CHECK((kin.formulation_maturity == fall_n::kin::FormulationMaturity::partial &&
-        kin.has_normatively_audited_work_conjugacy()));
+    CHECK(kin.has_work_conjugate_measure_pair());
     CHECK(kin.has_exact_virtual_work_semantics());
-    CHECK(kin.requires_finite_kinematics_scope_disclaimer());
-    CHECK(!kin.is_reference_finite_kinematics_path());
     CHECK(max_abs_diff(kin.almansi.voigt_engineering(), e.voigt_engineering()) < 1e-14);
     CHECK(max_abs_diff(kin.active_strain_voigt(), e.voigt_engineering()) < 1e-14);
     CHECK(max_abs_diff(kin.green_lagrange.voigt_engineering(), E.voigt_engineering()) < 1e-14);
@@ -259,11 +250,7 @@ TEST_CASE("erased material spatial overload") {
     CHECK(max_abs_diff_m(mat.tangent(kin), c_ref.matrix()) < 1e-10);
 }
 
-TEST_CASE("kinematic formulation trait audit") {
-    CHECK(fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::maturity == fall_n::kin::FormulationMaturity::implemented);
-    CHECK(fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::maturity == fall_n::kin::FormulationMaturity::implemented);
-    CHECK(fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::maturity == fall_n::kin::FormulationMaturity::partial);
-    CHECK(fall_n::kin::KinematicFormulationTraits<fall_n::kin::detail::Corotational>::maturity == fall_n::kin::FormulationMaturity::partial);
+TEST_CASE("kinematic formulation traits") {
     CHECK((fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::conjugate_pair.is_work_conjugate() &&
         fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::conjugate_pair.is_work_conjugate() &&
         fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::conjugate_pair.is_work_conjugate()));
@@ -277,41 +264,8 @@ TEST_CASE("kinematic formulation trait audit") {
             fall_n::kin::VirtualWorkCompatibilityKind::unaudited_placeholder));
     CHECK((fall_n::kin::canonical_virtual_work_semantics(fall_n::kin::FormulationKind::total).is_exact() &&
         fall_n::kin::canonical_virtual_work_semantics(fall_n::kin::FormulationKind::updated).is_exact() &&
-        fall_n::kin::canonical_virtual_work_semantics(fall_n::kin::FormulationKind::small_strain).is_normatively_acceptable() &&
-        !fall_n::kin::canonical_virtual_work_semantics(fall_n::kin::FormulationKind::corotational).is_normatively_acceptable()));
-    CHECK((!fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::audit_scope.supports_finite_kinematics &&
-        fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::audit_scope.is_reference_finite_kinematics_path() &&
-        fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::audit_scope.requires_finite_kinematics_scope_disclaimer() &&
-        fall_n::kin::KinematicFormulationTraits<fall_n::kin::detail::Corotational>::audit_scope.has_runtime_path() &&
-        fall_n::kin::KinematicFormulationTraits<fall_n::kin::detail::Corotational>::audit_scope.requires_finite_kinematics_scope_disclaimer()));
-    CHECK((fall_n::kin::canonical_formulation_audit_scope(fall_n::kin::FormulationKind::total).is_reference_finite_kinematics_path() &&
-        fall_n::kin::canonical_formulation_audit_scope(fall_n::kin::FormulationKind::updated).has_validation_evidence() &&
-        fall_n::kin::canonical_formulation_audit_scope(fall_n::kin::FormulationKind::small_strain).requires_finite_kinematics_scope_disclaimer() &&
-        !fall_n::kin::canonical_formulation_audit_scope(fall_n::kin::FormulationKind::corotational).supports_finite_kinematics_normatively()));
-    CHECK((fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::family_audit_scope.is_reference_geometric_nonlinearity_path() &&
-        fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::family_audit_scope.requires_geometric_nonlinearity_scope_disclaimer() &&
-        fall_n::kin::canonical_family_formulation_audit_scope(fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::FormulationKind::corotational)
-            .is_reference_geometric_nonlinearity_path() &&
-        fall_n::kin::canonical_family_formulation_audit_scope(fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::FormulationKind::corotational)
-            .requires_geometric_nonlinearity_scope_disclaimer()));
-    CHECK((fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::TotalLagrangian> &&
-        fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::UpdatedLagrangian> &&
-        !fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::detail::Corotational> &&
-        fall_n::kin::FamilyReferenceGeometricNonlinearityKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::beam::Corotational> &&
-        fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::shell::detail::Corotational> &&
-        !fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::TotalLagrangian>));
-    CHECK((fall_n::kin::canonical_family_formulation_audit_table().size() == 12 &&
-        fall_n::kin::count_normatively_supported_family_formulations(fall_n::kin::ElementFamilyKind::continuum_solid_3d) == 3 &&
-        fall_n::kin::count_normatively_supported_family_formulations(fall_n::kin::ElementFamilyKind::beam_1d) == 2 &&
-        fall_n::kin::count_normatively_supported_family_formulations(fall_n::kin::ElementFamilyKind::shell_2d) == 2 &&
-        fall_n::kin::find_family_linear_reference_path(fall_n::kin::ElementFamilyKind::continuum_solid_3d).has_value() &&
-        fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::continuum_solid_3d).has_value() &&
-        fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::continuum_solid_3d)
-            ->formulation_kind == fall_n::kin::FormulationKind::total &&
-        fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::beam_1d).has_value() &&
-        fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::beam_1d)
-            ->formulation_kind == fall_n::kin::FormulationKind::corotational &&
-        !fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::shell_2d).has_value()));
+        !fall_n::kin::canonical_virtual_work_semantics(fall_n::kin::FormulationKind::small_strain).is_exact() &&
+        !fall_n::kin::canonical_virtual_work_semantics(fall_n::kin::FormulationKind::corotational).is_exact()));
 }
 
 TEST_CASE("configuration points and motion semantics") {

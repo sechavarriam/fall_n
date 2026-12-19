@@ -209,10 +209,6 @@ static_assert(!mat::EquivalentPlasticStrain<mat::Strain<6>>);
 
 static_assert(elem::Dimensional<Truss3>);
 static_assert(!elem::Dimensional<Bare>);
-static_assert(elem::FamilyTagged<SolidElement>);
-static_assert(elem::FamilyTagged<Beam3>);
-static_assert(elem::FamilyTagged<Shell>);
-static_assert(!elem::FamilyTagged<elem::FEM_Element>);
 
 static_assert(elem::LocalKernel<SolidElement>);
 static_assert(!elem::LocalKernel<Bare>);

@@ -68,17 +68,6 @@ public:
     static constexpr std::size_t ndof = (Dim == 2) ? 3 : 6;
     /// Kinematic formulation of the element, KinematicPolicy.
     using kinematics_type = KinematicPolicy;
-    /// Element family of the element, beam_1d, as the formulation registry knows it.
-    static constexpr fall_n::kin::ElementFamilyKind element_family_kind =
-        fall_n::kin::ElementFamilyKind::beam_1d;
-    /// Formulation kind of KinematicPolicy (small_strain for SmallRotation, corotational for
-    /// Corotational), from its traits.
-    static constexpr fall_n::kin::FormulationKind formulation_kind =
-        fall_n::kin::beam::BeamKinematicFormulationTraits<KinematicPolicy>::formulation_kind;
-    /// Support level and test evidence of KinematicPolicy for the beam_1d family, from its
-    /// traits.
-    static constexpr fall_n::kin::FamilyFormulationAuditScope family_formulation_audit_scope =
-        fall_n::kin::beam::BeamKinematicFormulationTraits<KinematicPolicy>::audit_scope;
 
 private:
     /// Spatial dimension Dim.
