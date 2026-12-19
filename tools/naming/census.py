@@ -48,6 +48,8 @@ GCC_ONLY = ("-fconcepts-diagnostics-depth", "-Wa,", "-fno-semantic-interposition
             "-flto", "-Wno-maybe-uninitialized", "-fmax-errors", "-Werror")
 SOURCE = re.compile(r"\.(hh|hpp|h|cpp|cc|cxx)$")
 SKIP = ("tests/support/doctest.h",)
+# Units of the compile checks (fall_n_compile_fail), which must not compile.
+SKIP_UNITS = re.compile(r"(^|/)tests/[^/]+/rejects/")
 PROBE = ("template <bool V, int F, int L, int O, class U>\n"
          "consteval bool fall_n_census_probe() { return V; }\n")
 
@@ -264,6 +266,7 @@ def cmd_record(a):
         db, real_root = configure(copy), copy_root
     else:
         db = json.load(open(a.db, encoding="utf-8"))
+    db = [e for e in db if not SKIP_UNITS.search(e["file"].replace("\\", "/"))]
     if a.files:
         want = [w.replace("\\", "/") for w in a.files]
         db = [e for e in db if any(e["file"].replace("\\", "/").endswith(w) for w in want)]
