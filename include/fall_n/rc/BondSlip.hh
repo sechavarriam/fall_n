@@ -75,20 +75,19 @@ inline double lagrange_1d(int n, int i, double t) noexcept
 /// for η_a = 0 or ζ_a = 0 [Hughes2000_FEMlinearStaticDynamic]. It repeats the basis of
 /// mesh::Serendipity<3, 3, 2>.
 ///
-/// \param i0, i1, i2      grid offsets of the node in the cell along local x, y and z, each in
-///                        {0, 1, 2} [-]
-/// \param xi, eta, zeta   natural coordinates ξ, η, ζ ∈ [−1, 1] of the evaluation point [-]
+/// \param offset  grid offsets (i0, i1, i2) of the node in the cell along local x, y and z, each
+///                in {0, 1, 2} [-]
+/// \param point   natural coordinates (ξ, η, ζ) ∈ [−1, 1]³ of the evaluation point, the
+///                NaturalArray of mesh::Serendipity [-]
 /// \return N_a(ξ, η, ζ) [-]
 /// \pre at most one offset equals 1 (not checked); face and body offsets are not serendipity
 ///      nodes and give a meaningless value
-inline double hex20_shape(
-    int i0,
-    int i1,
-    int i2,
-    double xi,
-    double eta,
-    double zeta) noexcept
+[[nodiscard]] inline double hex20_shape(
+    std::array<int, 3> offset,
+    const std::array<double, 3>& point) noexcept
 {
+    const auto [i0, i1, i2] = offset;
+    const auto [xi, eta, zeta] = point;
     const double xn = static_cast<double>(i0) - 1.0;
     const double yn = static_cast<double>(i1) - 1.0;
     const double zn = static_cast<double>(i2) - 1.0;
@@ -156,7 +155,7 @@ inline std::vector<std::pair<PetscInt, double>> host_weights(
 
                 const double Ni = is_serendipity
                     ? hex20_shape(
-                          i0, i1, i2, emb.xi, emb.eta, emb.zeta)
+                          {i0, i1, i2}, {emb.xi, emb.eta, emb.zeta})
                     : lagrange_1d(n_per, i0, emb.xi) *
                           lagrange_1d(
                               n_per, i1, emb.eta) *

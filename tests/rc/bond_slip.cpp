@@ -1,6 +1,9 @@
-// Tests the penalty coupling law: linear default and the plain and adaptive bond-slip regularizations.
+// Tests the penalty coupling law (linear default, plain and adaptive bond-slip regularizations)
+// and the serendipity basis of the bar-to-host ties.
 
+#include <array>
 #include <cmath>
+#include <vector>
 
 #include "doctest.h"
 
@@ -93,4 +96,35 @@ TEST_CASE("adaptive bond-slip regularization grows the reference and degrades th
     const double fd_tangent = (plus.force - minus.force) / (2.0 * h);
 
     CHECK(std::abs(fd_tangent - large.tangent) < 1.0e-1);
+}
+
+TEST_CASE("the 20-node shape functions of the ties interpolate the nodes and sum to one") {
+    // serendipity nodes: grid offsets with at most one offset equal to 1
+    std::vector<std::array<int, 3>> nodes;
+    for (int i2 = 0; i2 < 3; ++i2) {
+        for (int i1 = 0; i1 < 3; ++i1) {
+            for (int i0 = 0; i0 < 3; ++i0) {
+                if ((i0 == 1) + (i1 == 1) + (i2 == 1) <= 1) {
+                    nodes.push_back({i0, i1, i2});
+                }
+            }
+        }
+    }
+    REQUIRE(nodes.size() == 20);
+
+    // N_a at node b is the Kronecker delta
+    for (const auto& a : nodes) {
+        for (const auto& b : nodes) {
+            const std::array<double, 3> at{b[0] - 1.0, b[1] - 1.0, b[2] - 1.0};
+            CHECK(fall_n::rc::detail::hex20_shape(a, at) == (a == b ? 1.0 : 0.0));
+        }
+    }
+
+    // the functions sum to one inside the cell
+    const std::array<double, 3> point{0.3, -0.7, 0.45};
+    double sum = 0.0;
+    for (const auto& a : nodes) {
+        sum += fall_n::rc::detail::hex20_shape(a, point);
+    }
+    CHECK(near(sum, 1.0, 1.0e-14));
 }
