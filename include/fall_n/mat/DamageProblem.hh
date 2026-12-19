@@ -277,6 +277,26 @@ concept TensorGradientDriver = requires(const DrivingForceT& driving, const X& x
     driving.gradient(x);
 };
 
+/// Constants of ExponentialDamageEvolution, in the units of the driving force (strain for
+/// PositiveStrainNorm).
+///
+/// The fields follow the order of use: the threshold, the softening scale and the residual
+/// stiffness. The defaults are not calibrated to a material. κ₀ = 10⁻⁴ is of the order of the
+/// tensile cracking strain f_t/E of normal-strength concrete, and r = 10⁻⁸ keeps g(d) > 0, and
+/// with it a nonsingular tangent, at d = 1.
+struct DamageParameters {
+    /// Damage threshold κ₀ [-]; 10⁻⁴ by default.
+    double kappa0{1.0e-4};
+    /// Softening scale κ_f > 0 [-]; 5·10⁻³ by default. damage() and damage_derivative() use
+    /// max(κ_f, 10⁻¹⁶).
+    double kappa_f{5.0e-3};
+    /// Residual stiffness ratio r in [0, 1] [-]; 10⁻⁸ by default.
+    double residual{1.0e-8};
+
+    /// Memberwise equality.
+    [[nodiscard]] constexpr bool operator==(const DamageParameters&) const = default;
+};
+
 /// Exponential damage evolution d(κ) with a quadratic degradation function g(d).
 ///
 ///     d(κ) = 0 for κ ≤ κ₀,   d(κ) = 1 − exp(−(κ − κ₀)/κ_f) for κ > κ₀
@@ -298,24 +318,18 @@ concept TensorGradientDriver = requires(const DrivingForceT& driving, const X& x
 /// [BazantOh1983_CrackBandConcrete] [PijaudierCabotBazant1987_NonlocalDamage].
 class ExponentialDamageEvolution {
 public:
-    /// Evolution with threshold κ₀, softening scale κ_f and residual stiffness ratio r.
+    /// Evolution with the defaults of DamageParameters.
+    constexpr ExponentialDamageEvolution() noexcept = default;
+
+    /// Evolution with threshold κ₀, softening scale κ_f and residual stiffness ratio r, for
+    /// example ExponentialDamageEvolution{{.kappa0 = 0.02, .kappa_f = 0.05}}.
     ///
-    /// The defaults are not calibrated to a material. κ₀ = 10⁻⁴ is of the order of the tensile
-    /// cracking strain f_t/E of normal-strength concrete, and r = 10⁻⁸ keeps g(d) > 0, and with
-    /// it a nonsingular tangent, at d = 1.
-    ///
-    /// \param kappa0              threshold κ₀ [-]
-    /// \param kappa_f             softening scale κ_f [-]; damage() and damage_derivative() use
-    ///                            max(κ_f, 10⁻¹⁶)
-    /// \param residual_stiffness  residual stiffness ratio r [-]
-    /// \pre                       κ_f > 0 and 0 ≤ r ≤ 1 (not checked)
-    constexpr ExponentialDamageEvolution(
-        double kappa0 = 1.0e-4,
-        double kappa_f = 5.0e-3,
-        double residual_stiffness = 1.0e-8) noexcept
-        : kappa0_{kappa0}
-        , kappa_f_{kappa_f}
-        , residual_stiffness_{residual_stiffness}
+    /// \param parameters  κ₀, κ_f and r
+    /// \pre κ_f > 0 and 0 ≤ r ≤ 1 (not checked)
+    constexpr explicit ExponentialDamageEvolution(const DamageParameters& parameters) noexcept
+        : kappa0_{parameters.kappa0}
+        , kappa_f_{parameters.kappa_f}
+        , residual_stiffness_{parameters.residual}
     {}
 
     /// Damage threshold κ₀ [-].

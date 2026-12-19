@@ -6,6 +6,7 @@
 #include "doctest.h"
 
 #include <fall_n/mat/CyclicCrackBand3D.hh>
+#include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/FixedCrackBand3D.hh>
@@ -153,4 +154,20 @@ TEST_CASE("PlasticityParameters defaults are zero and reach the J2 law") {
     CHECK_THROWS_AS(
         (fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>{fall_n::mat::PlasticityParameters{}}),
         std::invalid_argument);
+}
+
+TEST_CASE("DamageParameters defaults are those of the exponential damage evolution") {
+    CHECK(fall_n::mat::DamageParameters{}
+          == fall_n::mat::DamageParameters{.kappa0 = 1.0e-4, .kappa_f = 5.0e-3, .residual = 1.0e-8});
+
+    constexpr fall_n::mat::ExponentialDamageEvolution defaults{};
+    static_assert(defaults.threshold() == 1.0e-4);
+    static_assert(defaults.softening_scale() == 5.0e-3);
+    static_assert(defaults.residual_stiffness() == 1.0e-8);
+
+    constexpr fall_n::mat::ExponentialDamageEvolution given{
+        {.kappa0 = 0.02, .kappa_f = 0.05, .residual = 1.0e-6}};
+    static_assert(given.threshold() == 0.02);
+    static_assert(given.softening_scale() == 0.05);
+    static_assert(given.residual_stiffness() == 1.0e-6);
 }

@@ -117,7 +117,8 @@ static_assert(ProblemSolver<
 [[nodiscard]] DamageRelation make_relation() {
     const auto model = NeoHookean<3>::from_E_nu(30000.0, 0.20);
     const auto evolution =
-        fall_n::mat::ExponentialDamageEvolution{0.020, 0.050, 1.0e-6};
+        fall_n::mat::ExponentialDamageEvolution{{.kappa0 = 0.020, .kappa_f = 0.050,
+                                                 .residual = 1.0e-6}};
     return DamageRelation{model, PositiveStrainNorm<3>{}, evolution};
 }
 
@@ -468,7 +469,7 @@ TEST_CASE("the local problem records the history of a step whose damage does not
     const DamageRelation brittle{
         NeoHookean<3>::from_E_nu(30000.0, 0.20),
         PositiveStrainNorm<3>{},
-        ExponentialDamageEvolution{0.020, 1.0e-4, 1.0e-6}};
+        ExponentialDamageEvolution{{.kappa0 = 0.020, .kappa_f = 1.0e-4, .residual = 1.0e-6}}};
     using Algorithm = ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, Newton<8>>;
 
     const auto check_history = [&](const DamageRelation& law,
@@ -515,7 +516,8 @@ struct AlmansiTrace {
 
 TEST_CASE("a strain object reaches the driver with F, det F and e of that strain") {
     const auto model = NeoHookean<3>::from_E_nu(30000.0, 0.20);
-    const ExponentialDamageEvolution evolution{0.020, 0.050, 1.0e-6};
+    const ExponentialDamageEvolution evolution{{.kappa0 = 0.020, .kappa_f = 0.050,
+                                                .residual = 1.0e-6}};
 
     // Stretches 1.10, 1.02 and 0.97 with a shear: F is not diagonal, and E comes from F.
     fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
