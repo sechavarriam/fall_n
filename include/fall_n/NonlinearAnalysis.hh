@@ -13,6 +13,7 @@
 #include <format>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -63,7 +64,7 @@ namespace fall_n {
 /// (begin_incremental, then step, step_to or step_n; or solve_incremental) advances p from 0
 /// to 1 through a control law that models solve::Control (load control by default) and sets
 /// f_ext and the prescribed values for each p. A sub-increment whose profiles all fail is
-/// bisected up to max_bisections levels; with StepOptions on, a requested step is also cut
+/// bisected up to max_bisections levels; with solve::AdaptiveSteps, a requested step is also cut
 /// back; a requested step that still fails is undone as a whole. Continuation kernels outside
 /// SNES (regularized Newton, energy minimization, bordered Newton) reuse the assembly through
 /// apply_control, assemble_residual, assemble_K_T, revert and accept.
@@ -209,29 +210,6 @@ public:
         double residual_limit{0.0};
     };
 
-    /// Settings of the adaptive increment of the incremental path.
-    ///
-    /// Off by default: a requested step is then tried whole, with bisection only. When on, a
-    /// requested step is split into sub-increments of size Δp (time_step()), clamped to
-    /// [min_dt, max_dt]. A sub-increment that fails after bisection is retried with its size
-    /// times cut_factor, at most max_cuts times per requested step. After a step, Δp grows by
-    /// grow_factor once easy_steps easy steps have come in a row, and after a hard step it
-    /// becomes the size of the last sub-increment. A step is easy when its SNES iterations per
-    /// accepted sub-increment are at most easy_iter, and hard when they are at least hard_iter
-    /// or when it needed a cut or a bisection.
-    struct StepOptions {
-        bool enabled{false};      ///< switch of the adaptive increment
-        /// Smallest Δp [-]; 0 selects Δp₀ · 2^−(max_bisections+3), and at least 1e-12.
-        double min_dt{0.0};
-        double max_dt{0.0};       ///< largest Δp [-]; 0 selects Δp₀ = 1 / num_steps
-        double cut_factor{0.5};   ///< factor on Δp after a failed sub-increment [-], in (0, 1)
-        double grow_factor{1.25}; ///< factor on Δp after easy_steps easy steps [-], above 1
-        int max_cuts{8};          ///< cutbacks allowed per requested step
-        int easy_iter{6};         ///< iterations per sub-increment at or below which a step is easy
-        int hard_iter{12};        ///< iterations per sub-increment at or above which it is hard
-        int easy_steps{2};        ///< easy steps in a row before Δp grows (at least 1 is used)
-    };
-
 private:
 
     /// Step callback: (number of steps taken, p, model), after every accepted requested step.
@@ -264,7 +242,8 @@ private:
     /// true: accepted steps commit the material state; false: they only update the model.
     bool          commit_rule_{true};
     bool          log_{true};          ///< emit the step trace through util::Log
-    StepOptions step_options_{};       ///< adaptive increment settings
+    /// Adaptive increment of the requested steps; empty, the default, for none.
+    std::optional<solve::AdaptiveSteps> step_options_{};
     double        dt0_{0.0};           ///< increment set by begin_incremental, Δp₀ [-]
     int           easy_streak_{0};     ///< easy steps in a row
     /// Persistent director of step_to and step_n; empty for none.
@@ -353,15 +332,16 @@ private:
 
     /// Smallest increment Δp [-] of the adaptive increment.
     ///
-    /// 0 without StepOptions; min_dt when positive; otherwise Δp₀ · 2^−(max_bisections+3),
-    /// three halvings finer than bisection alone reaches, and at least 1e-12.
+    /// 0 without an adaptive increment; its min_dt when given; otherwise
+    /// Δp₀ · 2^−(max_bisections+3), three halvings finer than bisection alone reaches, and at
+    /// least 1e-12.
     [[nodiscard]] double min_time_step() const noexcept
     {
-        if (!step_options_.enabled) {
+        if (!step_options_) {
             return 0.0;
         }
-        if (step_options_.min_dt > 0.0) {
-            return step_options_.min_dt;
+        if (step_options_->min_dt) {
+            return *step_options_->min_dt;
         }
         const auto bisection_floor =
             std::ldexp(dt0_ > 0.0 ? dt0_ : dt_,
@@ -371,27 +351,27 @@ private:
 
     /// Largest increment Δp [-] of the adaptive increment.
     ///
-    /// 1 without StepOptions; max_dt when positive; otherwise Δp₀, or 1 before
+    /// 1 without an adaptive increment; its max_dt when given; otherwise Δp₀, or 1 before
     /// begin_incremental.
     [[nodiscard]] double max_time_step() const noexcept
     {
-        if (!step_options_.enabled) {
+        if (!step_options_) {
             return 1.0;
         }
-        if (step_options_.max_dt > 0.0) {
-            return step_options_.max_dt;
+        if (step_options_->max_dt) {
+            return *step_options_->max_dt;
         }
         return dt0_ > 0.0 ? dt0_ : 1.0;
     }
 
-    /// Clamps an increment to [min_time_step(), max_time_step()] when StepOptions are on.
+    /// Clamps an increment to [min_time_step(), max_time_step()] with an adaptive increment.
     ///
-    /// Without StepOptions it returns the value unchanged.
+    /// Without one it returns the value unchanged.
     ///
     /// \pre min_time_step() ≤ max_time_step(), for std::clamp (not checked)
     [[nodiscard]] double clamp_time_step(double value) const noexcept
     {
-        if (!step_options_.enabled) {
+        if (!step_options_) {
             return value;
         }
         return std::clamp(
@@ -628,7 +608,7 @@ private:
 
     /// Sets Δp for the next requested step from the work of the one just accepted.
     ///
-    /// Only with StepOptions on. The iterations per sub-increment are
+    /// Only with an adaptive increment. The iterations per sub-increment are
     /// num_iter / max(num_substeps, 1) of report(). A hard step (a cutback, a bisection, or at
     /// least hard_iter iterations) sets Δp to the clamped size of its last sub-increment and
     /// resets the streak. An easy step (at most easy_iter iterations) extends the streak; when
@@ -642,9 +622,10 @@ private:
         double final_substep_size,
         bool used_cutback)
     {
-        if (!step_options_.enabled) {
+        if (!step_options_) {
             return;
         }
+        const solve::AdaptiveSteps& adaptive = *step_options_;
 
         const auto accepted_substeps = std::max(
             report_.num_substeps,
@@ -658,7 +639,7 @@ private:
             report_.bisection_depth > 0 ||
             average_newton_iterations >=
                 static_cast<double>(
-                    step_options_.hard_iter)) {
+                    adaptive.hard_iter)) {
             dt_ = clamp_time_step(final_substep_size);
             easy_streak_ = 0;
             return;
@@ -666,13 +647,13 @@ private:
 
         if (average_newton_iterations <=
             static_cast<double>(
-                step_options_.easy_iter)) {
+                adaptive.easy_iter)) {
             ++easy_streak_;
             if (easy_streak_ >=
-                std::max(step_options_.easy_steps, 1)) {
+                std::max(adaptive.easy_steps, 1)) {
                 dt_ = clamp_time_step(
                     std::max(dt_, final_substep_size) *
-                    step_options_.grow_factor);
+                    adaptive.grow_factor);
                 easy_streak_ = 0;
                 return;
             }
@@ -1573,8 +1554,8 @@ public:
     /// f_ext and the prescribed values, and SNES solves R(u) = 0 from the previous accepted
     /// u [Crisfield1991_NLFEA_Vol1]. A sub-increment [p_a, p_b] whose profiles all fail is
     /// undone and split into [p_a, p_m] and [p_m, p_b], p_m = (p_a + p_b)/2, recursively up to
-    /// max_bisections levels; with StepOptions on, the step is also cut back. The run stops at
-    /// the first requested step that still fails, which is undone as a whole.
+    /// max_bisections levels; with an adaptive increment, the step is also cut back. The run
+    /// stops at the first requested step that still fails, which is undone as a whole.
     ///
     /// Examples: `solve_incremental({.count = 10})`;
     /// `solve_incremental({.count = 20, .max_bisections = 4}, solve::LoadControl{})`;
@@ -1788,8 +1769,8 @@ private:
 
     /// Advances one requested step, from time() to requested_target clamped to [time(), 1].
     ///
-    /// It takes a checkpoint first. Without StepOptions the whole interval goes to
-    /// bisect_step. With them, it advances in sub-increments of the clamped Δp and, when one
+    /// It takes a checkpoint first. Without an adaptive increment the whole interval goes to
+    /// bisect_step. With one, it advances in sub-increments of the clamped Δp and, when one
     /// fails, retries it with its size times cut_factor (at most max_cuts times, never below
     /// min_time_step, and only while the clamped size still shrinks). A step that still
     /// fails is undone as a whole (restore) and reported not converged. A step that succeeds
@@ -1810,7 +1791,7 @@ private:
 
         const auto outer_checkpoint = checkpoint();
         double local_increment = outer_target - time_;
-        if (step_options_.enabled) {
+        if (step_options_) {
             local_increment = std::min(
                 clamp_time_step(std::max(dt_, min_time_step())),
                 local_increment);
@@ -1828,8 +1809,8 @@ private:
                 continue;
             }
 
-            if (!step_options_.enabled ||
-                cutbacks_used >= step_options_.max_cuts) {
+            if (!step_options_ ||
+                cutbacks_used >= step_options_->max_cuts) {
                 restore(outer_checkpoint);
                 report_.converged = false;
                 model_->update_strains();
@@ -1838,7 +1819,7 @@ private:
 
             const double next_increment =
                 clamp_time_step(
-                    local_increment * step_options_.cut_factor);
+                    local_increment * step_options_->cut_factor);
             if (next_increment >= local_increment - tol ||
                 next_increment < min_time_step() - tol) {
                 restore(outer_checkpoint);
@@ -1856,7 +1837,7 @@ private:
                 next_increment,
                 outer_target - time_,
                 cutbacks_used,
-                step_options_.max_cuts);
+                step_options_->max_cuts);
             local_increment = next_increment;
         }
 
@@ -2072,17 +2053,20 @@ public:
 
     /// Sets the increment Δp of the next requested step [-].
     ///
-    /// The value is not checked; with StepOptions on it is clamped when used.
+    /// The value is not checked; with an adaptive increment it is clamped when used.
     void set_time_step(double dp) { dt_ = dp; }
 
-    /// Sets the adaptive increment settings (StepOptions).
-    void set_step_options(StepOptions settings)
+    /// Sets the adaptive increment of the requested steps; std::nullopt switches it off.
+    ///
+    /// \param settings  bounds, factors and thresholds of the increment, for example
+    ///                  solve::AdaptiveSteps{}; empty for none, the default
+    void set_step_options(std::optional<solve::AdaptiveSteps> settings)
     {
         step_options_ = std::move(settings);
     }
 
-    /// Adaptive increment settings.
-    [[nodiscard]] const StepOptions&
+    /// Adaptive increment of the requested steps; empty when it is off.
+    [[nodiscard]] const std::optional<solve::AdaptiveSteps>&
     step_options() const noexcept
     {
         return step_options_;

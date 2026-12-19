@@ -533,16 +533,36 @@ TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
 
     // Requested-step cutback after the failed step: the increment is halved and the
     // two halves are taken in turn.
+    Outcome adaptive;
     {
         BarPair cut;
-        TrussSolver::StepOptions adaptation;
-        adaptation.enabled = true;
-        cut.solver->set_step_options(adaptation);
+        // the analysis starts without an adaptive increment
+        CHECK_FALSE(cut.solver->step_options().has_value());
+        cut.solver->set_step_options(fall_n::solve::AdaptiveSteps{});
         const bool solved = cut.solver->solve_incremental({.count = 1, .max_bisections = 0});
         CHECK(solved);
         const auto& diagnostics = cut.solver->report();
         CHECK(diagnostics.num_failures == 1);
         CHECK(diagnostics.num_substeps == 2);
-        if (solved) check_same_path("cutback", observe(*cut.solver), reference);
+        adaptive = observe(*cut.solver);
+        if (solved) check_same_path("cutback", adaptive, reference);
+    }
+
+    // The empty bounds of the increment are the automatic ones: written out, Δp₀ = 1/count = 1
+    // as the largest and Δp₀ · 2^−(max_bisections+3) = 1/8 as the smallest, they give the same
+    // run bit for bit.
+    {
+        BarPair bounded;
+        bounded.solver->set_step_options(
+            fall_n::solve::AdaptiveSteps{.min_dt = 0.125, .max_dt = 1.0});
+        REQUIRE(bounded.solver->step_options().has_value());
+        const bool solved = bounded.solver->solve_incremental({.count = 1, .max_bisections = 0});
+        CHECK(solved);
+        CHECK(bounded.solver->report().num_failures == 1);
+        CHECK(bounded.solver->report().num_substeps == 2);
+        const Outcome written = observe(*bounded.solver);
+        CHECK(compare(written.displacement, adaptive.displacement).identical);
+        CHECK(compare(written.residuals, adaptive.residuals).identical);
+        CHECK(compare(written.tangent, adaptive.tangent).identical);
     }
 }
