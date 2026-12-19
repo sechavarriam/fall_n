@@ -49,18 +49,14 @@ namespace fall_n::elem {
 /// \tparam BeamPolicy       section constitutive space mat::Timoshenko2D or mat::Timoshenko3D
 ///                          (a mat::BeamSpace)
 /// \tparam Dim              spatial dimension, 2 or 3 (default BeamPolicy::dim)
-/// \tparam KinematicPolicy  beam formulation that models kin::beam::Formulation and is
-///                          registered as supported for the beam_1d family (default
-///                          kin::beam::SmallRotation)
+/// \tparam KinematicPolicy  beam formulation that models kin::beam::Formulation in Dim
+///                          dimensions (default kin::beam::SmallRotation)
 /// \tparam AsmPolicy        assembly policy; the element stores an instance and does not call it
 template <typename BeamPolicy,
           std::size_t Dim = BeamPolicy::dim,
           typename KinematicPolicy = fall_n::kin::beam::SmallRotation,
           typename AsmPolicy = assembly::DirectAssembly>
-    requires fall_n::kin::beam::Formulation<KinematicPolicy> &&
-             fall_n::kin::FamilyNormativelySupportedKinematicPolicy<
-                 fall_n::kin::ElementFamilyKind::beam_1d,
-                 KinematicPolicy>
+    requires fall_n::kin::beam::Formulation<KinematicPolicy, Dim>
 class Beam {
 
     // ========================= Types =========================================

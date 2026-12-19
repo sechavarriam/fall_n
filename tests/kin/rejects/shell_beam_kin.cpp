@@ -1,6 +1,6 @@
-// elem::Shell accepts only the formulations that the shell_2d family supports
-// (kin::FamilyNormativelySupportedKinematicPolicy). kin::beam::Corotational has the two flags of
-// kin::shell::Formulation but is a beam formulation, registered for no shell.
+// elem::Shell accepts only the formulations that model kin::shell::Formulation, the members the
+// element calls. kin::beam::Corotational is a beam formulation: it has is_linear but no
+// make_axes of a shell cell.
 
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/kin.hh>

@@ -1,6 +1,5 @@
-// elem::Continuum accepts only the formulations registered with a run-time path for the
-// continuum_solid_3d family (kin::FamilyRuntimeKinematicPolicy). A shell formulation is not
-// registered for that family.
+// elem::Continuum accepts only the formulations that model kin::Formulation, the members the
+// element calls. A shell formulation has no b_matrix, evaluate or is_spatial of a continuum.
 
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/kin.hh>

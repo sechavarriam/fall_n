@@ -472,7 +472,8 @@ struct Corotational::Kinematics<3> {
     double l{0.0};                          ///< current chord length l [L]
 };
 
-static_assert(Formulation<Corotational>);
+static_assert(Formulation<Corotational, 2>);
+static_assert(Formulation<Corotational, 3>);
 
 /// The corotational beam is a corotational formulation.
 template <>

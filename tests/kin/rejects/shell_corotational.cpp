@@ -1,6 +1,6 @@
 // kin::shell::Corotational is kept out of the public surface (known limitation T2): its tension
-// stiffness does not have the units of the element tangent. The tag passes the family
-// constraint of elem::Shell so that the static_assert that names the limitation is the
+// stiffness does not have the units of the element tangent. The tag models
+// kin::shell::Formulation, so the static_assert of elem::Shell that names the limitation is the
 // diagnostic.
 
 #include <fall_n/elem/Shell.hh>

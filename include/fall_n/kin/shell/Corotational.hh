@@ -338,15 +338,11 @@ private:
 /// Known limitation T2: the implementation (kin::shell::detail::Corotational) adds a
 /// tension stiffness that is a tension-only heuristic whose units ([F/L²]) do not match the rest
 /// of the element tangent ([F/L]); detail::Corotational::tension_stiffness explains both. Until
-/// it is corrected (planned for 0.2, see docs/future-changes), this public name is only a tag:
-/// MITCShellElement rejects it with a static_assert that names limitation T2, so a shell element
-/// that names it as its formulation fails to compile. Use kin::shell::SmallRotation.
-struct Corotational {
-    /// False, as in the implementation, so that the tag models Formulation.
-    static constexpr bool is_linear = false;
-    /// True, as in the implementation, so that the tag models Formulation.
-    static constexpr bool has_geometric_stiffness = true;
-};
+/// it is corrected (planned for 0.2, see docs/future-changes), this public name is a type distinct
+/// from the implementation that inherits its members, so that it models Formulation and
+/// elem::Shell reaches the static_assert that rejects it and names limitation T2: a shell
+/// element that names it as its formulation fails to compile. Use kin::shell::SmallRotation.
+struct Corotational : detail::Corotational {};
 
 
 static_assert(Formulation<detail::Corotational>);

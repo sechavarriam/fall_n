@@ -42,69 +42,22 @@ struct DofSlot {
     double scale{1.0};
 };
 
-/// Support of a kinematic formulation by the shifted-Heaviside solid, none by default.
-template <typename Policy>
-struct ShiftedHeavisideKinematicPolicyTraits {
-    /// True when the solid supports the formulation.
-    static constexpr bool available = false;
-    /// True when the bulk strain is measured in the frame rotated by the polar rotation R of F.
-    static constexpr bool corotates_bulk = false;
-    /// True when the crack normal rotates with R.
-    static constexpr bool corotates_crack_frame = false;
-    /// True when the formulation is a finite-strain path without validation of the cohesive
-    /// surface work, the evolution of the crack frame or the history measures of the material.
-    static constexpr bool guarded_finite_strain_audit = false;
-};
-
-/// Small strain: supported, with no rotation of the bulk or of the crack frame.
-/// The members mean what they mean in the primary template.
-template <>
-struct ShiftedHeavisideKinematicPolicyTraits<kin::SmallStrain> {
-    static constexpr bool available = true;
-    static constexpr bool corotates_bulk = false;
-    static constexpr bool corotates_crack_frame = false;
-    static constexpr bool guarded_finite_strain_audit = false;
-};
-
-/// Corotational: supported, with the bulk strain and the crack normal in the rotated frame R.
-/// The members mean what they mean in the primary template.
-template <>
-struct ShiftedHeavisideKinematicPolicyTraits<kin::detail::Corotational> {
-    static constexpr bool available = true;
-    static constexpr bool corotates_bulk = true;
-    static constexpr bool corotates_crack_frame = true;
-    static constexpr bool guarded_finite_strain_audit = false;
-};
-
-/// Total Lagrangian: supported as an experimental finite-strain path.
-/// The members mean what they mean in the primary template.
-template <>
-struct ShiftedHeavisideKinematicPolicyTraits<kin::TotalLagrangian> {
-    static constexpr bool available = true;
-    static constexpr bool corotates_bulk = false;
-    static constexpr bool corotates_crack_frame = false;
-    static constexpr bool guarded_finite_strain_audit = true;
-};
-
-/// Updated Lagrangian: supported as an experimental finite-strain path.
-/// The members mean what they mean in the primary template.
-template <>
-struct ShiftedHeavisideKinematicPolicyTraits<kin::UpdatedLagrangian> {
-    static constexpr bool available = true;
-    static constexpr bool corotates_bulk = false;
-    static constexpr bool corotates_crack_frame = false;
-    static constexpr bool guarded_finite_strain_audit = true;
-};
-
-/// Kinematic formulation usable by the shifted-Heaviside solid.
+/// Kinematic formulation usable by the shifted-Heaviside solid: a kin::Formulation in three
+/// dimensions that is one of the four formulations whose enriched kinematics detail::kinematics
+/// implements, kin::SmallStrain, kin::detail::Corotational, kin::TotalLagrangian and
+/// kin::UpdatedLagrangian.
 ///
-/// A kin::Formulation whose ShiftedHeavisideKinematicPolicyTraits are available:
-/// kin::SmallStrain, kin::detail::Corotational, kin::TotalLagrangian and kin::UpdatedLagrangian.
-/// It refines kin::Formulation, so a model of it can replace a kin::Formulation argument.
+/// The enriched field builds its own B, F and strain for each formulation from the shifted
+/// Heaviside columns, so a continuum formulation outside the four is rejected here, even when
+/// elem::Continuum accepts it. It refines kin::Formulation, so a model of it can replace a
+/// kin::Formulation argument.
 template <typename Policy>
 concept Formulation =
     kin::Formulation<Policy> &&
-    ShiftedHeavisideKinematicPolicyTraits<Policy>::available;
+    (std::same_as<Policy, kin::SmallStrain> ||
+     std::same_as<Policy, kin::detail::Corotational> ||
+     std::same_as<Policy, kin::TotalLagrangian> ||
+     std::same_as<Policy, kin::UpdatedLagrangian>);
 
 /// False for every type. A static_assert on it fails only in an instantiated branch.
 template <typename>

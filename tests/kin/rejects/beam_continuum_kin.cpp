@@ -1,6 +1,6 @@
-// elem::Beam accepts only the formulations that the beam_1d family supports
-// (kin::FamilyNormativelySupportedKinematicPolicy). kin::TotalLagrangian has the two flags of
-// kin::beam::Formulation but is a continuum formulation, registered for no beam.
+// elem::Beam accepts only the formulations that model kin::beam::Formulation, the members the
+// element calls. kin::TotalLagrangian is a continuum formulation: it has no State, Kinematics or
+// make_axes of a beam.
 
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/kin.hh>

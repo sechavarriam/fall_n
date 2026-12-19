@@ -167,8 +167,6 @@ struct SmallStrain {
     }
 };
 
-static_assert(Formulation<SmallStrain>);
-
 /// Record of SmallStrain: pair (ε, σ), reference assembly and volume, maturity implemented.
 template <>
 struct KinematicFormulationTraits<SmallStrain> {
@@ -200,6 +198,8 @@ struct KinematicFormulationTraits<SmallStrain> {
         canonical_family_formulation_audit_scope(ElementFamilyKind::continuum_solid_3d,
                                                  kind);
 };
+
+static_assert(Formulation<SmallStrain>);
 
 /// Registers SmallStrain as available for the continuum solid family, with its family scope.
 template <>

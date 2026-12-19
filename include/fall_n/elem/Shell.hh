@@ -51,9 +51,10 @@ namespace fall_n::elem {
 ///                          mat::Shell3D
 /// \tparam MITCPolicy       assumed transverse shear interpolation with compute_assumed_shear:
 ///                          kin::shell::MITC4Shear, MITC9Shear or MITC16Shear
-/// \tparam KinematicPolicy  shell formulation that models kin::shell::Formulation and is
-///                          registered as supported for the shell_2d family (default
-///                          kin::shell::SmallRotation)
+/// \tparam KinematicPolicy  shell formulation that models kin::shell::Formulation for 6·NNodes
+///                          DOFs (default kin::shell::SmallRotation), other than the tag
+///                          kin::shell::Corotational, which a static_assert rejects (known
+///                          limitation T2)
 /// \tparam AsmPolicy        assembly policy; the element stores an instance and does not call it
 template <
     std::size_t       NNodes,
@@ -61,10 +62,7 @@ template <
     typename          MITCPolicy,
     typename          KinematicPolicy = fall_n::kin::shell::SmallRotation,
     typename          AsmPolicy       = assembly::DirectAssembly>
-requires fall_n::kin::shell::Formulation<KinematicPolicy> &&
-         fall_n::kin::FamilyNormativelySupportedKinematicPolicy<
-             fall_n::kin::ElementFamilyKind::shell_2d,
-             KinematicPolicy>
+requires fall_n::kin::shell::Formulation<KinematicPolicy, static_cast<int>(6 * NNodes)>
 class Shell {
 
     // The public tag kin::shell::Corotational is rejected (known limitation T2); the

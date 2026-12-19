@@ -53,13 +53,11 @@ namespace fall_n::elem {
 /// \tparam Space            continuum constitutive space of the material points, a
 ///                          mat::ContinuumSpace such as mat::Solid3D; its dim is the spatial
 ///                          dimension and the number of displacement DOFs per node
-/// \tparam KinematicPolicy  continuum formulation registered with a runtime path for the
-///                          continuum_solid_3d family (default kin::SmallStrain)
+/// \tparam KinematicPolicy  continuum formulation that models kin::Formulation in Space::dim
+///                          dimensions (default kin::SmallStrain)
 template <typename Space,
           typename KinematicPolicy = fall_n::kin::SmallStrain>
-    requires fall_n::kin::FamilyRuntimeKinematicPolicy<
-        fall_n::kin::ElementFamilyKind::continuum_solid_3d,
-        KinematicPolicy>
+    requires fall_n::kin::Formulation<KinematicPolicy, Space::dim>
 class Continuum
 {
   // ========================= Types and Static Constant Definitions =================================

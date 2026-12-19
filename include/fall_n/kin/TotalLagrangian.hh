@@ -358,8 +358,6 @@ struct TotalLagrangian {
     }
 };
 
-static_assert(Formulation<TotalLagrangian>);
-
 /// Record of TotalLagrangian: pair (E, S) on the reference configuration, maturity implemented.
 template <>
 struct KinematicFormulationTraits<TotalLagrangian> {
@@ -391,6 +389,8 @@ struct KinematicFormulationTraits<TotalLagrangian> {
         canonical_family_formulation_audit_scope(ElementFamilyKind::continuum_solid_3d,
                                                  kind);
 };
+
+static_assert(Formulation<TotalLagrangian>);
 
 /// Registers TotalLagrangian as available for the continuum solid family, with its family scope.
 template <>

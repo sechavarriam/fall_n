@@ -263,8 +263,6 @@ struct UpdatedLagrangian {
     }
 };
 
-static_assert(Formulation<UpdatedLagrangian>);
-
 /// Record of UpdatedLagrangian: pair (e, σ) on the current configuration, maturity partial.
 template <>
 struct KinematicFormulationTraits<UpdatedLagrangian> {
@@ -296,6 +294,8 @@ struct KinematicFormulationTraits<UpdatedLagrangian> {
         canonical_family_formulation_audit_scope(ElementFamilyKind::continuum_solid_3d,
                                                  kind);
 };
+
+static_assert(Formulation<UpdatedLagrangian>);
 
 /// Registers UpdatedLagrangian as available for the continuum solid family, with its family scope.
 template <>

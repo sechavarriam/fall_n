@@ -492,19 +492,19 @@ fall_n_test(mat equivalent_strain
 
 # Element family against kinematic formulation.
 fall_n_compile_fail(kin continuum_shell_kin
-    MATCH "satisfaction of .FamilyRuntimeKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, KinematicPolicy>. .with KinematicPolicy = fall_n::kin::shell::SmallRotation")
+    MATCH "fall_n/kin/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, ..long long unsigned int.Space::dim.>. .with KinematicPolicy = fall_n::kin::shell::SmallRotation")
 fall_n_compile_fail(kin beam_not_kin
-    MATCH "required for the satisfaction of .Formulation<KinematicPolicy>. .with KinematicPolicy = assembly::CondensedAssembly.")
+    MATCH "fall_n/kin/beam/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, Dim>. .with KinematicPolicy = assembly::CondensedAssembly")
 fall_n_compile_fail(kin beam_continuum_kin
-    MATCH "satisfaction of .FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, KinematicPolicy>. .with KinematicPolicy = fall_n::kin::TotalLagrangian")
+    MATCH "fall_n/kin/beam/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, Dim>. .with KinematicPolicy = fall_n::kin::TotalLagrangian")
 fall_n_compile_fail(kin shell_not_kin
-    MATCH "required for the satisfaction of .Formulation<KinematicPolicy>. .with KinematicPolicy = assembly::DirectAssembly.")
+    MATCH "fall_n/kin/shell/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, static_cast<int>..6 . NNodes..>. .with KinematicPolicy = assembly::DirectAssembly")
 fall_n_compile_fail(kin shell_beam_kin
-    MATCH "satisfaction of .FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, KinematicPolicy>. .with KinematicPolicy = fall_n::kin::beam::Corotational")
+    MATCH "fall_n/kin/shell/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, static_cast<int>..6 . NNodes..>. .with KinematicPolicy = fall_n::kin::beam::Corotational")
 fall_n_compile_fail(kin shell_corotational
     MATCH "static assertion failed: kin::shell::Corotational is not available in fall_n 0.1 .known limitation T2")
 fall_n_compile_fail(kin xfem_beam_kin
-    MATCH "ShiftedHeavisideKinematicPolicyTraits<Policy>::available .with Policy = fall_n::kin::beam::SmallRotation.. evaluated to .false")
+    MATCH "fall_n/xfem/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy>. .with KinematicPolicy = fall_n::kin::beam::SmallRotation")
 fall_n_compile_fail(kin corotational_warns
     MATCH "is deprecated: experimental: the continuum corotational formulation is not verified"
     OPTIONS -Werror=deprecated-declarations)

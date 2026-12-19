@@ -723,20 +723,32 @@ TEST_CASE("GPKinematics sizes and determinant") {
 
 
 // =============================================================================
-//  CompatibleFormulation concept
+//  Formulation concepts
 // =============================================================================
 
-TEST_CASE("compatible formulation concept") {
-    // Continuum alias
+TEST_CASE("formulation concepts check the members each element calls") {
+    // Continuum: the four formulations in three dimensions and in fewer; the corotational one
+    // is experimental and accepted. Beam and shell formulations lack the continuum members.
     static_assert(fall_n::kin::CompatibleFormulation<fall_n::kin::SmallStrain, fall_n::kin::SmallStrain>);
     static_assert(fall_n::kin::CompatibleFormulation<fall_n::kin::TotalLagrangian, fall_n::kin::TotalLagrangian>);
-    static_assert(!fall_n::kin::CompatibleFormulation<fall_n::kin::detail::Corotational, fall_n::kin::detail::Corotational>);
+    static_assert(fall_n::kin::CompatibleFormulation<fall_n::kin::detail::Corotational, fall_n::kin::detail::Corotational>);
+    static_assert(fall_n::kin::Formulation<fall_n::kin::UpdatedLagrangian, 2>);
+    static_assert(fall_n::kin::Formulation<fall_n::kin::SmallStrain, 1>);
+    static_assert(!fall_n::kin::Formulation<fall_n::kin::beam::SmallRotation>);
+    static_assert(!fall_n::kin::Formulation<fall_n::kin::shell::SmallRotation>);
 
-    // Family-aware constraints are the normative compile-time path.
-    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::beam::Corotational>);
-    static_assert(!fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::UpdatedLagrangian>);
-    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::shell::SmallRotation>);
-    static_assert(!fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::TotalLagrangian>);
+    // Beam: the two beam formulations in 2D and 3D, no continuum or shell formulation.
+    static_assert(fall_n::kin::beam::Formulation<fall_n::kin::beam::Corotational>);
+    static_assert(fall_n::kin::beam::Formulation<fall_n::kin::beam::SmallRotation, 2>);
+    static_assert(!fall_n::kin::beam::Formulation<fall_n::kin::UpdatedLagrangian>);
+    static_assert(!fall_n::kin::beam::Formulation<fall_n::kin::shell::SmallRotation>);
+
+    // Shell: the small-rotation formulation and the corotational implementation for 4 and 9
+    // nodes, no continuum or beam formulation.
+    static_assert(fall_n::kin::shell::Formulation<fall_n::kin::shell::SmallRotation>);
+    static_assert(fall_n::kin::shell::Formulation<fall_n::kin::shell::detail::Corotational, 54>);
+    static_assert(!fall_n::kin::shell::Formulation<fall_n::kin::TotalLagrangian>);
+    static_assert(!fall_n::kin::shell::Formulation<fall_n::kin::beam::Corotational>);
     // Runtime marker for the static_asserts above.
     CHECK(true);
 }

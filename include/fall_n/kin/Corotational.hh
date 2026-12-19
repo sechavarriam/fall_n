@@ -338,8 +338,6 @@ using Corotational [[deprecated(
     detail::Corotational;
 
 
-static_assert(Formulation<detail::Corotational>);
-
 /// Record of the corotational formulation: pair (ε̂, σ̂) in the corotated frame, maturity partial.
 template <>
 struct KinematicFormulationTraits<detail::Corotational> {
@@ -371,6 +369,8 @@ struct KinematicFormulationTraits<detail::Corotational> {
         canonical_family_formulation_audit_scope(ElementFamilyKind::continuum_solid_3d,
                                                  kind);
 };
+
+static_assert(Formulation<detail::Corotational>);
 
 /// Registers the corotational formulation as available for the continuum solid family.
 template <>

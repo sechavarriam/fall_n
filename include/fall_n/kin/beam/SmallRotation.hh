@@ -161,7 +161,8 @@ struct SmallRotation {
     static void commit(State<Dim>& /*state*/, const Vector& /*u*/) {}
 };
 
-static_assert(Formulation<SmallRotation>);
+static_assert(Formulation<SmallRotation, 2>);
+static_assert(Formulation<SmallRotation, 3>);
 
 /// The small-rotation beam is a small-strain formulation.
 template <>
