@@ -123,8 +123,10 @@ template <typename Fn>
         0, load_case.u_B, load_case.theta_B));
     coord.build(fe2::LocalSpec{width, height, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::Correction::none, 0.0);
+    fe2::NonlinearSubModelEvolver ev(
+        coord.domains()[0], 30.0, ".",
+        {.tangent = {.correction = fe2::Correction::none, .floor = 0.0},
+         .vtk = {.interval = 9999}});
 
     const auto solve = ev.solve_step(0.0);
     if (!solve.converged) {
@@ -145,22 +147,21 @@ template <typename Fn>
         (void)response;
     });
 
-    ev.set_tangent_mode(
-        fe2::TangentMode::
-            checked);
-    ev.set_tangent_validation_relative_tolerance(tolerance);
+    auto checked = ev.options();
+    checked.tangent.mode = fe2::TangentMode::checked;
+    checked.tangent.rtol = tolerance;
 
-    ev.set_tangent_validation_norm(
-        fe2::Norm::relative);
+    checked.tangent.norm = fe2::Norm::relative;
+    ev.set_options(checked);
     const auto frobenius = ev.response(width, height, 1.0e-6);
 
-    ev.set_tangent_validation_norm(
-        fe2::Norm::state_weighted);
+    checked.tangent.norm = fe2::Norm::state_weighted;
+    ev.set_options(checked);
     const auto state_weighted = ev.response(width, height, 1.0e-6);
 
-    ev.set_tangent_validation_norm(
-        fe2::Norm::dual_energy);
-    ev.set_tangent_validation_max_column_tolerance(0.75);
+    checked.tangent.norm = fe2::Norm::dual_energy;
+    checked.tangent.col_rtol = 0.75;
+    ev.set_options(checked);
     const auto dual_energy = ev.response(width, height, 1.0e-6);
 
     BenchmarkResult result;
@@ -211,10 +212,14 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
     auto tangent = [&](bool bond_slip, fe2::TangentMode mode) {
         fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0,
                                     std::make_unique<ElasticConcreteFactory>(25742.96, 0.2),
-                                    make_default_submodel_rebar_factory(), ".", 9999);
-        ev.set_regularization_policy(fe2::Correction::none, 0.0);
-        ev.set_penalty_alpha(1.0e3);
-        ev.set_penalty_bond_slip_regularization(bond_slip, 1.0e-12, 0.0);
+                                    make_default_submodel_rebar_factory(), ".",
+                                    {.bond = {.penalty = 1.0e3,
+                                              .law = {.bond_slip_regularization = bond_slip,
+                                                      .slip_scale = 1.0e-12,
+                                                      .residual_ratio = 0.0}},
+                                     .tangent = {.correction = fe2::Correction::none,
+                                                 .floor = 0.0},
+                                     .vtk = {.interval = 9999}});
         REQUIRE(ev.solve_step(0.0).converged);
         ev.set_tangent_mode(mode);
         return Eigen::MatrixXd(ev.response(width, height, 1.0e-6).tangent);

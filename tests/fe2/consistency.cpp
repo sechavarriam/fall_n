@@ -186,12 +186,12 @@ public:
         std::make_unique<ElasticContinuumFactory>(kYoung, kPoisson),
         make_default_submodel_rebar_factory(),
         ".",
-        0};
-    evolver.set_incremental_params(1, 0);
-    evolver.set_snes_params(20, 1.0e-12, 1.0e-12);
-    evolver.set_regularization_policy(fe2::Correction::none, 0.0);
-    evolver.set_tangent_mode(
-        fe2::TangentMode::condensed);
+        {.newton = {.max_iter = 20, .atol = 1.0e-12, .rtol = 1.0e-12},
+         .first = {.count = 1, .max_bisections = 0},
+         .tangent = {.mode = fe2::TangentMode::condensed,
+                     .correction = fe2::Correction::none,
+                     .floor = 0.0},
+         .vtk = {.interval = 0}}};
     return evolver;
 }
 

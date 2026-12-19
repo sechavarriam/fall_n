@@ -22,6 +22,8 @@
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/fe2/BeamBridge.hh>
 #include <fall_n/fe2/ConjugateLocal.hh>
+#include <fall_n/fe2/VtkOptions.hh>
+#include <fall_n/fe2/ContinuumLocalOptions.hh>
 #include <fall_n/fe2/VtkReport.hh>
 #include <fall_n/fe2/ContinuumLocal.hh>
 #include <fall_n/fe2/SolveReport.hh>

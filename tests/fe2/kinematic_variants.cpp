@@ -73,7 +73,7 @@ void check_variant(std::string_view label)
         coordinator.domains()[0],
         30.0,
         ".",
-        9999};
+        fe2::ContinuumLocalOptions{.vtk = {.interval = 9999}}};
     fe2::LocalVariant local{
         std::move(evolver),
         SeismicFE2LocalFamily::continuum_kobathe_hex27};

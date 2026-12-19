@@ -26,6 +26,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include <fall_n/fe2/ContinuumLocalOptions.hh>
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/NonlinearAnalysis.hh>
@@ -67,21 +68,6 @@
 namespace fall_n::fe2 {
 
 
-/// Nonlinear driver of each sub-increment of the local solve of ContinuumLocal.
-///
-/// Both drivers solve the same residual R(u) = f_int(u) + f_tie(u) − f_ext, bar ties included,
-/// to the tolerances of ContinuumLocal::set_snes_params. Acceptance, commit and rollback stay in
-/// ContinuumLocal and do not depend on the driver. The finite-difference columns of the section
-/// tangent are always solved with the SNES driver.
-enum class LocalEngine {
-    /// Newton by PETSc SNES with an L2 line search and a direct LU solve (the default).
-    snes,
-    /// Regularized Newton (Levenberg–Marquardt) with a secant predictor and an energy line search
-    /// [Levenberg1944_LeastSquares] [Marquardt1963_Algorithm]; it selects the local branch by
-    /// energy descent where the fixed-crack law admits several equilibria.
-    regularized
-};
-
 /// Persistent 3D reinforced-concrete local model of FE², driven by two macro beam sections.
 ///
 /// The block is the LocalDomain it references: hexahedral cells of concrete and, when the domain
@@ -96,7 +82,7 @@ enum class LocalEngine {
 /// Boundary conditions. face_a, at z_min, and face_b, at z_max, carry full Dirichlet values: every
 /// node of a face, bar end nodes included, takes the plane-section displacement of its
 /// SectionKinematics (boundary_values). The interior is free unless the layers mode
-/// (set_interior_kinematics) also clamps every element level to the macro section sampled there;
+/// (Interior::layers) also clamps every element level to the macro section sampled there;
 /// that removes the free interior modes where the fixed-crack law admits several equilibria and
 /// makes D stiffer, because condensation and perturbations keep those planes at their values.
 ///
@@ -116,7 +102,9 @@ enum class LocalEngine {
 /// [Ko-Bathe2026_NewConcreteMaterialModel]. This class uses neither 4700·√f'c nor 1000·f'c
 /// anywhere, and its tie stiffness α is set explicitly, not derived from a concrete modulus.
 ///
-/// The object is movable (nothrow) and not copyable; it owns its PETSc objects.
+/// Every knob is a field of ContinuumLocalOptions, given to the constructor, read through
+/// options() and replaced through set_options. The object is movable (nothrow) and not copyable;
+/// it owns its PETSc objects.
 ///
 /// \tparam KinematicPolicyT  kinematic formulation of the concrete cells, a model of
 ///                           kin::Formulation (kin::SmallStrain, kin::TotalLagrangian,
@@ -154,15 +142,8 @@ class ContinuumLocal {
     LocalDomain* sub_;
     /// f'c, concrete compressive strength [F/L²] in MPa, as given to the constructor.
     double              fc_;
-    /// Beam local axes e_x, e_y, e_z in global components [-], used only for the VTK output.
-    std::array<double,3> local_ex_{1,0,0}, local_ey_{0,1,0}, local_ez_{0,0,1};
-
-    /// Rebar modulus [F/L²] stored by set_rebar_material; no member reads it.
-    double rebar_E_{200000.0};
-    /// Rebar yield stress [F/L²] stored by set_rebar_material; no member reads it.
-    double rebar_fy_{420.0};
-    /// Rebar hardening ratio [-] stored by set_rebar_material; no member reads it.
-    double rebar_b_{0.01};
+    /// Options, normalized (detail::normalize).
+    ContinuumLocalOptions options_{};
 
     /// Factory of the concrete material of every cell (owned).
     std::unique_ptr<ConcreteMaterialFactory> concrete_factory_;
@@ -180,8 +161,8 @@ class ContinuumLocal {
     /// std::vector and std::variant relocate, so the context sits on the heap: a move hands over
     /// the unique_ptr, the address SNES holds stays valid, and the move re-points
     /// penalty_couplings to the destination. alpha_penalty and penalty_coupling_law are copies
-    /// taken by setup_snes(), so later calls of set_penalty_alpha or
-    /// set_penalty_bond_slip_regularization do not reach the SNES residual and Jacobian.
+    /// of ContinuumLocalOptions::bond taken by setup_snes(), so a later set_options does not
+    /// reach the SNES residual and Jacobian.
     struct Context {
         MixedModel* model;  ///< model whose residual and Jacobian SNES evaluates (not owned)
         Vec         f_ext;  ///< external force vector, zero for the local model (not owned)
@@ -211,14 +192,10 @@ class ContinuumLocal {
 
     /// Writer of the mesh, point and crack VTK files.
     detail::VtkWriter output_writer_{};
-    /// finish_step writes VTK every vtk_interval_ calls; a value ≤ 0 writes none.
-    int          vtk_interval_;
     /// Number of finish_step calls so far.
     int          step_count_{0};
     /// True commits the material after a converged full step; false only synchronizes it.
     bool         auto_commit_{true};
-    /// True logs one line per full-step solve (util::Level::info).
-    bool         trace_solves_{false};
 
     /// Crack records of the last detailed collection (finish_step with VTK, or write_vtk).
     std::vector<mat::CrackRecord> latest_cracks_;
@@ -229,81 +206,14 @@ class ContinuumLocal {
     /// Report of the last solve_step.
     SolveReport last_solve_result_{};
 
-    /// Number N of increments of the first ramp, the fraction 1/N of its first sub-step.
-    int first_step_increments_{15};
-    /// Bisections allowed in the first ramp; a value > 0 selects the adaptive first ramp.
-    int first_step_bisect_{6};
-
-    /// True solves every later step by sub-steps (is_substepping); no arc-length constraint is
-    /// involved, the imposed displacement is sub-stepped and bisected.
-    bool   use_arc_length_{false};
+    /// Current sub-step rule of the later steps: SubstepOptions::when, or Substep::always once
+    /// SubstepOptions::auto_after consecutive full steps have failed.
+    Substep substep_{Substep::never};
     /// Consecutive full steps that failed without any accepted sub-step.
     int    consecutive_divergences_{0};
-    /// True retries a failed full step by sub-steps.
-    bool   adaptive_subsequent_steps_{false};
-    /// True skips the full-step attempt when adaptive_subsequent_steps_ is set.
-    bool   adaptive_subsequent_skip_full_step_{false};
     /// First sub-step fraction of the next sub-stepped solve [-], in (0, 1].
     double last_good_frac_{1.0};
-    /// Factor that enlarges the sub-step after an easy sub-step [-], in [1, 16].
-    double adaptive_growth_factor_{2.0};
-    /// A sub-step converged in at most this many iterations is easy.
-    int    adaptive_easy_iteration_threshold_{8};
-    /// A sub-step converged in at least this many iterations is hard.
-    int    adaptive_hard_iteration_threshold_{18};
-    /// Factor that shrinks the sub-step after a hard sub-step [-], in [10⁻³, 1].
-    double adaptive_hard_iteration_shrink_factor_{0.5};
-    /// Consecutive full-step failures that switch the sub-stepped path on for good.
-    int    arc_length_threshold_{3};
-    /// Accepted sub-steps allowed in one sub-stepped solve.
-    int    adaptive_max_substeps_{30};
-    /// Halvings of the first sub-step fraction allowed in one sub-stepped solve.
-    int    adaptive_max_bisections_{10};
-    /// Tail rescue attempts allowed per ramp; 0 disables the rescue.
-    int    adaptive_tail_rescue_attempts_{0};
-    /// Share of its span a ramp must have reached for a tail rescue [-], in [0, 1].
-    double adaptive_tail_rescue_progress_threshold_{0.75};
-    /// Extra sub-steps granted per rescue attempt.
-    int    adaptive_tail_rescue_substep_bonus_{12};
-    /// Extra halvings granted per rescue attempt.
-    int    adaptive_tail_rescue_bisection_bonus_{4};
-    /// First sub-step fraction of a rescue, relative to the remaining span [-].
-    double adaptive_tail_rescue_initial_fraction_{0.5};
 
-    /// Smallest crack opening counted by the crack summaries and drawn in the crack VTK files,
-    /// in the strain units of the material [-]; 0.5·10⁻³ is about 0.5 mm per meter of band.
-    double min_crack_opening_{0.5e-3};
-
-    /// Tie stiffness α [F/L]. It should be large compared with the stiffness of the bars and cells
-    /// it ties (E_s·A/ℓ of a bar element, E_c·h of a host cell of size h, both [F/L]).
-    double alpha_penalty_{1.0e6};
-    /// Force law of the ties: linear α g by default, or the bond-slip law.
-    rc::BondSlip penalty_coupling_law_{};
-    /// Iteration cap of a local solve.
-    int    snes_max_it_{50};
-    /// Absolute residual tolerance ‖R‖₂ ≤ atol [F].
-    double snes_atol_{1e-6};
-    /// Relative residual tolerance ‖R‖₂ ≤ rtol·‖R₀‖₂ [-].
-    double snes_rtol_{1e-2};
-    /// Correction applied to D after symmetrization.
-    Correction regularization_policy_{
-        Correction::diagonal_floor};
-    /// Floor of the correction, in the units of the diagonal entry of D it bounds.
-    double diagonal_floor_{1.0};
-    /// Route that forms D: condensation with a finite-difference fallback by default.
-    TangentMode tangent_mode_{
-        TangentMode::condensed};
-    /// Largest relative gap between condensed and finite-difference D in checked mode [-].
-    double tangent_validation_relative_tolerance_{1.0e-1};
-    /// Largest column gap between condensed and finite-difference D in checked mode [-].
-    double tangent_validation_max_column_tolerance_{5.0e-1};
-    /// Scaling of the gaps measured in checked mode.
-    Norm tangent_validation_norm_{
-        Norm::state_weighted};
-    /// Operator that gives the forces of response(): the face_b reactions (the default, consistent
-    /// with D) or the volume-average estimate of average_resultants; D is always the reaction one.
-    Homogenization homogenization_operator_{
-        Homogenization::reaction};
     /// Ties of the interior bar nodes to their host cells, built by the first solve_step.
     std::vector<rc::Tie> penalty_couplings_;
     /// Workspace of the condensation (owned; never null).
@@ -314,8 +224,6 @@ class ContinuumLocal {
     std::function<void(typename MixedModel::container_type&)>
         state_transfer_callback_;
 
-    /// True when the layers mode clamps every element level.
-    bool use_interior_kinematics_{false};
     /// Node ids of element level k = 0..nz (grid index iz = step·k); 0 and nz are the faces.
     std::vector<std::vector<PetscInt>> layer_node_ids_{};
     /// Dirichlet values (node id, u [L]) of the interior levels k = 1..nz−1.
@@ -331,8 +239,6 @@ class ContinuumLocal {
         solve::RegularizedNewton<solve::EnergyAdapter<LocalNL>>;
     static_assert(!std::is_move_constructible_v<LocalNL>,
         "NonlinearAnalysis is pinned to its address; keep it behind unique_ptr");
-    /// Selected driver of the local solve.
-    LocalEngine local_solve_engine_{LocalEngine::snes};
     /// Analysis of the regularized driver, built lazily once the model exists; its hooks capture
     /// this, so it is never moved to another object (owned).
     std::unique_ptr<LocalNL> engine_nl_{};
@@ -351,7 +257,7 @@ class ContinuumLocal {
     [[nodiscard]] BoundaryConditionApplicator make_bc_applicator_() noexcept
     {
         BoundaryConditionApplicator applicator{model_.get(), sub_};
-        if (use_interior_kinematics_) {
+        if (has_layers()) {
             //  Every write of the imposed vector, the tangent perturbations included, carries
             //  the interior planes, so they stay at their current values instead of zero.
             applicator.set_layers(&interior_layer_bcs_);
@@ -400,17 +306,17 @@ class ContinuumLocal {
             U_work_,
             imp_work_,
             snes_,
-            regularization_policy_,
-            diagonal_floor_,
-            tangent_mode_,
-            tangent_validation_relative_tolerance_,
-            tangent_validation_max_column_tolerance_,
-            tangent_validation_norm_,
+            options_.tangent.correction,
+            options_.tangent.floor,
+            options_.tangent.mode,
+            options_.tangent.rtol,
+            options_.tangent.col_rtol,
+            options_.tangent.norm,
             section_width,
             section_height,
             &penalty_couplings_,
-            alpha_penalty_,
-            penalty_coupling_law_,
+            options_.bond.penalty,
+            options_.bond.law,
             make_bc_applicator_(),
             make_state_ops_(),
             condensed_workspace_.get()};
@@ -484,10 +390,10 @@ class ContinuumLocal {
     [[nodiscard]] solve::RegularizedOptions make_engine_config_() const noexcept
     {
         solve::RegularizedOptions cfg{};
-        cfg.max_iter = snes_max_it_;
-        cfg.atol = snes_atol_;
-        cfg.rtol = snes_rtol_;
-        cfg.accept_atol = snes_atol_;
+        cfg.max_iter = options_.newton.max_iter;
+        cfg.atol = options_.newton.atol;
+        cfg.rtol = options_.newton.rtol;
+        cfg.accept_atol = options_.newton.atol;
         cfg.secant = true;
         cfg.energy_search = true;
         return cfg;
@@ -500,7 +406,7 @@ class ContinuumLocal {
     /// stiffness with the current α and tie law, and its control law only zeroes f_ext.
     void ensure_local_engine_()
     {
-        if (engine_lm_ || local_solve_engine_ != LocalEngine::regularized
+        if (engine_lm_ || options_.engine != LocalEngine::regularized
             || !model_)
         {
             return;
@@ -512,15 +418,15 @@ class ContinuumLocal {
         engine_nl_->set_residual_hook(
             [this](Vec u_local, Vec f_int_local, DM dm) {
                 add_penalty_forces_to_local_residual_(
-                    penalty_couplings_, alpha_penalty_,
-                    penalty_coupling_law_, u_local, f_int_local, dm);
+                    penalty_couplings_, options_.bond.penalty,
+                    options_.bond.law, u_local, f_int_local, dm);
             });
         engine_nl_->set_jacobian_hook(
             [this](Vec u_local, Mat J_mat, DM dm) {
                 if (!penalty_couplings_.empty()) {
                     rc::detail::add_stiffness(
-                        penalty_couplings_, alpha_penalty_,
-                        penalty_coupling_law_, u_local, J_mat, dm);
+                        penalty_couplings_, options_.bond.penalty,
+                        options_.bond.law, u_local, J_mat, dm);
                 }
             });
         //  This class writes the imposed vector itself; the control law of the inner analysis
@@ -566,10 +472,10 @@ class ContinuumLocal {
     /// \throws petsc::Error when an SNES call returns an error code
     [[nodiscard]] LocalEngineSolveOutcome solve_imposed_state_(double t_sub)
     {
-        if (local_solve_engine_ == LocalEngine::regularized) {
+        if (options_.engine == LocalEngine::regularized) {
             ensure_local_engine_();
         }
-        if (local_solve_engine_ == LocalEngine::regularized && engine_lm_) {
+        if (options_.engine == LocalEngine::regularized && engine_lm_) {
             if (engine_reseed_needed_) {
                 engine_lm_->set_solution(U_);
                 engine_lm_->set_options(make_engine_config_());
@@ -696,8 +602,8 @@ class ContinuumLocal {
         double global_span_fraction,
         int rescue_attempts_done) const noexcept
     {
-        if (adaptive_tail_rescue_attempts_ <= 0
-            || rescue_attempts_done >= adaptive_tail_rescue_attempts_
+        if (options_.rescue.max_tries <= 0
+            || rescue_attempts_done >= options_.rescue.max_tries
             || stats.converged)
         {
             return false;
@@ -719,7 +625,7 @@ class ContinuumLocal {
             / global_span_fraction;
         const double segment_end = global_base_fraction + global_span_fraction;
         const double remaining = segment_end - stats.achieved_fraction;
-        return local_progress >= adaptive_tail_rescue_progress_threshold_
+        return local_progress >= options_.rescue.min_progress
             && remaining > 1.0e-12;
     }
 
@@ -813,10 +719,10 @@ class ContinuumLocal {
                     global_base_fraction + global_span_fraction * progress;
                 ++stats.total_substeps;
                 double next_step_frac = step_frac;
-                if (snes_iters <= adaptive_easy_iteration_threshold_) {
-                    next_step_frac *= adaptive_growth_factor_;
-                } else if (snes_iters >= adaptive_hard_iteration_threshold_) {
-                    next_step_frac *= adaptive_hard_iteration_shrink_factor_;
+                if (snes_iters <= options_.substep.easy_iter) {
+                    next_step_frac *= options_.substep.grow_factor;
+                } else if (snes_iters >= options_.substep.hard_iter) {
+                    next_step_frac *= options_.substep.cut_factor;
                 }
                 next_step_frac = std::clamp(
                     next_step_frac, 1.0e-12, 1.0);
@@ -917,9 +823,9 @@ class ContinuumLocal {
     /// Runs solve_ramp_adaptive_ and, when it stops short, restarts it from where it stopped.
     ///
     /// While should_attempt_tail_rescue_ holds, rescue k (1-based) ramps from the reached imposed
-    /// vector to the same target with the first fraction adaptive_tail_rescue_initial_fraction_
-    /// of the remaining span, max_substeps + k·substep bonus sub-steps and max_bisections +
-    /// k·bisection bonus halvings. It stops at the first rescue that converges or makes no
+    /// vector to the same target with the first fraction RescueOptions::first_fraction of the
+    /// remaining span, max_substeps + k·extra_steps sub-steps and max_bisections + k·extra_cuts
+    /// halvings. It stops at the first rescue that converges or makes no
     /// progress. Counts accumulate; the last rescue sets the failure fields. Parameters as in
     /// solve_ramp_adaptive_.
     ///
@@ -962,12 +868,12 @@ class ContinuumLocal {
                 std::max(1,
                          max_substeps
                              + stats.total_tail_rescue_attempts
-                                   * adaptive_tail_rescue_substep_bonus_);
+                                   * options_.rescue.extra_steps);
             const int rescue_bisections =
                 std::max(0,
                          max_bisections
                              + stats.total_tail_rescue_attempts
-                                   * adaptive_tail_rescue_bisection_bonus_);
+                                   * options_.rescue.extra_cuts);
             const int accepted_before = stats.total_substeps;
 
             Vec rescue_prev{nullptr};
@@ -979,7 +885,7 @@ class ContinuumLocal {
                 "(remaining {:.3e}, substeps {}, bisections {})",
                 sub_->element_id,
                 stats.total_tail_rescue_attempts,
-                adaptive_tail_rescue_attempts_,
+                options_.rescue.max_tries,
                 rescue_base * 100.0,
                 rescue_span,
                 rescue_substeps,
@@ -988,7 +894,7 @@ class ContinuumLocal {
             auto rescue_stats = solve_ramp_adaptive_(
                 rescue_prev,
                 imp_target,
-                adaptive_tail_rescue_initial_fraction_,
+                options_.rescue.first_fraction,
                 rescue_bisections,
                 rescue_substeps,
                 track_last_good_fraction,
@@ -1165,7 +1071,34 @@ class ContinuumLocal {
     }
 
 
+    /// Passes the VTK settings of the options to the writer.
+    void apply_vtk_options_() noexcept
+    {
+        output_writer_.set_profile(options_.vtk.level);
+        output_writer_.set_crack_filter(options_.vtk.crack_filter);
+        output_writer_.set_point_fields(options_.vtk.point_fields);
+        output_writer_.set_placement(options_.vtk.placement);
+        output_writer_.set_emit_volume_fields(options_.vtk.volume_fields);
+    }
+
+    /// Takes normalized options at construction: seeds the sub-step rule and the first
+    /// sub-step fraction, caches the layer nodes in layers mode and configures the writer.
+    void adopt_options_(const ContinuumLocalOptions& options)
+    {
+        options_ = detail::normalize(options);
+        substep_ = options_.substep.when;
+        last_good_frac_ = options_.substep.first_fraction;
+        if (has_layers()) {
+            cache_layer_nodes_();
+        }
+        apply_vtk_options_();
+    }
+
+
 public:
+
+    /// Options type of the constructor and of options().
+    using options_type = ContinuumLocalOptions;
 
     /// Band length l_b = 10³·max(dx, dy, dz) [mm] that the default concrete factory receives.
     ///
@@ -1185,14 +1118,14 @@ public:
     /// E_s = 200000 MPa, f_y = 420 MPa and b = 0.01 [MenegottoPinto1973_SteelHysteresis]. Nothing
     /// is built until the first solve_step.
     ///
-    /// \param sub           local domain (not owned; must outlive this object and stay at its
-    ///                      address)
-    /// \param fc_MPa        f'c, concrete compressive strength [F/L²] in MPa
-    /// \param output_dir    directory of the VTK files
-    /// \param vtk_interval  finish_step writes VTK every vtk_interval calls; ≤ 0 writes none
+    /// \param sub         local domain (not owned; must outlive this object and stay at its
+    ///                    address)
+    /// \param fc_MPa      f'c, concrete compressive strength [F/L²] in MPa
+    /// \param output_dir  directory of the VTK files
+    /// \param options     options, brought into range by detail::normalize
     ContinuumLocal(LocalDomain& sub, double fc_MPa,
                                   std::string output_dir,
-                                  int vtk_interval = 1)
+                                  const ContinuumLocalOptions& options = {})
         : sub_{&sub}
         , fc_{fc_MPa}
         , concrete_factory_{make_default_submodel_concrete_factory(
@@ -1202,8 +1135,9 @@ public:
                          sub.element_id,
                          io::vtk::OutputLevel::full,
                          sub.output_id()}
-        , vtk_interval_{vtk_interval}
-    {}
+    {
+        adopt_options_(options);
+    }
 
     /// Local model with injected material factories.
     ///
@@ -1212,7 +1146,7 @@ public:
     /// \param concrete_factory  factory of the concrete of every cell (ownership taken)
     /// \param rebar_factory     factory of the steel of every bar (ownership taken)
     /// \param output_dir        directory of the VTK files
-    /// \param vtk_interval      finish_step writes VTK every vtk_interval calls; ≤ 0 writes none
+    /// \param options           options, brought into range by detail::normalize
     /// \pre concrete_factory is not null, and rebar_factory is not null when the domain has rebar
     ///      (not checked; the first solve_step dereferences them)
     ContinuumLocal(
@@ -1221,7 +1155,7 @@ public:
         std::unique_ptr<ConcreteMaterialFactory> concrete_factory,
         std::unique_ptr<RebarMaterialFactory> rebar_factory,
         std::string output_dir,
-        int vtk_interval = 1)
+        const ContinuumLocalOptions& options = {})
         : sub_{&sub}
         , fc_{fc_MPa}
         , concrete_factory_{std::move(concrete_factory)}
@@ -1230,83 +1164,86 @@ public:
                          sub.element_id,
                          io::vtk::OutputLevel::full,
                          sub.output_id()}
-        , vtk_interval_{vtk_interval}
-    {}
+    {
+        adopt_options_(options);
+    }
 
     /// Destroys the PETSc objects; the model and the regularized driver go with their owners.
     ~ContinuumLocal() {
         destroy_petsc_objects();
     }
 
-    /// Sets how often finish_step writes VTK.
-    ///
-    /// \param vtk_interval  finish_step writes when its call count is a multiple of it; ≤ 0 writes
-    ///                      none, while write_vtk still writes on demand
-    void set_vtk_interval(int vtk_interval) noexcept {
-        vtk_interval_ = vtk_interval;
-    }
+    /// Options the local model runs with, as detail::normalize left them.
+    [[nodiscard]] const ContinuumLocalOptions& options() const noexcept { return options_; }
 
-    /// Interval of the VTK writes of finish_step; ≤ 0 means none.
-    [[nodiscard]] int vtk_interval() const noexcept { return vtk_interval_; }
-
-    /// Sets which VTK files are written (mesh only, padded or full).
+    /// Replaces the options.
     ///
-    /// \param profile  output level; minimal writes no point or crack files
-    void set_vtk_level(io::vtk::OutputLevel profile) noexcept
+    /// The new options are normalized and take effect from the next use of each field. The
+    /// current sub-step rule restarts from SubstepOptions::when, and the first sub-step of the
+    /// next sub-stepped solve from SubstepOptions::first_fraction, only when that field changes.
+    /// A change of driver drops the regularized driver, which is rebuilt when needed. The SNES
+    /// driver keeps the tolerances and the tie law it received when the model was built, and the
+    /// constrained DOFs of Interior::layers are fixed then too.
+    ///
+    /// \param options  new options
+    void set_options(const ContinuumLocalOptions& options)
     {
-        output_writer_.set_profile(profile);
+        const ContinuumLocalOptions next = detail::normalize(options);
+        if (next.substep.when != options_.substep.when) {
+            substep_ = next.substep.when;
+        }
+        if (next.substep.first_fraction != options_.substep.first_fraction) {
+            last_good_frac_ = next.substep.first_fraction;
+        }
+        const bool engine_changed = next.engine != options_.engine;
+        options_ = next;
+        if (engine_changed) {
+            reset_local_engine_();
+        }
+        if (has_layers()) {
+            cache_layer_nodes_();
+        }
+        apply_vtk_options_();
     }
 
-    /// Sets which crack files are written: all cracks, the visible ones, or both.
+    /// Sets which crack files are written: all cracks, the visible ones, or both
+    /// (VtkOptions::crack_filter).
     ///
     /// \param mode  crack file selection
     void set_crack_filter(io::vtk::CrackFilter mode) noexcept
     {
-        output_writer_.set_crack_filter(mode);
+        options_.vtk.crack_filter = mode;
+        apply_vtk_options_();
     }
 
-    /// Sets the set of integration-point arrays written to VTK.
+    /// Sets the set of integration-point arrays written to VTK (VtkOptions::point_fields).
     ///
     /// \param profile  field set
     void set_point_fields(
         io::vtk::FieldSet profile) noexcept
     {
-        output_writer_.set_point_fields(profile);
+        options_.vtk.point_fields = profile;
+        apply_vtk_options_();
     }
 
-    /// Sets the configuration of the VTK geometry: reference, current or both.
+    /// Sets the configuration of the VTK geometry: reference, current or both
+    /// (VtkOptions::placement).
     ///
     /// \param frame  placement of the written coordinates
     void set_placement(io::vtk::Placement frame) noexcept
     {
-        output_writer_.set_placement(frame);
+        options_.vtk.placement = frame;
+        apply_vtk_options_();
     }
 
-    /// Turns the volume fields (continuum and integration-point data) of the VTK output on or off.
+    /// Turns the volume fields (continuum and integration-point data) of the VTK output on or off
+    /// (VtkOptions::volume_fields).
     ///
     /// \param value  false writes only the geometry, the crack planes and the bars
     void set_vtk_emit_volume_fields(bool value) noexcept
     {
-        output_writer_.set_emit_volume_fields(value);
-    }
-
-    /// Output level of the VTK writer.
-    [[nodiscard]] io::vtk::OutputLevel vtk_level() const noexcept
-    {
-        return output_writer_.profile();
-    }
-
-    /// Integration-point field set of the VTK writer.
-    [[nodiscard]] io::vtk::FieldSet
-    point_fields() const noexcept
-    {
-        return output_writer_.point_fields();
-    }
-
-    /// Placement of the VTK geometry.
-    [[nodiscard]] io::vtk::Placement placement() const noexcept
-    {
-        return output_writer_.placement();
+        options_.vtk.volume_fields = value;
+        apply_vtk_options_();
     }
 
     /// Not copyable: the object owns PETSc objects and a model.
@@ -1324,7 +1261,7 @@ public:
     ContinuumLocal(
         ContinuumLocal&& o) noexcept
         : sub_{o.sub_}, fc_{o.fc_}
-        , local_ex_{o.local_ex_}, local_ey_{o.local_ey_}, local_ez_{o.local_ez_}
+        , options_{o.options_}
         , concrete_factory_{std::move(o.concrete_factory_)}
         , rebar_factory_{std::move(o.rebar_factory_)}
         , model_{std::move(o.model_)}, model_ready_{o.model_ready_}
@@ -1339,64 +1276,21 @@ public:
         , U_checkpoint_{std::exchange(o.U_checkpoint_, nullptr)}
         , imp_checkpoint_{std::exchange(o.imp_checkpoint_, nullptr)}
         , output_writer_{std::move(o.output_writer_)}
-        , vtk_interval_{o.vtk_interval_}
         , step_count_{o.step_count_}
         , auto_commit_{o.auto_commit_}
-        , trace_solves_{o.trace_solves_}
         , latest_cracks_{std::move(o.latest_cracks_)}
         , latest_crack_summary_{o.latest_crack_summary_}
         , last_attempted_crack_summary_{o.last_attempted_crack_summary_}
         , last_solve_result_{o.last_solve_result_}
-        , first_step_increments_{o.first_step_increments_}
-        , first_step_bisect_{o.first_step_bisect_}
-        , use_arc_length_{o.use_arc_length_}
+        , substep_{o.substep_}
         , consecutive_divergences_{o.consecutive_divergences_}
-        , adaptive_subsequent_steps_{o.adaptive_subsequent_steps_}
-        , adaptive_subsequent_skip_full_step_{
-              o.adaptive_subsequent_skip_full_step_}
         , last_good_frac_{o.last_good_frac_}
-        , adaptive_growth_factor_{o.adaptive_growth_factor_}
-        , adaptive_easy_iteration_threshold_{
-              o.adaptive_easy_iteration_threshold_}
-        , adaptive_hard_iteration_threshold_{
-              o.adaptive_hard_iteration_threshold_}
-        , adaptive_hard_iteration_shrink_factor_{
-              o.adaptive_hard_iteration_shrink_factor_}
-        , arc_length_threshold_{o.arc_length_threshold_}
-        , adaptive_max_substeps_{o.adaptive_max_substeps_}
-        , adaptive_max_bisections_{o.adaptive_max_bisections_}
-        , adaptive_tail_rescue_attempts_{o.adaptive_tail_rescue_attempts_}
-        , adaptive_tail_rescue_progress_threshold_{
-              o.adaptive_tail_rescue_progress_threshold_}
-        , adaptive_tail_rescue_substep_bonus_{
-              o.adaptive_tail_rescue_substep_bonus_}
-        , adaptive_tail_rescue_bisection_bonus_{
-              o.adaptive_tail_rescue_bisection_bonus_}
-        , adaptive_tail_rescue_initial_fraction_{
-              o.adaptive_tail_rescue_initial_fraction_}
-        , min_crack_opening_{o.min_crack_opening_}
-        , alpha_penalty_{o.alpha_penalty_}
-        , penalty_coupling_law_{o.penalty_coupling_law_}
-        , snes_max_it_{o.snes_max_it_}
-        , snes_atol_{o.snes_atol_}
-        , snes_rtol_{o.snes_rtol_}
-        , regularization_policy_{o.regularization_policy_}
-        , diagonal_floor_{o.diagonal_floor_}
-        , tangent_mode_{o.tangent_mode_}
-        , tangent_validation_relative_tolerance_{
-              o.tangent_validation_relative_tolerance_}
-        , tangent_validation_max_column_tolerance_{
-              o.tangent_validation_max_column_tolerance_}
-        , tangent_validation_norm_{o.tangent_validation_norm_}
-        , homogenization_operator_{o.homogenization_operator_}
         , penalty_couplings_{std::move(o.penalty_couplings_)}
         , condensed_workspace_{std::move(o.condensed_workspace_)}
         , state_transfer_callback_{std::move(o.state_transfer_callback_)}
-        , use_interior_kinematics_{o.use_interior_kinematics_}
         , layer_node_ids_{std::move(o.layer_node_ids_)}
         , interior_layer_bcs_{std::move(o.interior_layer_bcs_)}
         , layer_kins_{std::move(o.layer_kins_)}
-        , local_solve_engine_{o.local_solve_engine_}
     {
         if (!condensed_workspace_) {
             condensed_workspace_ = std::make_unique<CondensationWorkspace>();
@@ -1409,8 +1303,6 @@ public:
     }
 
     /// Move assignment: releases this object's solver and model, then takes those of the source.
-    ///
-    /// The members rebar_E_, rebar_fy_ and rebar_b_ are not transferred; no member reads them.
     ContinuumLocal& operator=(
         ContinuumLocal&& o) noexcept {
         if (this != &o) {
@@ -1418,7 +1310,7 @@ public:
             reset_local_engine_();
             destroy_petsc_objects();
             sub_ = o.sub_; fc_ = o.fc_;
-            local_ex_ = o.local_ex_; local_ey_ = o.local_ey_; local_ez_ = o.local_ez_;
+            options_ = o.options_;
             concrete_factory_ = std::move(o.concrete_factory_);
             rebar_factory_    = std::move(o.rebar_factory_);
             model_      = std::move(o.model_);
@@ -1436,68 +1328,24 @@ public:
             U_checkpoint_   = std::exchange(o.U_checkpoint_, nullptr);
             imp_checkpoint_ = std::exchange(o.imp_checkpoint_, nullptr);
             output_writer_ = std::move(o.output_writer_);
-            vtk_interval_ = o.vtk_interval_;
             step_count_    = o.step_count_;
             auto_commit_   = o.auto_commit_;
-            trace_solves_  = o.trace_solves_;
             latest_cracks_ = std::move(o.latest_cracks_);
             latest_crack_summary_ = o.latest_crack_summary_;
             last_attempted_crack_summary_ = o.last_attempted_crack_summary_;
             last_solve_result_ = o.last_solve_result_;
-            first_step_increments_ = o.first_step_increments_;
-            first_step_bisect_     = o.first_step_bisect_;
-            use_arc_length_          = o.use_arc_length_;
+            substep_                 = o.substep_;
             consecutive_divergences_ = o.consecutive_divergences_;
-            adaptive_subsequent_steps_ = o.adaptive_subsequent_steps_;
-            adaptive_subsequent_skip_full_step_ =
-                o.adaptive_subsequent_skip_full_step_;
             last_good_frac_          = o.last_good_frac_;
-            adaptive_growth_factor_  = o.adaptive_growth_factor_;
-            adaptive_easy_iteration_threshold_ =
-                o.adaptive_easy_iteration_threshold_;
-            adaptive_hard_iteration_threshold_ =
-                o.adaptive_hard_iteration_threshold_;
-            adaptive_hard_iteration_shrink_factor_ =
-                o.adaptive_hard_iteration_shrink_factor_;
-            arc_length_threshold_    = o.arc_length_threshold_;
-            adaptive_max_substeps_   = o.adaptive_max_substeps_;
-            adaptive_max_bisections_ = o.adaptive_max_bisections_;
-            adaptive_tail_rescue_attempts_ =
-                o.adaptive_tail_rescue_attempts_;
-            adaptive_tail_rescue_progress_threshold_ =
-                o.adaptive_tail_rescue_progress_threshold_;
-            adaptive_tail_rescue_substep_bonus_ =
-                o.adaptive_tail_rescue_substep_bonus_;
-            adaptive_tail_rescue_bisection_bonus_ =
-                o.adaptive_tail_rescue_bisection_bonus_;
-            adaptive_tail_rescue_initial_fraction_ =
-                o.adaptive_tail_rescue_initial_fraction_;
-            min_crack_opening_       = o.min_crack_opening_;
-            alpha_penalty_           = o.alpha_penalty_;
-            penalty_coupling_law_    = o.penalty_coupling_law_;
-            snes_max_it_             = o.snes_max_it_;
-            snes_atol_               = o.snes_atol_;
-            snes_rtol_               = o.snes_rtol_;
-            regularization_policy_   = o.regularization_policy_;
-            diagonal_floor_          = o.diagonal_floor_;
-            tangent_mode_            = o.tangent_mode_;
-            tangent_validation_relative_tolerance_ =
-                o.tangent_validation_relative_tolerance_;
-            tangent_validation_max_column_tolerance_ =
-                o.tangent_validation_max_column_tolerance_;
-            tangent_validation_norm_ = o.tangent_validation_norm_;
-            homogenization_operator_ = o.homogenization_operator_;
             penalty_couplings_       = std::move(o.penalty_couplings_);
             condensed_workspace_     = std::move(o.condensed_workspace_);
             if (!condensed_workspace_) {
                 condensed_workspace_ =
                     std::make_unique<CondensationWorkspace>();
             }
-            use_interior_kinematics_ = o.use_interior_kinematics_;
             layer_node_ids_          = std::move(o.layer_node_ids_);
             interior_layer_bcs_      = std::move(o.interior_layer_bcs_);
             layer_kins_              = std::move(o.layer_kins_);
-            local_solve_engine_      = o.local_solve_engine_;
             //  The source's engine captured the source `this`: drop it.
             o.reset_local_engine_();
             repoint_snes_context_();
@@ -1507,9 +1355,9 @@ public:
 
     /// Saved state of the local model, enough to undo the steps solved after it (see checkpoint).
     ///
-    /// It holds the face kinematics, the solver path settings and, once the model exists, the
-    /// material state and copies of the solution and imposed vectors. It does not hold the
-    /// interior planes of the layers mode, the step count or the crack data.
+    /// It holds the face kinematics, the state of the sub-step path and, once the model exists,
+    /// the material state and copies of the solution and imposed vectors. It does not hold the
+    /// options, the interior planes of the layers mode, the step count or the crack data.
     struct Checkpoint {
         petsc::OwnedVec u{};  ///< copy of the free-DOF solution U_ [L]; empty before the model
         petsc::OwnedVec prescribed{};  ///< copy of the imposed vector [L]; empty before the model
@@ -1517,226 +1365,18 @@ public:
         SectionKinematics face_a{};  ///< kinematics imposed on face_a
         SectionKinematics face_b{};  ///< kinematics imposed on face_b
         bool has_model{false};  ///< true when the model had been built
-        bool substep{false};  ///< whether every step was solved by sub-steps (is_substepping)
-        bool adaptive_subsequent_steps{false};  ///< whether failed full steps were retried
-        bool adaptive_subsequent_skip_full_step{false};  ///< whether full steps were skipped
+        Substep substep{Substep::never};  ///< current sub-step rule of the later steps
         int num_failures{0};  ///< consecutive full-step failures
         double next_fraction{1.0};  ///< first sub-step fraction of the next sub-stepped solve [-]
-        double grow_factor{2.0};  ///< sub-step growth factor [-]
     };
 
     /// Checkpoint type that the LocalModel concept requires.
     using checkpoint_type = Checkpoint;
 
 
-    /// Sets the first ramp, which loads the block from zero to the first imposed values.
-    ///
-    /// With max_bisect > 0, or with sub-stepping on, the first ramp is adaptive: first fraction
-    /// 1/N, max_bisect halvings and max(adaptive sub-step cap, N·(max_bisect + 1)) sub-steps.
-    /// Otherwise it takes N equal increments and stops at the first one that fails.
-    ///
-    /// \param num_steps   N, the number of increments [-]
-    /// \param max_bisect  halvings allowed; 0 selects the fixed increments
-    /// \pre num_steps ≥ 1 (not checked; with 0 and no bisection the first ramp solves nothing)
-    void set_incremental_params(int num_steps, int max_bisect) {
-        first_step_increments_ = num_steps;
-        first_step_bisect_     = max_bisect;
-    }
-
-    /// Sets the beam local axes that orient the VTK output; the solve does not use them.
-    ///
-    /// \param ex  axis e_x in global components [-]
-    /// \param ey  axis e_y in global components [-]
-    /// \param ez  axis e_z in global components [-]
-    void set_local_axes(const std::array<double,3>& ex,
-                        const std::array<double,3>& ey,
-                        const std::array<double,3>& ez) {
-        local_ex_ = ex; local_ey_ = ey; local_ez_ = ez;
-    }
-
-    /// Stores rebar steel parameters that no member reads.
-    ///
-    /// It has no effect on the model: the bars take their material from the rebar factory given
-    /// to the constructor (by default E_s = 200000 MPa, f_y = 420 MPa, b = 0.01).
-    ///
-    /// \param E   steel modulus [F/L²]
-    /// \param fy  yield stress [F/L²]
-    /// \param b   hardening ratio [-]
-    void set_rebar_material(double E, double fy, double b) {
-        rebar_E_ = E; rebar_fy_ = fy; rebar_b_ = b;
-    }
-
-    /// Solves every later step, and the first ramp, by adaptive sub-steps.
-    ///
-    /// The imposed displacement is ramped in sub-steps that grow and are bisected; no arc-length
-    /// constraint is involved.
-    ///
-    /// \param flag  true turns the sub-stepped path on, false back to the full step
-    void enable_arc_length(bool flag = true) { use_arc_length_ = flag; }
-    /// Sets how many consecutive full-step failures switch the sub-stepped path on for good.
-    ///
-    /// The count applies only while failed full steps are not retried by sub-steps.
-    ///
-    /// \param t  number of consecutive failures (default 3)
-    void set_arc_length_threshold(int t) { arc_length_threshold_ = t; }
-    /// Retries a failed full step by sub-steps from the last accepted state.
-    ///
-    /// \param flag  true enables the retry; it also clamps the next first fraction to [10⁻¹², 1]
-    void enable_adaptive_subsequent_steps(bool flag = true) noexcept {
-        adaptive_subsequent_steps_ = flag;
-        if (flag) {
-            last_good_frac_ = std::clamp(last_good_frac_, 1.0e-12, 1.0);
-        }
-    }
-    /// Goes straight to sub-steps, without a full-step attempt, when the retry is enabled.
-    ///
-    /// \param flag  true skips the full step
-    void skip_subsequent_full_step_when_adaptive(bool flag = true) noexcept {
-        adaptive_subsequent_skip_full_step_ = flag;
-    }
-    /// Sets the factor that enlarges the next sub-step after an easy one.
-    ///
-    /// \param factor  growth factor [-], clamped to [1, 16]; NaN counts as 1
-    void set_adaptive_growth_factor(double factor) noexcept {
-        if (!(factor >= 1.0)) {
-            factor = 1.0;
-        }
-        adaptive_growth_factor_ = std::min(factor, 16.0);
-    }
-    /// Sets the iteration counts that grow or shrink the next sub-step.
-    ///
-    /// A sub-step that converges in at most easy_iterations grows the next one by the growth
-    /// factor; one that needs at least hard_iterations shrinks it by hard_shrink_factor.
-    ///
-    /// \param easy_iterations     easy limit, at least 0
-    /// \param hard_iterations     hard limit, raised to easy_iterations + 1 if smaller
-    /// \param hard_shrink_factor  shrink factor [-], clamped to [10⁻³, 1]
-    void set_adaptive_iteration_controller(
-        int easy_iterations,
-        int hard_iterations,
-        double hard_shrink_factor = 0.5) noexcept
-    {
-        adaptive_easy_iteration_threshold_ = std::max(0, easy_iterations);
-        adaptive_hard_iteration_threshold_ =
-            std::max(adaptive_easy_iteration_threshold_ + 1,
-                     hard_iterations);
-        adaptive_hard_iteration_shrink_factor_ =
-            std::clamp(hard_shrink_factor, 1.0e-3, 1.0);
-    }
-    /// Sets the first sub-step fraction of the next sub-stepped solve; later solves start from
-    /// the fraction the previous one reached.
-    ///
-    /// \param fraction  fraction of the macro increment [-], clamped to [10⁻¹², 1]
-    void set_adaptive_initial_step_fraction(double fraction) noexcept {
-        last_good_frac_ = std::clamp(fraction, 1.0e-12, 1.0);
-    }
-    /// Sets the limits of a sub-stepped solve of a later step.
-    ///
-    /// \param max_substeps    accepted sub-steps allowed, at least 1
-    /// \param max_bisections  halvings of the first fraction allowed, at least 1
-    void set_adaptive_substepping_limits(int max_substeps,
-                                         int max_bisections) noexcept
-    {
-        adaptive_max_substeps_ = std::max(1, max_substeps);
-        adaptive_max_bisections_ = std::max(1, max_bisections);
-    }
-
-    /// Sets the tail rescue of a sub-stepped ramp that stops short (solve_ramp_with_tail_rescue_).
-    ///
-    /// \param max_attempts        rescues allowed per ramp, at least 0; 0 disables them
-    /// \param progress_threshold  share of the span the ramp must have reached [-], in [0, 1]
-    /// \param substep_bonus       extra sub-steps per attempt, at least 0
-    /// \param bisection_bonus     extra halvings per attempt, at least 0
-    /// \param initial_fraction    first sub-step of a rescue, as a fraction of the remaining span
-    ///                            [-], clamped to [10⁻¹², 1]
-    void set_adaptive_tail_rescue_policy(int max_attempts,
-                                         double progress_threshold,
-                                         int substep_bonus,
-                                         int bisection_bonus,
-                                         double initial_fraction = 0.5) noexcept
-    {
-        adaptive_tail_rescue_attempts_ = std::max(0, max_attempts);
-        adaptive_tail_rescue_progress_threshold_ =
-            std::clamp(progress_threshold, 0.0, 1.0);
-        adaptive_tail_rescue_substep_bonus_ = std::max(0, substep_bonus);
-        adaptive_tail_rescue_bisection_bonus_ = std::max(0, bisection_bonus);
-        adaptive_tail_rescue_initial_fraction_ =
-            std::clamp(initial_fraction, 1.0e-12, 1.0);
-    }
-    /// Whether every step is solved by sub-steps, set by enable_arc_length or by the automatic
-    /// switch after repeated full-step failures.
-    [[nodiscard]] bool is_substepping() const noexcept { return use_arc_length_; }
-
-    /// Sets the smallest crack opening that the crack summaries count and the VTK crack files show.
-    ///
-    /// The detailed records of cracks() are not filtered.
-    ///
-    /// \param thr  opening threshold, in the strain units of the material [-] (default 0.5·10⁻³)
-    void set_min_crack_opening(double thr) noexcept { min_crack_opening_ = thr; }
-
-    /// Sets the tie stiffness α of the bar ties.
-    ///
-    /// \param alpha  α [F/L]; large compared with the bar and cell stiffness (default 10⁶)
-    /// \pre called before the first solve_step (not checked): the SNES residual and Jacobian keep
-    ///      the α they had when the model was built, while the regularized driver and D read the
-    ///      current one
-    void set_penalty_alpha(double alpha) noexcept { alpha_penalty_ = alpha; }
-
-    /// Selects the force law of the bar ties: linear penalty or bond slip (rc::BondSlip).
-    ///
-    /// With bond slip each tie component carries f(g) = α[r g + (1 − r) s tanh(g/s)], linear
-    /// with stiffness α at small slip and r α at large slip; the adaptive variant lets s grow and r
-    /// fall with |g|. The law has no history. The SNES Jacobian and the condensed section tangent
-    /// D both use its tangent k(g) = df/dg at the current gap, as rc::BondSlip::evaluate returns
-    /// it (clamped at zero), so D includes the bond law.
-    ///
-    /// \param enabled                                  true selects bond slip, false the linear α g
-    /// \param slip_reference_m                         reference slip s₀ [L] in m; |s₀| floored at
-    ///                                                 10⁻¹²
-    /// \param residual_stiffness_ratio                 r₀ [-], clamped to [0, 1]
-    /// \param adaptive_slip_reference_max_factor       limit s(∞)/s₀ [-]; > 1 enables adaptation
-    /// \param adaptive_residual_stiffness_ratio_floor  limit r(∞) [-]; ≥ 0 enables adaptation,
-    ///                                                 negative keeps r = r₀
-    /// \pre called before the first solve_step (not checked), for the same reason as
-    ///      set_penalty_alpha
-    void set_penalty_bond_slip_regularization(
-        bool enabled,
-        double slip_reference_m = 5.0e-4,
-        double residual_stiffness_ratio = 0.2,
-        double adaptive_slip_reference_max_factor = 1.0,
-        double adaptive_residual_stiffness_ratio_floor = -1.0) noexcept
-    {
-        penalty_coupling_law_.bond_slip_regularization = enabled;
-        penalty_coupling_law_.slip_scale =
-            std::max(std::abs(slip_reference_m), 1.0e-12);
-        penalty_coupling_law_.residual_ratio =
-            std::clamp(residual_stiffness_ratio, 0.0, 1.0);
-        penalty_coupling_law_.adaptive_slip_regularization =
-            adaptive_slip_reference_max_factor > 1.0 ||
-            adaptive_residual_stiffness_ratio_floor >= 0.0;
-        penalty_coupling_law_.adaptive_slip_reference_max_factor =
-            std::max(1.0, adaptive_slip_reference_max_factor);
-        penalty_coupling_law_.adaptive_residual_stiffness_ratio_floor =
-            adaptive_residual_stiffness_ratio_floor;
-    }
-
-    /// Sets the iteration cap and the residual tolerances of a local solve.
-    ///
-    /// A solve converges when ‖R‖₂ ≤ atol or ‖R‖₂ ≤ rtol·‖R₀‖₂; SNES also accepts a step that
-    /// meets its default step-size test. A solve that reaches max_it without converging fails and
-    /// is not accepted (solve_step says how a failed step is reported).
-    ///
-    /// \param max_it  iteration cap (default 50)
-    /// \param atol    absolute tolerance [F] (default 10⁻⁶)
-    /// \param rtol    relative tolerance [-] (default 10⁻²)
-    /// \pre called before the first solve_step for the SNES driver (not checked): SNES receives
-    ///      the tolerances once, when it is created; the regularized driver reads them again at
-    ///      every restart
-    void set_snes_params(int max_it, double atol, double rtol) noexcept {
-        snes_max_it_ = max_it;
-        snes_atol_   = atol;
-        snes_rtol_   = rtol;
-    }
+    /// Whether every later step is solved by sub-steps: Substep::always given in the options, or
+    /// the automatic switch after SubstepOptions::auto_after consecutive failed full steps.
+    [[nodiscard]] bool is_substepping() const noexcept { return substep_ == Substep::always; }
 
     /// Sets whether a converged full step commits the material history.
     ///
@@ -1749,35 +1389,10 @@ public:
     /// Whether a converged full step commits the material history.
     [[nodiscard]] bool commit_rule() const noexcept { return auto_commit_; }
 
-    /// Logs one line per full-step solve (residual norm, iterations, SNES reason) at
-    /// util::Level::info, under the source "fe2::ContinuumLocal".
-    ///
-    /// \param enabled  true logs the line, which util::Log still filters by level; the trace
-    ///                 changes no result (default false)
-    void set_solve_trace(bool enabled) noexcept { trace_solves_ = enabled; }
-
-    /// Turns the layers mode on or off: Dirichlet planes at every element level, not only at the
-    /// two faces.
-    ///
-    /// Each level k = 0..nz takes the full plane-section values of the macro section sampled at
-    /// stations()[k]; the quadratic mid-levels stay free. The macro side must then drive the block
-    /// with drive_profile before the first solve_step.
-    ///
-    /// \param enabled  true clamps the element levels
-    /// \pre called before the first solve_step (not checked): the set of constrained DOFs is fixed
-    ///      when the model is built
-    void set_interior_kinematics(bool enabled)
-    {
-        use_interior_kinematics_ = enabled;
-        if (enabled) {
-            cache_layer_nodes_();
-        }
-    }
-
-    /// Whether the layers mode is on.
+    /// Whether the layers mode is on (Interior::layers).
     [[nodiscard]] bool has_layers() const noexcept
     {
-        return use_interior_kinematics_;
+        return options_.interior == Interior::layers;
     }
 
     /// Stations ξ_k ∈ [−1, 1] of the element levels, k = 0..nz, where drive_profile expects one
@@ -1820,7 +1435,7 @@ public:
                 "BasicNonlinearSubModelEvolver::update_kinematics_profile "
                 "needs at least the two extreme sections.");
         }
-        if (!use_interior_kinematics_) {
+        if (!has_layers()) {
             drive(kins.front(), kins.back());
             return;
         }
@@ -1843,44 +1458,7 @@ public:
         make_bc_applicator_().update_kinematics(kins.front(), kins.back());
     }
 
-    /// Selects the nonlinear driver of every local solve (see LocalEngine).
-    ///
-    /// Changing the driver destroys the regularized one; it is rebuilt when first needed. Its
-    /// tolerances follow set_snes_params, and acceptance, commit and rollback do not change.
-    ///
-    /// \param engine  driver
-    void set_local_solve_engine(LocalEngine engine) noexcept
-    {
-        if (engine != local_solve_engine_) {
-            local_solve_engine_ = engine;
-            reset_local_engine_();
-        }
-    }
-
-    /// Selected driver of the local solves.
-    [[nodiscard]] LocalEngine local_solve_engine() const noexcept
-    {
-        return local_solve_engine_;
-    }
-
-    /// Sets the correction applied to D after it is symmetrized.
-    ///
-    /// Correction::diagonal_floor (the default) raises every diagonal entry of D below the floor
-    /// to the floor; Correction::spd_projection raises every eigenvalue of D below it; every other
-    /// Correction leaves D as it is in this local model. A corrected D is reported as regularized
-    /// and not consistent. The floor is one number for entries of different dimensions.
-    ///
-    /// \param policy          correction
-    /// \param diagonal_floor  floor, in the units of the diagonal entries of D (default 1)
-    void set_regularization_policy(
-        Correction policy,
-        double diagonal_floor = 1.0) noexcept
-    {
-        regularization_policy_ = policy;
-        diagonal_floor_ = diagonal_floor;
-    }
-
-    /// Sets the route that forms D (compute_homogenized_tangent).
+    /// Sets the route that forms D, LocalTangent::mode of the options (TangentSelectable).
     ///
     /// \param mode  condensed (the default; finite differences when the condensation fails),
     ///              checked (condensed, replaced by finite differences when they disagree) or
@@ -1888,85 +1466,7 @@ public:
     void set_tangent_mode(
         TangentMode mode) noexcept
     {
-        tangent_mode_ = mode;
-    }
-
-    /// Sets the largest relative gap between condensed and finite-difference D in checked mode.
-    ///
-    /// The gap is ‖Ŝ(D_c − D_fd)‖ / max(1, ‖Ŝ D_c‖, ‖Ŝ D_fd‖), Frobenius norm, with Ŝ the row and
-    /// column scaling of the validation norm.
-    ///
-    /// \param tolerance  tolerance [-], at least 0 (default 0.1)
-    void set_tangent_validation_relative_tolerance(
-        double tolerance) noexcept
-    {
-        tangent_validation_relative_tolerance_ = std::max(0.0, tolerance);
-    }
-
-    /// Sets the largest gap of a single column between condensed and finite-difference D in
-    /// checked mode.
-    ///
-    /// \param tolerance  tolerance [-], at least 0 (default 0.5)
-    void set_tangent_validation_max_column_tolerance(
-        double tolerance) noexcept
-    {
-        tangent_validation_max_column_tolerance_ = std::max(0.0, tolerance);
-    }
-
-    /// Sets the scaling of the gaps measured in checked mode.
-    ///
-    /// \param norm  validation norm (default Norm::state_weighted)
-    void set_tangent_validation_norm(
-        Norm norm) noexcept
-    {
-        tangent_validation_norm_ = norm;
-    }
-
-    /// Selects the forces that response() returns.
-    ///
-    /// Homogenization::reaction (the default) returns the face_b reactions, consistent with D.
-    /// Homogenization::volume_average returns the estimate of average_resultants instead; D stays
-    /// the reaction one, so such responses are flagged as not consistent.
-    ///
-    /// \param op  force operator
-    void set_homogenization_operator(Homogenization op) noexcept
-    {
-        homogenization_operator_ = op;
-    }
-
-    /// Force operator of response().
-    [[nodiscard]] Homogenization homogenization_operator()
-        const noexcept
-    {
-        return homogenization_operator_;
-    }
-
-    /// Route that forms D.
-    [[nodiscard]] TangentMode tangent_mode()
-        const noexcept
-    {
-        return tangent_mode_;
-    }
-
-    /// Largest relative gap of checked mode [-].
-    [[nodiscard]] double tangent_validation_relative_tolerance()
-        const noexcept
-    {
-        return tangent_validation_relative_tolerance_;
-    }
-
-    /// Largest column gap of checked mode [-].
-    [[nodiscard]] double tangent_validation_max_column_tolerance()
-        const noexcept
-    {
-        return tangent_validation_max_column_tolerance_;
-    }
-
-    /// Scaling of the gaps of checked mode.
-    [[nodiscard]] Norm tangent_validation_norm()
-        const noexcept
-    {
-        return tangent_validation_norm_;
+        options_.tangent.mode = mode;
     }
 
     /// Callback that receives the element container of the model, concrete cells first and then
@@ -1990,7 +1490,8 @@ public:
     /// Saves the state needed to undo the steps solved after this call.
     ///
     /// Once the model exists the checkpoint copies the solution and imposed vectors and the
-    /// model's material state; before that it holds only the face kinematics and the settings.
+    /// model's material state; before that it holds only the face kinematics and the state of
+    /// the sub-step path.
     ///
     /// \return a checkpoint that owns its PETSc vectors
     /// \throws petsc::Error when a vector copy fails
@@ -1999,13 +1500,9 @@ public:
         checkpoint.face_a = sub_->face_a;
         checkpoint.face_b = sub_->face_b;
         checkpoint.has_model = model_ready_;
-        checkpoint.substep = use_arc_length_;
-        checkpoint.adaptive_subsequent_steps = adaptive_subsequent_steps_;
-        checkpoint.adaptive_subsequent_skip_full_step =
-            adaptive_subsequent_skip_full_step_;
+        checkpoint.substep = substep_;
         checkpoint.num_failures = consecutive_divergences_;
         checkpoint.next_fraction = last_good_frac_;
-        checkpoint.grow_factor = adaptive_growth_factor_;
 
         if (model_ready_ && U_ && model_) {
             checkpoint.model.emplace(model_->checkpoint());
@@ -2024,7 +1521,7 @@ public:
 
     /// Returns the local model to a checkpoint.
     ///
-    /// The face kinematics and the solver path settings always come back. A checkpoint taken
+    /// The face kinematics and the state of the sub-step path always come back. A checkpoint taken
     /// before the model existed discards the model, so the next solve_step rebuilds it from zero.
     /// Otherwise the material state, U_ and the imposed vector are restored (U_ set to zero and
     /// the imposed vector rewritten from the faces when the checkpoint lacks them) and the model's
@@ -2032,19 +1529,15 @@ public:
     ///
     /// \param checkpoint  a checkpoint of this object
     /// \pre if the checkpoint holds a model, this object still has its model (not checked; without
-    ///      one, only the kinematics and the settings are restored)
+    ///      one, only the kinematics and the sub-step path are restored)
     /// \throws petsc::Error when a vector copy fails
     void restore(const checkpoint_type& checkpoint) {
         make_bc_applicator_().update_kinematics(
             checkpoint.face_a, checkpoint.face_b);
         engine_reseed_needed_ = true;   // U_ will change: restart the regularized driver
-        use_arc_length_ = checkpoint.substep;
-        adaptive_subsequent_steps_ = checkpoint.adaptive_subsequent_steps;
-        adaptive_subsequent_skip_full_step_ =
-            checkpoint.adaptive_subsequent_skip_full_step;
+        substep_ = checkpoint.substep;
         consecutive_divergences_ = checkpoint.num_failures;
         last_good_frac_ = checkpoint.next_fraction;
-        adaptive_growth_factor_ = checkpoint.grow_factor;
 
         if (!checkpoint.has_model) {
             reset_transient_model_();
@@ -2099,10 +1592,11 @@ public:
     /// Solves the block for the face kinematics last given; call it once per staggered iteration.
     ///
     /// The first call builds the model and ramps it from zero to the imposed values (first ramp,
-    /// set_incremental_params). Later calls solve the step from the last solution: a full step
-    /// first, then sub-steps when it fails and the retry is on, or sub-steps only when
-    /// is_substepping(). The call does not write VTK nor advance the step count (finish_step
-    /// does); it stores the report and the crack summary of the reached state (trial_cracks).
+    /// ContinuumLocalOptions::first). Later calls solve the step from the last solution as
+    /// SubstepOptions::when says: a full step, retried by sub-steps when it fails with
+    /// Substep::on_failure, or sub-steps only with Substep::skip_full and Substep::always. The
+    /// call does not write VTK nor advance the step count (finish_step does); it stores the
+    /// report and the crack summary of the reached state (trial_cracks).
     ///
     /// A local solve converges when the driver returns a positive SNES reason (‖R‖₂ ≤ atol,
     /// ‖R‖₂ ≤ rtol·‖R₀‖₂, or the SNES step-size test). A solve that reaches the iteration cap
@@ -2134,7 +1628,7 @@ public:
         if (model_ready_ && model_ && U_) {
             last_attempted_crack_summary_ =
                 CrackReport<MixedModel>::collect(
-                    *model_, *sub_, U_, min_crack_opening_, false)
+                    *model_, *sub_, U_, options_.min_opening, false)
                     .report;
         } else {
             last_attempted_crack_summary_ = {};
@@ -2155,7 +1649,7 @@ public:
     /// \param time  time of the macro step, as the analysis counts it, written in the VTK series
     void finish_step(double time) {
         const bool scheduled_vtk =
-            vtk_interval_ > 0 && step_count_ % vtk_interval_ == 0;
+            options_.vtk.interval > 0 && step_count_ % options_.vtk.interval == 0;
         collect_crack_data(scheduled_vtk);
 
         if (scheduled_vtk)
@@ -2287,7 +1781,7 @@ public:
     /// no_reference.
     ///
     /// Every route then records ‖D − Dᵀ‖, symmetrizes D ← ½(D + Dᵀ) and applies the correction
-    /// of set_regularization_policy. D inherits the material tangent the elements assemble; the
+    /// of LocalTangent::correction. D inherits the material tangent the elements assemble; the
     /// default Ko–Bathe factory gives the secant one. Entries pairing N or V with an axial or
     /// shear chord strain are [F], those pairing a moment with a rotation measure [F·L²], and the
     /// mixed ones [F·L].
@@ -2390,7 +1884,7 @@ public:
             make_local_homogenizer_(width, height).response(h_pert);
         //  Comparison operator: the volume-average estimate replaces the face_b reaction forces,
         //  while D stays the reaction one.
-        if (homogenization_operator_ == Homogenization::volume_average
+        if (options_.forces == Homogenization::volume_average
             && model_ready_
             && response.status != ResponseStatus::not_ready
             && response.status != ResponseStatus::solve_failed)
@@ -2542,24 +2036,23 @@ private:
             }
         }
 
-        if (penalty_coupling_law_.bond_slip_regularization) {
+        const auto& law = options_.bond.law;
+        if (law.bond_slip_regularization) {
             util::info("fe2::ContinuumLocal",
                 "[SubModel {}] Bond-slip coupling: {} interior rebar "
                 "nodes, α0 = {:.1e}, αr/α0 = {:.2f}, s_ref = {:.3e} m",
                 sub_->element_id,
                 penalty_couplings_.size(),
-                alpha_penalty_,
-                penalty_coupling_law_.residual_ratio,
-                penalty_coupling_law_.slip_scale);
-            if (penalty_coupling_law_.adaptive_slip_regularization) {
+                options_.bond.penalty,
+                law.residual_ratio,
+                law.slip_scale);
+            if (law.adaptive_slip_regularization) {
                 util::info("fe2::ContinuumLocal",
                     "[SubModel {}] Adaptive bond-slip: s_ref_max/s_ref = "
                     "{:.2f}, αr_floor/α0 = {:.2f}",
                     sub_->element_id,
-                    penalty_coupling_law_
-                        .adaptive_slip_reference_max_factor,
-                    penalty_coupling_law_
-                        .adaptive_residual_stiffness_ratio_floor);
+                    law.adaptive_slip_reference_max_factor,
+                    law.adaptive_residual_stiffness_ratio_floor);
             }
         } else {
             util::info("fe2::ContinuumLocal",
@@ -2567,7 +2060,7 @@ private:
                 "rebar nodes, α = {:.1e}",
                 sub_->element_id,
                 penalty_couplings_.size(),
-                alpha_penalty_);
+                options_.bond.penalty);
         }
     }
 
@@ -2599,8 +2092,8 @@ private:
             ctx_ = std::make_unique<Context>();
         }
         *ctx_ = Context{model_.get(), f_ext_,
-                        &penalty_couplings_, alpha_penalty_,
-                        penalty_coupling_law_};
+                        &penalty_couplings_, options_.bond.penalty,
+                        options_.bond.law};
 
         SNESCreate(PETSC_COMM_SELF, &snes_);
         SNESSetFunction(snes_, R_, FormResidual, ctx_.get());
@@ -2615,8 +2108,8 @@ private:
         // (SNES_DIVERGED_FUNCTION_DOMAIN). The step-size tolerance and the function-evaluation
         // cap keep the PETSc defaults.
         {
-            SNESSetTolerances(snes_, snes_atol_, snes_rtol_, PETSC_DEFAULT,
-                              snes_max_it_, PETSC_DEFAULT);
+            SNESSetTolerances(snes_, options_.newton.atol, options_.newton.rtol,
+                              PETSC_DEFAULT, options_.newton.max_iter, PETSC_DEFAULT);
             SNESLineSearch linesearch;
             SNESGetLineSearch(snes_, &linesearch);
             SNESLineSearchSetType(linesearch, SNESLINESEARCHL2);
@@ -2700,7 +2193,7 @@ private:
 
         //  Layers mode: the interior element levels are Dirichlet planes too; drive_profile must
         //  have filled their lists.
-        if (use_interior_kinematics_) {
+        if (has_layers()) {
             if (interior_layer_bcs_.empty() && sub_->grid.num_cells_z > 1) {
                 throw std::runtime_error(
                     "BasicNonlinearSubModelEvolver: interior kinematics "
@@ -2733,7 +2226,8 @@ private:
         Vec target;
         VecDuplicate(model_->prescribed(), &target);
         VecCopy(model_->prescribed(), target);
-        const int N = first_step_increments_;
+        const int N = options_.first.count;
+        const int first_bisections = options_.first.max_bisections;
 
         // Size of the target and ramp settings, logged once at debug level.
         {
@@ -2743,7 +2237,7 @@ private:
                 "[first_solve] target ||imposed||_inf = {:.6e}", tnorm);
             util::debug("fe2::ContinuumLocal",
                 "[first_solve] N={} increments, snes_max_it={}, atol={:.2e}, rtol={:.2e}",
-                N, snes_max_it_, snes_atol_, snes_rtol_);
+                N, options_.newton.max_iter, options_.newton.atol, options_.newton.rtol);
         }
 
         Vec imp_zero;
@@ -2752,7 +2246,7 @@ private:
         VecCopy(imp_zero, model_->prescribed());
 
         const bool use_adaptive_first_ramp =
-            use_arc_length_ || first_step_bisect_ > 0;
+            substep_ == Substep::always || first_bisections > 0;
         AdaptiveRampSolveStats adaptive_stats{};
         bool converged = true;
         int completed_substeps = 0;
@@ -2769,13 +2263,13 @@ private:
 
         if (use_adaptive_first_ramp) {
             const int max_substeps = std::max(
-                adaptive_max_substeps_,
-                std::max(1, N) * (std::max(0, first_step_bisect_) + 1));
+                options_.substep.max_steps,
+                std::max(1, N) * (std::max(0, first_bisections) + 1));
             adaptive_stats = solve_ramp_with_tail_rescue_(
                 imp_zero,
                 target,
                 (N > 0) ? 1.0 / static_cast<double>(N) : 1.0,
-                first_step_bisect_,
+                first_bisections,
                 max_substeps,
                 false);
             converged = adaptive_stats.converged;
@@ -2858,7 +2352,7 @@ private:
                        : 0.0);
         result.rescue_from =
             adaptive_stats.tail_rescue_trigger_fraction;
-        result.substepped = use_arc_length_;
+        result.substepped = substep_ == Substep::always;
         result.failed_index =
             converged ? 0 : failed_substep_index;
         result.failed_target =
@@ -2874,22 +2368,21 @@ private:
 
     /// Solves a later step from the current solution: every solve_step after the first.
     ///
-    /// With sub-stepping on, or with the retry on and the full step skipped, it goes to
-    /// subsequent_solve_adaptive. Otherwise it writes the imposed values and solves the whole
-    /// increment at once from U_. A converged full step commits the material (or only
-    /// synchronizes it when commit_rule() is false) and clears the failure count. A failed one
+    /// With Substep::always or Substep::skip_full it goes to subsequent_solve_adaptive.
+    /// Otherwise it writes the imposed values and solves the whole increment at once from U_. A
+    /// converged full step commits the material (or only synchronizes it when commit_rule() is
+    /// false) and clears the failure count. A failed one
     /// restores U_, the imposed vector and the material to the start of the step; then it retries
-    /// by sub-steps when the retry is on, or counts the failure and, at arc_length_threshold_
-    /// consecutive failures, turns sub-stepping on for good and retries by sub-steps; otherwise it
-    /// returns a report with converged = false and progress 0.
+    /// by sub-steps with Substep::on_failure, or counts the failure and, at
+    /// SubstepOptions::auto_after consecutive failures, switches to Substep::always for good and
+    /// retries by sub-steps; otherwise it returns a report with converged = false and progress 0.
     ///
     /// \return report with route full_step, or the report of the sub-stepped solve
     SolveReport subsequent_solve() {
-        if (use_arc_length_)
+        if (substep_ == Substep::always)
             return subsequent_solve_adaptive();
 
-        if (adaptive_subsequent_steps_
-            && adaptive_subsequent_skip_full_step_)
+        if (substep_ == Substep::skip_full)
         {
             util::debug("fe2::ContinuumLocal",
                 "[SubModel {}] Skipping full-step SNES; using adaptive "
@@ -2917,7 +2410,7 @@ private:
         const PetscInt nits = engine_outcome.iterations;
         const PetscReal fnorm = engine_outcome.function_norm;
 
-        if (trace_solves_) {
+        if (options_.trace == solve::Trace::on) {
             util::info("fe2::ContinuumLocal",
                 "[local-solve] sub={} fnorm={:.3e} iters={} reason={}",
                 sub_->element_id,
@@ -2939,7 +2432,7 @@ private:
             revert();
             engine_reseed_needed_ = true;   // U_ rolled back: restart the regularized driver
 
-            if (adaptive_subsequent_steps_) {
+            if (substep_ == Substep::on_failure) {
                 util::info("fe2::ContinuumLocal",
                     "[SubModel {}] Full-step SNES diverged; retrying with "
                     "adaptive sub-stepping",
@@ -2949,9 +2442,8 @@ private:
 
             // Repeated failures turn sub-stepping on for every later step.
             ++consecutive_divergences_;
-            if (consecutive_divergences_ >= arc_length_threshold_) {
-                use_arc_length_ = true;
-                adaptive_subsequent_steps_ = true;
+            if (consecutive_divergences_ >= options_.substep.auto_after) {
+                substep_ = Substep::always;
                 util::warning("fe2::ContinuumLocal",
                     "[SubModel {}] Auto-enabling adaptive sub-stepping "
                     "after {} consecutive SNES divergences",
@@ -2985,7 +2477,7 @@ private:
     ///
     /// The imposed values are ramped from those of the start of the step to the target
     /// (solve_ramp_with_tail_rescue_), starting from the first fraction the previous sub-stepped
-    /// solve left, with the sub-step and halving limits of set_adaptive_substepping_limits; no
+    /// solve left, with the sub-step and halving limits of SubstepOptions; no
     /// arc-length constraint is involved. Accepted sub-steps stay committed even when the ramp
     /// stops short. The failure count is cleared when the ramp converges or accepts at least one
     /// sub-step, and grows otherwise.
@@ -3010,8 +2502,8 @@ private:
             imp_prev,
             imp_target,
             std::clamp(last_good_frac_, 1.0e-12, 1.0),
-            adaptive_max_bisections_,
-            adaptive_max_substeps_,
+            options_.substep.max_cuts,
+            options_.substep.max_steps,
             true);
 
         // 3. Failure count; the ramp already stored the next first fraction.
@@ -3142,7 +2634,7 @@ private:
         }
         const auto crack_state =
             CrackReport<MixedModel>::collect(
-                *model_, *sub_, U_, min_crack_opening_, retain_detail);
+                *model_, *sub_, U_, options_.min_opening, retain_detail);
         latest_cracks_ = crack_state.cracks;
         latest_crack_summary_ = crack_state.report;
         last_attempted_crack_summary_ = crack_state.report;
@@ -3161,14 +2653,14 @@ private:
             *model_,
             U_,
             *sub_,
-            local_ex_,
-            local_ey_,
-            local_ez_,
+            options_.vtk.axes[0],
+            options_.vtk.axes[1],
+            options_.vtk.axes[2],
             latest_cracks_,
-            min_crack_opening_,
+            options_.min_opening,
             &penalty_couplings_,
-            alpha_penalty_,
-            penalty_coupling_law_);
+            options_.bond.penalty,
+            options_.bond.law);
     }
 
 public:

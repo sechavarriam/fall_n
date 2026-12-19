@@ -139,11 +139,14 @@ std::optional<Eigen::Vector3d> run(std::string_view name, fe2::Coupling coupling
     // (nullptr bar material) and writes no VTK (interval 0).
     std::vector<std::pair<fe2::Site, SiteModel>> locals;
     for (std::size_t i = 0; i < coupled.size(); ++i) {
+        // First solve in one increment, tight tolerances (atol in MN), the condensed tangent
+        // without correction, and no VTK.
         Block block{coordinator.domains()[i], 0.0, std::make_unique<ElasticBlockFactory>(),
-                    nullptr, ".", 0};
-        block.set_incremental_params(1, 0);             // first solve in one increment
-        block.set_snes_params(20, 1.0e-12, 1.0e-12);    // iterations, atol [MN], rtol [-]
-        block.set_regularization_policy(fe2::Correction::none, 0.0);  // tangent as condensed
+                    nullptr, ".",
+                    {.newton = {.max_iter = 20, .atol = 1.0e-12, .rtol = 1.0e-12},
+                     .first = {.count = 1, .max_bisections = 0},
+                     .tangent = {.correction = fe2::Correction::none, .floor = 0.0},
+                     .vtk = {.interval = 0}}};
         locals.emplace_back(bridge.find_site(coupled[i]),
                             SiteModel{std::move(block), {.station = fe2::Station::midspan}});
     }

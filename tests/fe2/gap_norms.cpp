@@ -106,8 +106,10 @@ reference_generalized_state(const BenchmarkCase& load_case)
         0, load_case.u_B, load_case.theta_B));
     coord.build(fe2::LocalSpec{width, height, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", 9999);
-    ev.set_regularization_policy(fe2::Correction::none, 0.0);
+    fe2::NonlinearSubModelEvolver ev(
+        coord.domains()[0], 30.0, ".",
+        {.tangent = {.correction = fe2::Correction::none, .floor = 0.0},
+         .vtk = {.interval = 9999}});
 
     const auto solve = ev.solve_step(0.0);
     if (!solve.converged) {
