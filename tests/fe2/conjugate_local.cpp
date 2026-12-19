@@ -316,9 +316,10 @@ struct ElasticSegmentModel {
     void commit_trial_state() { log("commit_trial_state"); }
     void finish_step(double time) { log("end_of_step t=" + hex(time)); }
 
-    void set_auto_commit(bool enabled)
+    void set_commit_rule(solve::CommitRule rule)
     {
-        log(std::string{"set_auto_commit "} + (enabled ? "1" : "0"));
+        const bool enabled = rule == solve::CommitRule::automatic;
+        log(std::string{"set_commit_rule "} + (enabled ? "automatic" : "manual"));
         auto_commit = enabled;
     }
 
@@ -454,8 +455,8 @@ void test_t1_shutoff_equals_inner()
         // Deliberately inconsistent macro: in shut-off mode it must not matter.
         const auto state = macro_state(strain, 0.25 * stiffness);
 
-        bare.set_auto_commit(false);
-        wrapped.set_auto_commit(false);
+        bare.set_commit_rule(solve::CommitRule::manual);
+        wrapped.set_commit_rule(solve::CommitRule::manual);
         const auto cp_bare = bare.checkpoint();
         const auto cp_wrapped = wrapped.checkpoint();
         for (int iteration = 0; iteration < 2; ++iteration) {
@@ -471,8 +472,8 @@ void test_t1_shutoff_equals_inner()
         }
         bare.commit_trial_state();
         wrapped.commit_trial_state();
-        bare.set_auto_commit(true);
-        wrapped.set_auto_commit(true);
+        bare.set_commit_rule(solve::CommitRule::automatic);
+        wrapped.set_commit_rule(solve::CommitRule::automatic);
         bare.finish_step(0.0);
         wrapped.finish_step(0.0);
     }
@@ -615,7 +616,7 @@ void test_t1_secant_rollback_and_promotion()
     const auto faces = faces_from_strain(kLength, strain);
     const auto state = macro_state(strain, macro_stiffness);
 
-    dual.set_auto_commit(false);
+    dual.set_commit_rule(solve::CommitRule::manual);
     const auto cp0 = dual.checkpoint();
     check(dual.secant_stiffness() == kD0, "initial secant equal to EI_e");
 
@@ -1665,7 +1666,10 @@ struct BilinearBendingModel {
     void revert() { trial = committed; }
     void commit_trial_state() { committed = trial; }
     void finish_step(double) {}
-    void set_auto_commit(bool enabled) { auto_commit = enabled; }
+    void set_commit_rule(solve::CommitRule rule)
+    {
+        auto_commit = rule == solve::CommitRule::automatic;
+    }
 
     [[nodiscard]] checkpoint_type checkpoint() const
     {
@@ -1960,7 +1964,7 @@ void test_incremental_rollback_and_first_step()
         [[maybe_unused]] const double m0 = accepted_macro_step(
             dual, MacroPoint{0.5 * yield_curvature, 0.5 * law.yield_moment});
 
-        dual.set_auto_commit(false);
+        dual.set_commit_rule(solve::CommitRule::manual);
         const auto checkpoint = dual.checkpoint();
         const MacroPoint next{0.75 * yield_curvature, 0.75 * law.yield_moment};
         const auto faces =
@@ -2133,7 +2137,7 @@ template <typename ModelT>
     double law_tangent = kD0;
     double law_curvature = 0.0;
 
-    model.set_auto_commit(false);
+    model.set_commit_rule(solve::CommitRule::manual);
     for (const double theta : rotations) {
         const auto step_start = model.checkpoint();
         double kappa = 0.0;

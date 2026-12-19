@@ -517,12 +517,12 @@ public:
         std::visit([&](auto& model) { model.finish_step(time); }, model_);
     }
 
-    /// With true, the held model commits its own trial state at the end of solve_step.
+    /// Sets who commits the trial state of the held model at the end of solve_step.
     ///
-    /// \param enabled  commit after each converged solve
-    void set_auto_commit(bool enabled) noexcept
+    /// \param rule  solve::CommitRule::automatic to commit after each converged solve
+    void set_commit_rule(solve::CommitRule rule) noexcept
     {
-        std::visit([&](auto& model) { model.set_auto_commit(enabled); },
+        std::visit([&](auto& model) { model.set_commit_rule(rule); },
                    model_);
     }
 

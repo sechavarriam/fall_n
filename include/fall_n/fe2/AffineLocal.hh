@@ -12,6 +12,7 @@
 #include <Eigen/Dense>
 
 #include <fall_n/fe2/LocalModel.hh>
+#include <fall_n/solve/Steppable.hh>
 #include <fall_n/fe2/Executor.hh>
 
 namespace fall_n::fe2 {
@@ -43,7 +44,8 @@ public:
         SectionResponse trial_response{};      ///< response of the last solve
         SectionResponse committed_response{};  ///< response of the last committed state
         bool has_trial{false};                 ///< whether a trial is pending
-        bool auto_commit{true};                ///< whether solve_step commits its trial
+        /// Who commits the trial of solve_step.
+        solve::CommitRule commit_rule{solve::CommitRule::automatic};
         int num_solves{0};                     ///< solve_step calls [-]
         int num_commits{0};                    ///< commit_trial_state calls [-]
         int num_finishes{0};                   ///< finish_step calls [-]
@@ -67,8 +69,8 @@ private:
     /// Response of the last committed state.
     SectionResponse committed_response_{};
 
-    /// Whether solve_step commits its trial at once.
-    bool auto_commit_{true};
+    /// Who commits the trial of solve_step: automatic commits it at once.
+    solve::CommitRule commit_rule_{solve::CommitRule::automatic};
     /// Whether a solved trial is pending.
     bool has_trial_{false};
     /// Number of solve_step calls [-].
@@ -178,7 +180,7 @@ public:
 
     /// Evaluates the law at the applied drive as the trial response.
     ///
-    /// With auto-commit on, the trial is committed at once (commit_trial_state).
+    /// With solve::CommitRule::automatic, the trial is committed at once (commit_trial_state).
     ///
     /// \return a converged report; the pseudo-time argument is not used
     [[nodiscard]] AffineReport solve_step(double)
@@ -186,7 +188,7 @@ public:
         ++solve_calls_;
         trial_response_ = build_response_(applied_driving_);
         has_trial_ = true;
-        if (auto_commit_) {
+        if (commit_rule_ == solve::CommitRule::automatic) {
             commit_trial_state();
         }
         return {.converged = true};
@@ -257,12 +259,12 @@ public:
         ++end_of_step_calls_;
     }
 
-    /// Sets whether solve_step commits its trial at once.
+    /// Sets who commits the trial of solve_step.
     ///
-    /// \param enabled  true to commit in solve_step
-    void set_auto_commit(bool enabled)
+    /// \param rule  solve::CommitRule::automatic to commit in solve_step
+    void set_commit_rule(solve::CommitRule rule)
     {
-        auto_commit_ = enabled;
+        commit_rule_ = rule;
     }
 
     /// Copy of the complete state.
@@ -274,7 +276,7 @@ public:
             trial_response_,
             committed_response_,
             has_trial_,
-            auto_commit_,
+            commit_rule_,
             solve_calls_,
             commit_trial_calls_,
             end_of_step_calls_
@@ -291,7 +293,7 @@ public:
         trial_response_ = checkpoint.trial_response;
         committed_response_ = checkpoint.committed_response;
         has_trial_ = checkpoint.has_trial;
-        auto_commit_ = checkpoint.auto_commit;
+        commit_rule_ = checkpoint.commit_rule;
         solve_calls_ = checkpoint.num_solves;
         commit_trial_calls_ = checkpoint.num_commits;
         end_of_step_calls_ = checkpoint.num_finishes;

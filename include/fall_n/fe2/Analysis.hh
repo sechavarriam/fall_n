@@ -925,8 +925,8 @@ private:
         local_runtime_.populate_report(last_report_);
     }
 
-    /// Closes the step of every local model: commits its trial state, turns auto-commit on and
-    /// calls finish_step(time).
+    /// Closes the step of every local model: commits its trial state, sets the automatic commit
+    /// rule and calls finish_step(time).
     ///
     /// \param time                macro time or control parameter of the step [T or -]
     /// \param accepted_responses  when not null, response i and the checkpoint of local model i
@@ -941,7 +941,7 @@ private:
         for (std::size_t i = 0; i < model_.num_sites(); ++i) {
             auto& local_model = model_.locals()[i];
             local_model.commit_trial_state();
-            local_model.set_auto_commit(true);
+            local_model.set_commit_rule(solve::CommitRule::automatic);
             local_model.finish_step(time);
             if (accepted_responses != nullptr &&
                 i < accepted_responses->size())
@@ -1073,13 +1073,14 @@ private:
     /// For each site it reads the macro state of the site. When the local runtime deactivates
     /// the site, the response is its inactive response (the last accepted one, or a zero law
     /// marked degraded). Otherwise it restores the accepted seed checkpoint of the site when the
-    /// runtime keeps one, turns auto-commit on, passes the tangent settings, the kinematics of
-    /// the beam and (when the local model has set_macro_state) the macro state, calls
-    /// solve_step(time) and takes response(width, height, h). A solve whose result reports
-    /// converged = false, or that throws, gives a response marked ResponseStatus::solve_failed;
-    /// the message of an exception goes to CouplingReport::failure_messages. e_ref and the frame
-    /// of the responses are left to the caller. The report counts of failures and
-    /// regularizations are reset and recounted from these responses.
+    /// runtime keeps one, sets the automatic commit rule, passes the tangent settings, the
+    /// kinematics of the beam and (when the local model has set_macro_state) the macro state,
+    /// calls solve_step(time) and takes response(width, height, h). A solve whose result
+    /// reports converged = false, or that throws, gives a response marked
+    /// ResponseStatus::solve_failed; the message of an exception goes to
+    /// CouplingReport::failure_messages. e_ref and the frame of the responses are left to the
+    /// caller. The report counts of failures and regularizations are reset and recounted from
+    /// these responses.
     ///
     /// The seed restore updates a counter shared by all sites of the local runtime without
     /// synchronization, so with seed reuse on this pass is not safe under a concurrent executor.
@@ -1117,7 +1118,7 @@ private:
 
                 const bool restored_seed =
                     local_runtime_.restore_seed(i, local_model);
-                local_model.set_auto_commit(true);
+                local_model.set_commit_rule(solve::CommitRule::automatic);
                 configure_local_tangent_policy_(local_model);
 
                 update_local_model_kinematics_(local_model, i);
@@ -1273,7 +1274,7 @@ private:
             {
                 model_.locals()[i].restore(
                     local_step_checkpoints[i]);
-                model_.locals()[i].set_auto_commit(true);
+                model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
             }
             set_macro_trial_mode_(false);
             inject_or_clear_({});
@@ -1364,7 +1365,7 @@ private:
             for (std::size_t i = 0; i < model_.num_sites(); ++i) {
                 model_.locals()[i].restore(
                     local_step_checkpoints[i]);
-                model_.locals()[i].set_auto_commit(true);
+                model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
             }
             sync_local_runtime_report_();
             auto t1 = std::chrono::steady_clock::now();
@@ -1515,12 +1516,13 @@ private:
     /// reported with coupling one_way) with replay_status "one_way_only_completed" or
     /// "one_way_only_failed".
     ///
-    /// Otherwise it stores checkpoints of the macro solver and of every local model (auto-commit
-    /// off), reads the increment Δ₀ = time_step() when the macro solver has it, fixes the target
-    /// t₁ = t₀ + Δ₀ (t₁ = t₀ without a positive Δ₀), turns the trial mode of the macro solver on
-    /// and runs iterations k = 0, 1, … up to max(2, AnalysisOptions::max_iter). The predictor P
-    /// of iteration 0 is the last accepted feedback (none for the first step unless initialize
-    /// seeded it); that of iteration k > 0 is the iterate R of iteration k − 1. One iteration:
+    /// Otherwise it stores checkpoints of the macro solver and of every local model (manual
+    /// commit rule), reads the increment Δ₀ = time_step() when the macro solver has it, fixes
+    /// the target t₁ = t₀ + Δ₀ (t₁ = t₀ without a positive Δ₀), turns the trial mode of the
+    /// macro solver on and runs iterations k = 0, 1, … up to max(2, AnalysisOptions::max_iter).
+    /// The predictor P of iteration 0 is the last accepted feedback (none for the first step
+    /// unless initialize seeded it); that of iteration k > 0 is the iterate R of iteration
+    /// k − 1. One iteration:
     /// 1. Predictor filter (apply_predictor_admissibility_filter_).
     /// 2. Macro solve from the stored checkpoint with P injected (try_macro_step). With the
     ///    step-size interface and t₁ > t₀ it sets time_step(Δ) and calls step_to(t₁), which
@@ -1643,7 +1645,7 @@ private:
         local_runtime_.reset_records();
         local_checkpoints.reserve(model_.num_sites());
         for (auto& local_model : model_.locals()) {
-            local_model.set_auto_commit(false);
+            local_model.set_commit_rule(solve::CommitRule::manual);
             local_checkpoints.push_back(local_model.checkpoint());
         }
 
@@ -2134,7 +2136,7 @@ private:
             for (std::size_t i = 0; i < model_.num_sites(); ++i) {
                 model_.locals()[i].restore(
                     local_checkpoints[i]);
-                model_.locals()[i].set_auto_commit(true);
+                model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
             }
 
             const bool has_last_feedback =
@@ -2254,7 +2256,7 @@ private:
                     {
                         model_.locals()[i].restore(
                             local_checkpoints[i]);
-                        model_.locals()[i].set_auto_commit(true);
+                        model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
                     }
                 }
             }
@@ -2306,7 +2308,7 @@ private:
             macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0; i < model_.num_sites(); ++i) {
                 model_.locals()[i].restore(local_checkpoints[i]);
-                model_.locals()[i].set_auto_commit(true);
+                model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
             }
             restore_previous_injection_();
             set_macro_trial_mode_(false);
@@ -2343,7 +2345,7 @@ private:
             macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0; i < model_.num_sites(); ++i) {
                 model_.locals()[i].restore(local_checkpoints[i]);
-                model_.locals()[i].set_auto_commit(true);
+                model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
             }
             restore_previous_injection_();
             set_macro_trial_mode_(false);
@@ -2527,9 +2529,9 @@ public:
     /// Puts back a state made by checkpoint().
     ///
     /// It restores the macro solver, every local model that has a checkpoint in the bundle (with
-    /// auto-commit on), the responses held and num_steps(); injects the accepted feedback, or
-    /// clears every site when the bundle has none for every site; turns the trial mode of the
-    /// macro solver off and resets the report. A bundle with valid = false is ignored.
+    /// the automatic commit rule), the responses held and num_steps(); injects the accepted
+    /// feedback, or clears every site when the bundle has none for every site; turns the trial
+    /// mode of the macro solver off and resets the report. A bundle with valid = false is ignored.
     ///
     /// \param bundle  checkpoint of this analysis, or of one with the same sites (not checked)
     void restore(const Checkpoint& bundle)
@@ -2545,7 +2547,7 @@ public:
         {
             model_.locals()[i].restore(
                 bundle.locals[i]);
-            model_.locals()[i].set_auto_commit(true);
+            model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
         }
 
         last_responses_ = bundle.responses;
@@ -2562,11 +2564,11 @@ public:
     /// step.
     ///
     /// Each local model is driven by the kinematics of its beam and solved at the current macro
-    /// time (solve_locals_once_); then, failed or not, it commits its trial state, turns
-    /// auto-commit on and has its response (with e_ref set to the macro strain) and checkpoint
-    /// stored as the accepted seed of its site. Nothing is injected into the macro model, and
-    /// num_steps() does not change. The report has stop_reason not_run, or init_failed when a
-    /// local model failed.
+    /// time (solve_locals_once_); then, failed or not, it commits its trial state, sets the
+    /// automatic commit rule and has its response (with e_ref set to the macro strain) and
+    /// checkpoint stored as the accepted seed of its site. Nothing is injected into the macro
+    /// model, and num_steps() does not change. The report has stop_reason not_run, or
+    /// init_failed when a local model failed.
     ///
     /// \param seed  Seed::predictor (the default): when no local model failed, the responses
     ///              become the accepted feedback, the predictor of the first two-way step and the
@@ -2595,7 +2597,7 @@ public:
 
             auto& local_model = model_.locals()[i];
             local_model.commit_trial_state();
-            local_model.set_auto_commit(true);
+            local_model.set_commit_rule(solve::CommitRule::automatic);
             local_runtime_.save_accepted(
                 i,
                 local_model,

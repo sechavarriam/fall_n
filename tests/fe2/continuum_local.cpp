@@ -622,7 +622,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "trial-mode adaptive checkpoint restores the com
     substepped.substep.max_steps = 2;
     substepped.substep.max_cuts = 10;
     ev.set_options(substepped);
-    ev.set_auto_commit(false);
+    ev.set_commit_rule(solve::CommitRule::manual);
 
     fe2::SectionKinematics kin_B = coord.domains()[0].face_b;
     kin_B.u_local[0] = 5.0e-4;

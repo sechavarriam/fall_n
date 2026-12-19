@@ -14,6 +14,7 @@
 #include <type_traits>
 
 #include <fall_n/fe2/detail/taxonomy.hh>
+#include <fall_n/solve/Steppable.hh>
 
 namespace fall_n::fe2 {
 
@@ -34,14 +35,15 @@ concept StepSolvableSubscaleModel = requires(T& t, double pseudo_time)
 /// - commit_trial_state(): commits the trial state of the last solve; the coupling analysis calls
 ///   it when it accepts a step.
 /// - finish_step(time): end-of-step hook after that commit, at the macro pseudo-time `time`.
-/// - set_auto_commit(enabled): with true, solve_step commits its own trial state; the two-way
-///   iteration turns it off so that every iterate can be discarded.
+/// - set_commit_rule(rule): with solve::CommitRule::automatic, solve_step commits its own trial
+///   state; the two-way iteration sets solve::CommitRule::manual so that every iterate can be
+///   discarded.
 /// - checkpoint(): value copy of the whole state, of the nested type checkpoint_type.
 /// - restore(checkpoint): puts such a copy back.
 template <typename T>
 concept CheckpointableSubscaleModel = requires(
     T& t,
-    bool auto_commit,
+    solve::CommitRule commit_rule,
     double pseudo_time,
     const typename std::remove_cvref_t<T>::checkpoint_type& checkpoint)
 {
@@ -49,7 +51,7 @@ concept CheckpointableSubscaleModel = requires(
     { t.revert() };
     { t.commit_trial_state() };
     { t.finish_step(pseudo_time) };
-    { t.set_auto_commit(auto_commit) };
+    { t.set_commit_rule(commit_rule) };
     { t.checkpoint() }
         -> std::same_as<typename std::remove_cvref_t<T>::checkpoint_type>;
     { t.restore(checkpoint) } -> std::same_as<void>;

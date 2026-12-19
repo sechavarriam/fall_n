@@ -117,7 +117,7 @@ struct LocalRun {
     state.forces[1] = macro_moment;
 
     LocalRun out;
-    model.set_auto_commit(false);
+    model.set_commit_rule(fall_n::solve::CommitRule::manual);
     const auto checkpoint = model.checkpoint();
     model.set_tangent_mode(
         fe2::TangentMode::condensed);

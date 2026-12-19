@@ -194,8 +194,9 @@ class ContinuumLocal {
     detail::VtkWriter output_writer_{};
     /// Number of finish_step calls so far.
     int          step_count_{0};
-    /// True commits the material after a converged full step; false only synchronizes it.
-    bool         auto_commit_{true};
+    /// Who commits the material after a converged full step: automatic commits it, manual only
+    /// synchronizes it.
+    solve::CommitRule commit_rule_{solve::CommitRule::automatic};
 
     /// Crack records of the last detailed collection (finish_step with VTK, or write_vtk).
     std::vector<mat::CrackRecord> latest_cracks_;
@@ -1271,7 +1272,7 @@ public:
         , imp_checkpoint_{std::exchange(o.imp_checkpoint_, nullptr)}
         , output_writer_{std::move(o.output_writer_)}
         , step_count_{o.step_count_}
-        , auto_commit_{o.auto_commit_}
+        , commit_rule_{o.commit_rule_}
         , latest_cracks_{std::move(o.latest_cracks_)}
         , latest_crack_summary_{o.latest_crack_summary_}
         , last_attempted_crack_summary_{o.last_attempted_crack_summary_}
@@ -1323,7 +1324,7 @@ public:
             imp_checkpoint_ = std::exchange(o.imp_checkpoint_, nullptr);
             output_writer_ = std::move(o.output_writer_);
             step_count_    = o.step_count_;
-            auto_commit_   = o.auto_commit_;
+            commit_rule_   = o.commit_rule_;
             latest_cracks_ = std::move(o.latest_cracks_);
             latest_crack_summary_ = o.latest_crack_summary_;
             last_attempted_crack_summary_ = o.last_attempted_crack_summary_;
@@ -1372,16 +1373,16 @@ public:
     /// the automatic switch after SubstepOptions::auto_after consecutive failed full steps.
     [[nodiscard]] bool is_substepping() const noexcept { return substep_ == Substep::always; }
 
-    /// Sets whether a converged full step commits the material history.
+    /// Sets who commits the material history of a converged full step.
     ///
-    /// With false, a converged full step only synchronizes the displacement and the caller
-    /// commits (commit). Sub-stepped solves and the first ramp commit every accepted sub-step
-    /// whatever this flag says.
+    /// With solve::CommitRule::manual, a converged full step only synchronizes the
+    /// displacement and the caller commits (commit). Sub-stepped solves and the first ramp
+    /// commit every accepted sub-step whatever the rule says.
     ///
-    /// \param enabled  true commits (the default)
-    void set_auto_commit(bool enabled) noexcept { auto_commit_ = enabled; }
-    /// Whether a converged full step commits the material history.
-    [[nodiscard]] bool commit_rule() const noexcept { return auto_commit_; }
+    /// \param rule  solve::CommitRule::automatic (the default) commits
+    void set_commit_rule(solve::CommitRule rule) noexcept { commit_rule_ = rule; }
+    /// Who commits the material history of a converged full step.
+    [[nodiscard]] solve::CommitRule commit_rule() const noexcept { return commit_rule_; }
 
     /// Whether the layers mode is on (Interior::layers).
     [[nodiscard]] bool has_layers() const noexcept
@@ -2364,8 +2365,8 @@ private:
     ///
     /// With Substep::always or Substep::skip_full it goes to subsequent_solve_adaptive.
     /// Otherwise it writes the imposed values and solves the whole increment at once from U_. A
-    /// converged full step commits the material (or only synchronizes it when commit_rule() is
-    /// false) and clears the failure count. A failed one
+    /// converged full step commits the material (or only synchronizes it with
+    /// solve::CommitRule::manual) and clears the failure count. A failed one
     /// restores U_, the imposed vector and the material to the start of the step; then it retries
     /// by sub-steps with Substep::on_failure, or counts the failure and, at
     /// SubstepOptions::auto_after consecutive failures, switches to Substep::always for good and
@@ -2415,7 +2416,7 @@ private:
 
         bool converged = (reason > 0);
         if (converged) {
-            if (auto_commit_)
+            if (commit_rule_ == solve::CommitRule::automatic)
                 commit();
             else
                 sync();

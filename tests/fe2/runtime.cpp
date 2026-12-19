@@ -229,7 +229,10 @@ struct RuntimeLocalModel {
     void revert() {}
     void commit_trial_state() { ++commit_trial_calls; }
     void finish_step(double) { ++end_calls; }
-    void set_auto_commit(bool enabled) { auto_commit = enabled; }
+    void set_commit_rule(fall_n::solve::CommitRule rule)
+    {
+        auto_commit = rule == fall_n::solve::CommitRule::automatic;
+    }
 
     [[nodiscard]] checkpoint_type checkpoint() const
     {

@@ -25,6 +25,7 @@
 #include <fall_n/mat/CrackRecord.hh>
 #include <fall_n/fe2/SolveReport.hh>
 #include <fall_n/fe2/XfemPatch.hh>
+#include <fall_n/solve/Steppable.hh>
 
 namespace fall_n::fe2 {
 
@@ -339,8 +340,8 @@ public:
         bool has_commit_history{false};
         /// committed_control holds a control vector.
         bool has_committed_control{false};
-        /// solve_step commits its own trial state.
-        bool auto_commit{true};
+        /// Who commits the trial state of a converged solve_step.
+        solve::CommitRule commit_rule{solve::CommitRule::automatic};
         /// Finished macro steps (finish_step calls) [-].
         int num_steps{0};
     };
@@ -554,7 +555,7 @@ public:
     /// 6. Keeps the section response of the patch, appends the sample to the trial material
     ///    history, and takes the crack summary of the patch. When the patch reports no crack, the
     ///    summary counts one crack whenever the curvature damage proxy of the sample is positive.
-    /// 7. Commits the trial state when converged and auto-commit is on.
+    /// 7. Commits the trial state when converged and the commit rule is automatic.
     ///
     /// The route is SolveRoute::first_single before the first commit and SolveRoute::full_step
     /// after it.
@@ -687,7 +688,7 @@ public:
             last_crack_summary_.max_opening = 0.0;
         }
 
-        if (result.converged && auto_commit_) {
+        if (result.converged && commit_rule_ == solve::CommitRule::automatic) {
             commit_trial_state();
         }
         last_result_ = result;
@@ -830,10 +831,11 @@ public:
         ++step_count_;
     }
 
-    /// With true, solve_step commits its own trial state after a converged solve.
+    /// Sets who commits the trial state of a converged solve_step.
     ///
-    /// \param enabled  commit after each converged solve
-    void set_auto_commit(bool enabled) noexcept { auto_commit_ = enabled; }
+    /// \param rule  solve::CommitRule::automatic (the default) commits after each converged
+    ///              solve; solve::CommitRule::manual leaves it to the caller
+    void set_commit_rule(solve::CommitRule rule) noexcept { commit_rule_ = rule; }
 
     /// Value copy of the whole state, the patch included.
     [[nodiscard]] checkpoint_type checkpoint() const
@@ -867,7 +869,7 @@ public:
             .has_commit_history =
                 has_committed_material_history_,
             .has_committed_control = has_committed_control_,
-            .auto_commit = auto_commit_,
+            .commit_rule = commit_rule_,
             .num_steps = step_count_};
     }
 
@@ -904,7 +906,7 @@ public:
         has_committed_material_history_ =
             checkpoint.has_commit_history;
         has_committed_control_ = checkpoint.has_committed_control;
-        auto_commit_ = checkpoint.auto_commit;
+        commit_rule_ = checkpoint.commit_rule;
         step_count_ = checkpoint.num_steps;
         if (checkpoint.adapter.has_value()) {
             if (!adapter_) {
@@ -1672,7 +1674,8 @@ private:
     bool has_committed_sample_{false};  ///< committed_sample_ holds a sample
     bool has_trial_material_history_{false};      ///< the trial ledger holds the last solve
     bool has_committed_material_history_{false};  ///< the committed ledger holds the last commit
-    bool auto_commit_{true};            ///< solve_step commits its own trial state
+    /// Who commits the trial state of a converged solve_step.
+    solve::CommitRule commit_rule_{solve::CommitRule::automatic};
     /// Route by which response() forms D; condensed keeps the diagonal secant of the patch.
     TangentMode tangent_mode_{
         TangentMode::condensed};

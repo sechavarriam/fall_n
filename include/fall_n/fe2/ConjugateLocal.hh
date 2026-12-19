@@ -23,6 +23,7 @@
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/fe2/LocalModel.hh>
+#include <fall_n/solve/Steppable.hh>
 #include <fall_n/mat/Newton.hh>
 
 namespace fall_n::fe2 {
@@ -832,8 +833,8 @@ private:
     /// the defect δ = M_loc − M_macro. It stops when the result exposes `converged` and it is
     /// false, when |δ| ≤ moment_rtol · max(moment_scale, 10⁻³⁰⁰) or δ is not finite, or when
     /// max_solves solves were spent (the defect of the last solve is then not measured).
-    /// Otherwise it restores the wrapped model to the step start, re-applies the auto-commit
-    /// flag and imposes κ ← κ − δ / D_Δ, with D_Δ = bounded_increment through the two latest
+    /// Otherwise it restores the wrapped model to the step start, re-applies the commit rule
+    /// and imposes κ ← κ − δ / D_Δ, with D_Δ = bounded_increment through the two latest
     /// (κ, M) points, the first being the accepted (κ_c, M_c).
     ///
     /// \param time  pseudo-time of the step
@@ -875,7 +876,7 @@ private:
             previous_moment = moment;
 
             inner_.restore(step_start);
-            inner_.set_auto_commit(auto_commit_);
+            inner_.set_commit_rule(commit_rule_);
             impose_curvature_(curvature - defect / stiffness, stiffness);
             result = inner_.solve_step(time);
             ++work_.num_solves;
@@ -943,9 +944,9 @@ private:
         dual_.has_trial_moment = false;
     }
 
-    /// Last value handed to set_auto_commit(), applied again to the wrapped model after the
+    /// Last rule handed to set_commit_rule(), applied again to the wrapped model after the
     /// inner corrections restore it.
-    bool auto_commit_{true};
+    solve::CommitRule commit_rule_{solve::CommitRule::automatic};
 
     /// Hold of the dual operator (set_dual_hold); a driving input, like the kinematics, and not
     /// part of the checkpoint.
@@ -1330,14 +1331,14 @@ public:
     /// \param time  pseudo-time of the finished step
     void finish_step(double time) { inner_.finish_step(time); }
 
-    /// Sets whether the wrapped model commits its state after every solve, and remembers the
-    /// value for the inner corrections, which restore the wrapped model.
+    /// Sets who commits the state of the wrapped model after every solve, and remembers the
+    /// rule for the inner corrections, which restore the wrapped model.
     ///
-    /// \param enabled  true to commit after every solve
-    void set_auto_commit(bool enabled)
+    /// \param rule  solve::CommitRule::automatic to commit after every solve
+    void set_commit_rule(solve::CommitRule rule)
     {
-        auto_commit_ = enabled;
-        inner_.set_auto_commit(enabled);
+        commit_rule_ = rule;
+        inner_.set_commit_rule(rule);
     }
 
     /// Captures the wrapped model's checkpoint, the dual bookkeeping and the last work sample.
