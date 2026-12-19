@@ -215,9 +215,10 @@ public:
 
     /// Assembles and solves K u = f on the free degrees of freedom.
     ///
-    /// Stages: fresh vectors and matrix, right-hand side (assemble_rhs), K from the elements
-    /// (Model::add_K), optional -mat_view of K, KSP solve. On convergence the solution goes
-    /// into the model (sync_model) and the strains of the material points are recomputed.
+    /// Stages: the model set up (Model::setup, which does nothing when it has run), fresh
+    /// vectors and matrix, right-hand side (assemble_rhs), K from the elements (Model::add_K),
+    /// optional -mat_view of K, KSP solve. On convergence the solution goes into the model
+    /// (sync_model) and the strains of the material points are recomputed.
     ///
     /// \return true when the KSP converged; false when it reported divergence, and then the
     ///         model keeps the displacement and strains it had (see converged_reason())
@@ -225,6 +226,7 @@ public:
     ///         raised during the assembly
     bool solve(){
         timer_.start("setup");
+        model_->setup();
         create_vectors();
         create_matrix();
         assemble_rhs();
@@ -252,8 +254,8 @@ public:
 
     /// Creates the KSP on PETSC_COMM_WORLD and configures it (setup_ksp).
     ///
-    /// \param model  model to solve; not owned, must outlive the analysis and be set up
-    ///               (Model::setup) before solve() (not checked)
+    /// \param model  model to solve; not owned, must outlive the analysis. solve() sets it up
+    ///               (Model::setup) when its caller has not.
     explicit LinearAnalysis(ModelType& model) : model_{std::addressof(model)} {
         FALL_N_PETSC_CHECK(KSPCreate(PETSC_COMM_WORLD, solver_.ptr()));
         setup_ksp();

@@ -807,17 +807,19 @@ public:
     /// Prepares the analysis; the stepping and solve members call it, and later calls return
     /// at once.
     ///
-    /// It creates u and u̇ at zero unless set_initial_* made them, assembles M
-    /// (Model::assemble_mass), assembles K_0 and C when a damping is set, builds the influence
-    /// vectors of the base excitations, creates J, registers the TS callbacks with the context
-    /// ctx_, hands u and u̇ to TS2SetSolution, reads the PETSc options (TSSetFromOptions) and
-    /// applies the active profile.
+    /// It sets the model up (Model::setup, which does nothing when it has run), creates u and
+    /// u̇ at zero unless set_initial_* made them, assembles M (Model::assemble_mass), assembles
+    /// K_0 and C when a damping is set, builds the influence vectors of the base excitations,
+    /// creates J, registers the TS callbacks with the context ctx_, hands u and u̇ to
+    /// TS2SetSolution, reads the PETSc options (TSSetFromOptions) and applies the active
+    /// profile.
     ///
     /// \pre the densities are set (not checked; a zero density gives a zero M)
     void setup() {
         if (is_setup_) return;
         timer_.start("setup");
 
+        model_->setup();
         DM dm = model_->dm();
 
         // ── Vectors, unless set_initial_conditions made them ──
@@ -875,13 +877,15 @@ public:
     }
 
 
-    /// Sets the displacement u from a global vector, creating u if needed.
+    /// Sets the displacement u from a global vector, creating u if needed; it sets the model
+    /// up first (Model::setup).
     ///
     /// Before setup() it is the initial displacement. After setup() it overwrites the live TS
     /// solution, without restarting the integrator.
     ///
     /// \param u0_global  global vector on the DM of the model [L], [rad]; copied, not owned
     void set_initial_displacement(Vec u0_global) {
+        model_->setup();
         if (!u_) {
             DM dm = model_->dm();
             FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, u_.ptr()));
@@ -894,6 +898,7 @@ public:
     ///
     /// \param v0_global  global vector on the DM of the model [L/T], [rad/T]; copied, not owned
     void set_initial_velocity(Vec v0_global) {
+        model_->setup();
         if (!v_) {
             DM dm = model_->dm();
             FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, v_.ptr()));
@@ -901,7 +906,8 @@ public:
         FALL_N_PETSC_CHECK(VecCopy(v0_global, v_));
     }
 
-    /// Sets u and u̇ from the initial conditions of a pattern.
+    /// Sets u and u̇ from the initial conditions of a pattern; it sets the model up first
+    /// (Model::setup).
     ///
     /// Both vectors are zeroed; Pattern::fill_initial writes the listed nodes in local vectors,
     /// which are scattered to u and u̇ (INSERT_VALUES), so values at constrained degrees of
@@ -909,6 +915,7 @@ public:
     ///
     /// \param bcs  the pattern; only read during the call
     void set_initial_conditions(const bc::Pattern<dim>& bcs) {
+        model_->setup();
         DM dm = model_->dm();
 
         if (!u_) FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, u_.ptr()));
@@ -1365,7 +1372,8 @@ public:
 
     /// Makes the TS on PETSC_COMM_WORLD with the DM of the model and the type TSALPHA2.
     ///
-    /// \param model  the model; not owned, it must outlive the analysis
+    /// \param model  the model; not owned, it must outlive the analysis. setup() and the
+    ///               set_initial_* members set it up (Model::setup) when its caller has not.
     explicit DynamicAnalysis(ModelType& model) : model_{std::addressof(model)} {
         FALL_N_PETSC_CHECK(TSCreate(PETSC_COMM_WORLD, ts_.ptr()));
         FALL_N_PETSC_CHECK(TSSetDM(ts_, model_->dm()));

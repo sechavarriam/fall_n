@@ -1390,18 +1390,18 @@ public:
         notify_step();
     }
 
-    /// Creates the vectors and the matrix, assembles f_ext and registers the SNES callbacks.
+    /// Sets the model up (Model::setup, which does nothing when it has run), creates the
+    /// vectors and the matrix, assembles f_ext and registers the SNES callbacks.
     ///
     /// It runs once; each further call returns at once.
     ///
     /// f_ext is assembled here from Model::loads(), once: loads added to the model after the
     /// first setup() do not reach f_ext, which from then on changes only through the control
     /// law and restore(). Every public operation that needs the vectors calls it.
-    ///
-    /// \pre the model is set up (Model::setup) (not checked)
     void setup() {
         if (is_setup_) return;
 
+        model_->setup();
         DM dm = model_->dm();
 
         FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, u_.ptr()));
@@ -2105,8 +2105,8 @@ public:
 
     /// Creates the SNES on PETSC_COMM_WORLD, reads the options database and attaches the DM.
     ///
-    /// \param model  model to solve; not owned, must outlive the analysis and be set up
-    ///               (Model::setup) before the first solve (not checked)
+    /// \param model  model to solve; not owned, must outlive the analysis. setup() sets it up
+    ///               (Model::setup) when its caller has not.
     explicit NonlinearAnalysis(ModelType& model) : model_{std::addressof(model)} {
         FALL_N_PETSC_CHECK(SNESCreate(PETSC_COMM_WORLD, snes_.ptr()));
         FALL_N_PETSC_CHECK(SNESSetFromOptions(snes_.get()));
