@@ -300,26 +300,20 @@ class ContinuumLocal {
         double section_height = 0.0) noexcept
     {
         return LocalHomogenizer{
-            model_.get(),
-            sub_,
-            U_,
-            U_work_,
-            imp_work_,
-            snes_,
-            options_.tangent.correction,
-            options_.tangent.floor,
-            options_.tangent.mode,
-            options_.tangent.rtol,
-            options_.tangent.col_rtol,
-            options_.tangent.norm,
-            section_width,
-            section_height,
-            &penalty_couplings_,
-            options_.bond.penalty,
-            options_.bond.law,
-            make_bc_applicator_(),
-            make_state_ops_(),
-            condensed_workspace_.get()};
+            {.model = model_.get(),
+             .domain = sub_,
+             .u = U_,
+             .u_work = U_work_,
+             .imposed_work = imp_work_,
+             .snes = snes_,
+             .bonds = &penalty_couplings_,
+             .penalty = options_.bond.penalty,
+             .law = options_.bond.law,
+             .faces = make_bc_applicator_(),
+             .state = make_state_ops_(),
+             .schur = condensed_workspace_.get()},
+            options_.tangent,
+            SectionRequest{.width = section_width, .height = section_height}};
     }
 
     /// Adds the tie forces of the bars to a local internal-force vector.

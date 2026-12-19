@@ -23,6 +23,8 @@
 
 #include <fall_n/fe2/tangent_floor.hh>
 #include <fall_n/rc/BondSlip.hh>
+#include <fall_n/fe2/ContinuumLocalOptions.hh>
+#include <fall_n/fe2/LocalModel.hh>
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/math/SchurWorkspace.hh>
 #include <fall_n/petsc/check.hh>
@@ -63,6 +65,41 @@ class ReactionHomogenizer {
 public:
     /// Sparse matrix type of the assembled local stiffness and of its blocks.
     using sparse_type = Eigen::SparseMatrix<double>;
+
+    /// Objects of the local model that the homogenizer reads, and the scratch it overwrites.
+    ///
+    /// None of the pointers or PETSc handles is owned. The fields follow the order of use: the
+    /// model and its domain, the solution and the scratch vectors, the solver of the perturbed
+    /// solves, the bar ties of the stiffness, and the helpers that write the faces, restore the
+    /// state and keep the factorization pattern.
+    struct Links {
+        /// Assembled local model.
+        ModelT* model{nullptr};
+        /// Local domain with the face data; the finite-difference route moves its faces and
+        /// restores them.
+        SubModelT* domain{nullptr};
+        /// Solution vector of the local nonlinear solver, global layout without the imposed
+        /// values.
+        Vec u{nullptr};
+        /// Scratch vector of the layout of u, overwritten.
+        Vec u_work{nullptr};
+        /// Scratch vector of the layout of the imposed values, overwritten.
+        Vec imposed_work{nullptr};
+        /// Nonlinear solver of the block, used for the perturbed solves.
+        SNES snes{nullptr};
+        /// Rebar–host ties of the block; may be null.
+        const std::vector<rc::Tie>* bonds{nullptr};
+        /// Penalty stiffness α of the ties [F/L].
+        double penalty{0.0};
+        /// Bond law of the ties.
+        rc::BondSlip law{};
+        /// Writer of the face motions as imposed values (copied).
+        FaceWriter<ModelT, SubModelT> faces{};
+        /// Revert and synchronization of the model state (copied).
+        StateOps<ModelT> state{};
+        /// Workspace that keeps the factorization pattern of K_ff; may be null.
+        math::SchurWorkspace<sparse_type>* schur{nullptr};
+    };
 
     /// Section tangent produced by one of the routes, with its diagnostics.
     ///
@@ -1146,79 +1183,34 @@ public:
 
     /// Homogenizer of one block in its current state.
     ///
-    /// \param model                                    assembled local model (not owned)
-    /// \param sub                                      local domain with the face data (not
-    ///                                                 owned); its faces are moved and restored
-    ///                                                 by the finite-difference route
-    /// \param displacement                             solution vector of the block's solver
-    ///                                                 (PETSc handle, not owned)
-    /// \param displacement_work                        scratch vector of the same layout (not
-    ///                                                 owned, overwritten)
-    /// \param imposed_work                             scratch vector of the imposed-value layout
-    ///                                                 (not owned, overwritten)
-    /// \param snes                                     nonlinear solver of the block (not owned)
-    /// \param regularization_policy                    correction of every tangent
-    /// \param diagonal_floor                           floor of the correction, in the units of
-    ///                                                 the tangent entries
-    /// \param tangent_mode                             route of the tangent
-    /// \param tangent_validation_relative_tolerance    largest accepted relative gap [-]
-    /// \param tangent_validation_max_column_tolerance  largest accepted column gap [-]
-    /// \param tangent_validation_norm                  norm of the check
-    /// \param section_width                            section width for the gap weights [L];
-    ///                                                 0 uses the grid width
-    /// \param section_height                           section height for the gap weights [L];
-    ///                                                 0 uses the grid height
-    /// \param penalty_couplings                        rebar–host ties (not owned, may be null)
-    /// \param alpha_penalty                            penalty stiffness α of the ties [F/L]
-    /// \param penalty_coupling_law                     bond law of the ties
-    /// \param bc_applicator                            writer of the face motions (copied)
-    /// \param state_ops                                revert and synchronization (copied)
-    /// \param condensed_workspace                      workspace of the K_ff factorization (not
-    ///                                                 owned, may be null)
+    /// \param links    model, domain, vectors, solver, ties and helpers of the block
+    /// \param tangent  route, check and correction of the tangent (LocalTangent)
+    /// \param section  section width and height for the gap weights of the check [L], 0 for the
+    ///                 grid width and height; its step h is not read, the tangent calls take it
     ReactionHomogenizer(
-        ModelT* model,
-        SubModelT* sub,
-        Vec displacement,
-        Vec displacement_work,
-        Vec imposed_work,
-        SNES snes,
-        Correction regularization_policy,
-        double diagonal_floor,
-        TangentMode tangent_mode,
-        double tangent_validation_relative_tolerance,
-        double tangent_validation_max_column_tolerance,
-        Norm tangent_validation_norm,
-        double section_width,
-        double section_height,
-        const std::vector<rc::Tie>* penalty_couplings,
-        double alpha_penalty,
-        rc::BondSlip penalty_coupling_law,
-        FaceWriter<ModelT, SubModelT> bc_applicator,
-        StateOps<ModelT> state_ops,
-        math::SchurWorkspace<sparse_type>*
-            condensed_workspace) noexcept
-        : model_{model}
-        , sub_{sub}
-        , displacement_{displacement}
-        , displacement_work_{displacement_work}
-        , imposed_work_{imposed_work}
-        , snes_{snes}
-        , regularization_policy_{regularization_policy}
-        , diagonal_floor_{diagonal_floor}
-        , tangent_mode_{tangent_mode}
-        , tangent_validation_relative_tolerance_{
-              tangent_validation_relative_tolerance}
-        , tangent_validation_max_column_tolerance_{
-              tangent_validation_max_column_tolerance}
-        , tangent_validation_norm_{tangent_validation_norm}
-        , section_width_{section_width}
-        , section_height_{section_height}
-        , penalty_couplings_{penalty_couplings}
-        , alpha_penalty_{alpha_penalty}
-        , penalty_coupling_law_{penalty_coupling_law}
-        , bc_applicator_{bc_applicator}
-        , state_ops_{state_ops}
-        , condensed_workspace_{condensed_workspace}
+        const Links& links,
+        const LocalTangent& tangent,
+        const SectionRequest& section) noexcept
+        : model_{links.model}
+        , sub_{links.domain}
+        , displacement_{links.u}
+        , displacement_work_{links.u_work}
+        , imposed_work_{links.imposed_work}
+        , snes_{links.snes}
+        , regularization_policy_{tangent.correction}
+        , diagonal_floor_{tangent.floor}
+        , tangent_mode_{tangent.mode}
+        , tangent_validation_relative_tolerance_{tangent.rtol}
+        , tangent_validation_max_column_tolerance_{tangent.col_rtol}
+        , tangent_validation_norm_{tangent.norm}
+        , section_width_{section.width}
+        , section_height_{section.height}
+        , penalty_couplings_{links.bonds}
+        , alpha_penalty_{links.penalty}
+        , penalty_coupling_law_{links.law}
+        , bc_applicator_{links.faces}
+        , state_ops_{links.state}
+        , condensed_workspace_{links.schur}
     {}
 
     /// Section resultants of face B from the internal forces of the block.
