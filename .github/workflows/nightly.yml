@@ -59,9 +59,11 @@ jobs:
           -DFALL_N_ASSERTS=ON
           -DFALL_N_BUILD_EXAMPLES=OFF -DFALL_N_BUILD_BENCH=OFF -DFALL_N_BUILD_PERF=OFF
 
+      # Two jobs: with instrumentation and debug information each compiler process needs several
+      # gigabytes, and four of them ran the runner out of memory (the build was killed, exit 137).
       - name: Build the unit and integration tests
         run: >-
-          cmake --build build-san --parallel 4
+          cmake --build build-san --parallel 2
           --target fall_n_unit_tests fall_n_integration_tests
 
       - name: Run the unit and integration tests
@@ -113,9 +115,11 @@ jobs:
           -DFALL_N_COVERAGE=ON
           -DFALL_N_BUILD_EXAMPLES=OFF -DFALL_N_BUILD_BENCH=OFF -DFALL_N_BUILD_PERF=OFF
 
+      # Two jobs, as in the sanitizer lane: instrumented debug builds need several gigabytes per
+      # compiler process.
       - name: Build the unit and integration tests
         run: >-
-          cmake --build build-cov --parallel 4
+          cmake --build build-cov --parallel 2
           --target fall_n_unit_tests fall_n_integration_tests
 
       - name: Run the unit and integration tests
