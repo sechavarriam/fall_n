@@ -1,4 +1,5 @@
-# Tests. cmake/FallNTesting.cmake documents fall_n_add_test and fall_n_test.
+# Tests. cmake/FallNTesting.cmake documents fall_n_add_test, fall_n_test and the compile
+# checks fall_n_compile_fail and fall_n_compile_pass.
 include(FallNTesting)
 
 add_custom_target(fall_n_all_tests)

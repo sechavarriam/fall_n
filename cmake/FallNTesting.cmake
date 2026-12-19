@@ -1,4 +1,5 @@
-# Test registration. Two signatures share one implementation.
+# Test registration. fall_n_add_test and fall_n_test share one implementation, and the
+# compile checks fall_n_compile_fail and fall_n_compile_pass another.
 #
 #   fall_n_add_test(TARGET <target> NAME <test> SOURCE <path from the project root>
 #                   LIBS FULL|CORE|EIGEN|VTK|NONE LABEL unit|integration|slow [DOCTEST])
@@ -11,6 +12,20 @@
 #     main, TARGET test_<ns>_<topic>, NAME <ns>.<topic>; SOURCE is relative to the calling
 #     directory. The test carries two labels, its level and <ns>. LEGACY_MAIN is for a test
 #     that still defines its own main().
+#
+#   fall_n_compile_fail(<ns> <case> MATCH <regex> [OPTIONS <flag>...])
+#   fall_n_compile_pass(<ns> <case> [OPTIONS <flag>...])
+#     For tests/<ns>/rejects/<case>.cpp, a source that the library must reject at compile
+#     time (fall_n_compile_fail) or accept (fall_n_compile_pass, the positive control of a
+#     family). The source becomes the object library test_<ns>_rejects_<case>, compiled
+#     against fall_n::fall_n without the precompiled header and with OPTIONS added. It stays
+#     out of `all` and of fall_n_<label>_tests, whose builds must succeed; the test
+#     <ns>.rejects_<case> builds it with `cmake --build`. A fall_n_compile_fail test passes
+#     only when the build output matches <regex>, the expected diagnostic (the text of a
+#     static_assert or the name of the unsatisfied concept), so that an unrelated error does
+#     not count; a fall_n_compile_pass test passes when the build succeeds. Labels: unit,
+#     <ns> and api. A positive control runs alone among the checks (RESOURCE_LOCK, see
+#     _FALL_N_COMPILE_CHECK_LOCKS below).
 #
 # Library tiers: FULL = MPI, PETSc, Eigen and VTK (with VTK autoinit); CORE = MPI, PETSc
 # and Eigen; EIGEN = Eigen; VTK = VTK; NONE = headers only. OpenMP is linked on every tier
@@ -108,4 +123,64 @@ function(fall_n_test ns topic)
                         "${ARG_LABEL}" ${_doctest})
   # A second label with the namespace, so that ctest -L <ns> runs the tests of one namespace.
   set_property(TEST ${ARG_NAME} APPEND PROPERTY LABELS ${ns})
+endfunction()
+
+# Concurrent `cmake --build` runs in one tree share the dependency log of ninja (.ninja_deps).
+# A compilation that succeeds appends to it, and a ninja that loads the log during that write
+# truncates the record and warns in every later build of the tree until `ninja -t recompact`.
+# A rejection fails to compile and writes nothing, so rejections run together, up to four at a
+# time, each holding one of the locks below; a positive control holds all of them and runs
+# alone among the checks.
+set(_FALL_N_COMPILE_CHECK_LOCKS
+    fall_n_compile_check_0 fall_n_compile_check_1
+    fall_n_compile_check_2 fall_n_compile_check_3)
+
+function(_fall_n_register_compile_check ns case_name match options)
+  set(_target test_${ns}_rejects_${case_name})
+  set(_name ${ns}.rejects_${case_name})
+  string(LENGTH "${_name}" _length)
+  if(_length GREATER 32)
+    message(FATAL_ERROR "test name ${_name} is longer than 32 characters")
+  endif()
+  # An object library: the check is the compilation, there is nothing to link or run.
+  add_library(${_target} OBJECT EXCLUDE_FROM_ALL
+              "${CMAKE_CURRENT_SOURCE_DIR}/${ns}/rejects/${case_name}.cpp")
+  target_link_libraries(${_target} PRIVATE fall_n::fall_n)
+  set_target_properties(${_target} PROPERTIES DISABLE_PRECOMPILE_HEADERS ON)
+  if(options)
+    target_compile_options(${_target} PRIVATE ${options})
+  endif()
+  add_test(NAME ${_name}
+           COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
+                   --target ${_target} --config $<CONFIG>)
+  set_tests_properties(${_name} PROPERTIES LABELS "unit;${ns};api")
+  if(match)
+    set_tests_properties(${_name} PROPERTIES PASS_REGULAR_EXPRESSION "${match}")
+    # The rejections take the locks in turn.
+    get_property(_count GLOBAL PROPERTY _FALL_N_COMPILE_FAIL_COUNT)
+    if(NOT _count)
+      set(_count 0)
+    endif()
+    list(LENGTH _FALL_N_COMPILE_CHECK_LOCKS _num_locks)
+    math(EXPR _slot "${_count} % ${_num_locks}")
+    list(GET _FALL_N_COMPILE_CHECK_LOCKS ${_slot} _locks)
+    math(EXPR _count "${_count} + 1")
+    set_property(GLOBAL PROPERTY _FALL_N_COMPILE_FAIL_COUNT ${_count})
+  else()
+    set(_locks ${_FALL_N_COMPILE_CHECK_LOCKS})
+  endif()
+  set_tests_properties(${_name} PROPERTIES RESOURCE_LOCK "${_locks}")
+endfunction()
+
+function(fall_n_compile_fail ns case_name)
+  cmake_parse_arguments(ARG "" "MATCH" "OPTIONS" ${ARGN})
+  if(NOT ARG_MATCH)
+    message(FATAL_ERROR "fall_n_compile_fail(${ns} ${case_name}) needs MATCH <regex>")
+  endif()
+  _fall_n_register_compile_check(${ns} ${case_name} "${ARG_MATCH}" "${ARG_OPTIONS}")
+endfunction()
+
+function(fall_n_compile_pass ns case_name)
+  cmake_parse_arguments(ARG "" "" "OPTIONS" ${ARGN})
+  _fall_n_register_compile_check(${ns} ${case_name} "" "${ARG_OPTIONS}")
 endfunction()
