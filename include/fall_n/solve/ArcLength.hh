@@ -316,16 +316,18 @@ public:
     /// Current load parameter λ [-].
     [[nodiscard]] double lambda() const noexcept { return lambda_; }
 
-    /// Creates the vectors, the tangent and the LU solver on the model's DM, sets u = 0 and
-    /// takes f_ref from the model's nodal loads. Does nothing when already set up; step() and
+    /// Sets the model up (Model::setup, which does nothing when it has run), creates the
+    /// vectors, the tangent and the LU solver on the model's DM, sets u = 0 and takes f_ref
+    /// from the model's nodal loads. Does nothing when already set up; step() and
     /// solve_n_steps() call it.
     ///
     /// The KSP is created on PETSC_COMM_SELF with type preonly and an LU preconditioner, then
     /// reads the PETSc options database without a prefix, so -ksp_* and -pc_* options apply.
-    /// \pre the model is set up and its loads are added (not checked)
+    /// \pre the loads of the model are added, since f_ref is read here (not checked)
     void setup() {
         if (is_setup_) return;
 
+        model_->setup();
         DM dm = model_->dm();
 
         DMCreateGlobalVector(dm, &u_);
