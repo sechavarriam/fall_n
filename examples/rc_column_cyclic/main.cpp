@@ -115,7 +115,7 @@ bool run() {
 
     // The model type, Model<Element>, comes from the elements.
     Model model{domain, std::move(elements)};
-    model.fix_z(0.0);              // clamp at the base
+    model.fix(bc::OnPlane{.axis = 2, .at = 0.0});              // clamp at the base
     model.prescribe(top, 0, 0.0);  // u_x of the top node is driven by the protocol
     model.setup();
     model.add_load(top, 0.0, 0.0, -P, 0.0, 0.0, 0.0);  // reference load, scaled by the control

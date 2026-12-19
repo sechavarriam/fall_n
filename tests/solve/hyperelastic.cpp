@@ -110,7 +110,7 @@ const std::vector<double>& reference_solution() {
         fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
-        M.fix_x(0.0);
+        M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         M.setup();
         apply_uniaxial_tension(M, 0.02);
 
@@ -135,7 +135,7 @@ TEST_CASE("small strain linear elastic SNES solve") {
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     apply_uniaxial_tension(M, 0.02);
 
@@ -175,7 +175,7 @@ TEST_CASE("small strain SVK through type erasure matches linear elasticity") {
     fall_n::Material<fall_n::mat::Solid3D> mat{svk_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     apply_uniaxial_tension(M, 0.02);
 
@@ -203,7 +203,7 @@ TEST_CASE("total Lagrangian SVK is close to small strain for a small load") {
     fall_n::Material<fall_n::mat::Solid3D> mat{svk_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     apply_uniaxial_tension(M, 0.02);
 
@@ -235,7 +235,7 @@ TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small loa
     fall_n::Material<fall_n::mat::Solid3D> mat{nh_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     apply_uniaxial_tension(M, 0.02);
 
@@ -267,7 +267,7 @@ TEST_CASE("total Lagrangian SVK converges under incremental loading") {
     fall_n::Material<fall_n::mat::Solid3D> mat{svk_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
     apply_uniaxial_tension(M, 2.0);
@@ -295,7 +295,7 @@ TEST_CASE("total Lagrangian Neo-Hookean converges under incremental loading") {
     fall_n::Material<fall_n::mat::Solid3D> mat{nh_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
     apply_uniaxial_tension(M, 2.0);
@@ -327,7 +327,7 @@ TEST_CASE("two identical runs give identical solutions") {
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-        M.fix_x(0.0);
+        M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         M.setup();
         apply_uniaxial_tension(M, 0.5);
 
@@ -345,7 +345,7 @@ TEST_CASE("two identical runs give identical solutions") {
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-        M.fix_x(0.0);
+        M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         M.setup();
         apply_uniaxial_tension(M, 0.5);
 

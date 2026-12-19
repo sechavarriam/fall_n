@@ -59,8 +59,7 @@ struct LoadControl {
 ///     prescribed value of target i = p · value_i,     f_ext = p · load_scale · f_full.
 ///
 /// The law changes values only, not the section of the DMPlex, so each controlled degree of
-/// freedom must have been constrained (Model::prescribe, fix_node or constrain_where) before
-/// Model::setup().
+/// freedom must have been constrained (Model::fix or Model::prescribe) before Model::setup().
 ///
 /// \code
 /// // One degree of freedom: pushover of node 42, DOF 0, to 0.01

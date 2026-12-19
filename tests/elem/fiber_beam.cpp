@@ -157,7 +157,7 @@ TEST_CASE("RC fiber cantilever converges with incremental SNES") {
     elements.emplace_back(BeamElem{&geom, make_rc_beam_material()});
 
     BeamModel model{domain, std::move(elements)};
-    model.fix_x(0.0);
+    model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
     model.add_load(1, 0.0, 0.0, -0.05, 0.0, 0.0, 0.0);
 

@@ -201,7 +201,7 @@ namespace fall_n {
 /// \tparam Space        constitutive space of the material that the generating constructors copy
 ///                      into the elements (material_type); ElementType::space_type by default
 /// \tparam Ndof         degrees of freedom per node taken by the array overloads of prescribe
-///                      and constrain_where (ndof); ElementType::ndof by default
+///                      (ndof); ElementType::ndof by default
 template <
     typename ElementType,
     typename Space = typename ElementType::space_type,
@@ -231,8 +231,7 @@ public:
             return static_cast<std::size_t>(Space::dim);
         }
     }();
-    /// Degrees of freedom per node taken by the array overloads of prescribe and
-    /// constrain_where, Ndof.
+    /// Degrees of freedom per node taken by the array overloads of prescribe, Ndof.
     static constexpr std::size_t ndof = Ndof;
     /// Callback run on the domain after the elements declared the degrees of freedom of their
     /// nodes and before the section is laid out, so that it can add degrees of freedom of its own.
@@ -639,7 +638,7 @@ public:
     ///
     /// \param node_idx  user id of the node
     /// \pre setup() has not run yet (not checked)
-    void fix_node(std::size_t node_idx) noexcept {
+    void fix(std::size_t node_idx) noexcept {
         auto& node = domain_->node(node_idx);
         auto  num_dofs = node.num_dofs();
         auto  plex_id  = node.plex_id.value();
@@ -671,71 +670,65 @@ public:
         constraints_[plex_id] = {std::move(dofs_idx), std::move(vals)};
     }
 
-    // Constraints on every node that a selector accepts. A selector is any predicate on
-    // const Node<dim>&; bc/Selector.hh provides planes, boxes, spheres, id lists and their
-    // combinations. Like the overloads above, they belong before setup().
+    // Constraints on every node that a predicate accepts: any callable on const Node<dim>&
+    // that returns bool. bc/Selector.hh provides planes, boxes, spheres, id lists and their
+    // combinations. Like the overloads above, they belong before setup(). The constraint on
+    // Predicate keeps these templates out of overload resolution when the first argument is a
+    // node id.
 
-    /// Prescribes one degree of freedom of every node that the selector accepts; with the
+    /// Prescribes one degree of freedom of every node that the predicate accepts; with the
     /// default value 0 it fixes it.
     ///
-    /// The constraint on Selector keeps this template out of overload resolution when the
-    /// first argument is a node id.
-    ///
-    /// \param sel        predicate on const Node<dim>&, called once per node
+    /// \param where      predicate on const Node<dim>&, called once per node
     /// \param local_dof  index of the degree of freedom within each node
     /// \param value      prescribed value, [L] for a translation, [rad] for a rotation
-    template <typename Selector>
-        requires std::predicate<Selector&, const fall_n::Node<dim>&>
-    void prescribe(Selector&& sel, std::size_t local_dof,
+    template <typename Predicate>
+        requires std::predicate<Predicate&, const fall_n::Node<dim>&>
+    void prescribe(Predicate&& where, std::size_t local_dof,
                              double value = 0.0) noexcept
     {
         for (const auto& node : domain_->nodes()) {
-            if (sel(node)) {
+            if (where(node)) {
                 prescribe(node.id(), local_dof, value);
             }
         }
     }
 
-    /// Fixes every degree of freedom of every node that the selector accepts (fix_node).
-    template <typename Selector>
-        requires std::predicate<Selector&, const fall_n::Node<dim>&>
-    void constrain_where(Selector&& sel) noexcept
+    /// Fixes every degree of freedom of every node that the predicate accepts, as fix(node)
+    /// does: the translations and, on frame and shell nodes, the rotations.
+    ///
+    /// \code
+    /// model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});  // clamp the plane x = 0
+    /// \endcode
+    ///
+    /// \param where  predicate on const Node<dim>&, called once per node
+    template <typename Predicate>
+        requires std::predicate<Predicate&, const fall_n::Node<dim>&>
+    void fix(Predicate&& where) noexcept
     {
         for (const auto& node : domain_->nodes()) {
-            if (sel(node)) {
-                fix_node(node.id());
+            if (where(node)) {
+                fix(node.id());
             }
         }
     }
 
-    /// Prescribes the first ndof degrees of freedom of every node that the selector accepts,
-    /// with the array overload of prescribe.
-    template <typename Selector>
-        requires std::predicate<Selector&, const fall_n::Node<dim>&>
-    void constrain_where(Selector&& sel,
-                         const std::array<double, ndof>& values) noexcept
+    /// Prescribes the first ndof degrees of freedom of every node that the predicate
+    /// accepts, with the array overload of prescribe.
+    ///
+    /// \param where   predicate on const Node<dim>&, called once per node
+    /// \param values  one value per degree of freedom, as in the array overload
+    template <typename Predicate>
+        requires std::predicate<Predicate&, const fall_n::Node<dim>&>
+    void prescribe(Predicate&& where,
+                   const std::array<double, ndof>& values) noexcept
     {
         for (const auto& node : domain_->nodes()) {
-            if (sel(node)) {
+            if (where(node)) {
                 prescribe(node.id(), values);
             }
         }
     }
-
-    /// Fixes every degree of freedom of the nodes on the plane x = val: the translations and,
-    /// on frame and shell nodes, the rotations.
-    ///
-    /// For one direction only, prescribe(bc::OnPlane{0, val}, dof) fixes a single degree
-    /// of freedom on the plane.
-    ///
-    /// \param val  x coordinate of the plane [L]
-    /// \param tol  absolute tolerance on |x − val| [L]
-    void fix_x(const double val, const double tol = 1.0e-6) noexcept { constrain_where(fall_n::bc::OnPlane{0, val, tol}); }
-    /// Fixes every degree of freedom of the nodes on the plane z = val; see fix_x.
-    ///
-    /// \param val  z coordinate of the plane [L]
-    /// \param tol  absolute tolerance on |z − val| [L]
-    void fix_z(const double val, const double tol = 1.0e-6) noexcept { constrain_where(fall_n::bc::OnPlane{2, val, tol}); }
 
     /// Adds a nodal load into loads(), one component per degree of freedom of the node, and
     /// assembles the vector.

@@ -107,7 +107,7 @@ std::optional<Eigen::Vector3d> run(std::string_view name, fe2::Coupling coupling
     const Material material{mat::ElasticSection3D{{.E = E, .G = G, .A = A, .Iy = Iy, .Iz = Iz,
                                                    .J = J, .ky = kappa, .kz = kappa}}};
     Model<BeamElement> model{domain, material};
-    model.fix_x(0.0);
+    model.fix(bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
     model.add_load(num_elements, tip_force[0], tip_force[1], tip_force[2], 0.0, 0.0, 0.0);
 

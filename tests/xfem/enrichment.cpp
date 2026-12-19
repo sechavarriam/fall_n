@@ -1091,7 +1091,7 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
     XFEMModel model{domain, std::move(elements)};
 
     for (std::size_t node : {0ul, 1ul, 2ul, 3ul}) {
-        model.fix_node(node);
+        model.fix(node);
     }
     std::vector<fall_n::solve::DisplacementControl::Target> controls;
     for (std::size_t node : {4ul, 5ul, 6ul, 7ul}) {

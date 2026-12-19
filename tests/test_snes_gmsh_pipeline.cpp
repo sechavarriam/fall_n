@@ -170,7 +170,7 @@ static void test_1_gmsh_small_strain_linear() {
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, 5.0);
 
@@ -209,7 +209,7 @@ static void test_2_gmsh_tl_svk() {
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, 5.0);
 
@@ -242,7 +242,7 @@ static void test_3_gmsh_tl_svk_incremental() {
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, 50.0);  // 10× larger load → geometric NL matters
 
@@ -272,7 +272,7 @@ static void test_4_gmsh_tl_nh_incremental() {
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, 50.0);
 
@@ -309,7 +309,7 @@ static void test_5_gmsh_ul_svk() {
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-        M.fix_z(0.0);
+        M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, 5.0);
 
@@ -329,7 +329,7 @@ static void test_5_gmsh_ul_svk() {
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>> M{D, mat};
-        M.fix_z(0.0);
+        M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, 5.0);
 
@@ -360,7 +360,7 @@ static void test_6_gmsh_ul_nh_incremental() {
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, 50.0);
 
@@ -394,7 +394,7 @@ static void test_7_gmsh_j2_small_strain() {
     fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
 
     // Choose force large enough to cause widespread yielding:
@@ -438,7 +438,7 @@ static void test_8_gmsh_tl_j2_incremental() {
     fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, 100.0);
 
@@ -476,7 +476,7 @@ static void test_9_elastic_vs_plastic() {
         fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
-        M.fix_z(0.0);
+        M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, 100.0);
 
@@ -496,7 +496,7 @@ static void test_9_elastic_vs_plastic() {
         fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
-        M.fix_z(0.0);
+        M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, 100.0);
 

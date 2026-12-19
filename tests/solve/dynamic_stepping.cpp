@@ -58,7 +58,7 @@ struct TestFixture {
     TestFixture() {
         create_unit_cube(domain);
         model = std::make_unique<fall_n::Model<fall_n::elem::Continuum<Policy>>>(domain, mat);
-        model->fix_x(0.0);
+        model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         model->setup();
         model->set_density(rho);
     }

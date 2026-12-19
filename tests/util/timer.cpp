@@ -236,7 +236,7 @@ TEST_CASE("linear analysis records its timer phases") {
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
 
     // Fix x=0 face
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
     // Apply a traction
@@ -275,7 +275,7 @@ TEST_CASE("nonlinear analysis records its timer phases") {
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
     D.add_faces_on_plane("LoadX1", 0, 1.0);
@@ -310,7 +310,7 @@ TEST_CASE("dynamic analysis records its timer phases") {
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho_density);
 

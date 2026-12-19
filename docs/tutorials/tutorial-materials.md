@@ -159,7 +159,7 @@ Domain<3> D;
 create_unit_cube(D);   // 8 nodes, one LagrangeElement<3,2,2,2>, as in Tutorial 1
 
 Model<ThreeDimensionalMaterial, continuum::SmallStrain, 3> M{D, steel};
-M.fix_x(0.0);          // clamp every node on the plane x = 0
+M.fix(bc::OnPlane{.axis = 0, .at = 0.0}); // clamp every node on the plane x = 0
 M.setup();
 
 // 0.5 GN total on the x = 1 face -> mean axial stress 0.5 GPa, strain ~ 0.25 %
@@ -225,7 +225,7 @@ elements.emplace_back(ContinuumElemT{&D.element(0), steel});       // elastic he
 elements.emplace_back(ContinuumElemT{&D.element(1), mild_steel});  // J2 hex
 
 HeteroModelT M{D, std::move(elements)};
-M.fix_x(0.0);
+M.fix(bc::OnPlane{.axis = 0, .at = 0.0});
 M.setup();
 ```
 
@@ -351,7 +351,7 @@ static void solve_uniform_cube() {
         ContinuumIsotropicElasticMaterial{200.0, 0.3}, ElasticUpdate{}};
 
     Model<ThreeDimensionalMaterial, continuum::SmallStrain, 3> M{D, steel};
-    M.fix_x(0.0);
+    M.fix(bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
     const double f_per_node = 0.5 / 4.0;          // 0.5 GN total on face x = 1
@@ -387,7 +387,7 @@ static void build_heterogeneous_bar() {
     elements.emplace_back(ContinuumElemT{&D.element(1), mild_steel});  // x in [1,2]
 
     HeteroModelT M{D, std::move(elements)};
-    M.fix_x(0.0);
+    M.fix(bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
     // The uniform commit/revert contract holds across the mixed container.

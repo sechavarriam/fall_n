@@ -51,7 +51,7 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
         fall_n::mat::ContinuumIsotropicElasticMaterial{200.0, 0.30},
         fall_n::mat::ElasticUpdate{}};
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> model{domain, material};
-    model.fix_x(0.0);
+    model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
 
     for (const std::size_t node_id : {1ul, 3ul, 5ul, 7ul}) {
@@ -127,7 +127,7 @@ TEST_CASE("arc-length bordered adapter evaluates the sphere about its center")
         fall_n::mat::ContinuumIsotropicElasticMaterial{200.0, 0.30},
         fall_n::mat::ElasticUpdate{}};
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> model{domain, material};
-    model.fix_x(0.0);
+    model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
 
     for (const std::size_t node_id : {1ul, 3ul, 5ul, 7ul}) {

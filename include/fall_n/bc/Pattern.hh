@@ -192,9 +192,10 @@ struct NodalLoad {
 /// freedom are translations, and on frame and shell nodes the rotations follow them. value is
 /// the total imposed value at time t, not an increment.
 ///
-/// The degree of freedom must also be constrained in the Model (Model::fix_node,
-/// Model::constrain_dof or a node selector), so that the solver does not treat it as an
-/// unknown as well (not checked). A rigid-base excitation is a UniformExcitation instead.
+/// The degree of freedom must also be constrained in the Model (Model::fix or
+/// Model::prescribe, on a node or on the nodes a predicate selects), so that the solver does
+/// not treat it as an unknown as well (not checked). A rigid-base excitation is a
+/// UniformExcitation instead.
 struct Prescribed {
     std::size_t  node_id;  ///< user id of the node, the key of Domain::node(id)
     /// Local degree of freedom of the node, 0-based, below its num_dofs() (not checked).

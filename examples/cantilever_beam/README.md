@@ -11,7 +11,7 @@ against the closed-form tip deflection of Timoshenko beam theory.
   shear correction factors, wrapped in a `Material` that takes its space from the law
   (`Material material{law}`).
 - A `Model<elem::Beam<...>>` of beam elements (the frame element of the library, small
-  rotations), clamped with `fix_x` and loaded at the tip with `add_load`.
+  rotations), clamped with `fix(bc::OnPlane{...})` and loaded at the tip with `add_load`.
 - A linear static solve with `LinearAnalysis analysis{model}`, a direct LU factorization by
   default.
 - Nodal displacements read back with `io::translation`.

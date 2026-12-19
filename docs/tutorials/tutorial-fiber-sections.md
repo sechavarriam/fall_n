@@ -254,7 +254,7 @@ StructuralPolicy::container_type elements;
 elements.emplace_back(BeamElem{&geom, section_material});
 
 FrameModel model{domain, std::move(elements)};
-model.fix_x(0.0);                                            // clamp the x = 0 plane
+model.fix(bc::OnPlane{.axis = 0, .at = 0.0});                // clamp the x = 0 plane
 model.setup();
 model.apply_node_force(1, 0.0, 0.0, -0.05, 0.0, 0.0, 0.0);   // 0.05 MN = 50 kN down
 
@@ -419,7 +419,7 @@ int main(int argc, char** argv) {
         elements.emplace_back(BeamElem{&geom, make_rc_section_material()});
 
         FrameModel model{domain, std::move(elements)};
-        model.fix_x(0.0);
+        model.fix(bc::OnPlane{.axis = 0, .at = 0.0});
         model.setup();
         model.apply_node_force(1, 0.0, 0.0, -0.05, 0.0, 0.0, 0.0);  // 50 kN down
 

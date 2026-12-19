@@ -238,7 +238,7 @@ MaterialInstance<continuum::SVKRelation<3>> svk_instance{svk};
 Material<ThreeDimensionalMaterial> mat{svk_instance, ElasticUpdate{}};
 
 Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
-M.fix_x(0.0);                                   // clamp the x = 0 face
+M.fix(bc::OnPlane{.axis = 0, .at = 0.0});       // clamp the x = 0 face
 M.setup();
 for (std::size_t id : {1ul, 3ul, 5ul, 7ul})     // 20 MN total on the x = 1 face
     M.apply_node_force(id, 0.02 / 4.0, 0.0, 0.0);
@@ -253,7 +253,7 @@ byte-identical. Two template arguments changed:
 
 ```cpp
 Model<ThreeDimensionalMaterial, continuum::TotalLagrangian, NDOF> M{D, mat};
-// ... fix_x, setup, apply_node_force exactly as above ...
+// ... fix, setup, apply_node_force exactly as above ...
 fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::TotalLagrangian> nl{&M};
 nl.solve();
 ```
@@ -662,7 +662,7 @@ static double pull_cube(double total_force_gn) {
     Material<ThreeDimensionalMaterial> mat{svk_instance, ElasticUpdate{}};
 
     Model<ThreeDimensionalMaterial, Kinematics, NDOF> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         M.apply_node_force(id, total_force_gn / 4.0, 0.0, 0.0);
@@ -699,7 +699,7 @@ static double push_cube(double target_disp_m) {
     Material<ThreeDimensionalMaterial> mat{elastic, ElasticUpdate{}};
 
     Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(bc::OnPlane{.axis = 0, .at = 0.0});
     M.constrain_dof(1, 0, 0.0);        // controlled DOF, BEFORE setup()
     M.setup();                          // no external forces at all
 

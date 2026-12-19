@@ -69,7 +69,7 @@ TEST_CASE("DMPlex lives on PETSC_COMM_WORLD") {
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
     DM dm = M.dm();
@@ -96,7 +96,7 @@ TEST_CASE("local and global vector scatter") {
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
     DM dm = M.dm();
@@ -145,7 +145,7 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping") {
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
     DM dm = M.dm();
@@ -163,7 +163,7 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping") {
     MatGetInfo(K, MAT_GLOBAL_SUM, &info);
     CHECK(info.nz_used > 0);
 
-    // fix_x(0.0) constrains every DOF of the four nodes on the plane x = 0, so the local
+    // fix(OnPlane{x = 0}) constrains every DOF of the four nodes on that plane, so the local
     // numbering (24 DOFs) is wider than the global one (12). The element DOF indices are
     // local: their range exceeds the global size, and only a call that applies the
     // matrix's local-to-global mapping can place them in a 12 x 12 matrix.
@@ -231,7 +231,7 @@ TEST_CASE("SNES solve on PETSC_COMM_WORLD") {
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
     fall_n::NonlinearAnalysis nla(M);
@@ -271,7 +271,7 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD") {
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
 
@@ -313,7 +313,7 @@ TEST_CASE("consistent mass is assembled through the local-to-global mapping") {
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
 
@@ -344,8 +344,8 @@ TEST_CASE("consistent mass is assembled through the local-to-global mapping") {
     VecSum(Mones, &total_mass);
 
     // Analytic value for the consistent hex8 mass on the unit cube with rho = 1: the full
-    // directional block sums to rho V = 1. fix_x(0.0) constrains every DOF of the four
-    // nodes on the plane x = 0, so each of the three directional blocks keeps only the
+    // directional block sums to rho V = 1. fix(OnPlane{x = 0}) constrains every DOF of the
+    // four nodes on that plane, so each of the three directional blocks keeps only the
     // 4 x 4 sub-block of the x = 1 face, whose entries (8 diagonal, 4 edge, 2
     // face-diagonal, over 216) sum to (4*8 + 8*4 + 4*2) / 216 = 1/3. Hence
     // sum(M·1) = 3 * 1/3 = 1. The value is reached only when inject_mass goes through the

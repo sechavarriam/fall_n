@@ -140,7 +140,7 @@ Order matters here, and it is worth being explicit about why.
 
 ```cpp
 // 1. Declare Dirichlet constraints  (BEFORE setup)
-model.fix_x(0.0);        // clamp all 3 DOFs of every node on the plane x = 0
+model.fix(bc::OnPlane{.axis = 0, .at = 0.0}); // clamp all 3 DOFs of every node on the plane x = 0
 
 // 2. Freeze the DOF layout
 model.setup();
@@ -153,7 +153,7 @@ for (std::size_t id : {1ul, 3ul, 5ul, 7ul})       // the four x=1 corner nodes
 
 Constraints must exist **before** `setup()` because `setup()` bakes them into the `PetscSection` that defines the DOF layout — PETSc needs to know which DOFs are constrained when it sizes vectors and matrices. Loads go **after** `setup()` because `apply_node_force` writes into the nodal force vector that `setup()` creates.
 
-`fix_x(val)` clamps *all* DOFs of every node on the plane $x = \text{val}$ (within a $10^{-6}$ tolerance). Finer control is available at every granularity, all test-covered in `tests/test_boundary_conditions.cpp`:
+`fix(bc::OnPlane{.axis = 0, .at = val})` clamps *all* DOFs of every node on the plane $x = \text{val}$ (within the default $10^{-6}$ tolerance of `OnPlane`). Finer control is available at every granularity, all test-covered in `tests/test_boundary_conditions.cpp`:
 
 ```cpp
 model.constrain_dof(node_id, 0, 0.0);               // one DOF of one node
@@ -254,7 +254,7 @@ using BeamElemPolicy = SingleElementPolicy<TimoshenkoBeamN<2>>;
 Model<TimoshenkoBeam3D, continuum::SmallStrain, 6, BeamElemPolicy>
     beam_model{beam_domain, beam_material};
 
-beam_model.fix_x(0.0);                              // clamp all 6 DOFs at x=0
+beam_model.fix(bc::OnPlane{.axis = 0, .at = 0.0});  // clamp all 6 DOFs at x=0
 beam_model.setup();
 beam_model.apply_node_force(10, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0);  // P=1 in z, at tip
 
@@ -329,7 +329,7 @@ static void run_hex_block() {
     Model<ThreeDimensionalMaterial, continuum::SmallStrain, 3> model{domain, material};
 
     // 4. Constraints BEFORE setup, loads AFTER
-    model.fix_x(0.0);
+    model.fix(bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
 
     const double total_force = 0.02;                 // 20 MN
@@ -379,7 +379,7 @@ static void run_beam_alternative() {
     Model<TimoshenkoBeam3D, continuum::SmallStrain, 6, BeamElemPolicy>
         beam_model{beam_domain, beam_material};
 
-    beam_model.fix_x(0.0);
+    beam_model.fix(bc::OnPlane{.axis = 0, .at = 0.0});
     beam_model.setup();
     beam_model.apply_node_force(10, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0);
 

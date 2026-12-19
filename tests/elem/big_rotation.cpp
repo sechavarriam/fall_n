@@ -147,7 +147,7 @@ Run run_plane(double top, const std::vector<double>& levels) {
                                                    .k = shear_factor}};
     fall_n::Material<fall_n::mat::Timoshenko2D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};
-    model.fix_x(0.0);
+    model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
     model.add_load(static_cast<std::size_t>(elements), 0.0, 0.0, top * full_moment);
 
@@ -182,7 +182,7 @@ Run run_space(double top, const std::vector<double>& levels) {
                                      .kz = shear_factor}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};
-    model.fix_x(0.0);
+    model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
     model.add_load(static_cast<std::size_t>(elements), 0.0, 0.0, 0.0, 0.0,
                            -top * full_moment, 0.0);

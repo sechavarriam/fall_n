@@ -54,7 +54,7 @@ struct NLFixture {
     NLFixture() {
         create_unit_cube(domain);
         model = std::make_unique<ModelT>(domain, mat);
-        model->fix_x(0.0);
+        model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         model->setup();
 
         const double f_per_node = 1.0 / 4.0;
@@ -73,7 +73,7 @@ struct DynFixture {
     DynFixture() {
         create_unit_cube(domain);
         model = std::make_unique<fall_n::Model<fall_n::elem::Continuum<Policy>>>(domain, mat);
-        model->fix_x(0.0);
+        model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         model->setup();
         model->set_density(1.0);
     }
@@ -188,7 +188,7 @@ TEST_CASE("static preload followed by dynamic excitation") {
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
-    model->fix_x(0.0);
+    model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);
 
@@ -401,7 +401,7 @@ TEST_CASE("three-phase pipeline") {
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
-    model->fix_x(0.0);
+    model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);
 

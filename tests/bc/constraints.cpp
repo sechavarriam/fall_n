@@ -225,7 +225,7 @@ TEST_CASE("ModelState data structure") {
 //  Per-DOF constraint API (PETSc + mesh)
 // =============================================================================
 
-TEST_CASE("fix_node replaces an earlier partial constraint") {
+TEST_CASE("fix(node) replaces an earlier partial constraint") {
     auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
         .width = 1.0, .height = 1.0, .length = 1.0, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1});
 
@@ -234,7 +234,7 @@ TEST_CASE("fix_node replaces an earlier partial constraint") {
     BeamModel M{D, mat};
 
     M.prescribe(0, 1, 0.25);
-    M.fix_node(0);
+    M.fix(0);
 
     CHECK(M.is_constrained(0, 0));
     CHECK(M.is_constrained(0, 1));
@@ -365,7 +365,7 @@ TEST_CASE("constrain_dof_where on a plane") {
     CHECK(all_correct);
 }
 
-TEST_CASE("constrain_where fixes all DOFs") {
+TEST_CASE("fix on a selector fixes all DOFs") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
 
@@ -379,7 +379,7 @@ TEST_CASE("constrain_where fixes all DOFs") {
         if (std::abs(node.coord(0) - X_FIXED) < 1e-6) ++n_on_plane;
 
     // Clamp all DOFs at x=0
-    M.constrain_where(fall_n::bc::OnPlane{0, X_FIXED});
+    M.fix(fall_n::bc::OnPlane{0, X_FIXED});
 
     // Three constrained DOFs per node
     CHECK(M.num_constraints() == n_on_plane * 3);
@@ -395,7 +395,7 @@ TEST_CASE("constrain_where fixes all DOFs") {
     CHECK(all_correct);
 }
 
-TEST_CASE("constrain_where with prescribed values") {
+TEST_CASE("prescribe on a selector with one value per DOF") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
 
@@ -406,7 +406,7 @@ TEST_CASE("constrain_where with prescribed values") {
 
     // Impose u = (0.01, 0.0, -0.01) at the tip x=10
     std::array<double, 3> imposed = {0.01, 0.0, -0.01};
-    M.constrain_where(fall_n::bc::OnPlane{0, X_TIP}, imposed);
+    M.prescribe(fall_n::bc::OnPlane{0, X_TIP}, imposed);
 
     bool all_correct = true;
     for (const auto& node : D.nodes()) {
@@ -464,7 +464,7 @@ TEST_CASE("composite selector constraint") {
         fall_n::bc::OnPlane{1, 0.0}
     );
 
-    M.constrain_where(corner_selector);
+    M.fix(corner_selector);
 
     std::size_t expected = 0;
     for (const auto& node : D.nodes()) {
@@ -490,7 +490,7 @@ TEST_CASE("roller support deflects more than a clamped support") {
         fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
         BeamModel M{D, mat};
 
-        M.constrain_where(fall_n::bc::OnPlane{0, X_FIXED});
+        M.fix(fall_n::bc::OnPlane{0, X_FIXED});
         M.setup();
 
         D.add_faces_on_plane("Load", 0, X_TIP);
@@ -667,7 +667,7 @@ TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     BeamModel M{D, mat};
-    M.constrain_where(fall_n::bc::OnPlane{2, 0.0});
+    M.fix(fall_n::bc::OnPlane{2, 0.0});
     M.setup();
     const auto tip = static_cast<std::size_t>(
         grid.node_id(grid.num_nodes_x() - 1, grid.num_nodes_y() - 1, grid.num_nodes_z() - 1));
@@ -697,7 +697,7 @@ TEST_CASE("LinearAnalysis gives the same field when solved twice") {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     BeamModel M{D, mat};
-    M.constrain_where(fall_n::bc::OnPlane{2, 0.0});
+    M.fix(fall_n::bc::OnPlane{2, 0.0});
     M.setup();
     const auto tip = static_cast<std::size_t>(
         grid.node_id(grid.num_nodes_x() - 1, grid.num_nodes_y() - 1, grid.num_nodes_z() - 1));
@@ -720,7 +720,7 @@ TEST_CASE("ModelState capture after a linear solve") {
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
-    M.fix_x(X_FIXED);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = X_FIXED});
     M.setup();
 
     D.add_faces_on_plane("Load", 0, X_TIP);
@@ -772,10 +772,10 @@ TEST_CASE("ModelState capture after a linear solve") {
 }
 
 // =============================================================================
-//  fix_x keeps fixing all DOFs on the plane
+//  fix on a plane fixes all DOFs
 // =============================================================================
 
-TEST_CASE("fix_x clamps all DOFs on the plane") {
+TEST_CASE("fix on a plane clamps all DOFs") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
 
@@ -784,7 +784,7 @@ TEST_CASE("fix_x clamps all DOFs on the plane") {
 
     BeamModel M{D, mat};
 
-    M.fix_x(X_FIXED);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = X_FIXED});
     M.setup();
 
     D.add_faces_on_plane("Load", 0, X_TIP);

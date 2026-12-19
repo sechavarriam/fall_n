@@ -57,7 +57,7 @@ TEST_CASE("displacement threshold director pauses dynamic analysis") {
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
-    model->fix_x(0.0);
+    model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);
 
@@ -113,7 +113,7 @@ TEST_CASE("transition report captures the trigger details") {
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
-    model->fix_x(0.0);
+    model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);
 
@@ -164,7 +164,7 @@ TEST_CASE("state transfer between two models") {
 
     create_unit_cube(domain_a);
     auto model_a = std::make_unique<ModelT>(domain_a, mat_a);
-    model_a->fix_x(0.0);
+    model_a->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model_a->setup();
     model_a->set_density(1.0);
 
@@ -175,7 +175,7 @@ TEST_CASE("state transfer between two models") {
 
     create_unit_cube(domain_b);
     auto model_b = std::make_unique<ModelT>(domain_b, mat_b);
-    model_b->fix_x(0.0);
+    model_b->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model_b->setup();
     model_b->set_density(1.0);
 
@@ -246,7 +246,7 @@ TEST_CASE("analysis director pipeline with a threshold transition") {
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
-    model->fix_x(0.0);
+    model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);
 
@@ -327,7 +327,7 @@ TEST_CASE("exceedance report identifies the affected nodes") {
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
-    model->fix_x(0.0);
+    model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);
 
@@ -402,7 +402,7 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") 
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
-    model->fix_x(0.0);
+    model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);
 
@@ -484,7 +484,7 @@ TEST_CASE("analysis completes when the threshold is not reached") {
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
-    model->fix_x(0.0);
+    model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);
 

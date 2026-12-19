@@ -168,7 +168,7 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode") {
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
     const Operators ops = assemble_operators(M);
@@ -250,7 +250,7 @@ TEST_CASE("undamped free vibration conserves the amplitude and the energy") {
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
     const Operators ops = assemble_operators(M);
@@ -308,7 +308,7 @@ TEST_CASE("Rayleigh damping makes the amplitude decay") {
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
 
@@ -402,7 +402,7 @@ TEST_CASE("ground motion pulse gives a seismic response") {
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
 
@@ -465,7 +465,7 @@ TEST_CASE("simultaneous x and z ground motion excites both directions") {
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
 
@@ -525,7 +525,7 @@ TEST_CASE("harmonic nodal forces drive a forced vibration") {
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
 
@@ -591,7 +591,7 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
 
@@ -638,7 +638,7 @@ TEST_CASE("generalized-alpha runs with spectral radius 1 and 0") {
         fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
-        M.fix_x(0.0);
+        M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         M.setup();
         M.set_density(rho);
 

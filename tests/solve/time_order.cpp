@@ -140,7 +140,7 @@ Run integrate(double dt) {
     fall_n::Material<Policy> material{site, fall_n::mat::ElasticUpdate{}};
     fall_n::Model<fall_n::elem::Continuum<Policy>> model{domain, material};
     for (std::size_t id = 0; id < 8; ++id) {
-        if (id != free_node) model.fix_node(id);
+        if (id != free_node) model.fix(id);
     }
     model.prescribe(free_node, 1);
     model.prescribe(free_node, 2);
@@ -414,7 +414,7 @@ TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)") {
     fall_n::mat::ContinuumIsotropicElasticMaterial site{modal_young, 0.0};
     fall_n::Material<Policy> material{site, fall_n::mat::ElasticUpdate{}};
     fall_n::Model<fall_n::elem::Continuum<Policy>> model{domain, material};
-    model.fix_x(0.0);
+    model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
     model.set_density(density);
 

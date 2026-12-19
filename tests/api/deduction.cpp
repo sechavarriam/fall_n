@@ -236,7 +236,7 @@ TEST_CASE("a cube of Hex8 cells deduces its material, model and analysis, and so
     // Row 3: model from a domain and a material.
     fall_n::Model model{domain, steel};
     static_assert(std::same_as<decltype(model), SolidModel>);
-    model.fix_x(0.0);
+    model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
     for (const std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
         model.add_load(id, 0.25, 0.0, 0.0);

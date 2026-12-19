@@ -264,7 +264,7 @@ TEST_CASE("consistent mass matrix of a unit hex8") {
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
     // Set density
@@ -305,7 +305,7 @@ TEST_CASE("lumped mass vector") {
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho_density);
 
@@ -336,7 +336,7 @@ TEST_CASE("mass matrix assembly in the model") {
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho_density);
 
@@ -375,7 +375,7 @@ TEST_CASE("free vibration with Rayleigh damping") {
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho_density);
 
@@ -422,7 +422,7 @@ TEST_CASE("forced harmonic vibration") {
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
-    M.fix_x(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho_density);
 

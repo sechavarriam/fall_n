@@ -171,7 +171,7 @@ TEST_CASE("small-strain linear elastic reference") {
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
-    M.fix_z(0.0);   // clamp z=0 face
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});   // clamp z=0 face
     M.setup();
     apply_z_traction(M, small_load);   // small load: well within linear regime
 
@@ -221,7 +221,7 @@ TEST_CASE("Gauss point strains and stresses of the reference case") {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, small_load);
 
@@ -296,7 +296,7 @@ TEST_CASE("total-Lagrangian SVK matches small strain for a small load") {
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, small_load);  // same load as the reference
 
@@ -333,7 +333,7 @@ TEST_CASE("total-Lagrangian Neo-Hookean matches small strain for a small load") 
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, small_load);
 
@@ -374,7 +374,7 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-        M.fix_z(0.0);
+        M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, small_load);
 
@@ -394,7 +394,7 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>> M{D, mat};
-        M.fix_z(0.0);
+        M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, small_load);
 
@@ -432,7 +432,7 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean") 
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-        M.fix_z(0.0);
+        M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, small_load);
 
@@ -452,7 +452,7 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean") 
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>> M{D, mat};
-        M.fix_z(0.0);
+        M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, small_load);
 
@@ -490,7 +490,7 @@ TEST_CASE("total-Lagrangian SVK converges incrementally under a large load") {
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, large_load);  // large load for finite deformation
 
@@ -529,7 +529,7 @@ TEST_CASE("total-Lagrangian Neo-Hookean converges incrementally under a large lo
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, large_load);
 
@@ -574,7 +574,7 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
         fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
-        M.fix_z(0.0);
+        M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, load);
 
@@ -597,7 +597,7 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
         fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
-        M.fix_z(0.0);
+        M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, load);
 
@@ -634,7 +634,7 @@ TEST_CASE("bisection recovers a large total-Lagrangian SVK step") {
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, 100.0);  // very large load
 

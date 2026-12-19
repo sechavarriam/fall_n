@@ -311,7 +311,7 @@ void build_cantilever_mesh(Domain<3>& domain)
 // Clamps the base and applies [F_x, F_y, F_z, M_x, M_y, M_z] at the tip.
 void clamp_and_load(StructModel& model, const std::array<double, 6>& tip_load)
 {
-    model.fix_x(0.0);
+    model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
     model.add_load(static_cast<std::size_t>(kBeamElements),
                            tip_load[0], tip_load[1], tip_load[2],

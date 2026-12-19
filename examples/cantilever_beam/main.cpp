@@ -101,7 +101,7 @@ bool run() {
     // it from the material. The clamp fixes all six DOFs of the node at x = 0; the tip load is
     // given as (F_x, F_y, F_z, M_x, M_y, M_z) [MN, MN m] and goes in after setup().
     Model<BeamElement> model{domain, material};
-    model.fix_x(0.0);
+    model.fix(bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
     model.add_load(num_elements, 0.0, 0.0, P, 0.0, 0.0, 0.0);
 

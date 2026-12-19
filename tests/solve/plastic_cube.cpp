@@ -84,7 +84,7 @@ static CurveRun run_elastic_reference() {
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
 
     double total_load = 1.0;
@@ -114,7 +114,7 @@ static CurveRun run_j2_incremental() {
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
 
     double total_load = 1.0;
@@ -266,7 +266,7 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
 
     apply_z_traction(M, 5.0);
@@ -317,7 +317,7 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
 
     apply_z_traction(M, 2.0);
@@ -366,7 +366,7 @@ TEST_CASE("loading leaves accumulated plastic strain") {
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
-    M.fix_z(0.0);
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
 
     // ── Loading to full load ──
@@ -402,7 +402,7 @@ TEST_CASE("PETSc RAII wrappers are destroyed without abort") {
         fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
-        M.fix_z(0.0);
+        M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, 1.0);
 

@@ -289,8 +289,8 @@ struct BarPair {
         elements.emplace_back(fall_n::elem::Truss<3>{&domain.cell(0), bar_material(first_yield), bar_area});
         elements.emplace_back(fall_n::elem::Truss<3>{&domain.cell(1), bar_material(second_yield), bar_area});
         model = std::make_unique<TrussModel>(domain, std::move(elements));
-        model->fix_node(1);
-        model->fix_node(2);
+        model->fix(1);
+        model->fix(2);
         model->prescribe(0, 1);
         model->prescribe(0, 2);
         model->setup();
