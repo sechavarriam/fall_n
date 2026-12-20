@@ -31,10 +31,9 @@ class MaterialPoint{
         static constexpr std::size_t counter{0};
 
     private:
-        /// Owning type-erased material of the constitutive space.
-        using ConstitutiveHandleT = fall_n::Material<MaterialPolicy>;
-        /// Material type held by the point, the same type as ConstitutiveHandleT.
-        using material_type           = ConstitutiveHandleT;
+        /// Material type held by the point: the owning type-erased material of the
+        /// constitutive space.
+        using material_type    = fall_n::Material<MaterialPolicy>;
         /// Strain that the law stores and reads, in Voigt notation with engineering shear.
         using strain_type      = MaterialPolicy::StateVariableT;
         /// Stress that the law returns, the work conjugate of strain_type.

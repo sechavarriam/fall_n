@@ -36,10 +36,9 @@ namespace fall_n::elem {
 template <class MaterialPolicy, std::size_t PointDim = MaterialPolicy::dim>
 class MaterialSection {
 
-    /// Owning type-erased section law of the constitutive space.
-    using ConstitutiveHandleT = fall_n::Material<MaterialPolicy>;
-    /// Material type held by the section, the same type as ConstitutiveHandleT.
-    using material_type           = ConstitutiveHandleT;
+    /// Material type held by the section: the owning type-erased section law of the
+    /// constitutive space.
+    using material_type    = fall_n::Material<MaterialPolicy>;
     /// Generalized strain of the section that the law stores and reads.
     using strain_type      = typename MaterialPolicy::StateVariableT;
     /// Stress resultants that the law returns, the work conjugate of strain_type.
