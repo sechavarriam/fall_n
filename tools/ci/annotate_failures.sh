@@ -12,6 +12,7 @@ log="$build/Testing/Temporary/LastTest.log"
 # Output of one test, as LastTest.log records it between "Output:" and "<end of output>".
 output_of() {
   awk -v t="$1" '
+    { sub(/\r$/, "") }
     /^[0-9]+\/[0-9]+ Test: / { cur = substr($0, index($0, "Test: ") + 6) }
     cur == t && /^Output:/ { getline; grab = 1; next }
     grab && /^<end of output>/ { grab = 0; cur = "" }
@@ -19,7 +20,10 @@ output_of() {
   ' "$log"
 }
 
+# ctest on Windows writes both files with CRLF line ends; the carriage return is dropped, or
+# it would end up inside the annotation title and the runner would not read the command.
 while IFS=: read -r _ name; do
+  name="$(printf '%s' "$name" | tr -d '\r')"
   [ -n "$name" ] || continue
   out="$(output_of "$name" | cut -c1-300)"
   body="$(printf '%s\n' "$out" \
