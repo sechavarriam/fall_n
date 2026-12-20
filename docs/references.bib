@@ -1,52 +1,5 @@
-% Bibliography for the fall_n user & developer documentation.
-%
-% Keep this in sync with the thesis bibliography: the intent is a single
-% source of truth for citations across the manuscript and the software docs.
-
-@article{KoBathe2026,
-  author  = {Ko, Y. and Bathe, K.-J.},
-  title   = {A concrete material model for finite element analysis},
-  journal = {Computers \& Structures},
-  volume  = {321},
-  pages   = {108079},
-  year    = {2026},
-  doi     = {10.1016/j.compstruc.2025.108079}
-}
-
-@article{MenegottoPinto1973,
-  author  = {Menegotto, M. and Pinto, P. E.},
-  title   = {Method of analysis for cyclically loaded reinforced concrete
-             plane frames including changes in geometry and non-elastic
-             behaviour of elements under combined normal force and bending},
-  journal = {IABSE Symposium on Resistance and Ultimate Deformability of
-             Structures Acted on by Well-Defined Repeated Loads},
-  year    = {1973}
-}
-
-@article{KentPark1971,
-  author  = {Kent, D. C. and Park, R.},
-  title   = {Flexural members with confined concrete},
-  journal = {Journal of the Structural Division, ASCE},
-  volume  = {97},
-  number  = {7},
-  pages   = {1969--1990},
-  year    = {1971}
-}
-
-@book{Crisfield1991,
-  author    = {Crisfield, M. A.},
-  title     = {Non-linear Finite Element Analysis of Solids and Structures},
-  publisher = {Wiley},
-  year      = {1991}
-}
-
-@book{Bathe2014,
-  author    = {Bathe, K.-J.},
-  title     = {Finite Element Procedures},
-  edition   = {2nd},
-  publisher = {Klaus-J{\"u}rgen Bathe},
-  year      = {2014}
-}
+% Bibliography of fall_n. It holds every key that a page of this site or a comment under
+% include/ or tests/ cites; tools/check_citations.py checks the keys of the comments.
 
 @article{BattiniPacoste2006,
   author  = {Battini, J.-M. and Pacoste, C.},
@@ -56,17 +9,6 @@
   volume  = {195},
   pages   = {6362--6377},
   year    = {2006}
-}
-
-@article{KuttlerWall2008,
-  author  = {K{\"u}ttler, U. and Wall, W. A.},
-  title   = {Fixed-point fluid--structure interaction solvers with dynamic
-             relaxation},
-  journal = {Computational Mechanics},
-  volume  = {43},
-  pages   = {61--72},
-  year    = {2008},
-  doi     = {10.1007/s00466-008-0255-5}
 }
 
 @article{deBorstNauta1985,
@@ -79,25 +21,6 @@
   year    = {1985}
 }
 
-@article{RotsBlaauwendraad1989,
-  author  = {Rots, J. G. and Blaauwendraad, J.},
-  title   = {Crack models for concrete: discrete or smeared? Fixed,
-             multi-directional or rotating?},
-  journal = {HERON},
-  volume  = {34},
-  number  = {1},
-  year    = {1989}
-}
-
-@article{BazantOh1983,
-  author  = {Ba{\v{z}}ant, Z. P. and Oh, B. H.},
-  title   = {Crack band theory for fracture of concrete},
-  journal = {Mat{\'e}riaux et Construction},
-  volume  = {16},
-  pages   = {155--177},
-  year    = {1983}
-}
-
 @article{DvorkinBathe1984,
   author  = {Dvorkin, E. N. and Bathe, K.-J.},
   title   = {A continuum mechanics based four-node shell element for general
@@ -107,13 +30,6 @@
   number  = {1},
   pages   = {77--88},
   year    = {1984}
-}
-
-@misc{PETSc,
-  author = {Balay, S. and others},
-  title  = {{PETSc/TAO} Users Manual},
-  year   = {2024},
-  note   = {Argonne National Laboratory, ANL-21/39}
 }
 
 @book{ACI318_2019,
@@ -330,7 +246,7 @@
   isbn      = {978-0-471-35605-9},
 }
 
-@online{NIED_KNET_KIKNET,
+@misc{NIED_KNET_KIKNET,
   author       = {{National Research Institute for Earth Science and Disaster Resilience}},
   title        = {{Learn about K-NET and KiK-net}},
   year         = {2026},
@@ -567,8 +483,8 @@ url={https://doi.org/10.1007/s11803-013-0183-z}
 }
 
 @article{Spacone1996_FibreBeamColumnModel,
-author = {SPACONE, E. and FILIPPOU, F. C. and TAUCER, F. F.},
-title = {FIBRE BEAM–COLUMN MODEL FOR NON-LINEAR ANALYSIS OF R/C FRAMES: PART I. FORMULATION},
+author = {Spacone, E. and Filippou, F. C. and Taucer, F. F.},
+title = {Fibre beam–column model for non-linear analysis of {R/C} frames: {Part I}. Formulation},
 journal = {Earthquake Engineering \& Structural Dynamics},
 volume = {25},
 number = {7},
@@ -590,8 +506,9 @@ year = {1996}
   year    = {1981}
 }
 
-@report{hystereticDeteriorarionRC_filippou1983,
-  type        = {Report No. UCB/EERC-83/19},
+@techreport{hystereticDeteriorarionRC_filippou1983,
+  type        = {Report},
+  number      = {UCB/EERC-83/19},
 	title={Effects of bond deterioration on hysteretic behavior of reinforced concrete joints},
 	author={Filippou, Filip C and Popov, Egor Paul and Bertero, Vitelmo Victorio},
 	year={1983},
@@ -713,4 +630,222 @@ year = {1996}
   pages   = {773--782},
   year    = {1976},
   doi     = {10.1016/0008-8846(76)90007-7}
+}
+
+@book{ConnGouldToint2000_TrustRegion,
+  author    = {Andrew R. Conn and Nicholas I. M. Gould and Philippe L. Toint},
+  title     = {Trust-Region Methods},
+  publisher = {SIAM},
+  address   = {Philadelphia},
+  series    = {MPS-SIAM Series on Optimization},
+  year      = {2000},
+  doi       = {10.1137/1.9780898719857}
+}
+
+@article{FeyelChaboche2000_FE2,
+  title   = {{FE}$^2$ multiscale approach for modelling the elastoviscoplastic behaviour of long fibre {SiC/Ti} composite materials},
+  author  = {Feyel, Fr{\'e}d{\'e}ric and Chaboche, Jean-Louis},
+  journal = {Computer Methods in Applied Mechanics and Engineering},
+  volume  = {183},
+  number  = {3--4},
+  pages   = {309--330},
+  year    = {2000},
+  doi     = {10.1016/S0045-7825(99)00224-8}
+}
+
+@book{Gamma1995_GoFDesignPatterns,
+  isbn      = {0-201-63361-2},
+  language  = {en},
+  numpages  = {395},
+  publisher = {Addison-Wesley},
+  series    = {Addison-Wesley professional computing series},
+  title     = {Design Patterns},
+  subtitle  = {Elements of Reusable Object-Oriented Software},
+  url       = {https://books.google.com/books/about/Design_Patterns.html?hl=&id=tmNNfSkfTlcC},
+  author    = {Gamma, Erich and Helm, Richard and Johnson, Ralph and Vlissides, John},
+  date      = {1995},
+  year      = {1995}
+}
+
+@book{Govaerts2000_NumericalBifurcations,
+  author    = {Govaerts, Willy J. F.},
+  title     = {Numerical Methods for Bifurcations of Dynamical Equilibria},
+  publisher = {Society for Industrial and Applied Mathematics},
+  address   = {Philadelphia},
+  year      = {2000},
+  isbn      = {978-0-89871-442-5},
+  doi       = {10.1137/1.9780898719543}
+}
+
+@article{Hill1963_ElasticPropertiesReinforcedSolids,
+  author  = {Hill, Rodney},
+  title   = {Elastic Properties of Reinforced Solids: Some Theoretical Principles},
+  journal = {Journal of the Mechanics and Physics of Solids},
+  volume  = {11},
+  number  = {5},
+  pages   = {357--372},
+  year    = {1963},
+  doi     = {10.1016/0022-5096(63)90036-X}
+}
+
+@incollection{Keller1977_NumericalBifurcationEigenvalue,
+  author    = {Keller, Herbert B.},
+  title     = {Numerical Solution of Bifurcation and Nonlinear Eigenvalue Problems},
+  booktitle = {Applications of Bifurcation Theory},
+  editor    = {Rabinowitz, Paul H.},
+  publisher = {Academic Press},
+  address   = {New York},
+  year      = {1977},
+  pages     = {359--384}
+}
+
+@article{KelleyKeyes1998_PseudoTransient,
+  author  = {Carl T. Kelley and David E. Keyes},
+  title   = {Convergence analysis of pseudo-transient continuation},
+  journal = {SIAM Journal on Numerical Analysis},
+  volume  = {35},
+  number  = {2},
+  pages   = {508--523},
+  year    = {1998},
+  doi     = {10.1137/S0036142996304796}
+}
+
+@article{Kouznetsova2001_MicroMacroHeterogeneous,
+  title   = {An approach to micro-macro modeling of heterogeneous materials},
+  author  = {Kouznetsova, V. and Brekelmans, W. A. M. and Baaijens, F. P. T.},
+  journal = {Computational Mechanics},
+  volume  = {27},
+  pages   = {37--48},
+  year    = {2001},
+  doi     = {10.1007/s004660000212}
+}
+
+@article{KuttlerWall2008_FixedPointFSI,
+  author  = {Ulrich K{\"u}ttler and Wolfgang A. Wall},
+  title   = {Fixed-point fluid--structure interaction solvers with dynamic relaxation},
+  journal = {Computational Mechanics},
+  volume  = {43},
+  number  = {1},
+  pages   = {61--72},
+  year    = {2008},
+  doi     = {10.1007/s00466-008-0255-5}
+}
+
+@article{Levenberg1944_LeastSquares,
+  author  = {Kenneth Levenberg},
+  title   = {A method for the solution of certain non-linear problems in least squares},
+  journal = {Quarterly of Applied Mathematics},
+  volume  = {2},
+  number  = {2},
+  pages   = {164--168},
+  year    = {1944},
+  doi     = {10.1090/qam/10666}
+}
+
+@article{Marquardt1963_Algorithm,
+  author  = {Donald W. Marquardt},
+  title   = {An algorithm for least-squares estimation of nonlinear parameters},
+  journal = {Journal of the Society for Industrial and Applied Mathematics},
+  volume  = {11},
+  number  = {2},
+  pages   = {431--441},
+  year    = {1963},
+  doi     = {10.1137/0111030}
+}
+
+@article{Miehe2002_IncrementalVariational,
+  author  = {Christian Miehe},
+  title   = {Strain-driven homogenization of inelastic microstructures and composites based on an incremental variational formulation},
+  journal = {International Journal for Numerical Methods in Engineering},
+  volume  = {55},
+  number  = {11},
+  pages   = {1285--1322},
+  year    = {2002},
+  doi     = {10.1002/nme.515}
+}
+
+@incollection{More1978_LevenbergMarquardt,
+  author    = {Jorge J. Mor{\'e}},
+  title     = {The {Levenberg}--{Marquardt} algorithm: implementation and theory},
+  booktitle = {Numerical Analysis},
+  editor    = {G. A. Watson},
+  series    = {Lecture Notes in Mathematics},
+  volume    = {630},
+  publisher = {Springer},
+  address   = {Berlin},
+  pages     = {105--116},
+  year      = {1978},
+  doi       = {10.1007/BFb0067700}
+}
+
+@book{NocedalWright2006_NumericalOptimization,
+  author    = {Jorge Nocedal and Stephen J. Wright},
+  title     = {Numerical Optimization},
+  edition   = {2},
+  publisher = {Springer},
+  address   = {New York},
+  series    = {Springer Series in Operations Research and Financial Engineering},
+  year      = {2006},
+  doi       = {10.1007/978-0-387-40065-5}
+}
+
+@article{OrtizStainier1999_VariationalUpdates,
+  author  = {Michael Ortiz and Laurent Stainier},
+  title   = {The variational formulation of viscoplastic constitutive updates},
+  journal = {Computer Methods in Applied Mechanics and Engineering},
+  volume  = {171},
+  number  = {3--4},
+  pages   = {419--444},
+  year    = {1999},
+  doi     = {10.1016/S0045-7825(98)00219-9}
+}
+
+@article{Riks1979_IncrementalSnappingBuckling,
+  author  = {Riks, E.},
+  title   = {An Incremental Approach to the Solution of Snapping and Buckling Problems},
+  journal = {International Journal of Solids and Structures},
+  volume  = {15},
+  number  = {7},
+  pages   = {529--551},
+  year    = {1979},
+  doi     = {10.1016/0020-7683(79)90081-7}
+}
+
+@manual{ASME_VV10_2006,
+  title        = {Guide for Verification and Validation in Computational Solid Mechanics},
+  author       = {{ASME}},
+  organization = {The American Society of Mechanical Engineers},
+  address      = {New York, NY},
+  year         = {2006},
+  note         = {ASME V\&V 10-2006}
+}
+
+@article{Geers2010_ComputationalHomogenizationTrends,
+  title   = {Multi-scale computational homogenization: Trends and challenges},
+  author  = {Geers, M. G. D. and Kouznetsova, V. G. and Brekelmans, W. A. M.},
+  journal = {Journal of Computational and Applied Mathematics},
+  volume  = {234},
+  number  = {7},
+  pages   = {2175--2182},
+  year    = {2010},
+  doi     = {10.1016/j.cam.2009.08.077}
+}
+
+@book{vtkBook,
+  author    = {Will Schroeder and Ken Martin and Bill Lorensen},
+  title     = {The Visualization Toolkit (4th ed.)},
+  publisher = {Kitware},
+  year      = {2006},
+  isbn      = {978-1-930934-19-1}
+}
+
+@book{zienkiewicz1,
+  title     = {The Finite Element Method: its Basis and Fundamentals},
+  author    = {O.C. Zienkiewicz and R.L. Taylor and J.Z. Zhu},
+  edition   = {Seventh},
+  isbn      = {978-1-85617-633-0},
+  url       = {https://www.sciencedirect.com/book/9781856176330},
+  address   = {Oxford},
+  year      = {2013},
+  publisher = {Butterworth-Heinemann}
 }
