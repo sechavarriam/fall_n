@@ -5,8 +5,8 @@
 
 /// \file
 /// Demand criteria for frame elements with fiber sections: FailureCriterion, the interface
-/// that turns the fiber states of an element into a demand ratio (ElementDemand, FiberDemand);
-/// the built-in strain ratios MaxStrain and FirstNonlinearity; CustomCriterion for a callable;
+/// that turns the fiber states of an element into a demand ratio (ElementDemand, FiberDemand),
+/// the built-in strain ratios MaxStrain and FirstNonlinearity, CustomCriterion for a callable,
 /// and DamageTracker, an observer that ranks the elements by their ratio during a run. The
 /// built-in criteria compute strain demand ratios, not a damage variable.
 
@@ -47,8 +47,10 @@ struct FiberDemand {
     std::size_t element{0};  ///< index of the element in model.elements()
     std::size_t point_id{0}; ///< index of the section station in the element
     std::size_t fiber{0};    ///< index of the fiber in the section
+    ///@{
     /// Centroid y and z on the local section axes [L] and area [L²].
     double y{0.0}, z{0.0}, area{0.0};
+    ///@}
     mat::FiberRole role{mat::FiberRole::unknown}; ///< material role of the fiber
     double strain_xx{0.0};                        ///< axial strain ε of the fiber [-]
     double stress_xx{0.0};                        ///< axial stress σ of the fiber [F/L²]
@@ -208,7 +210,7 @@ struct OnsetStrains {
 ///     concrete, ε < 0:    |ε| / ε_c    label <role>_concrete_compression_reference
 ///     unknown role:        0           label unknown
 ///
-/// where <role> is confined or unconfined, ε_y is the yield strain of the steel, ε_cr the
+/// where `<role>` is confined or unconfined, ε_y is the yield strain of the steel, ε_cr the
 /// cracking strain of the concrete in tension and ε_c a reference compressive strain of the
 /// concrete, 2·10⁻³ by default, the strain at peak stress of unconfined concrete in
 /// [KentPark1971_FlexuralMembersConfinedConcrete]. A ratio of 1 marks the first departure of
@@ -417,8 +419,7 @@ public:
     /// \param criterion  the criterion; the tracker keeps its own clone
     /// \param interval   steps between evaluations [-]; steps whose number is a multiple of it,
     ///                   step 0 included, are evaluated. Must be > 0 (not checked)
-    /// \param top_n      number of elements logged by on_end and returned by
-    ///                   top_damaged_elements [-]
+    /// \param top_n      number of elements logged by on_end and returned by top_elements [-]
     explicit DamageTracker(const solve::FailureCriterion& criterion,
                            int interval = 1,
                            std::size_t top_n = 10)

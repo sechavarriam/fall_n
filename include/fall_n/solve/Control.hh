@@ -66,8 +66,8 @@ struct LoadControl {
 /// DisplacementControl dc{{.node = 42, .dof = 0, .value = 0.01}};
 ///
 /// // Two degrees of freedom with half the reference load
-/// DisplacementControl dc{{{.node = 10, .dof = 0, .value = 0.01},
-///                         {.node = 11, .dof = 0, .value = 0.01}}, 0.5};
+/// DisplacementControl dc2{{{.node = 10, .dof = 0, .value = 0.01},
+///                          {.node = 11, .dof = 0, .value = 0.01}}, 0.5};
 /// \endcode
 struct DisplacementControl {
     /// One controlled degree of freedom and the value it reaches at p = 1.

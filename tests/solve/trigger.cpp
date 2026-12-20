@@ -419,13 +419,13 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation")
 
     fall_n::solve::AnalysisDirector director;
 
-    // Phase 1: static preload (gravity)
+    // First phase: static preload (gravity).
     director.add_phase("preload", [&](const fall_n::solve::Handoff&) {
         nl_pre.solve_incremental({.count = 5});
         return nl_pre.handoff();
     });
 
-    // Phase 2: elastic dynamic with threshold-based pause
+    // Second phase: elastic dynamic analysis with a threshold-based pause.
     director.add_phase("elastic_dynamic", [&](const fall_n::solve::Handoff& prev) {
         if (prev.displacement)
             dyn_elastic.set_initial_displacement(prev.displacement);
@@ -440,7 +440,7 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation")
         return dyn_elastic.handoff();
     });
 
-    // Phase 3: continue from Phase 2 state
+    // Third phase: continue from the state of the second.
     director.add_phase("nonlinear_dynamic", [&](const fall_n::solve::Handoff& prev) {
         if (prev.displacement)
             dyn_nl.set_initial_displacement(prev.displacement);

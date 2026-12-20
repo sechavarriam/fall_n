@@ -686,9 +686,11 @@ public:
     /// Copy of the solver vectors of the continuation (solution and secant history), so a
     /// spurious step can be rolled back and retried. It holds no material history.
     struct NewtonCheckpoint {
+        ///@{
         /// u: the solution; u_prev: the second-last accepted state of the secant history [L].
         /// Both are owned copies.
         petsc::OwnedVec u{}, u_prev{};
+        ///@}
         double time{0.0};       ///< control parameter p_k of the last accepted state
         double prior_time{0.0}; ///< control parameter p_{k−1} of the state before it
         int num_accepted{0};    ///< accepted steps in the secant history, at most 2

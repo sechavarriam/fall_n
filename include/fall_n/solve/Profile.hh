@@ -277,7 +277,7 @@ struct ResidualAcceptance {
         /// Admit SNES_DIVERGED_DTOL, ‖R‖ grown above Profile::dtol times its initial value.
         bool dtol{false};
         bool max_iter{false}; ///< admit SNES_DIVERGED_MAX_IT, the iteration cap
-    } admitted{};
+    } admitted{};             ///< divergence reasons admitted; none by default
 
     /// True when the rule can accept anything: atol > 0 or atol_factor > 0.
     [[nodiscard]] bool is_enabled() const noexcept { return atol > 0.0 || atol_factor > 0.0; }
@@ -428,14 +428,14 @@ struct Profile {
         /// Solvers of the ASM subdomains. Each field is written into each subdomain solver when
         /// PCSetUp creates it; an empty field leaves its setting.
         struct Subdomain {
-            /// KSP type; -<KSP prefix>sub_ksp_type wins over it with the primary.
+            /// KSP type; `-<KSP prefix>sub_ksp_type` wins over it with the primary.
             std::string ksp_type{};
-            /// PC type; -<KSP prefix>sub_pc_type wins over it with the primary.
+            /// PC type; `-<KSP prefix>sub_pc_type` wins over it with the primary.
             std::string pc_type{};
-            /// Factorization package; -<KSP prefix>sub_pc_factor_mat_solver_type wins over it
+            /// Factorization package; `-<KSP prefix>sub_pc_factor_mat_solver_type` wins over it
             /// with the primary.
             std::string solver_type{};
-        } subdomain{};
+        } subdomain{}; ///< settings of the ASM subdomain solvers; empty fields by default
         /// Keep the preconditioner when the operator changes (KSPSetReusePreconditioner). With
         /// LU the first factorization serves every following solve, a modified Newton iteration.
         bool reuse_pc{false};
@@ -445,7 +445,7 @@ struct Profile {
         int lag_pc{0};
         /// SNESSetLagJacobian value, with the same meaning for K_T; 0 leaves the PETSc setting.
         int lag_jacobian{0};
-    } linear_tuning{};
+    } linear_tuning{}; ///< tuning of the KSP, the factorization, ASM and the SNES lags
     /// Rule that accepts a diverged attempt with a small residual; off by default.
     ResidualAcceptance acceptance{};
 

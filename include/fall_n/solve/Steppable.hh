@@ -48,7 +48,7 @@ concept Steppable = requires(S& solver, const S& csolver, double target, int n) 
 /// Steppable engine whose state can be copied and put back, so that a caller can undo a step.
 ///
 /// Requirements, checked at compile time:
-/// - Steppable<S>;
+/// - `Steppable<S>`;
 /// - a nested type `checkpoint_type`, the copy of the state of the engine and its model;
 /// - `checkpoint()`, on a const engine, returns a `checkpoint_type`;
 /// - `restore(checkpoint)` takes a `const checkpoint_type&`, puts that state back and

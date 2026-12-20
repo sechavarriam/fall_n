@@ -141,7 +141,7 @@ TEST_CASE("two phases thread the state")
 {
     NLFixture f;
 
-    // Phase 1 applies 50% load, phase 2 continues to 100%.
+    // The first phase applies 50% load, the second continues to 100%.
     // Both share the same model so state carries naturally.
 
     double phase1_time = 0.0;
@@ -157,13 +157,13 @@ TEST_CASE("two phases thread the state")
     });
 
     director.add_phase("phase2", [&](const fall_n::solve::Handoff& prev) {
-        // Phase 2 receives the displacement and time of phase 1.
+        // The second phase receives the displacement and time of the first.
         CHECK(prev.displacement != nullptr);
         CHECK(std::abs(prev.time - 0.5) < 1e-12);
 
         NLA nl{*f.model};
         nl.begin_incremental({.count = 10});
-        // Continue from where phase1 left off (model state persists)
+        // Continue from where the first phase stopped (the model state persists).
         nl.step_until(1.0);
         return nl.handoff();
     });
@@ -184,8 +184,8 @@ TEST_CASE("static preload followed by dynamic excitation")
     // Both engines share the SAME domain/model so displacement vectors
     // are compatible for state transfer.
     //
-    // IMPORTANT: The NLA solver must remain alive while phase 2 reads
-    // its state, because AnalysisState holds borrowed Vec references.
+    // The NLA solver must remain alive while the second phase reads its state, because
+    // solve::Handoff holds borrowed Vec references.
     // We achieve this by constructing the NLA outside the callbacks.
 
     fall_n::Domain<dim> domain;
@@ -204,7 +204,7 @@ TEST_CASE("static preload followed by dynamic excitation")
 
     auto* raw_model = model.get();
 
-    // Keep NLA alive across both phases so its Vec is valid in phase 2.
+    // Keep NLA alive across both phases so its Vec is valid in the second.
     NLA nl{*raw_model};
 
     fall_n::solve::AnalysisDirector director;
@@ -247,12 +247,12 @@ TEST_CASE("director aborts after a failing phase")
 {
     fall_n::solve::AnalysisDirector director;
 
-    // Phase 1: fails (returns nullptr displacement)
+    // First phase: fails (returns a null displacement).
     director.add_phase("failing", [](const fall_n::solve::Handoff&) {
         return fall_n::solve::Handoff{}; // displacement == nullptr → failure
     });
 
-    // Phase 2: should never run
+    // Second phase: never runs.
     bool phase2_ran = false;
     director.add_phase("skipped", [&](const fall_n::solve::Handoff&) {
         phase2_ran = true;
@@ -276,11 +276,11 @@ TEST_CASE("director continues after a failing phase when asked to")
     fall_n::solve::AnalysisDirector director;
     director.set_on_failure(fall_n::solve::PhaseFailure::proceed);
 
-    // Phase 1: fails
+    // First phase: fails.
     director.add_phase("failing",
                        [](const fall_n::solve::Handoff&) { return fall_n::solve::Handoff{}; });
 
-    // Phase 2: succeeds
+    // Second phase: succeeds.
     NLFixture f;
     director.add_phase("recovery", [&](const fall_n::solve::Handoff&) {
         NLA nl{*f.model};
@@ -313,7 +313,7 @@ TEST_CASE("phase gate runs or skips a phase")
         return nl.handoff();
     });
 
-    // Phase 2: gate checks if preload reached p >= 0.9.
+    // Second phase: the gate checks whether the preload reached p >= 0.9.
     // Since the preload is 3 increments → p=1.0, gate passes.
     bool gated_ran = false;
     director.add_phase(
@@ -359,7 +359,7 @@ TEST_CASE("phase gate runs or skips a phase")
 }
 
 // =============================================================================
-//  DirectorReport summary queries
+//  DirectorResult summary queries
 // =============================================================================
 
 TEST_CASE("report summary counts succeeded and failed phases")
@@ -422,13 +422,13 @@ TEST_CASE("three-phase pipeline")
 
     fall_n::solve::AnalysisDirector director;
 
-    // Phase 1: static preload
+    // First phase: static preload.
     director.add_phase("preload", [&](const fall_n::solve::Handoff&) {
         nl_pre.solve_incremental({.count = 5});
         return nl_pre.handoff();
     });
 
-    // Phase 2: dynamic excitation
+    // Second phase: dynamic excitation.
     director.add_phase("excitation", [&](const fall_n::solve::Handoff& prev) {
         if (prev.displacement)
             dyn.set_initial_displacement(prev.displacement);
@@ -437,7 +437,7 @@ TEST_CASE("three-phase pipeline")
         return dyn.handoff();
     });
 
-    // Phase 3: static redistribution
+    // Third phase: static redistribution.
     director.add_phase("redistribution", [&](const fall_n::solve::Handoff& prev) {
         // The dynamic phase hands over displacement and velocity.
         CHECK(prev.displacement != nullptr);

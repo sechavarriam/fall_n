@@ -198,7 +198,7 @@ template <typename Analysis>
     eval.dr_dlambda =
         detail::estimate_column(analysis, state.u, eval.residual.get(), state.lambda, settings);
 
-    // c(lambda) = lambda - lambda_target, independent of u.
+    // c(lambda) = lambda - target_control_parameter, independent of u.
     FALL_N_PETSC_CHECK(VecSet(eval.dc_du.get(), 0.0));
     eval.constraint = state.lambda - target_control_parameter;
     eval.dc_dlambda = 1.0;
