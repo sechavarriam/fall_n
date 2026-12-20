@@ -353,7 +353,7 @@ public:
     /// solve.
     ///
     /// When patch.site is 0, the host element index is nonzero and neither inferred_crack nor
-    /// vtk_global_placement is set, the site index becomes the host element index.
+    /// output.global is set, the site index becomes the host element index.
     ///
     /// \param parent_element_id  index of the host macro element
     /// \param patch              patch geometry, mesh and crack planes
@@ -373,7 +373,7 @@ public:
     {
         if (patch_.site == 0 && parent_element_id_ != 0 &&
             !patch_.inferred_crack &&
-            !patch_.vtk_global_placement) {
+            !patch_.output.global) {
             patch_.site = parent_element_id_;
         }
     }
@@ -1227,7 +1227,7 @@ private:
     /// frame [L].
     ///
     /// Each face translation goes to global components with Rᵀ u_local, and the difference goes
-    /// to the patch frame with the axes vtk_e_x, vtk_e_y, vtk_e_z when vtk_global_placement is
+    /// to the patch frame with the axes output.e_x, output.e_y, output.e_z when output.global is
     /// set. Without it the global components are taken as patch components, which holds only
     /// when the patch frame is the global frame. The value is a macro quantity; "local" in the
     /// name refers to the patch frame it is expressed in.
@@ -1235,14 +1235,14 @@ private:
         const noexcept
     {
         Eigen::Matrix3d patch_axes = Eigen::Matrix3d::Identity();
-        if (patch_.vtk_global_placement) {
+        if (patch_.output.global) {
             for (int r = 0; r < 3; ++r) {
                 patch_axes(r, 0) =
-                    patch_.vtk_e_x[static_cast<std::size_t>(r)];
+                    patch_.output.e_x[static_cast<std::size_t>(r)];
                 patch_axes(r, 1) =
-                    patch_.vtk_e_y[static_cast<std::size_t>(r)];
+                    patch_.output.e_y[static_cast<std::size_t>(r)];
                 patch_axes(r, 2) =
-                    patch_.vtk_e_z[static_cast<std::size_t>(r)];
+                    patch_.output.e_z[static_cast<std::size_t>(r)];
             }
         }
 

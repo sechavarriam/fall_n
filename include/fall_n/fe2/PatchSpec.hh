@@ -13,6 +13,7 @@
 #include <concepts>
 #include <cstddef>
 #include <limits>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -20,40 +21,8 @@
 
 #include <fall_n/fe2/history/Sample.hh>
 #include <fall_n/fe2/SectionResponse.hh>
-
-namespace fall_n {
-
-/// End of a patch toward which the longitudinal mesh grading concentrates the elements, or where
-/// the macro demand places the crack band.
-///
-/// The patch axis z runs from the clamped face (z = 0) to the face that receives the macro state
-/// (z = length), as in a column clamped at its base. XfemPatch maps the values to mesh::BiasEnd.
-enum class ReducedRCLocalLongitudinalBiasLocation {
-    /// The clamped face z = 0 (mesh::BiasEnd::z_min).
-    fixed_end,
-    /// The loaded face z = length (mesh::BiasEnd::z_max).
-    loaded_end,
-    /// Both faces, symmetric about mid-length (mesh::BiasEnd::both), for a member with a hinge at
-    /// each end.
-    both_ends
-};
-
-/// Origin of a crack plane of a patch; XfemPatch maps it to xfem::PlaneSource.
-///
-/// The explicit values are the integers written to output files.
-enum class ReducedRCManagedLocalCrackPlaneSource {
-    /// No declared origin: the single default plane that XfemPatch builds at crack_z_over_l in
-    /// PlaneMode::single (xfem::PlaneSource::unspecified).
-    legacy = 0,
-    /// Given by the input of the analysis, or the default plane in the other plane modes.
-    prescribed = 1,
-    /// Activated during the analysis from the strain state of the patch.
-    automatic = 2,
-    /// Placed by inference from the state of the macro model.
-    macro_inferred = 3
-};
-
-}  // namespace fall_n
+#include <fall_n/xfem/PlaneLevelSet.hh>
+#include <fall_n/mesh/box.hh>
 
 namespace fall_n::fe2 {
 
@@ -73,7 +42,7 @@ enum class BoundaryMode {
 /// Policy of the crack planes of an XFEM patch [XFEM_Original_Moes1999] [XFEM_Moes2000].
 ///
 /// Automatic activation happens after an accepted step, when the largest principal strain of
-/// the patch exceeds xfem_auto_plane_onset_multiplier · f_t / E (see PatchSpec).
+/// the patch exceeds automatic_planes.onset_multiplier · f_t / E (see PatchSpec).
 enum class PlaneMode {
     /// No activation. Without input planes, one plane perpendicular to the axis at
     /// crack_z_over_l, with no declared origin.
@@ -81,7 +50,7 @@ enum class PlaneMode {
     /// No activation. The input planes, or one default plane at crack_z_over_l marked
     /// prescribed.
     prescribed,
-    /// Activation on, up to xfem_auto_plane_max_count planes. Without input planes, an inactive
+    /// Activation on, up to automatic_planes.max_count planes. Without input planes, an inactive
     /// seed plane at crack_z_over_l holds the place and is dropped at the first activation.
     automatic,
     /// Activation on, starting from the input planes or from one active default plane at
@@ -104,8 +73,8 @@ struct PlaneSpec {
     /// Activation order of the plane within the patch [-]; a later plane has a larger value.
     int sequence{1};
     /// Origin of the plane.
-    ReducedRCManagedLocalCrackPlaneSource source{
-        ReducedRCManagedLocalCrackPlaneSource::prescribed};
+    xfem::PlaneSource source{
+        xfem::PlaneSource::prescribed};
     /// Index of the site sample (SiteSample::index) at which the plane was activated; 0 for a
     /// plane present from the start [-].
     int activation_step{0};
@@ -129,8 +98,8 @@ struct PlaneRecord {
     /// Activation order of the plane (PlaneSpec::sequence) [-].
     int sequence{0};
     /// Origin of the plane.
-    ReducedRCManagedLocalCrackPlaneSource source{
-        ReducedRCManagedLocalCrackPlaneSource::legacy};
+    xfem::PlaneSource source{
+        xfem::PlaneSource::unspecified};
     /// Sample index of the activation [-].
     int activation_step{0};
     /// Pseudo-time of the activation [T or -].
@@ -148,49 +117,6 @@ struct PlaneRecord {
 };
 
 }  // namespace fall_n::fe2
-
-namespace fall_n {
-
-/// Label of a patch end, as written to output files.
-///
-/// \param location  patch end
-/// \return the enumerator name; "unknown" for a value outside the enumeration
-[[nodiscard]] constexpr std::string_view to_string(
-    ReducedRCLocalLongitudinalBiasLocation location) noexcept
-{
-    switch (location) {
-        case ReducedRCLocalLongitudinalBiasLocation::fixed_end:
-            return "fixed_end";
-        case ReducedRCLocalLongitudinalBiasLocation::loaded_end:
-            return "loaded_end";
-        case ReducedRCLocalLongitudinalBiasLocation::both_ends:
-            return "both_ends";
-    }
-    return "unknown";
-}
-
-/// Label of a crack-plane origin, as written to the plane records.
-///
-/// \param source  origin of the plane
-/// \return the label of the xfem::PlaneSource with the same value ("unspecified" for legacy);
-///         "unknown" for a value outside the enumeration
-[[nodiscard]] constexpr std::string_view to_string(
-    ReducedRCManagedLocalCrackPlaneSource source) noexcept
-{
-    switch (source) {
-        case ReducedRCManagedLocalCrackPlaneSource::legacy:
-            return "unspecified";
-        case ReducedRCManagedLocalCrackPlaneSource::prescribed:
-            return "prescribed";
-        case ReducedRCManagedLocalCrackPlaneSource::automatic:
-            return "automatic";
-        case ReducedRCManagedLocalCrackPlaneSource::macro_inferred:
-            return "macro_inferred";
-    }
-    return "unknown";
-}
-
-}  // namespace fall_n
 
 namespace fall_n::fe2 {
 
@@ -242,7 +168,7 @@ namespace fall_n::fe2 {
 struct PatchSpec {
     /// Index of the site that hosts the patch; it names the output folder and the site_id
     /// column of the outputs. XfemLocal replaces 0 by the index of the host macro element when
-    /// neither inferred_crack nor vtk_global_placement is set.
+    /// neither inferred_crack nor output.global is set.
     std::size_t site{0};
     /// Position of the site along the macro element, as a fraction of its length [-] in [0, 1];
     /// recorded, not read by XfemPatch or XfemLocal.
@@ -269,31 +195,31 @@ struct PatchSpec {
     /// Policy of the crack planes.
     PlaneMode xfem_multiplane_mode{
         PlaneMode::single};
-    /// Largest number of automatically activated planes [-]; negative counts as 0.
-    int xfem_auto_plane_max_count{3};
-    /// Factor m of the activation threshold m · f_t / E on the largest principal strain [-],
-    /// with f_t the cohesive tensile strength and E the concrete modulus.
-    double xfem_auto_plane_onset_multiplier{1.0};
-    /// Smallest angle between a candidate plane and an active plane for the candidate to count
-    /// as a distinct plane when they are also closer than the spacing below [deg], clamped to
-    /// [0, 89.9].
-    double xfem_auto_plane_min_angle_deg{10.0};
-    /// Smallest distance between a candidate plane and an active plane of similar orientation,
-    /// as a fraction of the smallest cell size [-]; negative counts as 0.
-    double xfem_auto_plane_min_spacing_factor{0.25};
+    /// Activation of the automatic planes (PlaneMode::automatic and hybrid).
+    struct AutomaticPlanes {
+        /// Largest number of automatically activated planes [-]; negative counts as 0.
+        int max_count{3};
+        /// Factor m of the activation threshold m · f_t / E on the largest principal strain
+        /// [-], with f_t the cohesive tensile strength and E the concrete modulus.
+        double onset_multiplier{1.0};
+        /// Smallest angle between a candidate plane and an active plane for the candidate to
+        /// count as a distinct plane when they are also closer than the spacing below [deg],
+        /// clamped to [0, 89.9].
+        double min_angle_deg{10.0};
+        /// Smallest distance between a candidate plane and an active plane of similar
+        /// orientation, as a fraction of the smallest cell size [-]; negative counts as 0.
+        double min_spacing_factor{0.25};
+    } automatic_planes{};
     /// Exponent p of the longitudinal grading of the mesh [-]; XfemPatch uses max(1, p), so 1
     /// or less gives uniform cells.
     double bias_power{1.0};
-    /// End of the patch where the macro demand places the crack band; it is also the refined end
-    /// of the mesh unless mesh_refinement_location_explicit is set.
-    ReducedRCLocalLongitudinalBiasLocation bias_end{
-        ReducedRCLocalLongitudinalBiasLocation::fixed_end};
-    /// End toward which the mesh is graded, read only when mesh_refinement_location_explicit is
-    /// set.
-    ReducedRCLocalLongitudinalBiasLocation mesh_refinement_location{
-        ReducedRCLocalLongitudinalBiasLocation::fixed_end};
-    /// Grade the mesh toward mesh_refinement_location instead of bias_end.
-    bool mesh_refinement_location_explicit{false};
+    /// End of the patch where the macro demand places the crack band: z_min is the clamped
+    /// face z = 0, z_max the loaded face z = length and both the two faces, symmetric about
+    /// mid-length. It is also the refined end of the mesh unless graded_end is set.
+    mesh::BiasEnd bias_end{mesh::BiasEnd::z_min};
+    /// End toward which the mesh is graded when it is not bias_end; empty grades toward
+    /// bias_end.
+    std::optional<mesh::BiasEnd> graded_end{};
     /// The crack band position was inferred from the macro state, not given by the input.
     bool inferred_crack{false};
     /// Boundary operator intended for the patch; recorded, not read by XfemPatch.
@@ -302,27 +228,30 @@ struct PatchSpec {
     /// The site is expected to start each solve from the last accepted state; recorded, not
     /// enforced by the patch.
     bool warm_start_required{true};
-    /// Place the VTK output in the global frame with vtk_origin and the axes below; false
-    /// writes it in the patch frame.
-    bool vtk_global_placement{false};
-    /// Global position of the origin of the patch frame [L].
-    std::array<double, 3> vtk_origin{0.0, 0.0, 0.0};
-    /// Global components of the patch x axis [-].
-    std::array<double, 3> vtk_e_x{1.0, 0.0, 0.0};
-    /// Global components of the patch y axis [-].
-    std::array<double, 3> vtk_e_y{0.0, 1.0, 0.0};
-    /// Global components of the patch z axis [-].
-    std::array<double, 3> vtk_e_z{0.0, 0.0, 1.0};
-    /// Global displacement added to every written displacement with global placement, such as
-    /// the macro displacement of the site [L].
-    std::array<double, 3> vtk_displacement_offset{0.0, 0.0, 0.0};
-    /// Index of the host macro element, written as parent_element_id with global placement
-    /// (without it the site index is written there).
-    std::size_t vtk_parent_element_id{0};
-    /// Index of the section integration point of the host element, recorded for the output.
-    std::size_t vtk_section_gp{0};
-    /// Natural coordinate ξ ∈ [−1, 1] of that section point, recorded for the output [-].
-    double vtk_xi{0.0};
+    /// Placement of the VTK output of the patch.
+    struct Output {
+        /// Place the output in the global frame with origin and the axes below; false writes
+        /// it in the patch frame.
+        bool global{false};
+        /// Global position of the origin of the patch frame [L].
+        std::array<double, 3> origin{0.0, 0.0, 0.0};
+        /// Global components of the patch x axis [-].
+        std::array<double, 3> e_x{1.0, 0.0, 0.0};
+        /// Global components of the patch y axis [-].
+        std::array<double, 3> e_y{0.0, 1.0, 0.0};
+        /// Global components of the patch z axis [-].
+        std::array<double, 3> e_z{0.0, 0.0, 1.0};
+        /// Global displacement added to every written displacement with global placement, such
+        /// as the macro displacement of the site [L].
+        std::array<double, 3> offset{0.0, 0.0, 0.0};
+        /// Index of the host macro element, written as parent_element_id with global placement
+        /// (without it the site index is written there).
+        std::size_t element_id{0};
+        /// Index of the section integration point of the host element, recorded for the output.
+        std::size_t section_point{0};
+        /// Natural coordinate ξ ∈ [−1, 1] of that section point, recorded for the output [-].
+        double xi{0.0};
+    } output{};
 };
 
 /// Boundary sample of a patch: the macro state of its site at one pseudo-time, in the form that

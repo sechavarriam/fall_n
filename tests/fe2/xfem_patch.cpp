@@ -86,17 +86,17 @@ TEST_CASE("macro-inferred crack position and both-end bias") {
     biased_patch.crack_z_over_l = 0.18;
     biased_patch.bias_power = 2.0;
     biased_patch.bias_end =
-        fall_n::ReducedRCLocalLongitudinalBiasLocation::both_ends;
+        fall_n::mesh::BiasEnd::both;
 
     fall_n::fe2::XfemPatch adapter;
     const bool ok = adapter.initialize(biased_patch);
 
     CHECK(ok);
     CHECK(adapter.bias_end() ==
-          fall_n::ReducedRCLocalLongitudinalBiasLocation::both_ends);
+          fall_n::mesh::BiasEnd::both);
     // The crack bias is the default mesh bias.
     CHECK(adapter.refined_end() ==
-          fall_n::ReducedRCLocalLongitudinalBiasLocation::both_ends);
+          fall_n::mesh::BiasEnd::both);
     CHECK(std::abs(adapter.bias_power() - 2.0) <
           1.0e-14);
     CHECK(std::abs(adapter.adjusted_crack_z() - 0.18) <
@@ -120,10 +120,8 @@ TEST_CASE("mesh refinement bias independent of the crack site") {
     refined_patch.length_m = 0.60;
     refined_patch.crack_z_over_l = 0.10;
     refined_patch.bias_end =
-        fall_n::ReducedRCLocalLongitudinalBiasLocation::fixed_end;
-    refined_patch.mesh_refinement_location =
-        fall_n::ReducedRCLocalLongitudinalBiasLocation::both_ends;
-    refined_patch.mesh_refinement_location_explicit = true;
+        fall_n::mesh::BiasEnd::z_min;
+    refined_patch.graded_end = fall_n::mesh::BiasEnd::both;
 
     fall_n::fe2::XfemPatch adapter;
     const bool ok = adapter.initialize(refined_patch);
@@ -131,9 +129,9 @@ TEST_CASE("mesh refinement bias independent of the crack site") {
     CHECK(ok);
     // The crack-side label is kept and the explicit mesh refinement is stored.
     CHECK(adapter.bias_end() ==
-          fall_n::ReducedRCLocalLongitudinalBiasLocation::fixed_end);
+          fall_n::mesh::BiasEnd::z_min);
     CHECK(adapter.refined_end() ==
-          fall_n::ReducedRCLocalLongitudinalBiasLocation::both_ends);
+          fall_n::mesh::BiasEnd::both);
     const auto* grid = adapter.grid();
     CHECK(grid != nullptr);
     if (grid != nullptr && grid->z_coordinates.size() >= 5) {
@@ -160,7 +158,7 @@ TEST_CASE("prescribed arbitrary crack planes") {
             .id = 10,
             .sequence = 2,
             .source =
-                fall_n::ReducedRCManagedLocalCrackPlaneSource::prescribed,
+                fall_n::xfem::PlaneSource::prescribed,
             .activation_step = 4,
             .activation_time = 0.125,
             .criterion = 0.0,
@@ -178,8 +176,7 @@ TEST_CASE("prescribed arbitrary crack planes") {
     CHECK((!records.empty() && records.front().plane == 10 &&
            records.front().sequence == 2 &&
            records.front().source ==
-               fall_n::ReducedRCManagedLocalCrackPlaneSource::
-                   prescribed));
+               fall_n::xfem::PlaneSource::prescribed));
 }
 
 TEST_CASE("hybrid mode activates an automatic plane after an accepted step") {
@@ -188,10 +185,10 @@ TEST_CASE("hybrid mode activates an automatic plane after an accepted step") {
     hybrid_patch.length_m = 0.30;
     hybrid_patch.xfem_multiplane_mode =
         fall_n::fe2::PlaneMode::hybrid;
-    hybrid_patch.xfem_auto_plane_max_count = 1;
-    hybrid_patch.xfem_auto_plane_onset_multiplier = 0.0;
-    hybrid_patch.xfem_auto_plane_min_angle_deg = 5.0;
-    hybrid_patch.xfem_auto_plane_min_spacing_factor = 0.0;
+    hybrid_patch.automatic_planes.max_count = 1;
+    hybrid_patch.automatic_planes.onset_multiplier = 0.0;
+    hybrid_patch.automatic_planes.min_angle_deg = 5.0;
+    hybrid_patch.automatic_planes.min_spacing_factor = 0.0;
     hybrid_patch.crack_planes.push_back(
         fall_n::fe2::PlaneSpec{
             .point = {0.0, 0.0, 0.08},
@@ -199,7 +196,7 @@ TEST_CASE("hybrid mode activates an automatic plane after an accepted step") {
             .id = 10,
             .sequence = 2,
             .source =
-                fall_n::ReducedRCManagedLocalCrackPlaneSource::prescribed,
+                fall_n::xfem::PlaneSource::prescribed,
             .active = true});
 
     fall_n::fe2::XfemPatch adapter;
@@ -225,8 +222,7 @@ TEST_CASE("hybrid mode activates an automatic plane after an accepted step") {
         saw_auto_plane =
             saw_auto_plane ||
             (record.source ==
-                 fall_n::ReducedRCManagedLocalCrackPlaneSource::
-                     automatic &&
+                 fall_n::xfem::PlaneSource::automatic &&
              record.activation_step == 12 &&
              std::abs(record.activation_time - 0.20) < 1.0e-14);
     }
@@ -248,10 +244,10 @@ TEST_CASE("automatic mode stays solvable after the first activation") {
     auto_patch.length_m = 0.30;
     auto_patch.xfem_multiplane_mode =
         fall_n::fe2::PlaneMode::automatic;
-    auto_patch.xfem_auto_plane_max_count = 1;
-    auto_patch.xfem_auto_plane_onset_multiplier = 0.0;
-    auto_patch.xfem_auto_plane_min_angle_deg = 5.0;
-    auto_patch.xfem_auto_plane_min_spacing_factor = 0.0;
+    auto_patch.automatic_planes.max_count = 1;
+    auto_patch.automatic_planes.onset_multiplier = 0.0;
+    auto_patch.automatic_planes.min_angle_deg = 5.0;
+    auto_patch.automatic_planes.min_spacing_factor = 0.0;
 
     fall_n::fe2::XfemPatch adapter;
     const bool initialized =

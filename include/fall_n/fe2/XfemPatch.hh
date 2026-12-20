@@ -264,13 +264,13 @@ public:
         /// Grading exponent p ≥ 1 of the z levels of the mesh [-].
         double bias_power{1.0};
         /// PatchSpec::bias_end of the last build; the mesh grading follows refined_end.
-        ReducedRCLocalLongitudinalBiasLocation
+        mesh::BiasEnd
             bias_end{
-                ReducedRCLocalLongitudinalBiasLocation::fixed_end};
+                mesh::BiasEnd::z_min};
         /// End of the z axis toward which the mesh levels cluster.
-        ReducedRCLocalLongitudinalBiasLocation
+        mesh::BiasEnd
             refined_end{
-                ReducedRCLocalLongitudinalBiasLocation::fixed_end};
+                mesh::BiasEnd::z_min};
         /// Number of model builds [-].
         std::size_t num_initializations{0};
         /// Activation records of the crack planes.
@@ -549,9 +549,7 @@ public:
         bias_end_ =
             patch.bias_end;
         refined_end_ =
-            patch.mesh_refinement_location_explicit
-                ? patch.mesh_refinement_location
-                : patch.bias_end;
+            patch.graded_end.value_or(patch.bias_end);
         current_response_ = HomogenizedResponse{};
         last_response_ = HomogenizedResponse{};
         last_step_ = PatchReport{};
@@ -569,8 +567,7 @@ public:
                 .bias_power =
                     bias_power_,
                 .bias_end =
-                    mesh_bias_end_(
-                        refined_end_),
+                    refined_end_,
             });
 
             domain_ = std::make_unique<Domain<3>>(std::move(domain));
@@ -607,8 +604,8 @@ public:
                     patch_.xfem_multiplane_mode ==
                             PlaneMode::
                                 single
-                        ? ReducedRCManagedLocalCrackPlaneSource::legacy
-                        : ReducedRCManagedLocalCrackPlaneSource::prescribed;
+                        ? xfem::PlaneSource::unspecified
+                        : xfem::PlaneSource::prescribed;
                 implicit.active =
                     patch_.xfem_multiplane_mode !=
                     PlaneMode::automatic;
@@ -634,7 +631,7 @@ public:
                                         plane.normal[2]}},
                     plane.id,
                     plane.sequence,
-                    to_xfem_source_(plane.source),
+                    plane.source,
                     plane.activation_step,
                     plane.activation_time,
                     plane.active);
@@ -957,15 +954,15 @@ public:
     }
 
     /// PatchSpec::bias_end of the last build. The mesh grading follows refined_end().
-    [[nodiscard]] ReducedRCLocalLongitudinalBiasLocation
+    [[nodiscard]] mesh::BiasEnd
     bias_end() const noexcept
     {
         return bias_end_;
     }
 
-    /// End of the z axis toward which the mesh levels cluster: PatchSpec::mesh_refinement_location
-    /// when mesh_refinement_location_explicit, else PatchSpec::bias_end.
-    [[nodiscard]] ReducedRCLocalLongitudinalBiasLocation
+    /// End of the z axis toward which the mesh levels cluster: PatchSpec::graded_end when it
+    /// is set, else PatchSpec::bias_end.
+    [[nodiscard]] mesh::BiasEnd
     refined_end() const noexcept
     {
         return refined_end_;
@@ -1113,8 +1110,8 @@ public:
     /// unless the level is minimal; and the observation bars as lines and as tubes, at every
     /// output level, minimal included. With
     /// Placement::both a second mesh, quadrature-point and bar set is written in current
-    /// coordinates. With PatchSpec::vtk_global_placement every point is mapped to the global
-    /// frame, X = vtk_origin + [vtk_e_x vtk_e_y vtk_e_z] x, and vtk_displacement_offset is
+    /// coordinates. With PatchSpec::output.global every point is mapped to the global
+    /// frame, X = output.origin + [output.e_x output.e_y output.e_z] x, and output.offset is
     /// added to the displacements. The report leaves empty the paths of the files not written.
     /// It does not list the current-configuration mesh and quadrature-point files of
     /// Placement::both, and its num_visible stays 0. The second argument, a pseudo-time, is
@@ -1160,22 +1157,22 @@ public:
             exporter.set_point_fields(options_.vtk.point_fields);
             exporter.set_current_points(
                 options_.vtk.placement == io::vtk::Placement::current);
-            if (patch_.vtk_global_placement) {
+            if (patch_.output.global) {
                 Eigen::Matrix3d basis = Eigen::Matrix3d::Identity();
                 for (int r = 0; r < 3; ++r) {
-                    basis(r, 0) = patch_.vtk_e_x[static_cast<std::size_t>(r)];
-                    basis(r, 1) = patch_.vtk_e_y[static_cast<std::size_t>(r)];
-                    basis(r, 2) = patch_.vtk_e_z[static_cast<std::size_t>(r)];
+                    basis(r, 0) = patch_.output.e_x[static_cast<std::size_t>(r)];
+                    basis(r, 1) = patch_.output.e_y[static_cast<std::size_t>(r)];
+                    basis(r, 2) = patch_.output.e_z[static_cast<std::size_t>(r)];
                 }
                 exporter.set_transform(
-                    Eigen::Vector3d{patch_.vtk_origin[0],
-                                    patch_.vtk_origin[1],
-                                    patch_.vtk_origin[2]},
+                    Eigen::Vector3d{patch_.output.origin[0],
+                                    patch_.output.origin[1],
+                                    patch_.output.origin[2]},
                     basis);
                 exporter.set_offset(
-                    Eigen::Vector3d{patch_.vtk_displacement_offset[0],
-                                    patch_.vtk_displacement_offset[1],
-                                    patch_.vtk_displacement_offset[2]});
+                    Eigen::Vector3d{patch_.output.offset[0],
+                                    patch_.output.offset[1],
+                                    patch_.output.offset[2]});
             }
             exporter.set_displacement();
             if (options_.vtk.level != io::vtk::OutputLevel::minimal &&
@@ -1187,8 +1184,8 @@ public:
             }
             exporter.set_gauss_metadata(
                 patch_.site,
-                patch_.vtk_global_placement
-                    ? patch_.vtk_parent_element_id
+                patch_.output.global
+                    ? patch_.output.element_id
                     : patch_.site,
                 1.0);
             exporter.write_mesh(snapshot.mesh_path);
@@ -1204,26 +1201,26 @@ public:
                 current_exporter.set_point_fields(
                     options_.vtk.point_fields);
                 current_exporter.set_current_points(true);
-                if (patch_.vtk_global_placement) {
+                if (patch_.output.global) {
                     Eigen::Matrix3d basis = Eigen::Matrix3d::Identity();
                     for (int r = 0; r < 3; ++r) {
                         basis(r, 0) =
-                            patch_.vtk_e_x[static_cast<std::size_t>(r)];
+                            patch_.output.e_x[static_cast<std::size_t>(r)];
                         basis(r, 1) =
-                            patch_.vtk_e_y[static_cast<std::size_t>(r)];
+                            patch_.output.e_y[static_cast<std::size_t>(r)];
                         basis(r, 2) =
-                            patch_.vtk_e_z[static_cast<std::size_t>(r)];
+                            patch_.output.e_z[static_cast<std::size_t>(r)];
                     }
                     current_exporter.set_transform(
-                        Eigen::Vector3d{patch_.vtk_origin[0],
-                                        patch_.vtk_origin[1],
-                                        patch_.vtk_origin[2]},
+                        Eigen::Vector3d{patch_.output.origin[0],
+                                        patch_.output.origin[1],
+                                        patch_.output.origin[2]},
                         basis);
                     current_exporter.set_offset(
                         Eigen::Vector3d{
-                            patch_.vtk_displacement_offset[0],
-                            patch_.vtk_displacement_offset[1],
-                            patch_.vtk_displacement_offset[2]});
+                            patch_.output.offset[0],
+                            patch_.output.offset[1],
+                            patch_.output.offset[2]});
                 }
                 current_exporter.set_displacement();
                 if (options_.vtk.level != io::vtk::OutputLevel::minimal &&
@@ -1238,8 +1235,8 @@ public:
                 }
                 current_exporter.set_gauss_metadata(
                     patch_.site,
-                    patch_.vtk_global_placement
-                        ? patch_.vtk_parent_element_id
+                    patch_.output.global
+                        ? patch_.output.element_id
                         : patch_.site,
                     1.0);
                 current_exporter.write_mesh(
@@ -1279,8 +1276,8 @@ public:
             snapshot.last_plane_id =
                 last_plane_id();
             if (options_.vtk.level != io::vtk::OutputLevel::minimal) {
-                const auto element_id = patch_.vtk_global_placement
-                    ? patch_.vtk_parent_element_id
+                const auto element_id = patch_.output.global
+                    ? patch_.output.element_id
                     : patch_.site;
                 const bool write_raw =
                     options_.vtk.crack_filter == io::vtk::CrackFilter::all ||
@@ -1334,25 +1331,6 @@ public:
     }
 
 private:
-    /// xfem::PlaneSource of the source of a patch plane, one to one; the source of a plane of
-    /// unspecified origin, used by the seed plane of PlaneMode::single, maps to
-    /// xfem::PlaneSource::unspecified.
-    [[nodiscard]] static xfem::PlaneSource to_xfem_source_(
-        ReducedRCManagedLocalCrackPlaneSource source) noexcept
-    {
-        switch (source) {
-            case ReducedRCManagedLocalCrackPlaneSource::legacy:
-                return xfem::PlaneSource::unspecified;
-            case ReducedRCManagedLocalCrackPlaneSource::prescribed:
-                return xfem::PlaneSource::prescribed;
-            case ReducedRCManagedLocalCrackPlaneSource::automatic:
-                return xfem::PlaneSource::automatic;
-            case ReducedRCManagedLocalCrackPlaneSource::macro_inferred:
-                return xfem::PlaneSource::macro_inferred;
-        }
-        return xfem::PlaneSource::unspecified;
-    }
-
     /// True when some element has crack-surface quadrature points of the plane at position
     /// `plane_index`, that is, when the plane cuts the mesh.
     [[nodiscard]] bool plane_has_surface_(std::size_t plane_index) const
@@ -1558,26 +1536,26 @@ private:
         Eigen::Matrix3d basis = Eigen::Matrix3d::Identity();
         Eigen::Vector3d origin = Eigen::Vector3d::Zero();
         Eigen::Vector3d u_offset = Eigen::Vector3d::Zero();
-        if (patch_.vtk_global_placement) {
-            origin = Eigen::Vector3d{patch_.vtk_origin[0],
-                                     patch_.vtk_origin[1],
-                                     patch_.vtk_origin[2]};
+        if (patch_.output.global) {
+            origin = Eigen::Vector3d{patch_.output.origin[0],
+                                     patch_.output.origin[1],
+                                     patch_.output.origin[2]};
             u_offset =
-                Eigen::Vector3d{patch_.vtk_displacement_offset[0],
-                                patch_.vtk_displacement_offset[1],
-                                patch_.vtk_displacement_offset[2]};
+                Eigen::Vector3d{patch_.output.offset[0],
+                                patch_.output.offset[1],
+                                patch_.output.offset[2]};
             for (int r = 0; r < 3; ++r) {
-                basis(r, 0) = patch_.vtk_e_x[static_cast<std::size_t>(r)];
-                basis(r, 1) = patch_.vtk_e_y[static_cast<std::size_t>(r)];
-                basis(r, 2) = patch_.vtk_e_z[static_cast<std::size_t>(r)];
+                basis(r, 0) = patch_.output.e_x[static_cast<std::size_t>(r)];
+                basis(r, 1) = patch_.output.e_y[static_cast<std::size_t>(r)];
+                basis(r, 2) = patch_.output.e_z[static_cast<std::size_t>(r)];
             }
         }
 
         const auto map_point = [&](const Eigen::Vector3d& p) {
-            return patch_.vtk_global_placement ? origin + basis * p : p;
+            return patch_.output.global ? origin + basis * p : p;
         };
         const auto map_vector = [&](const Eigen::Vector3d& v) {
-            return patch_.vtk_global_placement ? basis * v : v;
+            return patch_.output.global ? basis * v : v;
         };
 
         const double length = patch_.length_m;
@@ -1782,8 +1760,8 @@ private:
                 site_arr->InsertNextValue(
                     static_cast<double>(patch_.site));
                 parent_arr->InsertNextValue(
-                    static_cast<double>(patch_.vtk_global_placement
-                        ? patch_.vtk_parent_element_id
+                    static_cast<double>(patch_.output.global
+                        ? patch_.output.element_id
                         : patch_.site));
             };
 
@@ -1877,7 +1855,7 @@ private:
     ///
     /// Each crack of a record gives a square of side 0.2 min(dx, dy, dz) of the nominal cell
     /// sizes, centered at the record position and normal to the crack normal, mapped to the
-    /// global frame when patch.vtk_global_placement. A crack is visible when
+    /// global frame when patch.output.global. A crack is visible when
     /// max(|opening|, |opening_max|) > min_abs_crack_opening; a crack with a zero normal is
     /// skipped. Cell arrays: opening and opening_max (for XFEM records both the current normal
     /// jump [L]), visible flag, normal, opening vector δ_n n, state (1 open, 0 closed), plane
@@ -1983,25 +1961,25 @@ private:
         Eigen::Matrix3d basis = Eigen::Matrix3d::Identity();
         Eigen::Vector3d origin = Eigen::Vector3d::Zero();
         Eigen::Vector3d u_offset = Eigen::Vector3d::Zero();
-        if (patch.vtk_global_placement) {
-            origin = Eigen::Vector3d{patch.vtk_origin[0],
-                                     patch.vtk_origin[1],
-                                     patch.vtk_origin[2]};
+        if (patch.output.global) {
+            origin = Eigen::Vector3d{patch.output.origin[0],
+                                     patch.output.origin[1],
+                                     patch.output.origin[2]};
             u_offset =
-                Eigen::Vector3d{patch.vtk_displacement_offset[0],
-                                patch.vtk_displacement_offset[1],
-                                patch.vtk_displacement_offset[2]};
+                Eigen::Vector3d{patch.output.offset[0],
+                                patch.output.offset[1],
+                                patch.output.offset[2]};
             for (int r = 0; r < 3; ++r) {
-                basis(r, 0) = patch.vtk_e_x[static_cast<std::size_t>(r)];
-                basis(r, 1) = patch.vtk_e_y[static_cast<std::size_t>(r)];
-                basis(r, 2) = patch.vtk_e_z[static_cast<std::size_t>(r)];
+                basis(r, 0) = patch.output.e_x[static_cast<std::size_t>(r)];
+                basis(r, 1) = patch.output.e_y[static_cast<std::size_t>(r)];
+                basis(r, 2) = patch.output.e_z[static_cast<std::size_t>(r)];
             }
         }
         const auto map_point = [&](const Eigen::Vector3d& p) {
-            return patch.vtk_global_placement ? origin + basis * p : p;
+            return patch.output.global ? origin + basis * p : p;
         };
         const auto map_vector = [&](const Eigen::Vector3d& v) {
-            return patch.vtk_global_placement ? basis * v : v;
+            return patch.output.global ? basis * v : v;
         };
 
         // Adds the glyph of one crack of `record` with its cell data, unless it is filtered
@@ -2163,7 +2141,7 @@ private:
             patch_.crack_planes,
             [](const PlaneSpec& plane) {
                 return plane.source ==
-                       ReducedRCManagedLocalCrackPlaneSource::automatic;
+                       xfem::PlaneSource::automatic;
             }));
     }
 
@@ -2211,8 +2189,8 @@ private:
     /// grid.
     ///
     /// An active plane with unit normal n through p is near when |n · n_c| ≥ cos α_min and
-    /// |n · (p_c − p)| ≤ s min(dx, dy, dz), with α_min = PatchSpec::xfem_auto_plane_min_angle_deg
-    /// clamped to [0°, 89.9°], s = xfem_auto_plane_min_spacing_factor floored at 0 and dx, dy,
+    /// |n · (p_c − p)| ≤ s min(dx, dy, dz), with α_min = PatchSpec::automatic_planes.min_angle_deg
+    /// clamped to [0°, 89.9°], s = automatic_planes.min_spacing_factor floored at 0 and dx, dy,
     /// dz the nominal cell sizes. Planes with a zero normal are ignored.
     ///
     /// \param point   point p_c of the candidate plane [L]
@@ -2226,11 +2204,11 @@ private:
         }
         constexpr double pi = 3.1415926535897932384626433832795;
         const double angle_rad =
-            std::clamp(patch_.xfem_auto_plane_min_angle_deg, 0.0, 89.9) *
+            std::clamp(patch_.automatic_planes.min_angle_deg, 0.0, 89.9) *
             pi / 180.0;
         const double cos_limit = std::cos(angle_rad);
         const double spacing =
-            std::max(0.0, patch_.xfem_auto_plane_min_spacing_factor) *
+            std::max(0.0, patch_.automatic_planes.min_spacing_factor) *
             std::min({grid_->dx, grid_->dy, grid_->dz});
 
         for (const auto& plane : patch_.crack_planes) {
@@ -2446,10 +2424,10 @@ private:
     /// Activates one automatic crack plane when the strain of the patch calls for it.
     ///
     /// It runs only in PlaneMode::automatic or hybrid, while the patch has fewer than
-    /// PatchSpec::xfem_auto_plane_max_count automatic planes. Over all elements it takes the
+    /// PatchSpec::automatic_planes.max_count automatic planes. Over all elements it takes the
     /// Gauss point with the largest principal strain ε₁
     /// (xfem::Continuum::propose_crack). When ε₁ > 0, ε₁ ≥ m f_t / E with
-    /// m = xfem_auto_plane_onset_multiplier floored at 0, and no active plane lies near
+    /// m = automatic_planes.onset_multiplier floored at 0, and no active plane lies near
     /// (is_duplicate_), a plane through that point normal to the principal direction
     /// is added, with the next id and sequence, automatic source, the sample index and time as
     /// activation step and time, and ε₁ as criterion. f_t / E is the strain at which the
@@ -2466,7 +2444,7 @@ private:
             return;
         }
         if (automatic_plane_count_() >=
-            std::max(0, patch_.xfem_auto_plane_max_count)) {
+            std::max(0, patch_.automatic_planes.max_count)) {
             return;
         }
 
@@ -2486,7 +2464,7 @@ private:
         }
 
         const double threshold =
-            std::max(0.0, patch_.xfem_auto_plane_onset_multiplier) *
+            std::max(0.0, patch_.automatic_planes.onset_multiplier) *
             options_.cohesive_tensile_strength_mpa /
             std::max(options_.elastic_modulus, 1.0e-12);
         if (best.principal_strain < threshold) {
@@ -2501,7 +2479,7 @@ private:
         plane.normal = {best.normal.x(), best.normal.y(), best.normal.z()};
         plane.id = next_plane_id_();
         plane.sequence = next_sequence_id_();
-        plane.source = ReducedRCManagedLocalCrackPlaneSource::automatic;
+        plane.source = xfem::PlaneSource::automatic;
         plane.activation_step = static_cast<int>(sample.index);
         plane.activation_time = sample.time;
         plane.criterion = best.principal_strain;
@@ -2518,24 +2496,6 @@ private:
                     : "inactive_not_cut";
             record_plane_(plane, status);
         }
-    }
-
-    /// mesh::BiasEnd of a grading end of the patch: fixed_end, the clamped face z = 0, gives
-    /// z_min; loaded_end, the face z = L that receives the sample, gives z_max; both_ends gives
-    /// both.
-    [[nodiscard]] static constexpr mesh::BiasEnd
-    mesh_bias_end_(
-        ReducedRCLocalLongitudinalBiasLocation location) noexcept
-    {
-        switch (location) {
-            case ReducedRCLocalLongitudinalBiasLocation::fixed_end:
-                return mesh::BiasEnd::z_min;
-            case ReducedRCLocalLongitudinalBiasLocation::loaded_end:
-                return mesh::BiasEnd::z_max;
-            case ReducedRCLocalLongitudinalBiasLocation::both_ends:
-                return mesh::BiasEnd::both;
-        }
-        return mesh::BiasEnd::z_min;
     }
 
     /// Seed-plane ratio z/L moved off the node levels of the mesh [-].
@@ -2983,13 +2943,13 @@ private:
     /// Grading exponent of the z levels, at least 1 [-].
     double bias_power_{1.0};
     /// PatchSpec::bias_end of the last build; the mesh does not read it.
-    ReducedRCLocalLongitudinalBiasLocation
+    mesh::BiasEnd
         bias_end_{
-            ReducedRCLocalLongitudinalBiasLocation::fixed_end};
+            mesh::BiasEnd::z_min};
     /// End of the z axis toward which the mesh levels cluster.
-    ReducedRCLocalLongitudinalBiasLocation
+    mesh::BiasEnd
         refined_end_{
-            ReducedRCLocalLongitudinalBiasLocation::fixed_end};
+            mesh::BiasEnd::z_min};
     /// Number of model builds [-].
     std::size_t num_initializations_{0};
     /// Whether apply_sample has set a pending boundary; it stays set after the solve.
