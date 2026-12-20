@@ -1,0 +1,323 @@
+<!-- SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# Changelog
+
+This file lists the notable changes of each release of fall_n. Its format follows
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and the version numbers follow
+[Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Within the 0.y series any
+minor release may change the public interface.
+
+An entry marked **Changes results** can change the numbers that a program computes or writes.
+
+## [0.1.0] - Unreleased
+
+The first release. This section compares it with the research snapshot tagged
+`campaigns-2026-09`, which the frozen branch `master` also holds. Results computed with the
+snapshot are reproduced by building that tag, not this release.
+
+### Added
+
+- The public headers live in `include/fall_n/`, with one directory and one umbrella header per
+  namespace (`util`, `petsc`, `optim`, `math`, `gauss`, `geom`, `mesh`, `bc`, `kin`, `mat`,
+  `rc`, `elem`, `xfem`, `solve`, `io`, `fe2`) and `fall_n/fall_n.hh`, which includes them all.
+- An installable CMake package: `find_package(fall_n 0.1)` provides the header-only target
+  `fall_n::fall_n`, which carries the MPI, PETSc, Eigen and VTK requirements.
+- `fall_n/version.hh`, with the macros `FALL_N_VERSION*` and `fall_n::version()`.
+- `fall_n/Error.hh`: `fall_n::Error`, derived from `std::runtime_error`, whose `kind()` is one
+  of `fall_n::ErrorKind` (`input`, `usage`, `unsupported`, `io`, `petsc`, `domain`).
+  `petsc::Error` and `fall_n::DomainError` derive from it.
+- `util::Log`, the message log of the library, at level `warning` on standard error by
+  default.
+- `petsc::Session`, which initializes PETSc for a program and finalizes it only if it
+  initialized it.
+- Class template argument deduction for a `Material` built from a law, for a `Model` built
+  from its domain and a material, a law or elements, and for the beam bridge and the coupled
+  model of `fe2`.
+- `Model::commit(u)` and `Model::revert()`, which commit or revert the state of every element.
+- `fe2::ConjugateLocal`, a local model that wraps another one and passes it either the macro
+  face kinematics or a curvature inferred from the macro bending moment.
+- `rc::aci_modulus`, `rc::nsr10_modulus` with `rc::Aggregate`, and `rc::bar_modulus_MPa`: the
+  elastic modulus of concrete after ACI 318-19 and NSR-10 and that of reinforcing bars, next
+  to `rc::kent_park_modulus`.
+- A two-line softening branch of the XFEM cohesive law, `xfem::CohesiveSoftening::two_line`,
+  by default the curve of Petersson (1981). The linear branch is unchanged.
+- An option of `bc::Accelerogram::from_knet` that removes the constant offset of K-NET and
+  KiK-net counts. By default the counts are read as they are.
+- `NonlinearAnalysis(model, prefix)`, which gives the solver a PETSc options prefix.
+- Output schemas: each output family carries `"schema": "fall_n.<family>/1"`, and its labels
+  come from one table per enumeration.
+- Programs in `examples/` that build a model in code, check the result against a reference
+  and write a CSV file.
+- A CTest suite labeled by cost (`unit`, `integration`, `slow`) and by namespace, and compile
+  checks of the combinations that the library rejects.
+
+### Changed
+
+- Every namespace, type, function and member follows one naming norm
+  (`docs/dev/style.md`). The snapshot names have no compatibility aliases.
+- Programs include `<fall_n/...>`. The headers of the snapshot under `src/` are gone.
+- An element accepts a kinematic formulation through a concept that checks the members the
+  element calls: `kin::Formulation`, `kin::beam::Formulation` and `kin::shell::Formulation`.
+- Every exception that the library throws is a `fall_n::Error`, and its message starts with
+  the qualified name of the function or class that throws. Code that caught
+  `std::invalid_argument`, `std::logic_error` or `std::out_of_range` from the library catches
+  `fall_n::Error` or `std::runtime_error` instead.
+- Laws are built from their parameter structures, such as `mat::KoBatheParameters` from
+  `mat::KoBatheSpec`. Their default constructors are gone.
+- `mat::KoBathe3D` reads its numerical settings from `mat::KoBathe3DOptions` instead of
+  environment variables and macros. A build that defines the macros of the snapshot fails on
+  purpose.
+- `Model::setup()` runs once, and a later call does nothing. `LinearAnalysis::solve`,
+  `NonlinearAnalysis::setup`, `DynamicAnalysis::setup` and `set_initial_*`, and
+  `solve::ArcLength::setup` call it. A load added before `setup()` is queued, and `setup()`
+  adds the queued loads in the order of the calls.
+- `fix(node)`, `fix(where)` and `prescribe(where, values)` replace the constraint functions of
+  the snapshot, a plane is selected with `bc::OnPlane`, and `bc::Pattern::fill_initial` sets
+  the initial conditions. After `setup()`, `fix` and `prescribe` change values only.
+- The PETSc options of the user (command line, `PETSC_OPTIONS`, `.petscrc`) apply on top of
+  the primary solver profile of `NonlinearAnalysis` and `DynamicAnalysis`. Fallback profiles
+  are written without them. The library no longer writes the global options database, and the
+  inner solvers carry prefixes: `local_` for local models and `predictor_` for the tangent
+  predictor.
+- `NonlinearAnalysis` and `DynamicAnalysis` share one step-size interface, `time_step()` and
+  `set_time_step()`. A two-way FE² step over `DynamicAnalysis` cuts the macro step when a
+  local model fails, as it does over `NonlinearAnalysis`. **Changes results** only when a local
+  step fails.
+- `elem::FrameBuilder` builds `elem::MITC4` shells by default. Their stiffness agrees with that
+  of the shell they replace to 1e-10.
+- Analysis objects cannot be moved. A local model can.
+- `mat::Plasticity` accepts only the compositions that its closed forms cover: the von Mises
+  criterion, associated flow and a yield function with unit slopes. `mat::FiberSection`
+  accepts beam spaces only. Other compositions fail to compile.
+- An inelastic law is shared between instances only when no commit can change it. A shared
+  law whose internal variables live in the law fails to compile.
+- `bc::Accelerogram::from_knet` requires the scale factor.
+- `Domain::build()` throws when `PETSC_COMM_WORLD` has more than one rank. The snapshot
+  assembled the whole model on every rank.
+- The consistency Newton solve of the plastic return converges relative to the yield stress,
+  so its iteration count no longer depends on the stress unit.
+
+### Changed (output)
+
+- Output labels are `snake_case`, with one fallback label, `unknown`, and integers that
+  encode a choice are written as labels. In particular the VTK profiles of local models are
+  `full` and `compact` instead of `debug` and `minimal`, the keys of the XFEM manifest use
+  underscores instead of hyphens, a crack plane without a declared origin is written
+  `unspecified` instead of `legacy`, the traction measures are `nominal` and `dual_work`
+  instead of `reference_nominal` and `audit_dual`, and nodal columns are named
+  `node_<n>_<ux…rz>` instead of `node<n>_dof<d>`.
+- The Kent–Park branch code in `history_state_code` is 0, 1, 2 or 3, with 3 for tension
+  instead of 4.
+- The library prints nothing by itself. Diagnostics go through `util::Log` in the format
+  `fall_n <level> [<source>]: <text>`, and the functions that print on purpose take a
+  `std::ostream&`, `std::cout` by default. The step traces and the final reports of the
+  analyses, trackers and recorders appear with `util::set_level(util::Level::info)`.
+- `Model::setup` logs one warning for a model that holds an element with the corotational
+  continuum formulation. `util::set_level(util::Level::error)` silences it.
+- The step report reads the SNES, line search, KSP and PC types and the SNES tolerances back
+  from PETSc. For a profile without a line search it shows the type that the SNES stores
+  instead of an empty string.
+- The field snapshots of the Ko–Bathe laws no longer carry the five `no_flow` diagnostics,
+  which nothing produced, and the tables of the local models lose their five `no_flow`
+  columns.
+
+### Removed
+
+- `kin::shell::Corotational` as a formulation of the public surface: a shell element that names
+  it fails to compile (see Known limitations).
+- The support tables, route records and taxonomy of formulations and analyses, their maturity
+  and evidence enumerations, the element family tags and the assembly policies
+  (`DirectAssembly`, `CondensedAssembly`).
+- The laws `OrthotropicBimodularConcreteProxy`, `OrthotropicBilinearConcreteProxy`,
+  `TensileCrackBandDamageConcreteProxy3D` and `ComponentwiseKentParkConcrete3D`, with their
+  instance aliases.
+- `solver_config`, which wrote the global PETSc options database.
+- The CMake target `fall_n::multiscale_api`. The target is `fall_n::fall_n`.
+- `header_files.hh` and every include path under `src/`.
+- The four-node shell element of the snapshot, `ShellElement`. `elem::MITC4` replaces it.
+- The Green–Lagrange option of the truss element, which no path reached. The truss element is
+  small-strain.
+- The factories of the trust-region, nonlinear GMRES, quasi-Newton, nonlinear conjugate
+  gradient, Richardson and Anderson profiles. Such a profile is written as a `solve::Profile`
+  aggregate.
+- The Ko–Bathe options `Softening::constant_slope`, `anchor_ft` and `anchor_cap_ratio`, which
+  the solution process of the source model does not have.
+- The research drivers, studies and scripts, with their environment variables. They remain in
+  the tag `campaigns-2026-09` and the branch `master`.
+
+### Fixed
+
+- **Changes results.** A continuum element evaluates its law (Ko–Bathe 3D, plane Ko–Bathe,
+  J2) with the history that its instance committed. The snapshot evaluated it from the virgin
+  state at every step.
+- **Changes results.** `Material::tangent()` without a strain,
+  `mat::FiberSection::initial_tangent()` and the initial stiffness K_0 of beams, shells and XFEM
+  elements are those of the virgin point. This moves Rayleigh damping built on K_0.
+- **Changes results.** The Ko–Bathe laws follow the solution process of their source: the
+  secant moduli, the compression coordinates, a crack decided on the integrated stress, one
+  crack per direction, the crack as an added strain and a continuous stress. The plane law
+  condenses the 3D law. Uniaxial compression now peaks at f'c (the snapshot had no peak and
+  reached 1.7 to 2.9 f'c at a strain of −0.006), and tension peaks at f_t after any
+  compression (up to 5.9 f_t before).
+- **Changes results.** The hydrostatic return of Ko–Bathe 3D is solved in z = e_p^(1−s).
+  Results move by about 1e-8 relative.
+- **Changes results.** The plane Ko–Bathe law returns the secant tangent below its peak. Only
+  the iterations change.
+- **Changes results.** A local Newton solve of a material that reaches its iteration limit
+  with a large correction raises `fall_n::DomainError`, so the global solver cuts the step
+  instead of accepting the point. The return of the plane Ko–Bathe law uses a bracketed Newton
+  method that also converges on softening branches steeper than the elastic line.
+- **Changes results.** Kent–Park concrete in tension unloads and reloads an open crack along
+  the chord to the origin, carries no stress while the crack is open, and keeps f_t at the
+  rounded peak.
+- **Changes results.** Menegotto–Pinto steel measures the excursion ξ = |ε_pl − ε_0| / ε_y as
+  Filippou et al. (1983) do. At a material point the tangent after reversals is up to 7 %
+  lower and the dissipated energy 16 % lower.
+- **Changes results.** The virgin branch of Menegotto–Pinto steel follows the curve from the
+  origin. The snapshot stayed elastic up to f_y and jumped by 3.4 % of f_y at first yield.
+- Menegotto–Pinto steel stays finite with a2 = 0, and every parameter of a default-constructed
+  law starts at zero.
+- **Changes results.** `mat::FixedCrackBand3D` turns the history of the uncracked axes with the
+  second crack.
+- **Changes results.** The shear gate of `mat::CyclicCrackBand3D` reads the crack normal by
+  the same rule at evaluation and at commit, so committing a converged state no longer changes
+  its shear stress.
+- **Changes results.** J2 plasticity in the uniaxial space is solved in uniaxial stress, and
+  the plane space, which it did not handle, fails to compile.
+- **Changes results.** The plastic strain of J2 plasticity in 3D stores engineering shear
+  strains.
+- **Changes results.** `mat::RadialReturn` gave a stress off the yield surface for a
+  hardening modulus that varies. It accepts linear hardening only, and `mat::NewtonReturn`
+  handles the other laws.
+- **Changes results.** The backtracking line search of the local Newton solvers of the
+  materials applies the Armijo sufficient-decrease test and never returns an untested step.
+- **Changes results.** The finite-difference Jacobian of the plastic return scales its step
+  with the multiplier and never evaluates a negative multiplier.
+- **Changes results.** The finite-strain damage law returns the damage that the evaluated
+  strain produces. The snapshot returned the stress one step behind.
+- **Changes results.** A damage driver that receives a strain object sees the deformation
+  gradient F = (I + 2E)^(1/2) instead of F = I.
+- The damage problem records the history of a step in which the damage does not grow.
+- `mat::Plasticity` and the hyperelastic laws reject elastic constants and hardening moduli
+  that give no response (ν outside (−1, 1/2), E ≤ 0, 3G + H ≤ 0) when they are built.
+- **Changes results.** `math::Tensor4::contract` takes the engineering shear of the strain.
+  It returned every shear stress halved.
+- Two instances built from one shared inelastic law no longer share its history.
+- `MaterialRef` assignment no longer swaps raw bytes, `MaterialRef::cref()` views the same
+  instance instead of a destroyed copy, and a copied Gauss field record views its own plastic
+  strain.
+- `mat::FiberSection` with the Euler–Bernoulli 2D space integrates its bending moment.
+- **Changes results.** Rectangular sections use one torsion constant, that of Roark's
+  formulas, everywhere. G·J of square reinforced-concrete sections grows by 14.2 %.
+- **Changes results.** The two-node corotational beam, the default of `elem::FrameBuilder`,
+  uses the consistent formulation of Crisfield in 2D, with a rotation that stays continuous
+  past π, and that of Battini and Pacoste in 3D, with incremental triads, deformational
+  rotations from the logarithm map and the full tangent. The snapshot did not divide its
+  P-delta stiffness by the length, had the wrong sign of the 2D chord rotation and lacked terms
+  of the tangent.
+- **Changes results.** Element matrices enter PETSc in row order. The snapshot added every
+  matrix of the parallel assemblers and of the stiffness injectors, except the XFEM ones,
+  transposed. Newton iterates and step cuts change where an element tangent is not symmetric,
+  and converged solutions do not.
+- **Changes results.** The transverse shear of the MITC shells is correct on elements that are
+  not rectangles (two indices of the Jacobian were transposed).
+- **Changes results.** The internal force of the MITC shells includes the drilling penalty
+  that their stiffness includes.
+- **Changes results.** The assumed-shear weights of the MITC9 shell are indexed like its tying
+  points. Four of six were crossed.
+- **Changes results.** The MITC16 shell ties its transverse shear at the 4-point Gauss
+  positions across its direction, as Bucalem and Bathe (1993), instead of at ±1 and ±1/3.
+- **Changes results.** The corotational continuum and its XFEM route build B from the rotated
+  gradients R ∂N/∂X, so the nodal force is ∫ R σ̂ ∂N_I/∂X dV. The snapshot computed
+  ∫ R σ̂ Rᵀ ∂N_I/∂X dV.
+- **Changes results.** The stress that a continuum with the updated Lagrangian formulation
+  reports (model state, Gauss point VTK, element snapshots) is σ of the current
+  configuration. The snapshot evaluated the law at the Almansi strain read as Green–Lagrange,
+  which gave NaN with neo-Hookean laws.
+- **Changes results.** The Gauss–Radau weights for 6, 8, 9 and 10 points and nodes for 10
+  points, and the Gauss–Lobatto nodes for 10 points, hold their exact values rounded to double.
+  The differences are up to 2.1e-15.
+- **Changes results.** A surface traction loads only the translations of each node. On nodes
+  with rotations or enriched coefficients the snapshot read past the force vector.
+- **Changes results.** Nodal loads and initial conditions set only the translations of a node
+  that also carries rotations. A piecewise-linear time function keeps the order of points with
+  the same time.
+- **Changes results.** The condensed section tangent that a continuum local model returns to
+  the macro scale carries the length of the local span. The snapshot returned it divided by
+  that length, which was exact only for spans of unit length.
+- **Changes results.** The condensed section tangent of a local model with bond-slip
+  reinforcement uses the tangent of the bond-slip law.
+- **Changes results.** The symmetric part and the spectral floor of the section tangent are
+  evaluated into new matrices. The snapshot read a matrix while overwriting it.
+- **Changes results.** The floors of the two-way FE² tangent regularization
+  (`fe2::Regularizer::spectral_floor`, `blend_spectral` and `secant_column`) act on the
+  tangent scaled by the initial stiffness of each component, D^(−1/2) T D^(−1/2), and so do
+  not depend on the units. The snapshot compared EA with EI and GJ against an absolute minimum
+  of 1.
+- **Changes results.** The spectral floor counts as zero every eigenvalue of the scaled
+  symmetric part below 64 ε times its scale and raises it to the floor whatever its sign. The
+  snapshot raised an exact zero or not depending on the rounding of the eigenvalue solver.
+- **Changes results.** The tangent of the active set of the XFEM cohesive law includes the
+  stirrup shear floor that its traction includes.
+- The finite-difference cohesive tangent of `xfem::Continuum` falls back to the frozen tangent
+  only on a `fall_n::DomainError`. The snapshot caught every exception, which hid PETSc and
+  usage errors.
+- **Changes results.** The continuation engines commit converged steps only. The snapshot
+  committed a step that did not converge and was not retried.
+- **Changes results.** The line search of the bordered Newton solvers applies the Armijo
+  sufficient-decrease test.
+- **Changes results.** `LinearAnalysis` moves nonzero prescribed displacements to the
+  right-hand side, so they are imposed, and solves with a direct LU factorization by default.
+- `LinearAnalysis` keeps one set of PETSc objects across solves and does not commit a linear
+  solve that did not converge.
+- **Changes results.** Fixing a node that already had some of its degrees of freedom
+  constrained fixes all of them.
+- A second call of `Model::setup()` no longer adds the constraints again. Constraining another
+  degree of freedom after `setup()` throws, instead of being recorded and ignored by the
+  solution. `set_prescribed` and `queue_prescribed` throw before `setup()` and on a degree of
+  freedom without a constraint, instead of reading out of bounds or writing to a free degree.
+- A `Model` built on a domain that is not built, and a continuum element whose cell has no
+  integration point, throw instead of reading out of bounds.
+- The MSH reader rejects missing mandatory sections, unsupported cell types and malformed
+  numbers.
+- An exception thrown inside a PETSc callback is reported to PETSc as an error instead of
+  crossing C code, and every PETSc return code is checked in every build type.
+- `fe2::Analysis` accepts `OpenMPExecutor` only for local models declared thread safe
+  (`fe2::thread_safe_local`). Local models that build PETSc objects raced on PETSc.
+- The crack report fills `max_current_opening`, the largest current opening, which was 0, and
+  keeps it apart from the largest opening reached. The continuum and XFEM use one criterion.
+- The structural VTK exporter writes the displacement of the surface and section blocks of
+  `elem::TimoshenkoBeam`, which held unrelated values.
+- Fiber section snapshots carry the section modulus E = Σ E_f A_f / Σ A_f and the shear
+  factors, which were 0. This fills the VTK array `elastic_stress_xx` of the `surface` and
+  `sections` blocks of fiber sections.
+
+### Known limitations
+
+- **T2. Corotational shell.** The geometric stiffness of `kin::shell::Corotational` is a
+  tension-only heuristic whose units do not match the element tangent. A shell element that
+  names it fails to compile; use `kin::shell::SmallRotation`. A consistent linearization is
+  planned for 0.2.
+- **T3. Corotational continuum.** `kin::Corotational` is experimental and unverified. Each use
+  warns at compile time, and `Model::setup` logs a warning for a model that holds such an
+  element.
+- `solve::ArcLength` is experimental and has a minimal test.
+- `xfem::Continuum` beyond small strain is experimental.
+- A model lives on one MPI rank: the DMPlex is not distributed, and `Domain::build()` throws
+  with more than one rank. Distribution is planned for 0.2.
+- `Domain` stores each coordinate twice.
+- The degree-of-freedom section spans the whole DMPlex chart, cells included, to work around a
+  defect of `PetscSectionSetConstraintIndices` in PETSc up to 3.24, which indexes its storage
+  with the point instead of its offset from the start of the chart.
+- The section tangent that a continuum local model returns to the macro scale is the
+  condensed stiffness in chord coordinates (face B relative to face A, over the span length),
+  not the derivative of the section forces with respect to the Timoshenko section strains. It
+  changes the iteration path of two-way FE², and in the elastic case not the converged
+  solution.
+- The yield ratio of the reinforcement in the VTK output of continuum local models divides |σ|
+  by a fixed 420. It is a yield ratio only for f_y = 420 MPa with stresses in MPa.
+- `elem::Continuum` with the uniaxial space `mat::Uniaxial` does not compile its internal
+  force. Its interpolation and mass work. A one-dimensional model uses the truss element.
+
+[0.1.0]: https://github.com/sechavarriam/fall_n/compare/campaigns-2026-09...v0.1.0
