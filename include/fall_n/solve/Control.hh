@@ -28,7 +28,7 @@ namespace fall_n::solve {
 /// model, the Model whose prescribed values the law may change (borrowed).
 ///
 /// \tparam S      control law type
-/// \tparam ModelT model type passed by pointer to apply
+/// \tparam ModelType model type passed by pointer to apply
 template <typename S, typename ModelType>
 concept Control = requires(
     S& scheme, double p, Vec f_full, Vec f_ext, ModelType* model)
@@ -133,7 +133,7 @@ struct DisplacementControl {
 /// });
 /// \endcode
 ///
-/// \tparam F callable with signature void(double, Vec, Vec, ModelT*); it should be absolute in
+/// \tparam F callable with signature void(double, Vec, Vec, ModelType*); it should be absolute in
 ///           p, as the Control concept asks
 template <typename F>
 struct CustomControl {
@@ -152,7 +152,7 @@ CustomControl(F) -> CustomControl<F>;
 
 /// Wraps a callable as a CustomControl, storing a decayed copy (or the moved callable).
 ///
-/// \param f  control law callable as void(double p, Vec f_full, Vec f_ext, ModelT* model)
+/// \param f  control law callable as void(double p, Vec f_full, Vec f_ext, ModelType* model)
 /// \return CustomControl<std::decay_t<F>> holding f
 template <typename F>
 auto make_control(F&& f) {

@@ -127,7 +127,7 @@ struct PlasticityParameters {
 /// The J₂ composition in three dimensions models Law, InelasticLaw and DrivenLaw (checked by
 /// the static assertions at the end of this file).
 ///
-/// \tparam MaterialPolicy  ContinuumSpace<6> (Solid3D) or ContinuumSpace<1> (Uniaxial)
+/// \tparam Space  ContinuumSpace<6> (Solid3D) or ContinuumSpace<1> (Uniaxial)
 ///                         (checked by a static_assert)
 /// \tparam YieldF          models YieldCriterion for num_components components: VonMises
 /// \tparam Hardening       models HardeningLaw, e.g. LinearIsotropicHardening
@@ -164,7 +164,7 @@ class Plasticity {
                   "carry neither.");
 
 public:
-    /// Constitutive space of the law, MaterialPolicy.
+    /// Constitutive space of the law, Space.
     using space_type = Space;
 
     /// Strain the law reads, Strain<N> in engineering Voigt form (shear γ = 2ε) [-].
@@ -846,7 +846,7 @@ namespace fall_n::mat {
 /// the defaults of mat::Plasticity. The law is constructible as
 /// J2Plasticity<P>{{.E = E, .nu = ν, .sigma_y = σ_y0, .H = H}}.
 ///
-/// \tparam MaterialPolicy  Solid3D (ContinuumSpace<6>) or Uniaxial (ContinuumSpace<1>)
+/// \tparam Space  Solid3D (ContinuumSpace<6>) or Uniaxial (ContinuumSpace<1>)
 template <class Space>
 using J2Plasticity = fall_n::mat::Plasticity<
     Space, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;

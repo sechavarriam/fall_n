@@ -15,9 +15,9 @@ namespace fall_n::mat {
 /// solver.solve(jacobian, residual) returns Δx with (∂r/∂x) Δx = −r, of the unknown's type.
 ///
 /// \tparam Solver     the policy
-/// \tparam UnknownT   type of the unknown x and of Δx: double or a fixed-size Eigen vector
-/// \tparam JacobianT  type of ∂r/∂x: double or a square Eigen matrix
-/// \tparam ResidualT  type of r: double or an Eigen vector
+/// \tparam Unknown   type of the unknown x and of Δx: double or a fixed-size Eigen vector
+/// \tparam Jacobian  type of ∂r/∂x: double or a square Eigen matrix
+/// \tparam Residual  type of r: double or an Eigen vector
 template <typename Solver, typename Unknown, typename Jacobian, typename Residual>
 concept LinearSolver = requires(
     const Solver& solver,

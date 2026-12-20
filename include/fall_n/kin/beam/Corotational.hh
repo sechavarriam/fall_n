@@ -86,7 +86,7 @@ struct Corotational {
     /// of node I [Crisfield1991_NLFEA_Vol1, Sec. 7.3]. α = β − β₀ is taken on the branch closest to
     /// the mean nodal rotation (θ₁ + θ₂)/2, so it stays continuous past ±π.
     /// \tparam Dim space dimension, 2.
-    /// \tparam Vector Eigen vector of 6 entries.
+    /// \tparam VectorType Eigen vector of 6 entries.
     /// \param frame0 reference frame from make_axes; it gives β₀ and L₀.
     /// \param state unused (no history in 2D).
     /// \param x0, x1 reference positions of the two nodes [L].
@@ -146,7 +146,7 @@ struct Corotational {
     /// with P = [0 I 0 0; 0 0 0 I] − [Gᵀ; Gᵀ], and B = [rᵀ; T_s⁻¹(θ̄₁) P₁ Eᵀ; T_s⁻¹(θ̄₂) P₂ Eᵀ]
     /// maps δp to (δū, δθ̄₁, δθ̄₂) (Battini and Pacoste, 2002).
     /// \tparam Dim space dimension, 3.
-    /// \tparam Vector Eigen vector of 12 entries.
+    /// \tparam VectorType Eigen vector of 12 entries.
     /// \param frame0 reference frame from make_axes (rows e₁⁰, e₂⁰, e₃⁰; length L₀).
     /// \param state committed nodal rotations R_c,I and DOF values θ_c,I.
     /// \param x0, x1 reference positions of the two nodes [L].
@@ -250,7 +250,7 @@ struct Corotational {
     /// 3D: f = r N + E Pᵀ n with n_I = T_s⁻ᵀ(θ̄_I) m̄_I; the rotational entries are spatial nodal
     /// moments in global components.
     /// \tparam Dim space dimension, 2 or 3.
-    /// \tparam Vector Eigen vector of n entries.
+    /// \tparam VectorType Eigen vector of n entries.
     /// \param k kinematics from evaluate.
     /// \param f_local internal force of the local element in local DOF order [F, F·L]; only the
     ///        entries at ū, θ̄₁ and θ̄₂ are used.
@@ -272,8 +272,8 @@ struct Corotational {
     /// spins; D_t = blkdiag(I, T_s(Δθ₁), I, T_s(Δθ₂)) maps it to the additive rotation DOFs:
     /// K_T = (Bᵀ K_l B + K_σ) D_t. K_T is not symmetric in general.
     /// \tparam Dim space dimension, 2 or 3.
-    /// \tparam Matrix Eigen matrix of n×n entries.
-    /// \tparam Vector Eigen vector of n entries.
+    /// \tparam MatrixType Eigen matrix of n×n entries.
+    /// \tparam VectorType Eigen vector of n entries.
     /// \param k kinematics from evaluate.
     /// \param K_local tangent stiffness of the local element in local DOF order.
     /// \param f_local internal force of the local element at the same state [F, F·L].
@@ -378,7 +378,7 @@ struct Corotational {
     /// from this configuration. A second call with the same u leaves the state unchanged. A
     /// rejected step needs no undo, since only commit changes the state.
     /// \tparam Dim space dimension, 2 or 3.
-    /// \tparam Vector Eigen vector of n entries.
+    /// \tparam VectorType Eigen vector of n entries.
     /// \param state history to update.
     /// \param u converged global element DOFs [L, rad].
     /// \pre u is the converged configuration of the current step (not checked).

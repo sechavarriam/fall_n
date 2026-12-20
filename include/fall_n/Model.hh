@@ -51,7 +51,7 @@ namespace fall_n {
 ///
 /// \tparam dim                spatial dimension of the model; it ties the type to the model and
 ///                            does not change the layout
-/// \tparam ElementContainerT  element container of the model, Model::container_type
+/// \tparam Container  element container of the model, Model::container_type
 template <std::size_t dim, typename Container>
 struct ModelCheckpoint {
     /// Copy of Model::displacement(), the local displacement vector u of the DM.

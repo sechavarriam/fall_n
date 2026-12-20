@@ -45,9 +45,9 @@ namespace fall_n::elem {
 /// a one-point rule integrates the shear energy of the linear interpolation reduced and avoids
 /// shear locking [bathe2014_FiniteElementProcedures].
 ///
-/// \tparam BeamPolicy       section constitutive space mat::Timoshenko2D or mat::Timoshenko3D
+/// \tparam Space       section constitutive space mat::Timoshenko2D or mat::Timoshenko3D
 ///                          (a mat::BeamSpace)
-/// \tparam Dim              spatial dimension, 2 or 3 (default BeamPolicy::dim)
+/// \tparam Dim              spatial dimension, 2 or 3 (default Space::dim)
 /// \tparam KinematicPolicy  beam formulation that models kin::beam::Formulation in Dim
 ///                          dimensions (default kin::beam::SmallRotation)
 template <typename Space,
@@ -59,7 +59,7 @@ class Beam {
     // ========================= Types =========================================
 
 public:
-    /// Constitutive space of the sections, BeamPolicy.
+    /// Constitutive space of the sections, Space.
     using space_type = Space;
     /// DOFs per node: 3 in 2D (u, v, θ) and 6 in 3D (u, v, w, θ_x, θ_y, θ_z).
     static constexpr std::size_t ndof = (Dim == 2) ? 3 : 6;

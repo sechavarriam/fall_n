@@ -26,7 +26,7 @@ namespace fall_n::mat {
 ///
 /// \tparam Problem   the local problem
 /// \tparam Relation  the constitutive relation the problem evaluates
-/// \tparam ContextT  the context type of the solve
+/// \tparam Context  the context type of the solve
 template <typename Problem, typename Relation, typename Context>
 concept PointProblem = requires(
     const Problem& problem,
@@ -56,7 +56,7 @@ concept PointProblem = requires(
 ///
 /// \tparam Problem   the local problem
 /// \tparam Relation  the constitutive relation the problem evaluates
-/// \tparam ContextT  the context type of the solve
+/// \tparam Context  the context type of the solve
 template <typename Problem, typename Relation, typename Context>
 concept ScaledProblem = requires(
     const Problem& problem, const Relation& relation, const Context& context)
@@ -64,14 +64,14 @@ concept ScaledProblem = requires(
     problem.residual_scale(relation, context);
 };
 
-/// Local problem that maps an iterate x of type UnknownT back to its admissible set: project(x),
-/// on a const problem, returns the projected iterate as an UnknownT.
+/// Local problem that maps an iterate x of type Unknown back to its admissible set: project(x),
+/// on a const problem, returns the projected iterate as an Unknown.
 ///
 /// The solvers replace every iterate by its projection (detail::project); a problem without the
 /// member leaves the iterate unchanged.
 ///
 /// \tparam Problem   the local problem
-/// \tparam UnknownT  the unknown type of the problem
+/// \tparam Unknown  the unknown type of the problem
 template <typename Problem, typename Unknown>
 concept ProjectedProblem = requires(const Problem& problem, const Unknown& unknown) {
     { problem.project(unknown) } -> std::same_as<Unknown>;

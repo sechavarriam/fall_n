@@ -112,10 +112,10 @@ struct RadialReturn {
 /// response from the relation's corrector, with the consistent tangent at H(α(Δγ)). The local
 /// unknown is the scalar Δγ: the solution is passed to the relation as a double.
 ///
-/// \tparam LocalProblemT  models PointProblem for the relation and its context_type; its
+/// \tparam ProblemPolicy  models PointProblem for the relation and its context_type; its
 ///                        context must be aggregate-initializable from the five values above.
 ///                        ConsistencyProblem<> by default
-/// \tparam LocalSolverT   models ProblemSolver for LocalProblemT; Newton<> by default
+/// \tparam SolverPolicy   models ProblemSolver for ProblemPolicy; Newton<> by default
 template <
     typename ProblemPolicy = ConsistencyProblem<>,
     typename SolverPolicy = Newton<>
@@ -226,12 +226,12 @@ private:
 
 /// Return map that solves the scalar consistency equation r(Δγ) = 0 by Newton.
 ///
-/// It is ProblemReturn over ConsistencyProblem<ResidualPolicyT, JacobianPolicyT> with
+/// It is ProblemReturn over ConsistencyProblem<ResidualPolicy, JacobianPolicy> with
 /// Newton<MaxIterations>, so the equation and the solver can be changed independently. Newton
 /// starts from the closed-form radial-return multiplier, the root for linear hardening.
 ///
-/// \tparam ResidualPolicyT  models ConsistencyResidual; YieldResidual by default
-/// \tparam JacobianPolicyT  models ConsistencyJacobian; AnalyticJacobian by default
+/// \tparam ResidualPolicy  models ConsistencyResidual; YieldResidual by default
+/// \tparam JacobianPolicy  models ConsistencyJacobian; AnalyticJacobian by default
 /// \tparam MaxIterations    Newton iteration cap, > 0 (checked at compile time by Newton)
 template <
     typename ResidualPolicy = YieldResidual,
@@ -239,7 +239,7 @@ template <
     int MaxIterations = 20
 >
 struct NewtonReturn {
-    /// Local problem, ConsistencyProblem<ResidualPolicyT, JacobianPolicyT>.
+    /// Local problem, ConsistencyProblem<ResidualPolicy, JacobianPolicy>.
     using problem_type =
         ConsistencyProblem<ResidualPolicy, JacobianPolicy>;
     /// Local solver, Newton<MaxIterations> with direct solve and full step.

@@ -362,7 +362,7 @@ class Pattern {
     ///
     /// \throws petsc::Error when a PETSc call fails
     ///
-    /// \tparam ModelT  model type whose domain().node(id) returns a Node, such as Model; no
+    /// \tparam ModelType  model type whose domain().node(id) returns a Node, such as Model; no
     ///                 concept constrains it
     /// \param t        time [T]
     /// \param f_local  local vector of the DM of the model, overwritten with forces [F]; not owned
@@ -390,7 +390,7 @@ class Pattern {
     /// the reset, an imposed value set by other means, such as Model::constrain_dof with a
     /// nonzero value, is lost: every nonzero imposed value must come from this pattern.
     ///
-    /// \tparam ModelT    model type whose domain().node(id) returns a Node, such as Model
+    /// \tparam ModelType    model type whose domain().node(id) returns a Node, such as Model
     /// \param t          time [T]
     /// \param u_imposed  Model::prescribed(), a local vector of the DM of the model,
     ///                   overwritten with displacements [L] and rotations [rad]; not owned
@@ -423,7 +423,7 @@ class Pattern {
     /// velocity and assembles v_local. Entries of other nodes keep their values; the caller
     /// zeroes the vectors first.
     ///
-    /// \tparam ModelT   model type whose domain().node(id) returns a Node, such as Model
+    /// \tparam ModelType   model type whose domain().node(id) returns a Node, such as Model
     /// \param u_local  local vector of the DM of the model [L]; modified, not owned
     /// \param v_local  local vector of the DM of the model [L/T]; modified, not owned
     /// \param model    the model whose nodes the conditions name; only read

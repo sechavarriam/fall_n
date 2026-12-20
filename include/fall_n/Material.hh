@@ -1,7 +1,7 @@
 #pragma once
 
 /// \file
-/// Type-erased constitutive handles. Material<MaterialPolicy> owns one material instance and one
+/// Type-erased constitutive handles. Material<Space> owns one material instance and one
 /// stress update behind a virtual interface; built from a law alone (Material{law}), it deduces
 /// its space and picks the update by the tier of the law. MaterialRef and MaterialConstRef view
 /// a pair owned elsewhere, and mat::StateRef carries internal variables for state injection. The
@@ -110,7 +110,7 @@ inline constexpr std::size_t ref_buffer_size = 3U * sizeof(void*);
 ///                         supplies strain_type, stress_type and dim
 template<class Space>
 class ConstInterface {
-   /// Strain type of the space, MaterialPolicy::strain_type.
+   /// Strain type of the space, Space::strain_type.
    using strain_type = typename Space::strain_type;
    /// Stress type of the space.
    using stress_type = typename Space::stress_type;
@@ -191,7 +191,7 @@ concept LawStateSettable = requires(M& m) {
 /// \tparam Space  constitutive space, as in ConstInterface
 template<class Space>
 class Interface : public ConstInterface<Space> {
-   /// Strain type of the space, MaterialPolicy::strain_type.
+   /// Strain type of the space, Space::strain_type.
    using strain_type = typename Space::strain_type;
 
 public:
@@ -420,7 +420,7 @@ void dispatch_commit(
 /// Material keeps one Holder on the heap.
 ///
 /// \tparam MaterialType  instance type, normally mat::Instance<Law, Storage>. It provides
-///                       MaterialPolicy, strain(), set_strain(), initial_tangent() and law()
+///                       space_type, strain(), set_strain(), initial_tangent() and law()
 /// \tparam UpdatePolicy  stress update modeling StressUpdate for MaterialType
 template <typename MaterialType, typename UpdatePolicy>
 class Holder : public Interface<typename MaterialType::space_type> {
@@ -851,7 +851,7 @@ using DefaultUpdate = std::conditional_t<InelasticLaw<L>, InelasticUpdate, Elast
 /// from lives and keeps its holder (no move from it and no assignment to it). Copies refer to
 /// the same objects.
 ///
-/// \tparam MaterialPolicy  constitutive space of the instance
+/// \tparam Space  constitutive space of the instance
 template<class Space>
 class MaterialConstRef {
    /// Strain type of the space.
@@ -886,8 +886,8 @@ public:
 
    /// Read-only view of material and integrator.
    ///
-   /// \tparam MaterialType  instance type whose MaterialPolicy is the handle's
-   /// \tparam ConstitutiveIntegratorT  stress update for MaterialType
+   /// \tparam MaterialType  instance type whose space_type is the handle's
+   /// \tparam UpdatePolicy  stress update for MaterialType
    /// \param material  instance to view, not owned
    /// \param integrator  stress update to view, not owned
    /// \pre  material and integrator outlive the handle (not checked)
@@ -962,7 +962,7 @@ public:
 /// from lives and keeps its holder. Copies refer to the same objects, and a commit through any
 /// of them changes the shared instance.
 ///
-/// \tparam MaterialPolicy  constitutive space of the instance
+/// \tparam Space  constitutive space of the instance
 template<class Space>
 class MaterialRef {
    /// Strain type of the space.
@@ -996,8 +996,8 @@ public:
 
    /// Mutable view of material and integrator.
    ///
-   /// \tparam MaterialType  instance type whose MaterialPolicy is the handle's
-   /// \tparam ConstitutiveIntegratorT  stress update modeling StressUpdate for MaterialType
+   /// \tparam MaterialType  instance type whose space_type is the handle's
+   /// \tparam UpdatePolicy  stress update modeling StressUpdate for MaterialType
    /// \param material  instance to view, not owned
    /// \param integrator  stress update to view, not owned
    /// \pre  material and integrator outlive the handle (not checked)
@@ -1086,10 +1086,10 @@ public:
 /// Keeps a mat::detail::Holder through std::unique_ptr. Copies are deep, and copying a
 /// mat::Instance also copies its law, so two Materials built on it never share state. A
 /// moved-from Material holds nothing and accepts only assignment or destruction. Here σ and ε
-/// are the generalized stress and strain of MaterialPolicy, α the internal variables and
+/// are the generalized stress and strain of Space, α the internal variables and
 /// D = ∂σ/∂ε the tangent.
 ///
-/// \tparam MaterialPolicy  constitutive space (ContinuumSpace, BeamSpace or ShellSpace)
+/// \tparam Space  constitutive space (ContinuumSpace, BeamSpace or ShellSpace)
 template<class Space>
 class Material {
    /// Strain type of the space.
@@ -1109,9 +1109,9 @@ public:
    /// Takes ownership of material and integrator.
    ///
    /// \tparam MaterialType  instance type, normally mat::Instance<Law, Storage>. Its
-   ///                       MaterialPolicy must be the handle's (checked at compile time by the
+   ///                       space_type must be the handle's (checked at compile time by the
    ///                       conversion of the holder pointer)
-   /// \tparam ConstitutiveIntegratorT  stress update modeling StressUpdate for the instance,
+   /// \tparam UpdatePolicy  stress update modeling StressUpdate for the instance,
    ///                                  ElasticUpdate, InelasticUpdate or ProblemUpdate
    /// \param material  instance, moved into the holder
    /// \param integrator  stress update, moved into the holder
@@ -1134,7 +1134,7 @@ public:
    /// Material steel{mat::LinearElastic3D{200.0e3, 0.3}};  // Material<mat::Solid3D>
    /// \endcode
    ///
-   /// \tparam L  law type modeling mat::Law, whose space_type is MaterialPolicy; a mat::Instance
+   /// \tparam L  law type modeling mat::Law, whose space_type is Space; a mat::Instance
    ///            is not accepted, since it already names its storage
    /// \param law  the law, moved into the instance
    template <mat::Law L>

@@ -24,7 +24,7 @@ namespace fall_n::mat {
 /// \tparam Solver    the solver
 /// \tparam Problem   the local problem, with unknown_type
 /// \tparam Relation  the constitutive relation passed to the problem
-/// \tparam ContextT  the context of the solve
+/// \tparam Context  the context of the solve
 template <typename Solver, typename Problem, typename Relation, typename Context>
 concept ProblemSolver = requires(
     const Solver& solver,
@@ -41,7 +41,7 @@ concept ProblemSolver = requires(
 
 /// Result of a local Newton solve.
 ///
-/// \tparam UnknownT  the problem's unknown_type
+/// \tparam Unknown  the problem's unknown_type
 template <typename Unknown>
 struct PointReport {
     /// Returned iterate x, the root when converged.
@@ -108,7 +108,7 @@ concept IterationReport = requires(const R& r) { r.num_iter; };
 /// correction_norm and solution_norm and is_stalled accepts them, that is, when the
 /// iteration stalled at the precision of the unknown.
 ///
-/// \tparam ResultT  result of a solve, such as PointReport
+/// \tparam Report  result of a solve, such as PointReport
 template <typename Report>
 [[nodiscard]] bool local_solve_acceptable(const Report& result) noexcept
 {
@@ -165,9 +165,9 @@ template <typename Report>
 /// does not throw on non-convergence: the caller decides with local_solve_acceptable.
 ///
 /// \tparam MaxIterations       iteration cap, > 0 (checked at compile time)
-/// \tparam LinearSolvePolicyT  models LinearSolver for the problem's types; DirectSolver by
+/// \tparam LinearPolicy  models LinearSolver for the problem's types; DirectSolver by
 ///                             default
-/// \tparam StepControlPolicyT  models StepControl for the problem; FullStep by default
+/// \tparam ControlPolicy  models StepControl for the problem; FullStep by default
 template <
     int MaxIterations = 20,
     typename LinearPolicy = DirectSolver,

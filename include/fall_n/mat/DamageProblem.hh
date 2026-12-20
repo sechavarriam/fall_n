@@ -85,7 +85,7 @@ struct PositiveStrainNorm {
 
     /// Driving force Y = ‖E₊‖ of a strain object in engineering Voigt form.
     ///
-    /// \tparam KinematicT  strain type with num_components = voigt_size<dim>() whose components()
+    /// \tparam StrainType  strain type with num_components = voigt_size<dim>() whose components()
     ///                     are in engineering Voigt form, such as Strain<N>
     /// \param k            E in engineering Voigt form [-]
     /// \return             Y [-]
@@ -110,7 +110,7 @@ struct PositiveStrainNorm {
 
     /// Tensor gradient ∂Y/∂E = E₊ / ‖E₊‖ of a strain object; zero when ‖E₊‖ ≤ 10⁻¹⁶.
     ///
-    /// \tparam KinematicT  strain type as in operator()(const KinematicT&)
+    /// \tparam StrainType  strain type as in operator()(const StrainType&)
     /// \param k            E in engineering Voigt form [-]
     /// \return             ∂Y/∂E, a symmetric tensor of unit norm, or zero [-]
     template <typename StrainType>
@@ -138,7 +138,7 @@ struct PositiveStrainNorm {
 
     /// Gradient ∂Y/∂γ of a strain object, as engineering_gradient(kin) describes.
     ///
-    /// \tparam KinematicT  strain type as in operator()(const KinematicT&)
+    /// \tparam StrainType  strain type as in operator()(const StrainType&)
     /// \param k            E in engineering Voigt form [-]
     /// \return             ∂Y/∂γ [-]
     template <typename StrainType>
@@ -206,7 +206,7 @@ private:
 
 /// Driving force of the damage law: a callable that returns the scalar Y for a kin::Measures.
 ///
-/// \tparam DrivingForceT  candidate driver type
+/// \tparam DriverPolicy  candidate driver type
 /// \tparam dim            spatial dimension of the kin::Measures it reads
 template <typename DriverPolicy, std::size_t dim>
 concept DamageDriver =
@@ -222,7 +222,7 @@ concept DamageDriver =
 /// gradient(kin), ∂Y/∂E as a SymmetricTensor2. With a driver that is not smooth,
 /// FiniteStrainDamage leaves the damage term out of its tangent.
 ///
-/// \tparam DrivingForceT  candidate driver type, models DamageDriver
+/// \tparam DriverPolicy  candidate driver type, models DamageDriver
 /// \tparam dim            spatial dimension of the kin::Measures it reads
 template <typename DriverPolicy, std::size_t dim>
 concept SmoothDamageDriver =
@@ -248,7 +248,7 @@ concept SmoothDamageDriver =
 /// FiniteStrainDamage passes it the strain object when the driver models it, and
 /// reference_measures(E) otherwise.
 ///
-/// \tparam DrivingForceT  candidate driver type
+/// \tparam DriverPolicy  candidate driver type
 /// \tparam K              strain type
 template <typename DriverPolicy, typename K>
 concept StrainDamageDriver = requires(const DriverPolicy& driving, const K& k) { driving(k); };
@@ -258,7 +258,7 @@ concept StrainDamageDriver = requires(const DriverPolicy& driving, const K& k) {
 ///
 /// FiniteStrainDamage reads it at a strain object and at a kin::Measures.
 ///
-/// \tparam DrivingForceT  candidate driver type
+/// \tparam DriverPolicy  candidate driver type
 /// \tparam X              argument type: a strain type or a kin::Measures
 template <typename DriverPolicy, typename X>
 concept VoigtGradientDriver = requires(const DriverPolicy& driving, const X& x) {
@@ -270,7 +270,7 @@ concept VoigtGradientDriver = requires(const DriverPolicy& driving, const X& x) 
 ///
 /// FiniteStrainDamage reads it at a kin::Measures when the driver is no VoigtGradientDriver.
 ///
-/// \tparam DrivingForceT  candidate driver type
+/// \tparam DriverPolicy  candidate driver type
 /// \tparam X              argument type, a kin::Measures
 template <typename DriverPolicy, typename X>
 concept TensorGradientDriver = requires(const DriverPolicy& driving, const X& x) {
@@ -403,7 +403,7 @@ private:
 
 /// Damage evolution law: the threshold κ₀, the damage d(κ) and the degradation g(d).
 ///
-/// \tparam EvolutionT  candidate evolution type
+/// \tparam Evolution  candidate evolution type
 template <typename Evolution>
 concept DamageEvolution =
     requires(const Evolution& evolution,
@@ -418,7 +418,7 @@ concept DamageEvolution =
 /// Damage evolution law that also provides d′(κ) and g′(d), which the damage term of the tangent
 /// and the analytic Jacobian of DamageProblem need.
 ///
-/// \tparam EvolutionT  candidate evolution type, models DamageEvolution
+/// \tparam Evolution  candidate evolution type, models DamageEvolution
 template <typename Evolution>
 concept SmoothEvolution =
     DamageEvolution<Evolution> &&

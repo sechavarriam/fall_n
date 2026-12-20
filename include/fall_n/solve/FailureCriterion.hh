@@ -441,7 +441,7 @@ namespace fall_n::io {
 /// set_observer, not in an ObserverList. It passes StepEvent::displacement, a global vector,
 /// as u_local of the criterion.
 ///
-/// \tparam ModelT  model type whose elements() bind to const elem::StructuralElement&
+/// \tparam ModelType  model type whose elements() bind to const elem::StructuralElement&
 template <typename ModelType>
 class DamageTracker {
 public:

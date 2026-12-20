@@ -22,7 +22,7 @@ namespace fall_n::elem {
 /// commit, revert and state transfer delegate to the owned fall_n::Material, whose stress update
 /// routes each call. Copies of a material point copy the material and its committed state.
 ///
-/// \tparam MaterialPolicy  constitutive space of the law, a mat::ContinuumSpace such as
+/// \tparam Space  constitutive space of the law, a mat::ContinuumSpace such as
 ///                         mat::Solid3D
 template<class Space>
 class MaterialPoint{

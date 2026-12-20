@@ -19,7 +19,7 @@
 namespace fall_n::bc {
 
 /// Callable that tells whether a node is selected: s(n) converts to bool for a const S and a
-/// const NodeT.
+/// const NodeType.
 ///
 /// The selectors of this file model it for every node type with coord(i), and Ids for every
 /// node type with id(). Lambdas and std::function objects model it too. Selectors are small
@@ -35,7 +35,7 @@ namespace fall_n::bc {
 /// \endcode
 ///
 /// \tparam S      the selector type
-/// \tparam NodeT  the node type, such as fall_n::Node<dim>
+/// \tparam NodeType  the node type, such as fall_n::Node<dim>
 template <typename S, typename NodeType>
 concept NodeSelector = requires(const S& s, const NodeType& n) {
     { s(n) } -> std::convertible_to<bool>;
@@ -62,7 +62,7 @@ struct OnPlane {
 
     /// Tells whether the node lies on the plane.
     ///
-    /// \tparam NodeT  node type with coord(i) [L], such as fall_n::Node<dim>
+    /// \tparam NodeType  node type with coord(i) [L], such as fall_n::Node<dim>
     /// \param node    the node; only read
     /// \return |node.coord(axis) − at| < atol
     template <typename NodeType>
@@ -90,7 +90,7 @@ struct BoxSelector {
 
     /// Tells whether the node lies in the enlarged box.
     ///
-    /// \tparam NodeT  node type with coord(i) [L], such as fall_n::Node<dim>
+    /// \tparam NodeType  node type with coord(i) [L], such as fall_n::Node<dim>
     /// \param node    the node; only read
     template <typename NodeType>
     constexpr bool operator()(const NodeType& node) const {
@@ -116,7 +116,7 @@ struct SphereSelector {
 
     /// Tells whether the node lies in the enlarged ball.
     ///
-    /// \tparam NodeT  node type with coord(i) [L], such as fall_n::Node<dim>
+    /// \tparam NodeType  node type with coord(i) [L], such as fall_n::Node<dim>
     /// \param node    the node; only read
     template <typename NodeType>
     constexpr bool operator()(const NodeType& node) const {
@@ -150,7 +150,7 @@ struct Ids {
 
     /// Tells whether the user id of the node is in the list.
     ///
-    /// \tparam NodeT  node type with id(), such as fall_n::Node<dim>
+    /// \tparam NodeType  node type with id(), such as fall_n::Node<dim>
     /// \param node    the node; only read
     template <typename NodeType>
     bool operator()(const NodeType& node) const {

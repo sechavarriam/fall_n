@@ -53,8 +53,8 @@ namespace fall_n::mat {
 /// ExponentialDamage).
 ///
 /// \tparam Model             stored-energy model of the intact material, models mat::StoredEnergy
-/// \tparam DrivingForceT     driving force Y, models mat::DamageDriver for Model::dimension
-/// \tparam DamageEvolutionT  evolution law d(κ) and g(d), models mat::DamageEvolution
+/// \tparam DriverPolicy     driving force Y, models mat::DamageDriver for Model::dimension
+/// \tparam EvolutionPolicy  evolution law d(κ) and g(d), models mat::DamageEvolution
 template <
     StoredEnergy Model,
     typename DriverPolicy = PositiveStrainNorm<Model::dimension>,

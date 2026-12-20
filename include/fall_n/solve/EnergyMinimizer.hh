@@ -238,7 +238,7 @@ private:
 /// updates [OrtizStainier1999_VariationalUpdates] [Miehe2002_IncrementalVariational]; for a law
 /// without one (a nonsymmetric K_T) it is the work of R along the straight segment from u_ref
 /// to u. No material, element or Model change is needed.
-/// \tparam AnalysisT  as in AnalysisAdapter
+/// \tparam Analysis  as in AnalysisAdapter
 template <typename Analysis>
 class EnergyAdapter : public AnalysisAdapter<Analysis> {
 public:

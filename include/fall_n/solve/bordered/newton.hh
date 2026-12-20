@@ -565,7 +565,7 @@ inline void configure_linear_solver(
 /// evaluation of an accepted iterate fails, singular when the KSP returns a negative reason and
 /// the shift cannot rise, and search_failed when the search and the shift are exhausted.
 ///
-/// \tparam EvaluatorT callable as System(const State&) (no concept constrains it); it may throw
+/// \tparam Evaluator callable as System(const State&) (no concept constrains it); it may throw
 ///                    fall_n::DomainError for a state outside a material's domain, and
 ///                    other exceptions propagate
 /// \param initial_state  starting point (u₀, λ₀); u₀ is borrowed, copied and never modified

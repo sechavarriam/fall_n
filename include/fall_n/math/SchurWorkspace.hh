@@ -40,12 +40,12 @@ enum class SchurStatus {
 /// and the caller then runs the numeric factorization through solver(). The workspace holds
 /// mutable state and is not safe to share between threads that use it at the same time.
 ///
-/// \tparam SparseMatrixT  Eigen sparse matrix type accepted by Eigen::SparseLU, in
+/// \tparam Sparse  Eigen sparse matrix type accepted by Eigen::SparseLU, in
 ///                        column-major storage. Eigen::SparseMatrix<double> by default.
 template <typename Sparse = Eigen::SparseMatrix<double>>
 class SchurWorkspace {
 public:
-    /// Index type of the compressed storage of SparseMatrixT.
+    /// Index type of the compressed storage of Sparse.
     using index_type = typename Sparse::StorageIndex;
     /// Sparse LU solver type that factors K_ff.
     using solver_type = Eigen::SparseLU<Sparse>;
@@ -156,7 +156,7 @@ private:
 
 /// Result of apply_condensed_operator().
 ///
-/// \tparam SparseMatrixT  sparse matrix type of the call
+/// \tparam Sparse  sparse matrix type of the call
 template <typename Sparse = Eigen::SparseMatrix<double>>
 struct SparseSchurResult {
     /// Outcome of the call. invalid_input until the inputs are checked.
@@ -178,7 +178,7 @@ struct SparseSchurResult {
 /// [GolubVanLoan2013_MatrixComputations]. Inputs that are not in compressed form are copied
 /// and compressed first. When n_f = 0 the result is K_cc T with status success.
 ///
-/// \tparam SparseMatrixT        Eigen sparse matrix type accepted by Eigen::SparseLU
+/// \tparam Sparse        Eigen sparse matrix type accepted by Eigen::SparseLU
 /// \param K_ff_input            free-free block K_ff, n_f × n_f
 /// \param K_cf_input            condensed-free block K_cf, n_c × n_f
 /// \param K_fc_times_transfer   K_fc T, n_f × m

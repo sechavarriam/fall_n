@@ -46,7 +46,7 @@ namespace fall_n::solve {
 /// than proceed makes them return that verdict at once. A director may keep state between
 /// calls (pause_at does), and a copy of the std::function copies that state.
 ///
-/// \tparam ModelT  model type of the analysis
+/// \tparam ModelType  model type of the analysis
 template <typename ModelType>
 using StepDirector = std::function<StepVerdict(const StepEvent&, const ModelType&)>;
 
@@ -57,7 +57,7 @@ using StepDirector = std::function<StepVerdict(const StepEvent&, const ModelType
 /// breakpoint minus tol, and consumes that breakpoint; a step that passes several breakpoints
 /// consumes one, and the following steps pause for the others.
 ///
-/// \tparam ModelT  model type of the analysis
+/// \tparam ModelType  model type of the analysis
 /// \param times    breakpoints, on the time axis of the engine
 /// \param tol      tolerance below a breakpoint that still counts as reaching it
 /// \return the director; it owns the sorted breakpoints and the index of the next one
@@ -78,7 +78,7 @@ StepDirector<ModelType> pause_at(std::vector<double> times, double tol = 1e-12) 
 
 /// Director that pauses at every step whose number is a positive multiple of interval.
 ///
-/// \tparam ModelT   model type of the analysis
+/// \tparam ModelType   model type of the analysis
 /// \param interval  number of converged steps between pauses [-]
 /// \return the director
 /// \pre interval > 0 (not checked; zero divides by zero)
@@ -101,9 +101,9 @@ StepDirector<ModelType> pause_every(PetscInt interval) {
 /// });
 /// \endcode
 ///
-/// \tparam F   callable with bool(const StepEvent&, const ModelT&)
+/// \tparam F   callable with bool(const StepEvent&, const ModelType&)
 /// \param pred the predicate, moved or copied into the director
-/// \return a generic callable, convertible to StepDirector<ModelT>
+/// \return a generic callable, convertible to StepDirector<ModelType>
 template <typename F>
 auto pause_on(F&& pred) {
     return [pred = std::forward<F>(pred)]
@@ -115,9 +115,9 @@ auto pause_on(F&& pred) {
 
 /// Director that stops the run at the first step where pred(event, model) is true.
 ///
-/// \tparam F   callable with bool(const StepEvent&, const ModelT&)
+/// \tparam F   callable with bool(const StepEvent&, const ModelType&)
 /// \param pred the predicate, moved or copied into the director
-/// \return a generic callable, convertible to StepDirector<ModelT>
+/// \return a generic callable, convertible to StepDirector<ModelType>
 template <typename F>
 auto stop_on(F&& pred) {
     return [pred = std::forward<F>(pred)]
@@ -132,7 +132,7 @@ auto stop_on(F&& pred) {
 /// Every director is called at every step, also after one has returned pause or stop, so the
 /// state of each (such as the breakpoints of pause_at) advances in every step.
 ///
-/// \tparam ModelT     model type of the analysis
+/// \tparam ModelType     model type of the analysis
 /// \param directors   the directors, in evaluation order; an empty list always proceeds
 /// \return the composed director, which owns the list
 /// \pre no director of the list is empty (not checked; calling one throws std::bad_function_call)
@@ -151,8 +151,8 @@ StepDirector<ModelType> compose(std::vector<StepDirector<ModelType>> directors) 
 
 /// compose for directors given as separate arguments.
 ///
-/// \tparam ModelT  model type of the analysis, given explicitly
-/// \tparam Dirs    callables convertible to StepDirector<ModelT>
+/// \tparam ModelType  model type of the analysis, given explicitly
+/// \tparam Dirs    callables convertible to StepDirector<ModelType>
 /// \param dirs     the directors, in evaluation order
 /// \return the composed director
 template <typename ModelType, typename... Dirs>

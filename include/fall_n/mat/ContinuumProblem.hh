@@ -21,8 +21,8 @@ namespace fall_n::mat {
 /// Data of one continuum local update held fixed during the solve.
 ///
 /// \tparam Relation     the law, with space_type::dim and state_type
-/// \tparam TrialStateT  problem-defined trial quantities; std::monostate when unused
-/// \tparam AuxiliaryT   other problem-defined data; std::monostate when unused
+/// \tparam Trial  problem-defined trial quantities; std::monostate when unused
+/// \tparam Auxiliary   other problem-defined data; std::monostate when unused
 template <
     typename Relation,
     typename Trial = std::monostate,
@@ -36,9 +36,9 @@ struct ProblemContext {
     using measures_type = fall_n::kin::Measures<dim>;
     /// Internal-variable type of the law.
     using state_type = typename Relation::state_type;
-    /// Trial-quantity type, TrialStateT.
+    /// Trial-quantity type, Trial.
     using trial_type = Trial;
-    /// Auxiliary-data type, AuxiliaryT.
+    /// Auxiliary-data type, Auxiliary.
     using auxiliary_type = Auxiliary;
 
     /// Kinematics of the point for this update (strain measures, F, det F).
@@ -127,8 +127,8 @@ concept ContinuumProblem =
 /// It builds the context, returns elastic_result when is_inelastic is false, and otherwise
 /// solves the problem and returns finalize at the solution.
 ///
-/// \tparam LocalProblemT  models ContinuumProblem for the law
-/// \tparam LocalSolverT   models ProblemSolver for LocalProblemT; Newton<> by default
+/// \tparam ProblemPolicy  models ContinuumProblem for the law
+/// \tparam SolverPolicy   models ProblemSolver for ProblemPolicy; Newton<> by default
 template <
     typename ProblemPolicy,
     typename SolverPolicy = Newton<>

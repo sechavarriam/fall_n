@@ -23,7 +23,7 @@ namespace fall_n::elem {
 /// Builds the element container of a structural model from the physical groups of a Domain.
 ///
 /// Each group name is registered with a frame material or with a shell material.
-/// build_elements then makes a FrameElemT on every cell of a frame group and a ShellElemT on
+/// build_elements then makes a FrameElement on every cell of a frame group and a ShellElement on
 /// every cell of a shell group, each wrapped in a StructuralElement. The setters return the
 /// builder, so the calls chain. The builder holds copies of the materials and no global state.
 ///
@@ -36,16 +36,16 @@ namespace fall_n::elem {
 /// // A FrameModel takes the elements through its constructor for pre-built elements.
 /// \endcode
 ///
-/// \tparam FrameElemT   frame element, a model of FiniteElement constructible from
+/// \tparam FrameElement   frame element, a model of FiniteElement constructible from
 ///                      (mesh::Cell<3>*, Material<FrameMatPol>); by default the two-node
 ///                      Timoshenko beam elem::Beam with corotational kinematics
-/// \tparam ShellElemT   shell element, a model of FiniteElement constructible from
+/// \tparam ShellElement   shell element, a model of FiniteElement constructible from
 ///                      (mesh::Cell<3>*, Material<ShellMatPol>); by default elem::MITC4, the
 ///                      four-node Mindlin–Reissner shell with small rotations
 /// \tparam FrameMatPol  constitutive space of the frame materials, mat::Timoshenko3D by
-///                      default; it must be the one that FrameElemT takes
+///                      default; it must be the one that FrameElement takes
 /// \tparam ShellMatPol  constitutive space of the shell materials, mat::Shell3D by default; it
-///                      must be the one that ShellElemT takes
+///                      must be the one that ShellElement takes
 template <
     typename FrameElement   = Beam<mat::Timoshenko3D, 3, kin::beam::Corotational>,
     typename ShellElement   = MITC4<mat::Shell3D>,

@@ -29,10 +29,10 @@ namespace fall_n::elem {
 ///     s(ε) = f₀ + D_hom (ε − ε₀),   ∂s/∂ε = D_hom,
 /// which keeps the resultants of the macro Newton iteration consistent with the tangent.
 ///
-/// \tparam MaterialPolicy  section constitutive space, a mat::BeamSpace or mat::ShellSpace such
+/// \tparam Space  section constitutive space, a mat::BeamSpace or mat::ShellSpace such
 ///                         as mat::Timoshenko3D, mat::Timoshenko2D or mat::Shell3D
 /// \tparam PointDim        dimension of the coordinates of the integration point, the spatial
-///                         dimension of the element (default MaterialPolicy::dim)
+///                         dimension of the element (default Space::dim)
 template <class Space, std::size_t PointDim = Space::dim>
 class MaterialSection {
 

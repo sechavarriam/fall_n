@@ -1,7 +1,7 @@
 #pragma once
 
 /// \file
-/// Fiber section of a beam. mat::FiberSection<BeamPolicy> integrates uniaxial laws over the fibers
+/// Fiber section of a beam. mat::FiberSection<Space> integrates uniaxial laws over the fibers
 /// of a cross-section under the plane-sections hypothesis, giving the axial force, the bending
 /// moments and their tangent, and closes shear and torsion with elastic rigidities. mat::Fiber is
 /// one fiber, mat::SectionReport the summary of the last evaluation, and mat::FiberSection3D and
@@ -122,7 +122,7 @@ struct ShearTorsion {
 /// fiber_field_snapshot() overwrites the fiber buffer; both are mutable members written by const
 /// methods, so concurrent calls on one object are not safe.
 ///
-/// \tparam BeamPolicy  beam constitutive space mat::BeamSpace<N, Dim>: mat::Timoshenko3D (N = 6),
+/// \tparam Space  beam constitutive space mat::BeamSpace<N, Dim>: mat::Timoshenko3D (N = 6),
 ///                     mat::Timoshenko2D (N = 3) or mat::EulerBernoulli2D (N = 2). The fiber
 ///                     strain above holds for these three spaces only, and no other is accepted.
 template <typename Space>
@@ -134,9 +134,9 @@ class FiberSection {
 public:
     /// Constitutive space of the section, the template argument.
     using space_type    = Space;
-    /// Generalized strain e of the section, BeamPolicy::strain_type.
+    /// Generalized strain e of the section, Space::strain_type.
     using strain_type         = typename Space::strain_type;
-    /// Section resultants s, BeamPolicy::stress_type.
+    /// Section resultants s, Space::stress_type.
     using stress_type         = typename Space::stress_type;
     /// N × N section tangent D.
     using tangent_type           = Eigen::Matrix<double,

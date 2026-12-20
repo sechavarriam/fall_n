@@ -57,12 +57,12 @@ struct Trigger {
 /// is strict (‖u‖_∞ > u_max). After it fires, the director proceeds at every later step.
 ///
 /// \code
-/// auto [director, trigger] = fall_n::solve::pause_on_displacement<ModelT>(0.005);
+/// auto [director, trigger] = fall_n::solve::pause_on_displacement<ModelType>(0.005);
 /// analysis.step_until(10.0, director);
 /// if (trigger->fired) { /* trigger->time, trigger->value */ }
 /// \endcode
 ///
-/// \tparam ModelT  model type of the analysis
+/// \tparam ModelType  model type of the analysis
 /// \param u_max    threshold on ‖u‖_∞ [L]
 /// \return the director and the shared Trigger it writes, with threshold = u_max and
 ///         criterion = "displacement_threshold"
@@ -110,7 +110,7 @@ auto pause_on_displacement(double u_max)
 /// When the element type of the model is no elem::SectionReporting, no element is evaluated
 /// and the director never fires; this holds for continuum elements.
 ///
-/// \tparam ModelT      model type of the analysis; its elements must bind to
+/// \tparam ModelType      model type of the analysis; its elements must bind to
 ///                     const elem::StructuralElement& when they have section_snapshots()
 /// \param criterion    the criterion; the director keeps its own clone
 /// \param damage_limit threshold on the demand ratio [-]
@@ -194,7 +194,7 @@ struct Exceedance {
 /// that fall inside the local vector, and keeps the node when the norm is strictly above
 /// u_threshold.
 ///
-/// \tparam DomainT     domain type with nodes(), whose nodes have dofs() and id()
+/// \tparam DomainType     domain type with nodes(), whose nodes have dofs() and id()
 /// \param domain       the domain of the model of u_global
 /// \param u_global     global displacement vector with its DM attached (one made by
 ///                     DMCreateGlobalVector); not owned
@@ -272,7 +272,7 @@ Exceedance find_exceedance(
 /// }
 /// \endcode
 ///
-/// \tparam DynamicAnalysisT  a DynamicAnalysis, or a type with set_initial_displacement(Vec),
+/// \tparam Analysis  a DynamicAnalysis, or a type with set_initial_displacement(Vec),
 ///                           set_initial_velocity(Vec) and ts()
 /// \param target    the analysis that continues the run
 /// \param u_global  global displacement vector [L], [rad] on the DM layout of the target; not owned

@@ -50,8 +50,8 @@ struct ConsistencyContext {
 /// each iterate onto Δγ ≥ 0. Convergence is judged against the yield stress (residual_scale),
 /// so it does not depend on the units of stress.
 ///
-/// \tparam ResidualPolicyT  models ConsistencyResidual; YieldResidual by default
-/// \tparam JacobianPolicyT  models ConsistencyJacobian for ResidualPolicyT; AnalyticJacobian
+/// \tparam ResidualPolicy  models ConsistencyResidual; YieldResidual by default
+/// \tparam JacobianPolicy  models ConsistencyJacobian for ResidualPolicy; AnalyticJacobian
 ///                          by default
 template <
     typename ResidualPolicy = YieldResidual,

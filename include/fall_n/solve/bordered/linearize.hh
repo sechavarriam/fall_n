@@ -170,7 +170,7 @@ template <typename Analysis>
 /// the target, and the later steps solve K_T Δu = −r, the plain Newton iteration of the
 /// control law (load or displacement control, as the law prescribes).
 ///
-/// \tparam AnalysisT NonlinearAnalysis or a type with make_vector, make_K_T, revert,
+/// \tparam Analysis NonlinearAnalysis or a type with make_vector, make_K_T, revert,
 ///                   apply_control, assemble_residual and assemble_K_T of the same meaning
 /// \param analysis                  analysis after begin_incremental; its trial material state
 ///                                  is reverted and its control is changed
@@ -233,7 +233,7 @@ linearize(
 /// [Levenberg1944_LeastSquares], [Marquardt1963_Algorithm]; the shift of NewtonOptions, when on,
 /// is added on top of it.
 ///
-/// \tparam AnalysisT as for the fixed-control overload
+/// \tparam Analysis as for the fixed-control overload
 /// \param analysis  analysis after begin_incremental; its trial material state is reverted and
 ///                  its control is changed
 /// \param state     point (u, λ); u is borrowed

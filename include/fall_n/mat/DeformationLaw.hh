@@ -52,7 +52,7 @@ concept ComponentSettable =
 
 /// A law's strain object built from the active strain of kin, in engineering Voigt form [-].
 ///
-/// When KinematicT has voigt_size<dim>() components the active strain is copied whole. A
+/// When StrainType has voigt_size<dim>() components the active strain is copied whole. A
 /// one-component type receives it through set_components(double) (ScalarSettable), any other
 /// type through set_strain(v) (StrainSettable) or, failing that, set_components(v)
 /// (ComponentSettable). A type with another number of components
@@ -62,7 +62,7 @@ concept ComponentSettable =
 /// components and takes the first branch, again without mechanical meaning. Only continuum
 /// strain types give a physical result.
 ///
-/// \tparam KinematicT  strain type modeling KinematicMeasure, with KinematicT::dim == dim and a
+/// \tparam StrainType  strain type modeling KinematicMeasure, with StrainType::dim == dim and a
 ///                     writable component interface (checked at compile time)
 /// \tparam dim  spatial dimension, modeling fall_n::math::Embeddable
 /// \param kin  kinematic carrier of a continuum point

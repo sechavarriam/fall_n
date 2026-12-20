@@ -55,7 +55,7 @@ namespace fall_n::elem {
 /// transverse components is exact only where the axis is parallel to e₁.
 ///
 /// \tparam N           number of nodes, N ≥ 2
-/// \tparam BeamPolicy  section constitutive space with six generalized strains (default
+/// \tparam Space  section constitutive space with six generalized strains (default
 ///                     mat::Timoshenko3D)
 template <std::size_t N,
           typename Space  = fall_n::mat::Timoshenko3D>
@@ -65,7 +65,7 @@ class TimoshenkoBeam {
     // ========================= Constants & Types =============================
 
 public:
-    /// Constitutive space of the sections, BeamPolicy.
+    /// Constitutive space of the sections, Space.
     using space_type = Space;
     /// DOFs per node, 6: (u, v, w, θ_x, θ_y, θ_z).
     static constexpr std::size_t ndof = 6;

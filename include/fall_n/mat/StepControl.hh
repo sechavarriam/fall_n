@@ -20,7 +20,7 @@ namespace fall_n::mat {
 /// \tparam Policy    the step-control policy
 /// \tparam Problem   the local problem (PointProblem)
 /// \tparam Relation  the constitutive relation passed to the problem
-/// \tparam ContextT  the context of the solve
+/// \tparam Context  the context of the solve
 template <typename Policy, typename Problem, typename Relation, typename Context>
 concept StepControl = requires(
     const Policy& policy,

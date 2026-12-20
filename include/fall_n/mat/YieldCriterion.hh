@@ -44,7 +44,7 @@ struct ElasticTrial {
 /// plastic strain and the default hardening state.
 ///
 /// \tparam N                number of Voigt components, 6 or 1
-/// \tparam HardeningStateT  state_type of the hardening law
+/// \tparam HardeningState  state_type of the hardening law
 template <std::size_t N, typename HardeningState>
 struct PlasticState {
     /// Number of Voigt components N.

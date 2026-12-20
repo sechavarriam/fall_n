@@ -136,7 +136,7 @@ concept FieldSource = requires(const State& s, FieldSnapshot& out) { fields(s, o
 
 /// Stores in out a view of the plastic strain eps_p in Voigt notation.
 ///
-/// \tparam Vector  contiguous vector with data() and size(), for example an Eigen vector.
+/// \tparam Components  contiguous vector with data() and size(), for example an Eigen vector.
 /// \param out    snapshot to fill.
 /// \param eps_p  plastic strain components with engineering shear [-].
 /// \post out.plastic_strain views eps_p and is valid while eps_p exists unchanged (not

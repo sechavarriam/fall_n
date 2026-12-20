@@ -106,7 +106,7 @@ struct SmallRotation {
 
     /// Local DOFs u_local = T u in the reference frame.
     /// \tparam Dim space dimension, 2 or 3.
-    /// \tparam Vector Eigen vector of n = 6 (2D) or 12 (3D) entries.
+    /// \tparam VectorType Eigen vector of n = 6 (2D) or 12 (3D) entries.
     /// \param frame0 reference frame from make_axes.
     /// \param state unused (no history).
     /// \param x0, x1 unused reference node positions [L].
@@ -127,7 +127,7 @@ struct SmallRotation {
 
     /// Global internal force Tᵀ f_local.
     /// \tparam Dim space dimension, 2 or 3.
-    /// \tparam Vector Eigen vector of n entries.
+    /// \tparam VectorType Eigen vector of n entries.
     /// \param k kinematics from evaluate.
     /// \param f_local local internal force in local DOF order [F, F·L].
     /// \return the global internal force [F, F·L].
@@ -139,8 +139,8 @@ struct SmallRotation {
 
     /// Global tangent Tᵀ K_local T; the local internal force is not used.
     /// \tparam Dim space dimension, 2 or 3.
-    /// \tparam Matrix Eigen matrix of n×n entries.
-    /// \tparam Vector Eigen vector of n entries.
+    /// \tparam MatrixType Eigen matrix of n×n entries.
+    /// \tparam VectorType Eigen vector of n entries.
     /// \param k kinematics from evaluate.
     /// \param K_local local tangent stiffness in local DOF order.
     /// \param f_local unused.
@@ -154,7 +154,7 @@ struct SmallRotation {
 
     /// No history to update.
     /// \tparam Dim space dimension, 2 or 3.
-    /// \tparam Vector Eigen vector of n entries.
+    /// \tparam VectorType Eigen vector of n entries.
     template <std::size_t Dim, typename VectorType>
     static void commit(State<Dim>& /*state*/, const VectorType& /*u*/) {}
 };

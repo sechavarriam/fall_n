@@ -294,13 +294,13 @@ public:
 
 namespace fall_n::mat {
 
-/// Storage that keeps every pushed value in StorageT. current() is the most recent one.
+/// Storage that keeps every pushed value in Buffer. current() is the most recent one.
 ///
 /// For callers that read the strain path of a point. The laws keep their internal variables
 /// elsewhere and do not read this history.
 ///
 /// \tparam S  stored value type
-/// \tparam StorageT  backend modeling detail::HistoryBuffer, detail::VectorBuffer<S> by default
+/// \tparam Buffer  backend modeling detail::HistoryBuffer, detail::VectorBuffer<S> by default
 template <typename S, typename Buffer = detail::VectorBuffer<S>>
 requires detail::HistoryBuffer<Buffer, S>
 class StrainHistory {

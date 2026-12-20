@@ -46,7 +46,7 @@ namespace fall_n::elem {
 ///
 /// \tparam NNodes           number of nodes, 4, 9 or 16, the node count of the cell and of
 ///                          MITCPolicy
-/// \tparam ShellPolicy      section constitutive space with eight generalized strains, such as
+/// \tparam Space      section constitutive space with eight generalized strains, such as
 ///                          mat::Shell3D
 /// \tparam MITCPolicy       assumed transverse shear interpolation with compute_assumed_shear:
 ///                          kin::shell::MITC4Shear, MITC9Shear or MITC16Shear
@@ -72,7 +72,7 @@ class Shell {
     // ========================= Constants & Types =============================
 
 public:
-    /// Constitutive space of the sections, ShellPolicy.
+    /// Constitutive space of the sections, Space.
     using space_type = Space;
     /// DOFs per node, 6: three translations and three rotations.
     static constexpr std::size_t ndof = 6;
@@ -786,7 +786,7 @@ public:
 
 /// Four-node bilinear flat shell with the MITC4 assumed transverse shear.
 ///
-/// \tparam ShellPolicy  section constitutive space (default mat::Shell3D)
+/// \tparam Space  section constitutive space (default mat::Shell3D)
 /// \tparam KinPolicy    shell formulation (default kin::shell::SmallRotation)
 template <typename Space = fall_n::mat::Shell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
@@ -794,7 +794,7 @@ using MITC4 = Shell<4, Space, fall_n::kin::shell::MITC4Shear, KinPolicy>;
 
 /// Nine-node biquadratic flat shell with the MITC9 assumed transverse shear.
 ///
-/// \tparam ShellPolicy  section constitutive space (default mat::Shell3D)
+/// \tparam Space  section constitutive space (default mat::Shell3D)
 /// \tparam KinPolicy    shell formulation (default kin::shell::SmallRotation)
 template <typename Space = fall_n::mat::Shell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
@@ -802,7 +802,7 @@ using MITC9 = Shell<9, Space, fall_n::kin::shell::MITC9Shear, KinPolicy>;
 
 /// Sixteen-node bicubic flat shell with the MITC16 assumed transverse shear.
 ///
-/// \tparam ShellPolicy  section constitutive space (default mat::Shell3D)
+/// \tparam Space  section constitutive space (default mat::Shell3D)
 /// \tparam KinPolicy    shell formulation (default kin::shell::SmallRotation)
 template <typename Space = fall_n::mat::Shell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>

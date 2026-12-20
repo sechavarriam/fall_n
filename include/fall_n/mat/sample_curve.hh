@@ -34,8 +34,8 @@ struct CurveSample {
 
 /// Commits strain k on site through site.commit(k).
 ///
-/// \tparam SiteT  instance with commit(k) (checked at compile time)
-/// \tparam KinematicT  strain type of the site
+/// \tparam MaterialType  instance with commit(k) (checked at compile time)
+/// \tparam StrainType  strain type of the site
 /// \param site  instance whose internal variables and stored strain advance
 /// \param k  strain to commit
 template <typename MaterialType, typename StrainType>
@@ -54,7 +54,7 @@ inline void commit_protocol_step(MaterialType& site, const StrainType& k) {
 /// committed so far, records (abscissa_of(k), ordinate_of(σ), step) and then commits k. The
 /// stress at a step therefore sees the history of the previous steps only.
 ///
-/// \tparam SiteT  instance with stress(k) and commit(k)
+/// \tparam MaterialType  instance with stress(k) and commit(k)
 /// \tparam HistoryRange  range of strains usable with std::begin and std::end
 /// \tparam AbscissaProjector  callable from a strain to a number
 /// \tparam OrdinateProjector  callable from a stress to a number

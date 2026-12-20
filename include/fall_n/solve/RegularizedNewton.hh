@@ -768,7 +768,7 @@ private:
 /// commit to accept. accept installs u as the analysis solution, commits the material state
 /// when the analysis's commit rule is on, records the step at p as converged and notifies the
 /// observers.
-/// \tparam AnalysisT  NonlinearAnalysis instantiation, or any type with those members; it must
+/// \tparam Analysis  NonlinearAnalysis instantiation, or any type with those members; it must
 ///                    outlive the adapter
 template <typename Analysis>
 class AnalysisAdapter {

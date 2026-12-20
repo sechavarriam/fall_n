@@ -49,7 +49,7 @@ struct StepEvent {
 /// step_until, step_n) calls only on_step. The observer reads the model through its const
 /// accessors and changes nothing in it.
 ///
-/// \tparam ModelT  model type of the analysis, such as fall_n::Model
+/// \tparam ModelType  model type of the analysis, such as fall_n::Model
 template <typename ModelType>
 class Observer {
 public:
@@ -75,22 +75,22 @@ public:
 };
 
 
-/// Run-time list of observers, each owned through std::unique_ptr<Observer<ModelT>>.
+/// Run-time list of observers, each owned through std::unique_ptr<Observer<ModelType>>.
 ///
 /// For observers chosen while the program runs, such as from an input file. Each call goes
 /// through one virtual dispatch per observer, in insertion order.
 ///
-/// \tparam ModelT  model type of the analysis
+/// \tparam ModelType  model type of the analysis
 template <typename ModelType>
 class ObserverList {
     /// Owned observers, in insertion order.
     std::vector<std::unique_ptr<Observer<ModelType>>> children_;
 
 public:
-    /// Constructs an observer of type ObsT in the list and returns it for further setup.
+    /// Constructs an observer of type Derived in the list and returns it for further setup.
     ///
-    /// \tparam ObsT  observer type, derived from Observer<ModelT> (checked by the constraint)
-    /// \param args   arguments forwarded to the constructor of ObsT
+    /// \tparam Derived  observer type, derived from Observer<ModelType> (checked by the constraint)
+    /// \param args   arguments forwarded to the constructor of Derived
     /// \return the constructed observer; the list owns it, and the reference stays valid while the
     ///         list lives
     template <typename Derived, typename... Args>
@@ -104,7 +104,7 @@ public:
 
     /// Takes ownership of an observer built by the caller.
     ///
-    /// \tparam ObsT  observer type, derived from Observer<ModelT> (checked by the constraint)
+    /// \tparam Derived  observer type, derived from Observer<ModelType> (checked by the constraint)
     /// \param p      the observer; the list takes ownership
     /// \return the observer, owned by the list
     /// \pre p is not null (not checked)
@@ -145,13 +145,13 @@ public:
 /// Observer; each needs on_start, on_step and on_end with the signatures of Observer.
 ///
 /// \code
-/// auto obs = fall_n::solve::make_composite_observer<ModelT>(progress, recorder);
+/// auto obs = fall_n::solve::make_composite_observer<ModelType>(progress, recorder);
 /// analysis.set_observer(obs);  // obs must outlive the analysis run
 /// \endcode
 ///
-/// \tparam ModelT  model type of the analysis
-/// \tparam Parts   observer types, each with on_start(const ModelT&),
-///                 on_step(const StepEvent&, const ModelT&) and on_end(const ModelT&)
+/// \tparam ModelType  model type of the analysis
+/// \tparam Parts   observer types, each with on_start(const ModelType&),
+///                 on_step(const StepEvent&, const ModelType&) and on_end(const ModelType&)
 template <typename ModelType, typename... Parts>
 class Observers {
     std::tuple<Parts...> observers_;  ///< the parts, owned by value
@@ -202,7 +202,7 @@ public:
 
 /// Builds an Observers from its parts, deducing Parts from the arguments.
 ///
-/// \tparam ModelT  model type of the analysis, given explicitly
+/// \tparam ModelType  model type of the analysis, given explicitly
 /// \tparam Parts   deduced; the stored types are std::remove_cvref_t<Parts>
 /// \param obs      the parts, copied or moved into the composite
 /// \return the composite observer

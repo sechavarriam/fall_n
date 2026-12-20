@@ -19,14 +19,14 @@
 
 namespace fall_n::mat {
 
-/// A stress update for the instance type ConstitutiveSiteT.
+/// A stress update for the instance type MaterialType.
 ///
 /// stress(instance, k) and tangent(instance, k) on a const update and a const instance, and
 /// commit(instance, k) and revert(instance) on a mutable instance. Material and MaterialRef
 /// require the concept of the update they receive.
 ///
 /// \tparam Integrator  stress update type
-/// \tparam ConstitutiveSiteT  instance type with strain_type, stress_type and tangent_type
+/// \tparam MaterialType  instance type with strain_type, stress_type and tangent_type
 template <typename Integrator, typename MaterialType>
 concept StressUpdate = requires(
     Integrator& integrator, const Integrator& cintegrator,
@@ -131,7 +131,7 @@ namespace detail {
 template <typename MaterialType>
 using RelationType = std::remove_cvref_t<decltype(std::declval<const MaterialType&>().law())>;
 
-/// kin::Measures<dim>, the carrier of a continuum point. ConstitutiveSiteT does not enter.
+/// kin::Measures<dim>, the carrier of a continuum point. MaterialType does not enter.
 template <typename MaterialType, std::size_t dim>
 using ContinuumKinematicsT = fall_n::kin::Measures<dim>;
 
@@ -338,7 +338,7 @@ struct ElasticUpdate {
 
     /// Stress σ(k) of the law at strain k.
     ///
-    /// \tparam ConstitutiveSiteT  instance type
+    /// \tparam MaterialType  instance type
     /// \param site  instance to evaluate
     /// \param k  strain
     /// \return  the stress
@@ -353,7 +353,7 @@ struct ElasticUpdate {
 
     /// Tangent D = ∂σ/∂ε of the law at strain k.
     ///
-    /// \tparam ConstitutiveSiteT  instance type
+    /// \tparam MaterialType  instance type
     /// \param site  instance to evaluate
     /// \param k  strain
     /// \return  the tangent
@@ -424,7 +424,7 @@ struct InelasticUpdate {
 
     /// Stress σ(k) of the law at strain k with the committed α.
     ///
-    /// \tparam ConstitutiveSiteT  instance type
+    /// \tparam MaterialType  instance type
     /// \param site  instance to evaluate
     /// \param k  strain
     /// \return  the stress
@@ -439,7 +439,7 @@ struct InelasticUpdate {
 
     /// Tangent D = ∂σ/∂ε of the law at strain k with the committed α.
     ///
-    /// \tparam ConstitutiveSiteT  instance type
+    /// \tparam MaterialType  instance type
     /// \param site  instance to evaluate
     /// \param k  strain
     /// \return  the tangent the law returns, its algorithmic tangent for an inelastic step
@@ -511,15 +511,15 @@ struct InelasticUpdate {
 
 /// Stress update that solves a local nonlinear problem R(x) = 0 at a continuum point.
 ///
-/// When LocalProblemT models ContinuumProblem for the law and LocalSolverT can solve it, the
+/// When ProblemPolicy models ContinuumProblem for the law and SolverPolicy can solve it, the
 /// kin::Measures overloads run ProblemIntegrator from the committed α. Each
 /// call of stress or tangent solves the local problem again. Otherwise those overloads fall back
 /// to the direct evaluation of InelasticUpdate, so the same update can host laws without a local
 /// problem. The overloads on a strain always call the law directly.
 ///
-/// \tparam LocalProblemT  local problem (unknowns, residual, Jacobian and the map back to σ, D
+/// \tparam ProblemPolicy  local problem (unknowns, residual, Jacobian and the map back to σ, D
 ///                        and α)
-/// \tparam LocalSolverT  nonlinear solver of the local problem, Newton<> by default
+/// \tparam SolverPolicy  nonlinear solver of the local problem, Newton<> by default
 template <
     typename ProblemPolicy,
     typename SolverPolicy = Newton<>
@@ -532,7 +532,7 @@ struct ProblemUpdate {
 
     /// Stress σ(k) of the law at strain k with the committed α. No local solve.
     ///
-    /// \tparam ConstitutiveSiteT  instance type
+    /// \tparam MaterialType  instance type
     /// \param site  instance to evaluate
     /// \param k  strain
     /// \return  the stress
@@ -547,7 +547,7 @@ struct ProblemUpdate {
 
     /// Tangent D of the law at strain k with the committed α. No local solve.
     ///
-    /// \tparam ConstitutiveSiteT  instance type
+    /// \tparam MaterialType  instance type
     /// \param site  instance to evaluate
     /// \param k  strain
     /// \return  the tangent
@@ -562,7 +562,7 @@ struct ProblemUpdate {
 
     /// Stress at a continuum point from a local solve started at the committed α.
     ///
-    /// \tparam ConstitutiveSiteT  instance type of a continuum space whose dim matches
+    /// \tparam MaterialType  instance type of a continuum space whose dim matches
     /// \param site  instance to evaluate. Its α does not change
     /// \param kin  kinematic carrier of the point
     /// \return  the stress of the local solution
@@ -594,7 +594,7 @@ struct ProblemUpdate {
 
     /// Tangent at a continuum point from its own local solve started at the committed α.
     ///
-    /// \tparam ConstitutiveSiteT  instance type of a continuum space whose dim matches
+    /// \tparam MaterialType  instance type of a continuum space whose dim matches
     /// \param site  instance to evaluate. Its α does not change
     /// \param kin  kinematic carrier of the point
     /// \return  the tangent the problem's finalize returns for the local solution
@@ -640,7 +640,7 @@ struct ProblemUpdate {
     /// has accepted this state, so this commit never throws and keeps the last local iterate
     /// when the solve stops early. Without one it falls back to detail::commit_continuum.
     ///
-    /// \tparam ConstitutiveSiteT  instance type of a continuum space whose dim matches
+    /// \tparam MaterialType  instance type of a continuum space whose dim matches
     /// \param site  instance whose α and stored strain advance
     /// \param kin  converged kinematic carrier
     template <typename MaterialType, std::size_t dim>

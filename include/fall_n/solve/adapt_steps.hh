@@ -239,10 +239,10 @@ void try_set_step(Solver& solver, double increment)
 /// breakpoint makes the next step start from that shorter length. The solver keeps the last step
 /// set by try_set_step after the run.
 ///
-/// \tparam SolverT models solve::Checkpointable (checked); a set_time_step(double) member is
+/// \tparam Solver models solve::Checkpointable (checked); a set_time_step(double) member is
 ///                 used when present
-/// \tparam SamplerT callable with no arguments that returns Observables for the current state
-/// \tparam AcceptedStepCallbackT callable with a const AdaptiveRecord&
+/// \tparam Sampler callable with no arguments that returns Observables for the current state
+/// \tparam Callback callable with a const AdaptiveRecord&
 /// \param solver            solver to advance; restored to the step checkpoint after a failed
 ///                          or redone attempt
 /// \param sampler           reads the observables; called once at the start and after every
@@ -458,8 +458,8 @@ adapt_steps(
 
 /// adapt_steps without a callback for accepted steps.
 ///
-/// \tparam SolverT  models solve::Checkpointable (checked)
-/// \tparam SamplerT callable with no arguments that returns Observables
+/// \tparam Solver  models solve::Checkpointable (checked)
+/// \tparam Sampler callable with no arguments that returns Observables
 /// \param solver    solver to advance
 /// \param sampler   reads the observables
 /// \param settings  pseudo-time range, increment bounds and thresholds
