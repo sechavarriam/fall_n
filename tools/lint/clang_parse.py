@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Parse translation units with clang++ -fsyntax-only, using the GCC compile database.
 
 Configure first with the preset that drops the precompiled header, which Clang cannot read:

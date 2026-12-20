@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # Tests. cmake/FallNTesting.cmake documents fall_n_add_test, fall_n_test and the compile
 # checks fall_n_compile_fail and fall_n_compile_pass.
 include(FallNTesting)

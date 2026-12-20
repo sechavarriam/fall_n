@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Self-test of tools/naming/move.py on a small git tree written to a temporary directory.
 
 Run: py -3.12 tools/naming/test_move.py   (exit 0 when every expectation holds)

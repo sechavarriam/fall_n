@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Regenerate the test meshes of tests/data from their .geo files.
 
 Usage: python tests/data/make_meshes.py

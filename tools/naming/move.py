@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Move the headers of a batch to include/fall_n/ and rewrite every include (plan section J3).
 
 The third commit of each rename batch moves the files of its namespaces to their final path.

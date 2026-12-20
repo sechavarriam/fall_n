@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # fall_n::fall_n, the header-only library: usage requirements, no compiled sources.
 add_library(fall_n_library INTERFACE)
 add_library(fall_n::fall_n ALIAS fall_n_library)

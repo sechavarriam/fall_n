@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # Library tiers and helpers of the targets that do not link fall_n::fall_n yet: the tests
 # and the performance probes. Each of them keeps the compile and link lines it had. This
 # file goes away when they link fall_n::fall_n.

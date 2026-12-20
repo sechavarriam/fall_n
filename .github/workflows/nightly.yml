@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 name: nightly
 
 # Lanes too slow for every push: the sanitizers every night and the coverage report every

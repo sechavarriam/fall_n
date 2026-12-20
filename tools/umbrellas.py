@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Write or check the umbrella headers of include/fall_n (plan section A2).
 
 Every namespace directory include/fall_n/<ns>/ has an umbrella header include/fall_n/<ns>.hh

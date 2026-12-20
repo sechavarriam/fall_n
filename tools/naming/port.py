@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Port a change from the unfiltered archive into this repository (plan section I2).
 
 For each file a commit of the archive touches, the tool reads the file before and after

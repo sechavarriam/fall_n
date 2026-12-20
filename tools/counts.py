@@ -1,4 +1,7 @@
 # -*- coding: utf-8 -*-
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Re-deriva las cifras estructurales que afirma el paper F4.
 
 El paper sostiene que el marco se audita a si mismo, asi que sus propios

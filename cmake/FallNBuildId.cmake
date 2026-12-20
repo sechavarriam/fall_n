@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # Identity of the binary, so that the manifest of a run says which code produced it. Two
 # runs with the same configuration and seed are otherwise indistinguishable in the record.
 find_package(Git QUIET)

@@ -71,7 +71,8 @@ messages state what changed and why, in the imperative mood.
 ## Licence
 
 Contributions are accepted under the Mozilla Public License, version 2.0, as
-stated in [LICENSE](LICENSE).
+stated in [LICENSE](LICENSE). The validation evidence under
+`doc/figures/validation_reboot/` is CC-BY-4.0, and everything else MPL-2.0.
 
 ## Assertions in optimized builds
 

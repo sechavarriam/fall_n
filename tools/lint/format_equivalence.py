@@ -7,9 +7,8 @@ Compares every C++ source (*.hh, *.h, *.cpp) of two revisions, read from git and
 the working tree. A file passes when its text with all whitespace removed is the same in
 both revisions, after setting aside the comment lines that a format commit may add:
 
-- the SPDX header, the two lines `// SPDX-FileCopyrightText: ...` and
-  `// SPDX-License-Identifier: ...` at the top of the file, when only the newer revision
-  has them;
+- the SPDX header, the two comment lines with the copyright text and the licence
+  identifier at the top of the file, when only the newer revision has them;
 - the markers `// clang-format off` (with its reason) and `// clang-format on`.
 
 A C++ file that only one of the revisions has also counts as differing. The other files that
@@ -30,8 +29,9 @@ import sys
 
 SUFFIXES = (".hh", ".h", ".cpp")
 WHITESPACE = re.compile(rb"\s+")
+# The colons in brackets keep reuse from reading the pattern as the licence tags of this file.
 SPDX_HEADER = re.compile(
-    rb"\A//[ \t]*SPDX-FileCopyrightText:[^\n]*\n//[ \t]*SPDX-License-Identifier:[^\n]*\n")
+    rb"\A//[ \t]*SPDX-FileCopyrightText[:][^\n]*\n//[ \t]*SPDX-License-Identifier[:][^\n]*\n")
 MARKER = re.compile(rb"^[ \t]*//[ \t]*clang-format[ \t]+(?:off|on)\b[^\n]*$", re.M)
 
 

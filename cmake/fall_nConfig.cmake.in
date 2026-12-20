@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # Package configuration of fall_n, read by find_package(fall_n). It finds the dependencies
 # that the imported target fall_n::fall_n names in its usage requirements, the same way the
 # fall_n build found them, and then defines the target.

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Tests of tools/naming/loop.py, the compiler-guided loop of the rename tool.
 
 Run: py -3.12 tools/naming/test_loop.py        (or py -3.12 -m pytest tools/naming/test_loop.py)

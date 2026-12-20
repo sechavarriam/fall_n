@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Compiler-guided loop of the rename tool (plan section J2, step 5).
 
 apply.py renames a member access `x.name` only where it knows the class of x. Where several

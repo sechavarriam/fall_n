@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Put the declarations of a wrap batch into their new namespaces (plan section J3).
 
 A wrap batch (B1w, B2w, ...) lists entities whose namespace changes. A token substitution

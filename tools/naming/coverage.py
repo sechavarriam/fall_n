@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Check that a wrap batch leaves every declaration of its files in the new namespace.
 
 A wrap batch (B1w, B2w, ...) moves only the declarations that have a row. A declaration

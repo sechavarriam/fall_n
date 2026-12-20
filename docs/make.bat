@@ -1,4 +1,7 @@
 @ECHO OFF
+REM SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+REM SPDX-License-Identifier: MPL-2.0
+
 REM Documentation build helper for fall_n (Windows).
 REM
 REM   docs\make.bat html     - Doxygen XML + Sphinx HTML

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # Performance probes: where the time and the allocations of the element assembly go.
 # They print timings and are not part of the test suite.
 

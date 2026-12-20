@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Check C++ comments against the comment rules (docs/dev/style.md, criterion K7).
 
 A comment may explain why, state invariants, dimensions, preconditions and references,

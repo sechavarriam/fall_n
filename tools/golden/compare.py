@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Compare two golden output trees.
 
 Usage: py -3.12 tools/golden/compare.py <baseline-dir> <candidate-dir> [--masks tools/golden/volatile.json]

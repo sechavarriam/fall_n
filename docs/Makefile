@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # Documentation build helper for fall_n (POSIX).
 #
 #   make -C docs html     # Doxygen XML + Sphinx HTML

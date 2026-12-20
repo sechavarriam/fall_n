@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Write the synthetic ground-motion records of tests/data/records.
 
 Usage: python tests/data/records/make_records.py

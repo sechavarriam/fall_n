@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # Every executable and archive lands in the top build directory, wherever its
 # CMakeLists.txt lives, so scripts and test harnesses find a program at <build>/<name>.
 foreach(_fall_n_kind RUNTIME ARCHIVE LIBRARY)

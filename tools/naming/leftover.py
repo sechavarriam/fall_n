@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Leftovers of applied rename batches that the compiler cannot see.
 
 The rename loop fixes what fails to compile. Code that no translation unit instantiates (a

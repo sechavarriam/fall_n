@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 find_package(MPI REQUIRED)
 
 # PETSc through pkg-config. PETSC_DIR and PETSC_ARCH, when set, point pkg-config at that

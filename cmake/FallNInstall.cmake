@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # Installation of fall_n: the headers of include/fall_n/, the exported target fall_n::fall_n
 # and the package files that find_package(fall_n) reads. A project outside this tree then
 # writes

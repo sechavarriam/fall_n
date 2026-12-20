@@ -1,4 +1,7 @@
 # -*- coding: utf-8 -*-
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Pruebas que solo pueden fallar via assert(), y por tanto pasan vacias
 en la configuracion Release (-DNDEBUG) que usan todas las campanas.
 

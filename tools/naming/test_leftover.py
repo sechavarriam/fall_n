@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Self-test of leftover.py: py -3.12 tools/naming/test_leftover.py
 
 A member row whose class the tree still spells with the old member name is reported as

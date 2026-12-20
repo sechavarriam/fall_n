@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Sphinx configuration for the fall_n user & developer documentation.
 
 This site documents *how to use and extend* the library.

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # A project outside the fall_n tree that uses an installed fall_n. The test consumer.build
 # of tests/CMakeLists.txt configures, builds and runs it against the installation that
 # consumer.install makes.

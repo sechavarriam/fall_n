@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # Writes one GitHub error annotation per test that failed in the last ctest run of a build
 # directory, with the lines of its output that explain the failure. Annotations can be read
 # without the job log, which needs admin rights on the repository.

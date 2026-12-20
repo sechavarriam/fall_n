@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # LF in the repository and in every checkout, CRLF only for Windows scripts.
 * text=auto eol=lf
 *.ps1 text eol=crlf

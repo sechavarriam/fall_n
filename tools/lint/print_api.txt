@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # Printing APIs of the library, checked by tools/lint/no_direct_print.py.
 #
 # A function listed here exists to print: it takes an std::ostream parameter, with

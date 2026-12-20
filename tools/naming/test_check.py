@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Self-test of check.py: py -3.12 tools/naming/test_check.py
 
 The stiffness symbols of N33 (K, K_T, K_0) read as words inside snake_case names. A

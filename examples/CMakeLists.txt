@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 fall_n_example(cube_linear)
 fall_n_example(cantilever_beam)
 fall_n_example(material_point)

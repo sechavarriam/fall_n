@@ -7,7 +7,7 @@ by a script in this folder. Budget for the folder: 256 KB.
 |---|---|---|---|
 | `beam_box.geo` | Hex8 beam [0,10] x [0,0.4] x [0,0.8], 30 x 6 x 3 elements, physical volume `domain` | written by hand | |
 | `beam_box.msh` | the mesh of `beam_box.geo`, MSH 4.1 ASCII, 868 nodes, 540 Hex8 (gmsh 4.15.2) | `make_meshes.py` | `16aacbb8f41c5d3b02924d672472be115d3ee60509315214bc23e0af9a7dae68` |
-| `menegotto_reference.py` | evaluates the Menegotto-Pinto law of Filippou, Popov and Bertero (1983) from its equations and prints the reference stresses of `tests/mat/menegotto_pinto.cpp` | written by hand | `23f5e68e750bf8f3290cdea7d070fbafbaaa1100f818c68c6ce766a52ee471af` |
+| `menegotto_reference.py` | evaluates the Menegotto-Pinto law of Filippou, Popov and Bertero (1983) from its equations and prints the reference stresses of `tests/mat/menegotto_pinto.cpp` | written by hand | `02f55f94d91f43b1ed1b467c42f1002f21157022bceaa9b41feb4905f1c99f00` |
 | `records/` | synthetic K-NET and COSMOS V2 records of a known sine for the ground-motion readers; `records/README.md` lists each file | `records/make_records.py` | in `records/README.md` |
 | `schema.txt` | every output string the library writes (labels, VTK legends, CSV columns, option prefixes, schema ids), one tab-separated line per value; `tests/io/schema.cpp` compares it line by line | updated by hand in the commit that changes an output string; on a mismatch the test writes `test_output/io.schema/output_schema.actual.txt` in the build directory | changes with the schema |
 

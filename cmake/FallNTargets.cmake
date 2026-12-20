@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # Programs built on fall_n::fall_n.
 #
 #   fall_n_example(<name>)  examples/<name>/main.cpp, target fall_n_example_<name>,

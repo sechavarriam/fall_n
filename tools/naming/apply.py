@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Apply a batch of the rename table to the C++ sources (plan section J2).
 
 The tool is token based and driven by tools/naming/renames.csv. Every substitution of a

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # Doxygen configuration for fall_n.
 #
 # Doxygen is used ONLY as an XML extractor; Breathe renders that XML inside

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Check that headers include only their own layer or lower layers.
 
 Each namespace is a layer with a rank (docs/dev/style.md, section on layers). A header may

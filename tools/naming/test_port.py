@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Self-test of tools/naming/port.py on a small archive written to a temporary directory.
 
 A wrap batch qualifies a name and the batch after it renames the qualified name. The port

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 # Registered exceptions to the naming rules (docs/dev/style.md).
 # An entry matches a finding when its rule matches and every other key it gives matches:
 # name, kind, scope (suffix of the enclosing namespace) or path (glob on the file path).

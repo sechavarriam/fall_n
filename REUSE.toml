@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
+# Licensing of the files that carry no SPDX header of their own (REUSE Specification 3.3).
+# Every other file states its licence in its first lines.
+version = 1
+
+# Documentation, metadata, data and test inputs of the author.
+[[annotations]]
+path = [
+    "README.md",
+    "CONTRIBUTING.md",
+    "CITATION.cff",
+    "CMakePresets.json",
+    "codemeta.json",
+    ".zenodo.json",
+    "docs/**",
+    "examples/**/README.md",
+    "tests/**/README.md",
+    "tests/*.geo",
+    "tests/*.msh",
+    "tests/data/**",
+    "tools/golden/volatile.json",
+    "tools/naming/*.csv",
+    "tools/naming/positions/**",
+]
+SPDX-FileCopyrightText = "2022-2026 Sebastián Echavarría Montaña"
+SPDX-License-Identifier = "MPL-2.0"
+
+# Tables and summaries of the validation evidence, written by the programs of this repository.
+# The only files of the repository under CC-BY-4.0.
+[[annotations]]
+path = "doc/figures/validation_reboot/**"
+SPDX-FileCopyrightText = "2022-2026 Sebastián Echavarría Montaña"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# These files carry the SPDX header. reuse guesses the encoding of a file from its first
+# 2048 bytes, which here end inside a UTF-8 character, and charset-normalizer, the detector
+# that reuse uses on Windows, then gives up on the file.
+[[annotations]]
+path = ["tests/api/element_concept.cpp", "tests/mesh/building.cpp"]
+SPDX-FileCopyrightText = "2022-2026 Sebastián Echavarría Montaña"
+SPDX-License-Identifier = "MPL-2.0"
+
+# doctest 2.5.3, vendored unchanged (tests/support/README.md).
+[[annotations]]
+path = "tests/support/doctest.h"
+precedence = "override"
+SPDX-FileCopyrightText = "2016-2023 Viktor Kirilov"
+SPDX-License-Identifier = "MIT"

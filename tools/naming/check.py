@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Check C++ identifiers against the fall_n naming rules (docs/dev/style.md, rules N1-N33).
 
 The scanner is lexical. It strips comments and literals, tracks namespace and class

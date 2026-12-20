@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
 """Reference stresses for the Menegotto-Pinto steel law with the curvature parameter of
 Filippou, Popov and Bertero (1983), report UCB/EERC-83/19.
 
