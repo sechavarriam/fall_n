@@ -132,11 +132,13 @@ def lex(text: str):
             m = re.match(r"#\s*define\s+(\w+)", s)
             if m:
                 macros.append((m.group(1), i + 1))
-            lines[i] = ""
-            # continuation lines of a directive
+            # continuation lines of a directive, read before each line is blanked
             j = i
-            while lines[j].rstrip().endswith("\\") and j + 1 < len(lines):
+            continued = line.rstrip().endswith("\\")
+            lines[i] = ""
+            while continued and j + 1 < len(lines):
                 j += 1
+                continued = lines[j].rstrip().endswith("\\")
                 lines[j] = ""
     tokens = []
     for i, line in enumerate(lines):

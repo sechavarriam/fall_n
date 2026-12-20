@@ -38,6 +38,11 @@ def main():
     expect("GLOBAL" in rules("type", "KentParkState", "(global)"), "type outside fall_n")
     expect("GLOBAL" not in rules("type", "KentParkState", "fall_n::mat"), "type inside fall_n")
 
+    macro = "#define FALL_N_CHECK(x) \\\n    do { int long_continued_name_ = (x); } while (0)\nint y;\n"
+    tokens, macros = check.lex(macro)
+    expect("long_continued_name_" not in [t for t, _ in tokens], "macro continuation is not code")
+    expect([m for m, _ in macros] == ["FALL_N_CHECK"], "macro name is read")
+
     if failures:
         print("test_check: FAIL")
         for f in failures:
