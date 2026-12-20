@@ -6537,3 +6537,5 @@ w13b-tests:433,W13b-tests-4,function,test_6_gmsh_ul_nh_incremental,updated_nh_st
 w13b-tests:434,W13b-tests-4,function,test_7_gmsh_j2_small_strain,j2_small_strain,,code,"LEN, WORDS",yes
 w13b-tests:435,W13b-tests-4,function,test_8_gmsh_tl_j2_incremental,total_j2_steps,,code,"LEN, WORDS",yes
 w13b-tests:436,W13b-tests-4,function,test_9_elastic_vs_plastic,elastic_plastic,,code,"LEN, WORDS",yes
+w13b-examples:1,W13b-examples,function,first_yield_moment_by_hand,hand_yield_moment,,code,"LEN (26 > 24) and WORDS (5); the first-yield moment computed by hand, held in yield_hand",yes
+w13b-examples:2,W13b-examples,local,previous_bar_strain,prior_bar_strain,file:examples/fiber_section/main.cpp,code,LEN (19 > 16); prior_ is the closed vocabulary for a previous value,yes

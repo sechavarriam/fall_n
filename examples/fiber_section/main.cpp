@@ -101,7 +101,7 @@ bool solve_axial_strain(const Section& section, double kappa, double& eps_axial)
 // First-yield moment by strain compatibility (README.md): bottom bars at ε_y, top bars
 // elastic, Kent–Park parabola over the compression depth c, no concrete in tension. The
 // depth c solves C_c + C_s − T = P by bisection; returns M_y [MN·m] about the centroid.
-double first_yield_moment_by_hand() {
+double hand_yield_moment() {
     const double steel_area = 4.0 * bar_area;  // one bar row [m²]
     const double sigma_y = fy * (hardening + (1.0 - hardening) * std::pow(2.0, -1.0 / R0));
     const auto resultants = [&](double c) {
@@ -144,7 +144,7 @@ int run() {
     csv << "step,curvature,moment,axial_strain\n" << std::setprecision(10);
     double eps_axial = 0.0;
     double previous_moment = 0.0;
-    double previous_bar_strain = 0.0;
+    double prior_bar_strain = 0.0;
     double yield_moment = 0.0;   // M_y interpolated to the bottom-bar strain ε_y [MN·m]
     double yield_kappa = 0.0;    // κ_y at that point [1/m]
     int yield_step = -1;
@@ -164,7 +164,7 @@ int run() {
         const double top_strain = eps_axial - 0.5 * h * kappa;  // extreme compression fiber
         const double bar_strain = eps_axial + z_bar * kappa;    // bottom bars, z = −z_bar
         if (step > 0 && yield_step < 0 && bar_strain >= eps_y) {
-            const double t = (eps_y - previous_bar_strain) / (bar_strain - previous_bar_strain);
+            const double t = (eps_y - prior_bar_strain) / (bar_strain - prior_bar_strain);
             yield_moment = previous_moment + t * (moment - previous_moment);
             yield_kappa = kappa - (1.0 - t) * kappa_max / num_steps;
             yield_step = step;
@@ -173,7 +173,7 @@ int run() {
         // Check 3: no decrease while the top face is within ε_c0.
         if (step > 0 && crush_step < 0 && moment < previous_moment) monotonic = false;
         previous_moment = moment;
-        previous_bar_strain = bar_strain;
+        prior_bar_strain = bar_strain;
     }
     if (!csv) {
         std::cerr << "fiber_section: cannot write fiber_section.csv\n";
@@ -181,7 +181,7 @@ int run() {
     }
 
     // Check 2: first-yield moment against strain compatibility.
-    const double yield_hand = first_yield_moment_by_hand();
+    const double yield_hand = hand_yield_moment();
     const double yield_gap = std::abs(yield_moment - yield_hand) / yield_hand;
     const bool passed = EI_gap <= 0.02 && yield_step > 0 && yield_gap <= 0.05 && monotonic;
 
