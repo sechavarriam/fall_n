@@ -423,7 +423,7 @@ Vec3 line_origin() { return Vec3(0.3, -0.2, 0.1); }
 // Straight chain of NN-node bars along the axis; node id = e (NN - 1) + local index.
 template <std::size_t NN>
 void run_truss_patch(const std::vector<double>& s) {
-    using ModelT  = fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, 3>;
+    using ModelT  = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>;
     using SolverT = fall_n::NonlinearAnalysis<ModelT>;
 
     REQUIRE((s.size() - 1) % (NN - 1) == 0);
@@ -448,7 +448,7 @@ void run_truss_patch(const std::vector<double>& s) {
     D.build();
 
     fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::UniaxialIsotropicElasticMaterial{kE}, fall_n::mat::ElasticUpdate{}};
-    std::vector<fall_n::elem::FEM_Element> elements;
+    std::vector<fall_n::Element> elements;
     elements.reserve(ne);
     for (std::size_t e = 0; e < ne; ++e) {
         elements.emplace_back(fall_n::elem::Truss<3, NN>{&D.cell(e), bar, kTrussArea});

@@ -1,6 +1,6 @@
 // Tests for the TrussElement axial bar family, including the quadratic TrussElement<3,3>:
 // geometry, linear and tangent stiffness, internal forces, commit and revert of material
-// state, FEM_Element wrapping and the consistent mass matrix.
+// state, Element wrapping and the consistent mass matrix.
 
 #include <cmath>
 #include <array>
@@ -619,15 +619,15 @@ TEST_CASE("commit and revert of the material state") {
 
 
 // =============================================================================
-//  FEM_Element wrapping
+//  Element wrapping
 // =============================================================================
 
 TEST_CASE("FEM_Element wrapping") {
     TrussTestFixture fix({0,0,0}, {3,0,0});
     auto truss = fix.make_truss(make_elastic_steel());
 
-    // Wrap in type-erased FEM_Element
-    fall_n::elem::FEM_Element fem{std::move(truss)};
+    // Wrap in type-erased Element
+    fall_n::Element fem{std::move(truss)};
 
     CHECK(fem.num_nodes() == 2);
     CHECK(fem.num_points() == 2);

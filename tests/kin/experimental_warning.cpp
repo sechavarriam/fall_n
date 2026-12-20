@@ -1,6 +1,6 @@
 // The corotational continuum formulation is experimental (known limitation T3). Model::setup
 // logs one warning through util::Log for a model whose elements use it: once per model, also
-// when the elements sit behind elem::FEM_Element, never for the verified formulations, and not
+// when the elements sit behind fall_n::Element, never for the verified formulations, and not
 // when the level is above warning.
 
 #include <cstddef>
@@ -30,11 +30,11 @@ namespace util = fall_n::util;
 using CorotationalSolid =
     fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::detail::Corotational>;
 using SmallStrainSolid = fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
-using MixedModel = fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, 3>;
+using MixedModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>;
 
 static_assert(fall_n::elem::Experimental<CorotationalSolid>);
 static_assert(!fall_n::elem::Experimental<SmallStrainSolid>);
-static_assert(!fall_n::elem::Experimental<fall_n::elem::FEM_Element>);
+static_assert(!fall_n::elem::Experimental<fall_n::Element>);
 
 fall_n::Material<fall_n::mat::Solid3D> steel() {
     return fall_n::Material<fall_n::mat::Solid3D>{fall_n::mat::LinearElastic3D{200.0, 0.3}};
@@ -47,10 +47,10 @@ std::pair<fall_n::Domain<3>, fall_n::mesh::BoxGrid> block() {
         .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 2});
 }
 
-// One element of type E per cell of the domain, each behind an elem::FEM_Element.
+// One element of type E per cell of the domain, each behind an fall_n::Element.
 template <typename E>
-std::vector<fall_n::elem::FEM_Element> handles(fall_n::Domain<3>& domain) {
-    std::vector<fall_n::elem::FEM_Element> elements;
+std::vector<fall_n::Element> handles(fall_n::Domain<3>& domain) {
+    std::vector<fall_n::Element> elements;
     for (auto& cell : domain.cells()) {
         elements.emplace_back(E{&cell, steel()});
     }

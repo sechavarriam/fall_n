@@ -1,7 +1,7 @@
 #pragma once
 
 /// \file
-/// Type-erased element handles: elem::FEM_Element holds any fall_n::FiniteElement for meshes
+/// Type-erased element handles: fall_n::Element holds any fall_n::FiniteElement for meshes
 /// that mix element types, elem::StructuralElement holds frame and shell elements with section
 /// snapshots and typed access, and elem::PointSnapshot copies one integration point. Both
 /// handles keep the element by value and model FiniteElement. External polymorphism
@@ -32,7 +32,7 @@ namespace fall_n::elem {
 
 /// Read-only copy of the state of one integration point, for crack and damage queries.
 ///
-/// FEM_Element::point_snapshots returns one per material point, so a model of type-erased
+/// Element::point_snapshots returns one per material point, so a model of type-erased
 /// elements reports crack and damage data without typed access to its elements. The copy holds
 /// values only and stays valid when the element changes or is destroyed. A field that the
 /// material does not report keeps the default given here. The fixed sizes assume a
@@ -77,9 +77,13 @@ struct PointSnapshot {
     std::array<bool, 3>   crack_closed{true, true, true};
 };
 
+}  // namespace fall_n::elem
+
+namespace fall_n {
+
 /// Value-semantic handle that holds any FiniteElement behind a virtual interface.
 ///
-/// Model<FEM_Element, Space, ndof> stores a std::vector of FEM_Element, so one Model can mix
+/// Model<Element, Space, ndof> stores a std::vector of Element, so one Model can mix
 /// element types (a continuum with embedded trusses, for example); the handle declares no
 /// space_type and no ndof, so the model names them. The handle owns one Holder<T> on the heap
 /// through impl_ and pays one virtual dispatch per call. Copying deep-copies the element,
@@ -90,7 +94,7 @@ struct PointSnapshot {
 /// stores it directly and avoids the dispatch.
 ///
 /// A moved-from handle holds no element and must not be called (not checked).
-class FEM_Element {
+class Element {
 
     /// Virtual interface that every Holder implements: the element protocol in type-erased form.
     ///
@@ -153,14 +157,14 @@ class FEM_Element {
         virtual void   add_mass(Mat /*M*/)               {}
         /// Selects the form of the element mass matrix; no operation by default.
         virtual void   set_lumping(
-            Lumping /*policy*/) {}
+            elem::Lumping /*policy*/) {}
         /// Form of the element mass matrix; Lumping::consistent by default.
-        virtual Lumping lumping() const {
-            return Lumping::consistent;
+        virtual elem::Lumping lumping() const {
+            return elem::Lumping::consistent;
         }
 
         /// Output record of every integration point, for VTK export; empty by default.
-        virtual std::vector<PointRecord>
+        virtual std::vector<elem::PointRecord>
             fields(Vec /*u_local*/) const { return {}; }
 
         /// Internal fields of every material point, read without recomputing the stress;
@@ -169,7 +173,7 @@ class FEM_Element {
             field_snapshots() const { return {}; }
 
         /// Crack and damage state of every material point; empty by default.
-        virtual std::vector<PointSnapshot>
+        virtual std::vector<elem::PointSnapshot>
             point_snapshots(Vec /*u_local*/) const { return {}; }
     };
 
@@ -213,11 +217,11 @@ class FEM_Element {
         /// Forwards to T::plex_id.
         PetscInt    plex_id()               const  override { return element_.plex_id(); }
         /// Experimental<T>.
-        bool        experimental() const noexcept override { return Experimental<T>; }
+        bool        experimental() const noexcept override { return elem::Experimental<T>; }
 
         /// Forwards to T::gather when T has it; empty otherwise.
         Eigen::VectorXd gather(Vec u_local) override {
-            if constexpr (Gathering<T>)
+            if constexpr (elem::Gathering<T>)
                 return element_.gather(u_local);
             else
                 return {};
@@ -225,7 +229,7 @@ class FEM_Element {
         /// Forwards to T::internal_force when T has it; empty otherwise.
         Eigen::VectorXd
         internal_force(const Eigen::VectorXd& u_e) override {
-            if constexpr (ForceEvaluating<T>)
+            if constexpr (elem::ForceEvaluating<T>)
                 return element_.internal_force(u_e);
             else
                 return {};
@@ -233,14 +237,14 @@ class FEM_Element {
         /// Forwards to T::K_T when T has it; empty otherwise.
         Eigen::MatrixXd
         K_T(const Eigen::VectorXd& u_e) override {
-            if constexpr (TangentEvaluating<T>)
+            if constexpr (elem::TangentEvaluating<T>)
                 return element_.K_T(u_e);
             else
                 return {};
         }
         /// Forwards to T::dofs when T has it; a static empty vector otherwise.
         const std::vector<PetscInt>& dofs() override {
-            if constexpr (DofIndexed<T>)
+            if constexpr (elem::DofIndexed<T>)
                 return element_.dofs();
             else {
                 static const std::vector<PetscInt> empty;
@@ -250,38 +254,38 @@ class FEM_Element {
 
         /// Forwards to T::density when T has it; 0 otherwise.
         double density() const override {
-            if constexpr (Inertial<const T>)
+            if constexpr (elem::Inertial<const T>)
                 return element_.density();
             else
                 return 0.0;
         }
         /// Forwards to T::set_density when T has it; no operation otherwise.
         void set_density(double rho) override {
-            if constexpr (DensitySettable<T>)
+            if constexpr (elem::DensitySettable<T>)
                 element_.set_density(rho);
         }
         /// Forwards to T::add_mass when T has it; no operation otherwise.
         void add_mass(Mat M) override {
-            if constexpr (MassAssembling<T>)
+            if constexpr (elem::MassAssembling<T>)
                 element_.add_mass(M);
         }
         /// Forwards to T::set_lumping when T has it; no operation otherwise.
-        void set_lumping(Lumping policy) override {
-            if constexpr (LumpingSettable<T>)
+        void set_lumping(elem::Lumping policy) override {
+            if constexpr (elem::LumpingSettable<T>)
                 element_.set_lumping(policy);
         }
         /// Forwards to T::lumping when T has it; Lumping::consistent otherwise.
-        Lumping lumping() const override {
-            if constexpr (LumpingReadable<const T>)
+        elem::Lumping lumping() const override {
+            if constexpr (elem::LumpingReadable<const T>)
                 return element_.lumping();
             else
-                return Lumping::consistent;
+                return elem::Lumping::consistent;
         }
 
         /// Forwards to T::fields when T has it; empty otherwise.
-        std::vector<PointRecord>
+        std::vector<elem::PointRecord>
         fields(Vec u_local) const override {
-            if constexpr (FieldReporting<const T>)
+            if constexpr (elem::FieldReporting<const T>)
                 return element_.fields(u_local);
             else
                 return {};
@@ -292,7 +296,7 @@ class FEM_Element {
         /// diagnostics of the last constitutive evaluation of the Newton iteration are kept.
         std::vector<fall_n::mat::FieldSnapshot>
         field_snapshots() const override {
-            if constexpr (MaterialPointed<const T>) {
+            if constexpr (elem::MaterialPointed<const T>) {
                 std::vector<fall_n::mat::FieldSnapshot> out;
                 const auto& mps = element_.material_points();
                 out.reserve(mps.size());
@@ -318,33 +322,33 @@ class FEM_Element {
         ///
         /// \param u_local  local displacement vector of the DM; read only by elements with
         ///                 reported_stress, and may be null otherwise
-        std::vector<PointSnapshot>
+        std::vector<elem::PointSnapshot>
         point_snapshots([[maybe_unused]] Vec u_local) const override {
-            if constexpr (MaterialPointed<const T>) {
-                std::vector<PointSnapshot> out;
+            if constexpr (elem::MaterialPointed<const T>) {
+                std::vector<elem::PointSnapshot> out;
                 const auto& mps = element_.material_points();
                 out.reserve(mps.size());
 
                 // These two flags are set and never read; the position is read in the loop.
                 [[maybe_unused]] bool has_geometry = false;
                 const void* geom_ptr = nullptr;
-                if constexpr (CellBound<const T>) {
+                if constexpr (elem::CellBound<const T>) {
                     geom_ptr = element_.cell();
                     has_geometry = true;
                 }
 
                 // u_local may be null: only the updated Lagrangian continuum reads it.
-                constexpr bool reports = StressReporting<const T>;
+                constexpr bool reports = elem::StressReporting<const T>;
                 Eigen::VectorXd u_e;
                 if constexpr (reports)
                     u_e = element_.reported_stress_input(u_local);
 
                 std::size_t gp_idx = 0;
                 for (const auto& mp : mps) {
-                    PointSnapshot snap;
+                    elem::PointSnapshot snap;
 
                     // Position x(ξ_g) stored in the integration point g of the cell.
-                    if constexpr (CellBound<const T>) {
+                    if constexpr (elem::CellBound<const T>) {
                         const auto& gpts = element_.cell()->integration_points();
                         if (gp_idx < gpts.size()) {
                             snap.position = Eigen::Vector3d{
@@ -421,33 +425,33 @@ public:
 
     /// Wraps element; the conversion is implicit, so any FiniteElement converts to the handle.
     ///
-    /// The constraint excludes FEM_Element itself, so a handle argument selects the copy
+    /// The constraint excludes Element itself, so a handle argument selects the copy
     /// constructor and a handle never wraps another handle.
     ///
     /// \tparam T       concrete element type, a model of FiniteElement
     /// \param element  the element, moved into the Holder that the handle allocates
     template <FiniteElement T>
-        requires (!std::same_as<std::remove_cvref_t<T>, FEM_Element>)
-    FEM_Element(T element)                                              // NOLINT(google-explicit-constructor)
+        requires (!std::same_as<std::remove_cvref_t<T>, Element>)
+    Element(T element)                                              // NOLINT(google-explicit-constructor)
         : impl_(std::make_unique<Holder<std::remove_cvref_t<T>>>(
               std::move(element))) {}
 
     /// Deep copy: clones the element of other, material state included.
-    FEM_Element(const FEM_Element& other) : impl_(other.impl_->clone()) {}
+    Element(const Element& other) : impl_(other.impl_->clone()) {}
 
     /// Deep copy by copy-and-swap; this handle is unchanged when the copy throws.
-    FEM_Element& operator=(const FEM_Element& other) {
-        FEM_Element tmp(other);
+    Element& operator=(const Element& other) {
+        Element tmp(other);
         impl_.swap(tmp.impl_);
         return *this;
     }
 
     /// Takes the element of the source, which then holds none.
-    FEM_Element(FEM_Element&&) noexcept = default;
+    Element(Element&&) noexcept = default;
     /// Takes the element of the source, which then holds none.
-    FEM_Element& operator=(FEM_Element&&) noexcept = default;
+    Element& operator=(Element&&) noexcept = default;
     /// Destroys the held element.
-    ~FEM_Element() = default;
+    ~Element() = default;
 
     /// Sets the number of degrees of freedom of every node of the element.
     ///
@@ -513,10 +517,10 @@ public:
     /// effect on an element without mass.
     void add_mass(Mat M)                    { impl_->add_mass(M); }
     /// Selects the form of the element mass matrix; no effect on an element with one form.
-    void set_lumping(Lumping policy)
+    void set_lumping(elem::Lumping policy)
     { impl_->set_lumping(policy); }
     /// Form of the element mass matrix; Lumping::consistent when the element has one form.
-    auto lumping() const -> Lumping
+    auto lumping() const -> elem::Lumping
     { return impl_->lumping(); }
 
     /// Output record of every integration point (stress, strain, internal fields), for VTK
@@ -525,7 +529,7 @@ public:
     /// \param u_local  local displacement vector of the DM, read by elements that report the
     ///                 stress from the current configuration
     auto fields(Vec u_local) const
-        -> std::vector<PointRecord>
+        -> std::vector<elem::PointRecord>
     {
         return impl_->fields(u_local);
     }
@@ -533,7 +537,7 @@ public:
     /// Crack and damage state of every material point; empty for an element without material
     /// points. See Holder::point_snapshots.
     auto point_snapshots(Vec u_local) const
-        -> std::vector<PointSnapshot>
+        -> std::vector<elem::PointSnapshot>
     {
         return impl_->point_snapshots(u_local);
     }
@@ -547,23 +551,27 @@ public:
     }
 };
 
+}  // namespace fall_n
+
+namespace fall_n::elem {
+
 // The handle models FiniteElement, so it stands wherever an element is expected.
-static_assert(FiniteElement<FEM_Element>,
-    "FEM_Element must satisfy the FiniteElement concept");
+static_assert(FiniteElement<Element>,
+    "fall_n::Element must satisfy the FiniteElement concept");
 
 // The handle offers every optional member it forwards, so callers never probe it.
-static_assert(KernelEvaluating<FEM_Element>);
-static_assert(Gathering<FEM_Element> && ForceEvaluating<FEM_Element> && TangentEvaluating<FEM_Element>
-              && DofIndexed<FEM_Element>);
-static_assert(Inertial<const FEM_Element> && DensitySettable<FEM_Element>
-              && MassAssembling<FEM_Element>);
-static_assert(LumpingSettable<FEM_Element> && LumpingReadable<const FEM_Element>);
-static_assert(FieldReporting<const FEM_Element>);
+static_assert(KernelEvaluating<Element>);
+static_assert(Gathering<Element> && ForceEvaluating<Element> && TangentEvaluating<Element>
+              && DofIndexed<Element>);
+static_assert(Inertial<const Element> && DensitySettable<Element>
+              && MassAssembling<Element>);
+static_assert(LumpingSettable<Element> && LumpingReadable<const Element>);
+static_assert(FieldReporting<const Element>);
 
 /// Whether the element held by handle uses a kinematic formulation that fall_n 0.1 ships as
-/// experimental, FEM_Element::experimental. It takes the place of the template experimental,
+/// experimental, Element::experimental. It takes the place of the template experimental,
 /// which a type-erased handle does not answer.
-[[nodiscard]] inline bool experimental(const FEM_Element& handle) noexcept
+[[nodiscard]] inline bool experimental(const Element& handle) noexcept
 {
     return handle.experimental();
 }
@@ -577,17 +585,17 @@ namespace fall_n::elem {
 ///
 /// FrameModel, Model<StructuralElement, mat::Timoshenko3D, 6>, stores the frame and shell
 /// elements of a structural model in one std::vector, as FrameBuilder builds them. The handle
-/// has the layout and the value semantics of FEM_Element (Interface, Holder, impl_) and adds
+/// has the layout and the value semantics of Element (Interface, Holder, impl_) and adds
 /// what structural output and reconstruction need: the section snapshots of the element, its
 /// dynamic type and a downcast to it. It does not forward fields, point_snapshots or
 /// field_snapshots, and it declares no space_type and no ndof. The constructor accepts any
 /// FiniteElement, so nothing keeps a continuum element out of it; a model that mixes continuum
-/// and frame elements stores FEM_Element.
+/// and frame elements stores Element.
 ///
 /// A moved-from handle holds no element and must not be called (not checked).
 class StructuralElement {
 
-    /// Virtual interface that every Holder implements, as FEM_Element::Interface plus the
+    /// Virtual interface that every Holder implements, as Element::Interface plus the
     /// dynamic type, the address of the element and its section snapshots.
     ///
     /// It is a virtual base class, not a C++ concept.

@@ -206,7 +206,7 @@ int main(int argc, char** argv)
     const auto cp = report("copy of one ContinuumElement (checkpoint)");
 
     reset();
-    { elem::FEM_Element fe{elem}; elem::FEM_Element fe2{fe}; if (fe2.num_nodes() == 12345) std::println(""); }
+    { Element fe{elem}; Element fe2{fe}; if (fe2.num_nodes() == 12345) std::println(""); }
     report("copy of one FEM_Element (type-erased checkpoint)");
 
     reset();

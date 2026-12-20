@@ -168,7 +168,7 @@ namespace fall_n {
 /// The element type fixes the model: a concrete element (elem::Continuum, elem::Beam,
 /// elem::Shell, xfem::Continuum, ...) declares space_type and ndof, from which the model takes
 /// its space and its DOF count, and it carries its own kinematic formulation (kinematics_type).
-/// A model that mixes element types stores a type-erased handle, elem::FEM_Element or
+/// A model that mixes element types stores a type-erased handle, fall_n::Element or
 /// elem::StructuralElement, which declares neither, so the model names both (FrameModel for
 /// frames).
 ///

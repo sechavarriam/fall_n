@@ -236,13 +236,13 @@ static_assert(!elem::LumpingReadable<const Bare>);
 static_assert(elem::FieldReporting<const SolidElement>);
 static_assert(!elem::FieldReporting<const Bare>);
 static_assert(elem::MaterialPointed<const SolidElement>);
-static_assert(!elem::MaterialPointed<const elem::FEM_Element>);
+static_assert(!elem::MaterialPointed<const fall_n::Element>);
 static_assert(elem::CellBound<const SolidElement>);
-static_assert(!elem::CellBound<const elem::FEM_Element>);
+static_assert(!elem::CellBound<const fall_n::Element>);
 static_assert(elem::StressReporting<const elem::Continuum<mat::Solid3D,
                                                          fall_n::kin::UpdatedLagrangian>>);
 static_assert(elem::StressReporting<const SolidElement>);
-static_assert(!elem::StressReporting<const elem::FEM_Element>);
+static_assert(!elem::StressReporting<const fall_n::Element>);
 static_assert(elem::Sectioned<const Beam3>);
 static_assert(!elem::Sectioned<const SolidElement>);
 static_assert(elem::SectionReporting<const elem::StructuralElement>);
@@ -253,7 +253,7 @@ static_assert(!elem::DisplacementSource<const Shell, double>);
 static_assert(elem::Grouped<SolidElement>);
 static_assert(!elem::Grouped<Bare>);
 static_assert(elem::StrainUpdating<SolidElement, SolidModel>);
-static_assert(!elem::StrainUpdating<elem::FEM_Element, fall_n::Model<elem::FEM_Element,
+static_assert(!elem::StrainUpdating<fall_n::Element, fall_n::Model<fall_n::Element,
                                                                     mat::Solid3D, 3>>);
 
 // ── solve: step-size interface and backends ──────────────────────────────────────────────────────

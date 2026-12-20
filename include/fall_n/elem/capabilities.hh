@@ -4,7 +4,7 @@
 /// Optional capabilities of an element type beyond the protocol of fall_n::FiniteElement: the
 /// local kernel of the parallel assembly, mass, output records, material points, sections and
 /// the global displacement of frame elements, and the element types whose formulation is
-/// experimental. elem::FEM_Element and elem::StructuralElement forward a member when the held
+/// experimental. fall_n::Element and elem::StructuralElement forward a member when the held
 /// element models the concept that names it, Model calls it on the elements that have it, and
 /// the exporters and step triggers read it.
 ///
@@ -47,7 +47,7 @@ concept Experimental =
     std::same_as<typename E::kinematics_type, fall_n::kin::detail::Corotational>;
 
 /// Whether element uses a kinematic formulation that fall_n 0.1 ships as experimental:
-/// Experimental<E>, the same for every element of the type. elem::FEM_Element has an overload
+/// Experimental<E>, the same for every element of the type. fall_n::Element has an overload
 /// that asks the element it holds.
 ///
 /// \tparam E  element type
@@ -155,7 +155,7 @@ concept LumpingReadable = requires(E& e) { e.lumping(); };
 /// Element that writes one output record per integration point through fields(u_local), u_local
 /// a local vector of the DM.
 ///
-/// elem::FEM_Element forwards fields, and the VTK model exporter reads the integration-point
+/// fall_n::Element forwards fields, and the VTK model exporter reads the integration-point
 /// fields of an element without material points through it.
 ///
 /// \tparam E  element type, const-qualified for a const element
@@ -165,7 +165,7 @@ concept FieldReporting = requires(E& e, Vec u_local) { e.fields(u_local); };
 /// Element that exposes its material points, mat::Material instances, through
 /// material_points().
 ///
-/// elem::FEM_Element builds its field and point snapshots from them, Model::snapshot copies
+/// fall_n::Element builds its field and point snapshots from them, Model::snapshot copies
 /// their strain and stress, and the VTK model exporter projects their fields.
 ///
 /// \tparam E  element type, const-qualified for a const element
@@ -174,7 +174,7 @@ concept MaterialPointed = requires(E& e) { e.material_points(); };
 
 /// Element bound to a mesh cell, returned as a pointer through cell().
 ///
-/// elem::FEM_Element places the point snapshots at the integration points of the cell, and the
+/// fall_n::Element places the point snapshots at the integration points of the cell, and the
 /// VTK model exporter checks that every element has one.
 ///
 /// \tparam E  element type, const-qualified for a const element
@@ -185,7 +185,7 @@ concept CellBound = requires(E& e) { e.cell(); };
 /// reported_stress(gp, u_e), from its displacements u_e.
 ///
 /// elem::Continuum models it; its updated Lagrangian form reports σ in the current
-/// configuration this way. Model, elem::FEM_Element and the VTK model exporter read the stress
+/// configuration this way. Model, fall_n::Element and the VTK model exporter read the stress
 /// through it; for the other elements they evaluate the law at the stored strain.
 ///
 /// \tparam E  element type, const-qualified for a const element

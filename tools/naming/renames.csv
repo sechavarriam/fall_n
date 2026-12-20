@@ -5823,3 +5823,4 @@ w13b-core:late-8,W13b-core-1,local,subdomain_settings,has_subdomain,file:include
 w13b-core:18.1,W13b-core-1,local,Element,SolidElement,file:tests/kin/finite_strain.cpp,code,test alias; frees Element for fall_n::Element,yes
 w13b-core:18.2,W13b-core-1,local,Element,BeamElement,file:examples/rc_column_cyclic/main.cpp,code,example alias under using namespace fall_n; frees Element for fall_n::Element,yes
 w13b-core:18.3,W13b-core-1,local,Element,Chord,file:tests/kin/beam_corotational.cpp,code,test struct; frees Element for fall_n::Element,yes
+w13b-core:18,W13b-core-2,type,FEM_Element,fall_n::Element,fall_n::elem,comments,"root noun (D6, as FiniteElement in B8); 110 uses in 17 files; resolves N21 of Element.hh",yes

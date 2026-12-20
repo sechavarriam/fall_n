@@ -657,7 +657,7 @@ TEST_CASE("stress queries without a displacement vector") {
 
     SolidElement<fall_n::kin::TotalLagrangian> tl{&D.cell(0), material};
     CHECK(tl.reported_stress_input(nullptr).size() == 0);
-    const fall_n::elem::FEM_Element wrapped{tl};
+    const fall_n::Element wrapped{tl};
     std::vector<fall_n::elem::PointSnapshot> snapshots;
     CHECK_NOTHROW(snapshots = wrapped.point_snapshots(nullptr));
     CHECK(snapshots.size() == tl.num_points());

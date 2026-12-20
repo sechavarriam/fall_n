@@ -475,7 +475,7 @@ public:
         // 2. Heterogeneous element vector.
         using HexElement = elem::Continuum<Policy, kin::SmallStrain>;
 
-        std::vector<elem::FEM_Element> all_elements;
+        std::vector<Element> all_elements;
         all_elements.reserve(sub.domain.num_cells());
 
         // Host hexahedra, indices [0, rebar_range.first).
@@ -494,7 +494,7 @@ public:
         }
 
         // 3. Model of type-erased elements.
-        Model<elem::FEM_Element, Policy, NDOF> M{sub.domain, std::move(all_elements)};
+        Model<Element, Policy, NDOF> M{sub.domain, std::move(all_elements)};
 
         // 4. Prescribed displacements of both end faces.
         for (const auto& [nid, u] : sub.bc_a)
@@ -546,7 +546,7 @@ public:
 
         VecDestroy(&u_full);
 
-        // 6. Results from face reactions: the elements are type-erased FEM_Element objects
+        // 6. Results from face reactions: the elements are type-erased Element objects
         //    that do not expose material_points().
 
         SolveReport result;

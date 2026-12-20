@@ -261,7 +261,7 @@ constexpr double closed_form_tol = 1.0e-15;
 // second. Each threshold is passed by at least 8 %, so the outcome is robust.
 constexpr int newton_limit = 2;
 
-using TrussModel = fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, 3>;
+using TrussModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>;
 using TrussSolver = fall_n::NonlinearAnalysis<TrussModel>;
 
 fall_n::Material<fall_n::mat::Uniaxial> bar_material(double yield) {
@@ -285,7 +285,7 @@ struct BarPair {
         domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<2>{}, 1, right.data());
         domain.build();
 
-        std::vector<fall_n::elem::FEM_Element> elements;
+        std::vector<fall_n::Element> elements;
         elements.emplace_back(fall_n::elem::Truss<3>{&domain.cell(0), bar_material(first_yield), bar_area});
         elements.emplace_back(fall_n::elem::Truss<3>{&domain.cell(1), bar_material(second_yield), bar_area});
         model = std::make_unique<TrussModel>(domain, std::move(elements));

@@ -1456,7 +1456,7 @@ private:
 
     /// Same average as project_volume_average, with the cells taken from domain.cells().
     ///
-    /// It serves the type-erased elements (a Model of elem::FEM_Element), which give no access
+    /// It serves the type-erased elements (a Model of fall_n::Element), which give no access
     /// to their cell. The field must follow the order of the domain cells.
     ///
     /// \param name        nodal array name
@@ -2256,7 +2256,7 @@ public:
         // ── Type-erased elements: records from fields(u) ────────────
         //
         //  An element type without material_points() (a Model of
-        //  elem::FEM_Element) returns one record per material point
+        //  fall_n::Element) returns one record per material point
         //  from fields(u). An element that does not export returns none and
         //  its integration points get zero strain and stress.
         //

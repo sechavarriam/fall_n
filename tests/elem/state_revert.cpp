@@ -71,9 +71,9 @@ TEST_CASE("FiniteElement concept requires revert_material_state") {
     CHECK(!fall_n::FiniteElement<IncompleteElement>);
 
     // Concrete elements
-    static_assert(fall_n::FiniteElement<fall_n::elem::FEM_Element>,
+    static_assert(fall_n::FiniteElement<fall_n::Element>,
         "FEM_Element must satisfy FiniteElement");
-    CHECK(fall_n::FiniteElement<fall_n::elem::FEM_Element>);
+    CHECK(fall_n::FiniteElement<fall_n::Element>);
 
     static_assert(fall_n::FiniteElement<fall_n::elem::StructuralElement>,
         "StructuralElement must satisfy FiniteElement");
@@ -81,7 +81,7 @@ TEST_CASE("FiniteElement concept requires revert_material_state") {
 }
 
 // =============================================================================
-//  FEM_Element wraps and forwards revert_material_state
+//  Element wraps and forwards revert_material_state
 // =============================================================================
 
 struct TrackingElement {
@@ -132,9 +132,9 @@ struct LinearizationElement {
 
 TEST_CASE("wrappers forward revert_material_state") {
     TrackingElement tracker;
-    fall_n::elem::FEM_Element fe(tracker);
+    fall_n::Element fe(tracker);
 
-    // FEM_Element deep-copies, so only the call itself is checked.
+    // Element deep-copies, so only the call itself is checked.
     CHECK_NOTHROW(fe.commit(nullptr));
     CHECK_NOTHROW(fe.revert());
 
@@ -145,7 +145,7 @@ TEST_CASE("wrappers forward revert_material_state") {
 }
 
 TEST_CASE("FEM_Element forwards the local linearization API") {
-    fall_n::elem::FEM_Element fe(LinearizationElement{});
+    fall_n::Element fe(LinearizationElement{});
 
     const auto u_e = fe.gather(nullptr);
     const auto f_e = fe.internal_force(u_e);
@@ -168,13 +168,13 @@ TEST_CASE("FEM_Element forwards the local linearization API") {
 }
 
 // =============================================================================
-//  Heterogeneous container of a model of FEM_Element
+//  Heterogeneous container of a model of Element
 // =============================================================================
 
 TEST_CASE("a model of FEM_Element holds and iterates heterogeneous elements") {
-    using MixedModel = fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, NDOF>;
+    using MixedModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, NDOF>;
     static_assert(std::same_as<MixedModel::container_type,
-                               std::vector<fall_n::elem::FEM_Element>>,
+                               std::vector<fall_n::Element>>,
         "a model of FEM_Element stores the type-erased handles");
 
     // Different element types in the same vector
@@ -348,7 +348,7 @@ TEST_CASE("Model takes its element type, space and DOF count from the element") 
     static_assert(std::same_as<fall_n::FrameModel::element_type,
                                fall_n::elem::StructuralElement>);
     static_assert(fall_n::FrameModel::ndof == 6);
-    using MixedModel = fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, NDOF>;
-    static_assert(std::same_as<MixedModel::element_type, fall_n::elem::FEM_Element>);
+    using MixedModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, NDOF>;
+    static_assert(std::same_as<MixedModel::element_type, fall_n::Element>);
     CHECK(MixedModel::dim == DIM);
 }

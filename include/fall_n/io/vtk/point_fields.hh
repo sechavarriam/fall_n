@@ -27,7 +27,7 @@ inline constexpr std::string_view gauss_state_schema_id{"fall_n.vtk.model/1"};
 /// Writes one vertex per integration point of the model, with its constitutive state, to an
 /// ASCII .vtu file.
 ///
-/// The points are the elem::PointSnapshot of FEM_Element::point_snapshots(model.displacement()),
+/// The points are the elem::PointSnapshot of Element::point_snapshots(model.displacement()),
 /// element by element in the order of model.elements(); an element that exposes no material
 /// points adds none. Every vertex is its own VTK_VERTEX cell and carries the point data
 ///

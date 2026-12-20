@@ -1,4 +1,4 @@
-// Tests for the FiniteElement concept, the FEM_Element and StructuralElement wrappers, the space
+// Tests for the FiniteElement concept, the Element and StructuralElement wrappers, the space
 // and DOF count that every element declares and the element storage of Model.
 
 #include <concepts>
@@ -69,9 +69,9 @@ static_assert( fall_n::FiniteElement<MockBeam>);
 static_assert(!fall_n::FiniteElement<NotAnElement>);
 static_assert(!fall_n::FiniteElement<int>);
 
-// 2. FEM_Element (type-erased wrapper) satisfies FiniteElement
-//    (also asserted inside FEM_Element.hh itself)
-static_assert( fall_n::FiniteElement<fall_n::elem::FEM_Element>);
+// 2. Element (type-erased wrapper) satisfies FiniteElement
+//    (also asserted inside Element.hh itself)
+static_assert( fall_n::FiniteElement<fall_n::Element>);
 
 // 3. ContinuumElement satisfies FiniteElement for all solid policies
 static_assert( fall_n::FiniteElement<fall_n::elem::Continuum<fall_n::mat::Solid3D>>);
@@ -109,8 +109,8 @@ static_assert(std::same_as<fall_n::FrameModel::space_type, fall_n::mat::Timoshen
 static_assert(std::same_as<fall_n::Model<MockContinuum, fall_n::mat::Solid3D, 3>::container_type,
                            std::vector<MockContinuum>>);
 static_assert(std::same_as<
-    fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, 3>::container_type,
-    std::vector<fall_n::elem::FEM_Element>>);
+    fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>::container_type,
+    std::vector<fall_n::Element>>);
 static_assert(std::same_as<fall_n::FrameModel::container_type,
                            std::vector<fall_n::elem::StructuralElement>>);
 static_assert(std::same_as<fall_n::FrameModel::element_type, fall_n::elem::StructuralElement>);
@@ -124,7 +124,7 @@ static_assert( fall_n::FiniteElement<fall_n::elem::StructuralElement>);
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 TEST_CASE("FEM_Element wraps an element and answers topology queries") {
-    fall_n::elem::FEM_Element fe(MockContinuum{.nodes_ = 8, .gps_ = 27, .id_ = 42});
+    fall_n::Element fe(MockContinuum{.nodes_ = 8, .gps_ = 27, .id_ = 42});
 
     CHECK(fe.num_nodes()              == 8);
     CHECK(fe.num_points() == 27);
@@ -132,7 +132,7 @@ TEST_CASE("FEM_Element wraps an element and answers topology queries") {
 }
 
 TEST_CASE("FEM_Element forwards the assembly methods") {
-    fall_n::elem::FEM_Element fe(MockContinuum{});
+    fall_n::Element fe(MockContinuum{});
 
     // The mock ignores the PETSc arguments.
     CHECK_NOTHROW(fe.declare_dofs());
@@ -143,8 +143,8 @@ TEST_CASE("FEM_Element forwards the assembly methods") {
 }
 
 TEST_CASE("FEM_Element copy keeps the values") {
-    fall_n::elem::FEM_Element original(MockContinuum{.nodes_ = 5, .gps_ = 10, .id_ = 55});
-    fall_n::elem::FEM_Element copied(original);
+    fall_n::Element original(MockContinuum{.nodes_ = 5, .gps_ = 10, .id_ = 55});
+    fall_n::Element copied(original);
 
     CHECK(copied.num_nodes()              == 5);
     CHECK(copied.num_points() == 10);
@@ -155,8 +155,8 @@ TEST_CASE("FEM_Element copy keeps the values") {
 }
 
 TEST_CASE("FEM_Element copy assignment") {
-    fall_n::elem::FEM_Element a(MockContinuum{.nodes_ = 3, .gps_ = 1, .id_ = 33});
-    fall_n::elem::FEM_Element b(MockBeam{});                     // different type inside
+    fall_n::Element a(MockContinuum{.nodes_ = 3, .gps_ = 1, .id_ = 33});
+    fall_n::Element b(MockBeam{});                     // different type inside
 
     b = a;
 
@@ -165,16 +165,16 @@ TEST_CASE("FEM_Element copy assignment") {
 }
 
 TEST_CASE("FEM_Element move construction") {
-    fall_n::elem::FEM_Element original(MockContinuum{.nodes_ = 7, .gps_ = 14, .id_ = 77});
-    fall_n::elem::FEM_Element moved(std::move(original));
+    fall_n::Element original(MockContinuum{.nodes_ = 7, .gps_ = 14, .id_ = 77});
+    fall_n::Element moved(std::move(original));
 
     CHECK(moved.num_nodes() == 7);
     CHECK(moved.plex_id()  == 77);
 }
 
 TEST_CASE("FEM_Element move assignment") {
-    fall_n::elem::FEM_Element a(MockContinuum{.nodes_ = 9, .gps_ = 3, .id_ = 91});
-    fall_n::elem::FEM_Element b(MockBeam{});
+    fall_n::Element a(MockContinuum{.nodes_ = 9, .gps_ = 3, .id_ = 91});
+    fall_n::Element b(MockBeam{});
 
     b = std::move(a);
 
@@ -183,15 +183,15 @@ TEST_CASE("FEM_Element move assignment") {
 }
 
 TEST_CASE("FEM_Element built from an FEM_Element moves instead of wrapping twice") {
-    fall_n::elem::FEM_Element inner(MockContinuum{.nodes_ = 6, .gps_ = 12, .id_ = 66});
-    fall_n::elem::FEM_Element outer(std::move(inner));
+    fall_n::Element inner(MockContinuum{.nodes_ = 6, .gps_ = 12, .id_ = 66});
+    fall_n::Element outer(std::move(inner));
 
     CHECK(outer.num_nodes() == 6);
     CHECK(outer.plex_id()  == 66);
 }
 
 TEST_CASE("the container of a model of FEM_Element holds heterogeneous elements") {
-    fall_n::Model<fall_n::elem::FEM_Element, fall_n::mat::Solid3D, 3>::container_type elements;
+    fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>::container_type elements;
 
     elements.emplace_back(MockContinuum{.nodes_ = 4, .gps_ = 4, .id_ = 1});
     elements.emplace_back(MockBeam{});          // 2 nodes, 3 gps, id=99
@@ -243,7 +243,7 @@ bool generic_assembly_check(E& element) {
 TEST_CASE("generic function constrained by the concept") {
     MockContinuum mc{.nodes_ = 4, .gps_ = 4, .id_ = 1};
     MockBeam      mb;
-    fall_n::elem::FEM_Element   fe(MockContinuum{.nodes_ = 8, .gps_ = 8, .id_ = 2});
+    fall_n::Element   fe(MockContinuum{.nodes_ = 8, .gps_ = 8, .id_ = 2});
 
     CHECK(generic_assembly_check(mc));
     CHECK(generic_assembly_check(mb));
