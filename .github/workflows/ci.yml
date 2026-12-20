@@ -86,6 +86,11 @@ jobs:
       - name: No direct print in the library
         run: python tools/lint/no_direct_print.py
 
+      # A test program with its own main() must report a failure through more than assert(),
+      # which the Release builds of the Linux lane remove.
+      - name: Test programs do not rely on assert() alone
+        run: python tools/check_tests.py
+
       # Every PETSc call of include/ and examples/ passes its error code to FALL_N_PETSC_CHECK,
       # returns it or discards it explicitly.
       - name: PETSc error codes are checked

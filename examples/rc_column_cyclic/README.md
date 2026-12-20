@@ -127,6 +127,11 @@ load, to step 256 (257 rows).
 A failed step has no state of its own, so its row gives the target displacement and a shear
 of 0.
 
+`examples/plot_hysteresis.py` draws the base shear against the drift of the converged steps
+with matplotlib, for example from the build directory:
+
+    py -3.12 ../examples/plot_hysteresis.py examples/rc_column_cyclic.csv --out hysteresis.png
+
 ## Runtime
 
 About 2 s on one core (Release build), up to 5 s on a loaded machine.

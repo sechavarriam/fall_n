@@ -2,166 +2,71 @@
 # SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 # SPDX-License-Identifier: MPL-2.0
 
+"""Plot the hysteresis of the example rc_column_cyclic.
+
+The example writes rc_column_cyclic.csv with the columns step, drift_pct,
+top_displacement_mm, base_shear_kN and converged (examples/rc_column_cyclic/README.md). This
+script draws the base shear against the drift of the converged steps and saves the figure.
+
+Usage
+  py -3.12 examples/plot_hysteresis.py [CSV] [--out FIGURE]
+
+CSV defaults to rc_column_cyclic.csv in the working directory and FIGURE to
+rc_column_cyclic.png next to it; the extension of FIGURE selects the format (png, pdf, svg).
+The script needs matplotlib.
 """
-Phase 4 — Hysteresis Curve Plotter
-===================================
-Reads CSV files produced by test_phase4_hysteretic_cycles and generates
-stress-strain hysteresis plots using matplotlib.
+from __future__ import annotations
 
-Usage:
-    python3 scripts/plot_hysteresis_curves.py
-
-Output:
-    data/output/hysteretic_cycles/hysteresis_curves.pdf
-    data/output/hysteretic_cycles/hysteresis_curves.png
-"""
-
+import argparse
 import csv
-import os
+import pathlib
 import sys
-from pathlib import Path
-
-# ── Locate data directory ─────────────────────────────────────────────────
-
-REPO_ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR  = REPO_ROOT / "data" / "output" / "hysteretic_cycles"
-
-CURVES = {
-    "steel_menegotto_pinto_cyclic":        "Menegotto-Pinto Steel — Increasing Amplitude",
-    "steel_menegotto_pinto_3cycles":       "Menegotto-Pinto Steel — 3 Constant Cycles",
-    "concrete_kent_park_cyclic":           "Kent-Park Concrete — Unconfined Cyclic",
-    "concrete_kent_park_confined_cyclic":  "Kent-Park Concrete — Confined Cyclic",
-    "j2_uniaxial_cyclic":                 "J₂ Plasticity — Symmetric Cyclic",
-}
 
 
-def read_csv(filepath: Path):
-    """Read a 2-column (strain, stress) CSV and return lists."""
-    strain, stress = [], []
-    with open(filepath, newline="") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            strain.append(float(row["strain"]))
-            stress.append(float(row["stress"]))
-    return strain, stress
+def read_curve(path: pathlib.Path) -> tuple[list[float], list[float]]:
+    """Drift [%] and base shear [kN] of the converged steps of the CSV."""
+    drift, shear = [], []
+    with path.open(newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            if row["converged"] != "1":
+                continue
+            drift.append(float(row["drift_pct"]))
+            shear.append(float(row["base_shear_kN"]))
+    return drift, shear
 
 
-def read_combined_csv(filepath: Path):
-    """Read the combined steel+concrete CSV."""
-    strain, steel_stress, concrete_stress = [], [], []
-    with open(filepath, newline="") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            strain.append(float(row["strain"]))
-            steel_stress.append(float(row["steel_stress"]))
-            concrete_stress.append(float(row["concrete_stress"]))
-    return strain, steel_stress, concrete_stress
-
-
-def main():
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("csv", nargs="?", default="rc_column_cyclic.csv")
+    ap.add_argument("--out")
+    args = ap.parse_args(argv)
+    path = pathlib.Path(args.csv)
+    if not path.is_file():
+        print(f"{path} not found; run fall_n_example_rc_column_cyclic first", file=sys.stderr)
+        return 1
     try:
         import matplotlib
-        matplotlib.use("Agg")  # non-interactive backend
+        matplotlib.use("Agg")
         import matplotlib.pyplot as plt
-        from matplotlib.gridspec import GridSpec
     except ImportError:
-        print("matplotlib not installed. Install with: pip install matplotlib",
-              file=sys.stderr)
-        sys.exit(1)
+        print("matplotlib is not installed: python -m pip install matplotlib", file=sys.stderr)
+        return 1
 
-    if not DATA_DIR.is_dir():
-        print(f"Data directory not found: {DATA_DIR}", file=sys.stderr)
-        print("Run the test first: ./build/fall_n_phase4_hysteretic_test", file=sys.stderr)
-        sys.exit(1)
-
-    # ── Collect available curves ──────────────────────────────────────────
-
-    available = {}
-    for key, title in CURVES.items():
-        csv_path = DATA_DIR / f"{key}.csv"
-        if csv_path.exists():
-            available[key] = (title, csv_path)
-
-    combined_path = DATA_DIR / "combined_steel_concrete_cyclic.csv"
-    has_combined = combined_path.exists()
-
-    n_panels = len(available) + (1 if has_combined else 0)
-    if n_panels == 0:
-        print("No CSV files found in", DATA_DIR, file=sys.stderr)
-        sys.exit(1)
-
-    # ── Layout ────────────────────────────────────────────────────────────
-
-    ncols = 2
-    nrows = (n_panels + ncols - 1) // ncols
-
-    fig = plt.figure(figsize=(7.5 * ncols, 5.5 * nrows))
-    fig.suptitle("Phase 4 — Cyclic Constitutive Model Verification",
-                 fontsize=16, fontweight="bold", y=0.98)
-    gs = GridSpec(nrows, ncols, figure=fig, hspace=0.35, wspace=0.30)
-
-    panel_idx = 0
-
-    # ── Individual hysteresis curves ──────────────────────────────────────
-
-    colors = {
-        "steel_menegotto_pinto_cyclic":       "#1f77b4",
-        "steel_menegotto_pinto_3cycles":      "#2ca02c",
-        "concrete_kent_park_cyclic":          "#d62728",
-        "concrete_kent_park_confined_cyclic": "#ff7f0e",
-        "j2_uniaxial_cyclic":                "#9467bd",
-    }
-
-    for key, (title, csv_path) in available.items():
-        row, col = divmod(panel_idx, ncols)
-        ax = fig.add_subplot(gs[row, col])
-
-        strain, stress = read_csv(csv_path)
-        color = colors.get(key, "#333333")
-        ax.plot(strain, stress, linewidth=0.8, color=color, alpha=0.9)
-        ax.axhline(0, color="gray", linewidth=0.3, zorder=0)
-        ax.axvline(0, color="gray", linewidth=0.3, zorder=0)
-        ax.set_xlabel("Strain ε", fontsize=10)
-        ax.set_ylabel("Stress σ (MPa)", fontsize=10)
-        ax.set_title(title, fontsize=11, fontweight="bold")
-        ax.grid(True, alpha=0.2)
-        ax.tick_params(labelsize=9)
-        panel_idx += 1
-
-    # ── Combined comparison panel ─────────────────────────────────────────
-
-    if has_combined:
-        row, col = divmod(panel_idx, ncols)
-        ax = fig.add_subplot(gs[row, col])
-
-        strain, steel_s, concrete_s = read_combined_csv(combined_path)
-        ax.plot(strain, steel_s, linewidth=0.8, color="#1f77b4",
-                label="Steel (Menegotto-Pinto)", alpha=0.9)
-        ax.plot(strain, concrete_s, linewidth=0.8, color="#d62728",
-                label="Concrete (Kent-Park)", alpha=0.9)
-        ax.axhline(0, color="gray", linewidth=0.3, zorder=0)
-        ax.axvline(0, color="gray", linewidth=0.3, zorder=0)
-        ax.set_xlabel("Strain ε", fontsize=10)
-        ax.set_ylabel("Stress σ (MPa)", fontsize=10)
-        ax.set_title("Steel vs Concrete — Same Protocol", fontsize=11,
-                      fontweight="bold")
-        ax.legend(fontsize=9, loc="best")
-        ax.grid(True, alpha=0.2)
-        ax.tick_params(labelsize=9)
-
-    # ── Save ──────────────────────────────────────────────────────────────
-
-    out_pdf = DATA_DIR / "hysteresis_curves.pdf"
-    out_png = DATA_DIR / "hysteresis_curves.png"
-
-    fig.savefig(str(out_pdf), dpi=150, bbox_inches="tight")
-    fig.savefig(str(out_png), dpi=150, bbox_inches="tight")
-    plt.close(fig)
-
-    print(f"Plots saved to:")
-    print(f"  {out_pdf}")
-    print(f"  {out_png}")
+    drift, shear = read_curve(path)
+    fig, ax = plt.subplots(figsize=(6.0, 4.5))
+    ax.plot(drift, shear, color="tab:blue", linewidth=1.2)
+    ax.axhline(0.0, color="0.6", linewidth=0.6)
+    ax.axvline(0.0, color="0.6", linewidth=0.6)
+    ax.set_xlabel("drift [%]")
+    ax.set_ylabel("base shear [kN]")
+    ax.set_title("rc_column_cyclic: base shear against drift")
+    ax.grid(True, linewidth=0.3)
+    fig.tight_layout()
+    out = pathlib.Path(args.out) if args.out else path.with_suffix(".png")
+    fig.savefig(out, dpi=150)
+    print(f"wrote {out} ({len(drift)} steps)")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
