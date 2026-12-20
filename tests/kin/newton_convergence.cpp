@@ -232,7 +232,7 @@ NewtonResult solve_newton(
 //
 //  Returns the average over valid triplets (r_k > tol to avoid log(0)).
 
-double estimate_convergence_order(const std::vector<double>& res,
+double convergence_order(const std::vector<double>& res,
                                   double cutoff = 1e-14)
 {
     if (res.size() < 3) return 0.0;
@@ -299,7 +299,7 @@ TEST_CASE("1D bar SVK Newton converges quadratically") {
         },
         f_ext, {1}, Eigen::VectorXd::Zero(2));
 
-    double q = estimate_convergence_order(result.residuals);
+    double q = convergence_order(result.residuals);
     INFO("residuals:" << residual_history(result.residuals) << " (q = " << q << ")");
     CHECK(q > 1.7);
 }
@@ -443,7 +443,7 @@ TEST_CASE("3D tet Neo-Hookean Newton converges quadratically") {
         },
         f_ext, {3, 6, 7, 9, 10, 11}, Eigen::VectorXd::Zero(12));
 
-    double q = estimate_convergence_order(result.residuals);
+    double q = convergence_order(result.residuals);
     INFO("residuals:" << residual_history(result.residuals) << " (q = " << q << ")");
     CHECK(q > 1.7);
 }
@@ -485,7 +485,7 @@ TEST_CASE("Q4 multi-point SVK force-controlled Newton") {
     CHECK(max_R < 1e-10);
 
     // Convergence rate
-    double q = estimate_convergence_order(result.residuals);
+    double q = convergence_order(result.residuals);
     INFO("residuals:" << residual_history(result.residuals) << " (q = " << q << ")");
     CHECK(q > 1.7);
 }

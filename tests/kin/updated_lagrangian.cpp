@@ -90,7 +90,7 @@ Eigen::MatrixXd grad_tet_3d() {
 
 template <std::size_t dim, typename Model>
 std::pair<Eigen::VectorXd, Eigen::MatrixXd>
-assemble_TL(
+assemble_reference(
     const Eigen::MatrixXd& grad,
     std::size_t ndof,
     const Eigen::VectorXd& u_e,
@@ -172,7 +172,7 @@ NewtonResult solve_newton(
     return result;
 }
 
-double estimate_convergence_order(const std::vector<double>& res,
+double convergence_order(const std::vector<double>& res,
                                   double cutoff = 1e-14) {
     if (res.size() < 3) return 0.0;
     double sum = 0.0;
@@ -314,7 +314,7 @@ TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
 // =============================================================================
 
 template <std::size_t dim, typename Model>
-void check_UL_TL_equivalence(
+void check_equivalence(
     const char* name,
     const Eigen::MatrixXd& grad,
     std::size_t ndof,
@@ -322,7 +322,7 @@ void check_UL_TL_equivalence(
     const Model& model,
     double tol = 1e-10)
 {
-    auto [f_TL, K_TL] = assemble_TL<dim>(grad, ndof, u_e, model);
+    auto [f_TL, K_TL] = assemble_reference<dim>(grad, ndof, u_e, model);
     auto [f_UL, K_UL] = fall_n::kin::UpdatedLagrangian::assemble_spatial<dim>(
         grad, ndof, u_e, model);
 
@@ -340,7 +340,7 @@ TEST_CASE("UL and TL give the same internal force and stiffness") {
         fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
         Eigen::VectorXd u(2);
         u << 0.0, 0.3;
-        check_UL_TL_equivalence<1>("1D_SVK", grad_bar_1d(), 1, u, svk);
+        check_equivalence<1>("1D_SVK", grad_bar_1d(), 1, u, svk);
     }
 
     // 6. 2D CST SVK — general deformation
@@ -348,7 +348,7 @@ TEST_CASE("UL and TL give the same internal force and stiffness") {
         fall_n::mat::SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
         Eigen::VectorXd u(6);
         u << 0.0, 0.0, 0.08, -0.02, 0.03, 0.06;
-        check_UL_TL_equivalence<2>("2D_SVK", grad_cst_2d(), 2, u, svk);
+        check_equivalence<2>("2D_SVK", grad_cst_2d(), 2, u, svk);
     }
 
     // 7. 2D CST NH — general deformation
@@ -356,7 +356,7 @@ TEST_CASE("UL and TL give the same internal force and stiffness") {
         NeoHookean<2> nh{lam_ref, mu_ref};
         Eigen::VectorXd u(6);
         u << 0.0, 0.0, 0.08, -0.02, 0.03, 0.06;
-        check_UL_TL_equivalence<2>("2D_NH", grad_cst_2d(), 2, u, nh);
+        check_equivalence<2>("2D_NH", grad_cst_2d(), 2, u, nh);
     }
 
     // 8. 3D tet SVK — general deformation
@@ -367,7 +367,7 @@ TEST_CASE("UL and TL give the same internal force and stiffness") {
              0.06, -0.01, 0.02,
              0.02, 0.07, -0.01,
             -0.01, 0.01, 0.05;
-        check_UL_TL_equivalence<3>("3D_SVK", grad_tet_3d(), 3, u, svk);
+        check_equivalence<3>("3D_SVK", grad_tet_3d(), 3, u, svk);
     }
 
     // 9. 3D tet NH — general deformation
@@ -378,7 +378,7 @@ TEST_CASE("UL and TL give the same internal force and stiffness") {
              0.06, -0.01, 0.02,
              0.02, 0.07, -0.01,
             -0.01, 0.01, 0.05;
-        check_UL_TL_equivalence<3>("3D_NH", grad_tet_3d(), 3, u, nh);
+        check_equivalence<3>("3D_NH", grad_tet_3d(), 3, u, nh);
     }
 }
 
@@ -439,7 +439,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
 
         REQUIRE(result.converged);
 
-        double q = estimate_convergence_order(result.residuals);
+        double q = convergence_order(result.residuals);
         INFO("residuals:" << residual_history(result.residuals) << " (q = " << q << ")");
         CHECK(q > 1.7);
 
@@ -447,7 +447,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
         fall_n::mat::SaintVenantKirchhoff<1> svk2{lam_ref, mu_ref};
         auto result_TL = solve_newton(
             [&](const Eigen::VectorXd& u) {
-                return assemble_TL<1>(grad, 1, u, svk2);
+                return assemble_reference<1>(grad, 1, u, svk2);
             },
             f_ext, {1}, Eigen::VectorXd::Zero(2));
 
@@ -491,7 +491,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
 
         CHECK(result.converged);
 
-        double q = estimate_convergence_order(result.residuals);
+        double q = convergence_order(result.residuals);
         INFO("residuals:" << residual_history(result.residuals) << " (q = " << q << ")");
         CHECK(q > 1.7);
     }
@@ -627,10 +627,10 @@ TEST_CASE("Almansi strain is the push-forward of Green-Lagrange") {
 
     // Push forward E by F to get e_A:  e = F⁻ᵀ E F⁻¹
     auto F_inv = F.matrix().inverse();
-    Eigen::Matrix3d e_from_E =
+    Eigen::Matrix3d e_pushed =
         F_inv.transpose() * E_GL.matrix() * F_inv;
 
-    double err = (e_from_E - e_A.matrix()).cwiseAbs().maxCoeff();
+    double err = (e_pushed - e_A.matrix()).cwiseAbs().maxCoeff();
     CHECK(err < 1e-13);
 }
 
@@ -665,7 +665,7 @@ TEST_CASE("UL and TL agree at zero displacement") {
     auto grad = grad_tet_3d();
     Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
 
-    auto [f_TL, K_TL] = assemble_TL<3>(grad, 3, u, svk);
+    auto [f_TL, K_TL] = assemble_reference<3>(grad, 3, u, svk);
     auto [f_UL, K_UL] =
         fall_n::kin::UpdatedLagrangian::assemble_spatial<3>(grad, 3, u, svk);
 
@@ -690,7 +690,7 @@ TEST_CASE("UL and TL agree under a large stretch") {
          0.0, -0.03, 0.0,
          0.0, 0.0, -0.03;
 
-    auto [f_TL, K_TL] = assemble_TL<3>(grad, 3, u, nh);
+    auto [f_TL, K_TL] = assemble_reference<3>(grad, 3, u, nh);
     auto [f_UL, K_UL] =
         fall_n::kin::UpdatedLagrangian::assemble_spatial<3>(grad, 3, u, nh);
 

@@ -77,9 +77,9 @@ bool within(const std::vector<double>& g, double lo, double hi) {
     return true;
 }
 
-constexpr std::size_t kDim = 11;
-constexpr std::size_t kPop = 10;
-constexpr std::size_t kGen = 12;   // 10 + 12*9 = 118 evaluations
+constexpr std::size_t dim = 11;
+constexpr std::size_t population = 10;
+constexpr std::size_t generations = 12;   // 10 + 12*9 = 118 evaluations
 
 }  // namespace
 
@@ -91,10 +91,10 @@ TEST_CASE("initial sample matches the cultural algorithm and the first child dif
             return sphere(g);
         };
         fall_n::optim::CulturalOptions cfg;
-        cfg.num_individuals = kPop;
+        cfg.num_individuals = population;
         cfg.max_generations = 3;
         cfg.seed = 20260719;
-        (void)CA(box(kDim, -4.0, 30.0), cfg).maximize(obj);
+        (void)CA(box(dim, -4.0, 30.0), cfg).maximize(obj);
     }
     {
         auto obj = [&](std::span<const double> g) {
@@ -102,24 +102,24 @@ TEST_CASE("initial sample matches the cultural algorithm and the first child dif
             return sphere(g);
         };
         fall_n::optim::CmaEsOptions cfg;
-        cfg.num_initial = kPop;
+        cfg.num_initial = population;
         cfg.max_generations = 3;
         cfg.seed = 20260719;
-        (void)fall_n::optim::cma_es(box(kDim, -4.0, 30.0), cfg, obj);
+        (void)fall_n::optim::cma_es(box(dim, -4.0, 30.0), cfg, obj);
     }
 
     // Initial sample bit-identical to the cultural algorithm's.
-    bool same = ca_seen.size() > kPop && cma_seen.size() > kPop;
-    for (std::size_t k = 0; same && k < kPop; ++k)
-        for (std::size_t i = 0; same && i < kDim; ++i)
+    bool same = ca_seen.size() > population && cma_seen.size() > population;
+    for (std::size_t k = 0; same && k < population; ++k)
+        for (std::size_t i = 0; same && i < dim; ++i)
             same = same && (ca_seen[k][i] == cma_seen[k][i]);
     CHECK(same);
 
     // The first child already differs: the loop is a different one.
     bool diverge = false;
-    if (ca_seen.size() > kPop && cma_seen.size() > kPop)
-        for (std::size_t i = 0; i < kDim; ++i)
-            diverge = diverge || (ca_seen[kPop][i] != cma_seen[kPop][i]);
+    if (ca_seen.size() > population && cma_seen.size() > population)
+        for (std::size_t i = 0; i < dim; ++i)
+            diverge = diverge || (ca_seen[population][i] != cma_seen[population][i]);
     CHECK(diverge);
 }
 
@@ -128,18 +128,18 @@ TEST_CASE("evaluation budget is pop plus gen times pop minus one") {
     {
         auto obj = [&](std::span<const double> g) { ++n_cma; return sphere(g); };
         fall_n::optim::CmaEsOptions cfg;
-        cfg.num_initial = kPop;
-        cfg.max_generations = kGen;
+        cfg.num_initial = population;
+        cfg.max_generations = generations;
         cfg.seed = 1;
-        (void)fall_n::optim::cma_es(box(kDim, -5.0, 5.0), cfg, obj);
+        (void)fall_n::optim::cma_es(box(dim, -5.0, 5.0), cfg, obj);
     }
     {
         auto obj = [&](std::span<const double> g) { ++n_ca; return sphere(g); };
         fall_n::optim::CulturalOptions cfg;
-        cfg.num_individuals = kPop;
-        cfg.max_generations = kGen;
+        cfg.num_individuals = population;
+        cfg.max_generations = generations;
         cfg.seed = 1;
-        (void)CA(box(kDim, -5.0, 5.0), cfg).maximize(obj);
+        (void)CA(box(dim, -5.0, 5.0), cfg).maximize(obj);
     }
     CHECK(n_cma == 118);
     // Same budget as the cultural algorithm at equal pop and gen.
@@ -148,11 +148,11 @@ TEST_CASE("evaluation budget is pop plus gen times pop minus one") {
 
 TEST_CASE("runs are reproducible, stay in the box and keep a non-decreasing best") {
     fall_n::optim::CmaEsOptions cfg;
-    cfg.num_initial = kPop;
-    cfg.max_generations = kGen;
+    cfg.num_initial = population;
+    cfg.max_generations = generations;
     cfg.seed = 999;
     auto run = [&] {
-        return fall_n::optim::cma_es(box(kDim, -5.12, 5.12), cfg, sphere);
+        return fall_n::optim::cma_es(box(dim, -5.12, 5.12), cfg, sphere);
     };
     const fall_n::optim::CmaEsResult a = run();
     const fall_n::optim::CmaEsResult b = run();
@@ -166,7 +166,7 @@ TEST_CASE("runs are reproducible, stay in the box and keep a non-decreasing best
 
     CHECK(within(a.best_traits, -5.12, 5.12));
     // One history entry per generation, mean history aligned with the best.
-    CHECK(a.best_fitness_history.size() == kGen);
+    CHECK(a.best_fitness_history.size() == generations);
     CHECK(a.mean_fitness_history.size() == a.best_fitness_history.size());
 
     bool monotone = true;
@@ -185,14 +185,14 @@ TEST_CASE("solves a rotated ill-conditioned ellipsoid far below evolutionary pro
     ccfg.max_generations = gen;
     ccfg.seed = 20260719;
     const fall_n::optim::CmaEsResult cma =
-        fall_n::optim::cma_es(box(kDim, -5.0, 5.0), ccfg, rotated_ellipsoid);
+        fall_n::optim::cma_es(box(dim, -5.0, 5.0), ccfg, rotated_ellipsoid);
 
     fall_n::optim::CulturalOptions ecfg;
     ecfg.num_individuals = pop;
     ecfg.max_generations = gen;
     ecfg.seed = 20260719;
     const auto ep =
-        CA(box(kDim, -5.0, 5.0), ecfg).maximize(rotated_ellipsoid);
+        CA(box(dim, -5.0, 5.0), ecfg).maximize(rotated_ellipsoid);
 
     INFO("cmaes = " << cma.best_fitness << ", ep = " << ep.best.fitness);
     CHECK(cma.best_fitness > -1e-6);

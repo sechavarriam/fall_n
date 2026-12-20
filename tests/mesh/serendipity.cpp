@@ -32,18 +32,18 @@ std::array<PetscInt, NumNodes> consecutive_ids() {
 
 struct Hex20Fixture {
     static constexpr std::size_t dim = 3;
-    using ElementT = fall_n::mesh::Serendipity<3, 3, 2>;
-    using IntegratorT = fall_n::gauss::Legendre<3, 3, 3>;
+    using element_type = fall_n::mesh::Serendipity<3, 3, 2>;
+    using integrator_type = fall_n::gauss::Legendre<3, 3, 3>;
 
-    std::array<fall_n::Node<dim>, ElementT::num_nodes> nodes;
-    std::array<PetscInt, ElementT::num_nodes> ids;
-    ElementT element;
-    IntegratorT integrator;
+    std::array<fall_n::Node<dim>, element_type::num_nodes> nodes;
+    std::array<PetscInt, element_type::num_nodes> ids;
+    element_type element;
+    integrator_type integrator;
     fall_n::mesh::Cell<dim> geom;
 
     static auto make_nodes() {
         constexpr auto ref_nodes = fall_n::geom::SerendipityCell<3, 2>::reference_nodes;
-        std::array<fall_n::Node<dim>, ElementT::num_nodes> result{{
+        std::array<fall_n::Node<dim>, element_type::num_nodes> result{{
             fall_n::Node<dim>{0, 0.0, 0.0, 0.0}, fall_n::Node<dim>{1, 0.0, 0.0, 0.0},
             fall_n::Node<dim>{2, 0.0, 0.0, 0.0}, fall_n::Node<dim>{3, 0.0, 0.0, 0.0},
             fall_n::Node<dim>{4, 0.0, 0.0, 0.0}, fall_n::Node<dim>{5, 0.0, 0.0, 0.0},
@@ -70,7 +70,7 @@ struct Hex20Fixture {
 
     Hex20Fixture()
         : nodes(make_nodes())
-        , ids(consecutive_ids<ElementT::num_nodes>())
+        , ids(consecutive_ids<element_type::num_nodes>())
         , element(std::size_t{0}, std::span<PetscInt>(ids))
         , geom(element, integrator)
     {
@@ -83,13 +83,13 @@ struct Hex20Fixture {
 
 struct Tet10Fixture {
     static constexpr std::size_t dim = 3;
-    using ElementT = fall_n::mesh::Simplex<3, 3, 2>;
-    using IntegratorT = fall_n::gauss::SimplexRule<3, 2>;
+    using element_type = fall_n::mesh::Simplex<3, 3, 2>;
+    using integrator_type = fall_n::gauss::SimplexRule<3, 2>;
 
     std::array<fall_n::Node<dim>, 10> nodes;
     std::array<PetscInt, 10> ids;
-    ElementT element;
-    IntegratorT integrator;
+    element_type element;
+    integrator_type integrator;
     fall_n::mesh::Cell<dim> geom;
 
     static auto make_nodes() {
@@ -124,18 +124,18 @@ struct Tet10Fixture {
 
 struct Hex27Fixture {
     static constexpr std::size_t dim = 3;
-    using ElementT = fall_n::mesh::Lagrange<3, 3, 3, 3>;
-    using IntegratorT = fall_n::gauss::Legendre<3, 3, 3>;
+    using element_type = fall_n::mesh::Lagrange<3, 3, 3, 3>;
+    using integrator_type = fall_n::gauss::Legendre<3, 3, 3>;
 
-    std::array<fall_n::Node<dim>, ElementT::num_nodes> nodes;
-    std::array<PetscInt, ElementT::num_nodes> ids;
-    ElementT element;
-    IntegratorT integrator;
+    std::array<fall_n::Node<dim>, element_type::num_nodes> nodes;
+    std::array<PetscInt, element_type::num_nodes> ids;
+    element_type element;
+    integrator_type integrator;
     fall_n::mesh::Cell<dim> geom;
 
     static auto make_nodes() {
         constexpr auto ref_nodes = fall_n::geom::LagrangeCell<3, 3, 3>::reference_nodes;
-        std::array<fall_n::Node<dim>, ElementT::num_nodes> result{{
+        std::array<fall_n::Node<dim>, element_type::num_nodes> result{{
             fall_n::Node<dim>{0, 0.0, 0.0, 0.0}, fall_n::Node<dim>{1, 0.0, 0.0, 0.0},
             fall_n::Node<dim>{2, 0.0, 0.0, 0.0}, fall_n::Node<dim>{3, 0.0, 0.0, 0.0},
             fall_n::Node<dim>{4, 0.0, 0.0, 0.0}, fall_n::Node<dim>{5, 0.0, 0.0, 0.0},
@@ -166,7 +166,7 @@ struct Hex27Fixture {
 
     Hex27Fixture()
         : nodes(make_nodes())
-        , ids(consecutive_ids<ElementT::num_nodes>())
+        , ids(consecutive_ids<element_type::num_nodes>())
         , element(std::size_t{0}, std::span<PetscInt>(ids))
         , geom(element, integrator)
     {
@@ -188,15 +188,15 @@ void attach_scalar_field(vtkUnstructuredGrid* grid, const std::string& name,
     grid->GetPointData()->AddArray(array);
 }
 
-std::filesystem::path vtk_output_dir() {
+std::filesystem::path output_dir() {
     return fall_n::test::out_dir("mesh.serendipity");
 }
 
 template <typename NodesArray>
-void write_element_vtk(const fall_n::mesh::Cell<3>& geom,
+void write_element(const fall_n::mesh::Cell<3>& geom,
                        const NodesArray& nodes,
                        const std::string& prefix) {
-    const auto out_base = vtk_output_dir();
+    const auto out_base = output_dir();
 
     vtkNew<vtkPoints> points;
     points->SetNumberOfPoints(static_cast<vtkIdType>(nodes.size()));
@@ -400,11 +400,11 @@ TEST_CASE("Hex20 and Tet10 VTK output files are written") {
     Hex20Fixture hex;
     Tet10Fixture tet;
 
-    write_element_vtk(hex.geom, hex.nodes, "serendipity_hex20_sample");
-    write_element_vtk(tet.geom, tet.nodes, "serendipity_tet10_sample");
+    write_element(hex.geom, hex.nodes, "serendipity_hex20_sample");
+    write_element(tet.geom, tet.nodes, "serendipity_tet10_sample");
 
     namespace fs = std::filesystem;
-    const auto out_base = vtk_output_dir();
+    const auto out_base = output_dir();
     CHECK(fs::exists(out_base / "serendipity_hex20_sample_mesh.vtu"));
     CHECK(fs::exists(out_base / "serendipity_hex20_sample_gauss.vtu"));
     CHECK(fs::exists(out_base / "serendipity_tet10_sample_mesh.vtu"));

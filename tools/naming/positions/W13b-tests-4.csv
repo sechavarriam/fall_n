@@ -1,0 +1,10 @@
+path,line,column,old,new,class,pass
+tests/support/test_support.cpp,16,,near,nearly_equal,,hand
+tests/support/test_support.cpp,17,,near,nearly_equal,,hand
+tests/support/test_support.cpp,18,,near,nearly_equal,,hand
+tests/support/test_support.cpp,19,,near,nearly_equal,,hand
+tests/bc/constraints.cpp,64,,X_FIXED,x_fixed,,hand
+tests/bc/constraints.cpp,259,,X_FIXED,x_fixed,,hand
+tests/bc/constraints.cpp,359,,X_FIXED,x_fixed,,hand
+tests/bc/constraints.cpp,389,,X_FIXED,x_fixed,,hand
+tests/bc/constraints.cpp,413,,X_TIP,x_tip,,hand

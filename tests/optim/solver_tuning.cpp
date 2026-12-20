@@ -70,7 +70,7 @@ struct CubicBackend {
 };
 
 // Run one continuation step from u0=3.5 with the given (cfg, lm) and return |R|.
-double residual_from_config(const fall_n::solve::RegularizedOptions& cfg,
+double step_residual(const fall_n::solve::RegularizedOptions& cfg,
                             const fall_n::solve::LevenbergMarquardt& lm) {
     fall_n::solve::RegularizedNewton<CubicBackend> solver(CubicBackend{}, cfg, lm);
     Vec s = nullptr; VecCreateSeq(PETSC_COMM_SELF, 1, &s); set1(s, 3.5);
@@ -97,7 +97,7 @@ void decode(std::span<const double> g, fall_n::solve::RegularizedOptions& cfg,
 double objective(std::span<const double> g) {
     fall_n::solve::RegularizedOptions cfg; fall_n::solve::LevenbergMarquardt lm;
     decode(g, cfg, lm);
-    return -residual_from_config(cfg, lm);   // maximise => minimise |R|
+    return -step_residual(cfg, lm);   // maximise => minimise |R|
 }
 
 using Tuner =
@@ -122,7 +122,7 @@ auto run_tuner() {
 
 TEST_CASE("default LM config stalls from u0 = 3.5") {
     const double r_default =
-        residual_from_config(fall_n::solve::RegularizedOptions{}, fall_n::solve::LevenbergMarquardt{});
+        step_residual(fall_n::solve::RegularizedOptions{}, fall_n::solve::LevenbergMarquardt{});
     CHECK(r_default > 1.0e-2);
 }
 

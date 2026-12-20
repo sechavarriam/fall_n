@@ -25,7 +25,7 @@
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-static constexpr std::size_t DIM  = 3;
+static constexpr std::size_t dim  = 3;
 
 static constexpr double E_modulus  = 1000.0;
 static constexpr double nu_poisson = 0.0;
@@ -33,7 +33,7 @@ static constexpr double rho_density = 1.0;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-static void create_unit_cube(fall_n::Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -51,7 +51,7 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 }
 
 // Direct LU for the linear solves.
-static void set_direct_solver_options() {
+static void use_direct_solver() {
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type",  "lu");
 }
@@ -144,10 +144,10 @@ TEST_CASE("analysis timer tracks named phases") {
     CHECK(total > 0.020);
 
     // The summary goes to the given stream and lists every section and the total.
-    std::ostringstream summary;
-    timer.print_table(summary);
-    CHECK(summary.str().find("assembly") != std::string::npos);
-    CHECK(summary.str().find("TOTAL") != std::string::npos);
+    std::ostringstream report;
+    timer.print_table(report);
+    CHECK(report.str().find("assembly") != std::string::npos);
+    CHECK(report.str().find("TOTAL") != std::string::npos);
 
     // Reset
     timer.reset();
@@ -226,9 +226,9 @@ TEST_CASE("PETSc log stages register once and push and pop") {
 // =============================================================================
 
 TEST_CASE("linear analysis records its timer phases") {
-    set_direct_solver_options();
+    use_direct_solver();
 
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_modulus, nu_poisson};
@@ -263,7 +263,7 @@ TEST_CASE("linear analysis records its timer phases") {
 // =============================================================================
 
 TEST_CASE("nonlinear analysis records its timer phases") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_modulus, nu_poisson};
@@ -296,7 +296,7 @@ TEST_CASE("nonlinear analysis records its timer phases") {
 // =============================================================================
 
 TEST_CASE("dynamic analysis records its timer phases") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_modulus, nu_poisson};

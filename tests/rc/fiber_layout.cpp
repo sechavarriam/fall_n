@@ -207,7 +207,7 @@ TEST_CASE("section mesh profiles preserve area and rebar layout")
     const auto reference_spec = make_spec();
     const auto reference_bars =
         fall_n::rc::place_bars(reference_spec);
-    const auto reference_bar_area =
+    const auto ref_bar_area =
         fall_n::rc::bar_area(reference_spec);
 
     const auto meshes = std::array{
@@ -243,14 +243,14 @@ TEST_CASE("section mesh profiles preserve area and rebar layout")
 
         REQUIRE(bars.size() == reference_bars.size());
         CHECK_WITHIN(concrete_area, spec.b * spec.h, 1e-14);
-        CHECK_WITHIN(steel_area, 8.0 * reference_bar_area, 1e-14);
+        CHECK_WITHIN(steel_area, 8.0 * ref_bar_area, 1e-14);
         CHECK_WITHIN(first_moment_y, 0.0, 1e-14);
         CHECK_WITHIN(first_moment_z, 0.0, 1e-14);
 
         auto expected_bars = std::vector<std::tuple<double, double, double>>{};
         expected_bars.reserve(reference_bars.size());
         for (const auto& [y, z] : reference_bars) {
-            expected_bars.emplace_back(y, z, reference_bar_area);
+            expected_bars.emplace_back(y, z, ref_bar_area);
         }
         std::ranges::sort(bars);
         std::ranges::sort(expected_bars);

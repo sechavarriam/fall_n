@@ -6462,3 +6462,78 @@ w13b-tests:358,W13b-tests-3,local,saw_activation_metadata,saw_activation,file:te
 w13b-tests:359,W13b-tests-3,local,saw_oblique_normal,saw_oblique,file:tests/xfem/enrichment.cpp,code,LEN,yes
 w13b-tests:360,W13b-tests-3,local,softening_with_tangent,fd_softening,file:tests/xfem/enrichment.cpp,code,"LEN, PHRASE",yes
 w13b-tests:361,W13b-tests-3,local,small,small_strain,file:tests/xfem/kinematics.cpp,code,N24,yes
+w13b-tests:362,W13b-tests-4,type,SiteWithRevert,RevertibleSite,,code,PHRASE,yes
+w13b-tests:363,W13b-tests-4,alias,SolidModelTL,TotalSolidModel,,code,ABBREV,yes
+w13b-tests:364,W13b-tests-4,alias,TLElement,TotalContinuum,,code,ABBREV; as in tests/solve/steppable.cpp,yes
+w13b-tests:365,W13b-tests-4,constant,built_from_model_v,model_built_v,,code,"PHRASE, WORDS",yes
+w13b-tests:366,W13b-tests-4,constant,DIM,dim,,code,N15,yes
+w13b-tests:367,W13b-tests-4,constant,MESH,mesh_file,,code,CASE; a const std::string at namespace scope,yes
+w13b-tests:368,W13b-tests-4,constant,X_FIXED,x_fixed,,code,N15,yes
+w13b-tests:369,W13b-tests-4,constant,X_TIP,x_tip,,code,N15,yes
+w13b-tests:370,W13b-tests-4,function,first_node_on_fixed_plane,first_fixed_node,,code,"LEN, WORDS",yes
+w13b-tests:371,W13b-tests-4,tparam,ModelT,ModelType,file:tests/bc/constraints.cpp,code,N17; root noun Model,yes
+w13b-tests:372,W13b-tests-4,tparam,ModelT,ModelType,file:tests/test_snes_gmsh_pipeline.cpp,code,N17; root noun Model,yes
+w13b-tests:373,W13b-tests-4,local,has_nonzero_stress,has_stress,file:tests/bc/constraints.cpp,code,LEN,yes
+w13b-tests:374,W13b-tests-4,local,no_false_positive,bottom_only,file:tests/bc/constraints.cpp,code,LEN,yes
+w13b-tests:375,W13b-tests-4,alias,BeamElem,BeamElement,,code,ABBREV,yes
+w13b-tests:376,W13b-tests-4,alias,ShellElem,ShellElement,,code,ABBREV,yes
+w13b-tests:377,W13b-tests-4,function,sample_kent_park_curve,kent_park_curve,,code,WORDS,yes
+w13b-tests:378,W13b-tests-4,type,CorotationalBeamModel,CorotationalModel,,code,LEN?,yes
+w13b-tests:379,W13b-tests-4,type,InclinedBeamN4Fixture,InclinedFixture,,code,"LEN?, WORDS",yes
+w13b-tests:380,W13b-tests-4,local,chart_script_path,chart_path,file:tests/io/curve_writer.cpp,code,LEN,yes
+w13b-tests:381,W13b-tests-4,tparam,StrainT,StrainType,file:tests/io/curve_writer.cpp,code,N17,yes
+w13b-tests:382,W13b-tests-4,function,assemble_TL,assemble_reference,,code,"ABBREV, CASE; the total Lagrangian reference assembly",yes
+w13b-tests:383,W13b-tests-4,function,check_UL_TL_equivalence,check_equivalence,,code,"ABBREV, CASE, WORDS",yes
+w13b-tests:384,W13b-tests-4,function,estimate_convergence_order,convergence_order,,code,LEN,yes
+w13b-tests:385,W13b-tests-4,function,max_abs_diff_m,max_matrix_diff,,code,WORDS; as in tests/mat,yes
+w13b-tests:386,W13b-tests-4,function,numerical_energy_gradient,numerical_gradient,,code,LEN,yes
+w13b-tests:387,W13b-tests-4,local,C_nh_spatial,nh_tangent,file:tests/kin/measures.cpp,code,CASE,yes
+w13b-tests:388,W13b-tests-4,local,C_svk_spatial,svk_tangent,file:tests/kin/measures.cpp,code,CASE,yes
+w13b-tests:389,W13b-tests-4,local,E_expected,E_ref,file:tests/kin/formulations.cpp,code,CASE,yes
+w13b-tests:390,W13b-tests-4,local,delta_sigma_global,delta_sigma,file:tests/kin/formulations.cpp,code,LEN,yes
+w13b-tests:391,W13b-tests-4,local,e_from_E,e_pushed,file:tests/kin/updated_lagrangian.cpp,code,PHRASE; push-forward of E,yes
+w13b-tests:392,W13b-tests-4,function,sparse_from_dense,to_sparse,,code,PHRASE,yes
+w13b-tests:393,W13b-tests-4,local,IsymT,Isym_T,file:tests/math/tensors.cpp,code,CASE,yes
+w13b-tests:394,W13b-tests-4,local,R_expected,R_ref,file:tests/math/tensors.cpp,code,CASE,yes
+w13b-tests:395,W13b-tests-4,local,T1inv,T1_inv,file:tests/math/tensors.cpp,code,CASE,yes
+w13b-tests:396,W13b-tests-4,local,T2inv,T2_inv,file:tests/math/tensors.cpp,code,CASE,yes
+w13b-tests:397,W13b-tests-4,local,devT_from_proj,devT_proj,file:tests/math/tensors.cpp,code,PHRASE,yes
+w13b-tests:398,W13b-tests-4,local,expLogT,exp_log_T,file:tests/math/tensors.cpp,code,CASE,yes
+w13b-tests:399,W13b-tests-4,local,powHalf,pow_half,file:tests/math/tensors.cpp,code,CASE,yes
+w13b-tests:400,W13b-tests-4,local,sqrtT,sqrt_T,file:tests/math/tensors.cpp,code,CASE,yes
+w13b-tests:401,W13b-tests-4,local,sqrtT_sq,sqrt_T_sq,file:tests/math/tensors.cpp,code,CASE,yes
+w13b-tests:402,W13b-tests-4,function,vtk_output_dir,output_dir,,code,N7,yes
+w13b-tests:403,W13b-tests-4,function,write_element_vtk,write_element,,code,N7,yes
+w13b-tests:404,W13b-tests-4,constant,names_and_entities,entities_section,,code,PHRASE; as format_section and nodes_section,yes
+w13b-tests:405,W13b-tests-4,member,ElementT,element_type,class:Hex20Fixture,code,N19,yes
+w13b-tests:406,W13b-tests-4,member,IntegratorT,integrator_type,class:Hex20Fixture,code,N19,yes
+w13b-tests:407,W13b-tests-4,member,ElementT,element_type,class:Tet10Fixture,code,N19,yes
+w13b-tests:408,W13b-tests-4,member,IntegratorT,integrator_type,class:Tet10Fixture,code,N19,yes
+w13b-tests:409,W13b-tests-4,member,ElementT,element_type,class:Hex27Fixture,code,N19,yes
+w13b-tests:410,W13b-tests-4,member,IntegratorT,integrator_type,class:Hex27Fixture,code,N19,yes
+w13b-tests:411,W13b-tests-4,local,cStart,cell_start,file:tests/mesh/plex.cpp,code,CASE,yes
+w13b-tests:412,W13b-tests-4,local,cEnd,cell_end,file:tests/mesh/plex.cpp,code,pairs with cell_start,yes
+w13b-tests:413,W13b-tests-4,local,vStart,vertex_start,file:tests/mesh/plex.cpp,code,CASE,yes
+w13b-tests:414,W13b-tests-4,local,vEnd,vertex_end,file:tests/mesh/plex.cpp,code,pairs with vertex_start,yes
+w13b-tests:415,W13b-tests-4,constant,kDim,dim,,code,N15,yes
+w13b-tests:416,W13b-tests-4,constant,kPop,population,,code,N15,yes
+w13b-tests:417,W13b-tests-4,constant,kGen,generations,,code,N15,yes
+w13b-tests:418,W13b-tests-4,function,residual_from_config,step_residual,,code,"PHRASE, VOCAB",yes
+w13b-tests:419,W13b-tests-4,local,l_probe,l_vector,file:tests/petsc/comm_world.cpp,code,FORBIDDEN,yes
+w13b-tests:420,W13b-tests-4,local,near,within_tol,file:tests/rc/bond_slip.cpp,code,N24; a function local to the test file,yes
+w13b-tests:421,W13b-tests-4,local,small,small_response,file:tests/rc/bond_slip.cpp,code,N24,yes
+w13b-tests:422,W13b-tests-4,local,reference_bar_area,ref_bar_area,file:tests/rc/fiber_layout.cpp,code,LEN,yes
+w13b-tests:423,W13b-tests-4,function,near,fall_n::test::nearly_equal,fall_n::test,code,N24,yes
+w13b-tests:424,W13b-tests-4,function,set_direct_solver_options,use_direct_solver,,code,"LEN, WORDS",yes
+w13b-tests:425,W13b-tests-4,local,summary,report,file:tests/util/timer.cpp,code,VOCAB,yes
+w13b-tests:426,W13b-tests-4,constant,MESH_FILE,mesh_file,,code,N15,yes
+w13b-tests:427,W13b-tests-4,constant,FACE_AREA,face_area,,code,N15,yes
+w13b-tests:428,W13b-tests-4,function,test_1_gmsh_small_strain_linear,small_linear,,code,"LEN, WORDS",yes
+w13b-tests:429,W13b-tests-4,function,test_2_gmsh_tl_svk,total_svk,,code,WORDS,yes
+w13b-tests:430,W13b-tests-4,function,test_3_gmsh_tl_svk_incremental,total_svk_steps,,code,"LEN, WORDS",yes
+w13b-tests:431,W13b-tests-4,function,test_4_gmsh_tl_nh_incremental,total_nh_steps,,code,"LEN, WORDS",yes
+w13b-tests:432,W13b-tests-4,function,test_5_gmsh_ul_svk,updated_svk,,code,WORDS,yes
+w13b-tests:433,W13b-tests-4,function,test_6_gmsh_ul_nh_incremental,updated_nh_steps,,code,"LEN, WORDS",yes
+w13b-tests:434,W13b-tests-4,function,test_7_gmsh_j2_small_strain,j2_small_strain,,code,"LEN, WORDS",yes
+w13b-tests:435,W13b-tests-4,function,test_8_gmsh_tl_j2_incremental,total_j2_steps,,code,"LEN, WORDS",yes
+w13b-tests:436,W13b-tests-4,function,test_9_elastic_vs_plastic,elastic_plastic,,code,"LEN, WORDS",yes

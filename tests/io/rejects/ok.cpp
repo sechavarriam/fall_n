@@ -21,7 +21,7 @@ struct BeamModel {
     using element_type = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
 };
 
-struct CorotationalBeamModel {
+struct CorotationalModel {
     using element_type =
         fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
 };
@@ -41,7 +41,7 @@ struct ShellModel {
 }  // namespace
 
 static_assert(sizeof(exporter::FrameExporter<BeamModel>) > 0);
-static_assert(sizeof(exporter::FrameExporter<CorotationalBeamModel>) > 0);
+static_assert(sizeof(exporter::FrameExporter<CorotationalModel>) > 0);
 static_assert(sizeof(exporter::FrameExporter<MixedModel>) > 0);
 static_assert(sizeof(exporter::FrameExporter<TimoshenkoModel>) > 0);
 static_assert(sizeof(exporter::FrameExporter<ShellModel>) > 0);

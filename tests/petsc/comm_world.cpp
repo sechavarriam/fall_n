@@ -19,14 +19,14 @@
 
 namespace {
 
-constexpr std::size_t DIM = 3;
+constexpr std::size_t dim = 3;
 
 constexpr double E_mod = 1000.0;
 constexpr double nu    = 0.0;
 constexpr double rho   = 1.0;
 
 /// Create unit cube [0,1]³ with 1 hex8, 8 nodes.
-void create_unit_cube(fall_n::Domain<DIM>& D) {
+void create_unit_cube(fall_n::Domain<dim>& D) {
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -62,7 +62,7 @@ TEST_CASE("MPI communicator properties") {
 
 
 TEST_CASE("DMPlex lives on PETSC_COMM_WORLD") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
@@ -89,7 +89,7 @@ TEST_CASE("DMPlex lives on PETSC_COMM_WORLD") {
 
 
 TEST_CASE("local and global vector scatter") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
@@ -138,7 +138,7 @@ TEST_CASE("local and global vector scatter") {
 
 
 TEST_CASE("stiffness is assembled through the local-to-global mapping") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
@@ -169,11 +169,11 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping") {
     // matrix's local-to-global mapping can place them in a 12 x 12 matrix.
     PetscInt g_rows, g_cols;
     MatGetSize(K, &g_rows, &g_cols);
-    Vec l_probe;
-    DMCreateLocalVector(dm, &l_probe);
+    Vec l_vector;
+    DMCreateLocalVector(dm, &l_vector);
     PetscInt l_size;
-    VecGetSize(l_probe, &l_size);
-    VecDestroy(&l_probe);
+    VecGetSize(l_vector, &l_size);
+    VecDestroy(&l_vector);
     CHECK(g_rows == g_cols);
     CHECK(l_size > g_rows);
 
@@ -224,7 +224,7 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping") {
 TEST_CASE("SNES solve on PETSC_COMM_WORLD") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
@@ -264,7 +264,7 @@ TEST_CASE("SNES solve on PETSC_COMM_WORLD") {
 TEST_CASE("TS solve on PETSC_COMM_WORLD") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
@@ -277,7 +277,7 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD") {
 
     fall_n::DynamicAnalysis dyn(M);
 
-    fall_n::bc::Pattern<DIM> bcs;
+    fall_n::bc::Pattern<dim> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         bcs.add_initial_condition({id, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     dyn.set_initial_conditions(bcs);
@@ -306,7 +306,7 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD") {
 TEST_CASE("consistent mass is assembled through the local-to-global mapping") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};

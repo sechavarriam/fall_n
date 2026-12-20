@@ -79,12 +79,12 @@ template class fall_n::mat::detail::Holder<fall_n::mat::Instance<fall_n::mat::Me
 // rename leaves stale in them fails here and not at the first user.
 using FrameModelT = fall_n::FrameModel;
 using SolidModelT = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
-using SolidModelTL =
+using TotalSolidModel =
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>>;
 template class fall_n::LinearAnalysis<SolidModelT>;
 template class fall_n::NonlinearAnalysis<SolidModelT>;
 template class fall_n::DynamicAnalysis<SolidModelT>;
-template class fall_n::solve::ArcLength<SolidModelTL>;
+template class fall_n::solve::ArcLength<TotalSolidModel>;
 template class fall_n::io::Progress<FrameModelT>;
 template class fall_n::io::NodeRecorder<FrameModelT>;
 template class fall_n::io::ElementRecorder<FrameModelT>;

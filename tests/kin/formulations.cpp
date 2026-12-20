@@ -422,8 +422,8 @@ TEST_CASE("TotalLagrangian evaluate uses the Green-Lagrange strain in 2D") {
     // However, evaluate computes E directly from green_lagrange(F),
     // while B_NL·u only equals E to first order. So we verify:
     //   evaluate uses green_lagrange, not B*u.
-    auto E_expected = fall_n::math::green_lagrange(gp.F).voigt_engineering();
-    double err = (E_direct - E_expected).cwiseAbs().maxCoeff();
+    auto E_ref = fall_n::math::green_lagrange(gp.F).voigt_engineering();
+    double err = (E_direct - E_ref).cwiseAbs().maxCoeff();
     CHECK(err < 1e-14);
 
     // Also verify detF
@@ -442,8 +442,8 @@ TEST_CASE("TotalLagrangian evaluate uses the Green-Lagrange strain in 3D") {
 
     auto gp = fall_n::kin::TotalLagrangian::evaluate<3>(grad, 3, u_e);
 
-    auto E_expected = fall_n::math::green_lagrange(gp.F).voigt_engineering();
-    double err = (gp.strain - E_expected).cwiseAbs().maxCoeff();
+    auto E_ref = fall_n::math::green_lagrange(gp.F).voigt_engineering();
+    double err = (gp.strain - E_ref).cwiseAbs().maxCoeff();
     CHECK(err < 1e-14);
     CHECK(approx(gp.detF, gp.F.determinant(), 1e-14));
 }
@@ -1001,10 +1001,10 @@ TEST_CASE("Corotational tangent action matches the rotated stress increment in 3
         fall_n::kin::detail::Corotational::corotate_strain<3>(
             delta_eps_global, rotation);
     const auto delta_sigma_hat = C_hat * delta_eps_hat;
-    const auto delta_sigma_global =
+    const auto delta_sigma =
         fall_n::kin::detail::Corotational::rotate_stress<3>(
             delta_sigma_hat, rotation);
 
-    CHECK((C_global * delta_eps_global - delta_sigma_global)
+    CHECK((C_global * delta_eps_global - delta_sigma)
               .cwiseAbs().maxCoeff() < 1e-12);
 }

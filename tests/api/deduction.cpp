@@ -93,7 +93,7 @@ using ModelOf =
     decltype(fall_n::Model{std::declval<fall_n::Domain<d>&>(), std::declval<Args>()...});
 
 using SolidModel = fall_n::Model<elem::Continuum<mat::Solid3D, kin::SmallStrain>>;
-using TLElement  = elem::Continuum<mat::Solid3D, kin::TotalLagrangian>;
+using TotalContinuum  = elem::Continuum<mat::Solid3D, kin::TotalLagrangian>;
 using Beam       = elem::Beam<mat::Timoshenko3D, 3>;
 using BeamModel  = fall_n::Model<Beam>;
 
@@ -106,7 +106,7 @@ static_assert(std::same_as<ModelOf<2, const fall_n::Material<mat::Plane2D>&>,
 static_assert(std::same_as<ModelOf<3, mat::LinearElastic3D>, SolidModel>);
 static_assert(std::same_as<ModelOf<3, mat::J2Plasticity<mat::Solid3D>>, SolidModel>);
 // Model(Domain<d>&, std::vector<E>) for pre-built elements that declare their space.
-static_assert(std::same_as<ModelOf<3, std::vector<TLElement>>, fall_n::Model<TLElement>>);
+static_assert(std::same_as<ModelOf<3, std::vector<TotalContinuum>>, fall_n::Model<TotalContinuum>>);
 static_assert(std::same_as<ModelOf<3, std::vector<Beam>>, BeamModel>);
 static_assert(std::same_as<ModelOf<3, std::vector<elem::TimoshenkoBeam<2>>>,
                            fall_n::Model<elem::TimoshenkoBeam<2>>>);
@@ -149,17 +149,17 @@ static_assert(std::same_as<fall_n::NonlinearAnalysis<BeamModel>::element_type, B
 /// True when A is built only from a model reference: no default constructor, no pointer
 /// constructor, neither copyable nor movable.
 template <typename A, typename M>
-inline constexpr bool built_from_model_v =
+inline constexpr bool model_built_v =
     std::is_constructible_v<A, M&>
     && !std::is_constructible_v<A, M*>
     && !std::is_default_constructible_v<A>
     && !std::is_copy_constructible_v<A> && !std::is_move_constructible_v<A>
     && !std::is_copy_assignable_v<A> && !std::is_move_assignable_v<A>;
 
-static_assert(built_from_model_v<fall_n::LinearAnalysis<SolidModel>, SolidModel>);
-static_assert(built_from_model_v<fall_n::NonlinearAnalysis<SolidModel>, SolidModel>);
-static_assert(built_from_model_v<fall_n::DynamicAnalysis<SolidModel>, SolidModel>);
-static_assert(built_from_model_v<fall_n::solve::ArcLength<SolidModel>, SolidModel>);
+static_assert(model_built_v<fall_n::LinearAnalysis<SolidModel>, SolidModel>);
+static_assert(model_built_v<fall_n::NonlinearAnalysis<SolidModel>, SolidModel>);
+static_assert(model_built_v<fall_n::DynamicAnalysis<SolidModel>, SolidModel>);
+static_assert(model_built_v<fall_n::solve::ArcLength<SolidModel>, SolidModel>);
 
 // ── FE² ────────────────────────────────────────────────────────────────────────
 

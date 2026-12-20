@@ -22,8 +22,8 @@
 
 namespace {
 
-using BeamElem = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
-using ShellElem = fall_n::elem::MITC4<>;
+using BeamElement = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
+using ShellElement = fall_n::elem::MITC4<>;
 
 struct BeamFixture {
     fall_n::Node<3> n0, n1;
@@ -49,7 +49,7 @@ struct BeamFixture {
         geom.set_plex_id(0);
     }
 
-    BeamElem make_element() { return BeamElem{&geom, material}; }
+    BeamElement make_element() { return BeamElement{&geom, material}; }
 };
 
 struct ShellFixture {
@@ -71,7 +71,7 @@ struct ShellFixture {
         geom.set_plex_id(1);
     }
 
-    ShellElem make_element() { return ShellElem{&geom, material}; }
+    ShellElement make_element() { return ShellElement{&geom, material}; }
 };
 
 struct MockMixedModel {
@@ -127,7 +127,7 @@ TEST_CASE("structural multiblock writer emits the axis, surface, section and mat
 
     exporter.write(output_path.string(), [&](const auto& element) {
         using ElementT = std::remove_cvref_t<decltype(element)>;
-        if constexpr (std::same_as<ElementT, BeamElem>) {
+        if constexpr (std::same_as<ElementT, BeamElement>) {
             return beam_u;
         } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeam<2>>) {
             return Eigen::Vector<double, 12>::Zero();

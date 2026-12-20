@@ -20,7 +20,7 @@
 namespace fall_n::test {
 
 /// True when |a - b| <= atol + rtol * max(|a|, |b|).
-inline bool near(double a, double b, double rtol, double atol = 0.0) {
+inline bool nearly_equal(double a, double b, double rtol, double atol = 0.0) {
     if (std::isnan(a) || std::isnan(b)) return false;
     return std::abs(a - b) <= atol + rtol * std::max(std::abs(a), std::abs(b));
 }
@@ -102,7 +102,7 @@ inline std::string describe(const Thrown& t) {
         const double fall_n_a_ = (a);                                                         \
         const double fall_n_b_ = (b);                                                         \
         INFO(#a " = " << fall_n_a_ << ", " #b " = " << fall_n_b_ << ", rtol = " << (rtol));  \
-        CHECK(::fall_n::test::near(fall_n_a_, fall_n_b_, (rtol)));                            \
+        CHECK(::fall_n::test::nearly_equal(fall_n_a_, fall_n_b_, (rtol)));                    \
     } while (false)
 
 /// Same as CHECK_NEAR with an absolute floor, for quantities that may be zero.
@@ -112,7 +112,7 @@ inline std::string describe(const Thrown& t) {
         const double fall_n_b_ = (b);                                                         \
         INFO(#a " = " << fall_n_a_ << ", " #b " = " << fall_n_b_ << ", rtol = " << (rtol)     \
                       << ", atol = " << (atol));                                              \
-        CHECK(::fall_n::test::near(fall_n_a_, fall_n_b_, (rtol), (atol)));                    \
+        CHECK(::fall_n::test::nearly_equal(fall_n_a_, fall_n_b_, (rtol), (atol)));            \
     } while (false)
 
 /// Check two matrices or vectors entry by entry; prints the worst entry on failure.

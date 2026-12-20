@@ -10,13 +10,13 @@
 #include <filesystem>
 #include <fstream>
 
-using fall_n::test::near;
+using fall_n::test::nearly_equal;
 
 TEST_CASE("near uses the larger magnitude and an absolute floor") {
-    CHECK(near(1.0, 1.0 + 1e-12, 1e-11));
-    CHECK_FALSE(near(1.0, 1.0 + 1e-9, 1e-11));
-    CHECK(near(0.0, 1e-14, 0.0, 1e-13));
-    CHECK_FALSE(near(0.0, std::nan(""), 1.0, 1.0));
+    CHECK(nearly_equal(1.0, 1.0 + 1e-12, 1e-11));
+    CHECK_FALSE(nearly_equal(1.0, 1.0 + 1e-9, 1e-11));
+    CHECK(nearly_equal(0.0, 1e-14, 0.0, 1e-13));
+    CHECK_FALSE(nearly_equal(0.0, std::nan(""), 1.0, 1.0));
     CHECK_NEAR(2.0, 2.0 * (1.0 + 1e-13), 1e-12);
 }
 

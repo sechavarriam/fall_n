@@ -470,11 +470,11 @@ TEST_CASE("symmetric Tensor2 tensor functions") {
     fall_n::math::SymmetricTensor2<3> T(4.0, 9.0, 16.0, 0.0, 0.0, 0.0);
 
     // sqrt(T) = diag(2, 3, 4)
-    auto sqrtT = T.sqrt();
-    CHECK((approx(sqrtT(0,0), 2.0) &&
-           approx(sqrtT(1,1), 3.0) &&
-           approx(sqrtT(2,2), 4.0) &&
-           approx(sqrtT(0,1), 0.0, 1e-12)));
+    auto sqrt_T = T.sqrt();
+    CHECK((approx(sqrt_T(0,0), 2.0) &&
+           approx(sqrt_T(1,1), 3.0) &&
+           approx(sqrt_T(2,2), 4.0) &&
+           approx(sqrt_T(0,1), 0.0, 1e-12)));
 
     // log(T) = diag(ln4, ln9, ln16)
     auto logT = T.log();
@@ -483,16 +483,16 @@ TEST_CASE("symmetric Tensor2 tensor functions") {
            approx(logT(2,2), std::log(16.0))));
 
     // exp(log(T)) ≈ T
-    auto expLogT = logT.exp();
-    CHECK(expLogT.is_close(T, 1e-10));
+    auto exp_log_T = logT.exp();
+    CHECK(exp_log_T.is_close(T, 1e-10));
 
     // sqrt(T)² ≈ T
-    fall_n::math::SymmetricTensor2<3> sqrtT_sq{fall_n::math::Tensor2<3>{sqrtT.matrix() * sqrtT.matrix()}};
-    CHECK(sqrtT_sq.is_close(T, 1e-10));
+    fall_n::math::SymmetricTensor2<3> sqrt_T_sq{fall_n::math::Tensor2<3>{sqrt_T.matrix() * sqrt_T.matrix()}};
+    CHECK(sqrt_T_sq.is_close(T, 1e-10));
 
     // pow(T, 0.5) ≈ sqrt(T)
-    auto powHalf = T.pow(0.5);
-    CHECK(powHalf.is_close(sqrtT, 1e-10));
+    auto pow_half = T.pow(0.5);
+    CHECK(pow_half.is_close(sqrt_T, 1e-10));
 }
 
 TEST_CASE("symmetric Tensor2 inverse closed form") {
@@ -515,15 +515,15 @@ TEST_CASE("symmetric Tensor2 inverse closed form") {
 
     // ── 2D: T·T⁻¹ = I ──
     fall_n::math::SymmetricTensor2<2> T2(3.0, 7.0, 1.5);
-    auto T2inv = T2.inverse();
-    Eigen::Matrix2d prod2 = T2.matrix() * T2inv.matrix();
+    auto T2_inv = T2.inverse();
+    Eigen::Matrix2d prod2 = T2.matrix() * T2_inv.matrix();
     auto I2 = Eigen::Matrix2d::Identity();
     CHECK((prod2 - I2).norm() < 1e-10);
 
     // ── 1D ──
     fall_n::math::SymmetricTensor2<1> T1(4.0);
-    auto T1inv = T1.inverse();
-    CHECK(approx(T1inv[0], 0.25));
+    auto T1_inv = T1.inverse();
+    CHECK(approx(T1_inv[0], 0.25));
 }
 
 // =============================================================================
@@ -602,8 +602,8 @@ TEST_CASE("Tensor4 contraction with shear") {
 
     // the symmetric identity maps a tensor with shear onto itself
     fall_n::math::SymmetricTensor2<3> T(1.0, 2.0, 3.0, 0.5, 0.3, 0.1);
-    const auto IsymT = fall_n::math::Tensor4<3>::symmetric_identity().contract(T);
-    CHECK(IsymT.is_close(T, 1e-14));
+    const auto Isym_T = fall_n::math::Tensor4<3>::symmetric_identity().contract(T);
+    CHECK(Isym_T.is_close(T, 1e-14));
     const auto devT = fall_n::math::Tensor4<3>::deviatoric_projector().contract(T);
     CHECK(devT.is_close(T.deviatoric(), 1e-14));
 }
@@ -625,9 +625,9 @@ TEST_CASE("Tensor4 identity tensors") {
     CHECK(volT.is_close(expected_sph, 1e-14));
 
     // Idev : T = dev(T)
-    auto devT_from_proj = Idev.contract(T);
+    auto devT_proj = Idev.contract(T);
     auto devT = T.deviatoric();
-    CHECK(devT_from_proj.is_close(devT, 1e-14));
+    CHECK(devT_proj.is_close(devT, 1e-14));
 }
 
 TEST_CASE("Tensor4 outer product") {
@@ -648,14 +648,14 @@ TEST_CASE("Tensor4 outer product") {
 TEST_CASE("polar decomposition pure rotation") {
     // Pure rotation by 45° around z-axis
     double theta = std::numbers::pi / 4.0;
-    fall_n::math::Tensor2<3> R_expected = fall_n::math::Tensor2<3>::identity();
-    R_expected(0,0) =  std::cos(theta); R_expected(0,1) = -std::sin(theta);
-    R_expected(1,0) =  std::sin(theta); R_expected(1,1) =  std::cos(theta);
+    fall_n::math::Tensor2<3> R_ref = fall_n::math::Tensor2<3>::identity();
+    R_ref(0,0) =  std::cos(theta); R_ref(0,1) = -std::sin(theta);
+    R_ref(1,0) =  std::sin(theta); R_ref(1,1) =  std::cos(theta);
 
     // For pure rotation: F = R, U = I, V = I
-    auto [R, U, V] = fall_n::math::polar_decompose(R_expected);
+    auto [R, U, V] = fall_n::math::polar_decompose(R_ref);
 
-    CHECK(R.is_close(R_expected, 1e-10));
+    CHECK(R.is_close(R_ref, 1e-10));
     CHECK(U.is_close(fall_n::math::SymmetricTensor2<3>::identity(), 1e-10));
     CHECK(V.is_close(fall_n::math::SymmetricTensor2<3>::identity(), 1e-10));
 }

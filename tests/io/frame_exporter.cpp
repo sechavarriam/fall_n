@@ -24,8 +24,8 @@
 
 namespace {
 
-using BeamElem = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
-using ShellElem = fall_n::elem::MITC4<>;
+using BeamElement = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
+using ShellElement = fall_n::elem::MITC4<>;
 
 struct BeamFixture {
     fall_n::Node<3> n0, n1;
@@ -51,15 +51,15 @@ struct BeamFixture {
         geom.set_plex_id(0);
     }
 
-    BeamElem make_element() {
-        return BeamElem{&geom, material};
+    BeamElement make_element() {
+        return BeamElement{&geom, material};
     }
 };
 
 struct MockBeamModel {
-    using element_type = BeamElem;
+    using element_type = BeamElement;
 
-    std::vector<BeamElem> elements_{};
+    std::vector<BeamElement> elements_{};
 
     const auto& elements() const noexcept { return elements_; }
     Vec displacement() const noexcept { return nullptr; }
@@ -84,15 +84,15 @@ struct ShellFixture {
         geom.set_plex_id(0);
     }
 
-    ShellElem make_element() {
-        return ShellElem{&geom, material};
+    ShellElement make_element() {
+        return ShellElement{&geom, material};
     }
 };
 
 struct MockShellModel {
-    using element_type = ShellElem;
+    using element_type = ShellElement;
 
-    std::vector<ShellElem> elements_{};
+    std::vector<ShellElement> elements_{};
 
     const auto& elements() const noexcept { return elements_; }
     Vec displacement() const noexcept { return nullptr; }

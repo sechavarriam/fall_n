@@ -36,7 +36,7 @@ double max_abs_diff(const VecA& a, const VecB& b) {
 }
 
 template <typename MatA, typename MatB>
-double max_abs_diff_m(const MatA& a, const MatB& b) {
+double max_matrix_diff(const MatA& a, const MatB& b) {
     return (a - b).cwiseAbs().maxCoeff();
 }
 
@@ -155,8 +155,8 @@ TEST_CASE("hyperelastic relations through the direct continuum interface") {
     // the kinematics overload matches the Voigt strain overload
     CHECK(max_abs_diff(svk_voigt.components(), svk_kin.components()) < 1e-12);
     CHECK(max_abs_diff(nh_voigt.components(), nh_kin.components()) < 1e-10);
-    CHECK(max_abs_diff_m(C_svk_voigt, C_svk_kin) < 1e-12);
-    CHECK(max_abs_diff_m(C_nh_voigt, C_nh_kin) < 1e-10);
+    CHECK(max_matrix_diff(C_svk_voigt, C_svk_kin) < 1e-12);
+    CHECK(max_matrix_diff(C_nh_voigt, C_nh_kin) < 1e-10);
 }
 
 TEST_CASE("hyperelastic relations through the direct spatial interface") {
@@ -189,13 +189,13 @@ TEST_CASE("hyperelastic relations through the direct spatial interface") {
     auto svk_spatial = svk.stress(kin);
     auto nh_spatial = nh.stress(kin);
 
-    auto C_svk_spatial = svk.tangent(kin);
-    auto C_nh_spatial = nh.tangent(kin);
+    auto svk_tangent = svk.tangent(kin);
+    auto nh_tangent = nh.tangent(kin);
 
     CHECK(max_abs_diff(svk_spatial.components(), sigma_svk.voigt()) < 1e-12);
     CHECK(max_abs_diff(nh_spatial.components(), sigma_nh.voigt()) < 1e-10);
-    CHECK(max_abs_diff_m(C_svk_spatial, c_svk.matrix()) < 1e-12);
-    CHECK(max_abs_diff_m(C_nh_spatial, c_nh.matrix()) < 1e-10);
+    CHECK(max_matrix_diff(svk_tangent, c_svk.matrix()) < 1e-12);
+    CHECK(max_matrix_diff(nh_tangent, c_nh.matrix()) < 1e-10);
 }
 
 TEST_CASE("erased material continuum overload") {
@@ -222,7 +222,7 @@ TEST_CASE("erased material continuum overload") {
 
     // the kinematics overload matches the Voigt strain overload
     CHECK(max_abs_diff(s_mat.components(), s_voigt.components()) < 1e-12);
-    CHECK(max_abs_diff_m(mat.tangent(kin), mat.tangent(voigt_strain)) < 1e-12);
+    CHECK(max_matrix_diff(mat.tangent(kin), mat.tangent(voigt_strain)) < 1e-12);
 }
 
 TEST_CASE("erased material spatial overload") {
@@ -247,7 +247,7 @@ TEST_CASE("erased material spatial overload") {
     auto sigma_mat = mat.stress(kin);
 
     CHECK(max_abs_diff(sigma_mat.components(), sigma_ref.voigt()) < 1e-10);
-    CHECK(max_abs_diff_m(mat.tangent(kin), c_ref.matrix()) < 1e-10);
+    CHECK(max_matrix_diff(mat.tangent(kin), c_ref.matrix()) < 1e-10);
 }
 
 TEST_CASE("kinematic formulation traits") {

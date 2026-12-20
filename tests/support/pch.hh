@@ -1,5 +1,4 @@
-#ifndef FALL_N_COMMON_PCH_HH
-#define FALL_N_COMMON_PCH_HH
+#pragma once
 
 // =============================================================================
 //  fall_n_common_pch.hh
@@ -47,5 +46,3 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
-
-#endif // FALL_N_COMMON_PCH_HH

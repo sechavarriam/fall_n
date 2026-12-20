@@ -8,8 +8,8 @@
 
 namespace {
 
-using BeamElem = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
-using ShellElem = fall_n::elem::MITC4<>;
+using BeamElement = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
+using ShellElement = fall_n::elem::MITC4<>;
 using StructuralModel = fall_n::FrameModel;
 
 // One two-node beam and one four-node shell sharing an edge.
@@ -48,13 +48,13 @@ TEST_CASE("DMPlex labels capture the mixed topology") {
     CHECK(plex_dim == 2);
     CHECK(domain.plex_dim() == 2);
 
-    PetscInt cStart = -1, cEnd = -1;
-    PetscInt vStart = -1, vEnd = -1;
-    DMPlexGetHeightStratum(domain.plex.dm, 0, &cStart, &cEnd);
-    DMPlexGetDepthStratum(domain.plex.dm, 0, &vStart, &vEnd);
+    PetscInt cell_start = -1, cell_end = -1;
+    PetscInt vertex_start = -1, vertex_end = -1;
+    DMPlexGetHeightStratum(domain.plex.dm, 0, &cell_start, &cell_end);
+    DMPlexGetDepthStratum(domain.plex.dm, 0, &vertex_start, &vertex_end);
 
-    CHECK((cEnd - cStart) == 2);
-    CHECK((vEnd - vStart) == 4);
+    CHECK((cell_end - cell_start) == 2);
+    CHECK((vertex_end - vertex_start) == 4);
 
     DMLabel point_role{nullptr};
     DMLabel topo_dim{nullptr};
@@ -113,8 +113,8 @@ TEST_CASE("structural model layout puts the DOFs on depth-zero vertices") {
     fall_n::Material<fall_n::mat::Shell3D> shell_material{shell_relation, fall_n::mat::ElasticUpdate{}};
 
     StructuralModel::container_type elements;
-    elements.emplace_back(BeamElem{std::addressof(domain.cell(0)), beam_material});
-    elements.emplace_back(ShellElem{std::addressof(domain.cell(1)), shell_material});
+    elements.emplace_back(BeamElement{std::addressof(domain.cell(0)), beam_material});
+    elements.emplace_back(ShellElement{std::addressof(domain.cell(1)), shell_material});
 
     StructuralModel model(domain, std::move(elements));
     model.setup();
@@ -123,12 +123,12 @@ TEST_CASE("structural model layout puts the DOFs on depth-zero vertices") {
     DMGetLocalSection(domain.plex.dm, &local_section);
     REQUIRE(local_section != nullptr);
 
-    PetscInt cStart = -1, cEnd = -1;
-    PetscInt vStart = -1, vEnd = -1;
-    DMPlexGetHeightStratum(domain.plex.dm, 0, &cStart, &cEnd);
-    DMPlexGetDepthStratum(domain.plex.dm, 0, &vStart, &vEnd);
-    CHECK((cEnd - cStart) == 2);
-    CHECK((vEnd - vStart) == 4);
+    PetscInt cell_start = -1, cell_end = -1;
+    PetscInt vertex_start = -1, vertex_end = -1;
+    DMPlexGetHeightStratum(domain.plex.dm, 0, &cell_start, &cell_end);
+    DMPlexGetDepthStratum(domain.plex.dm, 0, &vertex_start, &vertex_end);
+    CHECK((cell_end - cell_start) == 2);
+    CHECK((vertex_end - vertex_start) == 4);
 
     // Six DOFs on every vertex, none on the cells
     for (const auto& node : domain.nodes()) {

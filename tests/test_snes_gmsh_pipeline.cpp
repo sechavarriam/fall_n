@@ -58,14 +58,14 @@
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-static constexpr std::size_t DIM  = 3;
+static constexpr std::size_t dim  = 3;
 
 static constexpr double E_modulus   = 200.0;    // Young's modulus
 static constexpr double nu_poisson  = 0.3;      // Poisson's ratio
 static constexpr double sigma_y0    = 0.250;    // Initial yield stress (J2)
 static constexpr double H_hardening = 10.0;     // Isotropic hardening modulus
 
-static const std::string MESH_FILE =
+static const std::string mesh_file =
 #ifdef FALL_N_SOURCE_DIR
     std::string(FALL_N_SOURCE_DIR) + "/data/input/"
 #else
@@ -113,16 +113,16 @@ static double linf_relative_error(const std::vector<double>& a,
 }
 
 /// Cube face area (side = 10).
-static constexpr double FACE_AREA = 10.0 * 10.0;  // = 100
+static constexpr double face_area = 10.0 * 10.0;  // = 100
 
 /// Apply distributed uniaxial tension (in z-direction) on z = 10 face.
 /// Uses consistent nodal forces from surface Gauss quadrature:
 ///   f_I = ∫_Γ N_I(ξ,η) · t · dA
 /// The surface elements are created at runtime via create_boundary_from_plane
 /// because the mesh only has surface elements on z = 0 ("Fixed").
-template <typename ModelT>
-static void apply_z_traction(ModelT& M, double total_force) {
-    double traction_z = total_force / FACE_AREA;   // uniform traction
+template <typename ModelType>
+static void apply_z_traction(ModelType& M, double total_force) {
+    double traction_z = total_force / face_area;   // uniform traction
     auto& D = M.domain();
     if (!D.has_faces("Load_z10")) {
         D.add_plane_faces("Load_z10", 2, 10.0);
@@ -145,7 +145,7 @@ static double max_z_displacement(auto& model) {
     VecGetLocalSize(model.displacement(), &n);
     VecGetArrayRead(model.displacement(), &arr);
     double max_uz = 0.0;
-    for (PetscInt i = 2; i < n; i += DIM)  // z-component every 3 DOFs
+    for (PetscInt i = 2; i < n; i += dim)  // z-component every 3 DOFs
         max_uz = std::max(max_uz, std::abs(arr[i]));
     VecRestoreArrayRead(model.displacement(), &arr);
     return max_uz;
@@ -160,11 +160,11 @@ static double max_z_displacement(auto& model) {
 
 static std::vector<double> ref_solution_gmsh;
 
-static void test_1_gmsh_small_strain_linear() {
+static void small_linear() {
     std::cout << "\n─── Test 1: Gmsh 64×hex27 — SmallStrain + Linear Elastic ───\n";
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
@@ -198,11 +198,11 @@ static void test_1_gmsh_small_strain_linear() {
 
 // ─── TotalLagrangian + SVK on Gmsh mesh ────────────────────────────────────
 
-static void test_2_gmsh_tl_svk() {
+static void total_svk() {
     std::cout << "\n─── Test 2: Gmsh 64×hex27 — TL + SVK ───\n";
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
@@ -231,11 +231,11 @@ static void test_2_gmsh_tl_svk() {
 
 // ─── TL + SVK incremental (larger deformation) ────────────────────────────
 
-static void test_3_gmsh_tl_svk_incremental() {
+static void total_svk_steps() {
     std::cout << "\n─── Test 3: Gmsh 64×hex27 — TL + SVK incremental ───\n";
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
@@ -261,11 +261,11 @@ static void test_3_gmsh_tl_svk_incremental() {
 
 // ─── TL + Neo-Hookean incremental ─────────────────────────────────────────
 
-static void test_4_gmsh_tl_nh_incremental() {
+static void total_nh_steps() {
     std::cout << "\n─── Test 4: Gmsh 64×hex27 — TL + Neo-Hookean incremental ───\n";
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_modulus, nu_poisson);
     fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
@@ -295,14 +295,14 @@ static void test_4_gmsh_tl_nh_incremental() {
 
 // ─── UL + SVK — matches TL for small load ──────────────────────────────────
 
-static void test_5_gmsh_ul_svk() {
+static void updated_svk() {
     std::cout << "\n─── Test 5: Gmsh 64×hex27 — UL + SVK ───\n";
 
     // TL reference
     std::vector<double> tl_sol;
     {
-        fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<dim> D;
+        fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
@@ -321,8 +321,8 @@ static void test_5_gmsh_ul_svk() {
     // UL solution
     std::vector<double> ul_sol;
     {
-        fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<dim> D;
+        fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
@@ -349,11 +349,11 @@ static void test_5_gmsh_ul_svk() {
 
 // ─── UL + NH incremental (larger deformation) ─────────────────────────────
 
-static void test_6_gmsh_ul_nh_incremental() {
+static void updated_nh_steps() {
     std::cout << "\n─── Test 6: Gmsh 64×hex27 — UL + Neo-Hookean incremental ───\n";
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_modulus, nu_poisson);
     fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
@@ -383,11 +383,11 @@ static void test_6_gmsh_ul_nh_incremental() {
 
 // ─── SmallStrain + J2 Von Mises: beyond yield point ───────────────────────
 
-static void test_7_gmsh_j2_small_strain() {
+static void j2_small_strain() {
     std::cout << "\n─── Test 7: Gmsh 64×hex27 — SmallStrain + J2 Plasticity ───\n";
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     fall_n::mat::J2Material3D j2_inst{{.E = E_modulus, .nu = nu_poisson, .sigma_y = sigma_y0,
                                               .H = H_hardening}};
@@ -427,11 +427,11 @@ static void test_7_gmsh_j2_small_strain() {
 
 // ─── TL + J2 Von Mises incremental (geometrically + materially nonlinear) ──
 
-static void test_8_gmsh_tl_j2_incremental() {
+static void total_j2_steps() {
     std::cout << "\n─── Test 8: Gmsh 64×hex27 — TL + J2 incremental ───\n";
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     fall_n::mat::J2Material3D j2_inst{{.E = E_modulus, .nu = nu_poisson, .sigma_y = sigma_y0,
                                               .H = H_hardening}};
@@ -463,14 +463,14 @@ static void test_8_gmsh_tl_j2_incremental() {
 //    (b) J2 plasticity  — larger displacement (already from test 7)
 //  Verify the plastic solution is measurably softer.
 
-static void test_9_elastic_vs_plastic() {
+static void elastic_plastic() {
     std::cout << "\n─── Test 9: Elastic vs Plastic cross-validation ───\n";
 
     // (a) Elastic reference at F = 100
     double max_uz_elastic = 0.0;
     {
-        fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<dim> D;
+        fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
         fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
@@ -488,8 +488,8 @@ static void test_9_elastic_vs_plastic() {
     // (b) Plastic at same load (20 increments)
     double max_uz_plastic = 0.0;
     {
-        fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<dim> D;
+        fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         fall_n::mat::J2Material3D j2_inst{{.E = E_modulus, .nu = nu_poisson,
                                                   .sigma_y = sigma_y0, .H = H_hardening}};
@@ -542,19 +542,19 @@ int main(int argc, char** args) {
                   << "============================================================\n";
 
         // Step 1: Multi-element Gmsh + SNES (hyperelastic)
-        test_1_gmsh_small_strain_linear();
-        test_2_gmsh_tl_svk();
-        test_3_gmsh_tl_svk_incremental();
-        test_4_gmsh_tl_nh_incremental();
+        small_linear();
+        total_svk();
+        total_svk_steps();
+        total_nh_steps();
 
         // Step 2: UpdatedLagrangian → SNES
-        test_5_gmsh_ul_svk();
-        test_6_gmsh_ul_nh_incremental();
+        updated_svk();
+        updated_nh_steps();
 
         // Step 3: Plasticity + SNES incremental
-        test_7_gmsh_j2_small_strain();
-        test_8_gmsh_tl_j2_incremental();
-        test_9_elastic_vs_plastic();
+        j2_small_strain();
+        total_j2_steps();
+        elastic_plastic();
 
         std::cout << "\n============================================================\n"
                   << " Results: " << passed << " passed, "

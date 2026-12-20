@@ -70,7 +70,7 @@ struct RevertingLaw {
 };
 
 /// Instance of a RevertingLaw that stores α.
-struct SiteWithRevert {
+struct RevertibleSite {
     RevertingLaw& law();
     double& algorithmic_state();
 };
@@ -138,7 +138,7 @@ static_assert(!mat::KinematicTangent<mat::ElasticUpdate, Section3, 3>);
 static_assert(mat::KinematicCommit<mat::ElasticUpdate, Solid, 3>);
 static_assert(!mat::KinematicCommit<mat::ElasticUpdate, Section3, 3>);
 
-static_assert(mat::RevertingSite<SiteWithRevert>);
+static_assert(mat::RevertingSite<RevertibleSite>);
 static_assert(!mat::RevertingSite<Steel>);
 
 // Section properties; the elastic sections assert theirs in their headers.

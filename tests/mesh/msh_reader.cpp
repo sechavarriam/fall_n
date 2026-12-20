@@ -22,7 +22,7 @@ namespace {
 const std::string format_section = "$MeshFormat\n4.1 0 8\n$EndMeshFormat\n";
 
 // No physical groups, one volume entity with tag 1.
-const std::string names_and_entities =
+const std::string entities_section =
     "$PhysicalNames\n0\n$EndPhysicalNames\n"
     "$Entities\n0 0 0 1\n1 0 0 0 1 1 1 0 0\n$EndEntities\n";
 
@@ -62,7 +62,7 @@ TEST_CASE("sections the file omits stay absent") {
 
 TEST_CASE("sections the file has are read") {
     const auto path = write_mesh(
-        "full.msh", format_section + names_and_entities + nodes_section + hexahedron);
+        "full.msh", format_section + entities_section + nodes_section + hexahedron);
     const fall_n::mesh::msh::detail::Reader reader(path);
     REQUIRE(reader.names.has_value());
     REQUIRE(reader.entities.has_value());
@@ -86,7 +86,7 @@ TEST_CASE("a malformed number is rejected instead of read as garbage") {
 
 TEST_CASE("the builder reads a hexahedron") {
     const auto path = write_mesh(
-        "hexahedron.msh", format_section + names_and_entities + nodes_section + hexahedron);
+        "hexahedron.msh", format_section + entities_section + nodes_section + hexahedron);
     fall_n::Domain<3> domain;
     fall_n::mesh::msh::DomainBuilder builder(path, domain);
     CHECK(domain.num_cells() == 1);
@@ -96,7 +96,7 @@ TEST_CASE("the builder reads a hexahedron") {
 TEST_CASE("the builder rejects a cell type it cannot build") {
     // Gmsh type 6 is the six-node prism, which the builder has no element for.
     const auto path = write_mesh(
-        "prism.msh", format_section + names_and_entities + nodes_section
+        "prism.msh", format_section + entities_section + nodes_section
                          + elements_section(6, "1 2 3 5 6 7"));
     fall_n::Domain<3> domain;
     CHECK_THROWS_KIND(fall_n::mesh::msh::DomainBuilder(path, domain),
@@ -179,7 +179,7 @@ TEST_CASE("physical groups of different dimensions may share a tag") {
 }
 
 TEST_CASE("CRLF line ends read like LF line ends") {
-    std::string text = format_section + names_and_entities + nodes_section + hexahedron;
+    std::string text = format_section + entities_section + nodes_section + hexahedron;
     std::string crlf;
     for (char c : text) {
         if (c == '\n') crlf += '\r';
@@ -209,7 +209,7 @@ TEST_CASE("files and records the reader cannot read are rejected") {
 
     fall_n::Domain<3> domain;
     const auto short_record = write_mesh(
-        "short.msh", format_section + names_and_entities + nodes_section
+        "short.msh", format_section + entities_section + nodes_section
                          + elements_section(5, "1 2 3 4 5 6 7"));
     CHECK_THROWS_KIND(fall_n::mesh::msh::DomainBuilder(short_record, domain),
                       fall_n::ErrorKind::input);

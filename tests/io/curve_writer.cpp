@@ -22,8 +22,8 @@ constexpr bool approx(double a, double b, double tol = 1.0e-9) {
     return std::abs(a - b) <= tol * (1.0 + std::abs(b));
 }
 
-template <typename StrainT>
-void append_linear_segment(std::vector<StrainT>& out,
+template <typename StrainType>
+void append_linear_segment(std::vector<StrainType>& out,
                            double start,
                            double end,
                            int subdivisions)
@@ -35,7 +35,7 @@ void append_linear_segment(std::vector<StrainT>& out,
         }
 
         const double t = static_cast<double>(i) / static_cast<double>(subdivisions);
-        StrainT strain;
+        StrainType strain;
         strain.set_components(start + (end - start) * t);
         out.push_back(strain);
     }
@@ -77,7 +77,7 @@ std::vector<fall_n::mat::CurveSample> sample_menegotto_curve() {
         steel, protocol, strain_scalar, stress_scalar);
 }
 
-std::vector<fall_n::mat::CurveSample> sample_kent_park_curve() {
+std::vector<fall_n::mat::CurveSample> kent_park_curve() {
     fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{{
             .fc = 30.0, .ft = 3.0}};
 
@@ -108,7 +108,7 @@ std::vector<fall_n::mat::CurveSample> sample_j2_curve() {
 
 TEST_CASE("material protocol sampling") {
     const auto steel_curve = sample_menegotto_curve();
-    const auto concrete_curve = sample_kent_park_curve();
+    const auto concrete_curve = kent_park_curve();
     const auto j2_curve = sample_j2_curve();
 
     REQUIRE(!steel_curve.empty());
@@ -143,7 +143,7 @@ TEST_CASE("VTK curve writer round trip") {
     const auto output_dir = fall_n::test::out_dir("io.curve_writer");
     const auto prefix = output_dir / "material_hysteresis_curves";
     const auto index_path = output_dir / "material_hysteresis_curves_index.csv";
-    const auto chart_script_path =
+    const auto chart_path =
         output_dir / "material_hysteresis_curves_paraview_chart.py";
 
     std::vector<fall_n::io::vtk::Curve> curves;
@@ -157,7 +157,7 @@ TEST_CASE("VTK curve writer round trip") {
         .name = "kent_park_cyclic",
         .x_name = "strain",
         .y_name = "stress",
-        .samples = sample_kent_park_curve(),
+        .samples = kent_park_curve(),
     });
     curves.push_back({
         .name = "j2_backbone",
@@ -171,7 +171,7 @@ TEST_CASE("VTK curve writer round trip") {
     writer.write_all(curves, prefix.string());
 
     CHECK(std::filesystem::exists(index_path));
-    CHECK(std::filesystem::exists(chart_script_path));
+    CHECK(std::filesystem::exists(chart_path));
     const auto steel_path = output_dir / "material_hysteresis_curves_menegotto_cyclic.vtt";
     const auto concrete_path = output_dir / "material_hysteresis_curves_kent_park_cyclic.vtt";
     const auto j2_path = output_dir / "material_hysteresis_curves_j2_backbone.vtt";
@@ -205,7 +205,7 @@ TEST_CASE("VTK curve writer round trip") {
     CHECK(approx(path_parameter->GetComponent(0, 0),
                  curves[0].samples.front().path_parameter));
 
-    std::ifstream chart_script(chart_script_path);
+    std::ifstream chart_script(chart_path);
     CHECK(static_cast<bool>(chart_script));
     const std::string script_text{
         std::istreambuf_iterator<char>(chart_script),

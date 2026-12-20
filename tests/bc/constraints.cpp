@@ -31,23 +31,23 @@ constexpr bool approx(double a, double b, double tol = 1e-10) {
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const std::string MESH = fall_n::test::data("beam_box.msh").string();
+const std::string mesh_file = fall_n::test::data("beam_box.msh").string();
 
-constexpr std::size_t DIM  = 3;
+constexpr std::size_t dim  = 3;
 
 // Material
 constexpr double E_mod = 200.0;
 constexpr double nu    = 0.3;
 
 // Geometry: beam [0,10] × [0,0.4] × [0,0.8]
-constexpr double X_FIXED = 0.0;
-constexpr double X_TIP   = 10.0;
+constexpr double x_fixed = 0.0;
+constexpr double x_tip   = 10.0;
 
 using BeamModel = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
 
 // Largest |u_i| over the local solution vector.
-template <typename ModelT>
-double max_abs_displacement(ModelT& M) {
+template <typename ModelType>
+double max_abs_displacement(ModelType& M) {
     const PetscScalar* arr; PetscInt n;
     VecGetLocalSize(M.displacement(), &n);
     VecGetArrayRead(M.displacement(), &arr);
@@ -58,10 +58,10 @@ double max_abs_displacement(ModelT& M) {
 }
 
 // First node on the x = X_FIXED plane, or node 0 if none.
-std::size_t first_node_on_fixed_plane(const fall_n::Domain<DIM>& D) {
+std::size_t first_fixed_node(const fall_n::Domain<dim>& D) {
     std::size_t nid = 0;
     for (const auto& node : D.nodes()) {
-        if (std::abs(node.coord(0) - X_FIXED) < 1e-6) { nid = node.id(); break; }
+        if (std::abs(node.coord(0) - x_fixed) < 1e-6) { nid = node.id(); break; }
     }
     return nid;
 }
@@ -244,8 +244,8 @@ TEST_CASE("fix(node) replaces an earlier partial constraint") {
 }
 
 TEST_CASE("constrain a single DOF") {
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder b(MESH, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
@@ -256,7 +256,7 @@ TEST_CASE("constrain a single DOF") {
     std::size_t test_node_id = 0;
     bool found = false;
     for (const auto& node : D.nodes()) {
-        if (std::abs(node.coord(0) - X_FIXED) < 1e-6) {
+        if (std::abs(node.coord(0) - x_fixed) < 1e-6) {
             test_node_id = node.id();
             found = true;
             break;
@@ -274,15 +274,15 @@ TEST_CASE("constrain a single DOF") {
 }
 
 TEST_CASE("constrain several DOFs of one node") {
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder b(MESH, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
 
-    const std::size_t nid = first_node_on_fixed_plane(D);
+    const std::size_t nid = first_fixed_node(D);
 
     // Constrain DOFs 0 and 2 individually, not DOF 1
     M.prescribe(nid, 0, 0.0);
@@ -295,15 +295,15 @@ TEST_CASE("constrain several DOFs of one node") {
 }
 
 TEST_CASE("non-zero prescribed DOF value") {
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder b(MESH, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
 
-    const std::size_t nid = first_node_on_fixed_plane(D);
+    const std::size_t nid = first_fixed_node(D);
 
     M.prescribe(nid, 0, 0.005);  // Impose u_x = 0.005
 
@@ -313,15 +313,15 @@ TEST_CASE("non-zero prescribed DOF value") {
 }
 
 TEST_CASE("constraining a DOF again updates its value") {
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder b(MESH, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
 
-    const std::size_t nid = first_node_on_fixed_plane(D);
+    const std::size_t nid = first_fixed_node(D);
 
     M.prescribe(nid, 0, 0.001);
     M.prescribe(nid, 0, 0.002);
@@ -336,8 +336,8 @@ TEST_CASE("constraining a DOF again updates its value") {
 // =============================================================================
 
 TEST_CASE("constrain_dof_where on a plane") {
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder b(MESH, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
@@ -346,17 +346,17 @@ TEST_CASE("constrain_dof_where on a plane") {
 
     std::size_t n_on_plane = 0;
     for (const auto& node : D.nodes())
-        if (std::abs(node.coord(0) - X_FIXED) < 1e-6) ++n_on_plane;
+        if (std::abs(node.coord(0) - x_fixed) < 1e-6) ++n_on_plane;
 
     // Constrain only u_x (DOF 0) on the x=0 plane
-    M.prescribe(fall_n::bc::OnPlane{0, X_FIXED}, 0, 0.0);
+    M.prescribe(fall_n::bc::OnPlane{0, x_fixed}, 0, 0.0);
 
     CHECK(M.num_constraints() == n_on_plane);
 
     // DOF 0 constrained, DOFs 1 and 2 free on every node of the plane
     bool all_correct = true;
     for (const auto& node : D.nodes()) {
-        if (std::abs(node.coord(0) - X_FIXED) < 1e-6) {
+        if (std::abs(node.coord(0) - x_fixed) < 1e-6) {
             if (!M.is_constrained(node.id(), 0)) all_correct = false;
             if (M.is_constrained(node.id(), 1))  all_correct = false;
             if (M.is_constrained(node.id(), 2))  all_correct = false;
@@ -366,8 +366,8 @@ TEST_CASE("constrain_dof_where on a plane") {
 }
 
 TEST_CASE("fix on a selector fixes all DOFs") {
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder b(MESH, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
@@ -376,17 +376,17 @@ TEST_CASE("fix on a selector fixes all DOFs") {
 
     std::size_t n_on_plane = 0;
     for (const auto& node : D.nodes())
-        if (std::abs(node.coord(0) - X_FIXED) < 1e-6) ++n_on_plane;
+        if (std::abs(node.coord(0) - x_fixed) < 1e-6) ++n_on_plane;
 
     // Clamp all DOFs at x=0
-    M.fix(fall_n::bc::OnPlane{0, X_FIXED});
+    M.fix(fall_n::bc::OnPlane{0, x_fixed});
 
     // Three constrained DOFs per node
     CHECK(M.num_constraints() == n_on_plane * 3);
 
     bool all_correct = true;
     for (const auto& node : D.nodes()) {
-        if (std::abs(node.coord(0) - X_FIXED) < 1e-6) {
+        if (std::abs(node.coord(0) - x_fixed) < 1e-6) {
             if (!M.is_constrained(node.id(), 0)) all_correct = false;
             if (!M.is_constrained(node.id(), 1)) all_correct = false;
             if (!M.is_constrained(node.id(), 2)) all_correct = false;
@@ -396,8 +396,8 @@ TEST_CASE("fix on a selector fixes all DOFs") {
 }
 
 TEST_CASE("prescribe on a selector with one value per DOF") {
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder b(MESH, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
@@ -406,11 +406,11 @@ TEST_CASE("prescribe on a selector with one value per DOF") {
 
     // Impose u = (0.01, 0.0, -0.01) at the tip x=10
     std::array<double, 3> imposed = {0.01, 0.0, -0.01};
-    M.prescribe(fall_n::bc::OnPlane{0, X_TIP}, imposed);
+    M.prescribe(fall_n::bc::OnPlane{0, x_tip}, imposed);
 
     bool all_correct = true;
     for (const auto& node : D.nodes()) {
-        if (std::abs(node.coord(0) - X_TIP) < 1e-6) {
+        if (std::abs(node.coord(0) - x_tip) < 1e-6) {
             if (!approx(M.prescribed_value(node.id(), 0), 0.01))  all_correct = false;
             if (!approx(M.prescribed_value(node.id(), 1), 0.0))   all_correct = false;
             if (!approx(M.prescribed_value(node.id(), 2), -0.01)) all_correct = false;
@@ -420,8 +420,8 @@ TEST_CASE("prescribe on a selector with one value per DOF") {
 }
 
 TEST_CASE("lambda selector constraint") {
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder b(MESH, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
@@ -437,21 +437,21 @@ TEST_CASE("lambda selector constraint") {
     CHECK(M.num_constraints() > 0);
 
     // No constraint off the bottom face
-    bool no_false_positive = true;
+    bool bottom_only = true;
     for (const auto& node : D.nodes()) {
         if (std::abs(node.coord(2)) > 1e-6) {
             if (M.is_constrained(node.id())) {
-                no_false_positive = false;
+                bottom_only = false;
                 break;
             }
         }
     }
-    CHECK(no_false_positive);
+    CHECK(bottom_only);
 }
 
 TEST_CASE("composite selector constraint") {
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder b(MESH, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
@@ -484,16 +484,16 @@ TEST_CASE("roller support deflects more than a clamped support") {
     // Clamped: fix all DOFs at x=0
     double max_u_clamped;
     {
-        fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::DomainBuilder b(MESH, D);
+        fall_n::Domain<dim> D;
+        fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
         fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
         fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
         BeamModel M{D, mat};
 
-        M.fix(fall_n::bc::OnPlane{0, X_FIXED});
+        M.fix(fall_n::bc::OnPlane{0, x_fixed});
         M.setup();
 
-        D.add_plane_faces("Load", 0, X_TIP);
+        D.add_plane_faces("Load", 0, x_tip);
         M.apply_surface_traction("Load", 0.0, 0.05, -0.05);
 
         fall_n::LinearAnalysis solver{M};
@@ -505,13 +505,13 @@ TEST_CASE("roller support deflects more than a clamped support") {
     // Roller: fix only u_x at x=0
     double max_u_roller;
     {
-        fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::DomainBuilder b(MESH, D);
+        fall_n::Domain<dim> D;
+        fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
         fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
         fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
         BeamModel M{D, mat};
 
-        M.prescribe(fall_n::bc::OnPlane{0, X_FIXED}, 0, 0.0);
+        M.prescribe(fall_n::bc::OnPlane{0, x_fixed}, 0, 0.0);
         // Remove rigid body modes: fix u_y and u_z at the origin ...
         auto at_origin = fall_n::bc::select_both(fall_n::bc::OnPlane{0, 0.0},
             fall_n::bc::select_both(fall_n::bc::OnPlane{1, 0.0},
@@ -525,7 +525,7 @@ TEST_CASE("roller support deflects more than a clamped support") {
         M.prescribe(at_z_top, 1, 0.0);
         M.setup();
 
-        D.add_plane_faces("Load", 0, X_TIP);
+        D.add_plane_faces("Load", 0, x_tip);
         M.apply_surface_traction("Load", 0.0, 0.05, -0.05);
 
         fall_n::LinearAnalysis solver{M};
@@ -713,17 +713,17 @@ TEST_CASE("LinearAnalysis gives the same field when solved twice") {
 }
 
 TEST_CASE("ModelState capture after a linear solve") {
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder b(MESH, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
-    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = X_FIXED});
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = x_fixed});
     M.setup();
 
-    D.add_plane_faces("Load", 0, X_TIP);
+    D.add_plane_faces("Load", 0, x_tip);
     M.apply_surface_traction("Load", 0.0, 0.05, -0.05);
 
     fall_n::LinearAnalysis solver{M};
@@ -748,17 +748,17 @@ TEST_CASE("ModelState capture after a linear solve") {
     CHECK(has_nonzero_disp);
 
     // Some stress is non-zero.
-    bool has_nonzero_stress = false;
+    bool has_stress = false;
     for (const auto& ed : state.elements) {
         for (const auto& gp : ed.points) {
             for (double s : gp.stress) {
-                if (std::abs(s) > 1e-12) { has_nonzero_stress = true; break; }
+                if (std::abs(s) > 1e-12) { has_stress = true; break; }
             }
-            if (has_nonzero_stress) break;
+            if (has_stress) break;
         }
-        if (has_nonzero_stress) break;
+        if (has_stress) break;
     }
-    CHECK(has_nonzero_stress);
+    CHECK(has_stress);
 
     // Node IDs are sequential and match the domain.
     bool ids_match = true;
@@ -776,18 +776,18 @@ TEST_CASE("ModelState capture after a linear solve") {
 // =============================================================================
 
 TEST_CASE("fix on a plane clamps all DOFs") {
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder b(MESH, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
 
-    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = X_FIXED});
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = x_fixed});
     M.setup();
 
-    D.add_plane_faces("Load", 0, X_TIP);
+    D.add_plane_faces("Load", 0, x_tip);
     M.apply_surface_traction("Load", 0.0, 0.05, -0.05);
 
     fall_n::LinearAnalysis solver{M};

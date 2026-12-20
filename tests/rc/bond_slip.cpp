@@ -11,7 +11,7 @@
 
 namespace {
 
-bool near(double a, double b, double tol)
+bool within_tol(double a, double b, double tol)
 {
     return std::abs(a - b) <= tol;
 }
@@ -25,8 +25,8 @@ TEST_CASE("default penalty law is linear")
     const double gap = 1.2e-4;
     const auto response = law.evaluate(gap, alpha);
 
-    CHECK(near(response.force, alpha * gap, 1.0e-12));
-    CHECK(near(response.tangent, alpha, 1.0e-12));
+    CHECK(within_tol(response.force, alpha * gap, 1.0e-12));
+    CHECK(within_tol(response.tangent, alpha, 1.0e-12));
 }
 
 TEST_CASE("bond-slip regularization softens an odd force law")
@@ -43,17 +43,17 @@ TEST_CASE("bond-slip regularization softens an odd force law")
     const auto origin = law.evaluate(0.0, alpha);
     const auto positive = law.evaluate(large_gap, alpha);
     const auto negative = law.evaluate(-large_gap, alpha);
-    const auto small = law.evaluate(small_gap, alpha);
+    const auto small_response = law.evaluate(small_gap, alpha);
 
     // Zero force at zero slip, initial tangent equal to the penalty.
-    CHECK(near(origin.force, 0.0, 1.0e-14));
-    CHECK(near(origin.tangent, alpha, 1.0e-9));
+    CHECK(within_tol(origin.force, 0.0, 1.0e-14));
+    CHECK(within_tol(origin.tangent, alpha, 1.0e-9));
     // Tangent softens but stays positive; force is odd in the gap.
     CHECK(positive.tangent < alpha);
     CHECK(positive.tangent > 0.0);
-    CHECK(near(positive.force, -negative.force, 1.0e-9));
+    CHECK(within_tol(positive.force, -negative.force, 1.0e-9));
     // Small-slip secant stays close to the initial penalty.
-    CHECK(std::abs(small.force / small_gap - alpha) < 5.0);
+    CHECK(std::abs(small_response.force / small_gap - alpha) < 5.0);
 
     const double h = 1.0e-7;
     const auto plus = law.evaluate(large_gap + h, alpha);
@@ -83,7 +83,7 @@ TEST_CASE("adaptive bond-slip regularization grows the reference and degrades th
     const auto large = law.evaluate(large_gap, alpha);
 
     // Initial reference kept at tiny slip, enlarged at large slip.
-    CHECK(near(small_state.slip_scale, law.slip_scale, 1.0e-8));
+    CHECK(within_tol(small_state.slip_scale, law.slip_scale, 1.0e-8));
     CHECK(large_state.slip_scale > law.slip_scale);
     CHECK(large_state.residual_ratio <
           law.residual_ratio);
@@ -126,5 +126,5 @@ TEST_CASE("the 20-node shape functions of the ties interpolate the nodes and sum
     for (const auto& a : nodes) {
         sum += fall_n::rc::detail::hex20_shape(a, point);
     }
-    CHECK(near(sum, 1.0, 1.0e-14));
+    CHECK(within_tol(sum, 1.0, 1.0e-14));
 }

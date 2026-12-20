@@ -27,7 +27,7 @@ namespace {
 
 using BeamN4 = fall_n::elem::TimoshenkoBeam<4>;
 
-struct InclinedBeamN4Fixture {
+struct InclinedFixture {
     fall_n::Node<3> n0, n1, n2, n3;
     fall_n::mesh::Lagrange<3, 4> element;
     fall_n::gauss::Lobatto<3> integrator;  // xi = -1, 0, +1, as in the building
@@ -45,7 +45,7 @@ struct InclinedBeamN4Fixture {
     static constexpr double x0 = 1.0, y0 = 2.0, z0 = 0.5;
     static constexpr double dx = 1.2, dy = 0.9, dz = 2.4;  // inclined axis
 
-    InclinedBeamN4Fixture()
+    InclinedFixture()
         : n0{0, x0, y0, z0}
         , n1{1, x0 + dx / 3.0, y0 + dy / 3.0, z0 + dz / 3.0}
         , n2{2, x0 + 2.0 * dx / 3.0, y0 + 2.0 * dy / 3.0, z0 + 2.0 * dz / 3.0}
@@ -140,7 +140,7 @@ void export_state(const SingleBeamModel& model,
 
 TEST_CASE("beam surface and sections carry the displacement of the beam")
 {
-    InclinedBeamN4Fixture fx;
+    InclinedFixture fx;
     SingleBeamModel model;
     model.elements_.emplace_back(fx.make_element());
     const auto beam = fx.make_element();

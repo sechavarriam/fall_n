@@ -31,7 +31,7 @@ double max_abs_difference(const A& a, const B& b)
     return worst;
 }
 
-auto sparse_from_dense(const Eigen::MatrixXd& A) -> Eigen::SparseMatrix<double>
+auto to_sparse(const Eigen::MatrixXd& A) -> Eigen::SparseMatrix<double>
 {
     Eigen::SparseMatrix<double> sparse = A.sparseView(0.0, 0.0);
     sparse.makeCompressed();
@@ -345,8 +345,8 @@ TEST_CASE("sparse Schur operator matches the dense contraction") {
         K_cc * T - K_cf * K_ff.ldlt().solve(K_fc * T);
 
     auto sparse_result = fall_n::math::apply_condensed_operator(
-        sparse_from_dense(K_ff),
-        sparse_from_dense(K_cf),
+        to_sparse(K_ff),
+        to_sparse(K_cf),
         K_fc * T,
         K_cc * T);
 
@@ -383,15 +383,15 @@ TEST_CASE("sparse Schur workspace reuses the symbolic factorization") {
         workspace;
 
     const auto first = fall_n::math::apply_condensed_operator(
-        sparse_from_dense(K_ff_1),
-        sparse_from_dense(K_cf),
+        to_sparse(K_ff_1),
+        to_sparse(K_cf),
         K_fc_times_T,
         K_cc_times_T,
         1.0e-8,
         &workspace);
     const auto second = fall_n::math::apply_condensed_operator(
-        sparse_from_dense(K_ff_2),
-        sparse_from_dense(K_cf),
+        to_sparse(K_ff_2),
+        to_sparse(K_cf),
         K_fc_times_T,
         K_cc_times_T,
         1.0e-8,

@@ -208,7 +208,7 @@ Eigen::MatrixXd numerical_tangent(
 
 /// Numerical dW/du via central differences (energy gradient).
 template <std::size_t dim, typename Model>
-Eigen::VectorXd numerical_energy_gradient(
+Eigen::VectorXd numerical_gradient(
     const GradT<dim>& grad,
     std::size_t ndof,
     const Eigen::VectorXd& u_e,
@@ -544,7 +544,7 @@ TEST_CASE("internal force is the gradient of the stored energy") {
         u << 0.0, 0.15;
 
         auto [f_a, K, W, E, S, F] = compute_gp<1>(grad, 1, u, svk);
-        auto dW_num = numerical_energy_gradient<1>(grad, 1, u, svk);
+        auto dW_num = numerical_gradient<1>(grad, 1, u, svk);
 
         double err = (f_a - dW_num).cwiseAbs().maxCoeff();
         CHECK(err < 1e-6);
@@ -560,7 +560,7 @@ TEST_CASE("internal force is the gradient of the stored energy") {
              0.005, -0.01, 0.015;
 
         auto [f_a, K, W, E, S, F] = compute_gp<3>(grad, 3, u, nh);
-        auto dW_num = numerical_energy_gradient<3>(grad, 3, u, nh);
+        auto dW_num = numerical_gradient<3>(grad, 3, u, nh);
 
         double err = (f_a - dW_num).cwiseAbs().maxCoeff();
         CHECK(err < 1e-5);
