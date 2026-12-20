@@ -135,14 +135,6 @@ double tip_uz(const BeamModel& model, std::size_t node_id) {
 } // namespace
 
 TEST_CASE("RC fiber cantilever converges with incremental SNES") {
-    PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
-    PetscOptionsSetValue(nullptr, "-pc_type", "lu");
-    PetscOptionsSetValue(nullptr, "-snes_type", "newtonls");
-    PetscOptionsSetValue(nullptr, "-snes_linesearch_type", "bt");
-    PetscOptionsSetValue(nullptr, "-snes_rtol", "1e-8");
-    PetscOptionsSetValue(nullptr, "-snes_atol", "1e-9");
-    PetscOptionsSetValue(nullptr, "-snes_max_it", "40");
-
     fall_n::Domain<3> domain;
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, LENGTH, 0.0, 0.0);

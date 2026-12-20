@@ -25,7 +25,9 @@
 //
 // The test cases run in file order and share results: the reference
 // solution of the first case and the large-load displacements used by the
-// final cross-check. Each case sets the direct LU solver options first.
+// final cross-check. Every solve uses the default profile of NonlinearAnalysis
+// (Newton with backtracking, direct LU), and each case first asks PETSc to
+// print the converged reason of every SNES solve.
 
 #include <cmath>
 #include <vector>
@@ -75,22 +77,9 @@ static constexpr double large_load = 50.0;
 //  Helpers
 // =============================================================================
 
-/// Direct LU solver and SNES settings used by every case.
-///   -ksp_type preonly           → skip iterative KSP, use direct factorisation
-///   -pc_type lu                 → LU factorisation
-///   -snes_rtol 1e-8             → relative residual tolerance for SNES
-///   -snes_atol 1e-10            → absolute residual tolerance
-///   -snes_max_it 50             → max Newton iterations per solve
-///   -snes_converged_reason      → print convergence reason
-///   -snes_linesearch_type basic → full Newton step (no line search scaling)
-static void set_direct_solver_options() {
-    PetscOptionsSetValue(nullptr, "-ksp_type",          "preonly");
-    PetscOptionsSetValue(nullptr, "-pc_type",           "lu");
-    PetscOptionsSetValue(nullptr, "-snes_rtol",         "1e-8");
-    PetscOptionsSetValue(nullptr, "-snes_atol",         "1e-10");
-    PetscOptionsSetValue(nullptr, "-snes_max_it",       "50");
+/// Prints the converged reason of every SNES solve (-snes_converged_reason).
+static void print_converged_reasons() {
     PetscOptionsSetValue(nullptr, "-snes_converged_reason", nullptr);
-    PetscOptionsSetValue(nullptr, "-snes_linesearch_type",  "basic");
 }
 
 /// Extract the full solution vector from a model into a std::vector.
@@ -162,7 +151,7 @@ static void apply_z_traction(ModelT& M, double total_force) {
 static std::vector<double> ref_solution;  // SmallStrain reference
 
 TEST_CASE("small-strain linear elastic reference") {
-    set_direct_solver_options();
+    print_converged_reasons();
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
@@ -214,7 +203,7 @@ TEST_CASE("small-strain linear elastic reference") {
 // -----------------------------------------------------------------------------
 
 TEST_CASE("Gauss point strains and stresses of the reference case") {
-    set_direct_solver_options();
+    print_converged_reasons();
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
@@ -286,7 +275,7 @@ TEST_CASE("Gauss point strains and stresses of the reference case") {
 // -----------------------------------------------------------------------------
 
 TEST_CASE("total-Lagrangian SVK matches small strain for a small load") {
-    set_direct_solver_options();
+    print_converged_reasons();
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
@@ -323,7 +312,7 @@ TEST_CASE("total-Lagrangian SVK matches small strain for a small load") {
 // -----------------------------------------------------------------------------
 
 TEST_CASE("total-Lagrangian Neo-Hookean matches small strain for a small load") {
-    set_direct_solver_options();
+    print_converged_reasons();
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
@@ -361,7 +350,7 @@ TEST_CASE("total-Lagrangian Neo-Hookean matches small strain for a small load") 
 // -----------------------------------------------------------------------------
 
 TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {
-    set_direct_solver_options();
+    print_converged_reasons();
 
     // TL reference
     std::vector<double> tl_sol;
@@ -419,7 +408,7 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {
 // -----------------------------------------------------------------------------
 
 TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean") {
-    set_direct_solver_options();
+    print_converged_reasons();
 
     // TL reference
     std::vector<double> tl_sol;
@@ -480,7 +469,7 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean") 
 static double svk_large_uz = 0.0;   // used by the cross-check case
 
 TEST_CASE("total-Lagrangian SVK converges incrementally under a large load") {
-    set_direct_solver_options();
+    print_converged_reasons();
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
@@ -519,7 +508,7 @@ TEST_CASE("total-Lagrangian SVK converges incrementally under a large load") {
 static double nh_large_uz = 0.0;   // used by the cross-check case
 
 TEST_CASE("total-Lagrangian Neo-Hookean converges incrementally under a large load") {
-    set_direct_solver_options();
+    print_converged_reasons();
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
@@ -560,7 +549,7 @@ TEST_CASE("total-Lagrangian Neo-Hookean converges incrementally under a large lo
 static double j2_uz = 0.0;
 
 TEST_CASE("J2 plasticity deforms more than the elastic solution") {
-    set_direct_solver_options();
+    print_converged_reasons();
 
     double load = 5.0;
 
@@ -624,7 +613,7 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
 // -----------------------------------------------------------------------------
 
 TEST_CASE("bisection recovers a large total-Lagrangian SVK step") {
-    set_direct_solver_options();
+    print_converged_reasons();
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);

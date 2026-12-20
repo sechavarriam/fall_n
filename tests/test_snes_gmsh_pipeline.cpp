@@ -528,15 +528,9 @@ static void test_9_elastic_vs_plastic() {
 int main(int argc, char** args) {
     PetscInitialize(&argc, &args, nullptr, nullptr);
 
-    // Configure SNES for direct solver (deterministic, moderate-size problem)
-    PetscOptionsSetValue(nullptr, "-ksp_type",  "preonly");
-    PetscOptionsSetValue(nullptr, "-pc_type",   "lu");
-    PetscOptionsSetValue(nullptr, "-snes_rtol", "1e-8");
-    PetscOptionsSetValue(nullptr, "-snes_atol", "1e-10");
-    PetscOptionsSetValue(nullptr, "-snes_max_it", "100");
+    // The solves use the default profile of NonlinearAnalysis (Newton with backtracking,
+    // direct LU); print the converged reason of every SNES solve.
     PetscOptionsSetValue(nullptr, "-snes_converged_reason", nullptr);
-    // Full Newton step (basic line search) — critical for plasticity
-    PetscOptionsSetValue(nullptr, "-snes_linesearch_type", "basic");
 
     {
         std::cout << "============================================================\n"

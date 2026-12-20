@@ -3,7 +3,8 @@
 //
 // Mesh: single hex8 (unit cube) built programmatically (8 nodes).
 //
-// The analysis test cases set the PETSc options they rely on.
+// The linear analysis case sets the PETSc options of its KSP; the nonlinear and dynamic cases
+// use the default solver profile.
 
 #include <cmath>
 #include <cstring>
@@ -262,12 +263,6 @@ TEST_CASE("linear analysis records its timer phases") {
 // =============================================================================
 
 TEST_CASE("nonlinear analysis records its timer phases") {
-    set_direct_solver_options();
-    PetscOptionsSetValue(nullptr, "-snes_rtol", "1e-8");
-    PetscOptionsSetValue(nullptr, "-snes_atol", "1e-10");
-    PetscOptionsSetValue(nullptr, "-snes_max_it", "50");
-    PetscOptionsSetValue(nullptr, "-snes_linesearch_type", "basic");
-
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
@@ -301,8 +296,6 @@ TEST_CASE("nonlinear analysis records its timer phases") {
 // =============================================================================
 
 TEST_CASE("dynamic analysis records its timer phases") {
-    set_direct_solver_options();
-
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 

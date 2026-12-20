@@ -488,8 +488,6 @@ Eigen::MatrixXd stiffness_damping(double P)
 
 TEST_CASE("the stiffness-proportional damping does not depend on a static preload")
 {
-    PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
-    PetscOptionsSetValue(nullptr, "-pc_type", "lu");
     const Eigen::MatrixXd virgin = stiffness_damping(0.0);
     const Eigen::MatrixXd preloaded = stiffness_damping(-1.0);
     INFO("axial entry of K0: virgin " << virgin(2, 2) << ", after 1 MN of compression "

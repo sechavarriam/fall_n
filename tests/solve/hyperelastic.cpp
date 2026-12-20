@@ -5,7 +5,8 @@
 //
 // Mesh: single hex8 element, unit cube [0,1]³.
 // BCs:  x = 0 face clamped (all DOFs), uniaxial tension on x = 1 face.
-// SNES uses a direct LU solve with tight tolerances, set in the options database.
+// SNES uses the default profile of NonlinearAnalysis: Newton with backtracking and a
+// direct LU solve.
 
 #include <cmath>
 #include <vector>
@@ -26,14 +27,6 @@ constexpr std::size_t DIM  = 3;
 
 constexpr double E_modulus  = 200.0;
 constexpr double nu_poisson = 0.3;
-
-/// Direct solver with tight tolerances (deterministic, small problem).
-void configure_direct_solver() {
-    PetscOptionsSetValue(nullptr, "-ksp_type",  "preonly");
-    PetscOptionsSetValue(nullptr, "-pc_type",   "lu");
-    PetscOptionsSetValue(nullptr, "-snes_rtol", "1e-12");
-    PetscOptionsSetValue(nullptr, "-snes_atol", "1e-14");
-}
 
 /// Create a unit cube [0,1]³ domain with 1 hex8 element (2×2×2 GP).
 void create_unit_cube(fall_n::Domain<DIM>& D) {
@@ -101,8 +94,6 @@ double linf_relative_error(const std::vector<double>& a,
 /// hyperelastic runs. Solved once on first use.
 const std::vector<double>& reference_solution() {
     static const std::vector<double> solution = [] {
-        configure_direct_solver();
-
         fall_n::Domain<DIM> D;
         create_unit_cube(D);
 
@@ -126,8 +117,6 @@ const std::vector<double>& reference_solution() {
 
 // A linear problem converges in one Newton iteration; it is also the reference solution.
 TEST_CASE("small strain linear elastic SNES solve") {
-    configure_direct_solver();
-
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
@@ -165,8 +154,6 @@ TEST_CASE("small strain linear elastic SNES solve") {
 
 // SVK with SmallStrain reduces to linear elasticity, so it matches the reference.
 TEST_CASE("small strain SVK through type erasure matches linear elasticity") {
-    configure_direct_solver();
-
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
@@ -193,8 +180,6 @@ TEST_CASE("small strain SVK through type erasure matches linear elasticity") {
 
 // For a small load TL + SVK differs from small strain by O(ε²).
 TEST_CASE("total Lagrangian SVK is close to small strain for a small load") {
-    configure_direct_solver();
-
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
@@ -225,8 +210,6 @@ TEST_CASE("total Lagrangian SVK is close to small strain for a small load") {
 
 // All hyperelastic models share the linearization at the reference configuration.
 TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small load") {
-    configure_direct_solver();
-
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
@@ -257,8 +240,6 @@ TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small loa
 
 // A larger load makes geometric nonlinearity matter; five load steps converge.
 TEST_CASE("total Lagrangian SVK converges under incremental loading") {
-    configure_direct_solver();
-
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
@@ -285,8 +266,6 @@ TEST_CASE("total Lagrangian SVK converges under incremental loading") {
 
 
 TEST_CASE("total Lagrangian Neo-Hookean converges under incremental loading") {
-    configure_direct_solver();
-
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
@@ -316,8 +295,6 @@ TEST_CASE("total Lagrangian Neo-Hookean converges under incremental loading") {
 // compute-then-inject assembly; with OpenMP and a multi-element mesh this would exercise
 // the parallel path.
 TEST_CASE("two identical runs give identical solutions") {
-    configure_direct_solver();
-
     std::vector<double> sol1;
     {
         fall_n::Domain<DIM> D;
