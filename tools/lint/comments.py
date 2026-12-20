@@ -7,8 +7,10 @@ r"""Check C++ comments against the comment rules (docs/dev/style.md, criterion K
 A comment may explain why, state invariants, dimensions, preconditions and references,
 justify constants, and list known limitations. It may not carry history or process:
 campaign or phase codes, thesis chapters, dates, Spanish text, commented-out code,
-TODO without an issue number, editorial words, absolute paths or line numbers of other
-files.
+TODO without an issue number, editorial words, retired vocabulary, process words, absolute
+paths or line numbers of other files.
+
+The rules and their cases are tested by tools/lint/test_comments.py.
 
 A usage example inside a Doxygen `\code` ... `\endcode` block (or `@code` ... `@endcode`) is
 code by intent and is not reported as commented-out code; the other rules still read it.
@@ -65,6 +67,10 @@ RULES = [
                            r"promoted|representative)\b", re.I)),
     # a version suffix (name_v2, "v2 of"), not a file extension such as the COSMOS .v2
     ("HISTORY", re.compile(r"(?:(?<![\w.])|_)v2\b")),
+    # retired vocabulary of the closed list (docs/dev/style.md): the fine-scale model is "local"
+    ("VOCAB", re.compile(r"\bevolvers?\b", re.I)),
+    # process words and documents outside the repository
+    ("PROCESS", re.compile(r"\baudit(?:s|ed|ing)?\b|\bsoftware paper\b|\bNOTES\.md\b", re.I)),
     ("TODO", re.compile(r"\b(?:TODO|FIXME|XXX|HACK)\b(?!\(#\d+\))")),
     ("PATH", re.compile(r"\b[A-Za-z]:[\\/][\w.-]+[\\/]|/home/\w+|/Users/\w+")),
     ("LINEREF", re.compile(r"\b\w+\.(?:hh|cpp|h|py|tex):\d+")),

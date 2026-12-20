@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Displacement that StructuralVTMExporter writes on the surface and the section rings of a
-// TimoshenkoBeamN. A rigid motion u(x) = t + w × (x − x₀) of an inclined four-node beam with three
-// Gauss–Lobatto sections must reach every point, and a zero state must give zero.
+// Displacement that io::vtk::FrameExporter writes on the surface and the section rings of an
+// elem::TimoshenkoBeam. A rigid motion u(x) = t + w × (x − x₀) of an inclined four-node beam with
+// three Gauss–Lobatto sections must reach every point, and a zero state must give zero.
 
 #include <algorithm>
 #include <array>

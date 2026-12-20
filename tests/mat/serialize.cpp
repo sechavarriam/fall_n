@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests for the LocalModelKind helpers and the byte serialization round trip of a
+// Tests for the fe2::LocalKind helpers and the byte serialization round trip of a
 // trivially copyable material state, including rejection of a mismatched type tag.
 
 #include <array>

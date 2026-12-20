@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests the multiblock layout that StructuralVTMExporter writes for beam and shell
+// Tests the multiblock layout that io::vtk::FrameExporter writes for beam and shell
 // models: the blocks, their point counts, their field arrays, the legends of the
 // code arrays, the schema id and the block names.
 

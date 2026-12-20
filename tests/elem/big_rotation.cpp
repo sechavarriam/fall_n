@@ -20,8 +20,8 @@
 // phi = kappa L / (2 N), so the tip is off by (phi / sin phi - 1) times its distance from
 // the root.
 //
-// Both corotational BeamElement variants are checked, the 2D one (TimoshenkoBeam2D) and
-// the 3D one (TimoshenkoBeam3D), up to the full circle.
+// Both corotational elem::Beam variants are checked, the 2D one (mat::Timoshenko2D) and
+// the 3D one (mat::Timoshenko3D), up to the full circle.
 
 #include "tests/support/library.hh"
 

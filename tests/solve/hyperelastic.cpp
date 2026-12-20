@@ -3,7 +3,7 @@
 
 // End-to-end SNES tests of hyperelastic continuum models through Material<> type erasure.
 //
-// Pipeline: Domain → Model → ContinuumElement → KinematicPolicy → HyperelasticRelation
+// Pipeline: Domain → Model → elem::Continuum → kinematic formulation → HyperelasticRelation
 // → Material<> → NonlinearAnalysis (SNES) → solution.
 //
 // Mesh: single hex8 element, unit cube [0,1]³.

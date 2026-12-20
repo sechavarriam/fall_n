@@ -473,17 +473,17 @@ TEST_CASE("XFEM solid element on a horizontally cut cell")
     CHECK(K.bottomRightCorner(24, 24).norm() > 0.0);
 
     const auto cut_report = element.cut_report(0);
-    // XFEM enriched cell audit marks the horizontal plane as cut.
+    // The cut report of the enriched cell marks the horizontal plane as cut.
     CHECK(cut_report.status == std::string_view{"cut"});
-    // XFEM enriched cell audit measures a finite crack interface.
+    // The cut report of the enriched cell measures a finite crack interface.
     CHECK(cut_report.area > 0.0);
-    // XFEM enriched cell audit integrates the full trace-polygon area (unit hex, horizontal
-    // mid-plane => area 1).
+    // The cut report of the enriched cell integrates the full trace-polygon area (unit hex,
+    // horizontal mid-plane => area 1).
     CHECK(std::abs(cut_report.area - 1.0) < 1.0e-9);
-    // XFEM enriched cell audit conserves Gauss cell volume.
+    // The cut report of the enriched cell conserves Gauss cell volume.
     CHECK(std::abs((cut_report.gauss_volume.positive + cut_report.gauss_volume.negative) -
                    cut_report.volume) < 1.0e-10);
-    // XFEM enriched cell audit recovers horizontal split volume.
+    // The cut report of the enriched cell recovers horizontal split volume.
     CHECK(cut_report.error < 2.0e-2);
 }
 
@@ -539,12 +539,12 @@ TEST_CASE("multi-plane XFEM solid element")
     CHECK(f.tail(48).norm() > 0.0);
 
     const auto oblique_report = element.cut_report(1);
-    // Multi-plane XFEM enriched audit marks the oblique plane as cut.
+    // The cut report of the multi-plane cell marks the oblique plane as cut.
     CHECK(oblique_report.status == std::string_view{"cut"});
-    // Multi-plane XFEM enriched audit preserves a two-sided oblique cut.
+    // The cut report of the multi-plane cell preserves a two-sided oblique cut.
     CHECK((oblique_report.area > 0.0 && oblique_report.gauss_points.positive > 0 &&
            oblique_report.gauss_points.negative > 0));
-    // Multi-plane XFEM enriched audit controls oblique split volume.
+    // The cut report of the multi-plane cell controls oblique split volume.
     CHECK(oblique_report.error < 2.0e-2);
 
     const auto records = element.crack_records(model.displacement());

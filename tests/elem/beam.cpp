@@ -94,7 +94,7 @@ struct Beam3DFixture {
 };
 
 // Build a 2-node line mesh::Cell<2> from geometric vertices only.
-// This verifies that BeamElement frame construction depends on geometry,
+// This verifies that elem::Beam frame construction depends on geometry,
 // not on analysis-node materialisation.
 struct VertexFixture {
     fall_n::geom::Vertex<2> v0, v1;

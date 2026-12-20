@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests for the SteppableSolver interface of the nonlinear, dynamic and arc-length analyses.
+// Tests for the solve::Steppable interface of the nonlinear, dynamic and arc-length analyses.
 //
 //  Mesh: single hex8 element, unit cube [0,1]³, 8 nodes.
 //  BCs: x=0 face clamped, x=1 face loaded.
@@ -152,7 +152,7 @@ struct ArcFixture {
 };
 
 // =============================================================================
-//  SteppableSolver concept satisfaction (compile-time)
+//  solve::Steppable concept satisfaction (compile-time)
 // =============================================================================
 
 // The static_asserts carry these checks; each CHECK(true) marks a group that compiled.
@@ -215,7 +215,7 @@ TEST_CASE("nonlinear analysis step_n advances n increments")
 //  NL step_until(p)
 // =============================================================================
 
-TEST_CASE("nonlinear analysis step_to advances to a control parameter")
+TEST_CASE("nonlinear analysis step_until advances to a control parameter")
 {
     NLFixture f;
     NLA nl{*f.model};
@@ -307,7 +307,7 @@ TEST_CASE("nonlinear analysis increment size changes at runtime")
     CHECK(nl.num_steps() == 3);
 }
 
-TEST_CASE("nonlinear analysis step_to clamps the target under a large increment")
+TEST_CASE("nonlinear analysis step_until clamps the target under a large increment")
 {
     NLFixture f;
     NLA nl{*f.model};

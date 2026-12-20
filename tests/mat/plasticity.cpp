@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests the decomposed plasticity architecture PlasticityRelation<Policy, YieldF, Hardening,
+// Tests the decomposed plasticity architecture mat::Plasticity<Policy, YieldF, Hardening,
 // Flow>: the building blocks, return mapping and consistent tangent, the J2 aliases, the
 // compile-time customization points, type erasure, the external algorithmic-state path and
 // the generic local nonlinear solver. Pure material-level tests.
@@ -253,7 +253,7 @@ TEST_CASE("associated flow direction equals the yield gradient")
     CHECK(approx_equal(n_yield, n_flow));
 }
 
-// ─── PlasticityRelation — full return mapping ────────────────────────────────
+// ─── mat::Plasticity — full return mapping ───────────────────────────────────────────────────────
 
 TEST_CASE("plasticity relation return mapping and consistent tangent")
 {
@@ -455,7 +455,7 @@ TEST_CASE("a custom return algorithm changes the response")
 
 TEST_CASE("plasticity relation through Material type erasure")
 {
-    // Explicit PlasticityRelation spelling
+    // Explicit mat::Plasticity spelling
     using PlRel = fall_n::mat::Plasticity<fall_n::mat::Solid3D, fall_n::mat::VonMises,
                                           fall_n::mat::LinearIsotropicHardening>;
 

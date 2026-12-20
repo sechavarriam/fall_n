@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests for the TrussElement axial bar family, including the quadratic TrussElement<3,3>:
+// Tests for the elem::Truss axial bar family, including the quadratic Truss<3, 3>:
 // geometry, linear and tangent stiffness, internal forces, commit and revert of material
 // state, Element wrapping and the consistent mass matrix.
 
@@ -42,7 +42,7 @@ static PetscScalar mat_val(Mat K, PetscInt i, PetscInt j)
 
 // ── Material factory ─────────────────────────────────────────────────────────
 //
-//  MenegottoPintoSteel with very high yield stress → elastic response.
+//  MenegottoPinto with very high yield stress → elastic response.
 //  This gives exact σ = E·ε for any strain below fy/E ≈ 5e6.
 
 static constexpr double Es = 200000.0;    // MPa

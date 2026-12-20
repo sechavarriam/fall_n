@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests for AffineSectionSubscaleModel: the requested effective operator, checkpoint
+// Tests for fe2::AffineLocal: the requested effective operator, checkpoint
 // restore, its use as the local model of a multiscale analysis, and the parallel executor:
 // on thread-safe local models OpenMPExecutor gives the serial coupled steps bit for bit.
 
@@ -197,7 +197,7 @@ struct AffineBridge {
 
 } // namespace
 
-TEST_CASE("affine subscale model exposes the requested operator contract")
+TEST_CASE("affine local model exposes the requested operator contract")
 {
     const Eigen::Matrix<double, 6, 6> tangent =
         (Eigen::Vector<double, 6>() << 10.0, 20.0, 30.0, 40.0, 50.0, 60.0).finished().asDiagonal();
@@ -226,7 +226,7 @@ TEST_CASE("affine subscale model exposes the requested operator contract")
     CHECK(response.homogenization == fall_n::fe2::Homogenization::volume_average);
 }
 
-TEST_CASE("affine subscale model checkpoint restores the response state")
+TEST_CASE("affine local model checkpoint restores the response state")
 {
     const Eigen::Matrix<double, 6, 6> tangent =
         (Eigen::Vector<double, 6>() << 11.0, 12.0, 13.0, 14.0, 15.0, 16.0).finished().asDiagonal();
@@ -256,7 +256,7 @@ TEST_CASE("affine subscale model checkpoint restores the response state")
     CHECK(approx_equal(reset_response.forces, first_response.forces));
 }
 
-TEST_CASE("multiscale analysis runs with the affine operator subscale model")
+TEST_CASE("multiscale analysis runs with the affine local model")
 {
     using BridgeT = AffineBridge;
     using ModelT = fall_n::fe2::CoupledModel<BridgeT, fall_n::fe2::AffineLocal>;
@@ -282,11 +282,11 @@ TEST_CASE("multiscale analysis runs with the affine operator subscale model")
     const auto expected_forces = bias + tangent * expected_strain;
 
     CHECK(ok);
-    // the accepted affine subscale response is injected into the macro bridge
+    // the accepted affine local response is injected into the macro bridge
     REQUIRE(analysis.model().bridge().injected[0].has_value());
     // and matches the expected effective section forces
     CHECK(approx_equal(analysis.model().bridge().injected[0]->forces, expected_forces));
-    // the affine subscale model goes through the standard FE2 lifecycle
+    // the affine local model goes through the standard FE2 lifecycle
     CHECK(analysis.model().locals()[0].num_finishes() == 1);
 }
 

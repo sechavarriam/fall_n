@@ -108,9 +108,8 @@ TEST_CASE("seeded and virgin rebar at the first reversal after the transfer")
 {
     // The strain -0.0018 follows the seven-point path. The seeded rebar returns the macro
     // stress exactly; a virgin rebar at the same strain is on its first loading branch, far
-    // from the reversal branch of the macro fiber. The software paper quotes this comparison
-    // (-298.949539 MPa against -360.000000 MPa, 61.05 MPa or 20.4 %); the steel law gives the
-    // values below, which the paper takes from this test. The stresses are checked to their
+    // from the reversal branch of the macro fiber: -299.867195 MPa against -359.202519 MPa, a
+    // gap of 59.335323 MPa or 19.7872 % of the macro stress. The stresses are checked to their
     // printed 1e-6 MPa, the gap to 1e-6 MPa and the ratio to 1e-4 %.
     constexpr double expected_macro = -299.867195;  // MPa
     constexpr double expected_virgin = -359.202519; // MPa

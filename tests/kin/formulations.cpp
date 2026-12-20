@@ -676,10 +676,10 @@ TEST_CASE("stress_voigt_to_matrix in 3D")
 }
 
 // =============================================================================
-//  GPKinematics struct integrity
+//  kin::Evaluation struct integrity
 // =============================================================================
 
-TEST_CASE("GPKinematics sizes and determinant")
+TEST_CASE("kin::Evaluation sizes and determinant")
 {
     fall_n::kin::Evaluation<2> gp2;
     gp2.F = fall_n::math::Tensor2<2>::identity();

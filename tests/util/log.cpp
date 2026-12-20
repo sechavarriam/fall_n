@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// util::Log filters messages by level, delivers them whole to an injectable sink, formats
+// util::log filters messages by level, delivers them whole to an injectable sink, formats
 // only the messages that pass, and serializes the deliveries of several threads.
 
 #include <algorithm>

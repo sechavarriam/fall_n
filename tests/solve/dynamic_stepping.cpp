@@ -117,7 +117,7 @@ TEST_CASE("step_n advances exactly n steps")
     CHECK(std::abs(dyn.time() - expected_t) < 1e-10);
 }
 
-TEST_CASE("step_to advances to the target time")
+TEST_CASE("step_until advances to the target time")
 {
     TestFixture fix;
     fall_n::DynamicAnalysis dyn(*fix.model);
@@ -137,7 +137,7 @@ TEST_CASE("step_to advances to the target time")
     CHECK(std::abs(u[0]) > 1e-12);
 }
 
-TEST_CASE("step_to pauses at a breakpoint time and resumes")
+TEST_CASE("step_until pauses at a breakpoint time and resumes")
 {
     TestFixture fix;
     fall_n::DynamicAnalysis dyn(*fix.model);
@@ -283,7 +283,7 @@ TEST_CASE("step-by-step and batch solve agree")
     dyn2.step_until(t_final);
     auto u_step = dyn2.nodal_displacement(1);
 
-    INFO("batch u_x = " << u_batch[0] << ", step_to u_x = " << u_step[0]);
+    INFO("batch u_x = " << u_batch[0] << ", step_until u_x = " << u_step[0]);
 
     // The batch solve runs TSSolve, which calls TSStep in a loop with the
     // monitor registered. The step_until path calls TSStep itself with the

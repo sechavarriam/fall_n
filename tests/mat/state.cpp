@@ -4,16 +4,16 @@
 // Committed state of the inelastic laws, and steps that fail and are retried.
 //
 // mat.state: every inelastic law is driven through the type-erased Material<> handle
-// that the elements use (relation, constitutive site and InelasticUpdate integrator).
+// that the elements use (law, instance and InelasticUpdate integrator).
 // After a committed history, the response at a trial strain A is evaluated, then the
 // response at an unrelated strain B, then again at A: stress and tangent must be
 // bitwise the same, since evaluation must not touch the committed state. revert()
 // discards whatever an evaluation left and must also return the response at A
 // bitwise. A commit is not undone by revert(); a committed step is rolled back with a
-// copy of the material (as Model::capture_checkpoint does), and restoring the copy
+// copy of the material (as Model::checkpoint does), and restoring the copy
 // must return the response at A bitwise.
 //
-// solve.cutback: two bilinear J2 bars in parallel under one load step. A solve profile
+// Step cutbacks: two bilinear J2 bars in parallel under one load step. A solve profile
 // that allows two Newton iterations cannot take the step at once (the full step needs
 // three, one per change of the active set) but takes each half in two. The step is run
 // three ways: as two half steps from the start, with bisection after the failed full
@@ -255,7 +255,7 @@ fall_n::mat::BeamStrain<6, 3> section_strain(const VecN<6>& v)
 
 // ── Two bars in parallel ────────────────────────────────────────────────────────
 
-constexpr char cutback_test[] = "solve.cutback";
+constexpr char cutback_test[] = "mat.state";
 
 // Bars of unit length and area on both sides of the loaded node, E = 1000. Yield
 // strains 1e-3 and 4e-3; the hardening modulus H = E / 9 gives the plastic slope

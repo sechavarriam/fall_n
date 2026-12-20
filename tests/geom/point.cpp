@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests geometry::Point<Dim>: construction, coordinate access, storage and the PointT concept.
+// Tests geom::Point<Dim>: construction, coordinate access, storage and the geom::MutablePoint
+// concept.
 
 #include <cmath>
 #include <array>
@@ -79,7 +80,7 @@ TEST_CASE("static dim member")
     static_assert(fall_n::geom::Point<3>::dim == 3);
 }
 
-TEST_CASE("Point satisfies the PointT concept")
+TEST_CASE("Point satisfies the MutablePoint concept")
 {
     static_assert(fall_n::geom::MutablePoint<fall_n::geom::Point<1>>);
     static_assert(fall_n::geom::MutablePoint<fall_n::geom::Point<2>>);

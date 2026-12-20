@@ -9,7 +9,7 @@
 // carry the constant strain and stress of the field.
 //
 // Families: Hex8, Hex20 (also through mesh::make_box), Hex27, Tet4, Tet10, two- and
-// three-node trusses, the two-node BeamElement, TimoshenkoBeamN with two to four nodes, and
+// three-node trusses, the two-node elem::Beam, elem::TimoshenkoBeam with two to four nodes, and
 // the MITC4, MITC9 and MITC16 shells (membrane and bending fields).
 //
 // The solve is NonlinearAnalysis::solve() on elastic materials: one Newton step with the
@@ -1072,19 +1072,19 @@ TEST_CASE("two-node beam with two section points reproduces rigid motion, stretc
         fall_n::gauss::Legendre<2>>(twist_beam_field());
 }
 
-TEST_CASE("two-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist")
+TEST_CASE("two-node TimoshenkoBeam reproduces rigid motion, stretching, bending and twist")
 {
     run_beam_patch<fall_n::elem::TimoshenkoBeam<2>, 2, fall_n::gauss::Legendre<1>>(
         general_beam_field());
 }
 
-TEST_CASE("three-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist")
+TEST_CASE("three-node TimoshenkoBeam reproduces rigid motion, stretching, bending and twist")
 {
     run_beam_patch<fall_n::elem::TimoshenkoBeam<3>, 3, fall_n::gauss::Legendre<2>>(
         general_beam_field());
 }
 
-TEST_CASE("four-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist")
+TEST_CASE("four-node TimoshenkoBeam reproduces rigid motion, stretching, bending and twist")
 {
     run_beam_patch<fall_n::elem::TimoshenkoBeam<4>, 4, fall_n::gauss::Legendre<3>>(
         general_beam_field());

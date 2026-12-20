@@ -3,7 +3,7 @@
 
 // End-to-end check that an RC fiber-section Timoshenko cantilever converges under incremental SNES.
 //
-// Covers BeamElement<TimoshenkoBeam3D,3> with a FiberSection3D of Menegotto-Pinto
+// Covers Beam<Timoshenko3D, 3> with a FiberSection3D of Menegotto-Pinto
 // steel and Kent-Park concrete, solved by NonlinearAnalysis: the structurally
 // relevant nonlinear path of the RC building example must converge on a small
 // problem and give a non-zero displacement.

@@ -89,7 +89,7 @@ struct Faces {
 
 // Faces of a two-node span with face A clamped and generalized strain
 // e = [eps, kappa_y, kappa_z, gamma_y, gamma_z, twist] at mid-span.
-// Convention of the beam element (BeamElement::B_local):
+// Convention of the beam element (elem::Beam::B_local):
 // gamma_y = du_y/ds - theta_z,  gamma_z = du_z/ds + theta_y.
 [[nodiscard]] Faces make_faces(double length, const Vec6& e)
 {

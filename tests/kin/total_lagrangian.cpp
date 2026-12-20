@@ -117,7 +117,7 @@ Eigen::MatrixXd grad_q4_unit(double xi, double eta)
 //  Element-level computation helpers
 // =============================================================================
 //
-//  Simulates the single-GP computation in ContinuumElement:
+//  Simulates the single-GP computation in elem::Continuum:
 //    f_int = w · |J| · Bᵀ · S
 //    K     = w · |J| · (Bᵀ C B + K_σ)
 //

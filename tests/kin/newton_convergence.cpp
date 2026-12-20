@@ -6,7 +6,7 @@
 // The solver works on element DOFs through gradient-based APIs (Eigen only, no PETSc,
 // no mesh::Cell):
 //
-//   KinematicPolicy → TotalLagrangian::evaluate → F, E, B_NL
+//   kinematic formulation → TotalLagrangian::evaluate → F, E, B_NL
 //   HyperelasticModel → S(E), ℂ(E)
 //   f_int = Bᵀ S,   K_mat = Bᵀ ℂ B,   K_σ = geometric stiffness
 //   Newton:  K_ff · Δu = −R_f   (DOF-partitioned)

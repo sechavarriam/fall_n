@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Unit tests for the beam-axis quadrature families and their use in TimoshenkoBeamN.
+// Unit tests for the beam-axis quadrature families and their use in elem::TimoshenkoBeam.
 
 #include <cmath>
 

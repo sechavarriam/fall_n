@@ -301,12 +301,15 @@ contradicts the code is a defect, and the fix makes it say what the code does.
 | THESIS | thesis, chapter, appendix numbers |
 | DATE | ISO dates and a month name followed by a year |
 | HISTORY | `legacy`, `previously`, `used to`, `no longer`, `old` or `new` before `code`, `path`, `version` or `api`, `now` before `uses`, `returns`, `takes` or `is`, `reboot`, `canonical`, `honest`, `promoted`, `representative`, `v2` |
+| VOCAB | `evolver`, retired for the local model of `fe2` |
+| PROCESS | `audit` and its forms, `software paper` and `NOTES.md` |
 | TODO | `TODO`, `FIXME`, `XXX` or `HACK` without `(#n)` |
 | PATH | drive paths and home directories |
 | LINEREF | `file.ext:line` references |
 | SPANISH | lines that read as Spanish |
 | CODE | lines that read as a C++ statement, unless they start with `\code`, `@code` or `e.g.` |
 
+`tools/lint/test_comments.py` holds a case that each rule must report and one it must not.
 `--extra-rules FILE` adds rules kept outside the repository, one per line as a name, a tab
 and a regular expression. The order of a documentation comment, the length of the `\file`
 paragraph, names of people, performance claims and the deviation rule are not checked; the

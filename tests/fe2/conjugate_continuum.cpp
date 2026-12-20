@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // =============================================================================
-//  Dual operator on the real evolver (dual half of check T2)
+//  Dual operator on a continuum local model
 // =============================================================================
 //
-//  Check T2: with the real evolver in the elastic range and pure bending, the
-//  kinematic and the dual downscaling agree to the solver tolerance. This file
-//  holds the dual half, with a 0.4 m span:
+//  With fe2::ContinuumLocal in the elastic range and pure bending, the kinematic
+//  and the dual downscaling of fe2::ConjugateLocal agree to the solver
+//  tolerance. The test uses a 0.4 m span:
 //
 //    1. Kinematic through the wrapper: pure bending about y. The face-B shear
 //       must be negligible, which is what fixes the sign of the translation
@@ -139,7 +139,7 @@ struct LocalRun {
 
 void test_dual_continuum()
 {
-    std::cout << "\n== Kinematic and dual on the real evolver, "
+    std::cout << "\n== Kinematic and dual on a continuum local model, "
                  "L = 0.4 m, pure bending ==\n";
     std::cout << std::setprecision(8);
 
@@ -152,8 +152,8 @@ void test_dual_continuum()
     const double m_kin = kinematic.response.forces[1];
     const double v_kin = kinematic.response.forces[4];
     const double secant = m_kin / imposed_curvature;
-    std::cout << "  [T2] kinematic: M_y " << m_kin << " MN m, V_z " << v_kin
-              << " MN, secant M / kappa " << secant << " MN m2\n";
+    std::cout << "  kinematic: M_y " << m_kin << " MN m, V_z " << v_kin << " MN, secant M / kappa "
+              << secant << " MN m2\n";
     check(m_kin > 0.0, "kinematic: moment of the sign of the curvature");
     check(std::abs(v_kin) * segment_length <= 1.0e-3 * std::abs(m_kin),
           "kinematic: pure bending, V_z L negligible against M_y");
@@ -174,7 +174,7 @@ void test_dual_continuum()
     }
     const double gap = (dual.response.forces - kinematic.response.forces).norm() /
                        kinematic.response.forces.norm();
-    std::cout << "  [T2] consistent dual: M_y " << dual.response.forces[1]
+    std::cout << "  consistent dual: M_y " << dual.response.forces[1]
               << " MN m, relative difference of the resultants " << gap << "\n";
     check(gap <= 1.0e-6, "consistent dual: the resultants match the kinematic ones");
     check(std::abs(dual.applied_curvature - imposed_curvature) <= 1.0e-12 * imposed_curvature,
@@ -188,7 +188,7 @@ void test_dual_continuum()
     }
     const double m_half = half.response.forces[1];
     const double v_half = half.response.forces[4];
-    std::cout << "  [T2] dual at half the moment: imposed curvature " << half.applied_curvature
+    std::cout << "  dual at half the moment: imposed curvature " << half.applied_curvature
               << " 1/m, M_y " << m_half << " MN m (requested " << 0.5 * m_kin << "), V_z " << v_half
               << " MN\n";
     check(std::abs(half.applied_curvature - 0.5 * imposed_curvature) <= 1.0e-12 * imposed_curvature,
@@ -198,7 +198,7 @@ void test_dual_continuum()
     check(std::abs(v_half) * segment_length <= 1.0e-3 * std::abs(m_half),
           "dual at half the moment: the remap keeps pure bending");
     check(half.secant_before_commit == secant, "the secant does not change before the commit");
-    std::cout << "  [T2] secant: initial " << secant << ", promoted " << half.secant_after_commit
+    std::cout << "  secant: initial " << secant << ", promoted " << half.secant_after_commit
               << ", after restore " << half.secant_after_restore << "\n";
     check(std::abs(half.secant_after_commit - secant) <= 1.0e-2 * secant,
           "on commit, the promoted secant is that of the elastic local model");

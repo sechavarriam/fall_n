@@ -8,7 +8,7 @@
 //  End-to-end tests on a real Gmsh mesh (4×4×4 = 64 hex27 Lagrangian elements,
 //  729 nodes, cube [0,10]³).  Validates the full production FEM pipeline:
 //
-//    DomainBuilder → Model → ContinuumElement → KinematicPolicy
+//    Domain → Model → elem::Continuum → kinematic formulation
 //    → Material<> (type-erasure) → NonlinearAnalysis (SNES, parallel assembly)
 //
 //  ==========================================================================

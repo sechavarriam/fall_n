@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests GroundMotionRecord, the damage criteria, section_snapshots() and the ground-motion boundary condition.
+// Tests bc::Accelerogram, the damage criteria, section_snapshots() and the ground-motion
+// boundary condition.
 //
 // The record cases write a synthetic two-column pulse (tests/support/records.hh) in the output
 // directory of the test.
@@ -50,7 +51,7 @@ struct ShellFixture3D {
 
 } // namespace
 
-TEST_CASE("GroundMotionRecord parses a two-column file")
+TEST_CASE("Accelerogram parses a two-column file")
 {
     const auto synthetic = fall_n::test::two_column_record(pulse_file());
     auto record = fall_n::bc::Accelerogram::from_file(synthetic.path, 1.0);
@@ -64,7 +65,7 @@ TEST_CASE("GroundMotionRecord parses a two-column file")
     CHECK(std::abs(record.pga_time() - synthetic.pga_time) < 1e-12);
 }
 
-TEST_CASE("GroundMotionRecord time function is piecewise linear")
+TEST_CASE("Accelerogram time function is piecewise linear")
 {
     auto record =
         fall_n::bc::Accelerogram::from_vectors({0.0, 1.0, 2.0}, {0.0, 5.0, -3.0}, "test_record");
@@ -79,7 +80,7 @@ TEST_CASE("GroundMotionRecord time function is piecewise linear")
     CHECK(std::abs(tf(3.0)) < 1e-10);
 }
 
-TEST_CASE("GroundMotionRecord scale factor converts g to m/s^2")
+TEST_CASE("Accelerogram scale factor converts g to m/s^2")
 {
     const auto synthetic = fall_n::test::two_column_record(pulse_file());
     auto record = fall_n::bc::Accelerogram::from_file(synthetic.path, 9.81);
@@ -213,7 +214,7 @@ TEST_CASE("CallableDamageCriterion injects a user criterion")
     CHECK(std::abs(info2.ratio - 0.5) < 1e-10);
 }
 
-TEST_CASE("ground motion from file enters a BoundaryConditionSet")
+TEST_CASE("ground motion from file enters a bc::Pattern")
 {
     const auto synthetic = fall_n::test::two_column_record(pulse_file());
     const auto record = fall_n::bc::Accelerogram::from_file(synthetic.path, 9.81);

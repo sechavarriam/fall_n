@@ -5,7 +5,7 @@
 // material when they evaluate it through kin::Measures.
 //
 // A Material has two evaluation routes. The strain route receives the strain object of the law,
-// and the Measures route receives the kinematic carrier that ContinuumElement builds. Both read
+// and the Measures route receives the kinematic carrier that elem::Continuum builds. Both read
 // one set of internal variables, the one the instance owns, so after the same commits they must
 // return the same stress and the same tangent.
 //

@@ -30,7 +30,7 @@ constexpr bool approx(double a, double b, double tol = 1e-6)
 } // namespace
 
 // =============================================================================
-//  TEST 1: MenegottoPintoSteel — Elastic range
+//  TEST 1: MenegottoPinto — Elastic range
 // =============================================================================
 
 TEST_CASE("steel virgin branch below yield")
@@ -65,7 +65,7 @@ TEST_CASE("steel virgin branch below yield")
 }
 
 // =============================================================================
-//  TEST 1b: MenegottoPintoSteel — Virgin branch continuous at first yield
+//  TEST 1b: MenegottoPinto — Virgin branch continuous at first yield
 // =============================================================================
 //
 //  An elastic shortcut that switches to the curve when |E·ε| reaches fy jumps
@@ -112,7 +112,7 @@ TEST_CASE("steel virgin branch is continuous at first yield")
 }
 
 // =============================================================================
-//  TEST 2: MenegottoPintoSteel — Monotonic tension beyond yield
+//  TEST 2: MenegottoPinto — Monotonic tension beyond yield
 // =============================================================================
 
 TEST_CASE("steel monotonic tension beyond yield")
@@ -153,7 +153,7 @@ TEST_CASE("steel monotonic tension beyond yield")
 }
 
 // =============================================================================
-//  TEST 3: MenegottoPintoSteel — Cyclic reversal (Bauschinger)
+//  TEST 3: MenegottoPinto — Cyclic reversal (Bauschinger)
 // =============================================================================
 
 TEST_CASE("steel cyclic reversal shows the Bauschinger effect")
@@ -202,7 +202,7 @@ TEST_CASE("steel cyclic reversal shows the Bauschinger effect")
 }
 
 // =============================================================================
-//  TEST 4: MenegottoPintoSteel — Symmetry
+//  TEST 4: MenegottoPinto — Symmetry
 // =============================================================================
 
 TEST_CASE("steel is symmetric in tension and compression")
@@ -578,7 +578,7 @@ TEST_CASE("confined concrete")
 }
 
 // =============================================================================
-//  TEST 10: MenegottoPintoSteel — Explicit external algorithmic state
+//  TEST 10: MenegottoPinto — Explicit external algorithmic state
 // =============================================================================
 
 TEST_CASE("steel with an external algorithmic state")

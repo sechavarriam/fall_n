@@ -102,7 +102,7 @@ double tangent_error(const auto& e, const auto& u)
 
 void record_check(std::string_view quantity, double observed, double tol)
 {
-    fall_n::test::record({.test = "beam.corotational",
+    fall_n::test::record({.test = "kin.beam_corotational",
                           .quantity = quantity,
                           .observed = observed,
                           .reference = 0.0,

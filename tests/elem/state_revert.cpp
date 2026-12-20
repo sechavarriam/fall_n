@@ -36,7 +36,7 @@ static void create_unit_cube(fall_n::Domain<dim>& D)
 }
 
 // =============================================================================
-//  FiniteElement concept includes revert_material_state
+//  FiniteElement concept includes revert
 // =============================================================================
 
 struct MockElement {
@@ -58,14 +58,14 @@ struct IncompleteElement {
     void add_internal_force(Vec, Vec) {}
     void add_K_T(Vec, Mat) {}
     void commit(Vec) {}
-    // Missing: revert_material_state()
+    // Missing: revert()
 
     std::size_t num_nodes() const { return 4; }
     std::size_t num_points() const { return 4; }
     PetscInt plex_id() const { return 0; }
 };
 
-TEST_CASE("FiniteElement concept requires revert_material_state")
+TEST_CASE("FiniteElement concept requires revert")
 {
     static_assert(fall_n::FiniteElement<MockElement>,
                   "MockElement with revert must satisfy FiniteElement");
@@ -85,7 +85,7 @@ TEST_CASE("FiniteElement concept requires revert_material_state")
 }
 
 // =============================================================================
-//  Element wraps and forwards revert_material_state
+//  Element wraps and forwards revert
 // =============================================================================
 
 struct TrackingElement {
@@ -129,7 +129,7 @@ struct LinearizationElement {
     const std::vector<PetscInt>& dofs() { return dofs_; }
 };
 
-TEST_CASE("wrappers forward revert_material_state")
+TEST_CASE("wrappers forward revert")
 {
     TrackingElement tracker;
     fall_n::Element fe(tracker);
@@ -144,7 +144,7 @@ TEST_CASE("wrappers forward revert_material_state")
     CHECK_NOTHROW(se.revert());
 }
 
-TEST_CASE("FEM_Element forwards the local linearization API")
+TEST_CASE("Element forwards the local linearization API")
 {
     fall_n::Element fe(LinearizationElement{});
 
@@ -159,7 +159,7 @@ TEST_CASE("FEM_Element forwards the local linearization API")
     // internal_force()
     REQUIRE(f_e.size() == 2);
     CHECK(std::abs(f_e[1] - 4.0) < 1.0e-14);
-    // compute_tangent_stiffness_matrix()
+    // K_T()
     REQUIRE(K_e.rows() == 2);
     REQUIRE(K_e.cols() == 2);
     CHECK(std::abs(K_e(0, 0) - 1.0) < 1.0e-14);
@@ -172,7 +172,7 @@ TEST_CASE("FEM_Element forwards the local linearization API")
 //  Heterogeneous container of a model of Element
 // =============================================================================
 
-TEST_CASE("a model of FEM_Element holds and iterates heterogeneous elements")
+TEST_CASE("a model of Element holds and iterates heterogeneous elements")
 {
     using MixedModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, ndof>;
     static_assert(std::same_as<MixedModel::container_type, std::vector<fall_n::Element>>,
@@ -226,7 +226,7 @@ TEST_CASE("Material revert through type erasure")
     CHECK(diff < 1e-14);
 
     // J2 plasticity: revert() reverts the constitutive state carrier
-    // (mat::TrialStrain) even where the relation's internal hardening
+    // (mat::TrialStrain) even where the law's internal hardening
     // histories are not revertible; the call must not fail.
     double E = 200.0, nu = 0.3, sigma_y = 0.5, H = 10.0;
     fall_n::mat::J2Material3D plastic_site{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
@@ -266,7 +266,7 @@ TEST_CASE("elastic material revert is a no-op")
 //  Commit and revert chain on elem::Continuum
 // =============================================================================
 
-TEST_CASE("ContinuumElement commit and revert chain")
+TEST_CASE("elem::Continuum commit and revert chain")
 {
     using Policy = fall_n::mat::Solid3D;
 

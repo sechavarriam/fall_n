@@ -30,7 +30,7 @@
 //
 // (b) Moment at first yield of the extreme bars, reached when their strain is
 //     eps_y = fy / Es = 0.0021. Both cases use linear elastic steel: the Menegotto-Pinto
-//     virgin branch is already curved at eps_y (stress 0.966 fy there, MenegottoPintoSteel.hh)
+//     virgin branch is already curved at eps_y (stress 0.966 fy there, mat/MenegottoPinto.hh)
 //     and the transformed section assumes a linear law.
 //     Uncracked (rc::make_elastic_section, every fiber linear elastic):
 //       kappa = eps_y / z_s,  M = Ec I_tr kappa = fy I_tr / (n z_s),
@@ -272,7 +272,7 @@ TEST_CASE("RC column section: elastic EA and EI converge to the transformed-sect
     };
     const std::array<Preset, 4> presets{{
         {"coarse", fall_n::rc::FiberGrid::coarse(), 1},
-        {"canonical", fall_n::rc::FiberGrid{}, 2},
+        {"default", fall_n::rc::FiberGrid{}, 2},
         {"fine", fall_n::rc::FiberGrid::fine(), 4},
         {"ultra-fine", fall_n::rc::FiberGrid::ultra_fine(), 6},
     }};
@@ -338,7 +338,7 @@ TEST_CASE("RC column section: moment at first yield of the extreme bars")
     // Ultra-fine preset, 764 fibers. In the cracked section the fiber rows integrate a stress
     // profile with a kink at the neutral axis, so the error stops falling as a clean power of
     // the fiber size; on this mesh it is 0.05 % for the moment and 0.3 % for the
-    // neutral-axis depth (NOTES.md lists the values on every preset).
+    // neutral-axis depth.
     const auto spec = column_spec(fall_n::rc::FiberGrid::ultra_fine());
 
     SUBCASE("uncracked section, every fiber linear elastic")

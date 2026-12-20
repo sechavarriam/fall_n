@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // The corotational continuum formulation is experimental (known limitation). Model::setup
-// logs one warning through util::Log for a model whose elements use it: once per model, also
+// logs one warning through util::log for a model whose elements use it: once per model, also
 // when the elements sit behind fall_n::Element, never for the verified formulations, and not
 // when the level is above warning.
 

@@ -127,12 +127,12 @@ TEST_CASE("piecewise-linear time function")
 }
 
 // =============================================================================
-//  BoundaryConditionSet force evaluation
+//  bc::Pattern force evaluation
 // =============================================================================
 
 TEST_CASE("boundary condition force evaluation")
 {
-    // Checks the BoundaryConditionSet data structure only; PETSc assembly is
+    // Checks the bc::Pattern data structure only; PETSc assembly is
     // exercised by the vibration tests.
 
     fall_n::bc::Pattern<3> bcs;
@@ -481,7 +481,7 @@ TEST_CASE("forced harmonic vibration")
 }
 
 // =============================================================================
-//  PVDWriter
+//  io::vtk::PvdWriter
 // =============================================================================
 
 TEST_CASE("PVD writer")
@@ -525,7 +525,7 @@ TEST_CASE("damping assemblers and mass method concepts")
     fall_n::solve::Damping da_none = fall_n::solve::none();
     CHECK(!static_cast<bool>(da_none));
 
-    // ContinuumElement has mass methods (compile-time check)
+    // elem::Continuum has mass methods (compile-time check)
     using ElemT = fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
     static_assert(requires(ElemT e) { e.set_density(1.0); }, "ContinuumElement has set_density");
     static_assert(requires(ElemT e) { e.density(); }, "ContinuumElement has density()");

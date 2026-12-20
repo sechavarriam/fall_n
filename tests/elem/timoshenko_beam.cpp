@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Unit tests for the N-node Timoshenko beam element TimoshenkoBeamN.
+// Unit tests for the N-node Timoshenko beam element elem::TimoshenkoBeam.
 
 #include <cmath>
 #include <numbers>
@@ -72,11 +72,11 @@ struct BeamN2Fixture {
     auto make_beam() { return fall_n::elem::TimoshenkoBeam<2>{&geom, mat}; }
 };
 
-// Reference 2-node BeamElement with 1 GP, matching TimoshenkoBeamN<2>.
+// Reference 2-node elem::Beam with 1 GP, matching TimoshenkoBeam<2>.
 struct RefBeamFixture {
     fall_n::Node<3> n0, n1;
     fall_n::mesh::Lagrange<3, 2> element;
-    fall_n::gauss::Legendre<1> integrator; // 1 GP (same as TimoshenkoBeamN<2>)
+    fall_n::gauss::Legendre<1> integrator; // 1 GP (same as TimoshenkoBeam<2>)
     fall_n::mesh::Cell<3> geom;
 
     fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200.0,
@@ -206,17 +206,17 @@ int count_nonzero(const Eigen::VectorXd& evals)
 } // namespace
 
 // ============================================================================
-//  N=2 stiffness equivalence with BeamElement
+//  N=2 stiffness equivalence with elem::Beam
 // ============================================================================
 
 // For a straight 2-node beam along x (L = 5) with a uniform section, both
-// elements give the same 12×12 stiffness: TimoshenkoBeamN<2> integrates with
-// N-1 = 1 GP and the reference BeamElement is built with 1 GP too.
+// elements give the same 12×12 stiffness: TimoshenkoBeam<2> integrates with
+// N-1 = 1 GP and the reference elem::Beam is built with 1 GP too.
 //   - Axial, bending and torsion: linear shape functions give constant
 //     integrands, so 1 GP is exact. With ξ=0, w=2, dm=L/2:
 //       ∫ (dN/ds)^T EA (dN/ds) ds = 2 · (L/2) · EA · (-1/L)^2 = EA/L
 //   - Shear: the reduced basis of order 0 (constant) on 1 GP is 1-point integration.
-TEST_CASE("N=2 stiffness matches BeamElement")
+TEST_CASE("N=2 stiffness matches elem::Beam")
 {
     BeamN2Fixture fn(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);
     auto beam_n = fn.make_beam();

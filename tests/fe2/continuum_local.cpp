@@ -111,7 +111,7 @@ struct SolvedCase {
 
 } // namespace
 
-TEST_CASE_FIXTURE(QuietSolvers, "reinforced evolver is stiffer than plain concrete")
+TEST_CASE_FIXTURE(QuietSolvers, "reinforced local model is stiffer than plain concrete")
 {
     const double fc = 30.0;
     const double W = 0.30;
@@ -129,7 +129,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "reinforced evolver is stiffer than plain concre
 
     fe2::ContinuumLocal<> plain_ev(coord_plain.domains()[0], fc, ".", plain_options());
     const auto r_plain = plain_ev.solve_step(0.0);
-    // plain evolver converges
+    // plain local model converges
     CHECK(r_plain.converged);
 
     fe2::Coordinator coord_rebar;
@@ -147,7 +147,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "reinforced evolver is stiffer than plain concre
     fe2::ContinuumLocal<> rebar_ev(coord_rebar.domains()[0], fc, ".", plain_options());
     const auto r_rebar = rebar_ev.solve_step(0.0);
 
-    // reinforced evolver converges
+    // reinforced local model converges
     CHECK(r_rebar.converged);
     // reinforcement increases the apparent axial stiffness
     CHECK(r_rebar.E_eff > r_plain.E_eff);
@@ -594,7 +594,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "trial-mode adaptive checkpoint restores the com
     const auto base_response = ev.response(W, H, 1.0e-6);
     const auto checkpoint = ev.checkpoint();
 
-    // reference state converges before the trial adaptive rollback audit
+    // reference state converges before the trial adaptive rollback check
     REQUIRE(base.converged);
 
     auto substepped = ev.options();
@@ -804,21 +804,21 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator accepts the elasti
                               << validated.check.relative_gap << ", validation_max_column_gap = "
                               << validated.check.max_column_gap);
 
-    // validated path reports the requested runtime audit mode
+    // validated path reports the requested runtime check mode
     CHECK(validated.requested == fe2::TangentMode::checked);
     // validated path reports the state-weighted norm
     CHECK(validated.check.norm == fe2::Norm::state_weighted);
-    // accepted runtime audit keeps the condensed tangent in production
+    // accepted runtime check keeps the condensed tangent in production
     CHECK(validated.scheme == fe2::TangentScheme::condensed);
-    // accepted runtime audit preserves the condensed success status
+    // accepted runtime check preserves the condensed success status
     CHECK(validated.condensation.status == fe2::CondensationStatus::success);
-    // accepted runtime audit reports a successful FD validation
+    // accepted runtime check reports a successful FD validation
     CHECK(validated.check.status == fe2::CheckStatus::accepted);
-    // accepted runtime audit remains a production-quality response
+    // accepted runtime check remains a production-quality response
     CHECK(validated.status == fe2::ResponseStatus::ok);
     // validated condensed operator satisfies the matrix-gap tolerance
     CHECK(validated.check.relative_gap <= validated.check.rtol);
-    // validated runtime audit exposes the worst per-column gap as a diagnostic
+    // validated runtime check exposes the worst per-column gap as a diagnostic
     CHECK(validated.check.max_column_gap >= validated.check.relative_gap);
     // state-weighted norm keeps identity output scaling
     CHECK(validated.check.row_scales[1] == 1.0);
@@ -859,19 +859,19 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator rejects with a str
                                                << ", validation_max_column_gap = "
                                                << validated.check.max_column_gap);
 
-    // rejected runtime audit falls back to adaptive finite differences
+    // rejected runtime check falls back to adaptive finite differences
     CHECK(validated.scheme == fe2::TangentScheme::adaptive_fd);
     // the strict rejection case keeps the relative Frobenius norm available
     CHECK(validated.check.norm == fe2::Norm::relative);
-    // rejected runtime audit exposes validation rejection explicitly
+    // rejected runtime check exposes validation rejection explicitly
     CHECK(validated.condensation.status == fe2::CondensationStatus::rejected);
-    // rejected runtime audit reports the failed validation
+    // rejected runtime check reports the failed validation
     CHECK(validated.check.status == fe2::CheckStatus::rejected);
-    // rejected runtime audit degrades the response instead of hiding the fallback
+    // rejected runtime check degrades the response instead of hiding the fallback
     CHECK(validated.status == fe2::ResponseStatus::degraded);
-    // strict runtime audit rejects because the measured gap exceeds tolerance
+    // strict runtime check rejects because the measured gap exceeds tolerance
     CHECK(validated.check.relative_gap > validated.check.rtol);
-    // rejected runtime audit returns the same tangent as the forced FD reference
+    // rejected runtime check returns the same tangent as the forced FD reference
     CHECK(tangent_gap < 1.0e-12);
 }
 
@@ -942,7 +942,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "every validation norm sees agreement in an elas
         CHECK(response.check.relative_gap < 0.05);
         CHECK(response.check.max_column_gap < 0.20);
     }
-    // section-power audit exposes force-equivalent scaling on bending resultants
+    // the section-power norm exposes force-equivalent scaling on bending resultants
     CHECK(section_power.check.row_scales[1] > 1.0);
     // dual-energy norm keeps positive finite row scales
     CHECK((std::all_of(dual_energy.check.row_scales.begin(), dual_energy.check.row_scales.end(),
@@ -966,7 +966,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator reuses the symbolic pattern"
     fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
 
     const auto solve = ev.solve_step(0.0);
-    // mixed elastic reference case converges before pattern reuse audit
+    // mixed elastic reference case converges before the pattern reuse check
     REQUIRE(solve.converged);
 
     const auto first = ev.response(W, H, 1.0e-6);
@@ -994,7 +994,7 @@ namespace {
 
 // Reinforced prism with interior rebar nodes.  The persistent-SNES residual
 // and Jacobian then read Context::penalty_couplings: a context left at the
-// address of a moved-from evolver sees an empty coupling list, the interior
+// address of a moved-from local model sees an empty coupling list, the interior
 // truss nodes lose all transverse stiffness and the subsequent solve fails,
 // whether or not the freed memory has been reused.
 constexpr double move_width = 0.30;
@@ -1030,7 +1030,7 @@ void check_same_response(fe2::ContinuumLocal<>& moved,
 {
     // the unmoved twin converges
     REQUIRE(r_twin.converged);
-    // the relocated evolver converges too
+    // the relocated local model converges too
     REQUIRE(r_moved.converged);
     // same Newton path
     CHECK(r_moved.num_iter == r_twin.num_iter);
@@ -1044,7 +1044,7 @@ void check_same_response(fe2::ContinuumLocal<>& moved,
 } // namespace
 
 TEST_CASE_FIXTURE(QuietSolvers,
-                  "evolver relocated by vector growth after its first solve keeps solving")
+                  "local model relocated by vector growth after its first solve keeps solving")
 {
     fe2::Coordinator coord_twin;
     fe2::Coordinator coord_moved;
@@ -1063,7 +1063,7 @@ TEST_CASE_FIXTURE(QuietSolvers,
     REQUIRE(twin.solve_step(0.0).converged);
     REQUIRE(pool.front().solve_step(0.0).converged);
 
-    // Growing past the reserved capacity move-constructs the solved evolver
+    // Growing past the reserved capacity move-constructs the solved local model
     // into new storage and destroys the old element, SNES context included.
     const auto capacity_before = pool.capacity();
     pool.emplace_back(coord_filler.domains()[0], 30.0, ".",
@@ -1077,7 +1077,7 @@ TEST_CASE_FIXTURE(QuietSolvers,
 }
 
 TEST_CASE_FIXTURE(QuietSolvers,
-                  "move-constructed and move-assigned evolvers solve like an unmoved twin")
+                  "move-constructed and move-assigned local models solve like an unmoved twin")
 {
     fe2::Coordinator coord_twin;
     fe2::Coordinator coord_moved;
@@ -1100,9 +1100,9 @@ TEST_CASE_FIXTURE(QuietSolvers,
     const auto r_moved_1 = solve_axial_step(moved, coord_moved, 8.0e-5, 0.01);
     check_same_response(moved, r_moved_1, twin, r_twin_1);
 
-    // Move assignment over an evolver that owns a live SNES of its own.
+    // Move assignment over a local model that owns a live SNES of its own.
     fe2::ContinuumLocal<> target(coord_spare.domains()[0], 30.0, ".", plain_options());
-    // the overwritten evolver had solved before
+    // the overwritten local model had solved before
     REQUIRE(target.solve_step(0.0).converged);
     target = std::move(moved);
 

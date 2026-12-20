@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests the managed XFEM subscale evolver: output directories, adaptive transition control,
+// Tests fe2::XfemLocal, the XFEM local model: output directories, adaptive transition control,
 // boundary translation, section response, finite-difference tangent and checkpoints.
 
 #include <fall_n/fe2/XfemLocal.hh>
@@ -111,7 +111,7 @@ TEST_CASE("macro relative top translation replaces the imposed translation")
     CHECK(std::abs(boundary.top_translation.z() - 7.0e-7) < 1.0e-14);
 }
 
-TEST_CASE("evolver solves, reports a section response and restores checkpoints")
+TEST_CASE("the local model solves, reports a section response and restores checkpoints")
 {
     const auto patch = make_patch();
     const auto options = make_options();

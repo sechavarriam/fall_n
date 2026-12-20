@@ -553,7 +553,7 @@ TEST_CASE("conical product with three points is exact for a quartic on the trian
 
 TEST_CASE("conical product integrator on the tetrahedron")
 {
-    // Test the ConicalProductIntegrator template class.
+    // Test the gauss::ConicalProduct template class.
     // NPerDir=2, TopDim=3 → 8 points, degree 3
     fall_n::gauss::ConicalProduct<3, 2> integrator;
 
@@ -1260,7 +1260,7 @@ TEST_CASE("general tetrahedron volume")
 }
 
 // =========================================================================
-//  9. SimplexIntegrator operator() (raw quadrature, no |J|)
+//  9. gauss::SimplexRule operator() (raw quadrature, no |J|)
 // =========================================================================
 
 TEST_CASE("tetrahedron integrator sums raw weights")

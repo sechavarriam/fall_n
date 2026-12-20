@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Tests constitutive protocol sampling for three uniaxial materials and the VTK table
-// bundle that VTKConstitutiveCurveWriter writes for them.
+// bundle that io::vtk::CurveWriter writes for them.
 
 #include <cmath>
 #include <filesystem>

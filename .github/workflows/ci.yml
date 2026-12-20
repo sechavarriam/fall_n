@@ -103,7 +103,9 @@ jobs:
 
       # Any finding fails the job; the vendored tests/support/doctest.h is not read.
       - name: Comment rules (strict)
-        run: python tools/lint/comments.py --paths include tests examples --strict
+        run: |
+          python tools/lint/test_comments.py
+          python tools/lint/comments.py --paths include tests examples --strict
 
       - name: No tracked hidden directory other than .github
         run: |

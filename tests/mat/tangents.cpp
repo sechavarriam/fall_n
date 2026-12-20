@@ -583,7 +583,7 @@ TEST_CASE("cyclic crack-band concrete returns a secant tangent by default")
         {"tension softening after a committed step", {0.5 * opened}, opened}};
     check_secant(law, loading);
 
-    // The audit mode returns a central difference of the same response with
+    // CrackBandTangent::central_fd returns a central difference of the same response with
     // a step of 0.5e-4 times the strain scale; its truncation error is of
     // order (step / softening scale)^2, about 1e-8.
     const Law numerical{concrete, {.tangent = fall_n::mat::CrackBandTangent::central_fd}};
