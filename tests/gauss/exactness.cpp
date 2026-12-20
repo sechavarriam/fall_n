@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Verifies that every quadrature rule in src/numerics/numerical_integration integrates
+// Verifies that every quadrature rule of fall_n::gauss integrates
 // monomials exactly up to its declared degree p and misses at degree p + 1.
 //
 // Rules: the beam-axis line families (Gauss-Legendre with 1 to 20 points, Gauss-Lobatto and
 // left and right Gauss-Radau with 1 to 10 points), tensor-product Gauss-Legendre cells in 2D
-// and 3D, the fixed simplex rules of SimplexQuadrature.hh (through SimplexIntegrator, and
-// directly for the rules no SimplexIntegrator selects), and the Stroud conical product rules
+// and 3D, the fixed simplex rules of gauss/detail/simplex.hh (through gauss::SimplexRule, and
+// directly for the rules no SimplexRule selects), and the Stroud conical product rules
 // on the segment, the triangle and the tetrahedron.
 //
 // Error measure: |Q(f) - I(f)| / I(|f|), the quadrature error over the integral of |f| on
@@ -392,7 +392,7 @@ void check_simplex_rule(const std::string& rule,
     verify(rule + ": degree of exactness", s.achieved, declared, 0.0, source);
 }
 
-// A rule object of SimplexQuadrature.hh, summed point by point.
+// A rule object of gauss/detail/simplex.hh, summed point by point.
 template <typename Rule>
 auto sum_over(const Rule& rule)
 {

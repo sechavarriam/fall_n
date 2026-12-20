@@ -42,9 +42,9 @@ public:
     /// Constitutive space of the law, the template argument.
     using space_type = Space;
 
-    /// Strain measure ε the law reads, MaterialPolicy::strain_type.
+    /// Strain measure ε the law reads, Space::strain_type.
     using strain_type = typename Space::strain_type;
-    /// Stress measure σ the law returns, MaterialPolicy::stress_type.
+    /// Stress measure σ the law returns, Space::stress_type.
     using stress_type = typename Space::stress_type;
     /// Tangent D = ∂σ/∂ε, an n × n Eigen matrix with n the number of components.
     using tangent_type = TangentMatrix<strain_type, stress_type>;

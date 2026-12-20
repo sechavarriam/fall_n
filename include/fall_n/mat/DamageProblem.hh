@@ -4,7 +4,7 @@
 #pragma once
 
 /// \file
-/// Parts of the finite-strain isotropic damage law of FiniteStrainDamageRelation.hh: the state
+/// Parts of the finite-strain isotropic damage law of FiniteStrainDamage.hh: the state
 /// mat::DamageState (κ, d), the driving force mat::PositiveStrainNorm Y = ‖E₊‖, the evolution law
 /// mat::ExponentialDamage with d(κ) and g(d), the concepts that constrain each part, and
 /// the local problem mat::DamageProblem that updates (κ, d) at one integration point

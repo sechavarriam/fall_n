@@ -134,7 +134,7 @@ TEST_CASE("shielded state keeps the kappa ratchet reached in tension")
 TEST_CASE("compression shield stays closed after prior deep compression")
 {
     // The minimum compression strain is remembered, so the same splitting
-    // state no longer generates kappa.
+    // state does not generate kappa again.
     auto m = make_a3(
         {.driver = fall_n::mat::EquivalentStrain::mazars_shielded, .shield_strain = 1.0e-3});
     auto alpha = fall_n::mat::CyclicCrackBandState{};

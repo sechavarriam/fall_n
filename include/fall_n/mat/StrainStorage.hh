@@ -22,7 +22,7 @@
 
 namespace fall_n::mat {
 
-/// A storage policy Policy<S> for values of type S.
+/// A storage policy `Policy<S>` for values of type S.
 ///
 /// current() returns the value an instance reads and current_value_p() its address, null when
 /// the policy holds none. push() stores a value by copy or by move. A policy may add commit()

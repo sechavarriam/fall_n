@@ -33,8 +33,8 @@
 // A build that defines KOBATHE_MULTI_CRACK or KOBATHE_CRACK_ANGLE_DEG stops with an error that
 // names the KoBathe3DOptions field setting the same switch. The library reads no environment
 // variable: a driver that takes the switches KOBATHE_CLOSURE_STIFF_FRAC or
-// KOBATHE_VISCOUS_RATCHET_BETA from the environment reads them itself
-// (src/validation/KoBathe3DEnvironmentOptions.hh) and passes KoBathe3DOptions.
+// KOBATHE_VISCOUS_RATCHET_BETA from the environment reads them itself and passes
+// KoBathe3DOptions.
 #if defined(KOBATHE_MULTI_CRACK)
 #error "KOBATHE_MULTI_CRACK was removed: set KoBathe3DOptions::multi_crack_angle"
 #endif

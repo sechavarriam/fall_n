@@ -219,7 +219,7 @@ public:
     /// Law that takes the model m by move.
     explicit constexpr HyperelasticRelation(Model&& m) : potential_{std::move(m)} {}
 
-    /// Law with a value-initialized model (λ = μ = 0 for the models of HyperelasticModel.hh).
+    /// Law with a value-initialized model (λ = μ = 0 for the models of StoredEnergy.hh).
     constexpr HyperelasticRelation() noexcept = default;
 
 private:

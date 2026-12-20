@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests the canonical RC column fiber layout: counts, area partition, symmetry and mesh profiles.
+// Tests the fiber layout of the RC column section of rc::place_fibers: counts, area partition,
+// symmetry and mesh profiles.
 
 #include <algorithm>
 #include <array>

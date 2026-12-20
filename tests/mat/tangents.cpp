@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Compares the tangent of each constitutive law in src/materials and
-// src/continuum with a central difference of the law's own stress response.
+// Compares the tangent of each constitutive law of mat with a central difference of
+// the law's own stress response.
 //
 // A state is a committed history, replayed with commit(), plus a trial
 // strain. The perturbed evaluations use the const response at that history,

@@ -160,7 +160,7 @@ namespace fall_n::rc {
 ///
 /// The concrete fibers are those of place_fibers(s). The cover fibers get make_unconfined()
 /// and mat::FiberRole::unconfined, and the core fibers get make_confined() and
-/// mat::FiberRole::confined. The bars of place_bars(s) follow, with make_steel(), the area
+/// mat::FiberRole::confined. The bars of place_bars(s) follow, with steel_factory(), the area
 /// bar_area(s) and mat::FiberRole::steel.
 ///
 /// \tparam UnconfinedFactory  callable with no arguments that returns Material<mat::Uniaxial>
@@ -169,7 +169,7 @@ namespace fall_n::rc {
 /// \param s                   column section
 /// \param make_unconfined     called once per cover fiber
 /// \param make_confined       called once per core fiber
-/// \param make_steel          called once per bar
+/// \param steel_factory       called once per bar
 /// \return the fibers, in the order of place_fibers(s)
 /// \throws fall_n::Error of kind input from make_patches, and of kind unsupported from
 ///         place_bars

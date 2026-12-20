@@ -7,7 +7,7 @@
 /// FieldSnapshot, the internal fields of a material point (plastic strain, damage, smeared
 /// cracks, fracturing history, update report, uniaxial concrete history) returned by value
 /// through the type-erased Material interface [Cleeland1997_ExternalPolymorphism] for export;
-/// GaussFieldRecord, the self-contained record of one integration point; the concept
+/// elem::PointRecord, the self-contained record of one integration point; the concept
 /// FieldSource and the helpers set_plastic_strain, set_cracks and set_fracture_history with
 /// which constitutive states fill a snapshot [Ko-Bathe2026_NewConcreteMaterialModel].
 
@@ -34,7 +34,7 @@ struct FieldSnapshot {
     ///
     /// A view into the storage of the constitutive state that wrote it, valid while that state
     /// exists and is not modified. A copy that must outlive the state needs its own storage
-    /// (GaussFieldRecord keeps one).
+    /// (elem::PointRecord keeps one).
     std::optional<std::span<const double>> plastic_strain{};
 
     /// Equivalent plastic strain ε̄ᵖ, as the law that writes it defines it [-].

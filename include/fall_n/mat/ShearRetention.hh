@@ -95,7 +95,7 @@ struct ShearRetention {
     /// crack normal, because under splitting that normal strain stays tensile and the
     /// `closure_gated` gate never opens. The cohesive crack law passes no strut strain, so the
     /// shield is inactive there, and its derivative
-    /// fall_n::xfem::retained_crack_shear_ratio_differential does not contain the shield term.
+    /// fall_n::xfem::shear_slope does not contain the shield term.
     double shield_strain{0.0};
     /// β_sh, retention reached when the strut shield is fully engaged [-].
     double shield_ratio{1.0};
