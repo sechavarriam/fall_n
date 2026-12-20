@@ -878,7 +878,7 @@ template <typename LocalModelT>
          .relaxation = fe2::NoRelaxation{},
          .start_step = 1,
          .section = {.width = kWidth, .height = kHeight},
-         .recovery = {.mode = fe2::TwoWayFailureRecoveryMode::HybridObservationWindow,
+         .recovery = {.mode = fe2::Regime::hybrid,
                       .max_hybrid_steps = std::nullopt,
                       .evolve_locals = true}});
 

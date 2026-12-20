@@ -203,9 +203,6 @@ enum	fall_n::TangentValidationStatus	not_requested
 enum	fall_n::TangentValidationStatus	reference_unavailable
 enum	fall_n::TangentValidationStatus	accepted
 enum	fall_n::TangentValidationStatus	rejected
-enum	fall_n::TwoWayFailureRecoveryMode	strict_two_way
-enum	fall_n::TwoWayFailureRecoveryMode	hybrid_observation_window
-enum	fall_n::TwoWayFailureRecoveryMode	one_way_only
 enum	fall_n::TwoWayTangentRegularizationMode	none
 enum	fall_n::TwoWayTangentRegularizationMode	blend
 enum	fall_n::TwoWayTangentRegularizationMode	spectral_floor

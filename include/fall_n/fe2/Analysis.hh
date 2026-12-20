@@ -115,7 +115,7 @@ enum class Seed {
 ///
 /// Accepted versus converged: CouplingReport::converged and last_converged() are true whenever
 /// step() accepted the step and advanced. In the two-way mode a step accepted by the fallback
-/// rule (Recovery mode HybridObservationWindow) also reports converged = true, with
+/// rule (Recovery mode Regime::hybrid) also reports converged = true, with
 /// regime = Regime::hybrid and stop_reason = StopReason::hybrid_done, although the iterates
 /// never met the exchange tolerance. Only regime = Regime::strict with
 /// stop_reason = StopReason::converged means that the Tolerances accepted the exchange.
@@ -1512,7 +1512,7 @@ private:
     /// Two-way step: a staggered fixed point between the macro step and the local models, with a
     /// fallback regime when it fails [FeyelChaboche2000_FE2, KuttlerWall2008_FixedPointFSI].
     ///
-    /// With Recovery mode OneWayOnly the step is a one-way step (step_one_way_,
+    /// With Recovery mode Regime::one_way the step is a one-way step (step_one_way_,
     /// reported with coupling one_way) with replay_status "one_way_only_completed" or
     /// "one_way_only_failed".
     ///
@@ -1561,7 +1561,7 @@ private:
     /// local models returned. Without a predictor r_D is 0, and only the force residuals are
     /// tested in iteration 0.
     ///
-    /// Strict regime. With Recovery mode StrictTwoWay and strict_jump set, an accepted iterate
+    /// Strict regime. With Recovery mode Regime::strict and strict_jump set, an accepted iterate
     /// whose largest relative force jump from the last accepted feedback (max_force_gap_) exceeds
     /// jump_rtol is rejected: both scales are restored and the report has converged = false,
     /// rolled_back = true, stop_reason max_iter and hybrid_reason
@@ -1574,7 +1574,7 @@ private:
     /// max_force_residual_rel ≤ residual_rtol, force_jump ≤ jump_rtol and finite tangents.
     /// Nothing in this class acts on it.
     ///
-    /// Hybrid regime, when no iterate was accepted, with Recovery mode HybridObservationWindow and
+    /// Hybrid regime, when no iterate was accepted, with Recovery mode Regime::hybrid and
     /// fewer than max_hybrid_steps hybrid steps since construction (empty sets no bound): both
     /// scales return to the step start and the macro step is taken once more with the last
     /// accepted feedback injected (every law cleared when there is none), with the increment of
@@ -1605,7 +1605,7 @@ private:
     bool step_two_way_()
     {
         if (options_.recovery.mode ==
-            TwoWayFailureRecoveryMode::OneWayOnly)
+            Regime::one_way)
         {
             const bool ok = step_one_way_();
             last_report_.regime = Regime::one_way;
@@ -2113,13 +2113,13 @@ private:
             }
         }
 
-        // Hybrid regime (Recovery mode HybridObservationWindow): advance the macro step with the
+        // Hybrid regime (Recovery mode Regime::hybrid): advance the macro step with the
         // last accepted feedback, accept it without an exchange that met the tolerance, and
         // report it as such. Returns false when the regime is off, exhausted or its macro step
         // fails; see the function comment.
         auto try_hybrid_observation_window = [&]() -> bool {
             if (options_.recovery.mode !=
-                TwoWayFailureRecoveryMode::HybridObservationWindow)
+                Regime::hybrid)
             {
                 return false;
             }
@@ -2333,7 +2333,7 @@ private:
 
         const bool strict_work_gate =
             options_.recovery.mode ==
-                TwoWayFailureRecoveryMode::StrictTwoWay
+                Regime::strict
             && options_.recovery.strict_jump
             && !feedback_.empty()
             && options_.recovery.jump_rtol > 0.0;

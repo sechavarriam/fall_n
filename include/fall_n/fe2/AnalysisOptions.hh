@@ -204,8 +204,8 @@ struct GapLimit {
 /// fields follow the order of use: the mode, the bound of the hybrid regime, the return gate,
 /// the strict gate and the two switches of the hybrid regime.
 struct Recovery {
-    /// What a failed two-way step does; TwoWayFailureRecoveryMode::StrictTwoWay by default.
-    TwoWayFailureRecoveryMode mode{TwoWayFailureRecoveryMode::StrictTwoWay};
+    /// What a failed two-way step does; Regime::strict by default.
+    Regime mode{Regime::strict};
     /// Largest number of hybrid steps over the whole analysis; the counter is never reset [-].
     /// Empty, the default, sets no limit; a value of 0 or less counts as empty.
     std::optional<int> max_hybrid_steps{};
@@ -221,7 +221,7 @@ struct Recovery {
     /// Tolerance on CouplingReport::max_force_residual_rel for the return gate [-]; 0.05 by
     /// default, raised to at least 0.
     double residual_rtol{0.05};
-    /// In StrictTwoWay mode, rejects a converged step whose force jump J exceeds jump_rtol or is
+    /// In the strict mode (Regime::strict), rejects a converged step whose force jump J exceeds jump_rtol or is
     /// not finite. Requires jump_rtol > 0 and an accepted response; the rejected step is rolled
     /// back and reported with StopReason::max_iter. Off by default.
     bool strict_jump{false};

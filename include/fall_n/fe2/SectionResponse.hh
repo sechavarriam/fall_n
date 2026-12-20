@@ -173,27 +173,17 @@ enum class StopReason {
     init_failed
 };
 
-/// What a two-way step does when its staggered iteration fails.
-///
-/// The labels of labels(TwoWayFailureRecoveryMode) are written to reports and CSV files.
-enum class TwoWayFailureRecoveryMode {
-    /// The step is rolled back and reported as failed.
-    StrictTwoWay,
-    /// The step restarts from its start state and the macro model advances with the last
-    /// accepted feedback injected; the local models observe (Recovery).
-    HybridObservationWindow,
-    /// Two-way steps run as one-way downscaling.
-    OneWayOnly
-};
-
-/// Regime in which a coupled step ended (CouplingReport::regime).
+/// Regime of a coupled step: the regime in which it ended (CouplingReport::regime), and what a
+/// two-way step does when its staggered iteration fails (Recovery::mode).
 enum class Regime {
-    /// Strict staggered iteration. Also the value of macro-only and lagged steps, which leave the
-    /// field at its initial value.
+    /// Strict staggered iteration; as a recovery mode, the failed step is rolled back and
+    /// reported as failed. Also the value of macro-only and lagged steps, which leave
+    /// CouplingReport::regime at its initial value.
     strict,
-    /// Hybrid observation window (TwoWayFailureRecoveryMode::HybridObservationWindow).
+    /// Hybrid observation window: the step restarts from its start state and the macro model
+    /// advances with the last accepted feedback injected; the local models observe (Recovery).
     hybrid,
-    /// One-way downscaling.
+    /// One-way downscaling; as a recovery mode, two-way steps run as one-way downscaling.
     one_way
 };
 
@@ -816,24 +806,7 @@ static_assert(util::is_complete(labels(Coupling{})));
     return util::to_string(mode);
 }
 
-/// Labels of TwoWayFailureRecoveryMode written to reports and CSV files.
-[[nodiscard]] constexpr std::array<util::Label<TwoWayFailureRecoveryMode>, 3> labels(TwoWayFailureRecoveryMode) noexcept
-{
-    using enum TwoWayFailureRecoveryMode;
-    return {{{StrictTwoWay, "strict_two_way"},
-             {HybridObservationWindow, "hybrid_observation_window"},
-             {OneWayOnly, "one_way_only"}}};
-}
-static_assert(util::is_complete(labels(TwoWayFailureRecoveryMode{})));
-
-/// Label of `mode` from labels(TwoWayFailureRecoveryMode).
-[[nodiscard]] constexpr std::string_view to_string(TwoWayFailureRecoveryMode mode) noexcept
-{
-    return util::to_string(mode);
-}
-
-/// Labels of Regime written to reports and CSV files; they coincide with those of
-/// TwoWayFailureRecoveryMode.
+/// Labels of Regime written to reports and CSV files.
 [[nodiscard]] constexpr std::array<util::Label<Regime>, 3> labels(Regime) noexcept
 {
     using enum Regime;

@@ -90,7 +90,6 @@ void for_each_table(Visit&& visit)
     visit.template operator()<fall_n::fe2::TangentScheme>("fall_n::TangentLinearizationScheme");
     visit.template operator()<fall_n::fe2::Norm>("fall_n::TangentValidationNormKind");
     visit.template operator()<fall_n::fe2::CheckStatus>("fall_n::TangentValidationStatus");
-    visit.template operator()<fall_n::fe2::TwoWayFailureRecoveryMode>("fall_n::TwoWayFailureRecoveryMode");
     visit.template operator()<fall_n::fe2::Regularizer>("fall_n::TwoWayTangentRegularizationMode");
 
     // local models

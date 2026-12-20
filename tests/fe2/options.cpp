@@ -85,7 +85,7 @@ TEST_CASE("the option groups default to the values the analysis used") {
     CHECK(fe2::JumpLimit{} == fe2::JumpLimit{.limit = 0.05, .min_alpha = 0.01});
     CHECK(fe2::GapLimit{} == fe2::GapLimit{.limit = 0.05, .min_alpha = 0.0});
     CHECK(fe2::Recovery{}
-          == fe2::Recovery{.mode = fe2::TwoWayFailureRecoveryMode::StrictTwoWay,
+          == fe2::Recovery{.mode = fe2::Regime::strict,
                            .max_hybrid_steps = std::nullopt, .return_steps = 5,
                            .jump_rtol = 0.05, .residual_rtol = 0.05, .strict_jump = false,
                            .evolve_locals = false, .clear_on_failure = false});
@@ -123,7 +123,7 @@ TEST_CASE("AnalysisOptions defaults are a two-way coupling of four iterations wi
                           .regularization = {.mode = fe2::Regularizer::none},
                           .jump_limit = std::nullopt,
                           .gap_limit = std::nullopt,
-                          .recovery = {.mode = fe2::TwoWayFailureRecoveryMode::StrictTwoWay},
+                          .recovery = {.mode = fe2::Regime::strict},
                           .local_cutback = {.max_cuts = 0, .cut_factor = 0.5},
                           .runtime = {}});
     CHECK(std::holds_alternative<fe2::NoRelaxation>(defaults.relaxation));
@@ -194,7 +194,7 @@ TEST_CASE("the constructor brings out-of-range options into range") {
                             .negative_floor = -1.0, .positive_floor = -0.5},
          .jump_limit = fe2::JumpLimit{.limit = -0.1, .min_alpha = 2.0},
          .gap_limit = fe2::GapLimit{.limit = 0.2, .min_alpha = -1.0},
-         .recovery = {.mode = fe2::TwoWayFailureRecoveryMode::HybridObservationWindow,
+         .recovery = {.mode = fe2::Regime::hybrid,
                       .max_hybrid_steps = -4, .return_steps = 0, .jump_rtol = -0.1,
                       .residual_rtol = -0.2},
          .local_cutback = {.max_cuts = -1, .cut_factor = 3.0, .min_dt = -1.0e-3}}};
@@ -216,7 +216,7 @@ TEST_CASE("the constructor brings out-of-range options into range") {
     CHECK(options.jump_limit == fe2::JumpLimit{.limit = 0.0, .min_alpha = 1.0});
     CHECK(options.gap_limit == fe2::GapLimit{.limit = 0.2, .min_alpha = 0.0});
     CHECK(options.recovery
-          == fe2::Recovery{.mode = fe2::TwoWayFailureRecoveryMode::HybridObservationWindow,
+          == fe2::Recovery{.mode = fe2::Regime::hybrid,
                            .max_hybrid_steps = std::nullopt, .return_steps = 1,
                            .jump_rtol = 0.0, .residual_rtol = 0.0});
     CHECK(options.local_cutback == fe2::Cutback{.max_cuts = 0, .cut_factor = 1.0});
