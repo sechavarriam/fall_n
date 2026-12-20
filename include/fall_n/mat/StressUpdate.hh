@@ -100,10 +100,10 @@ namespace detail {
 /// Stores the committed strain k in the instance's storage and commits it in a trial storage.
 ///
 /// \tparam ConstitutiveSiteT  instance type with storage()
-template <typename ConstitutiveSiteT>
+template <typename MaterialType>
 inline void commit_storage(
-    ConstitutiveSiteT& site,
-    const typename ConstitutiveSiteT::strain_type& k)
+    MaterialType& site,
+    const typename MaterialType::strain_type& k)
 {
     site.storage().push(k);
 
@@ -115,8 +115,8 @@ inline void commit_storage(
 /// Drops a pending trial strain of a trial storage. No effect with the other storages.
 ///
 /// \tparam ConstitutiveSiteT  instance type with storage()
-template <typename ConstitutiveSiteT>
-inline void revert_storage(ConstitutiveSiteT& site)
+template <typename MaterialType>
+inline void revert_storage(MaterialType& site)
 {
     if constexpr (RevertibleStorage<decltype(site.storage())>) {
         site.storage().revert();
@@ -128,11 +128,11 @@ inline void revert_storage(ConstitutiveSiteT& site)
 namespace detail {
 
 /// Law type of an instance, without cv and reference.
-template <typename ConstitutiveSiteT>
-using RelationType = std::remove_cvref_t<decltype(std::declval<const ConstitutiveSiteT&>().law())>;
+template <typename MaterialType>
+using RelationType = std::remove_cvref_t<decltype(std::declval<const MaterialType&>().law())>;
 
 /// kin::Measures<dim>, the carrier of a continuum point. ConstitutiveSiteT does not enter.
-template <typename ConstitutiveSiteT, std::size_t dim>
+template <typename MaterialType, std::size_t dim>
 using ContinuumKinematicsT = fall_n::kin::Measures<dim>;
 
 /// Stress of the law of an instance at x, a strain or a kin::Measures. Nothing changes.
@@ -147,11 +147,11 @@ using ContinuumKinematicsT = fall_n::kin::Measures<dim>;
 /// \param site  instance to evaluate
 /// \param x  strain or kinematic carrier
 /// \return  the stress σ
-template <typename ConstitutiveSiteT, typename ArgumentT>
-[[nodiscard]] inline auto law_stress(const ConstitutiveSiteT& site, const ArgumentT& x)
-    -> typename ConstitutiveSiteT::stress_type
+template <typename MaterialType, typename Argument>
+[[nodiscard]] inline auto law_stress(const MaterialType& site, const Argument& x)
+    -> typename MaterialType::stress_type
 {
-    if constexpr (DrivenLaw<RelationType<ConstitutiveSiteT>>) {
+    if constexpr (DrivenLaw<RelationType<MaterialType>>) {
         return site.law().stress(x, site.state());
     } else {
         return site.law().stress(x);
@@ -165,11 +165,11 @@ template <typename ConstitutiveSiteT, typename ArgumentT>
 /// \param site  instance to evaluate
 /// \param x  strain or kinematic carrier
 /// \return  the tangent D
-template <typename ConstitutiveSiteT, typename ArgumentT>
-[[nodiscard]] inline auto law_tangent(const ConstitutiveSiteT& site, const ArgumentT& x)
-    -> typename ConstitutiveSiteT::tangent_type
+template <typename MaterialType, typename Argument>
+[[nodiscard]] inline auto law_tangent(const MaterialType& site, const Argument& x)
+    -> typename MaterialType::tangent_type
 {
-    if constexpr (DrivenLaw<RelationType<ConstitutiveSiteT>>) {
+    if constexpr (DrivenLaw<RelationType<MaterialType>>) {
         return site.law().tangent(x, site.state());
     } else {
         return site.law().tangent(x);
@@ -238,16 +238,16 @@ template <typename Relation, std::size_t dim>
 /// \param site  instance to evaluate
 /// \param kin  kinematic carrier of the point
 /// \return  the stress σ
-template <typename ConstitutiveSiteT, std::size_t dim>
+template <typename MaterialType, std::size_t dim>
 [[nodiscard]] inline auto continuum_stress(
-    const ConstitutiveSiteT& site,
-    const ContinuumKinematicsT<ConstitutiveSiteT, dim>& kin)
-    -> typename ConstitutiveSiteT::stress_type
+    const MaterialType& site,
+    const ContinuumKinematicsT<MaterialType, dim>& kin)
+    -> typename MaterialType::stress_type
 {
-    if constexpr (reads_measures<RelationType<ConstitutiveSiteT>, dim>()) {
+    if constexpr (reads_measures<RelationType<MaterialType>, dim>()) {
         return law_stress(site, kin);
     } else {
-        return law_stress(site, make_strain<typename ConstitutiveSiteT::strain_type>(kin));
+        return law_stress(site, make_strain<typename MaterialType::strain_type>(kin));
     }
 }
 
@@ -258,16 +258,16 @@ template <typename ConstitutiveSiteT, std::size_t dim>
 /// \param site  instance to evaluate
 /// \param kin  kinematic carrier of the point
 /// \return  the tangent D
-template <typename ConstitutiveSiteT, std::size_t dim>
+template <typename MaterialType, std::size_t dim>
 [[nodiscard]] inline auto continuum_tangent(
-    const ConstitutiveSiteT& site,
-    const ContinuumKinematicsT<ConstitutiveSiteT, dim>& kin)
-    -> typename ConstitutiveSiteT::tangent_type
+    const MaterialType& site,
+    const ContinuumKinematicsT<MaterialType, dim>& kin)
+    -> typename MaterialType::tangent_type
 {
-    if constexpr (reads_measures<RelationType<ConstitutiveSiteT>, dim>()) {
+    if constexpr (reads_measures<RelationType<MaterialType>, dim>()) {
         return law_tangent(site, kin);
     } else {
-        return law_tangent(site, make_strain<typename ConstitutiveSiteT::strain_type>(kin));
+        return law_tangent(site, make_strain<typename MaterialType::strain_type>(kin));
     }
 }
 
@@ -279,12 +279,12 @@ template <typename ConstitutiveSiteT, std::size_t dim>
 /// \tparam ConstitutiveSiteT  instance type
 /// \param site  instance whose α and stored strain advance
 /// \param k  converged strain
-template <typename ConstitutiveSiteT>
+template <typename MaterialType>
 inline void commit_law(
-    ConstitutiveSiteT& site,
-    const typename ConstitutiveSiteT::strain_type& k)
+    MaterialType& site,
+    const typename MaterialType::strain_type& k)
 {
-    if constexpr (DrivenLaw<RelationType<ConstitutiveSiteT>>) {
+    if constexpr (DrivenLaw<RelationType<MaterialType>>) {
         site.law().commit(site.algorithmic_state(), k);
     } else if constexpr (Committing<decltype(site.law()), decltype(k)>) {
         site.law().commit(k);
@@ -304,13 +304,13 @@ inline void commit_law(
 /// \tparam dim  spatial dimension of the carrier
 /// \param site  instance whose α and stored strain advance
 /// \param kin  converged kinematic carrier
-template <typename ConstitutiveSiteT, std::size_t dim>
+template <typename MaterialType, std::size_t dim>
 inline void commit_continuum(
-    ConstitutiveSiteT& site,
-    const ContinuumKinematicsT<ConstitutiveSiteT, dim>& kin)
+    MaterialType& site,
+    const ContinuumKinematicsT<MaterialType, dim>& kin)
 {
-    using law_type = RelationType<ConstitutiveSiteT>;
-    const auto k = make_strain<typename ConstitutiveSiteT::strain_type>(kin);
+    using law_type = RelationType<MaterialType>;
+    const auto k = make_strain<typename MaterialType::strain_type>(kin);
 
     if constexpr (DrivenLaw<law_type>) {
         if constexpr (reads_measures<law_type, dim>()) {

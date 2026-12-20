@@ -351,8 +351,8 @@ place_bars(const ColumnSpec& s)
     const double z_bar = 0.5 * s.h - s.cover;
 
     if (s.num_bars == 8) {
-        const auto canonical = rc_column_longitudinal_bar_positions(s);
-        return {canonical.begin(), canonical.end()};
+        const auto eight_bars = rc_column_longitudinal_bar_positions(s);
+        return {eight_bars.begin(), eight_bars.end()};
     }
     if (s.num_bars == 12) {
         const double y_mid = y_bar / 3.0;

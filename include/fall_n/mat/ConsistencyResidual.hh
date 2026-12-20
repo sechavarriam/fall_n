@@ -84,13 +84,13 @@ struct YieldResidual {
     {
         const auto corrected_stress =
             relation.corrected_stress(trial, delta_gamma, flow_direction);
-        const auto alpha_new =
+        const auto alpha_next =
             relation.evolve_state(alpha, delta_gamma, flow_direction);
         const auto corrected_trial =
             relation.make_trial(corrected_stress);
         const auto effective_trial =
-            relation.effective_trial(corrected_trial, alpha_new);
-        return relation.yield_value(effective_trial, alpha_new);
+            relation.effective_trial(corrected_trial, alpha_next);
+        return relation.yield_value(effective_trial, alpha_next);
     }
 };
 
@@ -116,9 +116,9 @@ struct AnalyticJacobian {
         double delta_gamma,
         const typename Relation::vector_type& flow_direction) const
     {
-        const auto alpha_new =
+        const auto alpha_next =
             relation.evolve_state(alpha, delta_gamma, flow_direction);
-        return -relation.consistency_modulus(relation.hardening_modulus(alpha_new));
+        return -relation.consistency_modulus(relation.hardening_modulus(alpha_next));
     }
 };
 

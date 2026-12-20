@@ -5195,3 +5195,93 @@ w13b-core:266.2,W13b-core-p,member,clock,clock_type,class:Stopwatch,code,std::ch
 w13b-core:266.3,W13b-core-p,member,clock,clock_type,class:ElementTimer,code,std::chrono clock of the timers,yes
 w13b-core:267,W13b-core-p,member,get_or_create_,phase_index,class:Timer,code,"position of a section in phases_, added at first use",yes
 w13b-core:185,W13b-core-p,type,MeshFormatInfo,fall_n::mesh::msh::detail::FormatSection,fall_n::mesh::msh::detail,code,"the file keeps its name; as NodeSection, ElementSection and EntitySection",yes
+w13b-mat:14.1,W13b-mat-p,local,alpha_new,alpha_next,file:include/fall_n/mat/ConsistencyResidual.hh,code,"internal variables after the step, alpha_{n+1}",yes
+w13b-mat:14.2,W13b-mat-p,local,alpha_new,alpha_next,file:include/fall_n/mat/DamageProblem.hh,code,"internal variables after the step, alpha_{n+1}",yes
+w13b-mat:14.3,W13b-mat-p,local,alpha_new,alpha_next,file:include/fall_n/mat/Plasticity.hh,code,"internal variables after the step, alpha_{n+1}",yes
+w13b-mat:14.4,W13b-mat-p,local,alpha_new,alpha_next,file:include/fall_n/mat/ReturnMapping.hh,code,"internal variables after the step, alpha_{n+1}",yes
+w13b-mat:46,W13b-mat-p,member,equivalent_tensile_strain,equivalent_strain,class:PrincipalStrainState,code,field of the private struct PrincipalStrainState: eps~ before shielding,yes
+w13b-mat:47,W13b-mat-p,member,max_principal_direction,max_direction,class:PrincipalStrainState,code,"field of the private struct PrincipalStrainState: unit direction of eps_I, next to max_principal_strain",yes
+w13b-mat:48.1,W13b-mat-p,member,tensile_strength_mpa_,ft_mpa_,class:CyclicCrackBand3D,code,f_t in MPa; both crack-band laws,yes
+w13b-mat:48.2,W13b-mat-p,member,tensile_strength_mpa_,ft_mpa_,class:FixedCrackBand3D,code,f_t in MPa; both crack-band laws,yes
+w13b-mat:49.1,W13b-mat-p,member,characteristic_length_mm_,band_width_mm_,class:CyclicCrackBand3D,code,crack-band width h in mm; both crack-band laws,yes
+w13b-mat:49.2,W13b-mat-p,member,characteristic_length_mm_,band_width_mm_,class:FixedCrackBand3D,code,crack-band width h in mm; both crack-band laws,yes
+w13b-mat:50.1,W13b-mat-p,member,peak_compressive_strain_,eps_c0_,class:CyclicCrackBand3D,code,Kent-Park eps_c0; both crack-band laws,yes
+w13b-mat:50.2,W13b-mat-p,member,peak_compressive_strain_,eps_c0_,class:FixedCrackBand3D,code,Kent-Park eps_c0; both crack-band laws,yes
+w13b-mat:51.1,W13b-mat-p,member,residual_compressive_strength_ratio_,residual_strength_,class:CyclicCrackBand3D,code,r_c f'c as a fraction; both crack-band laws,yes
+w13b-mat:51.2,W13b-mat-p,member,residual_compressive_strength_ratio_,residual_strength_,class:FixedCrackBand3D,code,r_c f'c as a fraction; both crack-band laws,yes
+w13b-mat:52.1,W13b-mat-p,member,residual_tension_stiffness_ratio_,tension_floor_,class:CyclicCrackBand3D,code,lower bound r_t of 1 - d; both crack-band laws,yes
+w13b-mat:52.2,W13b-mat-p,member,residual_tension_stiffness_ratio_,tension_floor_,class:FixedCrackBand3D,code,lower bound r_t of 1 - d; both crack-band laws,yes
+w13b-mat:53.1,W13b-mat-p,member,open_crack_compression_transfer_ratio_,open_transfer_,class:CyclicCrackBand3D,code,fraction rho of compression carried across an open crack; both crack-band laws,yes
+w13b-mat:53.2,W13b-mat-p,member,open_crack_compression_transfer_ratio_,open_transfer_,class:FixedCrackBand3D,code,fraction rho of compression carried across an open crack; both crack-band laws,yes
+w13b-mat:54.1,W13b-mat-p,member,kent_park_z_slope_,Z_,class:CyclicCrackBand3D,code,"Kent-Park slope Z [KentPark1971_FlexuralMembersConfinedConcrete], spelled as KentPark::Z_",yes
+w13b-mat:54.2,W13b-mat-p,member,kent_park_z_slope_,Z_,class:FixedCrackBand3D,code,"Kent-Park slope Z [KentPark1971_FlexuralMembersConfinedConcrete], spelled as KentPark::Z_",yes
+w13b-mat:55,W13b-mat-p,member,de_vree_k_ratio_,de_vree_k_,class:CyclicCrackBand3D,code,matches the option de_vree_k,yes
+w13b-mat:56,W13b-mat-p,member,compression_shield_strain_,shield_strain_,class:CyclicCrackBand3D,code,matches the option shield_strain (eps_sh),yes
+w13b-mat:57,W13b-mat-p,member,compression_shield_residual_,shield_residual_,class:CyclicCrackBand3D,code,matches the option shield_residual (gamma_res),yes
+w13b-mat:58,W13b-mat-p,member,numerical_tangent_relative_step_,h_rel_,class:CyclicCrackBand3D,code,matches the option h_rel; KoBathe3D gets the same name,yes
+w13b-mat:59,W13b-mat-p,member,numerical_tangent_validation_tolerance_,fd_rtol_,class:CyclicCrackBand3D,code,matches the option fd_rtol; KoBathe3D gets the same name,yes
+w13b-mat:60.1,W13b-mat-p,member,strain_tensor_from_voigt,strain_tensor,class:CyclicCrackBand3D,code,"private static of both crack-band laws; the same operation as the approved kin::detail::strain_tensor (B5), which could replace it",yes
+w13b-mat:60.2,W13b-mat-p,member,strain_tensor_from_voigt,strain_tensor,class:FixedCrackBand3D,code,"private static of both crack-band laws; the same operation as the approved kin::detail::strain_tensor (B5), which could replace it",yes
+w13b-mat:61.1,W13b-mat-p,member,stress_tensor_from_voigt,stress_tensor,class:CyclicCrackBand3D,code,private static of both crack-band laws,yes
+w13b-mat:61.2,W13b-mat-p,member,stress_tensor_from_voigt,stress_tensor,class:FixedCrackBand3D,code,private static of both crack-band laws,yes
+w13b-mat:62,W13b-mat-p,member,de_vree_equivalent_strain,de_vree_strain,class:CyclicCrackBand3D,code,modified von Mises strain of de Vree et al.,yes
+w13b-mat:63,W13b-mat-p,member,compression_shield_factor,shield_factor,class:CyclicCrackBand3D,code,shielding factor gamma,yes
+w13b-mat:64,W13b-mat-p,member,effective_equivalent_strain,effective_strain,class:CyclicCrackBand3D,code,driver strain after shielding,yes
+w13b-mat:65.1,W13b-mat-p,member,damage_from_kappa,damage_at,class:CyclicCrackBand3D,code,d(kappa); both crack-band laws,yes
+w13b-mat:65.2,W13b-mat-p,member,damage_from_kappa,damage_at,class:FixedCrackBand3D,code,d(kappa); both crack-band laws,yes
+w13b-mat:66.1,W13b-mat-p,member,compression_secant_modulus,compression_secant,class:CyclicCrackBand3D,code,pairs with compression_tangent; both crack-band laws,yes
+w13b-mat:66.2,W13b-mat-p,member,compression_secant_modulus,compression_secant,class:FixedCrackBand3D,code,pairs with compression_tangent; both crack-band laws,yes
+w13b-mat:67.1,W13b-mat-p,local,historical_opening,peak_opening,file:include/fall_n/mat/CyclicCrackBand3D.hh,code,kappa - eps_cr; both crack-band laws,yes
+w13b-mat:67.2,W13b-mat-p,local,historical_opening,peak_opening,file:include/fall_n/mat/FixedCrackBand3D.hh,code,kappa - eps_cr; both crack-band laws,yes
+w13b-mat:68,W13b-mat-p,member,crack_closure_factor_derivative,crack_closure_slope,class:CyclicCrackBand3D,code,dc/deps next to crack_closure_factor,yes
+w13b-mat:69,W13b-mat-p,member,normal_algorithmic_modulus,normal_tangent,class:CyclicCrackBand3D,code,"algorithmic tangent of the normal stress, next to normal_secant_modulus",yes
+w13b-mat:70.1,W13b-mat-p,member,shear_transfer_parameters,shear_retention,class:CyclicCrackBand3D,code,returns the ShearRetention of the law; becomes public if the scalar accessors merge into it (see residual_shear_stiffness_ratio),yes
+w13b-mat:70.2,W13b-mat-p,member,shear_transfer_parameters,shear_retention,class:FixedCrackBand3D,code,returns the ShearRetention of the law; becomes public if the scalar accessors merge into it (see residual_shear_stiffness_ratio),yes
+w13b-mat:71,W13b-mat-p,local,gate_reads_normal_strain,reads_normal,file:include/fall_n/mat/CyclicCrackBand3D.hh,code,,yes
+w13b-mat:72,W13b-mat-p,local,strut_shield_armed,shield_armed,file:include/fall_n/mat/CyclicCrackBand3D.hh,code,,yes
+w13b-mat:73,W13b-mat-p,member,central_difference_column,central_column,class:CyclicCrackBand3D,code,,yes
+w13b-mat:99,W13b-mat-p,member,voigt_from_tensor,stress_voigt,class:FixedCrackBand3D,code,Voigt vector of a symmetric tensor with the shear copied (stress convention),yes
+w13b-mat:100,W13b-mat-p,member,strain_voigt_from_tensor,strain_voigt,class:FixedCrackBand3D,code,engineering Voigt strain of a strain tensor,yes
+w13b-mat:101,W13b-mat-p,member,is_new_crack_direction,is_distinct_direction,class:FixedCrackBand3D,code,"21 characters, within the function limit",yes
+w13b-mat:102,W13b-mat-p,member,add_crack_if_needed,initiate_crack,class:FixedCrackBand3D,code,starts a crack along the direction when the strain exceeds eps_cr and the direction is distinct,yes
+w13b-mat:103,W13b-mat-p,member,rotate_stress_to_global,global_stress,class:FixedCrackBand3D,code,,yes
+w13b-mat:104,W13b-mat-p,member,local_secant_stiffness_diagonal,secant_diagonal,class:FixedCrackBand3D,code,diagonal of the secant stiffness in the crack basis; local only inside fe2,yes
+w13b-mat:105,W13b-mat-p,member,trial_state_without_stress,trial_cracks,class:FixedCrackBand3D,code,"trial state with cracks, kappa and damage, stress fields as in alpha",yes
+w13b-mat:107,W13b-mat-p,tparam,HasExternalAlgorithmicState,IsDriven,file:include/fall_n/mat/Instance.hh,code,,yes
+w13b-mat:130,W13b-mat-p,member,Kconf_,K_,class:KentPark,code,"confinement factor K = 1 + rho_s f_yh/f'c of the modified Kent-Park law, its symbol in the paper; the accessor is confinement_factor()",yes
+w13b-mat:139,W13b-mat-p,member,crack_angle_threshold_cos_,crack_angle_cos_,class:KoBathe3D,code,"cosine of options_.crack_angle_deg, as crack_angle_cos(deg)",yes
+w13b-mat:140,W13b-mat-p,member,material_tangent_mode_,tangent_mode_,class:KoBathe3D,code,as in CyclicCrackBand3D,yes
+w13b-mat:141,W13b-mat-p,member,numerical_tangent_rel_step_,h_rel_,class:KoBathe3D,code,as CyclicCrackBand3D::h_rel_,yes
+w13b-mat:142,W13b-mat-p,member,numerical_tangent_abs_step_,h_abs_,class:KoBathe3D,code,smallest finite-difference step,yes
+w13b-mat:143,W13b-mat-p,member,numerical_tangent_validation_tol_,fd_rtol_,class:KoBathe3D,code,as CyclicCrackBand3D::fd_rtol_,yes
+w13b-mat:144,W13b-mat-p,local,e_hat_new,e_hat,file:include/fall_n/mat/KoBathe3D.hh,code,ratcheted crack strain e^ of Ko and Bathe's paper [Ko-Bathe2026_NewConcreteMaterialModel],yes
+w13b-mat:145,W13b-mat-p,local,mean_new,returned_mean,file:include/fall_n/mat/KoBathe3D.hh,code,mean strain after the plastic return,yes
+w13b-mat:146,W13b-mat-p,member,state_new,next_state,class:Evaluation,code,field of the private struct KoBathe3D::Evaluation: history after the evaluation,yes
+w13b-mat:165,W13b-mat-p,local,new_dir,trial_direction,file:include/fall_n/mat/MenegottoPinto.hh,code,loading direction of the trial strain at a reversal,yes
+w13b-mat:171,W13b-mat-p,tparam,StateT,HardeningState,file:include/fall_n/mat/Plasticity.hh,code,"candidate hardening state of the concept detail::HasBackstress, as the parameter of PlasticState",yes
+w13b-mat:174,W13b-mat-p,local,factor_Pdev,factor_dev,file:include/fall_n/mat/Plasticity.hh,code,"coefficient of the deviatoric projector in the J2 consistent tangent, next to factor_nn",yes
+w13b-mat:175,W13b-mat-p,member,integrate_committed_response,committed_return,class:Plasticity,code,integrate_committed is the member it calls on the return algorithm,yes
+w13b-mat:177,W13b-mat-p,tparam,UnknownT,Unknown,file:include/fall_n/mat/PointProblem.hh,code,,yes
+w13b-mat:178,W13b-mat-p,tparam,ContextT,Context,file:include/fall_n/mat/PointProblem.hh,code,,yes
+w13b-mat:184,W13b-mat-p,tparam,ContainerT,Container,file:include/fall_n/mat/StateStorage.hh,code,as the Container parameter of std::stack,yes
+w13b-mat:186,W13b-mat-p,local,candidate_unknown,x_trial,file:include/fall_n/mat/StepControl.hh,code,trial point x + s dx of the backtracking line search,yes
+w13b-mat:187,W13b-mat-p,local,candidate_residual,r_trial,file:include/fall_n/mat/StepControl.hh,code,residual at x_trial,yes
+w13b-mat:189,W13b-mat-p,tparam,ConstitutiveSiteT,MaterialType,file:include/fall_n/mat/StressUpdate.hh,code,same name as the public parameter,yes
+w13b-mat:190,W13b-mat-p,tparam,ArgumentT,Argument,file:include/fall_n/mat/StressUpdate.hh,code,,yes
+w13b-mat:202,W13b-mat-p,member,StorageAdapterT,adapter_type,class:ConstitutiveState,code,private member alias of ConstitutiveState,yes
+w13b-mat:208,W13b-mat-p,tparam,MaterialPolicy,Space,file:include/fall_n/mat/detail/LinearElastic.hh,code,D24 item 6,yes
+w13b-mat:216,W13b-mat-p,member,TupleT,tuple_type,class:MaterialState,code,private member alias of MaterialState,yes
+w13b-mat:217,W13b-mat-p,member,SingleT,first_type,class:MaterialState,code,"private member alias of MaterialState: the first stored type, as std::pair::first_type",yes
+w13b-mat:223,W13b-mat-p,local,local_to_global,ltog,file:include/fall_n/rc/BondSlip.hh,code,"ISLocalToGlobalMapping of the DM, the variable name PETSc uses in its examples",yes
+w13b-mat:224.1,W13b-mat-p,local,rebar_nodes_per_bar,nodes_per_bar,file:include/fall_n/rc/BondSlip.hh,code,rc/BondSlip.hh and rc/reinforced_box.hh,yes
+w13b-mat:224.2,W13b-mat-p,local,rebar_nodes_per_bar,nodes_per_bar,file:include/fall_n/rc/reinforced_box.hh,code,rc/BondSlip.hh and rc/reinforced_box.hh,yes
+w13b-mat:241,W13b-mat-p,local,canonical,eight_bars,file:include/fall_n/rc/ColumnSpec.hh,code,the eight-bar positions inside place_bars,yes
+w13b-mat:250,W13b-mat-p,local,total_rebar_nodes,n_bar_nodes,file:include/fall_n/rc/reinforced_box.hh,code,nodes of all longitudinal bars,yes
+w13b-mat:251,W13b-mat-p,local,total_embedded_rebar_nodes,n_path_nodes,file:include/fall_n/rc/reinforced_box.hh,code,"nodes of all embedded paths (ties, stirrup legs)",yes
+w13b-mat:252,W13b-mat-p,local,rebar_line_num_nodes,n_line_nodes,file:include/fall_n/rc/reinforced_box.hh,code,"nodes of one bar line cell, 2 or 3",yes
+w13b-mat:253,W13b-mat-p,local,embedded_rebar_first,path_first,file:include/fall_n/rc/reinforced_box.hh,code,pairs with rebar_first,yes
+w13b-mat:254,W13b-mat-p,local,embedded_rebar_embeddings,path_hosts,file:include/fall_n/rc/reinforced_box.hh,code,"host cell and natural coordinates of every path node; it fills ReinforcedBox::path_embeddings, a name the tool would reject in this file",yes
+w13b-mat:255,W13b-mat-p,local,embedded_rebar_elements,path_segments,file:include/fall_n/rc/reinforced_box.hh,code,std::vector<PathSegment>,yes
+w13b-mat:256,W13b-mat-p,local,embedded_rebar_base_id,path_base_id,file:include/fall_n/rc/reinforced_box.hh,code,,yes
+w13b-mat:257,W13b-mat-p,local,polyline_node_ids,path_node_ids,file:include/fall_n/rc/reinforced_box.hh,code,,yes
+w13b-mat:258,W13b-mat-p,local,embedded_rebar_last,path_last,file:include/fall_n/rc/reinforced_box.hh,code,pairs with rebar_last,yes

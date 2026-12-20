@@ -43,8 +43,8 @@ namespace fall_n::mat::detail {
 /// state, so the shift is compiled out.
 ///
 /// \tparam StateT  the state_type of a HardeningLaw
-template <typename StateT>
-concept HasBackstress = requires(const StateT& s) {
+template <typename HardeningState>
+concept HasBackstress = requires(const HardeningState& s) {
     { s.backstress } -> std::convertible_to<Eigen::VectorXd>;
 };
 
@@ -514,12 +514,12 @@ public:
         double delta_gamma,
         const vector_type& flow_direction) const
     {
-        state_type alpha_new = alpha;
-        alpha_new.plastic_strain =
+        state_type alpha_next = alpha;
+        alpha_next.plastic_strain =
             alpha.plastic_strain + delta_gamma * plastic_flow(flow_direction);
-        alpha_new.hardening =
+        alpha_next.hardening =
             hardening_.evolve(alpha.hardening, delta_gamma);
-        return alpha_new;
+        return alpha_next;
     }
 
     /// Consistent tangent D = dσ/dε of the von Mises return map with isotropic hardening
@@ -554,12 +554,12 @@ public:
             const double two_G = 2.0 * G_;
             const double s_norm = effective_trial_state.deviatoric_norm;
             const double ratio = (s_norm > 1e-30) ? (delta_gamma / s_norm) : 0.0;
-            const double factor_Pdev = two_G * two_G * ratio;
+            const double factor_dev = two_G * two_G * ratio;
             const double denom_tangent = 2.0 * G_ + (2.0 / 3.0) * hardening_modulus;
             const double factor_nn = two_G * two_G * (ratio - 1.0 / denom_tangent);
 
             tangent_type nn = flow_direction * flow_direction.transpose();
-            return De_ - factor_Pdev * P_dev() + factor_nn * nn;
+            return De_ - factor_dev * P_dev() + factor_nn * nn;
         }
     }
 
@@ -601,7 +601,7 @@ private:
     /// An algorithm whose integrate() throws on a local solve that stops early offers
     /// integrate_committed(), which keeps the iterate instead, so a commit cannot fail; that
     /// member is used when present and integrate() otherwise.
-    [[nodiscard]] response_type integrate_committed_response(
+    [[nodiscard]] response_type committed_return(
         const vector_type& total_strain,
         const state_type& alpha) const
     {
@@ -648,7 +648,7 @@ public:
     /// \param alpha   committed state, overwritten with the updated one
     /// \param strain  converged total strain ε, engineering Voigt [-]
     void commit(state_type& alpha, const strain_type& strain) const {
-        alpha = integrate_committed_response(kinematic_components(strain), alpha).state;
+        alpha = committed_return(kinematic_components(strain), alpha).state;
     }
 
     /// Stress σ of the return map at strain ε from the state the law owns [F/L²].

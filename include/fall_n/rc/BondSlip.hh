@@ -407,9 +407,9 @@ inline void add_force(
     }
 
     PetscSection local_section = nullptr;
-    ISLocalToGlobalMapping local_to_global = nullptr;
+    ISLocalToGlobalMapping ltog = nullptr;
     DMGetLocalSection(dm, &local_section);
-    DMGetLocalToGlobalMapping(dm, &local_to_global);
+    DMGetLocalToGlobalMapping(dm, &ltog);
 
     const PetscScalar* u_arr = nullptr;
     VecGetArrayRead(u_local, &u_arr);
@@ -422,7 +422,7 @@ inline void add_force(
                 gap[static_cast<std::size_t>(d)],
                 alpha);
             const PetscInt r_global = petsc::global_dof(
-                local_section, local_to_global, pc.bar_id, d);
+                local_section, ltog, pc.bar_id, d);
             if (r_global >= 0) {
                 const PetscScalar value = response.force;
                 VecSetValues(
@@ -431,7 +431,7 @@ inline void add_force(
 
             for (const auto& [sp, Ni] : pc.weights) {
                 const PetscInt h_global = petsc::global_dof(
-                    local_section, local_to_global, sp, d);
+                    local_section, ltog, sp, d);
                 if (h_global < 0) {
                     continue;
                 }
@@ -491,9 +491,9 @@ inline void add_stiffness(
     }
 
     PetscSection local_section = nullptr;
-    ISLocalToGlobalMapping local_to_global = nullptr;
+    ISLocalToGlobalMapping ltog = nullptr;
     DMGetLocalSection(dm, &local_section);
-    DMGetLocalToGlobalMapping(dm, &local_to_global);
+    DMGetLocalToGlobalMapping(dm, &ltog);
 
     const PetscScalar* u_arr = nullptr;
     VecGetArrayRead(u_local, &u_arr);
@@ -505,7 +505,7 @@ inline void add_stiffness(
                 gap[static_cast<std::size_t>(d)],
                 alpha);
             const PetscInt r_global = petsc::global_dof(
-                local_section, local_to_global, pc.bar_id, d);
+                local_section, ltog, pc.bar_id, d);
             if (r_global >= 0) {
                 const PetscScalar value = response.tangent;
                 MatSetValues(
@@ -516,9 +516,9 @@ inline void add_stiffness(
         for (const auto& [sp, Ni] : pc.weights) {
             for (int d = 0; d < 3; ++d) {
                 const PetscInt r_global = petsc::global_dof(
-                    local_section, local_to_global, pc.bar_id, d);
+                    local_section, ltog, pc.bar_id, d);
                 const PetscInt h_global = petsc::global_dof(
-                    local_section, local_to_global, sp, d);
+                    local_section, ltog, sp, d);
                 if (r_global < 0 || h_global < 0) {
                     continue;
                 }
@@ -540,9 +540,9 @@ inline void add_stiffness(
                         gap[static_cast<std::size_t>(d)],
                         alpha);
                     const PetscInt row = petsc::global_dof(
-                        local_section, local_to_global, si, d);
+                        local_section, ltog, si, d);
                     const PetscInt col = petsc::global_dof(
-                        local_section, local_to_global, sj, d);
+                        local_section, ltog, sj, d);
                     if (row < 0 || col < 0) {
                         continue;
                     }
@@ -572,14 +572,14 @@ inline void add_stiffness(
     }
 
     PetscSection local_section = nullptr;
-    ISLocalToGlobalMapping local_to_global = nullptr;
+    ISLocalToGlobalMapping ltog = nullptr;
     DMGetLocalSection(dm, &local_section);
-    DMGetLocalToGlobalMapping(dm, &local_to_global);
+    DMGetLocalToGlobalMapping(dm, &ltog);
 
     for (const auto& pc : couplings) {
         for (int d = 0; d < 3; ++d) {
             const PetscInt r_global = petsc::global_dof(
-                local_section, local_to_global, pc.bar_id, d);
+                local_section, ltog, pc.bar_id, d);
             if (r_global >= 0) {
                 const PetscScalar value = alpha;
                 MatSetValues(
@@ -590,9 +590,9 @@ inline void add_stiffness(
         for (const auto& [sp, Ni] : pc.weights) {
             for (int d = 0; d < 3; ++d) {
                 const PetscInt r_global = petsc::global_dof(
-                    local_section, local_to_global, pc.bar_id, d);
+                    local_section, ltog, pc.bar_id, d);
                 const PetscInt h_global = petsc::global_dof(
-                    local_section, local_to_global, sp, d);
+                    local_section, ltog, sp, d);
                 if (r_global < 0 || h_global < 0) {
                     continue;
                 }
@@ -608,9 +608,9 @@ inline void add_stiffness(
             for (const auto& [sj, Nj] : pc.weights) {
                 for (int d = 0; d < 3; ++d) {
                     const PetscInt row = petsc::global_dof(
-                        local_section, local_to_global, si, d);
+                        local_section, ltog, si, d);
                     const PetscInt col = petsc::global_dof(
-                        local_section, local_to_global, sj, d);
+                        local_section, ltog, sj, d);
                     if (row < 0 || col < 0) {
                         continue;
                     }
@@ -683,18 +683,18 @@ public:
         couplings_.clear();
 
         const int step = grid.step;
-        const std::size_t rebar_nodes_per_bar =
+        const std::size_t nodes_per_bar =
             static_cast<std::size_t>(step * grid.num_cells_z + 1);
 
         for (std::size_t bar = 0; bar < num_bars; ++bar) {
-            for (std::size_t iz = 0; iz < rebar_nodes_per_bar; ++iz) {
+            for (std::size_t iz = 0; iz < nodes_per_bar; ++iz) {
                 if (ends == BarEnds::free &&
-                    (iz == 0 || iz + 1 == rebar_nodes_per_bar)) {
+                    (iz == 0 || iz + 1 == nodes_per_bar)) {
                     continue;
                 }
 
                 const std::size_t embedding_index =
-                    bar * rebar_nodes_per_bar + iz;
+                    bar * nodes_per_bar + iz;
                 const auto& emb = embeddings.at(embedding_index);
                 const auto& rebar_node = domain.node(
                     static_cast<std::size_t>(emb.node));
@@ -911,9 +911,9 @@ inline void add_force(
     }
 
     PetscSection local_section = nullptr;
-    ISLocalToGlobalMapping local_to_global = nullptr;
+    ISLocalToGlobalMapping ltog = nullptr;
     DMGetLocalSection(dm, &local_section);
-    DMGetLocalToGlobalMapping(dm, &local_to_global);
+    DMGetLocalToGlobalMapping(dm, &ltog);
 
     const PetscScalar* u_arr = nullptr;
     VecGetArrayRead(u_local, &u_arr);
@@ -921,9 +921,9 @@ inline void add_force(
     for (const auto& tie : ties) {
         const double gap = tie_gap(tie, local_section, u_arr);
         const PetscInt anchor_global = petsc::global_dof(
-            local_section, local_to_global, tie.anchor_sieve_pt, tie.component);
+            local_section, ltog, tie.anchor_sieve_pt, tie.component);
         const PetscInt slave_global = petsc::global_dof(
-            local_section, local_to_global, tie.slave_sieve_pt, tie.component);
+            local_section, ltog, tie.slave_sieve_pt, tie.component);
 
         if (slave_global >= 0) {
             const PetscScalar value = alpha * gap;
@@ -962,15 +962,15 @@ inline void add_stiffness(
     }
 
     PetscSection local_section = nullptr;
-    ISLocalToGlobalMapping local_to_global = nullptr;
+    ISLocalToGlobalMapping ltog = nullptr;
     DMGetLocalSection(dm, &local_section);
-    DMGetLocalToGlobalMapping(dm, &local_to_global);
+    DMGetLocalToGlobalMapping(dm, &ltog);
 
     for (const auto& tie : ties) {
         const PetscInt anchor_global = petsc::global_dof(
-            local_section, local_to_global, tie.anchor_sieve_pt, tie.component);
+            local_section, ltog, tie.anchor_sieve_pt, tie.component);
         const PetscInt slave_global = petsc::global_dof(
-            local_section, local_to_global, tie.slave_sieve_pt, tie.component);
+            local_section, ltog, tie.slave_sieve_pt, tie.component);
         if (anchor_global < 0 || slave_global < 0) {
             continue;
         }

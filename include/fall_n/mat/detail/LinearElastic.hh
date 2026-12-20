@@ -34,17 +34,17 @@ namespace fall_n::mat::detail {
 /// \tparam MaterialPolicy  constitutive space (mat::ContinuumSpace, mat::BeamSpace or
 ///                         mat::ShellSpace) whose strain_type and stress_type model
 ///                         mat::ConjugatePair
-template <class MaterialPolicy>
+template <class Space>
 class LinearElastic {
 
 public:
     /// Constitutive space of the law, the template argument.
-    using space_type = MaterialPolicy;
+    using space_type = Space;
 
     /// Strain measure ε the law reads, MaterialPolicy::strain_type.
-    using strain_type = typename MaterialPolicy::strain_type;
+    using strain_type = typename Space::strain_type;
     /// Stress measure σ the law returns, MaterialPolicy::stress_type.
-    using stress_type = typename MaterialPolicy::stress_type;
+    using stress_type = typename Space::stress_type;
     /// Tangent D = ∂σ/∂ε, an n × n Eigen matrix with n the number of components.
     using tangent_type   = TangentMatrix<strain_type, stress_type>;
 

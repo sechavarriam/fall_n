@@ -95,21 +95,21 @@ template <typename T>
 }
 
 /// Applies a step to the unknown, x ← x + Δx.
-template <typename UnknownT>
-inline void advance(UnknownT& unknown, const UnknownT& delta_unknown)
+template <typename Unknown>
+inline void advance(Unknown& unknown, const Unknown& delta_unknown)
 {
     unknown += delta_unknown;
 }
 
 /// Value of problem.residual_scale(relation, context) when the problem declares it, in the
 /// residual's units; 0 otherwise, which leaves the solver with its absolute tolerance.
-template <typename Problem, typename Relation, typename ContextT>
+template <typename Problem, typename Relation, typename Context>
 [[nodiscard]] inline double residual_scale(
     const Problem& problem,
     const Relation& relation,
-    const ContextT& context)
+    const Context& context)
 {
-    if constexpr (ScaledProblem<Problem, Relation, ContextT>) {
+    if constexpr (ScaledProblem<Problem, Relation, Context>) {
         return problem.residual_scale(relation, context);
     } else {
         return 0.0;
@@ -117,10 +117,10 @@ template <typename Problem, typename Relation, typename ContextT>
 }
 
 /// Projection of an iterate: problem.project(x) when the problem declares it, x otherwise.
-template <typename Problem, typename UnknownT>
-[[nodiscard]] inline UnknownT project(const Problem& problem, const UnknownT& unknown)
+template <typename Problem, typename Unknown>
+[[nodiscard]] inline Unknown project(const Problem& problem, const Unknown& unknown)
 {
-    if constexpr (ProjectedProblem<Problem, UnknownT>) {
+    if constexpr (ProjectedProblem<Problem, Unknown>) {
         return problem.project(unknown);
     } else {
         return unknown;

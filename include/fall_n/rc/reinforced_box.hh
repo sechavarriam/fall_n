@@ -312,18 +312,18 @@ make_reinforced_box(const mesh::BoxSpec& spec,
     // ── Host nodes, with the ids and positions of mesh::make_box ──
     const auto total_hex_nodes = static_cast<std::size_t>(grid.num_nodes());
     const auto num_bars = rebar.bars.size();
-    const auto rebar_nodes_per_bar =
+    const auto nodes_per_bar =
         static_cast<std::size_t>(step * spec.num_cells_z + 1);
-    const auto total_rebar_nodes = num_bars * rebar_nodes_per_bar;
-    std::size_t total_embedded_rebar_nodes = 0;
+    const auto n_bar_nodes = num_bars * nodes_per_bar;
+    std::size_t n_path_nodes = 0;
     for (const auto& polyline : embedded_rebar.polylines) {
-        total_embedded_rebar_nodes += polyline.points.size();
+        n_path_nodes += polyline.points.size();
     }
-    const auto rebar_line_num_nodes =
+    const auto n_line_nodes =
         detail::num_bar_nodes(spec.hex, rebar_line_interpolation);
 
     domain.preallocate_node_capacity(
-        total_hex_nodes + total_rebar_nodes + total_embedded_rebar_nodes);
+        total_hex_nodes + n_bar_nodes + n_path_nodes);
 
     for (int iz = 0; iz < grid.num_nodes_z(); ++iz) {
         for (int iy = 0; iy < grid.num_nodes_y(); ++iy) {
@@ -428,7 +428,7 @@ make_reinforced_box(const mesh::BoxSpec& spec,
     //
     PetscInt rebar_base_id = static_cast<PetscInt>(total_hex_nodes);
     std::vector<Embedding> embeddings;
-    embeddings.reserve(total_rebar_nodes);
+    embeddings.reserve(n_bar_nodes);
     std::vector<double> bar_diameters;
     bar_diameters.reserve(num_bars);
 
@@ -449,7 +449,7 @@ make_reinforced_box(const mesh::BoxSpec& spec,
         const double eta = y_location.xi;
 
         // One bar node at each z level of the grid
-        for (std::size_t iz = 0; iz < rebar_nodes_per_bar; ++iz) {
+        for (std::size_t iz = 0; iz < nodes_per_bar; ++iz) {
             const PetscInt nid = rebar_base_id++;
             const double lz_pos = grid.z(static_cast<int>(iz));
 
@@ -489,10 +489,10 @@ make_reinforced_box(const mesh::BoxSpec& spec,
 
     for (std::size_t b = 0; b < num_bars; ++b) {
         const PetscInt bar_start =
-            rebar_nodes_base + static_cast<PetscInt>(b * rebar_nodes_per_bar);
+            rebar_nodes_base + static_cast<PetscInt>(b * nodes_per_bar);
 
         for (int iz = 0; iz < spec.num_cells_z; ++iz) {
-            if (rebar_line_num_nodes == 2) {
+            if (n_line_nodes == 2) {
                 PetscInt conn[2] = {
                     bar_start + static_cast<PetscInt>(step * iz),
                     bar_start + static_cast<PetscInt>(step * (iz + 1)),
@@ -522,12 +522,12 @@ make_reinforced_box(const mesh::BoxSpec& spec,
 
     const std::size_t rebar_last = domain.num_cells();
 
-    const std::size_t embedded_rebar_first = domain.num_cells();
-    std::vector<Embedding> embedded_rebar_embeddings;
-    embedded_rebar_embeddings.reserve(total_embedded_rebar_nodes);
-    std::vector<PathSegment> embedded_rebar_elements;
+    const std::size_t path_first = domain.num_cells();
+    std::vector<Embedding> path_hosts;
+    path_hosts.reserve(n_path_nodes);
+    std::vector<PathSegment> path_segments;
 
-    PetscInt embedded_rebar_base_id = rebar_base_id;
+    PetscInt path_base_id = rebar_base_id;
     for (std::size_t p = 0; p < embedded_rebar.polylines.size(); ++p) {
         const auto& polyline = embedded_rebar.polylines[p];
         const auto point_count = polyline.points.size();
@@ -542,14 +542,14 @@ make_reinforced_box(const mesh::BoxSpec& spec,
                 "cross-section area."};
         }
 
-        std::vector<PetscInt> polyline_node_ids;
-        polyline_node_ids.reserve(point_count);
+        std::vector<PetscInt> path_node_ids;
+        path_node_ids.reserve(point_count);
         for (const auto& local : polyline.points) {
-            const PetscInt nid = embedded_rebar_base_id++;
+            const PetscInt nid = path_base_id++;
             const auto global = prismatic_local_to_global(spec, local);
             domain.add_node(nid, global[0], global[1], global[2]);
-            polyline_node_ids.push_back(nid);
-            embedded_rebar_embeddings.push_back(
+            path_node_ids.push_back(nid);
+            path_hosts.push_back(
                 embed_point(
                     x_corner_levels,
                     y_corner_levels,
@@ -560,13 +560,13 @@ make_reinforced_box(const mesh::BoxSpec& spec,
 
         const auto segment_count =
             polyline.closed ? point_count : point_count - 1;
-        embedded_rebar_elements.reserve(
-            embedded_rebar_elements.size() + segment_count);
+        path_segments.reserve(
+            path_segments.size() + segment_count);
         for (std::size_t s = 0; s < segment_count; ++s) {
             const auto next = (s + 1) % point_count;
             PetscInt conn[2] = {
-                polyline_node_ids[s],
-                polyline_node_ids[next],
+                path_node_ids[s],
+                path_node_ids[next],
             };
             if (polyline.num_points == 1) {
                 auto& geom = domain.add_cell<mesh::Lagrange<3, 2>>(
@@ -577,7 +577,7 @@ make_reinforced_box(const mesh::BoxSpec& spec,
                     gauss::Legendre<2>{}, tag++, conn);
                 geom.set_group(polyline.group);
             }
-            embedded_rebar_elements.push_back({
+            path_segments.push_back({
                 .path = p,
                 .segment = s,
                 .area = polyline.area,
@@ -586,20 +586,20 @@ make_reinforced_box(const mesh::BoxSpec& spec,
         }
     }
 
-    const std::size_t embedded_rebar_last = domain.num_cells();
+    const std::size_t path_last = domain.num_cells();
 
     domain.build();
 
     return {std::move(domain),
             std::move(grid),
             ElementRange{rebar_first, rebar_last},
-            ElementRange{embedded_rebar_first, embedded_rebar_last},
+            ElementRange{path_first, path_last},
             rebar_line_interpolation,
-            rebar_line_num_nodes,
+            n_line_nodes,
             std::move(embeddings),
             std::move(bar_diameters),
-            std::move(embedded_rebar_embeddings),
-            std::move(embedded_rebar_elements)};
+            std::move(path_hosts),
+            std::move(path_segments)};
 }
 
 }  // namespace fall_n::rc

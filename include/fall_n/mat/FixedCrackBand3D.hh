@@ -180,29 +180,29 @@ private:
     /// Elastic shear modulus G = E/(2(1 + ν)) [F/L²].
     double G_{12500.0};
     /// Tensile strength f_t [F/L²].
-    double tensile_strength_mpa_{0.6};
+    double ft_mpa_{0.6};
     /// Fracture energy G_f [F/L].
     double fracture_energy_nmm_{0.06};
     /// Crack-band width h, the characteristic length of the element [L].
-    double characteristic_length_mm_{100.0};
+    double band_width_mm_{100.0};
     /// Strain at the peak compressive stress ε_c0 < 0 [-].
-    double peak_compressive_strain_{-0.002};
+    double eps_c0_{-0.002};
     /// Residual compressive strength as a fraction r_c of f'c [-].
-    double residual_compressive_strength_ratio_{0.20};
+    double residual_strength_{0.20};
     /// Lower bound r_t of the retained tensile stiffness fraction 1 − d [-].
-    double residual_tension_stiffness_ratio_{1.0e-6};
+    double tension_floor_{1.0e-6};
     /// Shear retention of a crack, after admissible(); closure_scale is also the lower bound
     /// m of the closure strain ε_cl in units of ε_cr.
     ShearRetention shear_{};
     /// Fraction ρ of the compressive stress carried across a fully open crack [-].
-    double open_crack_compression_transfer_ratio_{0.05};
+    double open_transfer_{0.05};
     /// Slope Z of the descending compression branch, per unit strain [-].
-    double kent_park_z_slope_{0.0};
+    double Z_{0.0};
     /// Largest |cos θ| between a principal direction and a stored crack normal for that
     /// direction to start another crack [-]; 0.35 requires θ ≥ 69.5°.
     double max_alignment{0.35};
     /// Symmetric strain tensor from an engineering Voigt strain; the shear entries are γ/2.
-    [[nodiscard]] static Mat3 strain_tensor_from_voigt(
+    [[nodiscard]] static Mat3 strain_tensor(
         const strain_type& strain) noexcept
     {
         Mat3 eps = Mat3::Zero();
@@ -217,7 +217,7 @@ private:
 
     /// Symmetric stress tensor from a Voigt stress; the shear entries are copied without factors,
     /// unlike strain_tensor_from_voigt.
-    [[nodiscard]] static Mat3 stress_tensor_from_voigt(const Vec6& s) noexcept
+    [[nodiscard]] static Mat3 stress_tensor(const Vec6& s) noexcept
     {
         Mat3 sig = Mat3::Zero();
         sig(0, 0) = s(0);
@@ -230,7 +230,7 @@ private:
     }
 
     /// Voigt vector of a symmetric tensor with the shear entries copied, the stress convention.
-    [[nodiscard]] static Vec6 voigt_from_tensor(
+    [[nodiscard]] static Vec6 stress_voigt(
         const Mat3& tensor) noexcept
     {
         Vec6 out = Vec6::Zero();
@@ -244,7 +244,7 @@ private:
     }
 
     /// Engineering Voigt strain of a symmetric strain tensor; the shear entries are 2 ε_ij.
-    [[nodiscard]] static Vec6 strain_voigt_from_tensor(
+    [[nodiscard]] static Vec6 strain_voigt(
         const Mat3& tensor) noexcept
     {
         Vec6 out = Vec6::Zero();
@@ -263,7 +263,7 @@ private:
     {
         PrincipalStrainState out;
         Eigen::SelfAdjointEigenSolver<Mat3> solver{
-            strain_tensor_from_voigt(strain)};
+            strain_tensor(strain)};
         out.values = solver.eigenvalues();
         out.vectors = solver.eigenvectors();
         return out;
@@ -272,7 +272,7 @@ private:
     /// Cracking strain ε_cr = f_t/E [-]; the public cracking_strain() returns it.
     [[nodiscard]] double crack_onset_strain() const noexcept
     {
-        return tensile_strength_mpa_ /
+        return ft_mpa_ /
                std::max(elastic_modulus_mpa_, 1.0e-12);
     }
 
@@ -281,7 +281,7 @@ private:
     {
         return fracture_energy_nmm_ /
                std::max(
-                   tensile_strength_mpa_ * characteristic_length_mm_,
+                   ft_mpa_ * band_width_mm_,
                    1.0e-12);
     }
 
@@ -289,7 +289,7 @@ private:
     ///
     /// \param kappa  largest normal strain κ of an axis [-]
     /// \return       damage d [-]; zero for κ ≤ ε_cr
-    [[nodiscard]] double damage_from_kappa(double kappa) const noexcept
+    [[nodiscard]] double damage_at(double kappa) const noexcept
     {
         const double eps0 = crack_onset_strain();
         if (kappa <= eps0 || eps0 <= 0.0) {
@@ -298,14 +298,14 @@ private:
 
         const double eps_f = std::max(softening_strain_scale(), 1.0e-12);
         const double softening_stress =
-            tensile_strength_mpa_ *
+            ft_mpa_ *
             std::exp(-(kappa - eps0) / eps_f);
         const double secant_damage =
             1.0 - softening_stress /
                       std::max(elastic_modulus_mpa_ * kappa, 1.0e-12);
         const double max_damage =
             1.0 - std::clamp(
-                      residual_tension_stiffness_ratio_, 1.0e-8, 1.0);
+                      tension_floor_, 1.0e-8, 1.0);
         return std::clamp(secant_damage, 0.0, max_damage);
     }
 
@@ -316,21 +316,21 @@ private:
             return 0.0;
         }
 
-        const double eta = eps / peak_compressive_strain_;
-        if (eps >= peak_compressive_strain_) {
+        const double eta = eps / eps_c0_;
+        if (eps >= eps_c0_) {
             return -fpc_mpa_ * (2.0 * eta - eta * eta);
         }
 
         const double descent =
-            1.0 - kent_park_z_slope_ * (peak_compressive_strain_ - eps);
-        if (descent >= residual_compressive_strength_ratio_) {
+            1.0 - Z_ * (eps_c0_ - eps);
+        if (descent >= residual_strength_) {
             return -fpc_mpa_ * descent;
         }
-        return -residual_compressive_strength_ratio_ * fpc_mpa_;
+        return -residual_strength_ * fpc_mpa_;
     }
 
     /// Secant σ_KP(ε)/ε of the compression envelope, floored at 10⁻⁶ E; E for ε ≥ −1e-14 [F/L²].
-    [[nodiscard]] double compression_secant_modulus(double eps) const noexcept
+    [[nodiscard]] double compression_secant(double eps) const noexcept
     {
         if (eps >= -1.0e-14) {
             return elastic_modulus_mpa_;
@@ -343,11 +343,11 @@ private:
     /// Closure strain ε_cl = max(κ − ε_cr, m ε_cr) over which a crack recloses in compression [-].
     [[nodiscard]] double crack_closure_strain(double kappa) const noexcept
     {
-        const double historical_opening =
+        const double peak_opening =
             std::max(kappa - crack_onset_strain(), 0.0);
         const double floor =
             shear_.closure_scale * crack_onset_strain();
-        return std::max(historical_opening, floor);
+        return std::max(peak_opening, floor);
     }
 
     /// Closure factor c = ρ + (1 − ρ) s(−ε/ε_cl) of the compressive stress across a crack [-].
@@ -373,8 +373,8 @@ private:
         const double t =
             std::clamp((-strain_component) / closure_strain, 0.0, 1.0);
         const double smooth = t * t * (3.0 - 2.0 * t);
-        return open_crack_compression_transfer_ratio_ +
-               (1.0 - open_crack_compression_transfer_ratio_) * smooth;
+        return open_transfer_ +
+               (1.0 - open_transfer_) * smooth;
     }
 
     /// Secant normal modulus of one axis: max((1 − d) E, r_t E) in tension, c times the
@@ -387,10 +387,10 @@ private:
         if (strain_component >= 0.0) {
             return std::max(
                 (1.0 - damage) * elastic_modulus_mpa_,
-                residual_tension_stiffness_ratio_ * elastic_modulus_mpa_);
+                tension_floor_ * elastic_modulus_mpa_);
         }
         return crack_closure_factor(strain_component, kappa) *
-               compression_secant_modulus(strain_component);
+               compression_secant(strain_component);
     }
 
     /// Normal stress of one axis: the damaged secant times ε in tension, c σ_KP(ε) in
@@ -410,7 +410,7 @@ private:
 
     /// Shear retention of a crack, as stored.
     [[nodiscard]] ShearRetention
-    shear_transfer_parameters() const noexcept
+    shear_retention() const noexcept
     {
         return shear_;
     }
@@ -426,7 +426,7 @@ private:
         double damage) const noexcept
     {
         return retention_floor(
-            shear_transfer_parameters(),
+            shear_retention(),
             {.opening_strain = std::max(kappa - crack_onset_strain(), 0.0),
              .normal_strain = normal_strain,
              .damage = damage,
@@ -478,7 +478,7 @@ private:
     }
 
     /// Whether a unit direction makes |cos θ| ≤ max_alignment with every stored crack normal.
-    [[nodiscard]] bool is_new_crack_direction(
+    [[nodiscard]] bool is_distinct_direction(
         const state_type& alpha,
         const Eigen::Vector3d& candidate) const noexcept
     {
@@ -500,7 +500,7 @@ private:
     /// \param next              trial state, updated in place
     /// \param direction         principal direction
     /// \param principal_strain  principal strain along it [-]
-    void add_crack_if_needed(
+    void initiate_crack(
         state_type& next,
         const Eigen::Vector3d& direction,
         double principal_strain) const noexcept
@@ -510,7 +510,7 @@ private:
             return;
         }
         const auto normal = normalized_or(direction, Eigen::Vector3d::UnitX());
-        if (!is_new_crack_direction(next, normal)) {
+        if (!is_distinct_direction(next, normal)) {
             return;
         }
         next.crack_normals[static_cast<std::size_t>(next.num_cracks)] = normal;
@@ -581,7 +581,7 @@ private:
                 kappa += cosine * cosine * alpha.kappa[b];
             }
             next.kappa[a] = kappa;
-            next.damage[a] = damage_from_kappa(kappa);
+            next.damage[a] = damage_at(kappa);
             next.crack_strain_max[a] = std::max(kappa - crack_onset_strain(), 0.0);
         }
     }
@@ -592,8 +592,8 @@ private:
         const state_type& alpha) const noexcept
     {
         const Mat3 R = crack_basis(alpha);
-        return strain_voigt_from_tensor(
-            R.transpose() * strain_tensor_from_voigt(strain) * R);
+        return strain_voigt(
+            R.transpose() * strain_tensor(strain) * R);
     }
 
     /// Stress in the crack basis from the strain in the crack basis [F/L²].
@@ -618,13 +618,13 @@ private:
     }
 
     /// Global Voigt stress σ = R σ' Rᵀ from the stress in the crack basis [F/L²].
-    [[nodiscard]] Vec6 rotate_stress_to_global(
+    [[nodiscard]] Vec6 global_stress(
         const Vec6& local_stress,
         const state_type& alpha) const noexcept
     {
-        const Mat3 local_tensor = stress_tensor_from_voigt(local_stress);
+        const Mat3 local_tensor = stress_tensor(local_stress);
         const Mat3 R = crack_basis(alpha);
-        return voigt_from_tensor(R * local_tensor * R.transpose());
+        return stress_voigt(R * local_tensor * R.transpose());
     }
 
     /// Global Voigt stress at a strain with the cracks, κ and d of a trial state [F/L²].
@@ -633,13 +633,13 @@ private:
         const state_type& trial) const noexcept
     {
         const Vec6 local_strain = local_strain_components(strain, trial);
-        return rotate_stress_to_global(
+        return global_stress(
             local_stress_components(local_strain, trial),
             trial);
     }
 
     /// Diagonal of the secant stiffness in the crack basis: normal secants and pair shear moduli.
-    [[nodiscard]] Vec6 local_secant_stiffness_diagonal(
+    [[nodiscard]] Vec6 secant_diagonal(
         const Vec6& local_strain,
         const state_type& trial) const noexcept
     {
@@ -693,14 +693,14 @@ private:
     /// \param strain  trial strain ε [-]
     /// \param alpha   committed state
     /// \return        trial state
-    [[nodiscard]] state_type trial_state_without_stress(
+    [[nodiscard]] state_type trial_cracks(
         const strain_type& strain,
         const state_type& alpha) const
     {
         auto next = alpha;
         const auto principal = principal_strain_state(strain);
         for (Eigen::Index i = 2; i >= 0; --i) {
-            add_crack_if_needed(next, principal.vectors.col(i), principal.values(i));
+            initiate_crack(next, principal.vectors.col(i), principal.values(i));
         }
         if (alpha.num_cracks == 1 && next.num_cracks > 1) {
             turn_uncracked_axes(next, alpha);
@@ -713,7 +713,7 @@ private:
                 next.kappa[static_cast<std::size_t>(i)] =
                     std::max(next.kappa[static_cast<std::size_t>(i)], eps_i);
                 next.damage[static_cast<std::size_t>(i)] =
-                    damage_from_kappa(
+                    damage_at(
                         next.kappa[static_cast<std::size_t>(i)]);
                 next.crack_strain[static_cast<std::size_t>(i)] =
                     std::max(eps_i - crack_onset_strain(), 0.0);
@@ -736,14 +736,14 @@ private:
         const strain_type& strain,
         const state_type& alpha) const
     {
-        auto next = trial_state_without_stress(strain, alpha);
+        auto next = trial_cracks(strain, alpha);
         const Vec6 stress = stress_components(strain, next);
         next.eps_committed = strain.components();
         next.sigma_committed = stress;
 
         // Eigenvalues in ascending order: stress_principal(2) = σ₁, stress_principal(0) = σ₃.
         Eigen::SelfAdjointEigenSolver<Mat3> stress_solver{
-            stress_tensor_from_voigt(stress)};
+            stress_tensor(stress)};
         const auto stress_principal = stress_solver.eigenvalues();
         const double sigma_o = std::max(stress_principal(2), 0.0);
         const double tau_o =
@@ -758,7 +758,7 @@ private:
         const strain_type& strain,
         const state_type& alpha) const
     {
-        const auto trial = trial_state_without_stress(strain, alpha);
+        const auto trial = trial_cracks(strain, alpha);
         return stress_components(strain, trial);
     }
 
@@ -770,17 +770,17 @@ public:
     explicit FixedCrackBand3D(const CrackBandParameters& parameters)
         : fpc_mpa_{std::max(parameters.fc, 1.0e-12)},
           elastic_modulus_mpa_{std::max(parameters.E, 1.0e-12)},
-          tensile_strength_mpa_{std::max(parameters.ft, 1.0e-12)},
+          ft_mpa_{std::max(parameters.ft, 1.0e-12)},
           fracture_energy_nmm_{std::max(parameters.Gf, 1.0e-12)},
-          characteristic_length_mm_{std::max(parameters.band_width, 1.0e-9)},
-          peak_compressive_strain_{-std::max(
+          band_width_mm_{std::max(parameters.band_width, 1.0e-9)},
+          eps_c0_{-std::max(
               std::abs(parameters.peak_strain), 1.0e-12)},
-          residual_compressive_strength_ratio_{
+          residual_strength_{
               std::clamp(parameters.residual_strength, 1.0e-8, 1.0)},
-          residual_tension_stiffness_ratio_{
+          tension_floor_{
               std::clamp(parameters.tension_floor, 1.0e-8, 1.0)},
           shear_{admissible(parameters.shear)},
-          open_crack_compression_transfer_ratio_{
+          open_transfer_{
               std::clamp(parameters.compression_transfer, 1.0e-6, 1.0)}
     {
         const double bounded_poisson =
@@ -789,7 +789,7 @@ public:
             elastic_modulus_mpa_ / (2.0 * (1.0 + bounded_poisson));
         if (parameters.z_slope && *parameters.z_slope > 0.0
             && std::isfinite(*parameters.z_slope)) {
-            kent_park_z_slope_ = *parameters.z_slope;
+            Z_ = *parameters.z_slope;
         } else {
             init_z_slope();
         }
@@ -804,8 +804,8 @@ public:
             (3.0 + 0.29 * fpc_mpa_) / (145.0 * fpc_mpa_ - 1000.0),
             1.0e-6);
         const double denom_z =
-            std::max(eps_50u + peak_compressive_strain_, 1.0e-6);
-        kent_park_z_slope_ = 0.5 / denom_z;
+            std::max(eps_50u + eps_c0_, 1.0e-6);
+        Z_ = 0.5 / denom_z;
     }
 
     /// Cracking strain ε_cr = f_t/E [-].
@@ -817,7 +817,7 @@ public:
     /// Strain at the peak compressive stress ε_c0 < 0 [-].
     [[nodiscard]] double peak_compressive_strain() const noexcept
     {
-        return peak_compressive_strain_;
+        return eps_c0_;
     }
 
     /// Shear retention β₀ of a crack at zero opening [-].
@@ -836,7 +836,7 @@ public:
     /// Slope Z of the descending compression branch [-].
     [[nodiscard]] double z_slope() const noexcept
     {
-        return kent_park_z_slope_;
+        return Z_;
     }
 
     /// Stress at a trial strain from a committed state, which is not changed.
@@ -869,18 +869,18 @@ public:
         const state_type& alpha) const
     {
         tangent_type C = tangent_type::Zero();
-        const auto trial = trial_state_without_stress(strain, alpha);
+        const auto trial = trial_cracks(strain, alpha);
         const Mat3 R = crack_basis(trial);
-        const Vec6 local_strain = strain_voigt_from_tensor(
-            R.transpose() * strain_tensor_from_voigt(strain) * R);
+        const Vec6 local_strain = strain_voigt(
+            R.transpose() * strain_tensor(strain) * R);
         const Vec6 diagonal =
-            local_secant_stiffness_diagonal(local_strain, trial);
+            secant_diagonal(local_strain, trial);
 
         for (Eigen::Index j = 0; j < 6; ++j) {
-            const Vec6 local_column = strain_voigt_from_tensor(
+            const Vec6 local_column = strain_voigt(
                 R.transpose() * unit_strain_tensor(j) * R);
             C.col(j) =
-                rotate_stress_to_global(diagonal.cwiseProduct(local_column), trial);
+                global_stress(diagonal.cwiseProduct(local_column), trial);
         }
         return C;
     }

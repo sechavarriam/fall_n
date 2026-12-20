@@ -202,13 +202,13 @@ private:
         }
 
         // Reversal: the trial strain moves against the active direction.
-        int new_dir = (eps > local_state.eps_committed) ? 1 : -1;
+        int trial_direction = (eps > local_state.eps_committed) ? 1 : -1;
         if (std::abs(eps - local_state.eps_committed) < 1e-20) {
-            new_dir = local_state.direction;
+            trial_direction = local_state.direction;
         }
 
-        if (local_state.direction != 0 && new_dir != local_state.direction) {
-            start_reversed_branch_(local_state, new_dir);
+        if (local_state.direction != 0 && trial_direction != local_state.direction) {
+            start_reversed_branch_(local_state, trial_direction);
         }
 
         // Curvature of the active branch, bounded below by 1.
@@ -277,25 +277,25 @@ private:
     ///
     /// \param s        state to update
     /// \param new_dir  direction d = ±1 of the branch that starts
-    void start_reversed_branch_(MenegottoPintoState& s, int new_dir) const {
+    void start_reversed_branch_(MenegottoPintoState& s, int trial_direction) const {
         s.eps_r = s.eps_committed;
         s.sigma_r = s.sigma_committed;
 
-        const double d = static_cast<double>(new_dir);
+        const double d = static_cast<double>(trial_direction);
         const double fy_eff = yield_stress(s);
         s.eps_0 = (d * (1.0 - b_) * fy_eff
                  - s.sigma_r
                  + Es_ * s.eps_r) / (Es_ - Eh_);
         s.sigma_0 = s.sigma_r + Es_ * (s.eps_0 - s.eps_r);
 
-        s.direction = new_dir;
+        s.direction = trial_direction;
 
-        if (new_dir < 0) {
+        if (trial_direction < 0) {
             s.eps_peak_pos = std::max(s.eps_peak_pos, s.eps_r);
         } else {
             s.eps_peak_neg = std::min(s.eps_peak_neg, s.eps_r);
         }
-        const double eps_pl = (new_dir < 0) ? std::min(s.eps_peak_neg, -ey_)
+        const double eps_pl = (trial_direction < 0) ? std::min(s.eps_peak_neg, -ey_)
                                             : std::max(s.eps_peak_pos, ey_);
         s.xi = std::abs(eps_pl - s.eps_0) / ey_;
     }
@@ -314,9 +314,9 @@ private:
             start_virgin(state, eps);
         }
 
-        int new_dir = (eps > state.eps_committed) ? 1 : -1;
+        int trial_direction = (eps > state.eps_committed) ? 1 : -1;
         if (!moved) {
-            new_dir = state.direction;
+            trial_direction = state.direction;
         }
 
         // yielded is a record for output; the branch rules do not read it.
@@ -324,8 +324,8 @@ private:
             state.yielded = true;
         }
 
-        if (state.direction != 0 && new_dir != state.direction) {
-            start_reversed_branch_(state, new_dir);
+        if (state.direction != 0 && trial_direction != state.direction) {
+            start_reversed_branch_(state, trial_direction);
         }
 
         double eps_p = eps - sig / Es_;

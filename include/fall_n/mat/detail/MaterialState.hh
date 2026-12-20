@@ -29,14 +29,14 @@ requires (sizeof...(StateVariableTypes) >= 1)
 class MaterialState {
 private:
     /// All stored types as a tuple.
-    using TupleT  = std::tuple<StateVariableTypes...>;
+    using tuple_type  = std::tuple<StateVariableTypes...>;
     /// First stored type.
-    using SingleT = std::tuple_element_t<0, TupleT>;
+    using first_type = std::tuple_element_t<0, tuple_type>;
 
 public:
     /// Stored value type. The single type, or the std::tuple of all of them.
     using StateVariableT =
-           std::conditional_t<sizeof...(StateVariableTypes) == 1, SingleT, TupleT>;
+           std::conditional_t<sizeof...(StateVariableTypes) == 1, first_type, tuple_type>;
 
     static_assert(fall_n::mat::StrainStorage<StateStoragePolicy, StateVariableT>,
                   "StateStoragePolicy does not satisfy StrainStorage<StateVariableT>");

@@ -631,17 +631,17 @@ struct DamageProblem {
         const context_type<Relation>& context,
         const unknown_type& unknown) const
     {
-        auto alpha_new = context.committed_state;
-        alpha_new.kappa = std::max(context.committed_state.kappa, unknown(0));
-        alpha_new.damage = std::max(
+        auto alpha_next = context.committed_state;
+        alpha_next.kappa = std::max(context.committed_state.kappa, unknown(0));
+        alpha_next.damage = std::max(
             context.committed_state.damage,
             std::clamp(unknown(1), 0.0, 1.0));
 
         return {
-            relation.stress(context.measures, alpha_new),
-            relation.tangent(context.measures, alpha_new),
-            alpha_new,
-            alpha_new.damage > context.committed_state.damage + 1.0e-14
+            relation.stress(context.measures, alpha_next),
+            relation.tangent(context.measures, alpha_next),
+            alpha_next,
+            alpha_next.damage > context.committed_state.damage + 1.0e-14
         };
     }
 };

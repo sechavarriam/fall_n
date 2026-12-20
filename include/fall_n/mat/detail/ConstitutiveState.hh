@@ -23,15 +23,15 @@ template <template <typename> class StateStoragePolicy, typename... StateVariabl
 requires (sizeof...(StateVariableTypes) >= 1)
 class ConstitutiveState {
     /// The adapter, MaterialState<StateStoragePolicy, StateVariableTypes...>.
-    using StorageAdapterT = MaterialState<StateStoragePolicy, StateVariableTypes...>;
+    using adapter_type = MaterialState<StateStoragePolicy, StateVariableTypes...>;
 
 public:
     /// Stored value type, the StateVariableT of the adapter.
-    using StateVariableT = typename StorageAdapterT::StateVariableT;
+    using StateVariableT = typename adapter_type::StateVariableT;
 
 private:
     /// The adapter that holds the values.
-    StorageAdapterT storage_{};
+    adapter_type storage_{};
 
 public:
     /// Value the policy reports as current.
@@ -125,12 +125,12 @@ public:
     }
 
     /// The wrapped adapter.
-    [[nodiscard]] constexpr const StorageAdapterT& storage_adapter() const noexcept {
+    [[nodiscard]] constexpr const adapter_type& storage_adapter() const noexcept {
         return storage_;
     }
 
     /// The wrapped adapter, mutable.
-    [[nodiscard]] constexpr StorageAdapterT& storage_adapter() noexcept {
+    [[nodiscard]] constexpr adapter_type& storage_adapter() noexcept {
         return storage_;
     }
 

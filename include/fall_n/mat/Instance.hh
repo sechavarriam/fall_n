@@ -30,7 +30,7 @@ namespace detail {
 ///
 /// \tparam Relation  law type
 /// \tparam HasExternalAlgorithmicState  true when Relation models DrivenLaw
-template <typename Relation, bool HasExternalAlgorithmicState =
+template <typename Relation, bool IsDriven =
     DrivenLaw<Relation>>
 struct StateHolder {
 };

@@ -100,12 +100,12 @@ struct Backtracking {
     {
         double scale = 1.0;
         for (int i = 0; i < MaxBacktracks; ++i) {
-            typename Problem::unknown_type candidate_unknown = unknown + scale * delta_unknown;
-            candidate_unknown = detail::project(problem, candidate_unknown);
-            const auto candidate_residual =
-                problem.residual(relation, context, candidate_unknown);
+            typename Problem::unknown_type x_trial = unknown + scale * delta_unknown;
+            x_trial = detail::project(problem, x_trial);
+            const auto r_trial =
+                problem.residual(relation, context, x_trial);
             const double candidate_norm =
-                problem.residual_norm(candidate_residual);
+                problem.residual_norm(r_trial);
             if (candidate_norm <=
                 (1.0 - sufficient_decrease * scale) * current_residual_norm) {
                 return scale * delta_unknown;

@@ -299,19 +299,19 @@ private:
     /// Switches, with viscous_ratchet_beta clamped to [0, 1].
     KoBathe3DOptions options_{};
     /// Cosine of options_.crack_angle_threshold_deg [-].
-    double crack_angle_threshold_cos_{default_crack_cos};
+    double crack_angle_cos_{default_crack_cos};
     /// State that commit(strain) advances; the overloads with an explicit state ignore it.
     KoBatheState3D state_{};
     /// Tangent that tangent() returns.
-    Tangent material_tangent_mode_{
+    Tangent tangent_mode_{
         Tangent::secant};
     /// Relative finite-difference step, h = rel·max(|ε_j|, 10⁻⁵) [-].
-    double numerical_tangent_rel_step_{1.0e-4};
+    double h_rel_{1.0e-4};
     /// Smallest finite-difference step [-].
-    double numerical_tangent_abs_step_{1.0e-8};
+    double h_abs_{1.0e-8};
     /// Relative agreement required between central-difference columns and, with fallback,
     /// between the estimate and the evaluation's tangent [-].
-    double numerical_tangent_validation_tol_{0.35};
+    double fd_rtol_{0.35};
 
     /// Absolute tolerance 10⁻¹² of the activation tests and the zero guards (MPa or [-]).
     static constexpr double atol = 1.0e-12;
@@ -886,7 +886,7 @@ private:
                 + eps_elastic[5] * n[0] * n[1];
 
             st.crack_strain[ic] = e_nn;
-            double e_hat_new = std::max(committed_crack_strain_max[ic], e_nn);
+            double e_hat = std::max(committed_crack_strain_max[ic], e_nn);
             // Duvaut–Lions relaxation of the ratchet [SimoHughes1998_ComputationalInelasticity]:
             // instead of jumping to the trial maximum, ê relaxes toward it by the factor
             // β = 1 − exp(−Δp/τ_v) per step, with β = 1 the rate-independent ratchet. The
@@ -897,10 +897,10 @@ private:
             {
                 const double viscous_beta = options_.viscous_ratchet_beta;
                 if (viscous_beta < 1.0) {
-                    e_hat_new =
+                    e_hat =
                         committed_crack_strain_max[ic]
                         + viscous_beta
-                              * (e_hat_new - committed_crack_strain_max[ic]);
+                              * (e_hat - committed_crack_strain_max[ic]);
                 }
             }
             // Delay damage: cap the advance of the ratchet per step. The excess is not lost
@@ -909,12 +909,12 @@ private:
             // tangent. The next step starts from the committed ê and keeps advancing, so the
             // dissipated energy is preserved as the steps proceed.
             if (crack_stabilization_.damage_rate_cap > 0.0) {
-                e_hat_new = std::min(
-                    e_hat_new,
+                e_hat = std::min(
+                    e_hat,
                     committed_crack_strain_max[ic]
                         + crack_stabilization_.damage_rate_cap);
             }
-            st.crack_strain_max[ic] = e_hat_new;
+            st.crack_strain_max[ic] = e_hat;
         }
     }
 
@@ -1033,7 +1033,7 @@ private:
             // principal direction, which locks tension well above f_t. A direction within the
             // threshold of an existing crack is already represented by it.
             for (int k = 0; k < st.num_cracks; ++k) {
-                if (std::abs(plane.normal.dot(st.crack_normals[k])) > crack_angle_threshold_cos_) {
+                if (std::abs(plane.normal.dot(st.crack_normals[k])) > crack_angle_cos_) {
                     return false;
                 }
             }
@@ -1116,12 +1116,12 @@ private:
         }
 
         const double mean = (eps[0] + eps[1] + eps[2]) / 3.0;
-        const double mean_new = trial.e1 > atol ? mean * e1 / trial.e1 : mean;
+        const double returned_mean = trial.e1 > atol ? mean * e1 / trial.e1 : mean;
         const double radius2 = trial.e2 * trial.e2 + trial.e3 * trial.e3;
         const double scale =
             radius2 > atol * atol ? (e2 * trial.e2 + e3 * trial.e3) / radius2 : 1.0;
         out.eps_elastic = scale * eps;
-        out.eps_elastic.head<3>().array() += mean_new - scale * mean;
+        out.eps_elastic.head<3>().array() += returned_mean - scale * mean;
         return out;
     }
 
@@ -1163,8 +1163,8 @@ private:
     [[nodiscard]] double fd_step(double component) const
     {
         return std::max(
-            numerical_tangent_abs_step_,
-            numerical_tangent_rel_step_ * std::max(std::abs(component), 1.0e-5));
+            h_abs_,
+            h_rel_ * std::max(std::abs(component), 1.0e-5));
     }
 
     /// One column of a finite-difference tangent.
@@ -1286,9 +1286,9 @@ private:
                     std::max(secant_column.norm(), std::numeric_limits<double>::epsilon());
                 const double secant_gap =
                     (fine.column - secant_column).norm() / secant_denom;
-                if (rel_gap <= numerical_tangent_validation_tol_) {
+                if (rel_gap <= fd_rtol_) {
                     if (!allow_secant_fallback
-                        || secant_gap <= numerical_tangent_validation_tol_)
+                        || secant_gap <= fd_rtol_)
                     {
                         C.col(j) = fine.column;
                     }
@@ -1327,7 +1327,7 @@ private:
         const Vec6& eps_total,
         const KoBatheState3D& state) const
     {
-        switch (material_tangent_mode_) {
+        switch (tangent_mode_) {
         case Tangent::secant:
             return secant_tangent(evaluate_trial_(eps_total, state), state);
         case Tangent::consistent:
@@ -1348,7 +1348,7 @@ private:
     /// Stress, state and the data of the tangent of one evaluation.
     struct Evaluation {
         Vec6 stress;                  ///< σ, Voigt order [F/L²] in MPa.
-        KoBatheState3D state_new;     ///< History after the evaluation.
+        KoBatheState3D next_state;     ///< History after the evaluation.
         bool converged{true};         ///< Whether the plastic return converged.
         SecantResponse response;      ///< Moduli and peaks of the stress.
         Vec6 eps_trial;               ///< ε^e before the plastic return [-].
@@ -1458,7 +1458,7 @@ private:
             isotropic_3d_tangent(
                 r.sigma_o_peak < state.sigma_o_peak ? r.moduli.Kc : r.moduli.Ks,
                 r.tau_o_peak > state.tau_o_peak ? r.moduli.Gc : r.moduli.Gs),
-            eval.state_new, r.cracks);
+            eval.next_state, r.cracks);
     }
 
     /// Derivative ∂ε^e/∂ε of plastic_return at a trial strain.
@@ -1553,7 +1553,7 @@ private:
     [[nodiscard]] Mat6 consistent_tangent(
         const Evaluation& eval, const KoBatheState3D& state) const
     {
-        if (eval.state_new.num_cracks > 0) {
+        if (eval.next_state.num_cracks > 0) {
             return secant_tangent(eval, state);
         }
         const auto& r = eval.response;
@@ -1570,7 +1570,7 @@ private:
                 D += 2.0 * (r.moduli.Gc - r.moduli.Gs) * n * n.transpose();
             }
         }
-        const auto& after = eval.state_new;
+        const auto& after = eval.next_state;
         const bool flow = after.ep1 > state.ep1 || after.ep2 > state.ep2 || after.ep3 > state.ep3;
         if (flow) {
             D = D * return_derivative(eval.eps_trial, state, after);
@@ -1637,7 +1637,7 @@ public:
     /// \param alpha  History, replaced by the history at `strain`.
     /// \param strain Accepted total strain ε [-].
     void commit(state_type& alpha, const strain_type& strain) const {
-        alpha = evaluate(strain.components(), alpha).state_new;
+        alpha = evaluate(strain.components(), alpha).next_state;
     }
 
     /// Stress at a trial strain from the owned state.
@@ -1665,7 +1665,7 @@ public:
     ///
     /// \param strain Accepted total strain ε [-].
     void commit(const strain_type& strain) {
-        state_ = evaluate(strain.components(), state_).state_new;
+        state_ = evaluate(strain.components(), state_).next_state;
     }
 
     /// Owned state, as the last commit(strain) or set_state left it.
@@ -1707,7 +1707,7 @@ public:
     /// Whether the selected tangent is a finite-difference one (any mode but Tangent::secant).
     [[nodiscard]] bool consistent_tangent() const noexcept
     {
-        return material_tangent_mode_
+        return tangent_mode_
             != Tangent::secant;
     }
     /// Selects the tangent that tangent() returns.
@@ -1715,12 +1715,12 @@ public:
     /// \param mode Tangent mode.
     void set_material_tangent_mode(Tangent mode) noexcept
     {
-        material_tangent_mode_ = mode;
+        tangent_mode_ = mode;
     }
     /// Selected tangent mode.
     [[nodiscard]] Tangent material_tangent_mode() const noexcept
     {
-        return material_tangent_mode_;
+        return tangent_mode_;
     }
     /// Sets the finite-difference steps (see fd_step).
     ///
@@ -1728,20 +1728,20 @@ public:
     /// \param abs_step Smallest step [-], floored at 10⁻¹⁴.
     void set_numerical_tangent_steps(double rel_step, double abs_step) noexcept
     {
-        numerical_tangent_rel_step_ = std::max(rel_step, 1.0e-12);
-        numerical_tangent_abs_step_ = std::max(abs_step, 1.0e-14);
+        h_rel_ = std::max(rel_step, 1.0e-12);
+        h_abs_ = std::max(abs_step, 1.0e-14);
     }
     /// Sets the relative agreement required of central-difference columns.
     ///
     /// \param tol Tolerance [-], floored at 0.
     void set_numerical_tangent_validation_tolerance(double tol) noexcept
     {
-        numerical_tangent_validation_tol_ = std::max(tol, 0.0);
+        fd_rtol_ = std::max(tol, 0.0);
     }
     /// Relative agreement required of central-difference columns [-].
     [[nodiscard]] double numerical_tangent_validation_tolerance() const noexcept
     {
-        return numerical_tangent_validation_tol_;
+        return fd_rtol_;
     }
     /// Law with the given coefficients, crack policy and options, and a virgin state.
     ///
@@ -1756,7 +1756,7 @@ public:
         : params_(std::move(params))
         , crack_stabilization_(crack_stabilization)
         , options_(normalized_options_(options))
-        , crack_angle_threshold_cos_(crack_angle_cos(
+        , crack_angle_cos_(crack_angle_cos(
               options_.crack_angle_threshold_deg))
     {}
 

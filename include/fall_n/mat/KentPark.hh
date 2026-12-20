@@ -179,7 +179,7 @@ private:
     /// Slope Z of the descending compression branch, per unit strain [-].
     double Z_{0.0};
     /// Confinement factor K = 1 + ρ_s f_yh/f'c, 1 for unconfined concrete [-].
-    double Kconf_{1.0};
+    double K_{1.0};
 
     /// Residual compressive strength 0.2 K f'c, positive [F/L²].
     double fc_res_{0.0};
@@ -309,7 +309,7 @@ private:
             1.0e-6);
         const double denom_z = std::max(eps_50u + eps0_, 1.0e-6);
         Z_ = 0.5 / denom_z;
-        fc_res_ = 0.2 * Kconf_ * fc_;
+        fc_res_ = 0.2 * K_ * fc_;
         eps_u_ = eps0_ - (1.0 - 0.2) / Z_;
     }
 
@@ -325,7 +325,7 @@ private:
             0.75 * confinement.rho_s * std::sqrt(confinement.h_core / confinement.s_hoop);
         const double denom_z = std::max(eps_50u + eps_50h + eps0_, 1.0e-6);
         Z_ = 0.5 / denom_z;
-        fc_res_ = 0.2 * Kconf_ * fc_;
+        fc_res_ = 0.2 * K_ * fc_;
         eps_u_ = eps0_ - (1.0 - 0.2) / Z_;
     }
 
@@ -336,7 +336,7 @@ private:
     [[nodiscard]] Response compression_envelope(double eps) const noexcept
     {
         const double eta = eps / eps0_;
-        const double fpc_K = Kconf_ * fc_;
+        const double fpc_K = K_ * fc_;
 
         if (eps >= eps0_) {
             return {.sigma = -fpc_K * (2.0 * eta - eta * eta),
@@ -449,13 +449,13 @@ public:
     {
         if (parameters.rho_s > 0.0) {
             eps0_ = -0.002 * (1.0 + parameters.rho_s * parameters.fy_hoop / parameters.fc);
-            Kconf_ = 1.0 + parameters.rho_s * parameters.fy_hoop / parameters.fc;
-            Ec_ = 2.0 * Kconf_ * fc_ / std::abs(eps0_);
+            K_ = 1.0 + parameters.rho_s * parameters.fy_hoop / parameters.fc;
+            Ec_ = 2.0 * K_ * fc_ / std::abs(eps0_);
             init_tension(parameters);
             init_confined(parameters);
         } else {
             eps0_ = -0.002;
-            Kconf_ = 1.0;
+            K_ = 1.0;
             Ec_ = 2.0 * fc_ / std::abs(eps0_);
             init_tension(parameters);
             init_unconfined();
@@ -569,7 +569,7 @@ public:
         return eps_t_end_;
     }
     /// Confinement factor K [-].
-    [[nodiscard]] double confinement_factor() const noexcept { return Kconf_; }
+    [[nodiscard]] double confinement_factor() const noexcept { return K_; }
     /// Slope Z of the descending compression branch [-].
     [[nodiscard]] double z_slope() const noexcept { return Z_; }
 
@@ -587,7 +587,7 @@ public:
         os << "eps_t_zero  = " << eps_t_zero_ << "\n";
         os << "eps_t_transition_end = " << eps_t_end_ << "\n";
         os << "Ets  = " << Ets_ << " MPa\n";
-        os << "K    = " << Kconf_ << "\n";
+        os << "K    = " << K_ << "\n";
         os << "Z    = " << Z_ << "\n";
     }
 };

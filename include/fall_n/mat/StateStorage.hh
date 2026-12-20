@@ -140,10 +140,10 @@ namespace fall_n::mat::detail {
 /// \tparam S  stored value type
 /// \tparam ContainerT  sequence of S with push_back, emplace_back, back, empty, size and
 ///                     operator[]. std::vector<S> by default
-template <typename S, typename ContainerT = std::vector<S>>
+template <typename S, typename Container = std::vector<S>>
 class VectorBuffer {
     /// Every pushed value, oldest first.
-    ContainerT values_{};
+    Container values_{};
 
 public:
     /// Appends a copy of s.
