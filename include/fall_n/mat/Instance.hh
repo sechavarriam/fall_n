@@ -366,46 +366,23 @@ using ConstitutiveSite = Instance<R, StatePolicy>;
 
 /// Instance of a linear law that stores the last strain.
 template <LinearLaw R>
-using ElasticConstitutiveSite = ConstitutiveSite<R, LastStrain>;
+using ElasticMaterial = Instance<R, LastStrain>;
 
 /// Instance of an inelastic law that stores the last strain.
 template <InelasticLaw R>
-using InelasticConstitutiveSite = ConstitutiveSite<R, LastStrain>;
+using InelasticMaterial = Instance<R, LastStrain>;
 
 /// Instance of an inelastic law that keeps every stored strain.
 template <InelasticLaw R>
-using HistoryTrackingConstitutiveSite = ConstitutiveSite<R, HistoryState>;
+using HistoryMaterial = Instance<R, HistoryState>;
 
 /// Instance of an inelastic law that keeps the last Capacity stored strains.
 template <InelasticLaw R, std::size_t Capacity>
-using CircularHistoryConstitutiveSite =
-    Instance<R, StrainRing<Capacity>::template store_type>;
-
-/// Alias of ElasticConstitutiveSite<R>.
-template <LinearLaw R>
-using ElasticMaterial = ElasticConstitutiveSite<R>;
-
-/// Alias of InelasticConstitutiveSite<R>.
-template <InelasticLaw R>
-using InelasticMaterial = InelasticConstitutiveSite<R>;
-
-/// Alias of HistoryTrackingConstitutiveSite<R>.
-template <InelasticLaw R>
-using HistoryTrackedInelasticMaterial = HistoryTrackingConstitutiveSite<R>;
-
-/// Alias of CircularHistoryConstitutiveSite<R, Capacity>.
-template <InelasticLaw R, std::size_t Capacity>
-using CircularHistoryInelasticMaterial = CircularHistoryConstitutiveSite<R, Capacity>;
+using RingMaterial = Instance<R, StrainRing<Capacity>::template store_type>;
 
 
 /// Instance of the isotropic linear elastic law for 3D solids.
 using ElasticMaterial3D = ElasticMaterial<LinearElastic3D>;
-/// Instance of the 3D cyclic crack-band concrete law.
-using ContinuumCyclicCrackBandConcreteMaterial =
-    InelasticMaterial<CyclicCrackBand3D>;
-/// Instance of the 3D fixed crack-band concrete law.
-using ContinuumFixedCrackBandConcreteMaterial =
-    InelasticMaterial<FixedCrackBand3D>;
 /// Instance of the uniaxial isotropic linear elastic law.
 using ElasticMaterial1D  = ElasticMaterial<LinearElastic1D>;
 
@@ -425,10 +402,5 @@ using J2Material3D  = InelasticMaterial<J2Plasticity<Solid3D>>;
 /// Instance of the J2 plasticity law for the uniaxial space (one strain component).
 using J2Material1D  = InelasticMaterial<J2Plasticity<Uniaxial>>;
 
-
-/// Instance of the finite-strain damage law over a neo-Hookean energy, 3D.
-using NeoHookeanDamageMaterial3D = InelasticMaterial<NeoHookeanDamage<3>>;
-/// Instance of the finite-strain damage law over a Saint Venant–Kirchhoff energy, 3D.
-using SVKDamageMaterial3D        = InelasticMaterial<SVKDamageRelation<3>>;
 
 }  // namespace fall_n::mat

@@ -271,7 +271,7 @@ TEST_CASE("Newton local solve matches an exact injected solver") {
 }
 
 TEST_CASE("damage integrates through the material handle and its snapshot") {
-    fall_n::mat::NeoHookeanDamageMaterial3D site{make_relation()};
+    fall_n::mat::InelasticMaterial<fall_n::mat::NeoHookeanDamage<3>> site{make_relation()};
     fall_n::Material<Solid3D> material{site, DamageNewtonIntegrator{}};
     const auto kin = make_total_lagrangian_kinematics(1.075);
 
@@ -292,7 +292,7 @@ TEST_CASE("damage integrates through the material handle and its snapshot") {
 }
 
 TEST_CASE("damage integrates through a material point") {
-    fall_n::mat::NeoHookeanDamageMaterial3D site{make_relation()};
+    fall_n::mat::InelasticMaterial<fall_n::mat::NeoHookeanDamage<3>> site{make_relation()};
     fall_n::Material<Solid3D> material{site, DamageExactIntegrator{}};
     fall_n::elem::MaterialPoint<Solid3D> point{material};
 
@@ -385,9 +385,9 @@ TEST_CASE("the stress at a trial strain carries the damage that strain produces"
 
 TEST_CASE("a direct update returns the stress it commits, as the local problem does") {
     fall_n::Material<Solid3D> direct{
-        fall_n::mat::NeoHookeanDamageMaterial3D{make_relation()}, InelasticUpdate{}};
+        fall_n::mat::InelasticMaterial<fall_n::mat::NeoHookeanDamage<3>>{make_relation()}, InelasticUpdate{}};
     fall_n::Material<Solid3D> solved{
-        fall_n::mat::NeoHookeanDamageMaterial3D{make_relation()}, DamageNewtonIntegrator{}};
+        fall_n::mat::InelasticMaterial<fall_n::mat::NeoHookeanDamage<3>>{make_relation()}, DamageNewtonIntegrator{}};
 
     for (const double stretch : {1.01, 1.04, 1.08, 1.05, 1.10}) {
         for (const bool spatial : {false, true}) {

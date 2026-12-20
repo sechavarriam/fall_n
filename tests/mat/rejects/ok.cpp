@@ -25,7 +25,7 @@ using Measures3 = fall_n::kin::Measures<3>;
 
 static_assert(sizeof(mat::J2Plasticity<mat::Solid3D>) > 0);
 static_assert(sizeof(mat::J2Plasticity<mat::Uniaxial>) > 0);
-static_assert(sizeof(mat::CircularHistoryInelasticMaterial<mat::J2Plasticity<mat::Uniaxial>, 1>) >
+static_assert(sizeof(mat::RingMaterial<mat::J2Plasticity<mat::Uniaxial>, 1>) >
               0);
 
 // sigma_y = s_inf - (s_inf - s_0) exp(-b eps_bar_p), with s_0 = 1, s_inf = 2 and b = 10.

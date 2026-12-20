@@ -14,21 +14,22 @@
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/FiberSection.hh>
 
-static_assert(std::same_as<fall_n::mat::Solid3D, fall_n::mat::Solid3D>);
-static_assert(std::same_as<fall_n::mat::Timoshenko3D, fall_n::mat::Timoshenko3D>);
+static_assert(std::same_as<fall_n::mat::Solid3D, fall_n::mat::ContinuumSpace<6>>);
+static_assert(std::same_as<fall_n::mat::Timoshenko3D, fall_n::mat::BeamSpace<6, 3>>);
 static_assert(std::same_as<fall_n::ConstitutiveHandle<fall_n::mat::Solid3D>,
                            fall_n::Material<fall_n::mat::Solid3D>>);
-static_assert(std::same_as<fall_n::mat::ElasticConstitutiveSite<fall_n::mat::LinearElastic3D>,
+static_assert(std::same_as<fall_n::mat::ElasticMaterial<fall_n::mat::LinearElastic3D>,
                            fall_n::mat::ElasticMaterial3D>);
 static_assert(std::same_as<fall_n::mat::LastStrain<fall_n::mat::Strain<6>>, fall_n::mat::LastStrain<fall_n::mat::Strain<6>>>);
-static_assert(std::same_as<fall_n::mat::HistoryTrackedInelasticMaterial<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>>,
-                           fall_n::mat::HistoryTrackingConstitutiveSite<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>>>);
+static_assert(std::same_as<fall_n::mat::HistoryMaterial<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>>,
+                           fall_n::mat::Instance<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>,
+                                                 fall_n::mat::HistoryState>>);
 static_assert(fall_n::mat::detail::HistoryBuffer<fall_n::mat::detail::RingBuffer<fall_n::mat::Strain<6>, 2>, fall_n::mat::Strain<6>>);
 static_assert(std::same_as<fall_n::mat::detail::LastStorage<fall_n::mat::Strain<6>>,
                            fall_n::mat::detail::ConstitutiveState<fall_n::mat::LastStrain, fall_n::mat::Strain<6>>>);
-static_assert(fall_n::mat::StressUpdate<fall_n::mat::ElasticConstitutiveIntegrator,
+static_assert(fall_n::mat::StressUpdate<fall_n::mat::ElasticUpdate,
                                            fall_n::mat::ElasticMaterial3D>);
-static_assert(fall_n::mat::StressUpdate<fall_n::mat::EmbeddedInelasticConstitutiveIntegrator,
+static_assert(fall_n::mat::StressUpdate<fall_n::mat::InelasticUpdate,
                                            fall_n::mat::J2Material3D>);
 
 // Helper: approximate equality for Eigen objects
@@ -407,7 +408,7 @@ TEST_CASE("non-owning MaterialRef and MaterialConstRef views") {
 
     // Direct borrowed view over a concrete material + strategy without
     // first materializing a heap-owning Material<> wrapper.
-    fall_n::mat::ElasticConstitutiveSite<fall_n::mat::LinearElastic3D> typed_material{200.0, 0.3};
+    fall_n::mat::ElasticMaterial<fall_n::mat::LinearElastic3D> typed_material{200.0, 0.3};
     fall_n::mat::ElasticUpdate typed_strategy{};
     fall_n::MaterialConstRef<fall_n::mat::Solid3D> typed_cref{typed_material, typed_strategy};
     auto typed_sigma = typed_cref.stress(eps);
@@ -669,7 +670,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        fall_n::mat::InelasticConstitutiveSite<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>> mat{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
+        fall_n::mat::InelasticMaterial<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>> mat{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
         mat.set_strain(eps_a);
         mat.set_strain(eps_b);
         // Default inelastic constitutive sites retain only the latest committed state
@@ -679,7 +680,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        fall_n::mat::HistoryTrackingConstitutiveSite<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>> mat{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
+        fall_n::mat::HistoryMaterial<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>> mat{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
         mat.set_strain(eps_a);
         mat.set_strain(eps_b);
         // Explicit history-tracking constitutive sites must still expose the latest state
@@ -687,7 +688,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        fall_n::mat::CircularHistoryConstitutiveSite<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>, 2> mat{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
+        fall_n::mat::RingMaterial<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>, 2> mat{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
         fall_n::mat::Strain<6> eps_c;
         eps_c.set_strain(
             (Eigen::Vector<double, 6>() << 0.003, 0.0, 0.0, 0.0, 0.0, 0.0)
@@ -721,7 +722,7 @@ TEST_CASE("custom constitutive integrator injection") {
 
     fall_n::Material<fall_n::mat::Solid3D> embedded{
         fall_n::mat::J2Material3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
-        fall_n::mat::EmbeddedInelasticConstitutiveIntegrator{}};
+        fall_n::mat::InelasticUpdate{}};
 
     fall_n::Material<fall_n::mat::Solid3D> kinematic_only{
         fall_n::mat::J2Material3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
@@ -735,7 +736,7 @@ TEST_CASE("custom constitutive integrator injection") {
 
     fall_n::Material<fall_n::mat::Solid3D> fresh{
         fall_n::mat::J2Material3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
-        fall_n::mat::EmbeddedInelasticConstitutiveIntegrator{}};
+        fall_n::mat::InelasticUpdate{}};
     auto sigma_fresh = fresh.stress(eps_np);
 
     // Embedded integrator must evolve the relation internal state

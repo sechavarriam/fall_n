@@ -681,9 +681,4 @@ struct ProblemUpdate {
     }
 };
 
-/// Alias of ElasticUpdate.
-using ElasticConstitutiveIntegrator = ElasticUpdate;
-/// Alias of InelasticUpdate.
-using EmbeddedInelasticConstitutiveIntegrator = InelasticUpdate;
-
 }  // namespace fall_n::mat

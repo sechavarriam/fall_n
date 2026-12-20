@@ -468,7 +468,7 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
         check_law<fall_n::mat::Solid3D>(
             {"finite-strain neo-Hookean damage",
              fall_n::Material<fall_n::mat::Solid3D>{
-                 fall_n::mat::NeoHookeanDamageMaterial3D{
+                 fall_n::mat::InelasticMaterial<fall_n::mat::NeoHookeanDamage<3>>{
                      fall_n::mat::NeoHookean<3>::from_E_nu(30000.0, 0.2)},
                  fall_n::mat::InelasticUpdate{}},
              {scaled(loaded, 0.5)},

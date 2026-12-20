@@ -174,20 +174,20 @@ TEST_CASE("the tangent without a strain does not change with the history of the 
                   Solid{mat::InelasticMaterial<mat::KoBathe3D>{30.0}, mat::InelasticUpdate{}},
                   strain);
         check_law("cyclic crack band",
-                  Solid{mat::ContinuumCyclicCrackBandConcreteMaterial{
+                  Solid{mat::InelasticMaterial<mat::CyclicCrackBand3D>{
                             {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1,
                              .band_width = 100.0}},
                         mat::InelasticUpdate{}},
                   strain);
         check_law("fixed crack band",
-                  Solid{mat::ContinuumFixedCrackBandConcreteMaterial{
+                  Solid{mat::InelasticMaterial<mat::FixedCrackBand3D>{
                             {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1,
                              .band_width = 100.0}},
                         mat::InelasticUpdate{}},
                   strain);
     }
     check_law("neo-Hookean damage",
-              Solid{mat::NeoHookeanDamageMaterial3D{mat::NeoHookean<3>::from_E_nu(200.0, 0.3)},
+              Solid{mat::InelasticMaterial<mat::NeoHookeanDamage<3>>{mat::NeoHookean<3>::from_E_nu(200.0, 0.3)},
                     mat::InelasticUpdate{}},
               tension);
     check_law("linear elastic",

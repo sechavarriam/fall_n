@@ -145,7 +145,7 @@ int main(int argc, char** argv)
     std::println("");
 
     Material<mat::Solid3D> material{
-        mat::ContinuumCyclicCrackBandConcreteMaterial{
+        mat::InelasticMaterial<mat::CyclicCrackBand3D>{
             mat::CyclicCrackBand3D{
                 {.fc = 30.0, .E = 30000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.06, .band_width = 60.0}}},
         mat::InelasticUpdate{}};

@@ -156,13 +156,13 @@ TEST_CASE("both evaluation routes read the committed history: small-strain 3D la
     check_routes("Ko-Bathe 3D, cracking", ko_bathe_solid(), strain_cycle(1.0e-3));
     check_routes("Ko-Bathe 3D, crushing", ko_bathe_solid(), strain_cycle(-2.0e-3));
     check_routes("cyclic crack band",
-                 Material<mat::Solid3D>{mat::ContinuumCyclicCrackBandConcreteMaterial{
+                 Material<mat::Solid3D>{mat::InelasticMaterial<mat::CyclicCrackBand3D>{
                                             {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0,
                                              .Gf = 0.1, .band_width = 100.0}},
                                         mat::InelasticUpdate{}},
                  strain_cycle(1.0e-3));
     check_routes("fixed crack band",
-                 Material<mat::Solid3D>{mat::ContinuumFixedCrackBandConcreteMaterial{
+                 Material<mat::Solid3D>{mat::InelasticMaterial<mat::FixedCrackBand3D>{
                                             {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0,
                                              .Gf = 0.1, .band_width = 100.0}},
                                         mat::InelasticUpdate{}},
@@ -193,12 +193,12 @@ TEST_CASE("both evaluation routes read the committed history: finite-strain dama
         path.push_back(total_lagrangian(factor * H));
     }
     check_routes("neo-Hookean damage",
-                 Material<mat::Solid3D>{mat::NeoHookeanDamageMaterial3D{
+                 Material<mat::Solid3D>{mat::InelasticMaterial<mat::NeoHookeanDamage<3>>{
                                             mat::NeoHookean<3>::from_E_nu(200.0, 0.3)},
                                         mat::InelasticUpdate{}},
                  path);
     check_routes("Saint Venant-Kirchhoff damage",
-                 Material<mat::Solid3D>{mat::SVKDamageMaterial3D{
+                 Material<mat::Solid3D>{mat::InelasticMaterial<mat::SVKDamageRelation<3>>{
                                             mat::SaintVenantKirchhoff<3>::from_E_nu(200.0, 0.3)},
                                         mat::InelasticUpdate{}},
                  path);
