@@ -128,8 +128,8 @@ constexpr char state_test[] = "mat.state";
 // Stress components followed by the tangent entries, column by column.
 template <typename Policy>
 std::vector<double> respond(const fall_n::Material<Policy>& material,
-                            const typename Policy::StateVariableT& strain) {
-    constexpr std::size_t n = Policy::StateVariableT::num_components;
+                            const typename Policy::strain_type& strain) {
+    constexpr std::size_t n = Policy::strain_type::num_components;
     const auto stress = material.stress(strain);
     const auto tangent = material.tangent(strain);
     std::vector<double> out;
@@ -145,9 +145,9 @@ template <typename Policy>
 struct LawCase {
     const char* name;
     fall_n::Material<Policy> material;
-    std::vector<typename Policy::StateVariableT> history;  // committed in order
-    typename Policy::StateVariableT trial;                 // A
-    typename Policy::StateVariableT other;                 // B
+    std::vector<typename Policy::strain_type> history;  // committed in order
+    typename Policy::strain_type trial;                 // A
+    typename Policy::strain_type other;                 // B
 };
 
 template <typename Policy>

@@ -177,7 +177,7 @@ public:
     /// Bulk material point, elem::MaterialPoint<MaterialPolicy>.
     using point_type = elem::MaterialPoint<MaterialPolicy>;
     /// Strain type of the constitutive space.
-    using strain_type = typename MaterialPolicy::StateVariableT;
+    using strain_type = typename MaterialPolicy::strain_type;
 
     /// Restorable state of the element: bulk points, cohesive states and planes.
     struct Checkpoint {

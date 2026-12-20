@@ -75,7 +75,7 @@ private:
     static constexpr auto topological_dim = 1;
 
     /// Generalized strain of the section: (ε, κ, γ) in 2D, (ε, κ_y, κ_z, γ_y, γ_z, θ_x') in 3D.
-    using strain_type  = typename Space::StateVariableT;
+    using strain_type  = typename Space::strain_type;
     /// Owning type-erased section law.
     using material_type       = fall_n::Material<Space>;
     /// Constitutive site of one integration point.

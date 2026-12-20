@@ -102,12 +102,6 @@ public:
     /// Tangent the law returns, an N × N matrix in mixed Voigt form [F/L²].
     using tangent_type        = TangentMatrix<strain_type, stress_type>;
 
-    /// Alias of strain_type.
-    using StrainT        = strain_type;
-    /// Alias of stress_type.
-    using StressT        = stress_type;
-    /// Alias of strain_type: the strain is the whole state of a hyperelastic point.
-    using StateVariableT = strain_type;
 
     /// Second Piola–Kirchhoff stress S = ∂W/∂E for an engineering Voigt strain.
     ///

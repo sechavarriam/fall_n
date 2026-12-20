@@ -36,8 +36,6 @@ public:
     using strain_type        = Strain<N>;
     /// Stress σ in Voigt notation, the work conjugate of strain_type [F/L²].
     using stress_type        = Stress<N>;
-    /// Alias of strain_type: the state variable that material points store and elements read.
-    using StateVariableT = strain_type;
 
     /// Spatial dimension of the space: 1, 2 or 3 for N = 1, 3 or 6.
     static constexpr std::size_t dim = strain_type::dim;
@@ -92,8 +90,6 @@ public:
     /// Section resultants (axial force, moments, shear forces, torque), the work conjugate of
     /// strain_type; see BeamResultants.
     using stress_type        = BeamResultants<N>;
-    /// Alias of strain_type: the state variable that sections store and beam elements read.
-    using StateVariableT = strain_type;
 
     /// Spatial dimension of the structural model.
     static constexpr std::size_t dim = Dim;
@@ -152,8 +148,6 @@ public:
     /// Section resultants per unit length (membrane forces, moments, transverse shear
     /// forces), the work conjugate of strain_type; see ShellResultants.
     using stress_type        = ShellResultants<N>;
-    /// Alias of strain_type: the state variable that sections store and shell elements read.
-    using StateVariableT = strain_type;
 
     /// Spatial dimension of the structural model.
     static constexpr std::size_t dim = Dim;

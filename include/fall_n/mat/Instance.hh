@@ -116,8 +116,6 @@ public:
     using stress_type        = typename Relation::stress_type;
     /// Tangent matrix D = ∂σ/∂ε of the law.
     using tangent_type          = typename Relation::tangent_type;
-    /// Alias of strain_type, the value type the storage keeps.
-    using StateVariableT    = strain_type;
     /// Container of the stored strain, ConstitutiveState<StatePolicy, strain_type>.
     using storage_type = ConstitutiveState<StatePolicy, strain_type>;
     /// Base that holds α for a driven law. Empty for any other law.

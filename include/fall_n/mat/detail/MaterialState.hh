@@ -14,14 +14,14 @@
 #include <fall_n/mat/StateStorage.hh>
 
 
-/// Stores a value of type StateVariableT through StateStoragePolicy and forwards its members.
+/// Stores a value of type value_type through StateStoragePolicy and forwards its members.
 ///
 /// current, current_value_p and push are always present. empty, size, operator[], commit,
 /// revert, has_trial, committed, trial and their pointer forms exist only when the policy has
 /// them.
 ///
 /// \tparam StateStoragePolicy  storage template modeling fall_n::mat::StrainStorage for
-///                             StateVariableT (checked by static_assert)
+///                             value_type (checked by static_assert)
 /// \tparam StateVariableTypes  one or more stored types. One type is stored as is, several as a
 ///                             std::tuple
 template <template <typename> class StateStoragePolicy, typename... StateVariableTypes>
@@ -35,26 +35,26 @@ private:
 
 public:
     /// Stored value type. The single type, or the std::tuple of all of them.
-    using StateVariableT =
+    using value_type =
            std::conditional_t<sizeof...(StateVariableTypes) == 1, first_type, tuple_type>;
 
-    static_assert(fall_n::mat::StrainStorage<StateStoragePolicy, StateVariableT>,
-                  "StateStoragePolicy does not satisfy StrainStorage<StateVariableT>");
+    static_assert(fall_n::mat::StrainStorage<StateStoragePolicy, value_type>,
+                  "StateStoragePolicy does not satisfy StrainStorage<value_type>");
 
 private:
     /// The policy object that holds the value.
-    StateStoragePolicy<StateVariableT> value_;
+    StateStoragePolicy<value_type> value_;
 
 public:
     /// Value the policy reports as current.
-    constexpr const StateVariableT& current() const noexcept { return value_.current(); }
+    constexpr const value_type& current() const noexcept { return value_.current(); }
     /// Address of current(). The policy decides whether it can be null.
-    constexpr const StateVariableT* current_value_p() const noexcept { return value_.current_value_p(); }
+    constexpr const value_type* current_value_p() const noexcept { return value_.current_value_p(); }
 
     /// Stores a copy of s through the policy.
-    constexpr void push(const StateVariableT& s) { value_.push(s); }
+    constexpr void push(const value_type& s) { value_.push(s); }
     /// Stores s by move through the policy.
-    constexpr void push(StateVariableT&& s) { value_.push(std::move(s)); }
+    constexpr void push(value_type&& s) { value_.push(std::move(s)); }
 
     /// True when the policy holds no value. Present for history policies.
     [[nodiscard]] constexpr bool empty() const noexcept
@@ -71,7 +71,7 @@ public:
     }
 
     /// Kept value i, with 0 the oldest. Present for history policies.
-    [[nodiscard]] constexpr const StateVariableT& operator[](std::size_t i) const noexcept
+    [[nodiscard]] constexpr const value_type& operator[](std::size_t i) const noexcept
         requires requires { value_[i]; }
     {
         return value_[i];
@@ -99,28 +99,28 @@ public:
     }
 
     /// Last committed value. Present for trial policies.
-    [[nodiscard]] constexpr const StateVariableT& committed() const noexcept
+    [[nodiscard]] constexpr const value_type& committed() const noexcept
         requires requires { value_.committed(); }
     {
         return value_.committed();
     }
 
     /// Address of committed(). Present for trial policies.
-    [[nodiscard]] constexpr const StateVariableT* committed_value_p() const noexcept
+    [[nodiscard]] constexpr const value_type* committed_value_p() const noexcept
         requires requires { value_.committed_value_p(); }
     {
         return value_.committed_value_p();
     }
 
     /// Pending trial, or the committed value when none is pending. Present for trial policies.
-    [[nodiscard]] constexpr const StateVariableT& trial() const noexcept
+    [[nodiscard]] constexpr const value_type& trial() const noexcept
         requires requires { value_.trial(); }
     {
         return value_.trial();
     }
 
     /// Address of the pending trial, null when none is pending. Present for trial policies.
-    [[nodiscard]] constexpr const StateVariableT* trial_value_p() const noexcept
+    [[nodiscard]] constexpr const value_type* trial_value_p() const noexcept
         requires requires { value_.trial_value_p(); }
     {
         return value_.trial_value_p();
@@ -141,7 +141,7 @@ public:
     constexpr MaterialState& operator=(MaterialState&&) noexcept = default;
 
     /// Policy built from s.
-    explicit constexpr MaterialState(const StateVariableT& s) : value_{s} {}
+    explicit constexpr MaterialState(const value_type& s) : value_{s} {}
     /// Policy built from s, moved in.
-    explicit constexpr MaterialState(StateVariableT&& s) : value_{std::move(s)} {}
+    explicit constexpr MaterialState(value_type&& s) : value_{std::move(s)} {}
 };

@@ -58,7 +58,7 @@ TEST_CASE("trial committed state semantics") {
 
 TEST_CASE("elastic material commit with the pass-through integrator") {
     using Policy  = fall_n::mat::Solid3D;
-    using StateT  = typename Policy::StateVariableT;
+    using StateT  = typename Policy::strain_type;
     using MatrixT = Eigen::Matrix<double, StateT::num_components,
                                           StateT::num_components>;
 
@@ -94,7 +94,7 @@ TEST_CASE("elastic material commit with the pass-through integrator") {
 
 TEST_CASE("J2 plasticity commit chain") {
     using Policy = fall_n::mat::Solid3D;
-    using StateT = typename Policy::StateVariableT;
+    using StateT = typename Policy::strain_type;
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
 
@@ -133,7 +133,7 @@ TEST_CASE("J2 plasticity commit chain") {
 
 TEST_CASE("type-erased material with plasticity commit") {
     using Policy = fall_n::mat::Solid3D;
-    using StateT = typename Policy::StateVariableT;
+    using StateT = typename Policy::strain_type;
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
 

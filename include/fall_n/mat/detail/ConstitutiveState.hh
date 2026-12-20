@@ -26,8 +26,8 @@ class ConstitutiveState {
     using adapter_type = MaterialState<StateStoragePolicy, StateVariableTypes...>;
 
 public:
-    /// Stored value type, the StateVariableT of the adapter.
-    using StateVariableT = typename adapter_type::StateVariableT;
+    /// Stored value type, the value_type of the adapter.
+    using value_type = typename adapter_type::value_type;
 
 private:
     /// The adapter that holds the values.
@@ -35,22 +35,22 @@ private:
 
 public:
     /// Value the policy reports as current.
-    [[nodiscard]] constexpr const StateVariableT& current() const noexcept {
+    [[nodiscard]] constexpr const value_type& current() const noexcept {
         return storage_.current();
     }
 
     /// Address of current(). The policy decides whether it can be null.
-    [[nodiscard]] constexpr const StateVariableT* current_value_p() const noexcept {
+    [[nodiscard]] constexpr const value_type* current_value_p() const noexcept {
         return storage_.current_value_p();
     }
 
     /// Stores a copy of s through the policy.
-    constexpr void push(const StateVariableT& s) {
+    constexpr void push(const value_type& s) {
         storage_.push(s);
     }
 
     /// Stores s by move through the policy.
-    constexpr void push(StateVariableT&& s) {
+    constexpr void push(value_type&& s) {
         storage_.push(std::move(s));
     }
 
@@ -69,7 +69,7 @@ public:
     }
 
     /// Kept value i, with 0 the oldest. Present for history policies.
-    [[nodiscard]] constexpr const StateVariableT& operator[](std::size_t i) const noexcept
+    [[nodiscard]] constexpr const value_type& operator[](std::size_t i) const noexcept
         requires requires { storage_[i]; }
     {
         return storage_[i];
@@ -97,28 +97,28 @@ public:
     }
 
     /// Last committed value. Present for trial policies.
-    [[nodiscard]] constexpr const StateVariableT& committed() const noexcept
+    [[nodiscard]] constexpr const value_type& committed() const noexcept
         requires requires { storage_.committed(); }
     {
         return storage_.committed();
     }
 
     /// Address of committed(). Present for trial policies.
-    [[nodiscard]] constexpr const StateVariableT* committed_value_p() const noexcept
+    [[nodiscard]] constexpr const value_type* committed_value_p() const noexcept
         requires requires { storage_.committed_value_p(); }
     {
         return storage_.committed_value_p();
     }
 
     /// Pending trial, or the committed value when none is pending. Present for trial policies.
-    [[nodiscard]] constexpr const StateVariableT& trial() const noexcept
+    [[nodiscard]] constexpr const value_type& trial() const noexcept
         requires requires { storage_.trial(); }
     {
         return storage_.trial();
     }
 
     /// Address of the pending trial, null when none is pending. Present for trial policies.
-    [[nodiscard]] constexpr const StateVariableT* trial_value_p() const noexcept
+    [[nodiscard]] constexpr const value_type* trial_value_p() const noexcept
         requires requires { storage_.trial_value_p(); }
     {
         return storage_.trial_value_p();
@@ -149,12 +149,12 @@ public:
     constexpr ConstitutiveState& operator=(ConstitutiveState&&) noexcept = default;
 
     /// Adapter built from s.
-    explicit constexpr ConstitutiveState(const StateVariableT& s)
+    explicit constexpr ConstitutiveState(const value_type& s)
         : storage_{s}
     {}
 
     /// Adapter built from s, moved in.
-    explicit constexpr ConstitutiveState(StateVariableT&& s)
+    explicit constexpr ConstitutiveState(value_type&& s)
         : storage_{std::move(s)}
     {}
 };

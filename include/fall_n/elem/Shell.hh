@@ -86,7 +86,7 @@ private:
     static constexpr std::size_t num_components = Space::strain_type::num_components;
 
     /// Generalized strain (ε₁₁, ε₂₂, γ₁₂, κ₁₁, κ₂₂, κ₁₂, γ₁₃, γ₂₃) of the section.
-    using strain_type   = typename Space::StateVariableT;
+    using strain_type   = typename Space::strain_type;
     /// Owning type-erased section law.
     using material_type        = fall_n::Material<Space>;
     /// Constitutive site of one integration point.

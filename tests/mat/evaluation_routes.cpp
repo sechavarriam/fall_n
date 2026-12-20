@@ -80,7 +80,7 @@ template <typename Space, std::size_t dim>
 RouteGap drive_both_routes(const Material<Space>& material,
                            const std::vector<kin::Measures<dim>>& path)
 {
-    using strain_type = typename Space::StateVariableT;
+    using strain_type = typename Space::strain_type;
     Material<Space> by_measures = material;
     Material<Space> by_strain = material;
 

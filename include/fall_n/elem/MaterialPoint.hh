@@ -34,7 +34,7 @@ class MaterialPoint{
         /// constitutive space.
         using material_type    = fall_n::Material<Space>;
         /// Strain that the law stores and reads, in Voigt notation with engineering shear.
-        using strain_type      = Space::StateVariableT;
+        using strain_type      = Space::strain_type;
         /// Stress that the law returns, the work conjugate of strain_type.
         using stress_type             = Space::stress_type;
 

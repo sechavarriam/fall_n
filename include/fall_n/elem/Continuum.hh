@@ -72,7 +72,7 @@ class Continuum
 
   private:
   /// Strain that the material points store, in Voigt notation with engineering shear.
-  using strain_type = typename Space::StateVariableT;
+  using strain_type = typename Space::strain_type;
 
   /// Constitutive site of one integration point.
   using point_type = MaterialPoint<Space>;
@@ -653,7 +653,7 @@ public:
   /// \param model  object whose displacement() returns a PETSc vector in the layout that
   ///               the DOF indices address
   auto compute_strain(const coord_type &X, const auto &model) {
-    typename Space::StateVariableT e_h;
+    typename Space::strain_type e_h;
     using EigenMap = Eigen::Map<Eigen::Vector<double,Eigen::Dynamic>>;
 
     std::ranges::contiguous_range auto u = dof_values(model);

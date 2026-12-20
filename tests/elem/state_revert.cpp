@@ -204,7 +204,7 @@ TEST_CASE("a model of FEM_Element holds and iterates heterogeneous elements") {
 
 TEST_CASE("Material revert through type erasure") {
     using Policy = fall_n::mat::Solid3D;
-    using StateT = typename Policy::StateVariableT;
+    using StateT = typename Policy::strain_type;
 
     // Elastic material: revert fully restores the state.
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
@@ -241,7 +241,7 @@ TEST_CASE("Material revert through type erasure") {
 
 TEST_CASE("elastic material revert is a no-op") {
     using Policy = fall_n::mat::Solid3D;
-    using StateT = typename Policy::StateVariableT;
+    using StateT = typename Policy::strain_type;
 
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};

@@ -36,14 +36,6 @@ public:
     /// 6 × 6 tangent D [F/L²], from Base.
     using Base::tangent_type;
 
-    /// Alias of Base::storage_type, the storage of the last committed strain.
-    using MaterialStateT = Base::MaterialStateT;
-    /// Value that the storage keeps, the same type as strain_type.
-    using StateVariableT = Base::StateVariableT;
-    /// Alias of strain_type.
-    using StrainT        = Base::StrainT;
-    /// Alias of stress_type.
-    using StressT        = Base::StressT;
 
 private:
     /// Young's modulus E [F/L²].

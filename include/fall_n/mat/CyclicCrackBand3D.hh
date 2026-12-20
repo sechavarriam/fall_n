@@ -198,16 +198,8 @@ public:
     /// Damage driver and tangent of the law.
     using options_type = CyclicCrackBand3DOptions;
 
-    /// Alias of strain_type.
-    using StrainT = strain_type;
-    /// Alias of stress_type.
-    using StressT = stress_type;
     /// Storage of the last committed strain at a material point that holds this law.
     using storage_type = CommittedConstitutiveState<strain_type>;
-    /// Alias of storage_type.
-    using MaterialStateT = storage_type;
-    /// Alias of storage_type::StateVariableT, the stored strain type, equal to strain_type.
-    using StateVariableT = typename storage_type::StateVariableT;
 
     /// Spatial dimension, three.
     static constexpr std::size_t dim = strain_type::dim;

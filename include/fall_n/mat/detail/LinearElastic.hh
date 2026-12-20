@@ -48,16 +48,8 @@ public:
     /// Tangent D = ∂σ/∂ε, an n × n Eigen matrix with n the number of components.
     using tangent_type   = TangentMatrix<strain_type, stress_type>;
 
-    /// Alias of strain_type.
-    using StrainT        = strain_type;
-    /// Alias of stress_type.
-    using StressT        = stress_type;
     /// Storage of the last committed strain at one site, CommittedConstitutiveState<strain_type>.
     using storage_type = CommittedConstitutiveState<strain_type>;
-    /// Alias of storage_type.
-    using MaterialStateT = storage_type;
-    /// Value that storage_type keeps, the same type as strain_type.
-    using StateVariableT = typename storage_type::StateVariableT;
 
     /// Spatial dimension of strain_type: 1, 2 or 3.
     static constexpr std::size_t dim           = strain_type::dim;
@@ -128,16 +120,8 @@ public:
     /// Constitutive space of the law, mat::Uniaxial.
     using space_type = Uniaxial;
 
-    /// Alias of strain_type.
-    using StrainT        = strain_type;
-    /// Alias of stress_type.
-    using StressT        = stress_type;
     /// Storage of the last committed strain at one site, CommittedConstitutiveState<strain_type>.
     using storage_type = CommittedConstitutiveState<strain_type>;
-    /// Alias of storage_type.
-    using MaterialStateT = storage_type;
-    /// Value that storage_type keeps, alias of strain_type.
-    using StateVariableT = strain_type;
 
     /// Spatial dimension of the strain, 1.
     static constexpr std::size_t dim           = strain_type::dim;

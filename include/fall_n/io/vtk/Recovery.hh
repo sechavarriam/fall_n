@@ -171,7 +171,7 @@ struct Reduction<elem::Beam<BeamPolicy, 3, KinematicPolicy>> {
     /// Element type.
     using element_type      = elem::Beam<BeamPolicy, 3, KinematicPolicy>;
     /// Generalized strain of the section, (ε, κ_y, κ_z, γ_y, γ_z, θ').
-    using strain_type        = typename BeamPolicy::StateVariableT;
+    using strain_type        = typename BeamPolicy::strain_type;
     /// Section resultants, (N, M_y, M_z, V_y, V_z, T).
     using resultants_type    = typename BeamPolicy::stress_type;
     /// Local DOFs u_loc of the element, (u_x, u_y, u_z, θ_x, θ_y, θ_z) per node [L, rad].
@@ -301,7 +301,7 @@ struct Reduction<elem::TimoshenkoBeam<N, BeamPolicy>> {
     /// Element type.
     using element_type      = elem::TimoshenkoBeam<N, BeamPolicy>;
     /// Generalized strain of the section, (ε, κ_y, κ_z, γ_y, γ_z, θ').
-    using strain_type        = typename BeamPolicy::StateVariableT;
+    using strain_type        = typename BeamPolicy::strain_type;
     /// Section resultants, (N, M_y, M_z, V_y, V_z, T).
     using resultants_type    = typename BeamPolicy::stress_type;
     /// Local DOFs u_loc of the element, (u_x, u_y, u_z, θ_x, θ_y, θ_z) per node [L, rad].
@@ -454,7 +454,7 @@ struct Reduction<
     /// Element type.
     using element_type      = elem::Shell<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy>;
     /// Generalized strain of the shell, (ε₁₁, ε₂₂, γ₁₂, κ₁₁, κ₂₂, κ₁₂, γ₁₃, γ₂₃).
-    using strain_type        = typename ShellPolicy::StateVariableT;
+    using strain_type        = typename ShellPolicy::strain_type;
     /// Shell resultants per unit length, (N₁₁, N₂₂, N₁₂, M₁₁, M₂₂, M₁₂, Q₁, Q₂).
     using resultants_type    = typename ShellPolicy::stress_type;
     /// Local DOFs u_loc of the element, (u_x, u_y, u_z, θ_x, θ_y, θ_z) per node [L, rad].

@@ -107,11 +107,11 @@ inline constexpr std::size_t ref_buffer_size = 3U * sizeof(void*);
 /// internal variables and D = ∂σ/∂ε the tangent.
 ///
 /// \tparam Space  constitutive space (ContinuumSpace, BeamSpace or ShellSpace). It
-///                         supplies StateVariableT (the strain type), stress_type and dim
+///                         supplies strain_type, stress_type and dim
 template<class Space>
 class ConstInterface {
-   /// Strain type of the space, MaterialPolicy::StateVariableT.
-   using strain_type = typename Space::StateVariableT;
+   /// Strain type of the space, MaterialPolicy::strain_type.
+   using strain_type = typename Space::strain_type;
    /// Stress type of the space.
    using stress_type = typename Space::stress_type;
    /// Square tangent matrix with one row and one column per strain component.
@@ -191,8 +191,8 @@ concept LawStateSettable = requires(M& m) {
 /// \tparam Space  constitutive space, as in ConstInterface
 template<class Space>
 class Interface : public ConstInterface<Space> {
-   /// Strain type of the space, MaterialPolicy::StateVariableT.
-   using strain_type = typename Space::StateVariableT;
+   /// Strain type of the space, MaterialPolicy::strain_type.
+   using strain_type = typename Space::strain_type;
 
 public:
    /// Builds in memory a RefHolder that views the same instance and update.
@@ -427,7 +427,7 @@ class Holder : public Interface<typename MaterialType::space_type> {
    /// Constitutive space of the instance.
    using space_type = typename MaterialType::space_type;
    /// Strain type of the space.
-   using strain_type = typename space_type::StateVariableT;
+   using strain_type = typename space_type::strain_type;
    /// Stress type of the space.
    using stress_type = typename space_type::stress_type;
    /// Square tangent matrix with one row and one column per strain component.
@@ -585,7 +585,7 @@ class ConstRefHolder
    /// Constitutive space of the instance.
    using space_type = typename instance_type::space_type;
    /// Strain type of the space.
-   using strain_type = typename space_type::StateVariableT;
+   using strain_type = typename space_type::strain_type;
    /// Stress type of the space.
    using stress_type = typename space_type::stress_type;
    /// Square tangent matrix with one row and one column per strain component.
@@ -678,7 +678,7 @@ class RefHolder
    /// Constitutive space of the instance.
    using space_type = typename instance_type::space_type;
    /// Strain type of the space.
-   using strain_type = typename space_type::StateVariableT;
+   using strain_type = typename space_type::strain_type;
    /// Stress type of the space.
    using stress_type = typename space_type::stress_type;
    /// Square tangent matrix with one row and one column per strain component.
@@ -855,7 +855,7 @@ using DefaultUpdate = std::conditional_t<InelasticLaw<L>, InelasticUpdate, Elast
 template<class Space>
 class MaterialConstRef {
    /// Strain type of the space.
-   using strain_type = typename Space::StateVariableT;
+   using strain_type = typename Space::strain_type;
    /// Stress type of the space.
    using stress_type = typename Space::stress_type;
    /// Square tangent matrix with one row and one column per strain component.
@@ -966,7 +966,7 @@ public:
 template<class Space>
 class MaterialRef {
    /// Strain type of the space.
-   using strain_type = typename Space::StateVariableT;
+   using strain_type = typename Space::strain_type;
    /// Stress type of the space.
    using stress_type = typename Space::stress_type;
    /// Square tangent matrix with one row and one column per strain component.
@@ -1093,7 +1093,7 @@ public:
 template<class Space>
 class Material {
    /// Strain type of the space.
-   using strain_type = typename Space::StateVariableT;
+   using strain_type = typename Space::strain_type;
    /// Stress type of the space.
    using stress_type = typename Space::stress_type;
    /// Square tangent matrix with one row and one column per strain component.

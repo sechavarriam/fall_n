@@ -83,7 +83,7 @@ private:
     static constexpr std::size_t n_gp          = N - 1;
 
     /// Generalized strain of the section, (ε, κ_y, κ_z, γ_y, γ_z, θ_x').
-    using strain_type   = typename Space::StateVariableT;
+    using strain_type   = typename Space::strain_type;
     /// Owning type-erased section law.
     using material_type        = fall_n::Material<Space>;
     /// Constitutive site of one station.

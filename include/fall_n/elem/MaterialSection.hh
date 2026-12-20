@@ -40,7 +40,7 @@ class MaterialSection {
     /// constitutive space.
     using material_type    = fall_n::Material<Space>;
     /// Generalized strain of the section that the law stores and reads.
-    using strain_type      = typename Space::StateVariableT;
+    using strain_type      = typename Space::strain_type;
     /// Stress resultants that the law returns, the work conjugate of strain_type.
     using stress_type             = typename Space::stress_type;
 
