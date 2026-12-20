@@ -194,10 +194,10 @@ class Scanner:
             if tok in ("class", "struct", "union"):
                 name, j = self.type_name(i + 1)
                 if name and t[i - 1][0] != "enum":
-                    # definition or forward declaration
-                    k = j
-                    while k < n and t[k][0] not in "{;(=)":
-                        k += 1
+                    # definition or forward declaration; parentheses inside the template
+                    # arguments of the head (`struct A : B<(n * 2)>`, `struct F<R(A)>`) are
+                    # skipped, elsewhere they end the search
+                    k = self.class_head_end(j)
                     if k < n and t[k][0] in "{;":
                         if t[i - 1][0] != "friend":
                             self.decls.append(("type", name, line, self.scope_name(frames)))
@@ -205,6 +205,9 @@ class Scanner:
                             pending = ("class", name)
                         i = k
                         continue
+            if tok == "enum" and i > 0 and t[i - 1][0] == "using":
+                i += 1                                  # `using enum E;` declares nothing
+                continue
             if tok == "enum":
                 j = i + 1
                 if j < n and t[j][0] in ("class", "struct"):
@@ -222,7 +225,8 @@ class Scanner:
             if tok == "concept" and re.match(r"[A-Za-z_]\w*$", nxt):
                 self.decls.append(("concept", nxt, line, self.scope_name(frames)))
             if tok == "using" and re.match(r"[A-Za-z_]\w*$", nxt) and i + 2 < n \
-                    and t[i + 2][0] == "=":
+                    and t[i + 2][0] == "=" and top != "block":
+                # an alias inside a function body or a block is local and takes no type rule
                 kind = "member_alias" if top == "class" else "alias"
                 self.decls.append((kind, nxt, line, self.scope_name(frames)))
 
@@ -303,6 +307,28 @@ class Scanner:
                 j += 2
             return name, j + 1
         return None, j
+
+    def class_head_end(self, j):
+        """Index of the first `{ ; ( = )` after a class name, outside template arguments."""
+        t, n = self.toks, len(self.toks)
+        depth, k = 0, j
+        while k < n:
+            tok = t[k][0]
+            if tok == "<":
+                depth += 1
+            elif tok == ">" and depth > 0:
+                depth -= 1
+            elif tok == "(" and depth > 0:
+                d2 = 0
+                while k < n:
+                    d2 += (t[k][0] == "(") - (t[k][0] == ")")
+                    if d2 == 0:
+                        break
+                    k += 1
+            elif tok in ("{", ";", "(", "=", ")"):
+                break
+            k += 1
+        return k
 
     def template_params(self, j, frames):
         """Record template parameters; return the index after the closing '>'."""
@@ -407,7 +433,11 @@ class Scanner:
             return
         toks = [s[0] for s in stmt]
         top = frames[-1][0] if frames else "ns"
+        if top == "block" and len(toks) > 2 and toks[0] == "for" and toks[1] == "(":
+            stmt, toks = stmt[2:], toks[2:]          # the init-statement of a for loop
         first = toks[0]
+        if first in ("*", "&", "(") or "using" in toks:
+            return                                   # an expression, or a using with requires
         if first in ("using", "typedef", "friend", "static_assert", "return", "namespace",
                      "template", "concept", "enum", "class", "struct", "union", "public",
                      "private", "protected", "delete", "throw", "goto", "break", "continue"):
@@ -514,6 +544,8 @@ def check(kind: str, name: str, scope: str):
         if last in NAMESPACES and lower and lower[0] == last:
             yield "N2", "name repeats its namespace"
     elif kind == "member_alias":
+        if name == "type":
+            return                                   # the member of a trait (std idiom)
         if not (name.endswith("_type") or UPPER_CAMEL.match(name)):
             yield "N19", "member aliases end in _type"
         if re.search(r"[a-z]T$", name):
