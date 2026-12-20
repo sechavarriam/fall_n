@@ -54,8 +54,8 @@ namespace fall_n::fe2 {
 ///
 /// Values are in the units of the patch model: lengths in m, forces in MN, stresses in MPa. The
 /// bulk is linear elastic concrete, so every nonlinearity of the patch lies in its cohesive
-/// cracks. The observation_rebar_* members describe bars that only the VTK output draws: the
-/// patch mechanics carry no reinforcement.
+/// cracks. The member overlay describes bars that only the VTK output draws: the patch
+/// mechanics carry no reinforcement.
 struct XfemPatchOptions {
     /// How the patch turns its solution into a section response (HomogenizedResponse).
     enum class PatchHomogenization {
@@ -94,20 +94,20 @@ struct XfemPatchOptions {
     double elastic_modulus{30000.0};
     /// ν, Poisson's ratio of the bulk concrete [-].
     double nu{0.20};
-    /// K_n, initial normal stiffness of the cohesive law [F/L³].
-    double cohesive_normal_stiffness_mpa_per_m{1.0e6};
-    /// K_s, initial shear stiffness of the cohesive law [F/L³].
-    double cohesive_shear_stiffness_mpa_per_m{5.0e5};
-    /// f_t, tensile strength of the cohesive law [F/L²]. It also sets the onset strain f_t / E
-    /// of automatic crack planes.
-    double cohesive_tensile_strength_mpa{3.0};
-    /// G_f, fracture energy of the cohesive law [F/L]. With linear softening the traction
-    /// vanishes at δ_f = 2 G_f / f_t, about 67 mm with the default values.
-    double cohesive_fracture_energy_mn_per_m{0.10};
-    /// K_c, penalty stiffness of a closing (negative) opening [F/L³].
-    double cohesive_compression_stiffness_mpa_per_m{2.0e6};
-    /// Floor of the retained shear ratio of the cohesive law, in [0, 1] [-].
-    double cohesive_residual_shear_fraction{0.10};
+    /// Cohesive law of the crack planes: K_n = 10⁶ and K_s = 5·10⁵ [F/L³], f_t = 3 [F/L²],
+    /// G_f = 0.10 [F/L], K_c = 2·10⁶ [F/L³] for a closing opening, a retained shear ratio
+    /// floored at 0.10 and β = 1 by default. f_t also sets the onset strain f_t / E of automatic
+    /// crack planes. With linear softening the traction vanishes at δ_f = 2 G_f / f_t, about
+    /// 67 mm with the default values. The other members keep the defaults of
+    /// xfem::CohesiveParameters.
+    xfem::CohesiveParameters cohesive{
+        .normal_stiffness = 1.0e6,
+        .shear_stiffness = 5.0e5,
+        .tensile_strength = 3.0,
+        .fracture_energy = 0.10,
+        .mode_mixity_weight = 1.0,
+        .contact_stiffness = 2.0e6,
+        .residual_shear = 0.10};
     /// Height of the seed crack plane as a fraction z/L of the patch length [-], read only for
     /// a patch without crack planes whose PatchSpec::crack_z_over_l is not finite. The default
     /// 0.40 lies off the node levels of a uniform mesh unless nz is a multiple of 5; a plane on
@@ -141,15 +141,18 @@ struct XfemPatchOptions {
     /// Bisection levels allowed per load step of the incremental transition [-], raised to 0
     /// at use.
     int max_cuts{6};
-    /// Clear cover from a face of the patch to the surface of an observation bar [L].
-    double observation_rebar_cover_m{0.04};
-    /// Diameter of an observation bar [L].
-    double observation_rebar_diameter_m{0.025};
-    /// E_s, modulus of the observation bars, σ = E_s ε [F/L²].
-    double observation_rebar_elastic_modulus_mpa{200000.0};
-    /// f_y, yield strength of the observation bars [F/L²], floored at 1; it only scales the
-    /// yield_ratio array of the VTK output.
-    double observation_rebar_yield_strength_mpa{420.0};
+    /// Bars that only the VTK output draws; the patch mechanics carry no reinforcement.
+    struct Overlay {
+        /// Clear cover from a face of the patch to the surface of a bar [L].
+        double cover{0.04};
+        /// Diameter of a bar [L].
+        double diameter{0.025};
+        /// E_s, modulus of the bars, σ = E_s ε [F/L²].
+        double elastic_modulus{200000.0};
+        /// f_y, yield strength of the bars [F/L²], floored at 1; it only scales the
+        /// yield_ratio array of the VTK output.
+        double yield_strength{420.0};
+    } overlay{};
     /// Files and arrays of write_output; VtkOptions{} by default. interval and axes are not read.
     VtkOptions vtk{};
 };
@@ -163,13 +166,6 @@ enum class PlaneActivation {
 };
 
 }  // namespace fall_n::fe2
-
-namespace fall_n {
-
-/// Name in namespace fall_n of fe2::VtkReport, the report of XfemPatch::write_output.
-using ReducedRCManagedXfemLocalVTKSnapshot = fe2::VtkReport;
-
-}  // namespace fall_n
 
 namespace fall_n::fe2 {
 
@@ -636,16 +632,7 @@ public:
                     plane.activation_time,
                     plane.active);
             }
-            const xfem::CohesiveParameters cohesive{
-                .normal_stiffness = options_.cohesive_normal_stiffness_mpa_per_m,
-                .shear_stiffness = options_.cohesive_shear_stiffness_mpa_per_m,
-                .tensile_strength = options_.cohesive_tensile_strength_mpa,
-                .fracture_energy = options_.cohesive_fracture_energy_mn_per_m,
-                .mode_mixity_weight = 1.0,
-                .contact_stiffness =
-                    options_.cohesive_compression_stiffness_mpa_per_m,
-                .residual_shear =
-                    options_.cohesive_residual_shear_fraction};
+            const xfem::CohesiveParameters& cohesive = options_.cohesive;
 
             std::vector<element_type> elements;
             elements.reserve(domain_->num_cells());
@@ -1123,13 +1110,13 @@ public:
     /// \return the report: written = true with status "written"; otherwise written = false
     ///         and the status "managed_xfem_model_not_initialized" or the message of the caught
     ///         exception
-    [[nodiscard]] ReducedRCManagedXfemLocalVTKSnapshot write_output(
+    [[nodiscard]] VtkReport write_output(
         const std::filesystem::path& site_output_dir,
         double /*time*/,
         int step_count,
         double min_abs_crack_opening = 0.0)
     {
-        ReducedRCManagedXfemLocalVTKSnapshot snapshot{};
+        VtkReport snapshot{};
         if (!initialized_ || !model_ || !domain_ || !grid_) {
             snapshot.status = "managed_xfem_model_not_initialized";
             return snapshot;
@@ -1559,9 +1546,9 @@ private:
         };
 
         const double length = patch_.length_m;
-        const double radius = 0.5 * options_.observation_rebar_diameter_m;
+        const double radius = 0.5 * options_.overlay.diameter;
         const double center_depth =
-            options_.observation_rebar_cover_m + radius;
+            options_.overlay.cover + radius;
         const double half_x =
             0.5 * patch_.width_m - center_depth;
         const double half_y =
@@ -1569,8 +1556,8 @@ private:
         const double bar_area =
             3.1415926535897932384626433832795 * radius * radius;
         const double fy =
-            std::max(1.0, options_.observation_rebar_yield_strength_mpa);
-        const double Es = options_.observation_rebar_elastic_modulus_mpa;
+            std::max(1.0, options_.overlay.yield_strength);
+        const double Es = options_.overlay.elastic_modulus;
 
         if (!(length > 0.0) || !(radius > 0.0) ||
             !(half_x > 0.0) || !(half_y > 0.0)) {
@@ -2465,7 +2452,7 @@ private:
 
         const double threshold =
             std::max(0.0, patch_.automatic_planes.onset_multiplier) *
-            options_.cohesive_tensile_strength_mpa /
+            options_.cohesive.tensile_strength /
             std::max(options_.elastic_modulus, 1.0e-12);
         if (best.principal_strain < threshold) {
             return;

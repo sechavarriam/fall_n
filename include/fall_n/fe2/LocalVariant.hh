@@ -669,8 +669,8 @@ public:
     /// \param visual_scale  passed on as the third argument of the held model: for XfemLocal the
     ///                      smallest crack opening that counts as visible [L]; the continuum
     ///                      alternatives ignore it
-    /// \return the report of the snapshot (ReducedRCManagedXfemLocalVTKSnapshot is VtkReport)
-    [[nodiscard]] ReducedRCManagedXfemLocalVTKSnapshot write_output(
+    /// \return the report of the snapshot
+    [[nodiscard]] VtkReport write_output(
         double time,
         int step,
         double visual_scale = 0.0)

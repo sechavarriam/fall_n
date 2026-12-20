@@ -20,6 +20,7 @@
 #include <fall_n/fe2/Coordinator.hh>       // LocalDomain
 #include <fall_n/rc/BondSlip.hh>
 
+#include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/rc/detail/KoBatheConcrete.hh>
@@ -207,20 +208,6 @@ struct PenaltyOptions {
 };
 
 
-/// Menegotto–Pinto parameters of the embedded bars [MenegottoPinto1973_SteelHysteresis].
-///
-/// The curvature of the transition after a reversal is R = R0 − cR1 ξ / (cR2 + ξ), with ξ the
-/// plastic excursion of the previous half cycle normalized by the yield strain.
-struct RebarSteelConfig {
-    double E_s;     ///< Young's modulus E_s [MPa]
-    double fy;      ///< yield stress f_y [MPa]
-    double b;       ///< hardening ratio, post-yield over elastic modulus, often 0.01–0.02 [-]
-    double R0  = 20.0;    ///< initial transition curvature R0 [-]
-    double cR1 = 18.5;    ///< curvature degradation coefficient cR1 [-]
-    double cR2 = 0.15;    ///< curvature degradation coefficient cR2 [-]
-};
-
-
 /// One-shot nonlinear solve of a prismatic local domain under prescribed end-face displacements.
 ///
 /// Each call builds a fresh small-strain model of 3-DOF nodes on LocalDomain::domain, prescribes
@@ -231,26 +218,25 @@ struct RebarSteelConfig {
 /// persists between calls; the persistent local models of the coupling are separate
 /// classes. The concrete law is a copy of the concrete prototype, Ko–Bathe concrete for
 /// f'c by default [Ko-Bathe2026_NewConcreteMaterialModel]. The bars of solve_reinforced copy the
-/// steel prototype, or Menegotto–Pinto steel built from RebarSteelConfig when there is none.
+/// steel prototype, or Menegotto–Pinto steel built from mat::MenegottoPintoParameters when there is none.
 class SubModelSolver {
 
     double fc_;  ///< concrete compressive strength f'c [MPa]
     /// Prototype of the concrete law, copied by every solve.
     Material<mat::Solid3D> concrete_;
-    /// Prototype of the bar law; empty selects Menegotto–Pinto steel from RebarSteelConfig.
+    /// Prototype of the bar law; empty selects Menegotto–Pinto steel from mat::MenegottoPintoParameters.
     std::optional<Material<mat::Uniaxial>> steel_{};
     /// Penalty tie of the embedded bars.
     PenaltyOptions penalty_{};
 
     /// Copy of the steel prototype, or Menegotto–Pinto steel built from `steel` without one.
     [[nodiscard]] Material<mat::Uniaxial>
-    steel_material_(const RebarSteelConfig& steel) const
+    steel_material_(const mat::MenegottoPintoParameters& steel) const
     {
         if (steel_) {
             return *steel_;
         }
-        return rc::detail::make_steel({.E = steel.E_s, .fy = steel.fy, .b = steel.b,
-                                       .R0 = steel.R0, .cR1 = steel.cR1, .cR2 = steel.cR2});
+        return rc::detail::make_steel(steel);
     }
 
     /// Penalty stiffness α of the bar tie (PenaltyMode).
@@ -280,7 +266,7 @@ public:
     /// \param fc_MPa    concrete compressive strength f'c [MPa], used by the penalty heuristic
     /// \param concrete  prototype of the concrete law
     /// \param steel     prototype of the bar law; empty selects Menegotto–Pinto steel from the
-    ///                  RebarSteelConfig of each call
+    ///                  mat::MenegottoPintoParameters of each call
     SubModelSolver(double fc_MPa,
                    Material<mat::Solid3D> concrete,
                    std::optional<Material<mat::Uniaxial>> steel = std::nullopt)
@@ -459,7 +445,7 @@ public:
     /// \pre nz > 0 (not checked)
     SolveReport solve_reinforced(
             LocalDomain& sub,
-            const RebarSteelConfig& steel,
+            const mat::MenegottoPintoParameters& steel,
             const rc::ElementRange& rebar_range,
             const std::vector<double>& rebar_areas,
             int nz,

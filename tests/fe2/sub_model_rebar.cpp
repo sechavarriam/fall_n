@@ -100,7 +100,7 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
             Eigen::Vector3d{0.0, 0.0, imposed_disp});
 
     fe2::SubModelSolver solver(30.0);  // f'c = 30 MPa
-    fe2::RebarSteelConfig steel{200000.0, 420.0, 0.01};
+    fall_n::mat::MenegottoPintoParameters steel{200000.0, 420.0, 0.01};
 
     auto unr_result = solver.solve_reinforced(
         unr_sub, steel, unr_rd.bar_range, {}, spec.num_cells_z);
@@ -253,7 +253,7 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
     }
 
     fe2::SubModelSolver solver(30.0);
-    fe2::RebarSteelConfig steel{200000.0, 420.0, 0.01};
+    fall_n::mat::MenegottoPintoParameters steel{200000.0, 420.0, 0.01};
     std::vector<double> rebar_areas = {0.0002};
     sub.rebar_areas = rebar_areas;
 

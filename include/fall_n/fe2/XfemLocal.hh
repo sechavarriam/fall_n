@@ -1023,13 +1023,13 @@ public:
     /// \param step_count             index that names the files [-]
     /// \param min_abs_crack_opening  a crack record is visible when its opening exceeds this
     ///                               value [L]
-    /// \return the report of the snapshot (ReducedRCManagedXfemLocalVTKSnapshot is VtkReport)
-    [[nodiscard]] ReducedRCManagedXfemLocalVTKSnapshot write_output(
+    /// \return the report of the snapshot
+    [[nodiscard]] VtkReport write_output(
         double time,
         int step_count,
         double min_abs_crack_opening = 0.0)
     {
-        ReducedRCManagedXfemLocalVTKSnapshot snapshot{};
+        VtkReport snapshot{};
         if (!output_configured_) {
             snapshot.status = "managed_xfem_vtk_output_not_configured";
             return snapshot;
