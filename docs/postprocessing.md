@@ -37,8 +37,6 @@ The projection strategy is `MaterialFieldProjection`:
 
 `compute_material_fields()` without an argument chooses the strategy: lumped
 $L^2$ when every nodal lump weight is positive, otherwise patch recovery.
-`last_material_field_projection()` returns the strategy applied, or no value
-before the first call.
 
 The stress views of a tensor `<prefix>` are `<prefix>_xx` and the other
 components, `_trace`, `_mean`, `_pressure`, `_deviatoric_norm`, `_j2`,

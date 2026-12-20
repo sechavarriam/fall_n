@@ -107,7 +107,7 @@ with a Macaulay bracket on the normal opening (compression contributes no
 effective separation).
 
 :::{warning}
-The cohesive stack works in metres; `CrackKinematics::crack_band_opening_mm`
+The cohesive stack works in metres; `CrackKinematics::band_opening`
 is the one helper in millimetres. A metre/mm confusion is a 1000× error.
 :::
 
