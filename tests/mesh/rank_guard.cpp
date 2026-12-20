@@ -46,8 +46,8 @@ int main(int argc, char** argv)
         try {
             build_unit_cube(domain);
             passed = ranks == 1 && domain.num_cells() == 1;
-        } catch (const std::runtime_error& error) {
-            passed = ranks > 1 &&
+        } catch (const fall_n::Error& error) {
+            passed = ranks > 1 && error.kind() == fall_n::ErrorKind::unsupported &&
                      std::string{error.what()}.find("one rank") != std::string::npos;
         }
     }

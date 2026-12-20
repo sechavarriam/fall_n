@@ -15,6 +15,7 @@
 #include <string_view>
 #include <utility>
 
+#include <fall_n/Error.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
@@ -156,9 +157,9 @@ namespace fall_n {
 /// prescribed values. setup() runs once: a later call does nothing, and the analyses call it
 /// before they first use the model. After it the constrained degrees of freedom are final and
 /// only their values may change: a call that would constrain another one throws
-/// std::logic_error. Loads added before setup() wait for it and enter loads() in call order,
-/// and after it they enter at once. Constrained degrees of freedom are absent from the global
-/// vectors of the DM; the local vectors keep them, and the analyses add prescribed() to the
+/// fall_n::Error of kind usage. Loads added before setup() wait for it and enter loads() in call
+/// order, and after it they enter at once. Constrained degrees of freedom are absent from the
+/// global vectors of the DM; the local vectors keep them, and the analyses add prescribed() to the
 /// local displacement before they evaluate the elements [PETScUsersManual2026].
 ///
 /// Vocabulary, as in namespace bc: fixing sets a degree of freedom to zero, prescribing sets it
@@ -532,8 +533,8 @@ private:
     ///
     /// \param node_idx  user id of the node
     /// \param force     one component per degree of freedom of the node
-    /// \throws std::runtime_error when the number of components differs from the DOF count of
-    ///         the node
+    /// \throws fall_n::Error of kind usage when the number of components differs from the DOF count
+    ///         of the node
     void add_load_now(std::size_t node_idx, std::span<const PetscScalar> force){
         PetscSection local_section = nullptr;
         PetscInt num_dofs = 0;
@@ -544,7 +545,8 @@ private:
         PetscSectionGetDof(local_section, plex_id, &num_dofs);
 
         if (force.size() != static_cast<std::size_t>(num_dofs))
-            throw std::runtime_error("Force components size mismatch.");
+            throw Error{ErrorKind::usage,
+                "fall_n::Model::add_load: Force components size mismatch."};
 
         PetscSectionGetOffset(local_section, plex_id, &offset);
 
@@ -559,22 +561,22 @@ private:
         VecAssemblyEnd   (loads_.get());
     }
 
-    /// Throws std::logic_error naming call when setup() has run and the degree of freedom is
-    /// not constrained.
+    /// Throws fall_n::Error of kind usage naming call when setup() has run and the degree of
+    /// freedom is not constrained.
     void require_constrained_after_setup(std::string_view call, std::size_t node_idx,
                                          std::size_t local_dof) const
     {
         if (is_set_up_ && !is_constrained(node_idx, local_dof)) {
-            throw std::logic_error(std::format(
+            throw Error{ErrorKind::usage, std::format(
                 "fall_n::Model::{}: degree of freedom {} of node {} is not constrained, and "
                 "setup() has already laid out the degrees of freedom; fix or prescribe it "
                 "before Model::setup(), and after it change only its value (set_prescribed)",
-                call, local_dof, node_idx));
+                call, local_dof, node_idx)};
         }
     }
 
-    /// Throws std::logic_error naming call when setup() has run and the constrained local
-    /// indices of the node differ from dofs, so that the call would change the section.
+    /// Throws fall_n::Error of kind usage naming call when setup() has run and the constrained
+    /// local indices of the node differ from dofs, so that the call would change the section.
     void require_same_constraints_after_setup(std::string_view call, std::size_t node_idx,
                                               PetscInt plex_id,
                                               const std::vector<PetscInt>& dofs) const
@@ -582,11 +584,11 @@ private:
         if (!is_set_up_) return;
         const auto it = constraints_.find(plex_id);
         if (it == constraints_.end() || it->second.first != dofs) {
-            throw std::logic_error(std::format(
+            throw Error{ErrorKind::usage, std::format(
                 "fall_n::Model::{}: the call changes which degrees of freedom of node {} are "
                 "constrained, and setup() has already laid them out; fix or prescribe them "
                 "before Model::setup(), and after it change only their values (set_prescribed)",
-                call, node_idx));
+                call, node_idx)};
         }
     }
 
@@ -615,15 +617,15 @@ private:
     /// Changes the value of a constrained degree of freedom in the constraints and writes it
     /// into prescribed() without assembling the vector.
     ///
-    /// \throws std::logic_error naming call before setup(), or when the degree of freedom is
-    ///         not constrained
+    /// \throws fall_n::Error of kind usage naming call before setup(), or when the degree of
+    ///         freedom is not constrained
     void queue_prescribed_value(std::string_view call, std::size_t node_idx,
                                 std::size_t local_dof, double value)
     {
         if (!is_set_up_) {
-            throw std::logic_error(std::format(
+            throw Error{ErrorKind::usage, std::format(
                 "fall_n::Model::{}: called before setup(), which creates prescribed(); give the "
-                "value with prescribe before Model::setup(), or call setup() first", call));
+                "value with prescribe before Model::setup(), or call setup() first", call)};
         }
         require_constrained_after_setup(call, node_idx, local_dof);
 
@@ -639,15 +641,16 @@ private:
 
     /// The domain, after a check that Domain::build has run on it.
     ///
-    /// \throws std::logic_error when Domain::is_built() is false or a node has no plex id
+    /// \throws fall_n::Error of kind usage when Domain::is_built() is false or a node has no plex
+    ///         id
     static fall_n::Domain<dim>* require_built(fall_n::Domain<dim>& domain)
     {
         const auto has_plex_id = [](const auto& node) { return node.plex_id.has_value(); };
         if (!domain.is_built()
             || !std::ranges::all_of(std::as_const(domain).nodes(), has_plex_id)) {
-            throw std::logic_error(
+            throw Error{ErrorKind::usage,
                 "fall_n::Model: the domain is not built; call Domain::build() after its last "
-                "add_node and add_cell, before the Model is constructed");
+                "add_node and add_cell, before the Model is constructed"};
         }
         return std::addressof(domain);
     }
@@ -713,7 +716,7 @@ public:
     /// \param local_dof  index of the degree of freedom within the node; setup() drops an index
     ///                   that is not below the DOF count of the node
     /// \param value      prescribed value, [L] for a translation, [rad] for a rotation
-    /// \throws std::logic_error when setup() has run and the degree of freedom is not
+    /// \throws fall_n::Error of kind usage when setup() has run and the degree of freedom is not
     ///         constrained, since setup() lays out the section once
     void prescribe(std::size_t node_idx, std::size_t local_dof,
                        double value = 0.0)
@@ -732,8 +735,8 @@ public:
     /// \param node_idx   user id of the node
     /// \param local_dof  index of the degree of freedom within the node
     /// \param value      prescribed value, [L] for a translation, [rad] for a rotation
-    /// \throws std::logic_error before setup(), or when the degree of freedom was not fixed or
-    ///         prescribed before setup()
+    /// \throws fall_n::Error of kind usage before setup(), or when the degree of freedom was not
+    ///         fixed or prescribed before setup()
     void set_prescribed(std::size_t node_idx, std::size_t local_dof,
                               double value)
     {
@@ -749,7 +752,7 @@ public:
     /// \param node_idx   user id of the node
     /// \param local_dof  index of the degree of freedom within the node
     /// \param value      prescribed value, [L] for a translation, [rad] for a rotation
-    /// \throws std::logic_error as set_prescribed
+    /// \throws fall_n::Error of kind usage as set_prescribed
     void queue_prescribed(std::size_t node_idx,
                                        std::size_t local_dof,
                                        double value)
@@ -771,8 +774,8 @@ public:
     /// Fixes every degree of freedom of a node, replacing any earlier constraint on it.
     ///
     /// \param node_idx  user id of the node
-    /// \throws std::logic_error when setup() has run and a degree of freedom of the node is not
-    ///         constrained; with every one constrained, it sets their values to zero
+    /// \throws fall_n::Error of kind usage when setup() has run and a degree of freedom of the node
+    ///         is not constrained; with every one constrained, it sets their values to zero
     void fix(std::size_t node_idx) {
         auto& node = domain_->node(node_idx);
         auto  num_dofs = node.num_dofs();
@@ -792,9 +795,9 @@ public:
     /// \param node_idx  user id of the node
     /// \param values    one value per degree of freedom, [L] for translations and [rad] for
     ///                  rotations; setup() drops those beyond the DOF count of the node
-    /// \throws std::logic_error when setup() has run and the constrained degrees of freedom of
-    ///         the node are not exactly the first min(ndof, DOF count) ones; with those, it
-    ///         changes their values and drops the values beyond the DOF count
+    /// \throws fall_n::Error of kind usage when setup() has run and the constrained degrees of
+    ///         freedom of the node are not exactly the first min(ndof, DOF count) ones; with those,
+    ///         it changes their values and drops the values beyond the DOF count
     void prescribe(std::size_t node_idx,
                         const std::array<double, ndof>& values)
     {
@@ -823,9 +826,9 @@ public:
     // Constraints on every node that a predicate accepts: any callable on const Node<dim>&
     // that returns bool. bc/Selector.hh provides planes, boxes, spheres, id lists and their
     // combinations. Like the overloads above, they constrain degrees of freedom before
-    // setup() and throw std::logic_error after it unless only values change; the nodes before
-    // the one that throws keep their new constraints. The constraint on Predicate keeps these
-    // templates out of overload resolution when the first argument is a node id.
+    // setup() and throw fall_n::Error of kind usage after it unless only values change; the nodes
+    // before the one that throws keep their new constraints. The constraint on Predicate keeps
+    // these templates out of overload resolution when the first argument is a node id.
 
     /// Prescribes one degree of freedom of every node that the predicate accepts; with the
     /// default value 0 it fixes it.
@@ -891,8 +894,8 @@ public:
     /// \param node_idx          user id of the node
     /// \param force_components  one value per degree of freedom of the node, in its order:
     ///                          forces [F] at translations, moments [F·L] at rotations
-    /// \throws std::runtime_error when the number of components differs from the DOF count of
-    ///         the node
+    /// \throws fall_n::Error of kind usage when the number of components differs from the DOF count
+    ///         of the node
     void add_load(std::size_t node_idx, auto... force_components)
     requires (std::is_convertible_v<decltype(force_components), PetscScalar> && ...){
 
@@ -904,7 +907,8 @@ public:
             const auto plex_id = domain_->node(node_idx).plex_id.value();
             FALL_N_PETSC_CHECK(PetscSectionGetDof(dof_section_.get(), plex_id, &num_dofs));
             if (sizeof...(force_components) != static_cast<std::size_t>(num_dofs))
-                throw std::runtime_error("Force components size mismatch.");
+                throw Error{ErrorKind::usage,
+                    "fall_n::Model::add_load: Force components size mismatch."};
 
             queued_loads_.emplace_back(node_idx,
                                        std::vector<PetscScalar>(std::begin(force),
@@ -1173,7 +1177,7 @@ public:
     /// \param domain           the domain; the model and the elements keep pointers into it
     /// \param default_mat      material of every element, copied into each
     /// \param dof_layout_hook  optional callback, see dof_hook_type
-    /// \throws std::logic_error when the domain is not built (Domain::build)
+    /// \throws fall_n::Error of kind usage when the domain is not built (Domain::build)
     Model(fall_n::Domain<dim> &domain,
           material_type default_mat,
           dof_hook_type dof_layout_hook = {})
@@ -1211,7 +1215,7 @@ public:
     /// \param domain           the domain; the model and the elements keep pointers into it
     /// \param law              law of every element, moved into the material
     /// \param dof_layout_hook  optional callback, see dof_hook_type
-    /// \throws std::logic_error when the domain is not built (Domain::build)
+    /// \throws fall_n::Error of kind usage when the domain is not built (Domain::build)
     template <mat::Law L>
         requires (std::constructible_from<material_type, L>
                   && std::constructible_from<element_type, fall_n::mesh::Cell<dim>*,
@@ -1231,7 +1235,7 @@ public:
     /// \param domain           the domain; the model keeps a pointer to it
     /// \param pre_built        the elements, moved in; their cells belong to domain (not checked)
     /// \param dof_layout_hook  optional callback, see dof_hook_type
-    /// \throws std::logic_error when the domain is not built (Domain::build)
+    /// \throws fall_n::Error of kind usage when the domain is not built (Domain::build)
     Model(fall_n::Domain<dim> &domain,
           container_type pre_built,
           dof_hook_type dof_layout_hook = {})
@@ -1261,8 +1265,9 @@ public:
     /// \param default_mat      material of the cells whose group is not in the map (a cell
     ///                         without a group included); none by default
     /// \param dof_layout_hook  optional callback, see dof_hook_type
-    /// \throws std::logic_error when the domain is not built (Domain::build)
-    /// \throws std::runtime_error when a cell's group is not in the map and default_mat is empty
+    /// \throws fall_n::Error of kind usage when the domain is not built (Domain::build)
+    /// \throws fall_n::Error of kind input when a cell's group is not in the map and default_mat is
+    ///         empty
     Model(fall_n::Domain<dim> &domain,
           const std::map<std::string, material_type>& material_map,
           std::optional<material_type> default_mat = std::nullopt,
@@ -1280,9 +1285,9 @@ public:
             } else if (default_mat.has_value()) {
                 elements_.emplace_back(element_type{std::addressof(geom), *default_mat});
             } else {
-                throw std::runtime_error(
-                    "Model: no material for physical group '" + group
-                    + "' and no default material provided.");
+                throw Error{ErrorKind::input,
+                    "fall_n::Model: no material for physical group '" + group
+                    + "' and no default material provided."};
             }
         }
 

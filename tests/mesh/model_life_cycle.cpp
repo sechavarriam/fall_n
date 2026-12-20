@@ -11,6 +11,7 @@
 
 #include <petsc.h>
 
+#include "check.hh"
 #include "doctest.h"
 
 #include <fall_n/Domain.hh>
@@ -102,12 +103,14 @@ TEST_CASE("the constructors of Model require a built domain") {
 
     fall_n::Domain<3> domain;
     unit_cube(domain);
-    CHECK_THROWS_WITH_AS((SolidModel{domain, steel()}), message.c_str(), std::logic_error);
+    CHECK_THROWS_WITH_KIND((SolidModel{domain, steel()}), message.c_str(),
+                           fall_n::ErrorKind::usage);
 
     // Nodes made on first use are not a built domain: they have no plex id.
     CHECK(domain.nodes().size() == 8);
     CHECK(domain.is_built());
-    CHECK_THROWS_WITH_AS((SolidModel{domain, steel()}), message.c_str(), std::logic_error);
+    CHECK_THROWS_WITH_KIND((SolidModel{domain, steel()}), message.c_str(),
+                           fall_n::ErrorKind::usage);
 
     domain.build();
     CHECK_NOTHROW((SolidModel{domain, steel()}));
@@ -165,15 +168,16 @@ TEST_CASE("after setup a call that constrains another degree of freedom throws")
     model.setup();
     const auto num_constraints = model.num_constraints();
 
-    CHECK_THROWS_WITH_AS(model.prescribe(tip, 1, 0.0),
-                         not_constrained("prescribe", 1, tip).c_str(), std::logic_error);
-    CHECK_THROWS_WITH_AS(model.fix(tip), changes_constraints("fix", tip).c_str(),
-                         std::logic_error);
-    CHECK_THROWS_WITH_AS(model.prescribe(tip, std::array{0.1, 0.0, 0.0}),
-                         changes_constraints("prescribe", tip).c_str(), std::logic_error);
-    CHECK_THROWS_AS(model.fix(fall_n::bc::OnPlane{.axis = 2, .at = 2.0}), std::logic_error);
-    CHECK_THROWS_AS(model.prescribe(fall_n::bc::OnPlane{.axis = 2, .at = 2.0}, 2),
-                    std::logic_error);
+    CHECK_THROWS_WITH_KIND(model.prescribe(tip, 1, 0.0),
+                           not_constrained("prescribe", 1, tip).c_str(), fall_n::ErrorKind::usage);
+    CHECK_THROWS_WITH_KIND(model.fix(tip), changes_constraints("fix", tip).c_str(),
+                           fall_n::ErrorKind::usage);
+    CHECK_THROWS_WITH_KIND(model.prescribe(tip, std::array{0.1, 0.0, 0.0}),
+                           changes_constraints("prescribe", tip).c_str(), fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(model.fix(fall_n::bc::OnPlane{.axis = 2, .at = 2.0}),
+                      fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(model.prescribe(fall_n::bc::OnPlane{.axis = 2, .at = 2.0}, 2),
+                      fall_n::ErrorKind::usage);
     CHECK(model.num_constraints() == num_constraints);
     CHECK_FALSE(model.is_constrained(tip, 1));
 
@@ -198,17 +202,18 @@ TEST_CASE("set_prescribed and queue_prescribed need setup and a constrained degr
     model.prescribe(tip, 0, 0.0);
     model.fix(base_plane);
 
-    CHECK_THROWS_WITH_AS(model.set_prescribed(tip, 0, 0.1),
-                         before_setup("set_prescribed").c_str(), std::logic_error);
-    CHECK_THROWS_WITH_AS(model.queue_prescribed(tip, 0, 0.1),
-                         before_setup("queue_prescribed").c_str(), std::logic_error);
+    CHECK_THROWS_WITH_KIND(model.set_prescribed(tip, 0, 0.1),
+                           before_setup("set_prescribed").c_str(), fall_n::ErrorKind::usage);
+    CHECK_THROWS_WITH_KIND(model.queue_prescribed(tip, 0, 0.1),
+                           before_setup("queue_prescribed").c_str(), fall_n::ErrorKind::usage);
 
     model.setup();
-    CHECK_THROWS_WITH_AS(model.set_prescribed(tip, 2, 0.1),
-                         not_constrained("set_prescribed", 2, tip).c_str(), std::logic_error);
-    CHECK_THROWS_WITH_AS(model.queue_prescribed(tip, 2, 0.1),
-                         not_constrained("queue_prescribed", 2, tip).c_str(),
-                         std::logic_error);
+    CHECK_THROWS_WITH_KIND(model.set_prescribed(tip, 2, 0.1),
+                           not_constrained("set_prescribed", 2, tip).c_str(),
+                           fall_n::ErrorKind::usage);
+    CHECK_THROWS_WITH_KIND(model.queue_prescribed(tip, 2, 0.1),
+                           not_constrained("queue_prescribed", 2, tip).c_str(),
+                           fall_n::ErrorKind::usage);
     CHECK_NOTHROW(model.queue_prescribed(tip, 0, 0.1));
     model.flush_prescribed();
     CHECK(model.prescribed_value(tip, 0) == 0.1);
@@ -226,8 +231,9 @@ TEST_CASE("loads added before setup enter loads() as the same calls after setup"
     before.add_load(other, 4.0, 5.0, 6.0);
     before.add_load(tip, 0.25, 0.0, -1.0);
     CHECK(before.loads() == nullptr);
-    CHECK_THROWS_WITH_AS(before.add_load(tip, 1.0, 2.0), "Force components size mismatch.",
-                         std::runtime_error);
+    CHECK_THROWS_WITH_KIND(before.add_load(tip, 1.0, 2.0),
+                           "fall_n::Model::add_load: Force components size mismatch.",
+                           fall_n::ErrorKind::usage);
     before.setup();
     before.add_load(tip, 0.5, 0.0, 0.0);
 

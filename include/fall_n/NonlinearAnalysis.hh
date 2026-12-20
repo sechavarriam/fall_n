@@ -14,7 +14,6 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -22,6 +21,7 @@
 #include <concepts>
 #include <petscsnes.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
@@ -1353,14 +1353,14 @@ public:
     /// the loads and imposed displacements of the incremental path.
     ///
     /// \param p  control parameter [-]
-    /// \throws std::logic_error when begin_incremental has not run (checked)
+    /// \throws fall_n::Error of kind usage when begin_incremental has not run (checked)
     void apply_control(double p)
     {
         setup();
         if (!active_ || !apply_fn_ || !f_ref_) {
-            throw std::logic_error(
-                "NonlinearAnalysis::apply_control "
-                "requires begin_incremental(...) first");
+            throw Error{ErrorKind::usage,
+                "fall_n::NonlinearAnalysis::apply_control: "
+                "requires begin_incremental(...) first"};
         }
         apply_fn_(p, f_ref_, f_ext_, model_);
         ctx_.f_ext = f_ext_;

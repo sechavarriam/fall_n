@@ -15,11 +15,11 @@
 #include <vector>
 #include <map>
 #include <memory>
-#include <stdexcept>
 #include <string>
 
 #include <petscts.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/bc/Pattern.hh>
@@ -688,12 +688,12 @@ public:
     /// influence vectors of the base excitations. It does not reassemble M: an edit of M goes
     /// through mass_matrix().
     ///
-    /// \throws std::runtime_error when called before setup()
+    /// \throws fall_n::Error of kind usage when called before setup()
     void refresh_mass_terms()
     {
         if (!is_setup_) {
-            throw std::runtime_error(
-                "refresh_mass_terms() requires setup().");
+            throw Error{ErrorKind::usage,
+                "fall_n::DynamicAnalysis::refresh_mass_terms: requires setup()."};
         }
         if (damping_) {
             if (!K0_) {

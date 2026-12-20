@@ -7,7 +7,6 @@
 /// cells and vertices with three labels [KnepleyKarpeev2009_DMPlex].
 
 #include <cstddef>
-#include <stdexcept>
 #include <functional>
 #include <utility>
 #include <optional>
@@ -31,6 +30,7 @@
 #include <omp.h>
 #endif
 
+#include <fall_n/Error.hh>
 #include <fall_n/math/Embeddable.hh>
 #include <fall_n/geom/Vertex.hh>
 #include <fall_n/mesh/Plex.hh>
@@ -186,10 +186,10 @@ private:
         int ranks = 1;
         MPI_Comm_size(PETSC_COMM_WORLD, &ranks);
         if (ranks != 1) {
-            throw std::runtime_error(std::format(
+            throw Error{ErrorKind::unsupported, std::format(
                 "fall_n::Domain::build: PETSC_COMM_WORLD has {} ranks; fall_n assembles and "
                 "solves on one rank and does not distribute the mesh",
-                ranks));
+                ranks)};
         }
     }
 
@@ -485,8 +485,8 @@ public:
     /// \param tol         absolute tolerance on |x_d − val| [L]. It must be smaller than half the
     ///                    node spacing normal to the plane and larger than the rounding error of
     ///                    the coordinates; the default 1e-6 suits meshes in meters or millimeters.
-    /// \throws std::logic_error from mesh::Cell::make_face when a matching face belongs to a
-    ///         one-dimensional cell (its faces are single nodes)
+    /// \throws fall_n::Error of kind unsupported from mesh::Cell::make_face when a matching face
+    ///         belongs to a one-dimensional cell (its faces are single nodes)
     void add_faces_on_plane(const std::string& group_name,
                                     int d, double val,
                                     double tol = 1.0e-6)
@@ -518,8 +518,9 @@ public:
     /// \param element_end    index one past the last cell to search; both bounds are clamped to
     ///                       num_cells()
     /// \pre every node id of the searched cells is a vertex id (not checked)
-    /// \throws std::logic_error from mesh::Cell::make_face when a matching face belongs to a
-    ///         one-dimensional cell; restrict the range to cells of dimension 2 or more
+    /// \throws fall_n::Error of kind unsupported from mesh::Cell::make_face when a matching face
+    ///         belongs to a one-dimensional cell; restrict the range to cells of dimension 2 or
+    ///         more
     void add_faces_on_plane(const std::string& group_name,
                                     int d, double val,
                                     double tol,
@@ -695,7 +696,7 @@ public:
     /// \pre called once, after the last add_node and add_cell (not checked)
     /// \post is_built(); every cell and node has a plex id; group_id answers for the groups of
     ///       the cells
-    /// \throws std::runtime_error when PETSC_COMM_WORLD has more than one rank.
+    /// \throws fall_n::Error of kind unsupported when PETSC_COMM_WORLD has more than one rank.
     void build() {
         require_single_rank();
         ensure_node_cache();
