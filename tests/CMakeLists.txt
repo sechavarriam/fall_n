@@ -492,7 +492,7 @@ fall_n_test(mat equivalent_strain
 
 # Element family against kinematic formulation.
 fall_n_compile_fail(kin continuum_shell_kin
-    MATCH "fall_n/kin/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, ..long long unsigned int.Space::dim.>. .with KinematicPolicy = fall_n::kin::shell::SmallRotation")
+    MATCH "fall_n/kin/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, ..(long )?long unsigned int.Space::dim.>. .with KinematicPolicy = fall_n::kin::shell::SmallRotation")
 fall_n_compile_fail(kin beam_not_kin
     MATCH "fall_n/kin/beam/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, Dim>. .with KinematicPolicy = .unnamed.::NotAFormulation")
 fall_n_compile_fail(kin beam_continuum_kin
