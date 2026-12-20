@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -796,8 +797,17 @@ namespace fall_n::solve::detail {
 /// Subdomain settings of an ASM profile, held by the PC between the profile and the setup
 /// that creates the subdomain solvers.
 ///
+/// From PETSc 3.24 on, stage_asm_options and restore_asm_options pass them to the subdomain
+/// solvers through the options database during the first setup; before 3.24,
 /// configure_asm_subdomains writes them into each subdomain solver that PCSetUp creates.
 struct AsmSubdomainSettings {
+    /// An option that stage_asm_options wrote into the global options database, with the
+    /// value it held before, if it held one.
+    struct StagedOption {
+        std::string name{};                ///< option name, with the leading dash
+        std::optional<std::string> prior{};  ///< value before staging; empty if unset
+    };
+
     std::string ksp_type{};            ///< Profile::PetscLinearSolverTuning::pc_sub_ksp_type
     std::string pc_type{};             ///< Profile::PetscLinearSolverTuning::pc_sub_pc_type
     /// Profile::PetscLinearSolverTuning::pc_sub_factor_solver_type.
@@ -806,12 +816,34 @@ struct AsmSubdomainSettings {
     /// the primary, see apply_user_options). Before PETSc 3.24 PCASM reads them on top of the
     /// settings for every profile, and this flag has no effect.
     bool user_options{false};
+    /// Options staged for the setup in progress, restored by restore_asm_options.
+    std::vector<StagedOption> staged{};
+    /// A setup of the PC as PCASM has read the settings; later setups stage nothing.
+    bool read{false};
 };
 
 /// Name under which a PC holds its AsmSubdomainSettings.
 inline constexpr const char* asm_settings_name = "fall_n_asm_subdomain_settings";
 /// Name under which a subdomain solver records that configure_asm_subdomains has written it.
 inline constexpr const char* asm_configured_name = "fall_n_asm_subdomain_configured";
+
+/// Restores the options that stage_asm_options staged in the global options database: the
+/// value each held before, or none, in the reverse order of staging.
+///
+/// \param settings  settings whose staged options are restored; staged is emptied
+/// \throws petsc::Error when a PETSc call fails
+inline void unstage_asm_options(AsmSubdomainSettings& settings)
+{
+    for (auto it = settings.staged.rbegin(); it != settings.staged.rend(); ++it) {
+        if (it->prior.has_value()) {
+            FALL_N_PETSC_CHECK(PetscOptionsSetValue(
+                nullptr, it->name.c_str(), it->prior->empty() ? nullptr : it->prior->c_str()));
+        } else {
+            FALL_N_PETSC_CHECK(PetscOptionsClearValue(nullptr, it->name.c_str()));
+        }
+    }
+    settings.staged.clear();
+}
 
 #if PETSC_VERSION_GE(3, 23, 0)
 /// Parameter type of a function of type F.
@@ -828,15 +860,19 @@ struct FirstParameter<R(A)> {
 using DestroyArgument = typename FirstParameter<PetscCtxDestroyFn>::type;
 
 /// Deletes the AsmSubdomainSettings that a container holds, when its PC is destroyed or the
-/// settings are removed.
+/// settings are removed. Options still staged, after a setup that failed between the two
+/// hooks, are restored first.
 ///
 /// \param context  address of the pointer to the settings, which is set to null
 inline PetscErrorCode destroy_asm_settings(DestroyArgument context) noexcept
 {
     void** slot = static_cast<void**>(context);
-    delete static_cast<AsmSubdomainSettings*>(*slot);
+    auto* settings = static_cast<AsmSubdomainSettings*>(*slot);
+    const PetscErrorCode status =
+        settings == nullptr ? PETSC_SUCCESS : petsc::guard([&] { unstage_asm_options(*settings); });
+    delete settings;
     *slot = nullptr;
-    return PETSC_SUCCESS;
+    return status;
 }
 #else
 /// Deletes the AsmSubdomainSettings that a container holds, when its PC is destroyed or the
@@ -863,6 +899,7 @@ inline PetscErrorCode destroy_asm_settings(void* context) noexcept
     return static_cast<AsmSubdomainSettings*>(settings);
 }
 
+#if !PETSC_VERSION_GE(3, 24, 0)
 /// Writes the AsmSubdomainSettings of a PCASM preconditioner into the subdomain solvers that it
 /// has created and that this function has not written yet.
 ///
@@ -921,21 +958,6 @@ inline PetscErrorCode write_asm_subdomains(PC pc, bool options_read_after) noexc
     PetscFunctionReturn(PETSC_SUCCESS);
 }
 
-#if PETSC_VERSION_GE(3, 24, 0)
-/// Post-setup hook of a PCASM preconditioner (PCSetPostSetUp) that writes the
-/// AsmSubdomainSettings of the PC into the subdomain solvers (write_asm_subdomains).
-///
-/// PCSetUp calls it after PCASM has created the subdomain solvers and read their options
-/// (prefix of the PC, then `sub_`), and before it sets them up, so the options of the user
-/// apply on top of the settings only when user_options is set.
-///
-/// \param pc  the preconditioner that was set up
-/// \return PETSC_SUCCESS, or the code of the first PETSc call that failed
-inline PetscErrorCode configure_asm_subdomains(PC pc) noexcept
-{
-    return write_asm_subdomains(pc, false);
-}
-#else
 /// Submatrix hook of a PCASM preconditioner (PCSetModifySubMatrices) that writes the
 /// AsmSubdomainSettings of the PC into the subdomain solvers (write_asm_subdomains); it does
 /// not change the submatrices.
@@ -951,6 +973,86 @@ inline PetscErrorCode configure_asm_subdomains(PC pc, PetscInt, const IS[], cons
 {
     return write_asm_subdomains(pc, true);
 }
+#else
+/// Submatrix hook of a PCASM preconditioner (PCSetModifySubMatrices) that stages the
+/// AsmSubdomainSettings of the PC in the global options database; it does not change the
+/// submatrices.
+///
+/// PCSetUp of PCASM calls it after it has created the subdomain solvers and before they read
+/// their options (prefix of the PC, then `sub_`) on the first setup. Each setting that is not
+/// empty is written as `-<prefix>sub_ksp_type`, `-<prefix>sub_pc_type` or
+/// `-<prefix>sub_pc_factor_mat_solver_type`, and the value the option held before is kept
+/// for restore_asm_options. When user_options is set, an option that the user has set is
+/// left as it is, so the options of the user win. From PETSc 3.26 on PCASMGetSubKSP refuses
+/// to return the subdomain solvers until PCSetUp has returned, so they cannot be written
+/// directly before they are set up. Settings that a setup has already read are not staged
+/// again.
+///
+/// \param pc  the preconditioner being set up
+/// \return PETSC_SUCCESS or PETSC_ERR_LIB (petsc::guard)
+inline PetscErrorCode stage_asm_options(PC pc, PetscInt, const IS[], const IS[], Mat[],
+                                        void*) noexcept
+{
+    return petsc::guard([&] {
+        AsmSubdomainSettings* settings = asm_settings(pc);
+        PetscBool is_asm{PETSC_FALSE};
+        FALL_N_PETSC_CHECK(
+            PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc), PCASM, &is_asm));
+        if (settings == nullptr || !is_asm || settings->read || !settings->staged.empty()) {
+            return;
+        }
+        const char* prefix{nullptr};
+        FALL_N_PETSC_CHECK(PCGetOptionsPrefix(pc, &prefix));
+        const std::string head = std::string{"-"} + (prefix != nullptr ? prefix : "") + "sub_";
+        const std::array<std::pair<const char*, const std::string*>, 3> entries{{
+            {"ksp_type", &settings->ksp_type},
+            {"pc_type", &settings->pc_type},
+            {"pc_factor_mat_solver_type", &settings->factor_solver_type},
+        }};
+        for (const auto& [suffix, value] : entries) {
+            if (value->empty()) {
+                continue;
+            }
+            std::string name = head + suffix;
+            std::array<char, PETSC_MAX_PATH_LEN> prior{};
+            PetscBool set{PETSC_FALSE};
+            FALL_N_PETSC_CHECK(PetscOptionsGetString(
+                nullptr, nullptr, name.c_str(), prior.data(), prior.size(), &set));
+            if (set && settings->user_options) {
+                continue;
+            }
+            settings->staged.push_back(
+                {.name = name,
+                 .prior = set ? std::optional<std::string>{prior.data()} : std::nullopt});
+            FALL_N_PETSC_CHECK(PetscOptionsSetValue(nullptr, name.c_str(), value->c_str()));
+        }
+    });
+}
+
+/// Post-setup hook of a PCASM preconditioner (PCSetPostSetUp) that restores the options that
+/// stage_asm_options staged (unstage_asm_options).
+///
+/// PCSetUp calls it after PCASM has created the subdomain solvers and read their options, and
+/// before it sets them up. After a setup of the PC as PCASM the settings count as read.
+///
+/// \param pc  the preconditioner that was set up
+/// \return PETSC_SUCCESS or PETSC_ERR_LIB (petsc::guard)
+inline PetscErrorCode restore_asm_options(PC pc) noexcept
+{
+    return petsc::guard([&] {
+        AsmSubdomainSettings* settings = asm_settings(pc);
+        if (settings == nullptr) {
+            return;
+        }
+        unstage_asm_options(*settings);
+        PetscBool is_asm{PETSC_FALSE};
+        FALL_N_PETSC_CHECK(
+            PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc), PCASM, &is_asm));
+        if (is_asm) {
+            settings->read = true;
+        }
+    });
+}
 #endif
 
 /// Writes the linear part of a profile into a KSP and its PC, under the options prefix
@@ -964,13 +1066,15 @@ inline PetscErrorCode configure_asm_subdomains(PC pc, PetscInt, const IS[], cons
 /// operators and does not read the options database.
 ///
 /// The ASM subdomain settings (pc_sub_ksp_type, pc_sub_pc_type, pc_sub_factor_solver_type)
-/// go to the subdomain solvers directly: the PC holds them (AsmSubdomainSettings) and a hook
-/// of the PC (configure_asm_subdomains: PCSetPostSetUp from PETSc 3.24 on,
-/// PCSetModifySubMatrices before) writes them into the subdomain solvers that the next PCSetUp
-/// creates, those of the first setup after the PC becomes PCASM. Existing subdomain solvers
-/// keep the settings they were written with. The global options database is not written. A
-/// profile without subdomain settings removes those that an earlier profile left in the PC,
-/// and the hook.
+/// reach the subdomain solvers that the next PCSetUp creates, those of the first setup after
+/// the PC becomes PCASM: the PC holds them (AsmSubdomainSettings) and hooks of the PC pass
+/// them on. From PETSc 3.24 on the submatrix hook stages them in the global options database
+/// for the subdomain solvers to read, and the post-setup hook restores the database
+/// (stage_asm_options, restore_asm_options), so it holds the settings only during that
+/// PCSetUp. Before 3.24 the submatrix hook writes them into the subdomain solvers
+/// (configure_asm_subdomains). Existing subdomain solvers keep the settings they were
+/// written with. A profile without subdomain settings removes those that an earlier profile
+/// left in the PC, and the hooks.
 ///
 /// Fields at their "leave" value write nothing, so on a KSP that already received a profile
 /// they keep what that profile wrote (reuse_pc, reuse_ordering, reuse_fill, ordering,
@@ -1040,6 +1144,9 @@ inline void write_linear_solver_profile(KSP ksp,
          !tuning.pc_sub_factor_solver_type.empty());
     if (subdomain_settings) {
         AsmSubdomainSettings* settings = asm_settings(pc);
+        if (settings != nullptr) {
+            unstage_asm_options(*settings);
+        }
         if (settings == nullptr) {
             auto owned = std::make_unique<AsmSubdomainSettings>();
             FALL_N_PETSC_CHECK(PetscObjectContainerCompose(
@@ -1053,7 +1160,8 @@ inline void write_linear_solver_profile(KSP ksp,
             .factor_solver_type = tuning.pc_sub_factor_solver_type,
             .user_options = false};
 #if PETSC_VERSION_GE(3, 24, 0)
-        FALL_N_PETSC_CHECK(PCSetPostSetUp(pc, configure_asm_subdomains));
+        FALL_N_PETSC_CHECK(PCSetModifySubMatrices(pc, stage_asm_options, nullptr));
+        FALL_N_PETSC_CHECK(PCSetPostSetUp(pc, restore_asm_options));
 #else
         FALL_N_PETSC_CHECK(PCSetModifySubMatrices(pc, configure_asm_subdomains, nullptr));
 #endif
@@ -1062,9 +1170,8 @@ inline void write_linear_solver_profile(KSP ksp,
             reinterpret_cast<PetscObject>(pc), asm_settings_name, nullptr));
 #if PETSC_VERSION_GE(3, 24, 0)
         FALL_N_PETSC_CHECK(PCSetPostSetUp(pc, nullptr));
-#else
-        FALL_N_PETSC_CHECK(PCSetModifySubMatrices(pc, nullptr, nullptr));
 #endif
+        FALL_N_PETSC_CHECK(PCSetModifySubMatrices(pc, nullptr, nullptr));
     }
 
     if (tuning.reuse_pc) {
@@ -1090,7 +1197,7 @@ inline void apply_user_options_to_subdomains(KSP ksp)
 ///
 /// KSPSetFromOptions reads the options with the prefix of the KSP into the KSP and its PC;
 /// the ASM subdomain solvers that the next setup creates read theirs on top of the subdomain
-/// settings of the profile (configure_asm_subdomains).
+/// settings of the profile (stage_asm_options, configure_asm_subdomains before PETSc 3.24).
 ///
 /// \param ksp  linear solver that received a profile; not owned
 /// \throws petsc::Error when a PETSc call fails
