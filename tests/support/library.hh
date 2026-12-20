@@ -70,8 +70,8 @@
 #include <fall_n/mat/ShellStrain.hh>
 #include <fall_n/mat/ShellResultants.hh>
 
-#include <fall_n/mat/ConstitutiveSpace.hh>
-#include <fall_n/mat/StateStorage.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mat/StrainStorage.hh>
 #include <fall_n/mat/detail/MaterialState.hh>
 #include <fall_n/mat/detail/ConstitutiveState.hh>
 #include <fall_n/mat/StressUpdate.hh>

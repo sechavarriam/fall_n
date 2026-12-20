@@ -37,9 +37,9 @@ TEST_CASE("the report separates the current opening from the largest one reached
     CHECK(report.num_cracks == 3);
     CHECK(report.max_current_opening == 3.0e-4);
     CHECK(report.max_opening == 9.0e-4);
-    CHECK_FALSE(report.damage_scalar_available);
+    CHECK_FALSE(report.has_damage);
     CHECK(std::isnan(report.max_damage_scalar));
-    CHECK_FALSE(report.fracture_history_available);
+    CHECK_FALSE(report.has_history);
 }
 
 TEST_CASE("damage and fracture history count only where the record carries them")
@@ -50,8 +50,8 @@ TEST_CASE("damage and fracture history count only where the record carries them"
     bare.peak_normal = -50.0;
     bare.peak_shear = 50.0;
     CrackRecord carrying = bare;
-    carrying.damage_scalar_available = true;
-    carrying.fracture_history_available = true;
+    carrying.has_damage = true;
+    carrying.has_history = true;
     carrying.damage = 0.2;
     carrying.peak_normal = -3.0;
     carrying.peak_shear = 4.0;
@@ -61,6 +61,6 @@ TEST_CASE("damage and fracture history count only where the record carries them"
     accumulate(report, carrying);
 
     CHECK(report.max_damage_scalar == 0.2);
-    CHECK(report.most_compressive_sigma_o_max == -3.0);
-    CHECK(report.max_tau_o_max == 4.0);
+    CHECK(report.min_peak_normal == -3.0);
+    CHECK(report.max_peak_shear == 4.0);
 }

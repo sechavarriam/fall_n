@@ -200,30 +200,30 @@ struct BondScales {
 
 /// Bond law of a bar-to-host tie: a linear penalty, or a regularized law whose bond part saturates.
 ///
-/// With bond_slip_regularization false the force is the linear penalty f = α g. With it true,
+/// With saturating false the force is the linear penalty f = α g. With it true,
 ///   f(g) = α [r g + (1 − r) s tanh(g/s)],   df/dg = α [r + (1 − r) sech²(g/s)],
 /// with α the penalty stiffness, s = slip_scale and r = residual_ratio. The initial stiffness is
 /// α. Beyond |g| ≈ s the bond part saturates at α (1 − r) s, and the part α r g keeps the tie
-/// stiff at large slip. With adaptive_slip_regularization also true, s and r depend on the gap
+/// stiff at large slip. With adaptive also true, s and r depend on the gap
 /// through w = x²/(1 + x²), x = |g|/s₀:
 ///   s(g) = s₀ [1 + (β − 1) w],   r(g) = r₀ − (r₀ − r_f) w,
-/// with β = adaptive_slip_reference_max_factor and r_f = adaptive_residual_stiffness_ratio_floor.
+/// with β = max_slip_factor and r_f = min_residual_ratio.
 /// The law regularizes the tie and is not a calibrated bond stress–slip relation such as
 /// [Eligehausen1983_LocalBondStressSlip]. The default object is the linear penalty.
 struct BondSlip {
     /// True selects the saturating law; false the linear penalty f = α g.
-    bool bond_slip_regularization{false};
+    bool saturating{false};
     /// Reference slip s₀ [L], in the length unit of the model; |s₀| is used, floored at 10⁻¹².
     double slip_scale{5.0e-4};
     /// Residual stiffness ratio r₀ [-], the part of α that stays linear; clamped to [0, 1].
     double residual_ratio{0.2};
-    /// True lets s grow and r fall with |g|; it acts only when bond_slip_regularization is true.
-    bool adaptive_slip_regularization{false};
+    /// True lets s grow and r fall with |g|; it acts only when saturating is true.
+    bool adaptive{false};
     /// Limit β = s(∞)/s₀ of the adaptive slip scale [-]; values below 1 are taken as 1.
-    double adaptive_slip_reference_max_factor{1.0};
+    double max_slip_factor{1.0};
     /// Limit r_f = r(∞) of the adaptive residual ratio [-], clamped to [0, r₀]; a negative value
     /// selects r_f = r₀, so r does not change.
-    double adaptive_residual_stiffness_ratio_floor{-1.0};
+    double min_residual_ratio{-1.0};
 
     /// Effective slip scale and residual ratio at the gap g.
     ///
@@ -236,7 +236,7 @@ struct BondSlip {
     {
         const double s0 = std::max(std::abs(slip_scale), 1.0e-12);
         const double r0 = std::clamp(residual_ratio, 0.0, 1.0);
-        if (!adaptive_slip_regularization) {
+        if (!adaptive) {
             return {
                 .slip_scale = s0,
                 .residual_ratio = r0,
@@ -247,11 +247,11 @@ struct BondSlip {
         const double x2 = x * x;
         const double m = x2 / (1.0 + x2);
         const double max_factor =
-            std::max(1.0, adaptive_slip_reference_max_factor);
+            std::max(1.0, max_slip_factor);
         const double rf = std::clamp(
-            adaptive_residual_stiffness_ratio_floor < 0.0
+            min_residual_ratio < 0.0
                 ? r0
-                : adaptive_residual_stiffness_ratio_floor,
+                : min_residual_ratio,
             0.0,
             r0);
 
@@ -276,7 +276,7 @@ struct BondSlip {
     [[nodiscard]] BondResponse
     evaluate(double gap, double alpha) const noexcept
     {
-        if (!bond_slip_regularization) {
+        if (!saturating) {
             return {.force = alpha * gap, .tangent = alpha};
         }
 
@@ -292,7 +292,7 @@ struct BondSlip {
         const double th = std::tanh(arg);
         const double sech2 = std::max(0.0, 1.0 - th * th);
 
-        if (!adaptive_slip_regularization || gap == 0.0) {
+        if (!adaptive || gap == 0.0) {
             return {
                 .force = alpha_residual * gap + alpha_bond * s_ref * th,
                 .tangent = alpha_residual + alpha_bond * sech2};
@@ -305,13 +305,13 @@ struct BondSlip {
         const double dm_dgap =
             (2.0 * x / (denom * denom)) * sign / s0;
         const double max_factor =
-            std::max(1.0, adaptive_slip_reference_max_factor);
+            std::max(1.0, max_slip_factor);
         const double ds_dgap = s0 * (max_factor - 1.0) * dm_dgap;
         const double r0 = std::clamp(residual_ratio, 0.0, 1.0);
         const double rf = std::clamp(
-            adaptive_residual_stiffness_ratio_floor < 0.0
+            min_residual_ratio < 0.0
                 ? r0
-                : adaptive_residual_stiffness_ratio_floor,
+                : min_residual_ratio,
             0.0,
             r0);
         const double dr_dgap = -(r0 - rf) * dm_dgap;

@@ -41,7 +41,7 @@
 // ── Project headers ──────────────────────────────────────────────────────────
 
 #include "tests/support/library.hh"
-#include <fall_n/mat/Hyperelastic.hh>  // SVKRelation, NeoHookeanRelation
+#include <fall_n/mat/HyperelasticRelation.hh>  // SVKRelation, NeoHookeanRelation
 
 // =============================================================================
 //  Constants
@@ -156,7 +156,7 @@ TEST_CASE("small-strain linear elastic reference") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
@@ -207,7 +207,7 @@ TEST_CASE("Gauss point strains and stresses of the reference case") {
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
@@ -558,7 +558,7 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
         fall_n::Domain<DIM> D;
         fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
-        fall_n::mat::J2PlasticMaterial3D j2_inst{{.E = E_mod, .nu = nu, .sigma_y = sigma_y,
+        fall_n::mat::J2Material3D j2_inst{{.E = E_mod, .nu = nu, .sigma_y = sigma_y,
                                                   .H = H_hard}};
         fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 
@@ -582,7 +582,7 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
         fall_n::Domain<DIM> D;
         fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
-        fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+        fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
         fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};

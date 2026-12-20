@@ -158,7 +158,7 @@ struct SectionProperties {
 
 [[nodiscard]] Material<mat::Solid3D> elastic_continuum(double young, double poisson)
 {
-    mat::ContinuumIsotropicElasticMaterial site{young, poisson};
+    mat::ElasticMaterial3D site{young, poisson};
     return Material<mat::Solid3D>{site, mat::ElasticUpdate{}};
 }
 
@@ -289,7 +289,7 @@ void build_cantilever_mesh(Domain<3>& domain)
 [[nodiscard]] StructModel::container_type elastic_beam_elements(Domain<3>& domain)
 {
     const SectionProperties section{};
-    mat::TimoshenkoBeamMaterial3D section_law{{
+    mat::TimoshenkoMaterial3D section_law{{
         .E = kYoung,
         .G = kShearModulus,
         .A = section.area,

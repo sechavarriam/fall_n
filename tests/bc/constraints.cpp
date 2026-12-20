@@ -229,7 +229,7 @@ TEST_CASE("fix(node) replaces an earlier partial constraint") {
     auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
         .width = 1.0, .height = 1.0, .length = 1.0, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1});
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     BeamModel M{D, mat};
 
@@ -247,7 +247,7 @@ TEST_CASE("constrain a single DOF") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder b(MESH, D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
@@ -277,7 +277,7 @@ TEST_CASE("constrain several DOFs of one node") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder b(MESH, D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
@@ -298,7 +298,7 @@ TEST_CASE("non-zero prescribed DOF value") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder b(MESH, D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
@@ -316,7 +316,7 @@ TEST_CASE("constraining a DOF again updates its value") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder b(MESH, D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
@@ -339,7 +339,7 @@ TEST_CASE("constrain_dof_where on a plane") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder b(MESH, D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
@@ -369,7 +369,7 @@ TEST_CASE("fix on a selector fixes all DOFs") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder b(MESH, D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
@@ -399,7 +399,7 @@ TEST_CASE("prescribe on a selector with one value per DOF") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder b(MESH, D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
@@ -423,7 +423,7 @@ TEST_CASE("lambda selector constraint") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder b(MESH, D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
@@ -453,7 +453,7 @@ TEST_CASE("composite selector constraint") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder b(MESH, D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
@@ -486,7 +486,7 @@ TEST_CASE("roller support deflects more than a clamped support") {
     {
         fall_n::Domain<DIM> D;
         fall_n::mesh::msh::DomainBuilder b(MESH, D);
-        fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+        fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
         fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
         BeamModel M{D, mat};
 
@@ -507,7 +507,7 @@ TEST_CASE("roller support deflects more than a clamped support") {
     {
         fall_n::Domain<DIM> D;
         fall_n::mesh::msh::DomainBuilder b(MESH, D);
-        fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+        fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
         fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
         BeamModel M{D, mat};
 
@@ -555,7 +555,7 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
         .width = 1.0, .height = 0.8, .length = 1.2, .num_cells_x = 4, .num_cells_y = 4, .num_cells_z = 6,
         .bias_power = 1.4});
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     BeamModel M{D, mat};
 
@@ -664,7 +664,7 @@ double state_norm(BeamModel& M) {
 TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails") {
     auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
         .width = 1.0, .height = 0.8, .length = 1.2, .num_cells_x = 2, .num_cells_y = 2, .num_cells_z = 4});
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     BeamModel M{D, mat};
     M.fix(fall_n::bc::OnPlane{2, 0.0});
@@ -694,7 +694,7 @@ TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails
 TEST_CASE("LinearAnalysis gives the same field when solved twice") {
     auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
         .width = 1.0, .height = 0.8, .length = 1.2, .num_cells_x = 2, .num_cells_y = 2, .num_cells_z = 4});
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     BeamModel M{D, mat};
     M.fix(fall_n::bc::OnPlane{2, 0.0});
@@ -716,7 +716,7 @@ TEST_CASE("ModelState capture after a linear solve") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder b(MESH, D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};
@@ -779,7 +779,7 @@ TEST_CASE("fix on a plane clamps all DOFs") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder b(MESH, D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModel M{D, mat};

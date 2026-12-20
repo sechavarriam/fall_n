@@ -57,7 +57,7 @@ struct PointSnapshot {
     /// tau_o_max (mat::FieldSnapshot::has_fracture_history).
     bool has_history{false};
     /// First fracturing history invariant [F/L²], mat::FieldSnapshot::peak_normal; its
-    /// fracture_history_measure says which invariant it is. 0 when absent.
+    /// peak_measure says which invariant it is. 0 when absent.
     double sigma_o_max{0.0};
     /// Second fracturing history invariant [F/L²], mat::FieldSnapshot::peak_shear; 0 when absent.
     double tau_o_max{0.0};

@@ -38,7 +38,7 @@
 #include <fall_n/io/NodeRecorder.hh>
 #include <fall_n/kin/StrainMeasure.hh>
 #include <fall_n/mat/ShearRetention.hh>
-#include <fall_n/mat/Branch.hh>
+#include <fall_n/mat/branches.hh>
 #include <fall_n/rc/ColumnSpec.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/rc/reinforced_box.hh>
@@ -107,12 +107,12 @@ void for_each_table(Visit&& visit)
     visit.template operator()<fall_n::rc::RCSectionMaterialRole>("fall_n::RCSectionMaterialRole");
     visit.template operator()<fall_n::rc::Zone>("fall_n::RCSectionZoneKind");
     visit.template operator()<fall_n::rc::BarDegree>("fall_n::RebarLineInterpolation");
-    visit.template operator()<fall_n::mat::CrackShearTransferLawKind>("fall_n::fracture::CrackShearTransferLawKind");
+    visit.template operator()<fall_n::mat::RetentionKind>("fall_n::fracture::CrackShearTransferLawKind");
     visit.template operator()<::fall_n::gauss::Family>("BeamAxisQuadratureFamily");
     visit.template operator()<::fall_n::mat::FiberRole>("FiberSectionMaterialRole");
     visit.template operator()<::fall_n::mat::PeakMeasure>("FractureHistoryMeasure");
     visit.template operator()<::fall_n::mat::KentParkBranch>("KentParkBranch");
-    visit.template operator()<::fall_n::mat::KoBathe3DSolutionMode>("KoBathe3DSolutionMode");
+    visit.template operator()<::fall_n::mat::KoBatheMode>("KoBathe3DSolutionMode");
     visit.template operator()<fall_n::kin::FormulationKind>("continuum::FormulationKind");
     visit.template operator()<fall_n::kin::StrainMeasure>("continuum::StrainMeasureKind");
     visit.template operator()<fall_n::kin::StressMeasure>("continuum::StressMeasureKind");

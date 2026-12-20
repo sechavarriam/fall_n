@@ -5,7 +5,7 @@
 
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/io/vtk/FrameExporter.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 
 namespace {
 

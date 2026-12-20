@@ -504,11 +504,11 @@ bool same_response(const KoBathePathResponse& a, const KoBathePathResponse& b)
 
 TEST_CASE("KoBathe3DOptions defaults reproduce the default constructor bit for bit") {
     constexpr double fc = 30.0;
-    const auto stabilization = fall_n::mat::KoBathe3DCrackStabilization::stabilized_default();
+    const auto stabilization = fall_n::mat::CrackStabilization::stabilized_default();
     const fall_n::mat::KoBathe3DOptions spelled_out{
         .multi_crack_angle = false,
-        .crack_angle_threshold_deg = 30.0,
-        .closure_stiffness_fraction = 1.0,
+        .crack_angle_deg = 30.0,
+        .closure_stiffness = 1.0,
         .viscous_ratchet_beta = 1.0};
 
     // the spelled-out values are the defaults
@@ -531,19 +531,19 @@ TEST_CASE("KoBathe3DOptions defaults reproduce the default constructor bit for b
     CHECK(same_response(
         reference,
         run_ko_bathe_path(fall_n::mat::KoBathe3D{
-            fc, stabilization, {.crack_angle_threshold_deg = 45.0}})));
+            fc, stabilization, {.crack_angle_deg = 45.0}})));
 }
 
 TEST_CASE("each KoBathe3DOptions field reaches the 3D law") {
     constexpr double fc = 30.0;
-    const auto stabilization = fall_n::mat::KoBathe3DCrackStabilization::stabilized_default();
+    const auto stabilization = fall_n::mat::CrackStabilization::stabilized_default();
     const auto reference = run_ko_bathe_path(fall_n::mat::KoBathe3D{fc});
     const auto with = [&](fall_n::mat::KoBathe3DOptions options) {
         return run_ko_bathe_path(fall_n::mat::KoBathe3D{fc, stabilization, options});
     };
 
     // a softer closed crack changes the unloading branch
-    CHECK_FALSE(same_response(reference, with({.closure_stiffness_fraction = 0.5})));
+    CHECK_FALSE(same_response(reference, with({.closure_stiffness = 0.5})));
     // a relaxed ratchet changes the crack history
     CHECK_FALSE(same_response(reference, with({.viscous_ratchet_beta = 0.5})));
     // angular multi-cracking changes the second crack
@@ -552,7 +552,7 @@ TEST_CASE("each KoBathe3DOptions field reaches the 3D law") {
 }
 
 TEST_CASE("KoBathe3DOptions keeps the contracts of the removed readers") {
-    const auto stabilization = fall_n::mat::KoBathe3DCrackStabilization::stabilized_default();
+    const auto stabilization = fall_n::mat::CrackStabilization::stabilized_default();
     // the ratchet factor is clamped to [0, 1] like the environment value was
     CHECK(fall_n::mat::KoBathe3D{30.0, stabilization, {.viscous_ratchet_beta = 1.7}}
               .options().viscous_ratchet_beta == 1.0);

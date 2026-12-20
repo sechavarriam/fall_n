@@ -101,7 +101,7 @@ TEST_CASE("section shapes satisfy the concept") {
 
 TEST_CASE("material section stiffness") {
     // Build a Timoshenko beam section constitutive site using the legacy alias.
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{{.E = 200.0e9, .G = 80.0e9, .A = 0.01,
+    fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200.0e9, .G = 80.0e9, .A = 0.01,
                                                         .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
 
     fall_n::ConstitutiveHandle<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
@@ -119,7 +119,7 @@ TEST_CASE("material section stiffness") {
 }
 
 TEST_CASE("material section binds an integration point") {
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{{.E = 200e9, .G = 80e9, .A = 0.01,
+    fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200e9, .G = 80e9, .A = 0.01,
                                                         .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
 
     fall_n::ConstitutiveHandle<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};

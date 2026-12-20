@@ -121,7 +121,7 @@ void add_bars(
 /// \param steel  constants of the steel, for example {.E = 200000.0, .fy = 420.0, .b = 0.01}
 /// \return the fiber material, with a virgin history
 inline Material<mat::Uniaxial>
-make_steel_fiber_material(const mat::MenegottoPintoParameters& steel) {
+make_steel(const mat::MenegottoPintoParameters& steel) {
     return Material<mat::Uniaxial>{
         mat::InelasticMaterial<mat::MenegottoPinto>{steel},
         mat::InelasticUpdate{}
@@ -133,7 +133,7 @@ make_steel_fiber_material(const mat::MenegottoPintoParameters& steel) {
 /// \param E  Young's modulus [F/L²]
 /// \return the fiber material
 inline Material<mat::Uniaxial>
-make_elastic_uniaxial_material(double E) {
+make_elastic(double E) {
     mat::Instance<mat::detail::LinearElastic<mat::Uniaxial>> elastic_inst(E);
     return Material<mat::Uniaxial>{std::move(elastic_inst), mat::ElasticUpdate{}};
 }
@@ -187,7 +187,7 @@ template <typename UnconfinedFactory,
 make_fibers(const ColumnSpec& s,
                        UnconfinedFactory&& make_unconfined,
                        ConfinedFactory&& make_confined,
-                       SteelFactory&& make_steel)
+                       SteelFactory&& steel_factory)
 {
     std::vector<mat::Fiber> fibers;
     fibers.reserve(num_fibers(s));
@@ -212,7 +212,7 @@ make_fibers(const ColumnSpec& s,
     add_bars(
         fibers,
         {.positions = place_bars(s), .area = bar_area(s), .role = mat::FiberRole::steel},
-        make_steel);
+        steel_factory);
     return fibers;
 }
 
@@ -256,7 +256,7 @@ make_section(const ColumnSpec& s) {
         [&] { return make_concrete(cover); },
         [&] { return make_concrete(core); },
         [&] {
-            return make_steel_fiber_material({
+            return make_steel({
                 .E = s.steel_E,
                 .fy = s.steel_fy,
                 .b = s.steel_b});
@@ -288,9 +288,9 @@ make_elastic_section(const ColumnSpec& s) {
 
     auto fibers = make_fibers(
         s,
-        [&] { return make_elastic_uniaxial_material(Ec); },
-        [&] { return make_elastic_uniaxial_material(Ec); },
-        [&] { return make_elastic_uniaxial_material(s.steel_E); });
+        [&] { return make_elastic(Ec); },
+        [&] { return make_elastic(Ec); },
+        [&] { return make_elastic(s.steel_E); });
 
     mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
     return Material<mat::Timoshenko3D>{
@@ -393,7 +393,7 @@ make_section(const BeamSpec& s) {
         {.positions = place_bars(s),
          .area = bar_area(s.bar_diameter),
          .role = mat::FiberRole::steel},
-        [&] { return make_steel_fiber_material(
+        [&] { return make_steel(
             {.E = s.steel_E, .fy = s.steel_fy, .b = s.steel_b}); });
 
     mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
@@ -426,7 +426,7 @@ make_elastic_section(const BeamSpec& s) {
     const double y_core = y_edge - s.cover;
     const double z_core = z_edge - s.cover;
 
-    auto concrete = [&] { return make_elastic_uniaxial_material(Ec); };
+    auto concrete = [&] { return make_elastic(Ec); };
 
     add_patch(fibers, {.y = {-y_edge, y_edge}, .z = {-z_edge, -z_core}, .num_y = 6, .num_z = 2,
                        .role = mat::FiberRole::unconfined}, concrete);
@@ -444,7 +444,7 @@ make_elastic_section(const BeamSpec& s) {
         {.positions = place_bars(s),
          .area = bar_area(s.bar_diameter),
          .role = mat::FiberRole::steel},
-        [&] { return make_elastic_uniaxial_material(s.steel_E); });
+        [&] { return make_elastic(s.steel_E); });
 
     mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
     return Material<mat::Timoshenko3D>{

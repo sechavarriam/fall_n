@@ -33,7 +33,7 @@ inline constexpr double step_rtol = 1.0e-8;
 /// residual in Pa, which cannot drop below an absolute 1e-12.
 ///
 /// \param residual_norm           norm of the residual at the iterate, in the residual's units
-/// \param newton_correction_norm  norm of the Newton correction at the iterate, in the
+/// \param correction_norm  norm of the Newton correction at the iterate, in the
 ///                                unknown's units
 /// \param unknown_norm            norm of the iterate, in the unknown's units
 /// \return true when the residual is finite and the correction is at most

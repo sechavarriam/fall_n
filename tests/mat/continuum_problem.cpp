@@ -22,7 +22,7 @@
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/mat/Stress.hh>
 #include <fall_n/mat/ContinuumProblem.hh>
@@ -356,7 +356,7 @@ using ToyNewtonIntegrator = ProblemUpdate<
 } // namespace
 
 TEST_CASE("Newton local solver integrates the finite-strain toy problem") {
-    using AlgorithmT = fall_n::mat::ContinuumLocalIntegrationAlgorithm<
+    using AlgorithmT = ProblemIntegrator<
         FiniteStrainToyLocalProblem,
         Newton<12>>;
 
@@ -380,10 +380,10 @@ TEST_CASE("Newton local solver integrates the finite-strain toy problem") {
 }
 
 TEST_CASE("direct single-step solver matches Newton") {
-    using NewtonAlgorithmT = fall_n::mat::ContinuumLocalIntegrationAlgorithm<
+    using NewtonAlgorithmT = ProblemIntegrator<
         FiniteStrainToyLocalProblem,
         Newton<12>>;
-    using DirectAlgorithmT = fall_n::mat::ContinuumLocalIntegrationAlgorithm<
+    using DirectAlgorithmT = ProblemIntegrator<
         FiniteStrainToyLocalProblem,
         DirectSingleStepLocalSolver>;
 
@@ -400,7 +400,7 @@ TEST_CASE("direct single-step solver matches Newton") {
 }
 
 TEST_CASE("elastic step skips the local solver") {
-    using AlgorithmT = fall_n::mat::ContinuumLocalIntegrationAlgorithm<
+    using AlgorithmT = ProblemIntegrator<
         FiniteStrainToyLocalProblem,
         TrackingSolver>;
 

@@ -268,7 +268,7 @@ TEST_CASE("consistent mass matrix of a unit hex8") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+    fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
@@ -309,7 +309,7 @@ TEST_CASE("lumped mass vector") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+    fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
@@ -340,7 +340,7 @@ TEST_CASE("mass matrix assembly in the model") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+    fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
@@ -379,7 +379,7 @@ TEST_CASE("free vibration with Rayleigh damping") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+    fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
@@ -426,7 +426,7 @@ TEST_CASE("forced harmonic vibration") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+    fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};

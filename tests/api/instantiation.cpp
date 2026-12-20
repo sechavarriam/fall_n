@@ -174,7 +174,7 @@ TEST_CASE("model: one material per physical group, with a default, and density p
     domain.build();
 
     using Solid = fall_n::Material<fall_n::mat::Solid3D>;
-    const Solid steel{fall_n::mat::ContinuumIsotropicElasticMaterial{200.0, 0.3},
+    const Solid steel{fall_n::mat::ElasticMaterial3D{200.0, 0.3},
                       fall_n::mat::ElasticUpdate{}};
     const std::map<std::string, Solid> by_group{{"steel", steel}};
 

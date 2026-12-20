@@ -12,7 +12,7 @@
 #include <concepts>
 #include <memory>
 
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/mat/Stress.hh>
 #include <fall_n/mat/Law.hh>

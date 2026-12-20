@@ -43,7 +43,7 @@ struct Beam2DFixture {
     // Section properties:  C = diag(EA, EI, kGA)
     //   E=10, G=5, A=10, I=1, k=1.0
     //   → EA=100, EI=10, kGA=50
-    fall_n::mat::TimoshenkoBeamMaterial2D mat_instance{{.E = 10.0, .G = 5.0, .A = 10.0, .I = 1.0,
+    fall_n::mat::TimoshenkoMaterial2D mat_instance{{.E = 10.0, .G = 5.0, .A = 10.0, .I = 1.0,
                                                         .k = 1.0}};
     fall_n::Material<fall_n::mat::Timoshenko2D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
@@ -70,7 +70,7 @@ struct Beam3DFixture {
 
     // Section properties for 3D Timoshenko
     //   E=200, G=80, A=0.01, Iy=8.33e-6, Iz=8.33e-6, J=1.41e-5, ky=5/6, kz=5/6
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.01,
+    fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.01,
                                                         .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
                                                         .ky = 5.0/6.0, .kz = 5.0/6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
@@ -99,7 +99,7 @@ struct Beam2DVertexFixture {
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<2> geom;
 
-    fall_n::mat::TimoshenkoBeamMaterial2D mat_instance{{.E = 10.0, .G = 5.0, .A = 10.0, .I = 1.0,
+    fall_n::mat::TimoshenkoMaterial2D mat_instance{{.E = 10.0, .G = 5.0, .A = 10.0, .I = 1.0,
                                                         .k = 1.0}};
     fall_n::Material<fall_n::mat::Timoshenko2D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 

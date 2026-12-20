@@ -5836,3 +5836,101 @@ w13b-mat:215,W13b-mat-1,type,MaterialState,fall_n::mat::detail::MaterialState,,c
 w13b-mat:204,W13b-mat-1,alias,CommittedConstitutiveState,fall_n::mat::detail::LastStorage,,comments,"named after its policy, as HistoryStorage, RingStorage and TrialStorage",yes
 w13b-mat:205,W13b-mat-1,alias,HistoryConstitutiveState,fall_n::mat::detail::HistoryStorage,,comments,,yes
 w13b-mat:207,W13b-mat-1,alias,TrialCommittedConstitutiveState,fall_n::mat::detail::TrialStorage,,comments,,yes
+w13b-mat:9,W13b-mat-2,enumerator,compression_envelope,compression,enum:KentParkBranch,code,the label keeps the text compression_envelope,yes
+w13b-mat:10,W13b-mat-2,enumerator,compression_unload_reload,unload_reload,enum:KentParkBranch,code,the label keeps the text compression_unload_reload,yes
+w13b-mat:11,W13b-mat-2,enum,KoBathe3DSolutionMode,fall_n::mat::KoBatheMode,fall_n::mat,comments,"tests/io/schema.cpp keeps the owner string, so the schema file does not change",yes
+w13b-mat:12.1,W13b-mat-2,tparam,ResidualPolicyT,ResidualPolicy,file:include/fall_n/mat/ConsistencyProblem.hh,code,D24,yes
+w13b-mat:12.2,W13b-mat-2,tparam,ResidualPolicyT,ResidualPolicy,file:include/fall_n/mat/ConsistencyResidual.hh,code,D24,yes
+w13b-mat:12.3,W13b-mat-2,tparam,ResidualPolicyT,ResidualPolicy,file:include/fall_n/mat/ReturnMapping.hh,code,D24,yes
+w13b-mat:13.1,W13b-mat-2,tparam,JacobianPolicyT,JacobianPolicy,file:include/fall_n/mat/ConsistencyProblem.hh,code,D24,yes
+w13b-mat:13.2,W13b-mat-2,tparam,JacobianPolicyT,JacobianPolicy,file:include/fall_n/mat/ReturnMapping.hh,code,D24,yes
+w13b-mat:27,W13b-mat-2,tparam,TrialStateT,Trial,file:include/fall_n/mat/ContinuumProblem.hh,code,,yes
+w13b-mat:28,W13b-mat-2,tparam,AuxiliaryT,Auxiliary,file:include/fall_n/mat/ContinuumProblem.hh,code,,yes
+w13b-mat:29.1,W13b-mat-2,tparam,LocalProblemT,ProblemPolicy,file:include/fall_n/mat/ContinuumProblem.hh,code,D24,yes
+w13b-mat:29.2,W13b-mat-2,tparam,LocalProblemT,ProblemPolicy,file:include/fall_n/mat/ReturnMapping.hh,code,D24,yes
+w13b-mat:29.3,W13b-mat-2,tparam,LocalProblemT,ProblemPolicy,file:include/fall_n/mat/StressUpdate.hh,code,D24,yes
+w13b-mat:30.1,W13b-mat-2,tparam,LocalSolverT,SolverPolicy,file:include/fall_n/mat/ContinuumProblem.hh,code,D24,yes
+w13b-mat:30.2,W13b-mat-2,tparam,LocalSolverT,SolverPolicy,file:include/fall_n/mat/ReturnMapping.hh,code,D24,yes
+w13b-mat:30.3,W13b-mat-2,tparam,LocalSolverT,SolverPolicy,file:include/fall_n/mat/StressUpdate.hh,code,D24,yes
+w13b-mat:31,W13b-mat-2,type,ContinuumLocalIntegrationAlgorithm,fall_n::mat::ProblemIntegrator,fall_n::mat,comments,pairs with ProblemReturn and ProblemUpdate,yes
+w13b-mat:32.1,W13b-mat-2,member,damage_scalar_available,has_damage,class:CrackRecord,comments,B8 approved the same name for the element snapshot,yes
+w13b-mat:32.2,W13b-mat-2,member,damage_scalar_available,has_damage,class:CrackReport,comments,B8 approved the same name for the element snapshot,yes
+w13b-mat:33.1,W13b-mat-2,member,fracture_history_available,has_history,class:CrackRecord,comments,B8 approved the same name for the element snapshot,yes
+w13b-mat:33.2,W13b-mat-2,member,fracture_history_available,has_history,class:CrackReport,comments,B8 approved the same name for the element snapshot,yes
+w13b-mat:34,W13b-mat-2,member,most_compressive_sigma_o_max,min_peak_normal,class:CrackReport,comments,,yes
+w13b-mat:35,W13b-mat-2,member,max_tau_o_max,max_peak_shear,class:CrackReport,comments,,yes
+w13b-mat:37,W13b-mat-2,enum,CyclicCrackBandConcrete3DTangentMode,fall_n::mat::CrackBandTangent,fall_n::mat,comments,,yes
+w13b-mat:38,W13b-mat-2,enumerator,SecantPositive,secant,enum:CyclicCrackBandConcrete3DTangentMode,comments,spelled as mat::Tangent::secant,yes
+w13b-mat:38+1,W13b-mat-2,local,secant,D_sec,file:include/fall_n/mat/CyclicCrackBand3D.hh,code,frees secant for the enumerator,yes
+w13b-mat:39,W13b-mat-2,enumerator,AdaptiveCentralDifference,central_fd,enum:CyclicCrackBandConcrete3DTangentMode,comments,spelled as mat::Tangent::central_fd,yes
+w13b-mat:40,W13b-mat-2,enumerator,AdaptiveCentralDifferenceWithSecantFallback,central_fallback,enum:CyclicCrackBandConcrete3DTangentMode,comments,spelled as mat::Tangent::central_fallback,yes
+w13b-mat:41,W13b-mat-2,type,CyclicCrackBand3DOptions,fall_n::mat::CrackBandOptions,fall_n::mat,comments,only the cyclic law has options,yes
+w13b-mat:78.1,W13b-mat-2,tparam,KinematicT,StrainType,file:include/fall_n/mat/DamageProblem.hh,code,Strain is a type of fall_n::mat; the static_assert texts and the MATCH of tests/CMakeLists.txt follow,yes
+w13b-mat:78.2,W13b-mat-2,tparam,KinematicT,StrainType,file:include/fall_n/mat/DeformationLaw.hh,code,Strain is a type of fall_n::mat; the static_assert texts and the MATCH of tests/CMakeLists.txt follow,yes
+w13b-mat:78.3,W13b-mat-2,tparam,KinematicT,StrainType,file:include/fall_n/mat/sample_curve.hh,code,Strain is a type of fall_n::mat; the static_assert texts and the MATCH of tests/CMakeLists.txt follow,yes
+w13b-mat:79.1,W13b-mat-2,tparam,DrivingForceT,DriverPolicy,file:include/fall_n/mat/DamageProblem.hh,code,D24,yes
+w13b-mat:79.2,W13b-mat-2,tparam,DrivingForceT,DriverPolicy,file:include/fall_n/mat/FiniteStrainDamage.hh,code,D24,yes
+w13b-mat:80,W13b-mat-2,type,ExponentialDamageEvolution,fall_n::mat::ExponentialDamage,fall_n::mat,comments,,yes
+w13b-mat:81,W13b-mat-2,tparam,EvolutionT,Evolution,file:include/fall_n/mat/DamageProblem.hh,code,,yes
+w13b-mat:82,W13b-mat-2,member,moment_of_inertia_y,inertia_y,class:ElasticSection3D,comments,the concept detail::InertiaY names it; BeamSnapshot::inertia_y is the same quantity,yes
+w13b-mat:83,W13b-mat-2,member,moment_of_inertia_z,inertia_z,class:ElasticSection3D,comments,the concept detail::InertiaZ names it; BeamSnapshot::inertia_z is the same quantity,yes
+w13b-mat:84,W13b-mat-2,tparam,BeamPolicy,Space,file:include/fall_n/mat/FiberSection.hh,code,D24 rule 6,yes
+w13b-mat:88,W13b-mat-2,member,fracture_history_measure,peak_measure,class:FieldSnapshot,comments,,yes
+w13b-mat:88+1.1,W13b-mat-2,member,fracture_history_measure,peak_measure,class:CyclicCrackBandState,code,"the static constants of the states follow the field, as the row's note says",yes
+w13b-mat:88+1.2,W13b-mat-2,member,fracture_history_measure,peak_measure,class:FixedCrackBandState,code,"the static constants of the states follow the field, as the row's note says",yes
+w13b-mat:88+1.3,W13b-mat-2,member,fracture_history_measure,peak_measure,class:KoBatheState3D,code,"the static constants of the states follow the field, as the row's note says",yes
+w13b-mat:94,W13b-mat-2,member,has_equivalent_plastic_strain,has_eps_bar_p,class:FieldSnapshot,comments,named after the field eps_bar_p; registered exception (the symbol),yes
+w13b-mat:95,W13b-mat-2,tparam,Vector,Components,file:include/fall_n/mat/FieldSnapshot.hh,code,N24,yes
+w13b-mat:96,W13b-mat-2,tparam,DamageEvolutionT,EvolutionPolicy,file:include/fall_n/mat/FiniteStrainDamage.hh,code,D24,yes
+w13b-mat:109,W13b-mat-2,member,AlgorithmicStateHolderT,state_holder_type,class:Instance,code,,yes
+w13b-mat:117,W13b-mat-2,alias,ContinuumIsotropicElasticMaterial,fall_n::mat::ElasticMaterial3D,fall_n::mat,comments,parallel to the law LinearElastic3D and to J2Material3D,yes
+w13b-mat:120,W13b-mat-2,alias,UniaxialIsotropicElasticMaterial,fall_n::mat::ElasticMaterial1D,fall_n::mat,comments,,yes
+w13b-mat:121,W13b-mat-2,alias,TimoshenkoBeamMaterial3D,fall_n::mat::TimoshenkoMaterial3D,fall_n::mat,comments,,yes
+w13b-mat:122,W13b-mat-2,alias,TimoshenkoBeamMaterial2D,fall_n::mat::TimoshenkoMaterial2D,fall_n::mat,comments,,yes
+w13b-mat:123,W13b-mat-2,alias,J2PlasticMaterial3D,fall_n::mat::J2Material3D,fall_n::mat,comments,,yes
+w13b-mat:124,W13b-mat-2,alias,J2PlasticMaterial1D,fall_n::mat::J2Material1D,fall_n::mat,comments,,yes
+w13b-mat:131,W13b-mat-2,member,tension_softening_multiplier,tension_softening,class:KentPark,comments,,yes
+w13b-mat:132,W13b-mat-2,member,tension_crack_transition_multiplier,tension_transition,class:KentPark,comments,,yes
+w13b-mat:133.1,W13b-mat-2,member,print_constitutive_parameters,print_parameters,class:KentPark,comments,the printed text does not change; tools/lint/print_api.txt follows,yes
+w13b-mat:133.2,W13b-mat-2,member,print_constitutive_parameters,print_parameters,class:LinearElastic,comments,the printed text does not change; tools/lint/print_api.txt follows,yes
+w13b-mat:133.3,W13b-mat-2,member,print_constitutive_parameters,print_parameters,class:LinearElastic3D,comments,the printed text does not change; tools/lint/print_api.txt follows,yes
+w13b-mat:133.4,W13b-mat-2,member,print_constitutive_parameters,print_parameters,class:MenegottoPinto,comments,the printed text does not change; tools/lint/print_api.txt follows,yes
+w13b-mat:133.5,W13b-mat-2,member,print_constitutive_parameters,print_parameters,class:Plasticity,comments,the printed text does not change; tools/lint/print_api.txt follows,yes
+w13b-mat:135,W13b-mat-2,member,crack_angle_threshold_deg,crack_angle_deg,class:KoBathe3DOptions,comments,the #error text of KoBathe3D.hh follows,yes
+w13b-mat:136,W13b-mat-2,member,closure_stiffness_fraction,closure_stiffness,class:KoBathe3DOptions,comments,,yes
+w13b-mat:137,W13b-mat-2,type,KoBathe3DCrackStabilization,fall_n::mat::CrackStabilization,fall_n::mat,comments,27 characters is over the hard limit,yes
+w13b-mat:147.1,W13b-mat-2,member,set_material_tangent_mode,set_tangent_mode,class:KoBathe3D,comments,,yes
+w13b-mat:147.2,W13b-mat-2,member,set_material_tangent_mode,set_tangent_mode,class:KoBathePlaneStress,comments,,yes
+w13b-mat:158,W13b-mat-2,alias,UniaxialIsotropicRelation,fall_n::mat::LinearElastic1D,fall_n::mat,comments,parallel to LinearElastic3D,yes
+w13b-mat:160,W13b-mat-2,tparam,JacobianT,Jacobian,file:include/fall_n/mat/LinearSolver.hh,code,,yes
+w13b-mat:161,W13b-mat-2,tparam,ResidualT,Residual,file:include/fall_n/mat/LinearSolver.hh,code,,yes
+w13b-mat:162.1,W13b-mat-2,tparam,UnknownT,Unknown,file:include/fall_n/mat/LinearSolver.hh,code,the member alias is already unknown_type,yes
+w13b-mat:162.2,W13b-mat-2,tparam,UnknownT,Unknown,file:include/fall_n/mat/Newton.hh,code,the member alias is already unknown_type,yes
+w13b-mat:162.3,W13b-mat-2,tparam,UnknownT,Unknown,file:include/fall_n/mat/PointProblem.hh,code,the member alias is already unknown_type,yes
+w13b-mat:166.1,W13b-mat-2,tparam,ContextT,Context,file:include/fall_n/mat/Newton.hh,code,the member alias template is already context_type,yes
+w13b-mat:166.2,W13b-mat-2,tparam,ContextT,Context,file:include/fall_n/mat/PointProblem.hh,code,the member alias template is already context_type,yes
+w13b-mat:166.3,W13b-mat-2,tparam,ContextT,Context,file:include/fall_n/mat/StepControl.hh,code,the member alias template is already context_type,yes
+w13b-mat:167,W13b-mat-2,member,newton_correction_norm,correction_norm,class:PointReport,comments,the concept StallReport names it in its requires-expression,yes
+w13b-mat:168,W13b-mat-2,tparam,ResultT,Report,file:include/fall_n/mat/Newton.hh,code,,yes
+w13b-mat:169,W13b-mat-2,tparam,LinearSolvePolicyT,LinearPolicy,file:include/fall_n/mat/Newton.hh,code,D24,yes
+w13b-mat:170,W13b-mat-2,tparam,StepControlPolicyT,ControlPolicy,file:include/fall_n/mat/Newton.hh,code,D24,yes
+w13b-mat:172,W13b-mat-2,tparam,MaterialPolicy,Space,file:include/fall_n/mat/Plasticity.hh,code,D24 rule 6,yes
+w13b-mat:173,W13b-mat-2,member,HardeningStateT,hardening_state_type,class:Plasticity,code,,yes
+w13b-mat:179,W13b-mat-2,enum,CrackShearTransferLawKind,fall_n::mat::RetentionKind,fall_n::mat,comments,tests/io/schema.cpp keeps its owner string,yes
+w13b-mat:180,W13b-mat-2,type,CrackShearTransferInput,fall_n::mat::CrackState,fall_n::mat,comments,,yes
+w13b-mat:185,W13b-mat-2,tparam,StorageT,Buffer,file:include/fall_n/mat/StrainStorage.hh,code,,yes
+w13b-mat:188,W13b-mat-2,tparam,ConstitutiveSiteT,MaterialType,file:include/fall_n/mat/StressUpdate.hh,code,Material is a root noun,yes
+w13b-mat:197,W13b-mat-2,tparam,HardeningStateT,HardeningState,file:include/fall_n/mat/YieldCriterion.hh,code,,yes
+w13b-mat:199,W13b-mat-2,tparam,HardeningT,Hardening,file:include/fall_n/mat/YieldFunction.hh,code,,yes
+w13b-mat:200,W13b-mat-2,tparam,YieldCriterionT,Criterion,file:include/fall_n/mat/YieldFunction.hh,code,,yes
+w13b-mat:218,W13b-mat-2,tparam,SiteT,MaterialType,file:include/fall_n/mat/sample_curve.hh,code,site is fe2 vocabulary,yes
+w13b-mat:219,W13b-mat-2,member,bond_slip_regularization,saturating,class:BondSlip,comments,,yes
+w13b-mat:220,W13b-mat-2,member,adaptive_slip_regularization,adaptive,class:BondSlip,comments,,yes
+w13b-mat:221,W13b-mat-2,member,adaptive_slip_reference_max_factor,max_slip_factor,class:BondSlip,comments,,yes
+w13b-mat:222,W13b-mat-2,member,adaptive_residual_stiffness_ratio_floor,min_residual_ratio,class:BondSlip,comments,,yes
+w13b-mat:244,W13b-mat-2,type,ReducedRCColumnReferenceSpec,fall_n::rc::ReferenceColumn,fall_n::rc,comments,,yes
+w13b-mat:245,W13b-mat-2,member,longitudinal_bar_diameter_m,bar_diameter_m,class:ReducedRCColumnReferenceSpec,comments,as ColumnSpec::bar_diameter,yes
+w13b-mat:247,W13b-mat-2,function,to_rc_column_section_spec,fall_n::rc::column_spec,fall_n::rc,comments,,yes
+w13b-mat:259,W13b-mat-2,function,make_steel_fiber_material,fall_n::rc::make_steel,fall_n::rc,comments,"clash checked: rc::detail::make_steel is the default steel of the local models in a nested namespace, and no code of rc::detail calls the rc factory",yes
+w13b-mat:259+1,W13b-mat-2,local,make_steel,steel_factory,file:include/fall_n/rc/sections.hh,code,the parameter of make_fibers frees the name for the factory,yes
+w13b-mat:260,W13b-mat-2,function,make_elastic_uniaxial_material,fall_n::rc::make_elastic,fall_n::rc,comments,parallel to make_concrete and make_steel,yes

@@ -231,7 +231,7 @@ TEST_CASE("linear analysis records its timer phases") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_modulus, nu_poisson};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
@@ -266,7 +266,7 @@ TEST_CASE("nonlinear analysis records its timer phases") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_modulus, nu_poisson};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
@@ -299,7 +299,7 @@ TEST_CASE("dynamic analysis records its timer phases") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_modulus, nu_poisson};
+    fall_n::mat::ElasticMaterial3D mat_inst{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};

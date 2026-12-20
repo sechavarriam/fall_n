@@ -5,7 +5,7 @@
 #include <fall_n/Model.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/elem/Continuum.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 
 namespace {
 

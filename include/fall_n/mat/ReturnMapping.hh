@@ -117,14 +117,14 @@ struct RadialReturn {
 ///                        ConsistencyProblem<> by default
 /// \tparam LocalSolverT   models ProblemSolver for LocalProblemT; Newton<> by default
 template <
-    typename LocalProblemT = ConsistencyProblem<>,
-    typename LocalSolverT = Newton<>
+    typename ProblemPolicy = ConsistencyProblem<>,
+    typename SolverPolicy = Newton<>
 >
 struct ProblemReturn {
     /// Local problem, the consistency equation and its policies.
-    [[no_unique_address]] LocalProblemT problem{};
+    [[no_unique_address]] ProblemPolicy problem{};
     /// Local nonlinear solver.
-    [[no_unique_address]] LocalSolverT solver{};
+    [[no_unique_address]] SolverPolicy solver{};
 
     /// Return map of a trial state.
     ///
@@ -136,14 +136,14 @@ struct ProblemReturn {
     ///         instead of using the iterate
     template <typename Relation>
         requires PointProblem<
-                     LocalProblemT,
+                     ProblemPolicy,
                      Relation,
-                     typename LocalProblemT::template context_type<Relation>> &&
+                     typename ProblemPolicy::template context_type<Relation>> &&
                  ProblemSolver<
-                     LocalSolverT,
-                     LocalProblemT,
+                     SolverPolicy,
+                     ProblemPolicy,
                      Relation,
-                     typename LocalProblemT::template context_type<Relation>>
+                     typename ProblemPolicy::template context_type<Relation>>
     [[nodiscard]] auto integrate(
         const Relation& relation,
         const typename Relation::vector_type& total_strain,
@@ -163,14 +163,14 @@ struct ProblemReturn {
     /// \param alpha         committed state α (not modified)
     template <typename Relation>
         requires PointProblem<
-                     LocalProblemT,
+                     ProblemPolicy,
                      Relation,
-                     typename LocalProblemT::template context_type<Relation>> &&
+                     typename ProblemPolicy::template context_type<Relation>> &&
                  ProblemSolver<
-                     LocalSolverT,
-                     LocalProblemT,
+                     SolverPolicy,
+                     ProblemPolicy,
                      Relation,
-                     typename LocalProblemT::template context_type<Relation>>
+                     typename ProblemPolicy::template context_type<Relation>>
     [[nodiscard]] auto integrate_committed(
         const Relation& relation,
         const typename Relation::vector_type& total_strain,
@@ -200,7 +200,7 @@ private:
         }
 
         const auto n_hat = relation.flow_direction(eff);
-        typename LocalProblemT::template context_type<Relation> context{
+        typename ProblemPolicy::template context_type<Relation> context{
             trial, eff, alpha, n_hat, f_trial
         };
 
@@ -234,14 +234,14 @@ private:
 /// \tparam JacobianPolicyT  models ConsistencyJacobian; AnalyticJacobian by default
 /// \tparam MaxIterations    Newton iteration cap, > 0 (checked at compile time by Newton)
 template <
-    typename ResidualPolicyT = YieldResidual,
-    typename JacobianPolicyT = AnalyticJacobian,
+    typename ResidualPolicy = YieldResidual,
+    typename JacobianPolicy = AnalyticJacobian,
     int MaxIterations = 20
 >
 struct NewtonReturn {
     /// Local problem, ConsistencyProblem<ResidualPolicyT, JacobianPolicyT>.
     using problem_type =
-        ConsistencyProblem<ResidualPolicyT, JacobianPolicyT>;
+        ConsistencyProblem<ResidualPolicy, JacobianPolicy>;
     /// Local solver, Newton<MaxIterations> with direct solve and full step.
     using solver_type = Newton<MaxIterations>;
 

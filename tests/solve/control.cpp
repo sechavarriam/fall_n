@@ -46,7 +46,7 @@ TEST_CASE("default load control solves the load steps") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -72,7 +72,7 @@ TEST_CASE("explicit load control solves the load steps") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -101,7 +101,7 @@ TEST_CASE("displacement control on a single dof") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -167,7 +167,7 @@ TEST_CASE("displacement control on several dofs") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -199,7 +199,7 @@ TEST_CASE("displacement control on several dofs") {
 TEST_CASE("a constrained dof removes one PETSc global unknown") {
     fall_n::Domain<DIM> D_ref;
     create_unit_cube(D_ref);
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M_ref{D_ref, mat};
@@ -232,7 +232,7 @@ TEST_CASE("batched imposed-value edits are visible after one finalization") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -262,7 +262,7 @@ TEST_CASE("custom control from a lambda") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -330,7 +330,7 @@ TEST_CASE("trial residual and tangent evaluation") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};

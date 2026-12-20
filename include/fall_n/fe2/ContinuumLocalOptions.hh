@@ -193,12 +193,12 @@ struct BondOptions {
     {
         const auto fields = [](const BondOptions& o) {
             return std::tie(o.penalty,
-                            o.law.bond_slip_regularization,
+                            o.law.saturating,
                             o.law.slip_scale,
                             o.law.residual_ratio,
-                            o.law.adaptive_slip_regularization,
-                            o.law.adaptive_slip_reference_max_factor,
-                            o.law.adaptive_residual_stiffness_ratio_floor);
+                            o.law.adaptive,
+                            o.law.max_slip_factor,
+                            o.law.min_residual_ratio);
         };
         return fields(*this) == fields(other);
     }
@@ -266,7 +266,7 @@ namespace fall_n::fe2::detail {
 ///   to [0, 1]; first_fraction clamped to [10⁻¹², 1];
 /// - tangent: rtol and col_rtol raised to at least 0;
 /// - bond.law: |slip_scale| floored at 10⁻¹², residual_ratio clamped to [0, 1],
-///   adaptive_slip_reference_max_factor raised to at least 1.
+///   max_slip_factor raised to at least 1.
 /// The other fields are kept. Nothing is checked or rejected.
 ///
 /// \param options  options as given
@@ -298,8 +298,8 @@ namespace fall_n::fe2::detail {
     auto& law = options.bond.law;
     law.slip_scale = std::max(std::abs(law.slip_scale), 1.0e-12);
     law.residual_ratio = std::clamp(law.residual_ratio, 0.0, 1.0);
-    law.adaptive_slip_reference_max_factor =
-        std::max(1.0, law.adaptive_slip_reference_max_factor);
+    law.max_slip_factor =
+        std::max(1.0, law.max_slip_factor);
 
     return options;
 }

@@ -207,7 +207,7 @@ TEST_CASE("Material revert through type erasure") {
     using StateT = typename Policy::strain_type;
 
     // Elastic material: revert fully restores the state.
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     StateT zero_strain{};
@@ -227,7 +227,7 @@ TEST_CASE("Material revert through type erasure") {
     // (TrialCommittedState) even where the relation's internal hardening
     // histories are not revertible; the call must not fail.
     double E = 200.0, nu = 0.3, sigma_y = 0.5, H = 10.0;
-    fall_n::mat::J2PlasticMaterial3D plastic_site{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
+    fall_n::mat::J2Material3D plastic_site{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
     fall_n::Material<Policy> mat_p{plastic_site, fall_n::mat::InelasticUpdate{}};
 
     (void)mat_p.stress(strain);
@@ -243,7 +243,7 @@ TEST_CASE("elastic material revert is a no-op") {
     using Policy = fall_n::mat::Solid3D;
     using StateT = typename Policy::strain_type;
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     StateT zero{};
@@ -269,7 +269,7 @@ TEST_CASE("ContinuumElement commit and revert chain") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -305,7 +305,7 @@ TEST_CASE("revert after a converged SNES solve") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};

@@ -179,20 +179,20 @@ concept FiberSampledLaw = requires(const R& r, const K& k) { r.fiber_field_snaps
 // const law, when the law reports them.
 namespace fall_n::mat::detail {
 
-/// Law with moment_of_inertia_y(), the second moment of area I_y [L⁴]. ElasticSection3D models
+/// Law with inertia_y(), the second moment of area I_y [L⁴]. ElasticSection3D models
 /// it.
 template <typename R>
-concept InertiaY = requires(const R& r) { r.moment_of_inertia_y(); };
+concept InertiaY = requires(const R& r) { r.inertia_y(); };
 
 /// Law with moment_of_inertia(), the second moment of area I of a plane section [L⁴].
 /// ElasticSection2D models it.
 template <typename R>
 concept Inertia = requires(const R& r) { r.moment_of_inertia(); };
 
-/// Law with moment_of_inertia_z(), the second moment of area I_z [L⁴]. ElasticSection3D models
+/// Law with inertia_z(), the second moment of area I_z [L⁴]. ElasticSection3D models
 /// it.
 template <typename R>
-concept InertiaZ = requires(const R& r) { r.moment_of_inertia_z(); };
+concept InertiaZ = requires(const R& r) { r.inertia_z(); };
 
 /// Law with torsional_constant(), the torsion constant J [L⁴]. ElasticSection3D and
 /// FiberSection model it.

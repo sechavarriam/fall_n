@@ -77,11 +77,11 @@ TEST_CASE("reference steel area summary matches the layout")
 {
     const auto spec = make_spec();
     const auto reference = fall_n::rc::steel_area(
-            fall_n::rc::ReducedRCColumnReferenceSpec{
+            fall_n::rc::ReferenceColumn{
                 .section_b_m = spec.b,
                 .section_h_m = spec.h,
                 .cover_m = spec.cover,
-                .longitudinal_bar_diameter_m = spec.bar_diameter,
+                .bar_diameter_m = spec.bar_diameter,
                 .tie_spacing_m = spec.tie_spacing,
                 .concrete_fpc_mpa = spec.fpc,
                 .concrete_nu = spec.nu,
@@ -133,9 +133,9 @@ TEST_CASE("material builder matches the canonical layout geometry")
     const auto layout = fall_n::rc::place_fibers(spec);
     const auto fibers = fall_n::rc::make_fibers(
         spec,
-        [] { return fall_n::rc::make_elastic_uniaxial_material(1.0); },
-        [] { return fall_n::rc::make_elastic_uniaxial_material(2.0); },
-        [] { return fall_n::rc::make_elastic_uniaxial_material(3.0); });
+        [] { return fall_n::rc::make_elastic(1.0); },
+        [] { return fall_n::rc::make_elastic(2.0); },
+        [] { return fall_n::rc::make_elastic(3.0); });
 
     REQUIRE(layout.size() == fibers.size());
 

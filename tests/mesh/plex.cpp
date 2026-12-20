@@ -98,7 +98,7 @@ TEST_CASE("DMPlex labels capture the mixed topology") {
 TEST_CASE("structural model layout puts the DOFs on depth-zero vertices") {
     auto domain = make_mixed_domain();
 
-    fall_n::mat::TimoshenkoBeamMaterial3D beam_relation{{
+    fall_n::mat::TimoshenkoMaterial3D beam_relation{{
         .E = 21000.0,
         .G = 8000.0,
         .A = 0.40 * 0.40,

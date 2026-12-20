@@ -13,14 +13,14 @@
 #include <format>
 #include <utility>
 
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/mat/Stress.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/StoredEnergy.hh>
-#include <fall_n/mat/Hyperelastic.hh>
+#include <fall_n/mat/HyperelasticRelation.hh>
 #include <fall_n/math/stress.hh>
 #include <fall_n/Error.hh>
 
@@ -31,7 +31,7 @@ namespace fall_n::mat {
 /// For the Green–Lagrange strain E of one integration point and its state α = (κ, d):
 ///     Y = Y(E)                driving force, ‖E₊‖ for the default PositiveStrainNorm
 ///     κₙ₊₁ = max(κₙ, Y)       history, nondecreasing (irreversible, rate-independent)
-///     d = d(κ), g = g(d)      evolution law, ExponentialDamageEvolution by default
+///     d = d(κ), g = g(d)      evolution law, ExponentialDamage by default
 ///     S = g(d) S₀(E)          degraded second Piola–Kirchhoff stress
 /// The damage acts on the work-conjugate pair (E, S) [JirasekBazant2002_InelasticAnalysis].
 ///
@@ -50,18 +50,18 @@ namespace fall_n::mat {
 ///
 /// The law models mat::Law, InelasticLaw, DrivenLaw, DeformationLaw and DrivenDeformationLaw,
 /// and DamageProblem can update it. Known limitation: softening is not regularized (see
-/// ExponentialDamageEvolution).
+/// ExponentialDamage).
 ///
 /// \tparam Model             stored-energy model of the intact material, models mat::StoredEnergy
 /// \tparam DrivingForceT     driving force Y, models mat::DamageDriver for Model::dimension
 /// \tparam DamageEvolutionT  evolution law d(κ) and g(d), models mat::DamageEvolution
 template <
     StoredEnergy Model,
-    typename DrivingForceT = PositiveStrainNorm<Model::dimension>,
-    typename DamageEvolutionT = ExponentialDamageEvolution
+    typename DriverPolicy = PositiveStrainNorm<Model::dimension>,
+    typename EvolutionPolicy = ExponentialDamage
 >
-    requires DamageDriver<DrivingForceT, Model::dimension> &&
-             DamageEvolution<DamageEvolutionT>
+    requires DamageDriver<DriverPolicy, Model::dimension> &&
+             DamageEvolution<EvolutionPolicy>
 class FiniteStrainDamage {
 public:
     /// Spatial dimension, Model::dimension.
@@ -83,9 +83,9 @@ public:
     /// Stored-energy model of the intact material.
     using potential_type = Model;
     /// Type of the driving-force evaluator, whose call returns Y.
-    using driver_type = DrivingForceT;
+    using driver_type = DriverPolicy;
     /// Type of the evolution law d(κ), g(d).
-    using evolution_type = DamageEvolutionT;
+    using evolution_type = EvolutionPolicy;
     /// Engineering Voigt vector of N entries, the type of ∂Y/∂γ.
     using gradient_type = typename fall_n::kin::Measures<dim>::voigt_type;
 
@@ -103,8 +103,8 @@ public:
     /// \param damage_evolution  evolution law, stored as evolution()
     constexpr explicit FiniteStrainDamage(
         Model model,
-        DrivingForceT driving_force = {},
-        DamageEvolutionT damage_evolution = {}) noexcept
+        DriverPolicy driving_force = {},
+        EvolutionPolicy damage_evolution = {}) noexcept
         : potential_{std::move(model)}
         , driver_{std::move(driving_force)}
         , evolution_{std::move(damage_evolution)}
@@ -269,9 +269,9 @@ public:
     /// Stored-energy model of the intact material.
     [[nodiscard]] const Model& potential() const noexcept { return potential_; }
     /// Driving-force evaluator; driver()(kin) returns Y for a kin::Measures.
-    [[nodiscard]] const DrivingForceT& driver() const noexcept { return driver_; }
+    [[nodiscard]] const DriverPolicy& driver() const noexcept { return driver_; }
     /// Evolution law d(κ), g(d).
-    [[nodiscard]] const DamageEvolutionT& evolution() const noexcept {
+    [[nodiscard]] const EvolutionPolicy& evolution() const noexcept {
         return evolution_;
     }
 
@@ -281,7 +281,7 @@ private:
     /// Calls the driver with the strain object when the driver accepts one; otherwise it calls
     /// the driver with reference_measures(E).
     [[nodiscard]] double driving_force(const strain_type& strain) const {
-        if constexpr (StrainDamageDriver<DrivingForceT, strain_type>) {
+        if constexpr (StrainDamageDriver<DriverPolicy, strain_type>) {
             return driver_(strain);
         } else {
             return driver_(reference_measures(to_tensor<dim>(strain)));
@@ -293,7 +293,7 @@ private:
     [[nodiscard]] gradient_type driver_gradient(
         const strain_type& strain) const
     {
-        if constexpr (VoigtGradientDriver<DrivingForceT, strain_type>) {
+        if constexpr (VoigtGradientDriver<DriverPolicy, strain_type>) {
             return driver_.engineering_gradient(strain);
         } else {
             return driver_gradient(
@@ -309,9 +309,9 @@ private:
     [[nodiscard]] gradient_type driver_gradient(
         const fall_n::kin::Measures<dim>& kin) const
     {
-        if constexpr (VoigtGradientDriver<DrivingForceT, fall_n::kin::Measures<dim>>) {
+        if constexpr (VoigtGradientDriver<DriverPolicy, fall_n::kin::Measures<dim>>) {
             return driver_.engineering_gradient(kin);
-        } else if constexpr (TensorGradientDriver<DrivingForceT, fall_n::kin::Measures<dim>>) {
+        } else if constexpr (TensorGradientDriver<DriverPolicy, fall_n::kin::Measures<dim>>) {
             return driver_.gradient(kin).voigt();
         } else {
             return gradient_type::Zero();
@@ -407,8 +407,8 @@ private:
         tangent_type tangent = degradation(alpha) *
                            intact_tangent(E).matrix();
 
-        if constexpr (SmoothDamageDriver<DrivingForceT, dim> &&
-                      SmoothEvolution<DamageEvolutionT>) {
+        if constexpr (SmoothDamageDriver<DriverPolicy, dim> &&
+                      SmoothEvolution<EvolutionPolicy>) {
             if (is_loading(driving_force, alpha)) {
                 const auto S0 = intact_stress(E).voigt();
                 const double dg_dk =
@@ -438,18 +438,18 @@ private:
     }
 
     Model potential_{};             ///< stored-energy model of the intact material
-    DrivingForceT driver_{};        ///< driving-force evaluator Y
-    DamageEvolutionT evolution_{};  ///< evolution law d(κ), g(d)
+    DriverPolicy driver_{};        ///< driving-force evaluator Y
+    EvolutionPolicy evolution_{};  ///< evolution law d(κ), g(d)
     state_type state_{};            ///< stored state (κ, d), advanced by commit without α
 };
 
 /// Damage law over the compressible neo-Hookean model, with PositiveStrainNorm and
-/// ExponentialDamageEvolution.
+/// ExponentialDamage.
 template <std::size_t dim>
 using NeoHookeanDamage = FiniteStrainDamage<NeoHookean<dim>>;
 
 /// Damage law over the Saint Venant–Kirchhoff model, with PositiveStrainNorm and
-/// ExponentialDamageEvolution.
+/// ExponentialDamage.
 template <std::size_t dim>
 using SVKDamageRelation = FiniteStrainDamage<SaintVenantKirchhoff<dim>>;
 

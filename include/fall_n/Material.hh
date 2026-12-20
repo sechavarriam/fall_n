@@ -24,7 +24,7 @@
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 
 namespace fall_n {
@@ -281,13 +281,13 @@ SectionSnapshot section_snapshot(const MaterialType& material) {
       beam.area = relation.area();
 
       if constexpr (detail::InertiaY<decltype(relation)>) {
-         beam.inertia_y = relation.moment_of_inertia_y();
+         beam.inertia_y = relation.inertia_y();
       } else if constexpr (detail::Inertia<decltype(relation)>) {
          beam.inertia_y = relation.moment_of_inertia();
       }
 
       if constexpr (detail::InertiaZ<decltype(relation)>) {
-         beam.inertia_z = relation.moment_of_inertia_z();
+         beam.inertia_z = relation.inertia_z();
       }
 
       if constexpr (detail::TorsionConstant<decltype(relation)>) {

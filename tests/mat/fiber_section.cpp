@@ -1110,7 +1110,7 @@ std::vector<fall_n::mat::Fiber> two_material_fibers(double fpc, double Es, doubl
     fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.10, .z = 0.15}, 0.06,
                         fall_n::rc::make_concrete({.fc = fpc, .ft = 0.1 * fpc}));
     fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.05, .z = -0.20}, 0.002,
-                        fall_n::rc::make_steel_fiber_material({.E = Es, .fy = fy, .b = 0.01}));
+                        fall_n::rc::make_steel({.E = Es, .fy = fy, .b = 0.01}));
     return fibers;
 }
 
@@ -1174,9 +1174,9 @@ TEST_CASE("Euler-Bernoulli fiber section reports the moment it integrates") {
     const double E = 30000.0, A = 0.05, d = 0.2, eps = 1.0e-4, kappa = 2.0e-3;
     std::vector<fall_n::mat::Fiber> fibers;
     fibers.emplace_back(fall_n::mat::FiberPosition{.y = -d}, A,
-                        fall_n::rc::make_elastic_uniaxial_material(E));
+                        fall_n::rc::make_elastic(E));
     fibers.emplace_back(fall_n::mat::FiberPosition{.y = +d}, A,
-                        fall_n::rc::make_elastic_uniaxial_material(E));
+                        fall_n::rc::make_elastic(E));
     const fall_n::mat::FiberSection<fall_n::mat::EulerBernoulli2D> section{
         E / 2.4, 5.0 / 6.0, std::move(fibers)};
 

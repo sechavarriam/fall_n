@@ -22,7 +22,7 @@ TEST_CASE("FiberPatch defaults to one cell of zero size with an unknown role") {
 
 TEST_CASE("a patch and a bar set place their fibers at the cell centroids and bar centers") {
     std::vector<fall_n::mat::Fiber> fibers;
-    const auto elastic = [] { return fall_n::rc::make_elastic_uniaxial_material(1.0); };
+    const auto elastic = [] { return fall_n::rc::make_elastic(1.0); };
     fall_n::rc::add_patch(fibers,
                           {.y = {-1.0, 1.0}, .z = {0.0, 3.0}, .num_y = 2, .num_z = 3,
                            .role = fall_n::mat::FiberRole::confined},

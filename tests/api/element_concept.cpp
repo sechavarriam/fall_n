@@ -16,7 +16,7 @@
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/elem/Truss.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/xfem/Continuum.hh>
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

@@ -18,13 +18,13 @@ namespace fall_n::mat {
 /// \tparam UnknownT   type of the unknown x and of Δx: double or a fixed-size Eigen vector
 /// \tparam JacobianT  type of ∂r/∂x: double or a square Eigen matrix
 /// \tparam ResidualT  type of r: double or an Eigen vector
-template <typename Solver, typename UnknownT, typename JacobianT, typename ResidualT>
+template <typename Solver, typename Unknown, typename Jacobian, typename Residual>
 concept LinearSolver = requires(
     const Solver& solver,
-    const JacobianT& jacobian,
-    const ResidualT& residual)
+    const Jacobian& jacobian,
+    const Residual& residual)
 {
-    { solver.solve(jacobian, residual) } -> std::same_as<UnknownT>;
+    { solver.solve(jacobian, residual) } -> std::same_as<Unknown>;
 };
 
 /// Direct solve of the local Newton system, the default LinearSolver of Newton.
@@ -38,12 +38,12 @@ struct DirectSolver {
     ///
     /// \param jacobian  ∂r/∂x at the current iterate
     /// \param residual  r at the current iterate
-    template <typename JacobianT, typename ResidualT>
+    template <typename Jacobian, typename Residual>
     [[nodiscard]] auto solve(
-        const JacobianT& jacobian,
-        const ResidualT& residual) const
+        const Jacobian& jacobian,
+        const Residual& residual) const
     {
-        if constexpr (std::is_arithmetic_v<std::remove_cvref_t<ResidualT>>) {
+        if constexpr (std::is_arithmetic_v<std::remove_cvref_t<Residual>>) {
             return -residual / jacobian;
         } else {
             return jacobian.fullPivLu().solve(-residual).eval();

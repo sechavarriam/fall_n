@@ -19,7 +19,7 @@
 #include <Eigen/Dense>
 
 #include <fall_n/Error.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Law.hh>
 
 #include <fall_n/mat/YieldCriterion.hh>
@@ -138,25 +138,25 @@ struct PlasticityParameters {
 ///                         commit is instantiated); RadialReturn by default, which needs a
 ///                         LinearHardening
 template <
-    class    MaterialPolicy,
+    class    Space,
     typename YieldF,
     typename Hardening,
     typename Flow = AssociatedFlow,
     typename YieldFn = EquivalentYield,
     typename ReturnAlg = RadialReturn
 >
-    requires YieldCriterion<YieldF, MaterialPolicy::strain_type::num_components>
+    requires YieldCriterion<YieldF, Space::strain_type::num_components>
           && HardeningLaw<Hardening>
-          && FlowRule<Flow, MaterialPolicy::strain_type::num_components, YieldF>
+          && FlowRule<Flow, Space::strain_type::num_components, YieldF>
           && YieldFunction<YieldFn,
-                                 MaterialPolicy::strain_type::num_components,
+                                 Space::strain_type::num_components,
                                  YieldF,
                                  Hardening>
           && VonMisesComposition<YieldF, Flow, YieldFn>
 class Plasticity {
 
-    static_assert(MaterialPolicy::strain_type::num_components == 6 ||
-                  MaterialPolicy::strain_type::num_components == 1,
+    static_assert(Space::strain_type::num_components == 6 ||
+                  Space::strain_type::num_components == 1,
                   "Plasticity supports the three-dimensional space "
                   "(6 Voigt components) and uniaxial stress (1 component). "
                   "Plane strain needs the out-of-plane stress and plane "
@@ -165,23 +165,23 @@ class Plasticity {
 
 public:
     /// Constitutive space of the law, MaterialPolicy.
-    using space_type = MaterialPolicy;
+    using space_type = Space;
 
     /// Strain the law reads, Strain<N> in engineering Voigt form (shear γ = 2ε) [-].
-    using strain_type = typename MaterialPolicy::strain_type;
+    using strain_type = typename Space::strain_type;
     /// Stress the law returns, Stress<N> in tensor Voigt components [F/L²].
-    using stress_type = typename MaterialPolicy::stress_type;
+    using stress_type = typename Space::stress_type;
     /// N × N matrix of the tangent D, mapping engineering strain to stress [F/L²].
     using tangent_type   = TangentMatrix<strain_type, stress_type>;
 
     /// Hardening law, the template argument; RadialReturn requires it to model LinearHardening.
     using hardening_type = Hardening;
     /// State type of the hardening law, Hardening::state_type.
-    using HardeningStateT    = typename Hardening::state_type;
+    using hardening_state_type    = typename Hardening::state_type;
     /// Internal variables α: plastic strain εᵖ and hardening state (PlasticState).
     using state_type = PlasticState<
                                    strain_type::num_components,
-                                   HardeningStateT>;
+                                   hardening_state_type>;
     /// Constants of the law with a two-constant hardening law.
     using parameters_type = PlasticityParameters;
 
@@ -415,7 +415,7 @@ public:
         const trial_type& trial,
         const state_type& alpha) const
     {
-        if constexpr (detail::HasBackstress<HardeningStateT>) {
+        if constexpr (detail::HasBackstress<hardening_state_type>) {
             trial_type eff = trial;
             eff.deviatoric -= alpha.hardening.backstress;
             eff.deviatoric_norm = voigt_deviatoric_norm(eff.deviatoric);
@@ -716,7 +716,7 @@ public:
 
     /// Yield stress σ_y of the virgin material, at the default hardening state [F/L²].
     [[nodiscard]] double initial_yield_stress() const noexcept {
-        return hardening_.yield_stress(HardeningStateT{});
+        return hardening_.yield_stress(hardening_state_type{});
     }
 
     /// Hardening modulus H at the state the law owns [F/L²].
@@ -764,7 +764,7 @@ public:
         if constexpr (num_components == 6) {
             detail::require_poisson_ratio("fall_n::mat::Plasticity", nu);
         }
-        const double H = hardening_.modulus(HardeningStateT{});
+        const double H = hardening_.modulus(hardening_state_type{});
         if (!(consistency_modulus(H) > 0.0)) {
             throw Error{ErrorKind::input, std::format(
                 "fall_n::mat::Plasticity: the hardening modulus {} softens as fast as the elastic "
@@ -811,7 +811,7 @@ public:
     /// stream.
     ///
     /// \param os  stream that receives the text, std::cout by default
-    void print_constitutive_parameters(std::ostream& os = std::cout) const {
+    void print_parameters(std::ostream& os = std::cout) const {
         os << "=== PlasticityRelation ===" << std::endl;
         os << "E  = " << E_  << ",  ν = " << nu_ << std::endl;
         os << "G  = " << G_  << ",  K = " << K_bulk_ << std::endl;
@@ -847,9 +847,9 @@ namespace fall_n::mat {
 /// J2Plasticity<P>{{.E = E, .nu = ν, .sigma_y = σ_y0, .H = H}}.
 ///
 /// \tparam MaterialPolicy  Solid3D (ContinuumSpace<6>) or Uniaxial (ContinuumSpace<1>)
-template <class MaterialPolicy>
+template <class Space>
 using J2Plasticity = fall_n::mat::Plasticity<
-    MaterialPolicy, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
+    Space, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
 
 /// State of J2Plasticity: plastic strain εᵖ and the equivalent plastic strain ε̄ᵖ.
 ///

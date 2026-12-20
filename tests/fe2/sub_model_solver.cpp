@@ -20,7 +20,7 @@ namespace {
 
 fall_n::Material<fall_n::mat::Solid3D> elastic_concrete(double E, double nu)
 {
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E, nu};
+    fall_n::mat::ElasticMaterial3D mat_site{E, nu};
     return fall_n::Material<fall_n::mat::Solid3D>{
         mat_site, fall_n::mat::ElasticUpdate{}};
 }

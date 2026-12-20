@@ -66,12 +66,12 @@ struct CrackRecord {
     bool            closed_2{true};
     /// Whether crack 3 is closed (as closed_1).
     bool            closed_3{true};
-    /// Scalar damage of the point [-], meaningful when damage_scalar_available.
+    /// Scalar damage of the point [-], meaningful when has_damage.
     double          damage{0};
     /// Whether the law at the point defines a scalar damage.
-    bool            damage_scalar_available{false};
+    bool            has_damage{false};
     /// Whether peak_normal and peak_shear carry a fracture history.
-    bool            fracture_history_available{false};
+    bool            has_history{false};
     /// Normal member of the fracture history pair [F/L²].
     ///
     /// At a smeared-crack point it is the law's peak normal measure, whose meaning
@@ -96,16 +96,16 @@ struct CrackReport {
     /// Sum of num_cracks over the counted points [-].
     int    num_cracks{0};
     /// Whether at least one counted point defines a scalar damage.
-    bool   damage_scalar_available{false};
+    bool   has_damage{false};
     /// Largest scalar damage over the counted points [-]; NaN when none defines one.
     double max_damage_scalar{std::numeric_limits<double>::quiet_NaN()};
     /// Whether at least one counted point carries a fracture history.
-    bool   fracture_history_available{false};
+    bool   has_history{false};
     /// Minimum of CrackRecord::peak_normal over the counted points [F/L²], the most compressive
     /// normal peak for a Ko–Bathe law.
-    double most_compressive_sigma_o_max{0.0};
+    double min_peak_normal{0.0};
     /// Maximum of CrackRecord::peak_shear over the counted points [F/L²].
-    double max_tau_o_max{0.0};
+    double max_peak_shear{0.0};
     /// Largest current opening over the counted points (unit of CrackRecord::opening_1).
     double max_current_opening{0.0};
     /// Largest opening reached over the counted points (unit of CrackRecord::opening_1), the
@@ -138,19 +138,19 @@ inline void accumulate(CrackReport& report, const CrackRecord& record)
         report.max_opening = std::max({report.max_opening, current, std::abs(reached[i])});
     }
 
-    if (record.damage_scalar_available) {
-        report.max_damage_scalar = report.damage_scalar_available
+    if (record.has_damage) {
+        report.max_damage_scalar = report.has_damage
                                        ? std::max(report.max_damage_scalar, record.damage)
                                        : record.damage;
-        report.damage_scalar_available = true;
+        report.has_damage = true;
     }
-    if (record.fracture_history_available) {
-        report.most_compressive_sigma_o_max =
-            report.fracture_history_available
-                ? std::min(report.most_compressive_sigma_o_max, record.peak_normal)
+    if (record.has_history) {
+        report.min_peak_normal =
+            report.has_history
+                ? std::min(report.min_peak_normal, record.peak_normal)
                 : record.peak_normal;
-        report.max_tau_o_max = std::max(report.max_tau_o_max, record.peak_shear);
-        report.fracture_history_available = true;
+        report.max_peak_shear = std::max(report.max_peak_shear, record.peak_shear);
+        report.has_history = true;
     }
 }
 

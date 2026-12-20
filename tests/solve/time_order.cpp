@@ -136,7 +136,7 @@ Run integrate(double dt) {
 
     fall_n::Domain<3> domain;
     build_cube(domain);
-    fall_n::mat::ContinuumIsotropicElasticMaterial site{young, poisson};
+    fall_n::mat::ElasticMaterial3D site{young, poisson};
     fall_n::Material<Policy> material{site, fall_n::mat::ElasticUpdate{}};
     fall_n::Model<fall_n::elem::Continuum<Policy>> model{domain, material};
     for (std::size_t id = 0; id < 8; ++id) {
@@ -411,7 +411,7 @@ TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)") {
 
     fall_n::Domain<3> domain;
     build_cube(domain);
-    fall_n::mat::ContinuumIsotropicElasticMaterial site{modal_young, 0.0};
+    fall_n::mat::ElasticMaterial3D site{modal_young, 0.0};
     fall_n::Material<Policy> material{site, fall_n::mat::ElasticUpdate{}};
     fall_n::Model<fall_n::elem::Continuum<Policy>> model{domain, material};
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});

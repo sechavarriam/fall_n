@@ -45,7 +45,7 @@ struct ElasticTrial {
 ///
 /// \tparam N                number of Voigt components, 6 or 1
 /// \tparam HardeningStateT  state_type of the hardening law
-template <std::size_t N, typename HardeningStateT>
+template <std::size_t N, typename HardeningState>
 struct PlasticState {
     /// Number of Voigt components N.
     static constexpr std::size_t num_components = N;
@@ -53,7 +53,7 @@ struct PlasticState {
     /// Plastic strain εᵖ in engineering Voigt form (shear γ = 2ε), like the total strain [-].
     Eigen::Vector<double, N> plastic_strain = Eigen::Vector<double, N>::Zero();
     /// State of the hardening law.
-    HardeningStateT          hardening{};
+    HardeningState          hardening{};
 
     /// Plastic strain εᵖ, the member plastic_strain [-].
     [[nodiscard]] const auto& eps_p() const noexcept { return plastic_strain; }
@@ -61,7 +61,7 @@ struct PlasticState {
     /// Equivalent plastic strain ε̄ᵖ [-]; available when the hardening state has a member
     /// eps_bar_p.
     [[nodiscard]] double eps_bar_p() const noexcept
-        requires requires(const HardeningStateT& h) { h.eps_bar_p; }
+        requires requires(const HardeningState& h) { h.eps_bar_p; }
     {
         return hardening.eps_bar_p;
     }
@@ -95,11 +95,11 @@ concept EquivalentPlasticStrain = requires(const S& s) { s.eps_bar_p(); };
 /// \param s    state to export
 /// \param out  snapshot; out.plastic_strain views the storage of s.plastic_strain, so s must
 ///             outlive the use of out (not checked)
-template <std::size_t N, typename HardeningStateT>
-void fields(const PlasticState<N, HardeningStateT>& s, FieldSnapshot& out)
+template <std::size_t N, typename HardeningState>
+void fields(const PlasticState<N, HardeningState>& s, FieldSnapshot& out)
 {
     set_plastic_strain(out, s.eps_p());
-    if constexpr (EquivalentPlasticStrain<PlasticState<N, HardeningStateT>>) {
+    if constexpr (EquivalentPlasticStrain<PlasticState<N, HardeningState>>) {
         out.eps_bar_p = s.eps_bar_p();
     }
 }

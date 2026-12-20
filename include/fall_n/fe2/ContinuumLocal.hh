@@ -39,7 +39,7 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/util/log.hh>
 
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/rc/detail/KoBatheConcrete.hh>
@@ -1984,7 +1984,7 @@ private:
         }
 
         const auto& law = options_.bond.law;
-        if (law.bond_slip_regularization) {
+        if (law.saturating) {
             util::info("fe2::ContinuumLocal",
                 "[SubModel {}] Bond-slip coupling: {} interior rebar "
                 "nodes, α0 = {:.1e}, αr/α0 = {:.2f}, s_ref = {:.3e} m",
@@ -1993,13 +1993,13 @@ private:
                 options_.bond.penalty,
                 law.residual_ratio,
                 law.slip_scale);
-            if (law.adaptive_slip_regularization) {
+            if (law.adaptive) {
                 util::info("fe2::ContinuumLocal",
                     "[SubModel {}] Adaptive bond-slip: s_ref_max/s_ref = "
                     "{:.2f}, αr_floor/α0 = {:.2f}",
                     sub_->element_id,
-                    law.adaptive_slip_reference_max_factor,
-                    law.adaptive_residual_stiffness_ratio_floor);
+                    law.max_slip_factor,
+                    law.min_residual_ratio);
             }
         } else {
             util::info("fe2::ContinuumLocal",

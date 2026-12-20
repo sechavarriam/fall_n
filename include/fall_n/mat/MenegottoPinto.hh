@@ -14,7 +14,7 @@
 
 #include <Eigen/Dense>
 
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Law.hh>
 
 
@@ -459,7 +459,7 @@ public:
     /// Writes the parameters to a stream.
     ///
     /// \param os  stream that receives the text, std::cout by default
-    void print_constitutive_parameters(std::ostream& os = std::cout) const {
+    void print_parameters(std::ostream& os = std::cout) const {
         os << "=== Menegotto-Pinto Steel ===" << std::endl;
         os << "E0 = " << Es_ << ",  fy = " << fy_ << std::endl;
         os << "b  = " << b_  << ",  εy = " << ey_ << std::endl;

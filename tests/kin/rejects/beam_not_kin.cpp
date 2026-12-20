@@ -2,7 +2,7 @@
 // a beam formulation in that slot does not model kin::beam::Formulation.
 
 #include <fall_n/elem/Beam.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 
 namespace {
 

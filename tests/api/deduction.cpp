@@ -79,7 +79,7 @@ concept DeducesMaterial = requires(Args... args) { fall_n::Material{args...}; };
 
 static_assert(DeducesMaterial<mat::LinearElastic3D>);
 // An instance already names its storage; it goes through the two-argument constructor.
-static_assert(!DeducesMaterial<mat::ContinuumIsotropicElasticMaterial>);
+static_assert(!DeducesMaterial<fall_n::mat::ElasticMaterial3D>);
 // A law of another space does not convert to a material of a given space.
 static_assert(!std::is_constructible_v<fall_n::Material<mat::Solid3D>, mat::MenegottoPinto>);
 // The constructor from a law is explicit.

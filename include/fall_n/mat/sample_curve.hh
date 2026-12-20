@@ -38,12 +38,12 @@ struct CurveSample {
 /// \tparam KinematicT  strain type of the site
 /// \param site  instance whose internal variables and stored strain advance
 /// \param k  strain to commit
-template <typename SiteT, typename KinematicT>
-inline void commit_protocol_step(SiteT& site, const KinematicT& k) {
-    if constexpr (Committing<SiteT, KinematicT>) {
+template <typename MaterialType, typename StrainType>
+inline void commit_protocol_step(MaterialType& site, const StrainType& k) {
+    if constexpr (Committing<MaterialType, StrainType>) {
         site.commit(k);
     } else {
-        static_assert(std::is_void_v<SiteT>,
+        static_assert(std::is_void_v<MaterialType>,
                       "commit_protocol_step requires a site with commit(k).");
     }
 }
@@ -64,7 +64,7 @@ inline void commit_protocol_step(SiteT& site, const KinematicT& k) {
 /// \param ordinate_of  projection of each stress onto the ordinate
 /// \return  the samples in path order
 /// \post  site holds the last strain of history as committed
-template <typename SiteT,
+template <typename MaterialType,
           typename HistoryRange,
           typename AbscissaProjector,
           typename OrdinateProjector>
@@ -73,7 +73,7 @@ requires requires(const HistoryRange& history) {
     std::end(history);
 }
 inline std::vector<CurveSample> sample_curve(
-    SiteT& site,
+    MaterialType& site,
     const HistoryRange& history,
     AbscissaProjector&& abscissa_of,
     OrdinateProjector&& ordinate_of)

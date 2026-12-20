@@ -336,7 +336,7 @@ TEST_CASE("J2 aliases match the composed plasticity relation") {
     CHECK(approx_equal(C_alias, C_composed));
 
     // Named material alias through MaterialInstance
-    fall_n::mat::J2PlasticMaterial3D mat{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
+    fall_n::mat::J2Material3D mat{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
     auto sigma_via_instance = mat.stress(eps);
     CHECK(approx_equal(sigma_via_instance.components(), sigma_composed.components()));
 
@@ -484,9 +484,9 @@ TEST_CASE("plasticity relation through Material type erasure") {
 
     auto sigma = mat.stress(eps);
 
-    // Compare with the J2PlasticMaterial3D alias
+    // Compare with the J2Material3D alias
     fall_n::Material<fall_n::mat::Solid3D> mat_j2{
-        fall_n::mat::J2PlasticMaterial3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
+        fall_n::mat::J2Material3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
         fall_n::mat::InelasticUpdate{}};
     auto sigma_j2 = mat_j2.stress(eps);
 
@@ -1025,7 +1025,7 @@ TEST_CASE("a local Newton that stalls on round-off is accepted") {
     // of doubles: the iteration is not reported.
     CHECK_FALSE(result.converged);
     CHECK(result.residual_norm < 1.0e-9);
-    CHECK(result.newton_correction_norm
+    CHECK(result.correction_norm
           <= fall_n::mat::step_rtol * result.solution_norm);
     CHECK(fall_n::mat::local_solve_acceptable(result));
 

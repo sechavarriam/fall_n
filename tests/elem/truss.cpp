@@ -17,7 +17,7 @@
 #include <fall_n/Element.hh>
 #include <fall_n/FiniteElement.hh>
 
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/StressUpdate.hh>

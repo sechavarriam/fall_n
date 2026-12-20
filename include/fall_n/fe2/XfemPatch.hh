@@ -33,7 +33,7 @@
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/mesh/box.hh>
 #include <fall_n/io/vtk/ModelExporter.hh>
@@ -573,7 +573,7 @@ public:
             domain_ = std::make_unique<Domain<3>>(std::move(domain));
             grid_ = std::move(grid);
 
-            mat::ContinuumIsotropicElasticMaterial mat_site{
+            mat::ElasticMaterial3D mat_site{
                 options_.concrete_elastic_modulus_mpa,
                 options_.nu};
             Material<mat::Solid3D> material{

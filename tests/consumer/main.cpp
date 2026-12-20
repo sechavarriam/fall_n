@@ -19,7 +19,7 @@ int main()
     const double eps = 1.0e-3;  // [-]
 
     fall_n::Material<fall_n::mat::Solid3D> material{
-        fall_n::mat::ContinuumIsotropicElasticMaterial{E, nu}, fall_n::mat::ElasticUpdate{}};
+        fall_n::mat::ElasticMaterial3D{E, nu}, fall_n::mat::ElasticUpdate{}};
     const auto sigma = material.stress(fall_n::mat::Strain<6>{eps, 0.0, 0.0, 0.0, 0.0, 0.0});
 
     const double lambda = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));

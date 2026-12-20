@@ -10,7 +10,7 @@
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/io/vtk/FrameExporter.hh>
 #include <fall_n/io/vtk/Outline.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 
 namespace {
 

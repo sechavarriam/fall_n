@@ -9,8 +9,8 @@
 
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/detail/ConstitutiveState.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
-#include <fall_n/mat/Branch.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mat/branches.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/mat/ShearRetention.hh>
@@ -63,7 +63,7 @@ struct CyclicCrackBandState {
     std::array<bool, 3> crack_closed{false, false, false};
 
     /// Meaning of max_principal and max_shear: peaks of the principal stresses.
-    static constexpr fall_n::mat::PeakMeasure fracture_history_measure =
+    static constexpr fall_n::mat::PeakMeasure peak_measure =
         fall_n::mat::PeakMeasure::principal_peak;
     /// Largest tensile principal stress max(σ₁, 0) reached at a commit [F/L²].
     double max_principal{0.0};
@@ -83,21 +83,21 @@ inline void fields(const CyclicCrackBandState& s, FieldSnapshot& out)
 {
     out.damage = s.damage;
     set_cracks(out, s);
-    set_fracture_history(out, s.max_principal, s.max_shear, s.fracture_history_measure);
+    set_fracture_history(out, s.max_principal, s.max_shear, s.peak_measure);
 }
 static_assert(FieldSource<CyclicCrackBandState>);
 
 /// Tangent that CyclicCrackBand3D::tangent() returns.
-enum class CyclicCrackBandConcrete3DTangentMode {
+enum class CrackBandTangent {
     /// Diagonal positive stiffness: the damaged secant in tension, the closure-weighted envelope
     /// slope in compression and the retained shear modulus. The default.
-    SecantPositive,
+    secant,
     /// Central differences of the stress with two step sizes, taking the finer one. Captures
     /// softening, including negative entries, and is in general not symmetric.
-    AdaptiveCentralDifference,
-    /// The same central differences, except that a column keeps the SecantPositive column when
+    central_fd,
+    /// The same central differences, except that a column keeps the secant column when
     /// its two step sizes differ by more than the validation tolerance, as near a kink.
-    AdaptiveCentralDifferenceWithSecantFallback
+    central_fallback
 };
 
 /// Equivalent tensile strain ε̃ that drives the damage of CyclicCrackBand3D.
@@ -124,7 +124,7 @@ enum class EquivalentStrain {
 /// constants, then the tangent that tangent() returns with the steps of its central
 /// differences. A field that is not finite, or outside the range its documentation gives, is
 /// ignored and the law keeps the default.
-struct CyclicCrackBand3DOptions {
+struct CrackBandOptions {
     /// Equivalent strain that drives the damage; EquivalentStrain::mazars by default.
     EquivalentStrain driver{EquivalentStrain::mazars};
     /// Ratio k = f_c/f_t of the de Vree equivalent strain [-]; 10 by default, used when > 1.
@@ -135,10 +135,10 @@ struct CyclicCrackBand3DOptions {
     /// Residual shielding factor γ_res of the shielded driver [-]; 0 by default, used when in
     /// [0, 1].
     double shield_residual{0.0};
-    /// Tangent that tangent() returns; CyclicCrackBandConcrete3DTangentMode::SecantPositive by
+    /// Tangent that tangent() returns; CrackBandTangent::secant by
     /// default.
-    CyclicCrackBandConcrete3DTangentMode tangent{
-        CyclicCrackBandConcrete3DTangentMode::SecantPositive};
+    CrackBandTangent tangent{
+        CrackBandTangent::secant};
     /// Relative step of the central differences [-]; 10⁻⁴ by default, used when > 0 and clamped
     /// to [10⁻⁸, 10⁻²] where it is used.
     double h_rel{1.0e-4};
@@ -148,7 +148,7 @@ struct CyclicCrackBand3DOptions {
     double fd_rtol{0.50};
 
     /// Memberwise equality.
-    [[nodiscard]] bool operator==(const CyclicCrackBand3DOptions&) const = default;
+    [[nodiscard]] bool operator==(const CrackBandOptions&) const = default;
 };
 
 /// Rotating smeared-crack concrete with scalar tensile damage, crack-band softening and closure.
@@ -197,7 +197,7 @@ public:
     /// Constants of the law.
     using parameters_type = CrackBandParameters;
     /// Damage driver and tangent of the law.
-    using options_type = CyclicCrackBand3DOptions;
+    using options_type = CrackBandOptions;
 
     /// Storage of the last committed strain at a material point that holds this law.
     using storage_type = detail::LastStorage<strain_type>;
@@ -262,8 +262,8 @@ private:
     /// Residual shielding factor γ_res of the shielded driver [-].
     double shield_residual_{0.0};
     /// Tangent that tangent() returns.
-    CyclicCrackBandConcrete3DTangentMode tangent_mode_{
-        CyclicCrackBandConcrete3DTangentMode::SecantPositive};
+    CrackBandTangent tangent_mode_{
+        CrackBandTangent::secant};
     /// Relative step of the central differences, clamped to [1e-8, 1e-2] where it is used [-].
     double h_rel_{1.0e-4};
     /// Largest relative difference between the two step sizes for which a finite-difference
@@ -463,7 +463,7 @@ private:
         return -residual_strength_ * fpc_mpa_;
     }
 
-    /// Positive slope of the compression envelope for the SecantPositive stiffness [F/L²].
+    /// Positive slope of the compression envelope for the secant stiffness [F/L²].
     ///
     /// The exact slope on the parabola floored at 10⁻⁶ E, the secant on the descending branch,
     /// 10⁻⁶ E on the residual plateau, and E for ε ≥ 0.
@@ -575,7 +575,7 @@ private:
                compression_secant(strain_component);
     }
 
-    /// Normal entry of the SecantPositive stiffness [F/L²].
+    /// Normal entry of the secant stiffness [F/L²].
     ///
     /// The damaged secant in tension; in compression c E_KP + (dc/dε) σ_KP with E_KP from
     /// compression_tangent(), floored at 10⁻⁶ E.
@@ -678,7 +678,7 @@ private:
         // trial strain; for the other laws the eigenvalue problem is skipped.
         const bool reads_normal =
             shear_.kind ==
-            CrackShearTransferLawKind::
+            RetentionKind::
                 closure_gated;
         const bool shield_armed = shear_.shield_strain > 0.0;
         double normal_strain = 0.0;
@@ -706,7 +706,7 @@ private:
         return retained_fraction * G_;
     }
 
-    /// Diagonal positive stiffness of the SecantPositive mode at a trial strain [F/L²].
+    /// Diagonal positive stiffness of the secant mode at a trial strain [F/L²].
     [[nodiscard]] tangent_type secant_tangent(
         const strain_type& strain,
         const state_type& alpha,
@@ -768,11 +768,11 @@ private:
         return (plus - minus) / (2.0 * step);
     }
 
-    /// Finite-difference tangent of the two AdaptiveCentralDifference modes [F/L²].
+    /// Finite-difference tangent of the two central_fd modes [F/L²].
     ///
     /// Column j uses the step h = max(r max(|ε_j|, s), 1e-10), with r the relative step and
     /// s = max(ε_cr, 1e-6, κ), and takes the difference with h/2. A column that is not finite
-    /// keeps the SecantPositive column; with the fallback, so does a column whose steps h and
+    /// keeps the secant column; with the fallback, so does a column whose steps h and
     /// h/2 differ by more than the validation tolerance relative to
     /// max(|col_h|, |col_h/2|, |secant col|, 1). A matrix that is not finite falls back to the
     /// secant stiffness as a whole.
@@ -787,8 +787,8 @@ private:
     {
         const double damage = trial_damage(strain, alpha);
         const double kappa = trial_kappa(strain, alpha);
-        const tangent_type secant = secant_tangent(strain, alpha, damage, kappa);
-        tangent_type tangent = secant;
+        const tangent_type D_sec = secant_tangent(strain, alpha, damage, kappa);
+        tangent_type tangent = D_sec;
 
         const double strain_scale_floor =
             std::max({crack_onset_strain(), 1.0e-6, alpha.kappa});
@@ -811,7 +811,7 @@ private:
 
             if (allow_secant_fallback) {
                 const Vec6 secant_col =
-                    secant.col(static_cast<Eigen::Index>(j));
+                    D_sec.col(static_cast<Eigen::Index>(j));
                 const double scale =
                     std::max({fine.norm(), coarse.norm(), secant_col.norm(), 1.0});
                 const double relative_change =
@@ -825,7 +825,7 @@ private:
             tangent.col(static_cast<Eigen::Index>(j)) = fine;
         }
 
-        return is_finite_matrix(tangent) ? tangent : secant;
+        return is_finite_matrix(tangent) ? tangent : D_sec;
     }
 
     /// Voigt stress at a strain with given damage and κ [F/L²].
@@ -925,7 +925,7 @@ public:
     ///                    ignored keeps its default
     explicit CyclicCrackBand3D(
         const CrackBandParameters& parameters,
-        const CyclicCrackBand3DOptions& options = {})
+        const CrackBandOptions& options = {})
         : fpc_mpa_{std::max(parameters.fc, 1.0e-12)},
           elastic_modulus_mpa_{std::max(parameters.E, 1.0e-12)},
           ft_mpa_{std::max(parameters.ft, 1.0e-12)},
@@ -1094,13 +1094,13 @@ public:
         const state_type& alpha) const
     {
         switch (tangent_mode_) {
-        case CyclicCrackBandConcrete3DTangentMode::
-            AdaptiveCentralDifference:
+        case CrackBandTangent::
+            central_fd:
             return adaptive_central_tangent(strain, alpha, false);
-        case CyclicCrackBandConcrete3DTangentMode::
-            AdaptiveCentralDifferenceWithSecantFallback:
+        case CrackBandTangent::
+            central_fallback:
             return adaptive_central_tangent(strain, alpha, true);
-        case CyclicCrackBandConcrete3DTangentMode::SecantPositive:
+        case CrackBandTangent::secant:
         default:
             return secant_tangent(
                 strain,
@@ -1111,21 +1111,21 @@ public:
     }
 
     /// Tangent that tangent() returns.
-    [[nodiscard]] CyclicCrackBandConcrete3DTangentMode
+    [[nodiscard]] CrackBandTangent
     material_tangent_mode() const noexcept
     {
         return tangent_mode_;
     }
 
-    /// Whether tangent() returns a finite-difference tangent, any mode other than SecantPositive.
+    /// Whether tangent() returns a finite-difference tangent, any mode other than secant.
     [[nodiscard]] bool uses_consistent_tangent() const noexcept
     {
         return tangent_mode_ !=
-               CyclicCrackBandConcrete3DTangentMode::SecantPositive;
+               CrackBandTangent::secant;
     }
 
     /// Options as stored, with the ignored fields at their defaults.
-    [[nodiscard]] CyclicCrackBand3DOptions options() const noexcept
+    [[nodiscard]] CrackBandOptions options() const noexcept
     {
         return {.driver = damage_driver_,
                 .de_vree_k = de_vree_k_,

@@ -93,7 +93,7 @@ static_assert(pinned_analysis_v<ArcTL>);
 /// Create a fresh Model with unit cube, BCs, and forces.
 struct NLFixture {
     fall_n::Domain<DIM>                               domain;
-    fall_n::mat::ContinuumIsotropicElasticMaterial         mat_site{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D         mat_site{200.0, 0.3};
     fall_n::Material<Policy>                          mat{mat_site, fall_n::mat::ElasticUpdate{}};
     std::unique_ptr<ModelT>                   model;
 
@@ -112,7 +112,7 @@ struct NLFixture {
 /// Create a fixture for DynamicAnalysis (reuse from steppable_dynamic tests).
 struct DynFixture {
     fall_n::Domain<DIM>                               domain;
-    fall_n::mat::ContinuumIsotropicElasticMaterial         mat_site{1000.0, 0.0};
+    fall_n::mat::ElasticMaterial3D         mat_site{1000.0, 0.0};
     fall_n::Material<Policy>                          mat{mat_site, fall_n::mat::ElasticUpdate{}};
     std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Policy>>>            model;
 
@@ -127,7 +127,7 @@ struct DynFixture {
 
 struct ArcFixture {
     fall_n::Domain<DIM>                               domain;
-    fall_n::mat::ContinuumIsotropicElasticMaterial         mat_site{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D         mat_site{200.0, 0.3};
     fall_n::Material<Policy>                          mat{mat_site, fall_n::mat::ElasticUpdate{}};
     std::unique_ptr<ModelTL>                  model;
 

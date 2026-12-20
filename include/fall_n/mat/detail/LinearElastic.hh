@@ -13,7 +13,7 @@
 #include <type_traits>
 #include <concepts>
 
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/detail/ConstitutiveState.hh>
 #include <fall_n/mat/Law.hh>
 
@@ -105,7 +105,7 @@ static_assert(
 /// Uniaxial linear elastic law σ = E ε, storing the Young's modulus E as a scalar.
 ///
 /// The tangent is the 1 × 1 matrix [E]. E is zero for a default-constructed law. The class
-/// models mat::LinearLaw and is the law that mat::UniaxialIsotropicRelation names.
+/// models mat::LinearLaw and is the law that mat::LinearElastic1D names.
 template <>
 class LinearElastic<Uniaxial> {
 
@@ -179,7 +179,7 @@ public:
     /// Writes E to a stream.
     ///
     /// \param os  stream that receives the text, std::cout by default
-    void print_constitutive_parameters(std::ostream& os = std::cout) const {
+    void print_parameters(std::ostream& os = std::cout) const {
         os << "Young's modulus (E): " << E_ << std::endl;
     }
 };

@@ -19,7 +19,7 @@
 namespace {
 
 using fall_n::mat::KoBathe3D;
-using fall_n::mat::KoBathe3DCrackStabilization;
+using fall_n::mat::CrackStabilization;
 using fall_n::mat::Strain;
 using fall_n::mat::Tangent;
 using Vec6 = Eigen::Matrix<double, 6, 1>;
@@ -232,8 +232,8 @@ TEST_CASE("a crack that closes leaves the compression curve unchanged") {
 TEST_CASE("a committed strain returns the committed stress") {
     // Up to the part of a surface that the return at a fixed Lode angle leaves, of second order in
     // the step.
-    for (const auto& policy : {KoBathe3DCrackStabilization::stabilized_default(),
-                               KoBathe3DCrackStabilization::paper()}) {
+    for (const auto& policy : {fall_n::mat::CrackStabilization::stabilized_default(),
+                               fall_n::mat::CrackStabilization::paper()}) {
         const KoBathe3D law{30.0, policy};
         for (const auto& [eps, state] : visited_states(law)) {
             // The stress just committed, seen from the state before, is the one of this state.
@@ -254,10 +254,10 @@ TEST_CASE("the stress is a continuous function of the trial strain") {
     // stress over one sample stays below a multiple of the initial stiffness. The preset of the
     // source closes its cracks abruptly, which jumps the shear, so it runs with the closure ramp.
     std::mt19937 generator{20261215};
-    auto source = KoBathe3DCrackStabilization::paper();
+    auto source = fall_n::mat::CrackStabilization::paper();
     source.smooth_closure = true;
     source.closure_strain = 1.0e-5;
-    for (const auto& policy : {KoBathe3DCrackStabilization::stabilized_default(), source}) {
+    for (const auto& policy : {fall_n::mat::CrackStabilization::stabilized_default(), source}) {
         const KoBathe3D law{30.0, policy};
         const double stiffness = law.parameters().Ke + 4.0 / 3.0 * law.parameters().Ge;
         double worst = 0.0;
@@ -321,7 +321,7 @@ TEST_CASE("closed strain cycles take work") {
 
 TEST_CASE("the consistent tangent is the derivative of the stress") {
     KoBathe3D law{30.0};
-    law.set_material_tangent_mode(Tangent::consistent);
+    law.set_tangent_mode(Tangent::consistent);
     const double scale = law.young_modulus();
     for (const auto& [eps, state] : visited_states(law)) {
         for (const double factor : {1.02, 1.2, 0.9}) {

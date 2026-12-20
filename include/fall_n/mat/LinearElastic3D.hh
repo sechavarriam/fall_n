@@ -4,7 +4,7 @@
 /// \file
 /// Isotropic linear elastic laws. mat::LinearElastic3D fills the 6 × 6 tangent D of
 /// mat::detail::LinearElastic<Solid3D> from the Young's modulus E and the Poisson's ratio ν, and
-/// mat::UniaxialIsotropicRelation names the uniaxial law σ = E ε. Implements the isotropic Hooke
+/// mat::LinearElastic1D names the uniaxial law σ = E ε. Implements the isotropic Hooke
 /// law of [Hughes2000_FEMlinearStaticDynamic].
 
 #include <iostream>
@@ -103,7 +103,7 @@ public:
     /// Writes E and ν to a stream.
     ///
     /// \param os  stream that receives the text, std::cout by default
-    void print_constitutive_parameters(std::ostream& os = std::cout) const {
+    void print_parameters(std::ostream& os = std::cout) const {
         os << "E = " << E_ << ", ν = " << nu_ << std::endl;
     }
 
@@ -123,6 +123,6 @@ public:
 };
 
 /// Uniaxial linear elastic law σ = E ε, mat::detail::LinearElastic<Uniaxial>.
-using UniaxialIsotropicRelation = detail::LinearElastic<Uniaxial>;
+using LinearElastic1D = detail::LinearElastic<Uniaxial>;
 
 }  // namespace fall_n::mat

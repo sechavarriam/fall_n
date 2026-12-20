@@ -11,7 +11,7 @@
 #include <type_traits>
 #include <utility>
 
-#include <fall_n/mat/StateStorage.hh>
+#include <fall_n/mat/StrainStorage.hh>
 
 
 namespace fall_n::mat::detail {

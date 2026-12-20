@@ -349,7 +349,7 @@ void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh) {
     using ModelT  = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
     using SolverT = fall_n::NonlinearAnalysis<ModelT>;
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial site{kE, kNu};
+    fall_n::mat::ElasticMaterial3D site{kE, kNu};
     fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};
 
@@ -447,7 +447,7 @@ void run_truss_patch(const std::vector<double>& s) {
     }
     D.build();
 
-    fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::UniaxialIsotropicElasticMaterial{kE}, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::ElasticMaterial1D{kE}, fall_n::mat::ElasticUpdate{}};
     std::vector<fall_n::Element> elements;
     elements.reserve(ne);
     for (std::size_t e = 0; e < ne; ++e) {
@@ -576,7 +576,7 @@ void run_beam_patch(const BeamField& field) {
     const std::vector<double> s =
         build_beam_chain<N, IntegratorT>(D, {0.0, 0.8, 1.5, 2.6, 3.0});
 
-    fall_n::mat::TimoshenkoBeamMaterial3D section{{.E = kE, .G = kG, .A = kArea, .Iy = kIy,
+    fall_n::mat::TimoshenkoMaterial3D section{{.E = kE, .G = kG, .A = kArea, .Iy = kIy,
                                                    .Iz = kIz, .J = kJ, .ky = kShear, .kz = kShear}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};

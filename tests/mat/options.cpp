@@ -51,8 +51,8 @@ TEST_CASE("KentParkParameters defaults are the unconfined concrete and the tensi
     CHECK(unconfined.confinement_factor() == 1.0);
     CHECK(unconfined.strain_at_peak() == -0.002);
     CHECK(unconfined.initial_modulus() == 2.0 * 30.0 / 0.002);
-    CHECK(unconfined.tension_softening_multiplier() == 0.0);
-    CHECK(unconfined.tension_crack_transition_multiplier() == 0.0);
+    CHECK(unconfined.tension_softening() == 0.0);
+    CHECK(unconfined.tension_transition() == 0.0);
     // a cut-off: the softening line ends where it starts
     CHECK(unconfined.zero_stress_strain() == unconfined.cracking_strain());
 
@@ -94,8 +94,8 @@ TEST_CASE("section parameter defaults are zero properties and the 5/6 shear fact
 }
 
 TEST_CASE("CrackBandParameters and CyclicCrackBand3DOptions defaults are those of the laws") {
-    using fall_n::mat::CrackShearTransferLawKind;
-    using Mode = fall_n::mat::CyclicCrackBandConcrete3DTangentMode;
+    using fall_n::mat::RetentionKind;
+    using Mode = fall_n::mat::CrackBandTangent;
 
     // the member defaults of the laws, field by field
     CHECK(fall_n::mat::CrackBandParameters{}
@@ -103,7 +103,7 @@ TEST_CASE("CrackBandParameters and CyclicCrackBand3DOptions defaults are those o
               .fc = 30.0, .E = 30000.0, .nu = 0.20, .ft = 0.6, .Gf = 0.06, .band_width = 100.0,
               .tension_floor = 1.0e-6, .compression_transfer = 0.05, .peak_strain = -0.002,
               .residual_strength = 0.20, .z_slope = std::nullopt,
-              .shear = {.kind = CrackShearTransferLawKind::exponential,
+              .shear = {.kind = fall_n::mat::RetentionKind::exponential,
                         .residual_ratio = 0.20,
                         .large_opening_ratio = 0.20,
                         .opening_decay_strain = 1.0,
@@ -113,13 +113,13 @@ TEST_CASE("CrackBandParameters and CyclicCrackBand3DOptions defaults are those o
                         .stirrup_floor_ratio = 0.0,
                         .shield_strain = 0.0,
                         .shield_ratio = 1.0}});
-    CHECK(fall_n::mat::CyclicCrackBand3DOptions{}
-          == fall_n::mat::CyclicCrackBand3DOptions{
+    CHECK(fall_n::mat::CrackBandOptions{}
+          == fall_n::mat::CrackBandOptions{
               .driver = fall_n::mat::EquivalentStrain::mazars,
               .de_vree_k = 10.0,
               .shield_strain = 1.0e-3,
               .shield_residual = 0.0,
-              .tangent = Mode::SecantPositive,
+              .tangent = Mode::secant,
               .h_rel = 1.0e-4,
               .fd_rtol = 0.50});
 
@@ -136,14 +136,14 @@ TEST_CASE("CrackBandParameters and CyclicCrackBand3DOptions defaults are those o
                              .finished());
     const auto cyclic_tangent = cyclic.tangent(shear, {});
     CHECK(cyclic_tangent(3, 3) == 12500.0);
-    CHECK(cyclic.options() == fall_n::mat::CyclicCrackBand3DOptions{});
+    CHECK(cyclic.options() == fall_n::mat::CrackBandOptions{});
     CHECK(cyclic.shear_retention().residual_ratio == 0.20);
     CHECK(cyclic.shear_retention().large_opening_ratio == 0.20);
 
     // a field out of its range is ignored and keeps the default
     const fall_n::mat::CyclicCrackBand3D ignored{
         fall_n::mat::CrackBandParameters{}, {.de_vree_k = 0.5, .h_rel = -1.0, .fd_rtol = 0.0}};
-    CHECK(ignored.options() == fall_n::mat::CyclicCrackBand3DOptions{});
+    CHECK(ignored.options() == fall_n::mat::CrackBandOptions{});
 }
 
 TEST_CASE("PlasticityParameters defaults are zero and reach the J2 law") {
@@ -164,12 +164,12 @@ TEST_CASE("DamageParameters defaults are those of the exponential damage evoluti
     CHECK(fall_n::mat::DamageParameters{}
           == fall_n::mat::DamageParameters{.kappa0 = 1.0e-4, .kappa_f = 5.0e-3, .residual = 1.0e-8});
 
-    constexpr fall_n::mat::ExponentialDamageEvolution defaults{};
+    constexpr fall_n::mat::ExponentialDamage defaults{};
     static_assert(defaults.threshold() == 1.0e-4);
     static_assert(defaults.softening_scale() == 5.0e-3);
     static_assert(defaults.residual_stiffness() == 1.0e-8);
 
-    constexpr fall_n::mat::ExponentialDamageEvolution given{
+    constexpr fall_n::mat::ExponentialDamage given{
         {.kappa0 = 0.02, .kappa_f = 0.05, .residual = 1.0e-6}};
     static_assert(given.threshold() == 0.02);
     static_assert(given.softening_scale() == 0.05);

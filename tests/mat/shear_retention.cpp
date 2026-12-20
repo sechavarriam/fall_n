@@ -8,14 +8,14 @@
 
 namespace {
 
-using fall_n::mat::CrackShearTransferInput;
-using fall_n::mat::CrackShearTransferLawKind;
+using fall_n::mat::CrackState;
+using fall_n::mat::RetentionKind;
 using fall_n::mat::ShearRetention;
 using fall_n::mat::retention_floor;
 using fall_n::mat::retention;
 
 const fall_n::mat::ShearRetention exponential{
-    .kind = fall_n::mat::CrackShearTransferLawKind::exponential,
+    .kind = fall_n::mat::RetentionKind::exponential,
     .residual_ratio = 0.20,
     .large_opening_ratio = 0.05,
     .opening_decay_strain = 0.010,
@@ -24,7 +24,7 @@ const fall_n::mat::ShearRetention exponential{
     .closure_scale = 1.0};
 
 const fall_n::mat::ShearRetention compression_gated{
-    .kind = fall_n::mat::CrackShearTransferLawKind::closure_gated,
+    .kind = fall_n::mat::RetentionKind::closure_gated,
     .residual_ratio = 0.20,
     .large_opening_ratio = 0.05,
     .opening_decay_strain = 0.010,
@@ -32,7 +32,7 @@ const fall_n::mat::ShearRetention compression_gated{
     .max_closed_ratio = 1.0,
     .closure_scale = 1.0};
 
-const auto wide_open = fall_n::mat::CrackShearTransferInput{
+const auto wide_open = fall_n::mat::CrackState{
     .opening_strain = 0.10,
     .normal_strain = 0.10,
     .damage = 1.0,
@@ -41,7 +41,7 @@ const auto wide_open = fall_n::mat::CrackShearTransferInput{
 } // namespace
 
 TEST_CASE("opening-exponential law starts at the residual ratio") {
-    const auto closed_onset = fall_n::mat::CrackShearTransferInput{
+    const auto closed_onset = fall_n::mat::CrackState{
         .opening_strain = 0.0,
         .normal_strain = 0.0,
         .damage = 0.0,
@@ -70,7 +70,7 @@ TEST_CASE("compression-gated law restores shear transfer as the crack closes") {
 }
 
 TEST_CASE("retained shear ratio never drops below the intact damage fraction") {
-    const auto damaged_open = fall_n::mat::CrackShearTransferInput{
+    const auto damaged_open = fall_n::mat::CrackState{
         .opening_strain = 0.10,
         .normal_strain = 0.10,
         .damage = 0.30,

@@ -133,7 +133,7 @@ std::vector<kin::Measures<3>> strain_cycle(double amplitude)
 
 Material<mat::Solid3D> j2_solid()
 {
-    return Material<mat::Solid3D>{mat::J2PlasticMaterial3D{{
+    return Material<mat::Solid3D>{mat::J2Material3D{{
             .E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
                                   mat::InelasticUpdate{}};
 }
@@ -207,7 +207,7 @@ TEST_CASE("both evaluation routes read the committed history: finite-strain dama
 // ProblemUpdate evaluates the law directly when its local problem is not a problem of that law.
 TEST_CASE("both evaluation routes read the committed history: direct evaluation of ProblemUpdate")
 {
-    const Material<mat::Solid3D> material{mat::J2PlasticMaterial3D{{
+    const Material<mat::Solid3D> material{mat::J2Material3D{{
             .E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
                                           mat::ProblemUpdate<mat::DamageProblem>{}};
     check_routes("J2 under ProblemUpdate", material, strain_cycle(5.0e-3));

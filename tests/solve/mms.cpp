@@ -135,7 +135,7 @@ Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded) {
     }
     auto [D, grid] = fall_n::mesh::make_box(spec);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial site{modulus, poisson};
+    fall_n::mat::ElasticMaterial3D site{modulus, poisson};
     fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};
 

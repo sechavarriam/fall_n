@@ -469,14 +469,14 @@ namespace fall_n::rc {
 ///
 /// The defaults describe a column 3.2 m tall with a 0.25 m × 0.25 m section, eight 16 mm bars at
 /// 30 mm cover, ties at 80 mm, f'c = 30 MPa and f_y = 420 MPa. Lengths are in meters and
-/// stresses in MPa. to_rc_column_section_spec turns it into a ColumnSpec, whose fields carry
+/// stresses in MPa. column_spec turns it into a ColumnSpec, whose fields carry
 /// the same meaning.
-struct ReducedRCColumnReferenceSpec {
+struct ReferenceColumn {
     double height{3.2};                         ///< column height [L], in meters
     double section_b_m{0.25};                   ///< section width b along y [L], in meters
     double section_h_m{0.25};                   ///< section height h along z [L], in meters
     double cover_m{0.03};                       ///< face to bar center distance [L], in meters
-    double longitudinal_bar_diameter_m{0.016};  ///< longitudinal bar diameter [L], in meters
+    double bar_diameter_m{0.016};  ///< longitudinal bar diameter [L], in meters
     int num_bars{8};                            ///< number of longitudinal bars, 8 or 12 [-]
     double tie_spacing_m{0.08};                 ///< spacing s_h of the ties [L], in meters
 
@@ -503,8 +503,8 @@ struct ReducedRCColumnReferenceSpec {
     FiberGrid grid{};  ///< fiber subdivision of the concrete patches
 };
 
-/// The reference column, with the default values of ReducedRCColumnReferenceSpec.
-inline constexpr ReducedRCColumnReferenceSpec
+/// The reference column, with the default values of ReferenceColumn.
+inline constexpr ReferenceColumn
 reference_column{};
 
 /// Longitudinal steel of a column section: bar count, bar areas and steel ratio.
@@ -521,13 +521,13 @@ struct SteelArea {
 /// \param spec  reference column
 /// \return the ColumnSpec of its section
 [[nodiscard]] constexpr ColumnSpec
-to_rc_column_section_spec(const ReducedRCColumnReferenceSpec& spec) noexcept
+column_spec(const ReferenceColumn& spec) noexcept
 {
     return ColumnSpec{
         .b = spec.section_b_m,
         .h = spec.section_h_m,
         .cover = spec.cover_m,
-        .bar_diameter = spec.longitudinal_bar_diameter_m,
+        .bar_diameter = spec.bar_diameter_m,
         .num_bars = spec.num_bars,
         .tie_spacing = spec.tie_spacing_m,
         .fpc = spec.concrete_fpc_mpa,
@@ -557,10 +557,10 @@ to_rc_column_section_spec(const ReducedRCColumnReferenceSpec& spec) noexcept
 /// \throws fall_n::Error of kind unsupported if spec.num_bars is neither 8 nor 12
 [[nodiscard]] inline SteelArea
 steel_area(
-    const ReducedRCColumnReferenceSpec& spec =
+    const ReferenceColumn& spec =
         reference_column)
 {
-    const auto section_spec = to_rc_column_section_spec(spec);
+    const auto section_spec = column_spec(spec);
     const auto positions = place_bars(section_spec);
     const double single_bar_area =
         bar_area(section_spec);

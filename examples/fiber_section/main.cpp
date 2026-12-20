@@ -61,7 +61,7 @@ Section make_rc_section() {
     // empty f_t as 0.10 f'c, so a negligible positive f_t stands for zero.
     const fall_n::mat::KentParkParameters no_tension{.fc = fpc, .ft = 1.0e-6 * fpc};
     const auto concrete = [&] { return fall_n::rc::make_concrete(no_tension); };
-    const auto steel = [] { return fall_n::rc::make_steel_fiber_material({
+    const auto steel = [] { return fall_n::rc::make_steel({
             .E = Es, .fy = fy, .b = hardening}); };
 
     std::vector<fall_n::mat::Fiber> fibers;

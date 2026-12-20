@@ -65,7 +65,7 @@ TEST_CASE("DMPlex lives on PETSC_COMM_WORLD") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
@@ -92,7 +92,7 @@ TEST_CASE("local and global vector scatter") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
@@ -141,7 +141,7 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
@@ -227,7 +227,7 @@ TEST_CASE("SNES solve on PETSC_COMM_WORLD") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
@@ -267,7 +267,7 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
@@ -309,7 +309,7 @@ TEST_CASE("consistent mass is assembled through the local-to-global mapping") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};

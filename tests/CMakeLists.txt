@@ -589,7 +589,7 @@ fall_n_compile_fail(mat initial_tangent
 fall_n_compile_fail(mat curve_commit
     MATCH "static assertion failed: commit_protocol_step requires a site with commit")
 fall_n_compile_fail(mat make_strain
-    MATCH "static assertion failed: KinematicT must provide set_strain.v. or set_components.v.")
+    MATCH "static assertion failed: StrainType must provide set_strain.v. or set_components.v.")
 fall_n_compile_fail(mat measures_plain
     MATCH "static assertion failed: A law that reads kin::Measures needs both stress.kin. and tangent.kin.")
 fall_n_compile_fail(mat newton_iterations

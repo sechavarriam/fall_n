@@ -15,7 +15,7 @@
 
 #include <Eigen/Dense>
 
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/Law.hh>
@@ -221,9 +221,9 @@ public:
     /// Selects the tangent of the 3D law that tangent() condenses.
     ///
     /// \param mode Tangent mode.
-    void set_material_tangent_mode(Tangent mode) noexcept
+    void set_tangent_mode(Tangent mode) noexcept
     {
-        solid_.set_material_tangent_mode(mode);
+        solid_.set_tangent_mode(mode);
     }
 
     /// 3D law that the plane-stress law condenses.
@@ -253,7 +253,7 @@ public:
     /// \param crack_stabilization Crack policy; the retention factors of the source by default.
     explicit KoBathePlaneStress(
         KoBatheParameters params,
-        KoBathe3DCrackStabilization crack_stabilization = KoBathe3DCrackStabilization::paper())
+        CrackStabilization crack_stabilization = CrackStabilization::paper())
         : solid_(std::move(params), crack_stabilization)
     {}
 

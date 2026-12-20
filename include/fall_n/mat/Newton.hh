@@ -25,12 +25,12 @@ namespace fall_n::mat {
 /// \tparam Problem   the local problem, with unknown_type
 /// \tparam Relation  the constitutive relation passed to the problem
 /// \tparam ContextT  the context of the solve
-template <typename Solver, typename Problem, typename Relation, typename ContextT>
+template <typename Solver, typename Problem, typename Relation, typename Context>
 concept ProblemSolver = requires(
     const Solver& solver,
     const Problem& problem,
     const Relation& relation,
-    const ContextT& context)
+    const Context& context)
 {
     typename Problem::unknown_type;
 
@@ -42,10 +42,10 @@ concept ProblemSolver = requires(
 /// Result of a local Newton solve.
 ///
 /// \tparam UnknownT  the problem's unknown_type
-template <typename UnknownT>
+template <typename Unknown>
 struct PointReport {
     /// Returned iterate x, the root when converged.
-    UnknownT solution{};
+    Unknown solution{};
     /// True when residual_norm is below the solver's tolerance at solution.
     bool converged{false};
     /// Newton corrections applied before solution, at most the iteration cap.
@@ -54,7 +54,7 @@ struct PointReport {
     double residual_norm{0.0};
     /// Norm of the Newton correction at solution, an estimate of its distance to the root, in
     /// the unknown's units. Set only when the iteration ends without converging; +∞ otherwise.
-    double newton_correction_norm{std::numeric_limits<double>::infinity()};
+    double correction_norm{std::numeric_limits<double>::infinity()};
     /// Norm of solution, in the unknown's units. Set only when the iteration ends without
     /// converging; 0 otherwise.
     double solution_norm{0.0};
@@ -81,7 +81,7 @@ template <typename R>
 concept ResidualReport = requires(const R& r) { r.residual_norm; };
 
 /// Result of a local solve with the three norms that is_stalled reads: residual_norm,
-/// newton_correction_norm and solution_norm.
+/// correction_norm and solution_norm.
 ///
 /// local_solve_acceptable accepts an unconverged result that carries them when the iteration
 /// stalled at the precision of the unknown. PointReport models it.
@@ -89,7 +89,7 @@ concept ResidualReport = requires(const R& r) { r.residual_norm; };
 /// \tparam R  result type
 template <typename R>
 concept StallReport = ResidualReport<R> && requires(const R& r) {
-    r.newton_correction_norm;
+    r.correction_norm;
     r.solution_norm;
 };
 
@@ -105,21 +105,21 @@ concept IterationReport = requires(const R& r) { r.num_iter; };
 ///
 /// A result without a convergence flag is used as it is, and so is a converged one. A result
 /// that did not converge is used only when it carries residual_norm,
-/// newton_correction_norm and solution_norm and is_stalled accepts them, that is, when the
+/// correction_norm and solution_norm and is_stalled accepts them, that is, when the
 /// iteration stalled at the precision of the unknown.
 ///
 /// \tparam ResultT  result of a solve, such as PointReport
-template <typename ResultT>
-[[nodiscard]] bool local_solve_acceptable(const ResultT& result) noexcept
+template <typename Report>
+[[nodiscard]] bool local_solve_acceptable(const Report& result) noexcept
 {
-    if constexpr (ConvergenceReport<ResultT>) {
+    if constexpr (ConvergenceReport<Report>) {
         if (result.converged) {
             return true;
         }
-        if constexpr (StallReport<ResultT>) {
+        if constexpr (StallReport<Report>) {
             return is_stalled(
                 result.residual_norm,
-                result.newton_correction_norm,
+                result.correction_norm,
                 result.solution_norm);
         } else {
             return false;
@@ -136,17 +136,17 @@ template <typename ResultT>
 /// \param where   name of the local update, first in the message
 /// \param result  the rejected result
 /// \throws fall_n::DomainError  always (see detail::throw_failure)
-template <typename ResultT>
+template <typename Report>
 [[noreturn]] void throw_failure(
     std::string_view where,
-    const ResultT& result)
+    const Report& result)
 {
     int iterations = 0;
     double residual_norm = std::numeric_limits<double>::quiet_NaN();
-    if constexpr (IterationReport<ResultT>) {
+    if constexpr (IterationReport<Report>) {
         iterations = static_cast<int>(result.num_iter);
     }
-    if constexpr (ResidualReport<ResultT>) {
+    if constexpr (ResidualReport<Report>) {
         residual_norm = static_cast<double>(result.residual_norm);
     }
     detail::throw_failure(where, iterations, residual_norm);
@@ -170,16 +170,16 @@ template <typename ResultT>
 /// \tparam StepControlPolicyT  models StepControl for the problem; FullStep by default
 template <
     int MaxIterations = 20,
-    typename LinearSolvePolicyT = DirectSolver,
-    typename StepControlPolicyT = FullStep
+    typename LinearPolicy = DirectSolver,
+    typename ControlPolicy = FullStep
 >
 struct Newton {
     static_assert(MaxIterations > 0, "Newton needs MaxIterations > 0");
 
     /// Linear-solve policy that computes Δx.
-    [[no_unique_address]] LinearSolvePolicyT linear{};
+    [[no_unique_address]] LinearPolicy linear{};
     /// Step-control policy that scales Δx.
-    [[no_unique_address]] StepControlPolicyT control{};
+    [[no_unique_address]] ControlPolicy control{};
     /// Absolute tolerance on Problem::residual_norm, in the residual's units; the floor of the
     /// tolerance, and all of it for a problem without residual_scale.
     ///
@@ -199,31 +199,31 @@ struct Newton {
     /// \param context   data fixed during the solve
     /// \return the iterate, convergence flag, corrections applied and residual norm, plus the
     ///         stall data when the iteration ends without convergence
-    template <typename Problem, typename Relation, typename ContextT>
-        requires PointProblem<Problem, Relation, ContextT> &&
+    template <typename Problem, typename Relation, typename Context>
+        requires PointProblem<Problem, Relation, Context> &&
                  LinearSolver<
-                     LinearSolvePolicyT,
+                     LinearPolicy,
                      typename Problem::unknown_type,
                      typename Problem::jacobian_type,
                      typename Problem::residual_type> &&
                  StepControl<
-                     StepControlPolicyT,
+                     ControlPolicy,
                      Problem,
                      Relation,
-                     ContextT>
+                     Context>
     [[nodiscard]] auto solve(
         const Problem& problem,
         const Relation& relation,
-        const ContextT& context) const
+        const Context& context) const
         -> PointReport<typename Problem::unknown_type>
     {
-        using UnknownT = typename Problem::unknown_type;
+        using Unknown = typename Problem::unknown_type;
 
         const double tolerance =
             std::max(atol, rtol * detail::residual_scale(problem, relation, context));
 
-        UnknownT unknown = problem.initial_guess(relation, context);
-        PointReport<UnknownT> out{};
+        Unknown unknown = problem.initial_guess(relation, context);
+        PointReport<Unknown> out{};
         out.solution = unknown;
 
         int iter = 0;
@@ -261,7 +261,7 @@ struct Newton {
             // The Newton correction at the returned iterate estimates its
             // distance to the root (see local_solve_acceptable).
             const auto jacobian = problem.jacobian(relation, context, unknown);
-            out.newton_correction_norm = detail::norm(
+            out.correction_norm = detail::norm(
                 linear.solve(jacobian, residual));
             out.solution_norm = detail::norm(unknown);
         }

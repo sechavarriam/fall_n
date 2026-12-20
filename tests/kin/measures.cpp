@@ -17,7 +17,7 @@
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
-#include <fall_n/mat/Hyperelastic.hh>
+#include <fall_n/mat/HyperelasticRelation.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>

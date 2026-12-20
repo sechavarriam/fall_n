@@ -230,7 +230,7 @@ TEST_CASE("adaptive central-difference tangent in a cracked state") {
         .shear = {.residual_ratio = 0.05, .large_opening_ratio = 0.05}};
     const fall_n::mat::CyclicCrackBand3D tangent_checked{
         checked_concrete,
-        {.tangent = fall_n::mat::CyclicCrackBandConcrete3DTangentMode::AdaptiveCentralDifference}};
+        {.tangent = fall_n::mat::CrackBandTangent::central_fd}};
     auto state = fall_n::mat::CyclicCrackBandState{};
     tangent_checked.commit(
         state,
@@ -261,8 +261,8 @@ TEST_CASE("adaptive central-difference tangent in a cracked state") {
     // The variant with a secant fallback stays finite as well.
     const fall_n::mat::CyclicCrackBand3D with_fallback{
         checked_concrete,
-        {.tangent = fall_n::mat::CyclicCrackBandConcrete3DTangentMode::
-             AdaptiveCentralDifferenceWithSecantFallback}};
+        {.tangent = fall_n::mat::CrackBandTangent::
+             central_fallback}};
     const auto fallback_tangent =
         with_fallback.tangent(trial, state);
     CHECK(fallback_tangent.allFinite());
@@ -271,8 +271,8 @@ TEST_CASE("adaptive central-difference tangent in a cracked state") {
 TEST_CASE("compression gate with a rotating crack keeps committed stresses") {
     // Committing a state must not change its stress, even when the principal
     // direction has rotated since the previous step.
-    using fall_n::mat::CrackShearTransferLawKind;
-    const auto make_concrete = [](fall_n::mat::CrackShearTransferLawKind kind) {
+    using fall_n::mat::RetentionKind;
+    const auto make_concrete = [](fall_n::mat::RetentionKind kind) {
         return fall_n::mat::CyclicCrackBand3D{{
             .fc = 30.0, .E = 30000.0, .nu = 0.20, .ft = 2.0, .Gf = 0.06, .band_width = 100.0,
             .tension_floor = 1.0e-6, .compression_transfer = 0.05, .peak_strain = -0.002,
@@ -281,9 +281,9 @@ TEST_CASE("compression gate with a rotating crack keeps committed stresses") {
                       .opening_decay_strain = 1.0, .closure_shear_gain = 1.0}}};
     };
     const auto gated =
-        make_concrete(fall_n::mat::CrackShearTransferLawKind::closure_gated);
+        make_concrete(fall_n::mat::RetentionKind::closure_gated);
     const auto ungated =
-        make_concrete(fall_n::mat::CrackShearTransferLawKind::exponential);
+        make_concrete(fall_n::mat::RetentionKind::exponential);
     const double shear_modulus = 30000.0 / (2.0 * 1.20);
 
     // First cracking stores the principal tension direction.

@@ -9,8 +9,8 @@
 
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/detail/ConstitutiveState.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
-#include <fall_n/mat/Branch.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mat/branches.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/mat/ShearRetention.hh>
@@ -60,7 +60,7 @@ struct FixedCrackBandState {
     std::array<bool, 3> crack_closed{false, false, false};
 
     /// Meaning of max_principal and max_shear: peaks of the principal stresses.
-    static constexpr fall_n::mat::PeakMeasure fracture_history_measure =
+    static constexpr fall_n::mat::PeakMeasure peak_measure =
         fall_n::mat::PeakMeasure::principal_peak;
     /// Largest tensile principal stress max(σ₁, 0) reached at a commit [F/L²].
     double max_principal{0.0};
@@ -83,7 +83,7 @@ inline void fields(const FixedCrackBandState& s, FieldSnapshot& out)
 {
     out.damage = s.d();
     set_cracks(out, s);
-    set_fracture_history(out, s.max_principal, s.max_shear, s.fracture_history_measure);
+    set_fracture_history(out, s.max_principal, s.max_shear, s.peak_measure);
 }
 static_assert(FieldSource<FixedCrackBandState>);
 

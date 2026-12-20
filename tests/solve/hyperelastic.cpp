@@ -19,7 +19,7 @@
 // ── Project headers ───────────────────────────────────────────────────────────
 
 #include "tests/support/library.hh"
-#include <fall_n/mat/Hyperelastic.hh>  // SVKRelation, NeoHookeanRelation
+#include <fall_n/mat/HyperelasticRelation.hh>  // SVKRelation, NeoHookeanRelation
 
 namespace {
 
@@ -97,7 +97,7 @@ const std::vector<double>& reference_solution() {
         fall_n::Domain<DIM> D;
         create_unit_cube(D);
 
-        fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+        fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
         fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
@@ -120,7 +120,7 @@ TEST_CASE("small strain linear elastic SNES solve") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+    fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};

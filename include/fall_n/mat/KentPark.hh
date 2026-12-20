@@ -16,8 +16,8 @@
 #include <Eigen/Dense>
 
 #include <fall_n/mat/Law.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
-#include <fall_n/mat/Branch.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mat/branches.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 
 namespace fall_n::mat {
@@ -417,9 +417,9 @@ private:
             state.eps_min = eps;
             state.sigma_at_min = compression_envelope(eps).sigma;
             state.eps_pl = eps - state.sigma_at_min / Ec_;
-            state.branch = KentParkBranch::compression_envelope;
+            state.branch = KentParkBranch::compression;
         } else if (eps <= 0.0) {
-            state.branch = KentParkBranch::compression_unload_reload;
+            state.branch = KentParkBranch::unload_reload;
         }
 
         if (eps > 0.0) {
@@ -555,12 +555,12 @@ public:
     /// Magnitude E_ts of the softening slope [F/L²]; zero under a cut-off.
     [[nodiscard]] double tension_slope() const noexcept { return Ets_; }
     /// Softening length in units of ε_cr [-].
-    [[nodiscard]] double tension_softening_multiplier() const noexcept
+    [[nodiscard]] double tension_softening() const noexcept
     {
         return softening_;
     }
     /// Rounding of the peak, from 0 (corner) to 1 (widest arc) [-].
-    [[nodiscard]] double tension_crack_transition_multiplier() const noexcept
+    [[nodiscard]] double tension_transition() const noexcept
     {
         return transition_;
     }
@@ -577,7 +577,7 @@ public:
     /// Writes the parameters to a stream; the labels assume stresses in MPa.
     ///
     /// \param os  stream that receives the text, std::cout by default
-    void print_constitutive_parameters(std::ostream& os = std::cout) const
+    void print_parameters(std::ostream& os = std::cout) const
     {
         os << "=== Kent-Park Concrete ===\n";
         os << "f'c  = " << fc_ << " MPa\n";

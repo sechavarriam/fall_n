@@ -301,11 +301,11 @@ namespace fall_n::mat {
 ///
 /// \tparam S  stored value type
 /// \tparam StorageT  backend modeling detail::HistoryBuffer, detail::VectorBuffer<S> by default
-template <typename S, typename StorageT = detail::VectorBuffer<S>>
-requires detail::HistoryBuffer<StorageT, S>
+template <typename S, typename Buffer = detail::VectorBuffer<S>>
+requires detail::HistoryBuffer<Buffer, S>
 class StrainHistory {
     /// The history backend.
-    StorageT value_{};
+    Buffer value_{};
 
 public:
     /// Most recent value.

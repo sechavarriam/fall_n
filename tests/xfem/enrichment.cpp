@@ -12,7 +12,7 @@
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/solve/Control.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/Model.hh>
@@ -358,7 +358,7 @@ TEST_CASE("bilinear cohesive law") {
 
     auto contact_cohesive = cohesive;
     contact_cohesive.shear_retention = {
-        .kind = fall_n::mat::CrackShearTransferLawKind::
+        .kind = fall_n::mat::RetentionKind::
             closure_gated,
         .residual_ratio = 0.05,
         .large_opening_ratio = 0.05,
@@ -394,7 +394,7 @@ TEST_CASE("active-set cohesive tangent follows the stirrup shear floor") {
         .residual_shear = 0.0,
         .tangent_mode = fall_n::xfem::CohesiveTangent::consistent};
     law.shear_retention = {
-        .kind = fall_n::mat::CrackShearTransferLawKind::stirrup_floor,
+        .kind = fall_n::mat::RetentionKind::stirrup_floor,
         .residual_ratio = 0.05,
         .large_opening_ratio = 0.15,
         .opening_decay_strain = 0.01,
@@ -482,7 +482,7 @@ TEST_CASE("shifted Heaviside DOF layout in a model") {
     fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
+    fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.25};
     fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
@@ -552,7 +552,7 @@ TEST_CASE("XFEM solid element on a horizontally cut cell") {
     fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
+    fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.25};
     fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
@@ -625,7 +625,7 @@ TEST_CASE("multi-plane XFEM solid element") {
     fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
+    fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.25};
     fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
@@ -743,7 +743,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
     fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{1.0e-6, 0.25};
+    fall_n::mat::ElasticMaterial3D mat_site{1.0e-6, 0.25};
     fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
@@ -1059,7 +1059,7 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
     fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
+    fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.25};
     fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
@@ -1143,7 +1143,7 @@ void check_prescribed_opening(const fall_n::xfem::CohesiveParameters& law,
     fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
+    fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.25};
     fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
@@ -1239,7 +1239,7 @@ void check_direct_tension_bvp(const fall_n::xfem::CohesiveParameters& law,
     fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{host_modulus, 0.0};
+    fall_n::mat::ElasticMaterial3D mat_site{host_modulus, 0.0};
     fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};

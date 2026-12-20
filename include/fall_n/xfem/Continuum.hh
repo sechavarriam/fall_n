@@ -1911,8 +1911,8 @@ public:
                 record.opening_max_1 = std::abs(split.opening);
                 record.closed_1 = split.opening <= 0.0;
                 record.damage = response.damage;
-                record.damage_scalar_available = true;
-                record.fracture_history_available = true;
+                record.has_damage = true;
+                record.has_history = true;
                 record.peak_normal =
                     response.traction.dot(traction_measure.normal);
                 record.peak_shear =

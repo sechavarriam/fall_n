@@ -3,7 +3,7 @@
 /// \file
 /// Parts of the finite-strain isotropic damage law of FiniteStrainDamageRelation.hh: the state
 /// mat::DamageState (κ, d), the driving force mat::PositiveStrainNorm Y = ‖E₊‖, the evolution law
-/// mat::ExponentialDamageEvolution with d(κ) and g(d), the concepts that constrain each part, and
+/// mat::ExponentialDamage with d(κ) and g(d), the concepts that constrain each part, and
 /// the local problem mat::DamageProblem that updates (κ, d) at one integration point
 /// [JirasekBazant2002_InelasticAnalysis].
 
@@ -89,9 +89,9 @@ struct PositiveStrainNorm {
     ///                     are in engineering Voigt form, such as Strain<N>
     /// \param k            E in engineering Voigt form [-]
     /// \return             Y [-]
-    template <typename KinematicT>
-        requires (KinematicT::num_components == fall_n::math::voigt_size<dim>())
-    [[nodiscard]] double operator()(const KinematicT& k) const
+    template <typename StrainType>
+        requires (StrainType::num_components == fall_n::math::voigt_size<dim>())
+    [[nodiscard]] double operator()(const StrainType& k) const
     {
         fall_n::math::SymmetricTensor2<dim> E;
         E.set_voigt_engineering(k.components());
@@ -113,9 +113,9 @@ struct PositiveStrainNorm {
     /// \tparam KinematicT  strain type as in operator()(const KinematicT&)
     /// \param k            E in engineering Voigt form [-]
     /// \return             ∂Y/∂E, a symmetric tensor of unit norm, or zero [-]
-    template <typename KinematicT>
-        requires (KinematicT::num_components == fall_n::math::voigt_size<dim>())
-    [[nodiscard]] fall_n::math::SymmetricTensor2<dim> gradient(const KinematicT& k) const
+    template <typename StrainType>
+        requires (StrainType::num_components == fall_n::math::voigt_size<dim>())
+    [[nodiscard]] fall_n::math::SymmetricTensor2<dim> gradient(const StrainType& k) const
     {
         fall_n::math::SymmetricTensor2<dim> E;
         E.set_voigt_engineering(k.components());
@@ -141,10 +141,10 @@ struct PositiveStrainNorm {
     /// \tparam KinematicT  strain type as in operator()(const KinematicT&)
     /// \param k            E in engineering Voigt form [-]
     /// \return             ∂Y/∂γ [-]
-    template <typename KinematicT>
-        requires (KinematicT::num_components == fall_n::math::voigt_size<dim>())
+    template <typename StrainType>
+        requires (StrainType::num_components == fall_n::math::voigt_size<dim>())
     [[nodiscard]] gradient_type engineering_gradient(
-        const KinematicT& k) const
+        const StrainType& k) const
     {
         return gradient(k).voigt();
     }
@@ -208,9 +208,9 @@ private:
 ///
 /// \tparam DrivingForceT  candidate driver type
 /// \tparam dim            spatial dimension of the kin::Measures it reads
-template <typename DrivingForceT, std::size_t dim>
+template <typename DriverPolicy, std::size_t dim>
 concept DamageDriver =
-    requires(const DrivingForceT& driving,
+    requires(const DriverPolicy& driving,
              const fall_n::kin::Measures<dim>& kin)
 {
     { driving(kin) } -> std::convertible_to<double>;
@@ -224,17 +224,17 @@ concept DamageDriver =
 ///
 /// \tparam DrivingForceT  candidate driver type, models DamageDriver
 /// \tparam dim            spatial dimension of the kin::Measures it reads
-template <typename DrivingForceT, std::size_t dim>
+template <typename DriverPolicy, std::size_t dim>
 concept SmoothDamageDriver =
-    DamageDriver<DrivingForceT, dim> &&
+    DamageDriver<DriverPolicy, dim> &&
     (
-        requires(const DrivingForceT& driving,
+        requires(const DriverPolicy& driving,
                  const fall_n::kin::Measures<dim>& kin)
         {
             { driving.engineering_gradient(kin) }
                 -> std::convertible_to<typename fall_n::kin::Measures<dim>::voigt_type>;
         } ||
-        requires(const DrivingForceT& driving,
+        requires(const DriverPolicy& driving,
                  const fall_n::kin::Measures<dim>& kin)
         {
             { driving.gradient(kin) }
@@ -250,8 +250,8 @@ concept SmoothDamageDriver =
 ///
 /// \tparam DrivingForceT  candidate driver type
 /// \tparam K              strain type
-template <typename DrivingForceT, typename K>
-concept StrainDamageDriver = requires(const DrivingForceT& driving, const K& k) { driving(k); };
+template <typename DriverPolicy, typename K>
+concept StrainDamageDriver = requires(const DriverPolicy& driving, const K& k) { driving(k); };
 
 /// Damage driver that gives ∂Y/∂γ, the gradient of the driving force with respect to the
 /// engineering strain, at x through engineering_gradient(x), on a const driver.
@@ -260,8 +260,8 @@ concept StrainDamageDriver = requires(const DrivingForceT& driving, const K& k) 
 ///
 /// \tparam DrivingForceT  candidate driver type
 /// \tparam X              argument type: a strain type or a kin::Measures
-template <typename DrivingForceT, typename X>
-concept VoigtGradientDriver = requires(const DrivingForceT& driving, const X& x) {
+template <typename DriverPolicy, typename X>
+concept VoigtGradientDriver = requires(const DriverPolicy& driving, const X& x) {
     driving.engineering_gradient(x);
 };
 
@@ -272,12 +272,12 @@ concept VoigtGradientDriver = requires(const DrivingForceT& driving, const X& x)
 ///
 /// \tparam DrivingForceT  candidate driver type
 /// \tparam X              argument type, a kin::Measures
-template <typename DrivingForceT, typename X>
-concept TensorGradientDriver = requires(const DrivingForceT& driving, const X& x) {
+template <typename DriverPolicy, typename X>
+concept TensorGradientDriver = requires(const DriverPolicy& driving, const X& x) {
     driving.gradient(x);
 };
 
-/// Constants of ExponentialDamageEvolution, in the units of the driving force (strain for
+/// Constants of ExponentialDamage, in the units of the driving force (strain for
 /// PositiveStrainNorm).
 ///
 /// The fields follow the order of use: the threshold, the softening scale and the residual
@@ -316,17 +316,17 @@ struct DamageParameters {
 /// Known limitation: the law has no regularization (no crack band, no nonlocal averaging), so
 /// softening localizes in one element and the dissipated energy depends on the mesh
 /// [BazantOh1983_CrackBandConcrete] [PijaudierCabotBazant1987_NonlocalDamage].
-class ExponentialDamageEvolution {
+class ExponentialDamage {
 public:
     /// Evolution with the defaults of DamageParameters.
-    constexpr ExponentialDamageEvolution() noexcept = default;
+    constexpr ExponentialDamage() noexcept = default;
 
     /// Evolution with threshold κ₀, softening scale κ_f and residual stiffness ratio r, for
-    /// example ExponentialDamageEvolution{{.kappa0 = 0.02, .kappa_f = 0.05}}.
+    /// example ExponentialDamage{{.kappa0 = 0.02, .kappa_f = 0.05}}.
     ///
     /// \param parameters  κ₀, κ_f and r
     /// \pre κ_f > 0 and 0 ≤ r ≤ 1 (not checked)
-    constexpr explicit ExponentialDamageEvolution(const DamageParameters& parameters) noexcept
+    constexpr explicit ExponentialDamage(const DamageParameters& parameters) noexcept
         : kappa0_{parameters.kappa0}
         , kappa_f_{parameters.kappa_f}
         , residual_stiffness_{parameters.residual}
@@ -404,9 +404,9 @@ private:
 /// Damage evolution law: the threshold κ₀, the damage d(κ) and the degradation g(d).
 ///
 /// \tparam EvolutionT  candidate evolution type
-template <typename EvolutionT>
+template <typename Evolution>
 concept DamageEvolution =
-    requires(const EvolutionT& evolution,
+    requires(const Evolution& evolution,
              double kappa,
              double damage)
 {
@@ -419,10 +419,10 @@ concept DamageEvolution =
 /// and the analytic Jacobian of DamageProblem need.
 ///
 /// \tparam EvolutionT  candidate evolution type, models DamageEvolution
-template <typename EvolutionT>
+template <typename Evolution>
 concept SmoothEvolution =
-    DamageEvolution<EvolutionT> &&
-    requires(const EvolutionT& evolution,
+    DamageEvolution<Evolution> &&
+    requires(const Evolution& evolution,
              double kappa,
              double damage)
 {
@@ -460,7 +460,7 @@ concept DamageLaw =
 namespace fall_n::mat {
 
 /// Local problem of the rate-independent damage update at one integration point, solved by
-/// ContinuumLocalIntegrationAlgorithm.
+/// ProblemIntegrator.
 ///
 /// From the committed state (κₙ, dₙ) and the kinematic state kinₙ₊₁ the update is
 ///     κₙ₊₁ = max(κₙ, Y(kinₙ₊₁)),   dₙ₊₁ = d(κₙ₊₁),

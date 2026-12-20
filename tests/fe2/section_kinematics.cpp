@@ -392,7 +392,7 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
     u[6] = 0.002;
 
     const double nu = 0.25, E = 200.0, G = E / (2.0 * (1.0 + nu));
-    fall_n::mat::TimoshenkoBeamMaterial3D elastic{{.E = E, .G = G, .A = 0.5, .Iy = 0.2, .Iz = 0.3,
+    fall_n::mat::TimoshenkoMaterial3D elastic{{.E = E, .G = G, .A = 0.5, .Iy = 0.2, .Iz = 0.3,
                                                    .J = 0.1, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0}};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> one_material{
         &cell, fall_n::Material<fall_n::mat::Timoshenko3D>{elastic, fall_n::mat::ElasticUpdate{}}};
@@ -405,9 +405,9 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
     const double Ec = 30000.0, Gc = Ec / 2.4, Ac = 0.43, As = 0.01, Es = 8.0 * Ec;
     std::vector<fall_n::mat::Fiber> fibers;
     fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.0, .z = 0.1}, Ac,
-                        fall_n::rc::make_elastic_uniaxial_material(Ec));
+                        fall_n::rc::make_elastic(Ec));
     fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.1, .z = 0.0}, As,
-                        fall_n::rc::make_elastic_uniaxial_material(Es));
+                        fall_n::rc::make_elastic(Es));
     fall_n::mat::FiberSection3D section{{.G = Gc, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.1},
                                 std::move(fibers)};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> composite{

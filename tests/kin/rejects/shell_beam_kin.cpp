@@ -4,7 +4,7 @@
 
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/kin.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 
 using Rejected = fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::beam::Corotational>;
 

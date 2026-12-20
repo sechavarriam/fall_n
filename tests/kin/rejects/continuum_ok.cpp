@@ -6,7 +6,7 @@
 #include <fall_n/FiniteElement.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/kin.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 
 namespace {
 

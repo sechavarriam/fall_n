@@ -4,7 +4,7 @@
 
 #include <cmath>
 
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Plasticity.hh>
 
 namespace fall_n_test::mat_rejects {

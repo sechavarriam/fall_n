@@ -121,7 +121,7 @@ TEST_CASE("section_snapshots of a fiber beam carry fibers") {
 TEST_CASE("section_snapshots of an elastic beam carry beam data and no fibers") {
     BeamFixture3D fix;
 
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_inst{{.E = 200000.0, .G = 80000.0, .A = 0.01,
+    fall_n::mat::TimoshenkoMaterial3D mat_inst{{.E = 200000.0, .G = 80000.0, .A = 0.01,
                                                     .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
                                                     .ky = 5.0/6.0, .kz = 5.0/6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{mat_inst, fall_n::mat::ElasticUpdate{}};
@@ -178,7 +178,7 @@ TEST_CASE("CallableDamageCriterion injects a user criterion") {
     CHECK(custom.name() == "AlwaysHalf");
 
     BeamFixture3D fix;
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_inst{{.E = 200000.0, .G = 80000.0, .A = 0.01,
+    fall_n::mat::TimoshenkoMaterial3D mat_inst{{.E = 200000.0, .G = 80000.0, .A = 0.01,
                                                     .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
                                                     .ky = 5.0/6.0, .kz = 5.0/6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{mat_inst, fall_n::mat::ElasticUpdate{}};

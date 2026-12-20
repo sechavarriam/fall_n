@@ -30,7 +30,7 @@ struct BeamFixture {
     fall_n::mesh::Lagrange<3, 2> element;
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<3> geom;
-    fall_n::mat::TimoshenkoBeamMaterial3D relation{{.E = 200.0,
+    fall_n::mat::TimoshenkoMaterial3D relation{{.E = 200.0,
                                       .G = 80.0,
                                       .A = 0.4 * 0.8,
                                       .Iy = 0.4 * 0.8 * 0.8 * 0.8 / 12.0,

@@ -16,7 +16,7 @@
 #include <type_traits>
 #include <vector>
 
-#include <fall_n/mat/Branch.hh>
+#include <fall_n/mat/branches.hh>
 
 namespace fall_n::mat {
 
@@ -76,7 +76,7 @@ struct FieldSnapshot {
     /// Closure flag of crack 3: 1.0 closed, 0.0 open.
     std::optional<double> crack_closed_3{};
 
-    /// First fracturing history invariant [F/L²]; fracture_history_measure says which one.
+    /// First fracturing history invariant [F/L²]; peak_measure says which one.
     ///
     /// For PeakMeasure::octahedral_peak it is the most compressive octahedral normal stress
     /// reached, min σ_o ≤ 0, with σ_o = (σ₁ + σ₂ + σ₃)/3. For PeakMeasure::principal_peak it
@@ -88,11 +88,11 @@ struct FieldSnapshot {
     /// (principal_peak), with σ₃ the smallest principal stress.
     std::optional<double> peak_shear{};
     /// Which pair of invariants peak_normal and peak_shear hold.
-    std::optional<PeakMeasure> fracture_history_measure{};
+    std::optional<PeakMeasure> peak_measure{};
 
     /// Path taken by the last stress update of the Ko–Bathe 3D law
     /// [Ko-Bathe2026_NewConcreteMaterialModel].
-    std::optional<KoBathe3DSolutionMode> solution_mode{};
+    std::optional<KoBatheMode> solution_mode{};
     /// σ_o − σ_id of the trial stress of the last Ko–Bathe 3D update, before its plastic return;
     /// its sign gives the solution mode [F/L²].
     std::optional<double> trial_sigma_o{};
@@ -122,7 +122,7 @@ struct FieldSnapshot {
     /// True if plastic_strain is present.
     [[nodiscard]] bool has_plastic_strain()            const noexcept { return plastic_strain.has_value(); }
     /// True if eps_bar_p is present.
-    [[nodiscard]] bool has_equivalent_plastic_strain()  const noexcept { return eps_bar_p.has_value(); }
+    [[nodiscard]] bool has_eps_bar_p()  const noexcept { return eps_bar_p.has_value(); }
     /// True if damage is present.
     [[nodiscard]] bool has_damage()                     const noexcept { return damage.has_value(); }
     /// True if the smeared-crack fields are present (num_cracks is set, possibly to zero).
@@ -157,8 +157,8 @@ concept FieldSource = requires(const State& s, FieldSnapshot& out) { fields(s, o
 /// \param eps_p  plastic strain components with engineering shear [-].
 /// \post out.plastic_strain views eps_p and is valid while eps_p exists unchanged (not
 ///       checked).
-template <class Vector>
-void set_plastic_strain(FieldSnapshot& out, const Vector& eps_p)
+template <class Components>
+void set_plastic_strain(FieldSnapshot& out, const Components& eps_p)
 {
     out.plastic_strain = std::span<const double>(eps_p.data(), eps_p.size());
 }
@@ -221,7 +221,7 @@ inline void set_fracture_history(FieldSnapshot& out, double normal, double shear
 {
     out.peak_normal = normal;
     out.peak_shear = shear;
-    out.fracture_history_measure = measure;
+    out.peak_measure = measure;
 }
 
 

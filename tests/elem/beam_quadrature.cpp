@@ -64,7 +64,7 @@ struct BeamFixtureN3 {
     Integrator integrator;
     fall_n::mesh::Cell<3> geom;
 
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.01,
+    fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.01,
                                                         .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
                                                         .ky = 5.0/6.0, .kz = 5.0/6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
@@ -89,7 +89,7 @@ struct BeamFixtureN4 {
     Integrator integrator;
     fall_n::mesh::Cell<3> geom;
 
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.01,
+    fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.01,
                                                         .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
                                                         .ky = 5.0/6.0, .kz = 5.0/6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};

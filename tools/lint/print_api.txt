@@ -10,11 +10,11 @@ fall_n/io/Progress.hh                 Progress
 fall_n/mat/ElasticSection3D.hh        print_section_properties
 fall_n/mat/ElasticShellSection.hh     print_section_properties
 fall_n/mat/FiberSection.hh            print_section_properties
-fall_n/mat/KentPark.hh                print_constitutive_parameters
-fall_n/mat/LinearElastic3D.hh         print_constitutive_parameters
-fall_n/mat/MenegottoPinto.hh          print_constitutive_parameters
-fall_n/mat/Plasticity.hh              print_constitutive_parameters
-fall_n/mat/detail/LinearElastic.hh    print_constitutive_parameters
+fall_n/mat/KentPark.hh                print_parameters
+fall_n/mat/LinearElastic3D.hh         print_parameters
+fall_n/mat/MenegottoPinto.hh          print_parameters
+fall_n/mat/Plasticity.hh              print_parameters
+fall_n/mat/detail/LinearElastic.hh    print_parameters
 fall_n/solve/AnalysisDirector.hh      print_table
 fall_n/util/Timer.hh                  print_table
 fall_n/util/Timer.hh                  print_statistics

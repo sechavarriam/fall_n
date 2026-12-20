@@ -106,7 +106,7 @@ bool run() {
     domain.build();
 
     // The fiber section of the specimen, 84 concrete fibers and 8 bars, copied to every station.
-    const rc::ColumnSpec section = rc::to_rc_column_section_spec(specimen);
+    const rc::ColumnSpec section = rc::column_spec(specimen);
     const auto material = rc::make_section(section);
     std::vector<BeamElement> elements;
     for (auto& cell : domain.cells()) {

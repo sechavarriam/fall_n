@@ -67,36 +67,36 @@ concept ComponentSettable =
 /// \tparam dim  spatial dimension, modeling fall_n::math::Embeddable
 /// \param kin  kinematic carrier of a continuum point
 /// \return  the strain object
-template <typename KinematicT, std::size_t dim>
-    requires (KinematicMeasure<KinematicT> &&
+template <typename StrainType, std::size_t dim>
+    requires (KinematicMeasure<StrainType> &&
               fall_n::math::Embeddable<dim> &&
-              KinematicT::dim == dim)
-[[nodiscard]] inline KinematicT make_strain(
+              StrainType::dim == dim)
+[[nodiscard]] inline StrainType make_strain(
     const fall_n::kin::Measures<dim>& kin)
 {
-    KinematicT state{};
+    StrainType state{};
 
-    if constexpr (KinematicT::num_components == fall_n::math::voigt_size<dim>()) {
-        if constexpr (KinematicT::num_components == 1 &&
-                      ScalarSettable<KinematicT>) {
+    if constexpr (StrainType::num_components == fall_n::math::voigt_size<dim>()) {
+        if constexpr (StrainType::num_components == 1 &&
+                      ScalarSettable<StrainType>) {
             state.set_components(kin.active_strain_voigt()(0));
         }
-        else if constexpr (StrainSettable<KinematicT>) {
+        else if constexpr (StrainSettable<StrainType>) {
             state.set_strain(kin.active_strain_voigt());
         }
-        else if constexpr (ComponentSettable<KinematicT>) {
+        else if constexpr (ComponentSettable<StrainType>) {
             state.set_components(kin.active_strain_voigt());
         }
         else {
-            static_assert(sizeof(KinematicT) == 0,
-                "KinematicT must provide set_strain(v) or set_components(v).");
+            static_assert(sizeof(StrainType) == 0,
+                "StrainType must provide set_strain(v) or set_components(v).");
         }
     }
-    else if constexpr (ComponentSettable<KinematicT>) {
-        Eigen::Vector<double, static_cast<int>(KinematicT::num_components)> padded =
-            Eigen::Vector<double, static_cast<int>(KinematicT::num_components)>::Zero();
-        constexpr auto M = (KinematicT::num_components < fall_n::math::voigt_size<dim>())
-            ? KinematicT::num_components
+    else if constexpr (ComponentSettable<StrainType>) {
+        Eigen::Vector<double, static_cast<int>(StrainType::num_components)> padded =
+            Eigen::Vector<double, static_cast<int>(StrainType::num_components)>::Zero();
+        constexpr auto M = (StrainType::num_components < fall_n::math::voigt_size<dim>())
+            ? StrainType::num_components
             : fall_n::math::voigt_size<dim>();
         for (std::size_t i = 0; i < M; ++i) {
             padded(static_cast<Eigen::Index>(i)) = kin.active_strain_voigt()(static_cast<Eigen::Index>(i));
@@ -104,8 +104,8 @@ template <typename KinematicT, std::size_t dim>
         state.set_components(padded);
     }
     else {
-        static_assert(sizeof(KinematicT) == 0,
-            "KinematicT must provide a writable component interface "
+        static_assert(sizeof(StrainType) == 0,
+            "StrainType must provide a writable component interface "
             "to be built from ContinuumConstitutiveKinematics.");
     }
 

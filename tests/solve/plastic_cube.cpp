@@ -80,7 +80,7 @@ static CurveRun run_elastic_reference() {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{E_mod, nu};
+    fall_n::mat::ElasticMaterial3D elastic_site{E_mod, nu};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -110,7 +110,7 @@ static CurveRun run_j2_incremental() {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
-    fall_n::mat::J2PlasticMaterial3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
+    fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -262,7 +262,7 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
-    fall_n::mat::J2PlasticMaterial3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
+    fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -284,9 +284,9 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
         auto& mp   = elem.material_point(0);
         auto  snap = mp.snapshot();
 
-        CHECK(snap.has_equivalent_plastic_strain());
+        CHECK(snap.has_eps_bar_p());
 
-        if (snap.has_equivalent_plastic_strain()) {
+        if (snap.has_eps_bar_p()) {
             // Yielding occurred
             double eps_bar_p = *snap.eps_bar_p;
             CHECK(eps_bar_p > 0.0);
@@ -313,7 +313,7 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
-    fall_n::mat::J2PlasticMaterial3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
+    fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -334,7 +334,7 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
     // ── Internal state before revert ──
     auto& elem0 = M.elements()[0];
     auto  snap_before = elem0.material_point(0).snapshot();
-    double eps_p_before = snap_before.has_equivalent_plastic_strain()
+    double eps_p_before = snap_before.has_eps_bar_p()
                         ? *snap_before.eps_bar_p : 0.0;
 
     // ── Explicit revert of every element ──
@@ -343,7 +343,7 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
     // Revert restores the committed state, which the solver has already
     // committed, so nothing changes (idempotent).
     auto snap_after = elem0.material_point(0).snapshot();
-    double eps_p_after = snap_after.has_equivalent_plastic_strain()
+    double eps_p_after = snap_after.has_eps_bar_p()
                        ? *snap_after.eps_bar_p : 0.0;
 
     INFO("eps_p_before = " << eps_p_before << ", eps_p_after = " << eps_p_after);
@@ -360,7 +360,7 @@ TEST_CASE("loading leaves accumulated plastic strain") {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
-    fall_n::mat::J2PlasticMaterial3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
+    fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -378,7 +378,7 @@ TEST_CASE("loading leaves accumulated plastic strain") {
     // committed after solve_incremental, so the internal snapshot shows the
     // plastic strain that would remain as residual deformation.
     auto  snap = M.elements()[0].material_point(0).snapshot();
-    double eps_bar_p = snap.has_equivalent_plastic_strain()
+    double eps_bar_p = snap.has_eps_bar_p()
                      ? *snap.eps_bar_p : 0.0;
     INFO("eps_bar_p = " << eps_bar_p);
     CHECK(eps_bar_p > 0.0);
@@ -396,7 +396,7 @@ TEST_CASE("PETSc RAII wrappers are destroyed without abort") {
         fall_n::Domain<DIM> D;
         fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
-        fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{E_mod, nu};
+        fall_n::mat::ElasticMaterial3D elastic_site{E_mod, nu};
         fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};

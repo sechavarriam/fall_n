@@ -4,7 +4,7 @@
 
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/kin.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 
 using Rejected = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::TotalLagrangian>;
 

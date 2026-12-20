@@ -115,9 +115,9 @@ public:
     /// Cross-section area A [L²].
     constexpr double area()                    const { return A_;  }
     /// Second moment of area I_y about the local y axis [L⁴].
-    constexpr double moment_of_inertia_y()     const { return Iy_; }
+    constexpr double inertia_y()     const { return Iy_; }
     /// Second moment of area I_z about the local z axis [L⁴].
-    constexpr double moment_of_inertia_z()     const { return Iz_; }
+    constexpr double inertia_z()     const { return Iz_; }
     /// Saint-Venant torsional constant J [L⁴].
     constexpr double torsional_constant()      const { return J_;  }
     /// Shear correction factor k_y [-].

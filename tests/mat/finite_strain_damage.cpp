@@ -116,7 +116,7 @@ static_assert(ProblemSolver<
 [[nodiscard]] DamageRelation make_relation() {
     const auto model = NeoHookean<3>::from_E_nu(30000.0, 0.20);
     const auto evolution =
-        fall_n::mat::ExponentialDamageEvolution{{.kappa0 = 0.020, .kappa_f = 0.050,
+        ExponentialDamage{{.kappa0 = 0.020, .kappa_f = 0.050,
                                                  .residual = 1.0e-6}};
     return DamageRelation{model, PositiveStrainNorm<3>{}, evolution};
 }
@@ -199,17 +199,17 @@ TEST_CASE("active-loading tangent matches a finite difference of the integrated 
     const auto kin = make_green_lagrange_reference_kinematics(0.060);
 
     const auto result =
-        fall_n::mat::ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, Newton<8>>{}
+        ProblemIntegrator<DamageLocalProblem, Newton<8>>{}
             .integrate(relation, kin, alpha0);
 
     const double h = 1.0e-7;
     auto kin_p = make_green_lagrange_reference_kinematics(0.060 + h);
     auto kin_m = make_green_lagrange_reference_kinematics(0.060 - h);
     const auto result_p =
-        fall_n::mat::ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, Newton<8>>{}
+        ProblemIntegrator<DamageLocalProblem, Newton<8>>{}
             .integrate(relation, kin_p, alpha0);
     const auto result_m =
-        fall_n::mat::ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, Newton<8>>{}
+        ProblemIntegrator<DamageLocalProblem, Newton<8>>{}
             .integrate(relation, kin_m, alpha0);
 
     // Evaluate into a concrete vector: .components() returns an Eigen::Ref view
@@ -227,12 +227,12 @@ TEST_CASE("unloading tangent reduces to the secant") {
 
     const auto kin_peak = make_green_lagrange_reference_kinematics(0.080);
     const auto peak_result =
-        fall_n::mat::ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, Newton<8>>{}
+        ProblemIntegrator<DamageLocalProblem, Newton<8>>{}
             .integrate(relation, kin_peak, alpha0);
 
     const auto kin_unload = make_green_lagrange_reference_kinematics(0.030);
     const auto unload_result =
-        fall_n::mat::ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, Newton<8>>{}
+        ProblemIntegrator<DamageLocalProblem, Newton<8>>{}
             .integrate(relation, kin_unload, peak_result.state);
 
     const double g =
@@ -250,10 +250,10 @@ TEST_CASE("Newton local solve matches an exact injected solver") {
     const auto kin = make_total_lagrangian_kinematics(1.07);
     const auto alpha0 = DamageRelation::state_type{};
 
-    using NewtonAlgorithm = fall_n::mat::ContinuumLocalIntegrationAlgorithm<
+    using NewtonAlgorithm = ProblemIntegrator<
         DamageLocalProblem,
         Newton<8>>;
-    using ExactAlgorithm = fall_n::mat::ContinuumLocalIntegrationAlgorithm<
+    using ExactAlgorithm = ProblemIntegrator<
         DamageLocalProblem,
         ExactDamageLocalSolver>;
 
@@ -468,8 +468,8 @@ TEST_CASE("the local problem records the history of a step whose damage does not
     const DamageRelation brittle{
         NeoHookean<3>::from_E_nu(30000.0, 0.20),
         PositiveStrainNorm<3>{},
-        ExponentialDamageEvolution{{.kappa0 = 0.020, .kappa_f = 1.0e-4, .residual = 1.0e-6}}};
-    using Algorithm = ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, Newton<8>>;
+        ExponentialDamage{{.kappa0 = 0.020, .kappa_f = 1.0e-4, .residual = 1.0e-6}}};
+    using Algorithm = ProblemIntegrator<DamageLocalProblem, Newton<8>>;
 
     const auto check_history = [&](const DamageRelation& law,
                                    const DamageRelation::state_type& committed,
@@ -515,7 +515,7 @@ struct AlmansiTrace {
 
 TEST_CASE("a strain object reaches the driver with F, det F and e of that strain") {
     const auto model = NeoHookean<3>::from_E_nu(30000.0, 0.20);
-    const ExponentialDamageEvolution evolution{{.kappa0 = 0.020, .kappa_f = 0.050,
+    const ExponentialDamage evolution{{.kappa0 = 0.020, .kappa_f = 0.050,
                                                 .residual = 1.0e-6}};
 
     // Stretches 1.10, 1.02 and 0.97 with a shear: F is not diagonal, and E comes from F.

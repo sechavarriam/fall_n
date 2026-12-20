@@ -107,10 +107,10 @@ struct AnalyticJacobian {
     /// \param alpha           committed state α
     /// \param delta_gamma     consistency parameter Δγ [-]
     /// \param flow_direction  unit flow direction n̂ [-]
-    template <typename Relation, typename ResidualPolicyT>
+    template <typename Relation, typename ResidualPolicy>
     [[nodiscard]] double value(
         const Relation& relation,
-        const ResidualPolicyT&,
+        const ResidualPolicy&,
         const typename Relation::trial_type&,
         const typename Relation::state_type& alpha,
         double delta_gamma,
@@ -148,10 +148,10 @@ struct FdJacobian {
     /// \param alpha           committed state α
     /// \param delta_gamma     consistency parameter Δγ [-]
     /// \param flow_direction  unit flow direction n̂ [-]
-    template <typename Relation, typename ResidualPolicyT>
+    template <typename Relation, typename ResidualPolicy>
     [[nodiscard]] double value(
         const Relation& relation,
-        const ResidualPolicyT& residual,
+        const ResidualPolicy& residual,
         const typename Relation::trial_type& trial,
         const typename Relation::state_type& alpha,
         double delta_gamma,

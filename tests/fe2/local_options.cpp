@@ -78,12 +78,12 @@ TEST_CASE("the option groups of ContinuumLocal default to the values the local m
 
     const fe2::BondOptions bond{};
     CHECK(bond.penalty == 1.0e6);
-    CHECK(!bond.law.bond_slip_regularization);
+    CHECK(!bond.law.saturating);
     CHECK(bond.law.slip_scale == 5.0e-4);
     CHECK(bond.law.residual_ratio == 0.2);
-    CHECK(!bond.law.adaptive_slip_regularization);
-    CHECK(bond.law.adaptive_slip_reference_max_factor == 1.0);
-    CHECK(bond.law.adaptive_residual_stiffness_ratio_floor == -1.0);
+    CHECK(!bond.law.adaptive);
+    CHECK(bond.law.max_slip_factor == 1.0);
+    CHECK(bond.law.min_residual_ratio == -1.0);
 
     const fe2::VtkOptions output{};
     CHECK(output.interval == 1);
@@ -131,8 +131,8 @@ TEST_CASE("normalize brings out-of-range values into range")
     options.tangent.col_rtol = -0.5;
     options.bond.law.slip_scale = -2.0e-3;
     options.bond.law.residual_ratio = 1.5;
-    options.bond.law.adaptive_slip_reference_max_factor = 0.5;
-    options.bond.law.adaptive_residual_stiffness_ratio_floor = -3.0;
+    options.bond.law.max_slip_factor = 0.5;
+    options.bond.law.min_residual_ratio = -3.0;
 
     const auto normalized = fe2::detail::normalize(options);
     // the first sub-step is clamped to [1e-12, 1]
@@ -158,8 +158,8 @@ TEST_CASE("normalize brings out-of-range values into range")
     // slip scale floored in magnitude, ratio in [0, 1], adaptive factor at least 1
     CHECK(normalized.bond.law.slip_scale == 2.0e-3);
     CHECK(normalized.bond.law.residual_ratio == 1.0);
-    CHECK(normalized.bond.law.adaptive_slip_reference_max_factor == 1.0);
-    CHECK(normalized.bond.law.adaptive_residual_stiffness_ratio_floor == -3.0);
+    CHECK(normalized.bond.law.max_slip_factor == 1.0);
+    CHECK(normalized.bond.law.min_residual_ratio == -3.0);
 
     // a NaN growth factor counts as 1; a tiny slip scale is floored
     options = {};
@@ -257,7 +257,7 @@ TEST_CASE("the default materials are the Ko-Bathe concrete and the steel the loc
     CHECK(concrete.Gf_Nmm == 0.06);
     CHECK(concrete.lb_mm == 100.0);
     CHECK(concrete.tangent == fall_n::mat::Tangent::secant);
-    const auto stabilized = fall_n::mat::KoBathe3DCrackStabilization::stabilized_default();
+    const auto stabilized = fall_n::mat::CrackStabilization::stabilized_default();
     CHECK(concrete.stabilization.eta_N == stabilized.eta_N);
     CHECK(concrete.stabilization.eta_S == stabilized.eta_S);
     CHECK(concrete.stabilization.smooth_closure == stabilized.smooth_closure);

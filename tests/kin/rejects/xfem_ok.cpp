@@ -3,7 +3,7 @@
 
 #include <fall_n/FiniteElement.hh>
 #include <fall_n/kin.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/xfem/Continuum.hh>
 
 namespace {

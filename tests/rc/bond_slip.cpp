@@ -32,7 +32,7 @@ TEST_CASE("default penalty law is linear")
 TEST_CASE("bond-slip regularization softens an odd force law")
 {
     fall_n::rc::BondSlip law;
-    law.bond_slip_regularization = true;
+    law.saturating = true;
     law.slip_scale = 5.0e-4;
     law.residual_ratio = 0.2;
 
@@ -67,12 +67,12 @@ TEST_CASE("bond-slip regularization softens an odd force law")
 TEST_CASE("adaptive bond-slip regularization grows the reference and degrades the residual")
 {
     fall_n::rc::BondSlip law;
-    law.bond_slip_regularization = true;
+    law.saturating = true;
     law.slip_scale = 5.0e-4;
     law.residual_ratio = 0.2;
-    law.adaptive_slip_regularization = true;
-    law.adaptive_slip_reference_max_factor = 4.0;
-    law.adaptive_residual_stiffness_ratio_floor = 0.05;
+    law.adaptive = true;
+    law.max_slip_factor = 4.0;
+    law.min_residual_ratio = 0.05;
 
     const double alpha = 280000.0;
     const double small_gap = 1.0e-8;

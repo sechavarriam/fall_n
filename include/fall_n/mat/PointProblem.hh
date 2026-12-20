@@ -27,11 +27,11 @@ namespace fall_n::mat {
 /// \tparam Problem   the local problem
 /// \tparam Relation  the constitutive relation the problem evaluates
 /// \tparam ContextT  the context type of the solve
-template <typename Problem, typename Relation, typename ContextT>
+template <typename Problem, typename Relation, typename Context>
 concept PointProblem = requires(
     const Problem& problem,
     const Relation& relation,
-    const ContextT& context,
+    const Context& context,
     const typename Problem::unknown_type& unknown,
     const typename Problem::residual_type& residual)
 {
@@ -57,9 +57,9 @@ concept PointProblem = requires(
 /// \tparam Problem   the local problem
 /// \tparam Relation  the constitutive relation the problem evaluates
 /// \tparam ContextT  the context type of the solve
-template <typename Problem, typename Relation, typename ContextT>
+template <typename Problem, typename Relation, typename Context>
 concept ScaledProblem = requires(
-    const Problem& problem, const Relation& relation, const ContextT& context)
+    const Problem& problem, const Relation& relation, const Context& context)
 {
     problem.residual_scale(relation, context);
 };
@@ -72,9 +72,9 @@ concept ScaledProblem = requires(
 ///
 /// \tparam Problem   the local problem
 /// \tparam UnknownT  the unknown type of the problem
-template <typename Problem, typename UnknownT>
-concept ProjectedProblem = requires(const Problem& problem, const UnknownT& unknown) {
-    { problem.project(unknown) } -> std::same_as<UnknownT>;
+template <typename Problem, typename Unknown>
+concept ProjectedProblem = requires(const Problem& problem, const Unknown& unknown) {
+    { problem.project(unknown) } -> std::same_as<Unknown>;
 };
 
 namespace detail {

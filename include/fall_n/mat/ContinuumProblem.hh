@@ -3,7 +3,7 @@
 /// \file
 /// Local problems of continuum laws that read the kinematic carrier kin::Measures: the context
 /// mat::ProblemContext, the result mat::Response, the concept ContinuumProblem and the driver
-/// mat::ContinuumLocalIntegrationAlgorithm, which solves such a problem with an injected
+/// mat::ProblemIntegrator, which solves such a problem with an injected
 /// ProblemSolver. A problem defines x, r(x), ∂r/∂x and the map from the solved x back to
 /// stress, tangent and state; the finite-strain damage update models it.
 
@@ -25,8 +25,8 @@ namespace fall_n::mat {
 /// \tparam AuxiliaryT   other problem-defined data; std::monostate when unused
 template <
     typename Relation,
-    typename TrialStateT = std::monostate,
-    typename AuxiliaryT = std::monostate
+    typename Trial = std::monostate,
+    typename Auxiliary = std::monostate
 >
 struct ProblemContext {
     /// Spatial dimension of the law's constitutive space.
@@ -37,18 +37,18 @@ struct ProblemContext {
     /// Internal-variable type of the law.
     using state_type = typename Relation::state_type;
     /// Trial-quantity type, TrialStateT.
-    using trial_type = TrialStateT;
+    using trial_type = Trial;
     /// Auxiliary-data type, AuxiliaryT.
-    using auxiliary_type = AuxiliaryT;
+    using auxiliary_type = Auxiliary;
 
     /// Kinematics of the point for this update (strain measures, F, det F).
     measures_type measures{};
     /// State accepted at the end of the previous step, from which the update starts.
     state_type committed_state{};
     /// Problem-defined trial quantities; no storage when std::monostate.
-    [[no_unique_address]] TrialStateT trial_state{};
+    [[no_unique_address]] Trial trial_state{};
     /// Problem-defined auxiliary data; no storage when std::monostate.
-    [[no_unique_address]] AuxiliaryT auxiliary{};
+    [[no_unique_address]] Auxiliary auxiliary{};
 };
 
 /// Result of a continuum local update.
@@ -130,14 +130,14 @@ concept ContinuumProblem =
 /// \tparam LocalProblemT  models ContinuumProblem for the law
 /// \tparam LocalSolverT   models ProblemSolver for LocalProblemT; Newton<> by default
 template <
-    typename LocalProblemT,
-    typename LocalSolverT = Newton<>
+    typename ProblemPolicy,
+    typename SolverPolicy = Newton<>
 >
-struct ContinuumLocalIntegrationAlgorithm {
+struct ProblemIntegrator {
     /// Local problem.
-    [[no_unique_address]] LocalProblemT problem{};
+    [[no_unique_address]] ProblemPolicy problem{};
     /// Local nonlinear solver.
-    [[no_unique_address]] LocalSolverT solver{};
+    [[no_unique_address]] SolverPolicy solver{};
 
     /// Local update of a trial state.
     ///
@@ -148,17 +148,17 @@ struct ContinuumLocalIntegrationAlgorithm {
     ///         solution (see local_solve_acceptable), so the global solver shortens the step
     ///         instead of using the iterate
     template <typename Relation>
-        requires ContinuumProblem<LocalProblemT, Relation> &&
+        requires ContinuumProblem<ProblemPolicy, Relation> &&
                  ProblemSolver<
-                     LocalSolverT,
-                     LocalProblemT,
+                     SolverPolicy,
+                     ProblemPolicy,
                      Relation,
-                     typename LocalProblemT::template context_type<Relation>>
+                     typename ProblemPolicy::template context_type<Relation>>
     [[nodiscard]] auto integrate(
         const Relation& relation,
         const fall_n::kin::Measures<Relation::space_type::dim>& kin,
         const typename Relation::state_type& alpha) const
-        -> typename LocalProblemT::template result_type<Relation>
+        -> typename ProblemPolicy::template result_type<Relation>
     {
         return integrate_(relation, kin, alpha, /*report_failure=*/true);
     }
@@ -172,17 +172,17 @@ struct ContinuumLocalIntegrationAlgorithm {
     /// \param kin       converged kinematics of the point
     /// \param alpha     committed state (not modified)
     template <typename Relation>
-        requires ContinuumProblem<LocalProblemT, Relation> &&
+        requires ContinuumProblem<ProblemPolicy, Relation> &&
                  ProblemSolver<
-                     LocalSolverT,
-                     LocalProblemT,
+                     SolverPolicy,
+                     ProblemPolicy,
                      Relation,
-                     typename LocalProblemT::template context_type<Relation>>
+                     typename ProblemPolicy::template context_type<Relation>>
     [[nodiscard]] auto integrate_committed(
         const Relation& relation,
         const fall_n::kin::Measures<Relation::space_type::dim>& kin,
         const typename Relation::state_type& alpha) const
-        -> typename LocalProblemT::template result_type<Relation>
+        -> typename ProblemPolicy::template result_type<Relation>
     {
         return integrate_(relation, kin, alpha, /*report_failure=*/false);
     }
@@ -196,7 +196,7 @@ private:
         const fall_n::kin::Measures<Relation::space_type::dim>& kin,
         const typename Relation::state_type& alpha,
         bool report_failure) const
-        -> typename LocalProblemT::template result_type<Relation>
+        -> typename ProblemPolicy::template result_type<Relation>
     {
         const auto context = problem.make_context(relation, kin, alpha);
         if (!problem.is_inelastic(relation, context)) {

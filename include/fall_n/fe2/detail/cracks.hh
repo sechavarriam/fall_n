@@ -118,8 +118,8 @@ public:
                     mat::CrackRecord cr;
                     cr.num_cracks = snap.num_cracks;
                     cr.damage = snap.damage;
-                    cr.damage_scalar_available = snap.has_damage;
-                    cr.fracture_history_available = snap.has_history;
+                    cr.has_damage = snap.has_damage;
+                    cr.has_history = snap.has_history;
                     cr.peak_normal = snap.sigma_o_max;
                     cr.peak_shear = snap.tau_o_max;
 

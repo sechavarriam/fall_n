@@ -21,12 +21,12 @@ namespace fall_n::mat {
 /// \tparam Problem   the local problem (PointProblem)
 /// \tparam Relation  the constitutive relation passed to the problem
 /// \tparam ContextT  the context of the solve
-template <typename Policy, typename Problem, typename Relation, typename ContextT>
+template <typename Policy, typename Problem, typename Relation, typename Context>
 concept StepControl = requires(
     const Policy& policy,
     const Problem& problem,
     const Relation& relation,
-    const ContextT& context,
+    const Context& context,
     const typename Problem::unknown_type& unknown,
     const typename Problem::unknown_type& delta_unknown,
     double residual_norm)
@@ -38,11 +38,11 @@ concept StepControl = requires(
 /// Full Newton step: the correction Δx unchanged, the default StepControl of Newton.
 struct FullStep {
     /// Returns delta_unknown; the other arguments are not read.
-    template <typename Problem, typename Relation, typename ContextT>
+    template <typename Problem, typename Relation, typename Context>
     [[nodiscard]] auto compute(
         const Problem&,
         const Relation&,
-        const ContextT&,
+        const Context&,
         const typename Problem::unknown_type&,
         const typename Problem::unknown_type& delta_unknown,
         double) const
@@ -87,12 +87,12 @@ struct Backtracking {
     /// \param unknown                current iterate x
     /// \param delta_unknown          Newton correction Δx
     /// \param current_residual_norm  ‖r(x)‖ in the problem's residual_norm
-    template <typename Problem, typename Relation, typename ContextT>
-        requires PointProblem<Problem, Relation, ContextT>
+    template <typename Problem, typename Relation, typename Context>
+        requires PointProblem<Problem, Relation, Context>
     [[nodiscard]] auto compute(
         const Problem& problem,
         const Relation& relation,
-        const ContextT& context,
+        const Context& context,
         const typename Problem::unknown_type& unknown,
         const typename Problem::unknown_type& delta_unknown,
         double current_residual_norm) const

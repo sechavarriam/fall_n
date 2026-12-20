@@ -44,7 +44,7 @@
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
-#include <fall_n/mat/Hyperelastic.hh>
+#include <fall_n/mat/HyperelasticRelation.hh>
 
 namespace {
 
@@ -628,7 +628,7 @@ TEST_CASE("cyclic crack-band concrete returns a secant tangent by default")
     // order (step / softening scale)^2, about 1e-8.
     const Law numerical{
         concrete,
-        {.tangent = fall_n::mat::CyclicCrackBandConcrete3DTangentMode::AdaptiveCentralDifference}};
+        {.tangent = fall_n::mat::CrackBandTangent::central_fd}};
     check_exact(numerical, loading, h, 30.0, 1.0e-5);
 }
 
@@ -676,12 +676,12 @@ TEST_CASE("Ko-Bathe tangents: consistent without cracks, secant with them")
         {"compression unloading", {crushed}, 0.5 * crushed},
         {"compression reloading below the previous peak",
          {crushed, 0.4 * crushed}, 0.8 * crushed}};
-    model.set_material_tangent_mode(fall_n::mat::Tangent::consistent);
+    model.set_tangent_mode(fall_n::mat::Tangent::consistent);
     check_exact(model, uncracked, h, floor);
 
     // Below both octahedral peaks and without flow the secant matrix is the derivative. It stays
     // symmetric and positive definite where the point flows, where it is not.
-    model.set_material_tangent_mode(fall_n::mat::Tangent::secant);
+    model.set_tangent_mode(fall_n::mat::Tangent::secant);
     check_exact(model, {uncracked[4], uncracked[5]}, h, floor);
     const fall_n::mat::KoBatheState3D virgin{};
     const auto C_flow = model.tangent(kinematic<fall_n::mat::Strain<6>>(crushed), virgin);
@@ -716,7 +716,7 @@ TEST_CASE("Ko-Bathe plane-stress tangent condenses the one of the 3D law")
         {"biaxial compression unloading",
          {voigt3(-3.0e-4, -0.9e-4, 0.0)},
          voigt3(-1.5e-4, -0.45e-4, 0.0)}};
-    model.set_material_tangent_mode(fall_n::mat::Tangent::consistent);
+    model.set_tangent_mode(fall_n::mat::Tangent::consistent);
     check_exact(model, probes, h, 1.0e-3 * model.young_modulus());
 }
 

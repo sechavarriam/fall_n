@@ -3,7 +3,7 @@
 // one operation and the strain in another. This law has stress(kin, alpha) only.
 
 #include <fall_n/kin/Measures.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/StressUpdate.hh>

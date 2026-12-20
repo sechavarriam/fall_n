@@ -609,14 +609,14 @@ public:
         has_trial_history_ = true;
         const auto crack_state = adapter_->cracks();
         if (crack_state.report.num_cracks > 0 ||
-            crack_state.report.fracture_history_available) {
+            crack_state.report.has_history) {
             last_crack_report_ = crack_state.report;
         } else {
             last_crack_report_.num_cracked_points =
                 step.macro_damage > 0.0 ? 1 : 0;
             last_crack_report_.num_cracks =
                 step.macro_damage > 0.0 ? 1 : 0;
-            last_crack_report_.damage_scalar_available = true;
+            last_crack_report_.has_damage = true;
             last_crack_report_.max_damage_scalar = step.macro_damage;
             last_crack_report_.max_opening = 0.0;
         }

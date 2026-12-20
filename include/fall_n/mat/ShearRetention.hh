@@ -4,8 +4,8 @@
 /// Shear retention across a smeared or cohesive crack: the fraction β of the elastic shear
 /// stiffness that a crack keeps as a function of its opening, its closure, the damage, the
 /// transverse reinforcement and the compression of a crossing strut. Provides the law selector
-/// mat::CrackShearTransferLawKind, its parameters mat::ShearRetention, its input
-/// mat::CrackShearTransferInput and the functions admissible, opening_floor, retention_floor
+/// mat::RetentionKind, its parameters mat::ShearRetention, its input
+/// mat::CrackState and the functions admissible, opening_floor, retention_floor
 /// and retention [RotsBlaauwendraad1989_CrackModels] [Walraven1981_AggregateInterlock].
 
 #include <array>
@@ -21,7 +21,7 @@ namespace fall_n::mat {
 ///
 /// Every kind uses β₀ = ShearRetention::residual_ratio. The kinds other than `constant`
 /// start from the opening floor β_o(w) of opening_floor.
-enum class CrackShearTransferLawKind {
+enum class RetentionKind {
     /// β_floor = β₀, independent of the opening and of the closure.
     constant,
     /// β_floor = β_o(w), the exponential transition from β₀ to β_∞ as the crack opens.
@@ -36,21 +36,21 @@ enum class CrackShearTransferLawKind {
 /// Text label of each shear transfer law kind (see fall_n::util::Label).
 ///
 /// \return One row per enumerator, in value order.
-[[nodiscard]] constexpr std::array<fall_n::util::Label<CrackShearTransferLawKind>, 4> labels(CrackShearTransferLawKind) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<RetentionKind>, 4> labels(RetentionKind) noexcept
 {
-    using enum CrackShearTransferLawKind;
+    using enum RetentionKind;
     return {{{constant, "constant_residual"},
              {exponential, "opening_exponential"},
              {closure_gated, "compression_gated_opening"},
              {stirrup_floor, "stirrup_informed"}}};
 }
-static_assert(fall_n::util::is_complete(labels(CrackShearTransferLawKind{})));
+static_assert(fall_n::util::is_complete(labels(RetentionKind{})));
 
 /// Text label of a shear transfer law kind, as written to run manifests and output files.
 ///
 /// \param kind Law kind to name.
-/// \return The label of `kind` from labels(CrackShearTransferLawKind).
-[[nodiscard]] constexpr std::string_view to_string(CrackShearTransferLawKind kind) noexcept
+/// \return The label of `kind` from labels(RetentionKind).
+[[nodiscard]] constexpr std::string_view to_string(RetentionKind kind) noexcept
 {
     return fall_n::util::to_string(kind);
 }
@@ -58,13 +58,13 @@ static_assert(fall_n::util::is_complete(labels(CrackShearTransferLawKind{})));
 /// Parameters of the crack shear retention law.
 ///
 /// Every ratio is a fraction of the elastic shear modulus G. The quantities named "strain"
-/// share the unit of CrackShearTransferInput: a strain [-] for a smeared crack band, a length
+/// share the unit of CrackState: a strain [-] for a smeared crack band, a length
 /// [L] when the caller passes a displacement jump (cohesive crack). admissible clamps every
 /// field to its admissible range before use, so a caller may pass raw values.
 struct ShearRetention {
     /// Shape of the floor; the default decays with the opening.
-    CrackShearTransferLawKind kind{
-        CrackShearTransferLawKind::exponential};
+    RetentionKind kind{
+        RetentionKind::exponential};
     /// β₀, retention at zero opening, and the constant floor of the `constant` kind [-].
     double residual_ratio{0.20};
     /// β_∞, retention that the opening floor approaches at large opening [-].
@@ -105,7 +105,7 @@ struct ShearRetention {
 ///
 /// The opening, normal and cracking measures share one unit: strains [-] for a smeared crack
 /// band, lengths [L] for a cohesive crack whose caller passes the normal displacement jump.
-struct CrackShearTransferInput {
+struct CrackState {
     /// w, opening of the crack; negative values count as zero.
     double opening_strain{0.0};
     /// ε_n, signed normal measure across the crack, negative when the faces are pressed together.
@@ -185,7 +185,7 @@ admissible(
 /// \return β_o in [10⁻⁸, 1] [-].
 [[nodiscard]] inline double opening_floor(
     const ShearRetention& raw_parameters,
-    const CrackShearTransferInput& input) noexcept
+    const CrackState& input) noexcept
 {
     const auto parameters =
         admissible(raw_parameters);
@@ -219,25 +219,25 @@ admissible(
 /// \return β_floor in [10⁻⁸, 1] [-].
 [[nodiscard]] inline double retention_floor(
     const ShearRetention& raw_parameters,
-    const CrackShearTransferInput& input) noexcept
+    const CrackState& input) noexcept
 {
     const auto parameters =
         admissible(raw_parameters);
     if (parameters.kind ==
-        CrackShearTransferLawKind::constant) {
+        RetentionKind::constant) {
         return parameters.residual_ratio;
     }
 
     const double open_floor =
         opening_floor(parameters, input);
-    if (parameters.kind == CrackShearTransferLawKind::stirrup_floor) {
+    if (parameters.kind == RetentionKind::stirrup_floor) {
         // The stirrups bridge the crack whether it is open or closed, so this kind has no
         // compression gate.
         return std::min(1.0,
                         open_floor + parameters.stirrup_floor_ratio);
     }
     if (parameters.kind !=
-        CrackShearTransferLawKind::closure_gated) {
+        RetentionKind::closure_gated) {
         return open_floor;
     }
 
@@ -273,7 +273,7 @@ admissible(
 /// \return β in [10⁻⁸, 1] [-].
 [[nodiscard]] inline double retention(
     const ShearRetention& raw_parameters,
-    const CrackShearTransferInput& input) noexcept
+    const CrackState& input) noexcept
 {
     const auto parameters =
         admissible(raw_parameters);

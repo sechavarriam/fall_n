@@ -28,7 +28,7 @@ fall_n::mat::Strain<6> make_strain(double exx,
 }
 
 // Reference concrete, with the given options and shear retention.
-fall_n::mat::CyclicCrackBand3D make_a3(fall_n::mat::CyclicCrackBand3DOptions options = {},
+fall_n::mat::CyclicCrackBand3D make_a3(fall_n::mat::CrackBandOptions options = {},
                                        fall_n::mat::ShearRetention shear = {})
 {
     return fall_n::mat::CyclicCrackBand3D{
@@ -175,8 +175,8 @@ TEST_CASE("de Vree and shielded drivers give finite consistent tangents")
         auto m = make_a3(
             {.driver = mode == 0 ? fall_n::mat::EquivalentStrain::de_vree
                                  : fall_n::mat::EquivalentStrain::mazars_shielded,
-             .tangent = fall_n::mat::CyclicCrackBandConcrete3DTangentMode::
-                 AdaptiveCentralDifferenceWithSecantFallback});
+             .tangent = fall_n::mat::CrackBandTangent::
+                 central_fallback});
         auto alpha = fall_n::mat::CyclicCrackBandState{};
         m.commit(alpha, make_strain(1.0e-4, 5.0e-5, -8.0e-4, 1.0e-4,
                                     0.0, 0.0));

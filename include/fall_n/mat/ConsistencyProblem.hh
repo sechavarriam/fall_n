@@ -54,8 +54,8 @@ struct ConsistencyContext {
 /// \tparam JacobianPolicyT  models ConsistencyJacobian for ResidualPolicyT; AnalyticJacobian
 ///                          by default
 template <
-    typename ResidualPolicyT = YieldResidual,
-    typename JacobianPolicyT = AnalyticJacobian
+    typename ResidualPolicy = YieldResidual,
+    typename JacobianPolicy = AnalyticJacobian
 >
 struct ConsistencyProblem {
     /// Unknown x = Δγ [-].
@@ -66,9 +66,9 @@ struct ConsistencyProblem {
     using jacobian_type = double;
 
     /// Policy that evaluates r(Δγ).
-    [[no_unique_address]] ResidualPolicyT residual_{};
+    [[no_unique_address]] ResidualPolicy residual_{};
     /// Policy that evaluates dr/dΔγ.
-    [[no_unique_address]] JacobianPolicyT jacobian_{};
+    [[no_unique_address]] JacobianPolicy jacobian_{};
 
     /// Context type for a relation, ConsistencyContext<Relation>.
     template <typename Relation>
@@ -78,8 +78,8 @@ struct ConsistencyProblem {
     ///
     /// It is the closed-form radial-return multiplier, the root itself for linear hardening.
     template <typename Relation>
-        requires ConsistencyResidual<ResidualPolicyT, Relation> &&
-                 ConsistencyJacobian<JacobianPolicyT, ResidualPolicyT, Relation>
+        requires ConsistencyResidual<ResidualPolicy, Relation> &&
+                 ConsistencyJacobian<JacobianPolicy, ResidualPolicy, Relation>
     [[nodiscard]] double initial_guess(
         const Relation& relation,
         const context_type<Relation>& context) const
@@ -115,7 +115,7 @@ struct ConsistencyProblem {
 
     /// r(Δγ) from the residual policy at the context's trial state, α and n̂ [F/L²].
     template <typename Relation>
-        requires ConsistencyResidual<ResidualPolicyT, Relation>
+        requires ConsistencyResidual<ResidualPolicy, Relation>
     [[nodiscard]] double residual(
         const Relation& relation,
         const context_type<Relation>& context,
@@ -131,7 +131,7 @@ struct ConsistencyProblem {
 
     /// dr/dΔγ from the Jacobian policy at the context's trial state, α and n̂ [F/L²].
     template <typename Relation>
-        requires ConsistencyJacobian<JacobianPolicyT, ResidualPolicyT, Relation>
+        requires ConsistencyJacobian<JacobianPolicy, ResidualPolicy, Relation>
     [[nodiscard]] double jacobian(
         const Relation& relation,
         const context_type<Relation>& context,

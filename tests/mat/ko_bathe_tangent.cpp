@@ -93,7 +93,7 @@ TEST_CASE("the consistent tangent is the derivative of the stress over the grid"
     int flowing = 0;
     for (const GridPoint& p : grid()) {
         fall_n::mat::KoBathePlaneStress model{p.fc};
-        model.set_material_tangent_mode(fall_n::mat::Tangent::consistent);
+        model.set_tangent_mode(fall_n::mat::Tangent::consistent);
         const Eigen::Matrix3d C = model.tangent(plane_strain(p.eps));
         const Eigen::Matrix3d C_fd = finite_difference_tangent(model, p.eps, 1.0e-8);
         const double error = relative_frobenius_error(C, C_fd);
@@ -121,7 +121,7 @@ TEST_CASE("the central-difference tangent is the condensed symmetric 3D derivati
     double worst = 0.0;
     for (const GridPoint& p : grid()) {
         fall_n::mat::KoBathePlaneStress model{p.fc};
-        model.set_material_tangent_mode(fall_n::mat::Tangent::central_fd);
+        model.set_tangent_mode(fall_n::mat::Tangent::central_fd);
         const Eigen::Matrix3d C = model.tangent(plane_strain(p.eps));
 
         fall_n::mat::KoBathePlaneStress committed{p.fc};
@@ -131,7 +131,7 @@ TEST_CASE("the central-difference tangent is the condensed symmetric 3D derivati
         fall_n::mat::Strain<6> strain;
         strain.set_components(voigt);
         fall_n::mat::KoBathe3D solid{p.fc};
-        solid.set_material_tangent_mode(fall_n::mat::Tangent::consistent);
+        solid.set_tangent_mode(fall_n::mat::Tangent::consistent);
         const Eigen::Matrix<double, 6, 6> D = solid.tangent(strain);
         const Eigen::Matrix<double, 6, 6> S = 0.5 * (D + D.transpose());
         Eigen::Matrix3d reference;

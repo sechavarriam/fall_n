@@ -3,7 +3,7 @@
 /// \file
 /// Branch and mode enumerations of constitutive laws that FieldSnapshot carries to
 /// post-processing, kept apart from the laws so the snapshot does not include them:
-/// KentParkBranch [KentPark1971_FlexuralMembersConfinedConcrete], KoBathe3DSolutionMode
+/// KentParkBranch [KentPark1971_FlexuralMembersConfinedConcrete], KoBatheMode
 /// [Ko-Bathe2026_NewConcreteMaterialModel] and PeakMeasure [BazantOh1983_CrackBandConcrete].
 /// Each has a label table (fall_n/util/Label.hh) with the text written to output files.
 
@@ -19,12 +19,13 @@ namespace fall_n::mat {
 /// [KentPark1971_FlexuralMembersConfinedConcrete].
 enum class KentParkBranch : std::uint8_t {
     virgin,                     ///< no strain committed yet
-    compression_envelope,       ///< a new most compressive strain: on the compression envelope
-    compression_unload_reload,  ///< non-positive strain above the most compressive one
+    compression,       ///< a new most compressive strain: on the compression envelope
+    unload_reload,  ///< non-positive strain above the most compressive one
     tension                     ///< positive strain: on the tension envelope or cracked
 };
 
-/// Text of each KentParkBranch written to output files: the enumerator names.
+/// Text of each KentParkBranch written to output files: the enumerator names, except
+/// compression and unload_reload, which keep the texts of their former names.
 ///
 /// A static assertion checks that the table covers every enumerator.
 [[nodiscard]] constexpr std::array<fall_n::util::Label<KentParkBranch>, 4>
@@ -32,8 +33,8 @@ labels(KentParkBranch) noexcept
 {
     using enum KentParkBranch;
     return {{{virgin, "virgin"},
-             {compression_envelope, "compression_envelope"},
-             {compression_unload_reload, "compression_unload_reload"},
+             {compression, "compression_envelope"},
+             {unload_reload, "compression_unload_reload"},
              {tension, "tension"}}};
 }
 static_assert(fall_n::util::is_complete(labels(KentParkBranch{})));
@@ -41,7 +42,7 @@ static_assert(fall_n::util::is_complete(labels(KentParkBranch{})));
 /// Regime of the last stress update of the Ko–Bathe 3D law
 /// [Ko-Bathe2026_NewConcreteMaterialModel, Table 1], from the sign of the octahedral normal
 /// stress σ_o less the confinement stress σ_id of the trial.
-enum class KoBathe3DSolutionMode {
+enum class KoBatheMode {
     /// The value before any update.
     predictor,
     /// Tensile state, σ_o − σ_id ≥ 0.
@@ -52,20 +53,20 @@ enum class KoBathe3DSolutionMode {
     flow
 };
 
-/// Text of each KoBathe3DSolutionMode written to output files: predictor_only, tension,
+/// Text of each KoBatheMode written to output files: predictor_only, tension,
 /// compression_unloading and compressive_flow.
 ///
 /// A static assertion checks that the table covers every enumerator.
-[[nodiscard]] constexpr std::array<fall_n::util::Label<KoBathe3DSolutionMode>, 4>
-labels(KoBathe3DSolutionMode) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<KoBatheMode>, 4>
+labels(KoBatheMode) noexcept
 {
-    using enum KoBathe3DSolutionMode;
+    using enum KoBatheMode;
     return {{{predictor, "predictor_only"},
              {tension, "tension"},
              {unloading, "compression_unloading"},
              {flow, "compressive_flow"}}};
 }
-static_assert(fall_n::util::is_complete(labels(KoBathe3DSolutionMode{})));
+static_assert(fall_n::util::is_complete(labels(KoBatheMode{})));
 
 /// Meaning of the fracturing history pair (FieldSnapshot::peak_normal,
 /// FieldSnapshot::peak_shear) that a law exports.

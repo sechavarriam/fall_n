@@ -11,7 +11,7 @@
 #include <utility>
 
 #include <fall_n/Material.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
@@ -34,10 +34,10 @@ struct KoBatheConcrete {
     double Gf_Nmm{0.06};
     /// l_b, crack band length [L] in mm; 100 by default.
     double lb_mm{100.0};
-    /// Crack stabilization of the law; KoBathe3DCrackStabilization::stabilized_default() by
+    /// Crack stabilization of the law; CrackStabilization::stabilized_default() by
     /// default.
-    mat::KoBathe3DCrackStabilization stabilization{
-        mat::KoBathe3DCrackStabilization::stabilized_default()};
+    mat::CrackStabilization stabilization{
+        mat::CrackStabilization::stabilized_default()};
     /// Material tangent of the law; mat::Tangent::secant by default.
     /// mat::Tangent::central_fallback selects the adaptive numerical tangent.
     mat::Tangent tangent{mat::Tangent::secant};
@@ -69,7 +69,7 @@ inline constexpr mat::MenegottoPintoParameters local_steel{.E = 200000.0, .fy = 
 [[nodiscard]] inline Material<mat::Solid3D> make_concrete(const KoBatheConcrete& concrete)
 {
     mat::KoBathe3D law{parameters(concrete), concrete.stabilization, concrete.options};
-    law.set_material_tangent_mode(concrete.tangent);
+    law.set_tangent_mode(concrete.tangent);
     mat::InelasticMaterial<mat::KoBathe3D> instance{std::move(law)};
     return Material<mat::Solid3D>{instance, mat::InelasticUpdate{}};
 }

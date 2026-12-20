@@ -167,7 +167,7 @@ TEST_CASE("the tangent without a strain does not change with the history of the 
         return k;
     }();
     using Solid = Material<mat::Solid3D>;
-    check_law("J2", Solid{mat::J2PlasticMaterial3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.1, .H = 10.0}}, mat::InelasticUpdate{}},
+    check_law("J2", Solid{mat::J2Material3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.1, .H = 10.0}}, mat::InelasticUpdate{}},
               tension);
     for (const auto& strain : {tension, compression}) {
         check_law("Ko-Bathe 3D",
@@ -191,7 +191,7 @@ TEST_CASE("the tangent without a strain does not change with the history of the 
                     mat::InelasticUpdate{}},
               tension);
     check_law("linear elastic",
-              Solid{mat::ContinuumIsotropicElasticMaterial{200.0, 0.3}, mat::ElasticUpdate{}},
+              Solid{mat::ElasticMaterial3D{200.0, 0.3}, mat::ElasticUpdate{}},
               tension);
     for (const double strain : {-1.0e-4, -2.0e-3, -8.0e-3, 1.0e-2}) {
         check_law("Kent-Park", concrete(), mat::Strain<1>{strain});
@@ -361,7 +361,7 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
         Domain<3> domain;
         build_line(domain, 2, 3.2);
         const Material<mat::Timoshenko3D> section{
-            mat::TimoshenkoBeamMaterial3D{{.E = 30000.0,
+            mat::TimoshenkoMaterial3D{{.E = 30000.0,
                                           .G = 12500.0,
                                           .A = 0.25,
                                           .Iy = 5.2e-3,

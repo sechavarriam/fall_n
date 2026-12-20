@@ -12,7 +12,7 @@
 #include <fall_n/Error.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/detail/ConstitutiveState.hh>
-#include <fall_n/mat/StateStorage.hh>
+#include <fall_n/mat/StrainStorage.hh>
 
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
@@ -119,7 +119,7 @@ public:
     /// Container of the stored strain, ConstitutiveState<StatePolicy, strain_type>.
     using storage_type = detail::ConstitutiveState<StatePolicy, strain_type>;
     /// Base that holds α for a driven law. Empty for any other law.
-    using AlgorithmicStateHolderT =
+    using state_holder_type =
         detail::StateHolder<Relation>;
 
     /// Spatial dimension of the strain type.
@@ -216,7 +216,7 @@ public:
     [[nodiscard]] const auto& algorithmic_state() const noexcept
         requires DrivenLaw<Relation>
     {
-        return AlgorithmicStateHolderT::state();
+        return state_holder_type::state();
     }
 
     /// Committed internal variables α of a driven law, mutable for the stress updates and for
@@ -224,7 +224,7 @@ public:
     [[nodiscard]] auto& algorithmic_state() noexcept
         requires DrivenLaw<Relation>
     {
-        return AlgorithmicStateHolderT::state();
+        return state_holder_type::state();
     }
 
     /// Strain the storage holds. With TrialStrain a pending trial wins over the committed value.
@@ -331,7 +331,7 @@ public:
     /// Copies α and the storage and deep-copies the law, so the copy owns its own law even when
     /// other shared one.
     Instance(const Instance& other)
-        : AlgorithmicStateHolderT(static_cast<const AlgorithmicStateHolderT&>(other))
+        : state_holder_type(static_cast<const state_holder_type&>(other))
         , storage_(other.storage_)
         , law_(other.law_
             ? std::make_shared<Relation>(*other.law_)
@@ -345,8 +345,8 @@ public:
     /// Self-assignment changes nothing.
     Instance& operator=(const Instance& other) {
         if (this != &other) {
-            static_cast<AlgorithmicStateHolderT&>(*this) =
-                static_cast<const AlgorithmicStateHolderT&>(other);
+            static_cast<state_holder_type&>(*this) =
+                static_cast<const state_holder_type&>(other);
             storage_ = other.storage_;
             law_ = other.law_
                 ? std::make_shared<Relation>(*other.law_)
@@ -399,7 +399,7 @@ using CircularHistoryInelasticMaterial = CircularHistoryConstitutiveSite<R, Capa
 
 
 /// Instance of the isotropic linear elastic law for 3D solids.
-using ContinuumIsotropicElasticMaterial = ElasticMaterial<LinearElastic3D>;
+using ElasticMaterial3D = ElasticMaterial<LinearElastic3D>;
 /// Instance of the 3D cyclic crack-band concrete law.
 using ContinuumCyclicCrackBandConcreteMaterial =
     InelasticMaterial<CyclicCrackBand3D>;
@@ -407,13 +407,13 @@ using ContinuumCyclicCrackBandConcreteMaterial =
 using ContinuumFixedCrackBandConcreteMaterial =
     InelasticMaterial<FixedCrackBand3D>;
 /// Instance of the uniaxial isotropic linear elastic law.
-using UniaxialIsotropicElasticMaterial  = ElasticMaterial<UniaxialIsotropicRelation>;
+using ElasticMaterial1D  = ElasticMaterial<LinearElastic1D>;
 
 
 /// Instance of the elastic Timoshenko beam section in 3D (six generalized strains).
-using TimoshenkoBeamMaterial3D = ElasticMaterial<ElasticSection3D>;
+using TimoshenkoMaterial3D = ElasticMaterial<ElasticSection3D>;
 /// Instance of the elastic Timoshenko beam section in 2D (three generalized strains).
-using TimoshenkoBeamMaterial2D = ElasticMaterial<ElasticSection2D>;
+using TimoshenkoMaterial2D = ElasticMaterial<ElasticSection2D>;
 
 
 /// Instance of the elastic Mindlin–Reissner shell section (eight generalized strains).
@@ -421,9 +421,9 @@ using MindlinShellMaterial = ElasticMaterial<ElasticShellSection>;
 
 
 /// Instance of the J2 plasticity law for 3D solids.
-using J2PlasticMaterial3D  = InelasticMaterial<J2Plasticity<Solid3D>>;
+using J2Material3D  = InelasticMaterial<J2Plasticity<Solid3D>>;
 /// Instance of the J2 plasticity law for the uniaxial space (one strain component).
-using J2PlasticMaterial1D  = InelasticMaterial<J2Plasticity<Uniaxial>>;
+using J2Material1D  = InelasticMaterial<J2Plasticity<Uniaxial>>;
 
 
 /// Instance of the finite-strain damage law over a neo-Hookean energy, 3D.

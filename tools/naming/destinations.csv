@@ -68,7 +68,7 @@ continuum/FiniteStrainDamageLocalProblem.hh,mat/DamageProblem.hh,mat,public
 continuum/FiniteStrainDamageRelation.hh,mat/FiniteStrainDamage.hh,mat,public
 continuum/FormulationScopeAudit.hh,kin/detail/scope.hh,kin,detail
 continuum/HyperelasticModel.hh,mat/StoredEnergy.hh,mat,public
-continuum/HyperelasticRelation.hh,mat/Hyperelastic.hh,mat,public
+continuum/HyperelasticRelation.hh,mat/HyperelasticRelation.hh,mat,public
 continuum/KinematicPolicy.hh,"kin/{Formulation,Evaluation,SmallStrain,TotalLagrangian,UpdatedLagrangian,Corotational,gradients,assembly}.hh",kin,public
 continuum/StrainMeasures.hh,math/strain.hh,math,merge
 continuum/StressMeasures.hh,math/stress.hh,math,merge
@@ -121,10 +121,10 @@ materials/FiberSectionFactory.hh,rc/sections.hh,rc,merge
 materials/InternalFieldSnapshot.hh,mat/FieldSnapshot.hh,mat,public
 materials/LinealElasticMaterial.hh,mat/Instance.hh,mat,public
 materials/Material.hh,Material.hh,mat,public
-materials/MaterialBranch.hh,mat/Branch.hh,mat,public
-materials/MaterialPolicy.hh,mat/ConstitutiveSpace.hh,mat,public
+materials/MaterialBranch.hh,mat/branches.hh,mat,public
+materials/MaterialPolicy.hh,mat/spaces.hh,mat,public
 materials/MaterialState.hh,mat/detail/MaterialState.hh,mat,detail
-materials/MaterialStatePolicy.hh,mat/StateStorage.hh,mat,public
+materials/MaterialStatePolicy.hh,mat/StrainStorage.hh,mat,public
 materials/MaterialStateSerialization.hh,mat/serialize.hh,mat,public
 materials/RCSectionBuilder.hh,rc/sections.hh,rc,public
 materials/RCSectionLayout.hh,rc/ColumnSpec.hh,rc,public

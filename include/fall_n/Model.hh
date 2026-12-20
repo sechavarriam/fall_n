@@ -30,7 +30,7 @@
 #include <string>
 #include <fall_n/Domain.hh>
 #include <fall_n/Material.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/bc/traction.hh>

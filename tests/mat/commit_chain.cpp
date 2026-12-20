@@ -10,7 +10,7 @@
 #include "doctest.h"
 
 #include "tests/support/library.hh"
-#include <fall_n/mat/Hyperelastic.hh>
+#include <fall_n/mat/HyperelasticRelation.hh>
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -62,7 +62,7 @@ TEST_CASE("elastic material commit with the pass-through integrator") {
     using MatrixT = Eigen::Matrix<double, StateT::num_components,
                                           StateT::num_components>;
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     // Compute tangent at zero strain
@@ -137,7 +137,7 @@ TEST_CASE("type-erased material with plasticity commit") {
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
 
-    fall_n::mat::J2PlasticMaterial3D site{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
+    fall_n::mat::J2Material3D site{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
 
     // Type-erase through Material<>
     fall_n::Material<Policy> mat(std::move(site), fall_n::mat::InelasticUpdate{});
@@ -194,7 +194,7 @@ TEST_CASE("SNES single-step solve with commit") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
@@ -236,7 +236,7 @@ TEST_CASE("incremental solve commit chain over three steps") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
+    fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};

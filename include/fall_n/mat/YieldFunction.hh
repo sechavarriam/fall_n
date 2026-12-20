@@ -59,12 +59,12 @@ struct EquivalentYield {
     /// \param trial      effective trial state
     /// \param hardening  hardening law that gives σ_y
     /// \param state      hardening state at which σ_y is evaluated
-    template <std::size_t N, typename YieldCriterionT, typename HardeningT>
+    template <std::size_t N, typename Criterion, typename Hardening>
     [[nodiscard]] constexpr double value(
-        const YieldCriterionT& yield,
+        const Criterion& yield,
         const ElasticTrial<N>& trial,
-        const HardeningT& hardening,
-        const typename HardeningT::state_type& state) const
+        const Hardening& hardening,
+        const typename Hardening::state_type& state) const
     {
         return yield.equivalent_stress(trial) - hardening.yield_stress(state);
     }

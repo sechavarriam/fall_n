@@ -19,7 +19,7 @@ struct BeamFixture {
     fall_n::mesh::Lagrange<3, 2> element;
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<3> geom;
-    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.5, .Iy = 0.2,
+    fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.5, .Iy = 0.2,
                                                         .Iz = 0.3, .J = 0.1, .ky = 5.0 / 6.0,
                                                         .kz = 5.0 / 6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
@@ -96,7 +96,7 @@ TEST_CASE("a fiber section of one elastic material reconstructs the stresses of 
     for (const double y : {-y_f, y_f}) {
         for (const double z : {-z_f, z_f}) {
             fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, 0.25 * A,
-                                fall_n::rc::make_elastic_uniaxial_material(E));
+                                fall_n::rc::make_elastic(E));
         }
     }
     fall_n::Material<fall_n::mat::Timoshenko3D> fiber_material{
@@ -138,7 +138,7 @@ TEST_CASE("a fiber section without shear stiffness reconstructs zero shear stres
     BeamFixture fixture;
     std::vector<fall_n::mat::Fiber> fibers;
     fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.0, .z = 0.0}, 0.5,
-                        fall_n::rc::make_elastic_uniaxial_material(200.0));
+                        fall_n::rc::make_elastic(200.0));
     fall_n::Material<fall_n::mat::Timoshenko3D> fiber_material{
         fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{
             fall_n::mat::FiberSection3D{{.G = 0.0, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.1},

@@ -19,7 +19,7 @@
 namespace {
 
 using fall_n::mat::KoBathe3D;
-using fall_n::mat::KoBathe3DCrackStabilization;
+using fall_n::mat::CrackStabilization;
 using fall_n::mat::KoBatheParameters;
 using fall_n::mat::KoBathePlaneStress;
 using fall_n::mat::Strain;
@@ -117,7 +117,7 @@ TEST_CASE("the bulk moduli are continuous where sigma_o passes -2 f'c") {
 TEST_CASE("the pressure of the 3D law grows without a kink past -2 f'c") {
     // Equal triaxial compression in small committed steps. No step may change the slope of the
     // pressure by more than a small fraction of K_e.
-    KoBathe3D law{fc, KoBathe3DCrackStabilization::paper()};
+    KoBathe3D law{fc, fall_n::mat::CrackStabilization::paper()};
     const double Ke = law.parameters().Ke;
     constexpr double de = 5.0e-6;
 
@@ -245,8 +245,8 @@ TEST_CASE("tension along one direction opens one crack") {
         }
     }
     SUBCASE("3D law") {
-        for (const auto& policy : {KoBathe3DCrackStabilization::stabilized_default(),
-                                   KoBathe3DCrackStabilization::paper()}) {
+        for (const auto& policy : {fall_n::mat::CrackStabilization::stabilized_default(),
+                                   fall_n::mat::CrackStabilization::paper()}) {
             for (const Eigen::Vector3d& direction :
                  {Eigen::Vector3d{1.0, 0.0, 0.0}, Eigen::Vector3d{1.0, 2.0, 3.0},
                   Eigen::Vector3d{-2.0, 0.3, 1.0}}) {
@@ -273,8 +273,8 @@ TEST_CASE("the cracked 3D response does not depend on the axes") {
          * Eigen::AngleAxisd(-0.4, Eigen::Vector3d::UnitX())
          * Eigen::AngleAxisd(1.1, Eigen::Vector3d::UnitY()))
             .toRotationMatrix();
-    for (const auto& policy : {KoBathe3DCrackStabilization::stabilized_default(),
-                               KoBathe3DCrackStabilization::paper()}) {
+    for (const auto& policy : {fall_n::mat::CrackStabilization::stabilized_default(),
+                               fall_n::mat::CrackStabilization::paper()}) {
         KoBathe3D reference{fc, policy};
         KoBathe3D rotated{fc, policy};
         const Band band{reference.parameters()};
@@ -301,7 +301,7 @@ TEST_CASE("the cracked 3D response does not depend on the axes") {
 TEST_CASE("a second crack of the 3D law opens across the largest tension left") {
     // Crack 1 opens along x. Then ε_yy and ε_zz grow with ε_yy = 2ε_zz, so the largest stress
     // in the plane of crack 1 acts along y and crack 2 is normal to y.
-    KoBathe3D law{fc, KoBathe3DCrackStabilization::paper()};
+    KoBathe3D law{fc, fall_n::mat::CrackStabilization::paper()};
     const Band band{law.parameters()};
     Eigen::Vector3d eps = Eigen::Vector3d::Zero();
     for (int i = 1; i <= 100; ++i) {

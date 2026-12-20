@@ -1,6 +1,6 @@
 // Tests the component access of VoigtVector and of Strain and Stress for N = 1, 3 and 6.
 
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 
 #include <Eigen/Dense>
 

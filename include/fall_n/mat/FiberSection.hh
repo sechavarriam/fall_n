@@ -19,7 +19,7 @@
 
 #include <Eigen/Dense>
 
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
@@ -125,19 +125,19 @@ struct ShearTorsion {
 /// \tparam BeamPolicy  beam constitutive space mat::BeamSpace<N, Dim>: mat::Timoshenko3D (N = 6),
 ///                     mat::Timoshenko2D (N = 3) or mat::EulerBernoulli2D (N = 2). The fiber
 ///                     strain above holds for these three spaces only, and no other is accepted.
-template <typename BeamPolicy>
-    requires (std::same_as<BeamPolicy, Timoshenko3D> ||
-              std::same_as<BeamPolicy, Timoshenko2D> ||
-              std::same_as<BeamPolicy, EulerBernoulli2D>)
+template <typename Space>
+    requires (std::same_as<Space, Timoshenko3D> ||
+              std::same_as<Space, Timoshenko2D> ||
+              std::same_as<Space, EulerBernoulli2D>)
 class FiberSection {
 
 public:
     /// Constitutive space of the section, the template argument.
-    using space_type    = BeamPolicy;
+    using space_type    = Space;
     /// Generalized strain e of the section, BeamPolicy::strain_type.
-    using strain_type         = typename BeamPolicy::strain_type;
+    using strain_type         = typename Space::strain_type;
     /// Section resultants s, BeamPolicy::stress_type.
-    using stress_type         = typename BeamPolicy::stress_type;
+    using stress_type         = typename Space::stress_type;
     /// N × N section tangent D.
     using tangent_type           = Eigen::Matrix<double,
                                    strain_type::num_components,

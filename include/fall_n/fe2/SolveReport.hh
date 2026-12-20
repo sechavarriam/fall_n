@@ -20,7 +20,7 @@
 #include <fall_n/fe2/Coordinator.hh>       // LocalDomain
 #include <fall_n/rc/BondSlip.hh>
 
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/rc/detail/KoBatheConcrete.hh>
 

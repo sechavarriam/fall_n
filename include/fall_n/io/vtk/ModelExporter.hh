@@ -36,7 +36,7 @@
 
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
-#include <fall_n/mat/Branch.hh>
+#include <fall_n/mat/branches.hh>
 #include <fall_n/io/vtk/Legend.hh>
 #include <fall_n/io/vtk/detail/invariants.hh>
 #include <fall_n/io/vtk/OutputOptions.hh>
@@ -559,7 +559,7 @@ private:
         {
             const double sigma = snap.peak_normal.value();
             const double tau = snap.peak_shear.value();
-            const bool principal = snap.fracture_history_measure ==
+            const bool principal = snap.peak_measure ==
                 mat::PeakMeasure::principal_peak;
             has_principal = has_principal || principal;
             has_octahedral = has_octahedral || !principal;
@@ -2031,7 +2031,7 @@ public:
                             eps_p_buf.push_back(v);
                     }
 
-                    if (snap.has_equivalent_plastic_strain()) {
+                    if (snap.has_eps_bar_p()) {
                         has_eps_bar_p = true;
                         eps_bar_p_buf.push_back(
                             snap.eps_bar_p.value());
@@ -2347,7 +2347,7 @@ public:
                         for (double v : snap.plastic_strain.value())
                             eps_p_buf.push_back(v);
                     }
-                    if (snap.has_equivalent_plastic_strain()) {
+                    if (snap.has_eps_bar_p()) {
                         has_eps_bar_p = true;
                         eps_bar_p_buf.push_back(
                             snap.eps_bar_p.value());

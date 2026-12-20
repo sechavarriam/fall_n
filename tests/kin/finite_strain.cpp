@@ -33,7 +33,7 @@
 // element geometry of a distorted hexahedron.
 
 #include "tests/support/library.hh"
-#include <fall_n/mat/Hyperelastic.hh>
+#include <fall_n/mat/HyperelasticRelation.hh>
 
 #include "check.hh"
 #include "doctest.h"

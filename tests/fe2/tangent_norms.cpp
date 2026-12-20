@@ -23,7 +23,7 @@ namespace {
 /// coupling law and not the nonlinearity of the concrete.
 [[nodiscard]] Material<mat::Solid3D> elastic_concrete(double E, double nu)
 {
-    mat::ContinuumIsotropicElasticMaterial law{E, nu};
+    mat::ElasticMaterial3D law{E, nu};
     return Material<mat::Solid3D>{law, mat::ElasticUpdate{}};
 }
 
@@ -202,7 +202,7 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
                                     fe2::Materials{.concrete = elastic_concrete(25742.96, 0.2)},
                                     ".",
                                     {.bond = {.penalty = 1.0e3,
-                                              .law = {.bond_slip_regularization = bond_slip,
+                                              .law = {.saturating = bond_slip,
                                                       .slip_scale = 1.0e-12,
                                                       .residual_ratio = 0.0}},
                                      .tangent = {.correction = fe2::Correction::none,

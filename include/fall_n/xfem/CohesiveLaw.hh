@@ -79,7 +79,7 @@ struct CohesiveParameters {
     /// are lengths here. The default (exponential, with zero ratios) gives
     /// β_s = max(1 − d, residual_shear), floored at 10⁻⁸.
     mat::ShearRetention shear_retention{
-        .kind = mat::CrackShearTransferLawKind::
+        .kind = mat::RetentionKind::
             exponential,
         .residual_ratio = 0.0,
         .large_opening_ratio = 0.0,
@@ -415,7 +415,7 @@ shear_slope(
     double open_floor = parameters.residual_ratio;
     Eigen::Vector3d open_floor_grad = Eigen::Vector3d::Zero();
     if (parameters.kind !=
-        mat::CrackShearTransferLawKind::constant &&
+        mat::RetentionKind::constant &&
         opening > 0.0 &&
         std::abs(parameters.large_opening_ratio -
                  parameters.residual_ratio) > 1.0e-14) {
@@ -434,7 +434,7 @@ shear_slope(
     double floor = open_floor;
     Eigen::Vector3d floor_gradient = open_floor_grad;
     if (parameters.kind ==
-        mat::CrackShearTransferLawKind::stirrup_floor) {
+        mat::RetentionKind::stirrup_floor) {
         // The stirrup contribution is a constant added to the open floor
         // and the sum is capped at one. Below the cap the floor keeps the
         // slope of the open floor, and on the cap it is flat.
@@ -448,7 +448,7 @@ shear_slope(
         }
     }
     if (parameters.kind ==
-            mat::CrackShearTransferLawKind::
+            mat::RetentionKind::
                 closure_gated &&
         split.opening < 0.0) {
         const double reference_floor =

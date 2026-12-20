@@ -4,7 +4,7 @@
 /// Umbrella header of fall_n::mat, constitutive spaces, laws, instances, stress updates and
 /// fiber sections. It declares nothing itself.
 
-#include <fall_n/mat/Branch.hh>
+#include <fall_n/mat/branches.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/YieldCriterion.hh>
 #include <fall_n/mat/AssociatedFlow.hh>
@@ -18,7 +18,7 @@
 #include <fall_n/mat/VoigtVector.hh>
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/mat/Stress.hh>
-#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/mat/LinearSolver.hh>
@@ -35,7 +35,7 @@
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/StoredEnergy.hh>
-#include <fall_n/mat/Hyperelastic.hh>
+#include <fall_n/mat/HyperelasticRelation.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
 #include <fall_n/mat/FixedCrackBand3D.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
@@ -44,7 +44,7 @@
 #include <fall_n/mat/VonMises.hh>
 #include <fall_n/mat/YieldFunction.hh>
 #include <fall_n/mat/Plasticity.hh>
-#include <fall_n/mat/StateStorage.hh>
+#include <fall_n/mat/StrainStorage.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/KoBatheParameters.hh>

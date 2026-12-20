@@ -108,7 +108,7 @@ int run() {
     const MenegottoPinto steel_law{{.E = E, .fy = fy, .b = b, .R0 = R0, .cR1 = cR1, .cR2 = cR2}};
     const KentPark concrete_law{{.fc = fc, .ft = ft, .softening = 10.0}};
     KoBathe3D solid_law{fc};
-    solid_law.set_material_tangent_mode(fall_n::mat::Tangent::consistent);
+    solid_law.set_tangent_mode(fall_n::mat::Tangent::consistent);
 
     // Material points, each built from a copy of its law: an instance of the law, which keeps
     // the committed history, and the update that commits it. The space of the point comes from

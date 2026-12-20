@@ -39,7 +39,7 @@
 #include <fall_n/mat/PointProblem.hh>
 #include <fall_n/mat/ReturnMapping.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
-#include <fall_n/mat/StateStorage.hh>
+#include <fall_n/mat/StrainStorage.hh>
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/YieldCriterion.hh>
 #include <fall_n/mat/sample_curve.hh>

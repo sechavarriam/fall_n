@@ -54,7 +54,7 @@
 // ── Project headers ───────────────────────────────────────────────────────────
 
 #include "tests/support/library.hh"
-#include <fall_n/mat/Hyperelastic.hh>  // SVKRelation, NeoHookeanRelation
+#include <fall_n/mat/HyperelasticRelation.hh>  // SVKRelation, NeoHookeanRelation
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -166,7 +166,7 @@ static void test_1_gmsh_small_strain_linear() {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
-    fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+    fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
@@ -389,7 +389,7 @@ static void test_7_gmsh_j2_small_strain() {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
-    fall_n::mat::J2PlasticMaterial3D j2_inst{{.E = E_modulus, .nu = nu_poisson, .sigma_y = sigma_y0,
+    fall_n::mat::J2Material3D j2_inst{{.E = E_modulus, .nu = nu_poisson, .sigma_y = sigma_y0,
                                               .H = H_hardening}};
     fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 
@@ -433,7 +433,7 @@ static void test_8_gmsh_tl_j2_incremental() {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
-    fall_n::mat::J2PlasticMaterial3D j2_inst{{.E = E_modulus, .nu = nu_poisson, .sigma_y = sigma_y0,
+    fall_n::mat::J2Material3D j2_inst{{.E = E_modulus, .nu = nu_poisson, .sigma_y = sigma_y0,
                                               .H = H_hardening}};
     fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 
@@ -472,7 +472,7 @@ static void test_9_elastic_vs_plastic() {
         fall_n::Domain<DIM> D;
         fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
-        fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+        fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
         fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
@@ -491,7 +491,7 @@ static void test_9_elastic_vs_plastic() {
         fall_n::Domain<DIM> D;
         fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
-        fall_n::mat::J2PlasticMaterial3D j2_inst{{.E = E_modulus, .nu = nu_poisson,
+        fall_n::mat::J2Material3D j2_inst{{.E = E_modulus, .nu = nu_poisson,
                                                   .sigma_y = sigma_y0, .H = H_hardening}};
         fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 

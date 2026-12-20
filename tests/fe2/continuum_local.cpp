@@ -503,17 +503,17 @@ TEST_CASE_FIXTURE(QuietSolvers, "crack summary reports a missing damage scalar a
     // attempted crack summary preserves cracked GP counts
     CHECK(attempted.num_cracked_points == summary.num_cracked_points);
     // crack summary does not invent a scalar damage metric for Ko-Bathe 3D
-    CHECK(!summary.damage_scalar_available);
+    CHECK(!summary.has_damage);
     // missing scalar damage is encoded as NaN rather than zero
     CHECK(std::isnan(summary.max_damage_scalar));
     if (summary.num_cracks > 0) {
         // when cracks are recorded, crack summary exposes fracture-history invariants
-        CHECK(summary.fracture_history_available);
+        CHECK(summary.has_history);
         // fracture-history shear invariant remains non-negative
-        CHECK(summary.max_tau_o_max >= 0.0);
+        CHECK(summary.max_peak_shear >= 0.0);
     } else {
         // without recorded cracks, fracture-history aggregates stay absent
-        CHECK(!summary.fracture_history_available);
+        CHECK(!summary.has_history);
     }
 }
 
@@ -712,7 +712,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe concrete maps fracture energy and leng
         .ft_ratio = 0.08,
         .Gf_Nmm = 0.11,
         .lb_mm = 180.0,
-        .stabilization = mat::KoBathe3DCrackStabilization::paper()};
+        .stabilization = mat::CrackStabilization::paper()};
     const auto& paper_stab = paper_like.stabilization;
     // the concrete can request the paper-reference normal crack retention
     CHECK(std::abs(paper_stab.eta_N - mat::KoBatheParameters::eta_N) < 1.0e-12);
