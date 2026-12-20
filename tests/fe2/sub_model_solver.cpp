@@ -29,7 +29,7 @@ fall_n::Material<fall_n::mat::Solid3D> elastic_concrete(double E, double nu)
 
 } // namespace
 
-// ── Helper: build a simple ElementKinematics for an axis-aligned beam ─────────
+// ── Helper: build a simple fe2::BeamEnds for an axis-aligned beam ─────────
 
 static fall_n::fe2::BeamEnds make_axial_ek(std::size_t id, double u_axial_A, double u_axial_B)
 {
@@ -60,7 +60,7 @@ static fall_n::fe2::BeamEnds make_axial_ek(std::size_t id, double u_axial_A, dou
     return ek;
 }
 
-// ── Helper: build a MultiscaleCoordinator with one sub-model ─────────────────
+// ── Helper: build a fe2::Coordinator with one sub-model ─────────────────
 //
 //  Uses the smallest mesh that still demonstrates correctness: 2×2×4 elements.
 //  The caller must keep the returned coordinator alive for the duration of
@@ -130,7 +130,7 @@ TEST_CASE("to_beam_local_stress with a 90 degree rotation swaps the normal stres
     CHECK((sig_out.tail<3>()).norm() < tol_tight);
 }
 
-//  A SubModelSolverResult with only shear stresses: Vy = A·τ_xy, Vz = A·τ_xz, N = 0.
+//  A fe2::SolveReport with only shear stresses: Vy = A·τ_xy, Vz = A·τ_xz, N = 0.
 TEST_CASE("homogenize computes Vy and Vz from the shear stresses")
 {
     const double W = 0.25;

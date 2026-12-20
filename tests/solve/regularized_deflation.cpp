@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests branch selection by deflation in RegularizedNewtonContinuation on a one-DOF cubic.
+// Tests branch selection by deflation in solve::RegularizedNewton on a one-DOF cubic.
 //
 // The backend R(u) = (u-1)(u-2)(u-4) has stable roots at u = 1 and u = 4 (R' > 0) and an
 // unstable one at u = 2. Plain continuation from u0 = 3.8 lands on root 4; with root 4
 // registered as spurious, deflation must escape it and settle on another root. The
-// default (NoDeflation) path and the capture_state()/restore_state() round trip are
+// default (NoDeflation) path and the checkpoint()/restore() round trip are
 // checked as well.
 
 #include <fall_n/solve/RegularizedNewton.hh>
@@ -48,7 +48,7 @@ double cubic(double u)
 }
 
 // Toy 1-DOF continuation backend: a fixed cubic residual (control is inert, so
-// advance() is a root find). Models ContinuationBackend.
+// advance() is a root find). Models solve::Backend.
 struct CubicBackend {
     [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const
     {
@@ -115,8 +115,8 @@ TEST_CASE("deflation escapes a registered spurious root")
     fall_n::solve::RegularizedNewton<CubicBackend, fall_n::solve::LevenbergMarquardt,
                                      fall_n::solve::PowerDeflation>
         solver(CubicBackend{}, make_options(), fall_n::solve::LevenbergMarquardt{},
-               fall_n::solve::PowerDeflation{/*power=*/2.0, /*shift=*/1.0,
-                                             /*tau_max=*/50.0});
+               fall_n::solve::PowerDeflation{/*power=*/2.0, /*offset=*/1.0,
+                                             /*max_factor=*/50.0});
     seed(solver, 3.8);
     Vec root4 = nullptr;
     VecCreateSeq(PETSC_COMM_SELF, 1, &root4);

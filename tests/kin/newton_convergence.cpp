@@ -4,9 +4,9 @@
 // Tests element-level Newton-Raphson convergence of the finite-strain pipeline with consistent tangents.
 //
 // The solver works on element DOFs through gradient-based APIs (Eigen only, no PETSc,
-// no ElementGeometry):
+// no mesh::Cell):
 //
-//   KinematicPolicy → TotalLagrangian::evaluate_from_gradients → F, E, B_NL
+//   KinematicPolicy → TotalLagrangian::evaluate → F, E, B_NL
 //   HyperelasticModel → S(E), ℂ(E)
 //   f_int = Bᵀ S,   K_mat = Bᵀ ℂ B,   K_σ = geometric stiffness
 //   Newton:  K_ff · Δu = −R_f   (DOF-partitioned)

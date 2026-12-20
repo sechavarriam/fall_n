@@ -126,7 +126,7 @@ TEST_CASE("stress and strain reconstruction on the section")
 }
 
 // =============================================================================
-//  displacement_at_global_point projects correctly
+//  fe2::displacement_at projects correctly
 // =============================================================================
 
 TEST_CASE("displacement at a global point projects onto the section")
@@ -143,13 +143,13 @@ TEST_CASE("displacement at a global point projects onto the section")
     Eigen::Vector3d P{1.0, 0.3, 0.0};
     auto u_gp = fall_n::fe2::displacement_at(kin, P);
 
-    // Should equal section_displacement_at(kin, 0.3, 0.0)
+    // Should equal fe2::displacement_at(kin, 0.3, 0.0)
     auto u_ref = fall_n::fe2::displacement_at(kin, 0.3, 0.0);
     CHECK((u_gp - u_ref).norm() < tol);
 }
 
 // =============================================================================
-//  compute_boundary_displacements maps to continuum nodes
+//  fe2::boundary_values maps to continuum nodes
 // =============================================================================
 
 TEST_CASE("boundary displacements map to continuum nodes")
@@ -205,7 +205,7 @@ TEST_CASE("boundary displacements map to continuum nodes")
 // =============================================================================
 //
 //  Exercises the composition of a beam block (the deleted build_beam_submodel):
-//    BoxSpec::along → make_box → compute_boundary_displacements
+//    BoxSpec::along → make_box → fe2::boundary_values
 //  using manually constructed SectionKinematics (no real beam solve).
 //
 //  Beam: cantilever along global X, L=2, section 0.3×0.5.

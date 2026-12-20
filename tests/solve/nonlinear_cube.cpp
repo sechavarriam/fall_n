@@ -127,7 +127,7 @@ static double linf_relative_error(const std::vector<double>& a, const std::vecto
 }
 
 /// Apply a uniform z-traction tz = total_force / A_face on the z=1 face.
-/// create_boundary_from_plane finds the nodes on z=L_cube and the traction is
+/// add_faces_on_plane finds the nodes on z=L_cube and the traction is
 /// distributed by consistent surface integration (quad9). The guard avoids
 /// creating the boundary twice on the same Domain.
 template <typename ModelType>
@@ -225,7 +225,7 @@ TEST_CASE("Gauss point strains and stresses of the reference case")
     fall_n::NonlinearAnalysis nl{M};
     nl.solve();
 
-    // update_elements_state is called inside solve; call again for safety
+    // update_strains is called inside solve; call again for safety
     M.update_strains();
 
     // Expected values for uniaxial tension (away from clamped face)

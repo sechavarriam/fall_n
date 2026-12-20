@@ -411,7 +411,7 @@ TEST_CASE("uncommitted trials leave the cyclic state unchanged")
     auto sig_before = stress_scalar(steel.stress(trial_strain));
 
     // A trial step without commit leaves the probe response unchanged
-    // (compute_response is read-only on the committed state).
+    // (stress is read-only on the committed state).
     fall_n::mat::Strain<1> trial;
     trial.set_components(5.0 * ey);
     [[maybe_unused]] auto _ = steel.stress(trial);

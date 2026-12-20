@@ -518,7 +518,7 @@ TEST_CASE("PVD writer")
 
 TEST_CASE("damping assemblers and mass method concepts")
 {
-    // DampingAssembler is a callable
+    // solve::Damping is a callable
     fall_n::solve::Damping da = fall_n::solve::Rayleigh{.alpha_M = 1.0, .beta_K = 0.001};
     CHECK(static_cast<bool>(da));
 

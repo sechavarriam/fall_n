@@ -20,7 +20,7 @@
 static constexpr std::size_t dim = 3;
 
 // =============================================================================
-//  TrialCommittedState storage semantics
+//  mat::TrialStrain storage semantics
 // =============================================================================
 
 TEST_CASE("trial committed state semantics")

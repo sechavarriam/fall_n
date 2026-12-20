@@ -92,7 +92,7 @@ static void check(bool cond, const char* msg)
     }
 }
 
-/// Extract full local solution vector from model's state_vector().
+/// Extract full local solution vector from model's displacement().
 static std::vector<double> extract_solution(auto& model)
 {
     const PetscScalar* arr;
@@ -123,7 +123,7 @@ static constexpr double face_area = 10.0 * 10.0; // = 100
 /// Apply distributed uniaxial tension (in z-direction) on z = 10 face.
 /// Uses consistent nodal forces from surface Gauss quadrature:
 ///   f_I = ∫_Γ N_I(ξ,η) · t · dA
-/// The surface elements are created at runtime via create_boundary_from_plane
+/// The surface elements are created at runtime via add_faces_on_plane
 /// because the mesh only has surface elements on z = 0 ("Fixed").
 template <typename ModelType>
 static void apply_z_traction(ModelType& M, double total_force)

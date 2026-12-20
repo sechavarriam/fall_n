@@ -243,7 +243,7 @@ TEST_CASE("a tangent outside its domain stops SNES without an exception")
 
 TEST_CASE("a domain error without a SNES is kept and raised again")
 {
-    // The residual evaluated directly from C++ (evaluate_residual_at) has no
+    // The residual evaluated directly from C++ (assemble_residual) has no
     // SNES to report to: the caller receives the DomainError.
     CHECK(fall_n::petsc::guard(SNES{nullptr}, [] {
               throw fall_n::DomainError("strain outside the law's domain");

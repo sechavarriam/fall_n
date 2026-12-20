@@ -50,7 +50,7 @@ void create_unit_cube(fall_n::Domain<dim>& D)
     D.build();
 }
 
-/// Extract full local solution vector from a model's state_vector().
+/// Extract full local solution vector from a model's displacement().
 std::vector<double> extract_solution(auto& model)
 {
     const PetscScalar* arr;

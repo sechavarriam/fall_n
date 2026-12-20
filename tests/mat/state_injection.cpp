@@ -123,7 +123,7 @@ TEST_CASE("type-erased state injection through Material")
     }
     const auto state = raw_steel.state();
 
-    // A type-erased Material<UniaxialMaterial> built from a fresh steel.
+    // A type-erased Material<mat::Uniaxial> built from a fresh steel.
     fall_n::Material<fall_n::mat::Uniaxial> mat{
         fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{
             {.E = 200000.0, .fy = 420.0, .b = 0.01}},

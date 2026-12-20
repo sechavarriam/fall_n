@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests for FixedCrackBandConcrete3D: compression envelope, crack onset, fixed crack
+// Tests for mat::FixedCrackBand3D: compression envelope, crack onset, fixed crack
 // normals, shear degradation, crack closure and rotation back to global axes.
 
 #include <fall_n/mat/Law.hh>

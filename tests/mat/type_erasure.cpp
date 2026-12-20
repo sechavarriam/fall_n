@@ -156,13 +156,13 @@ TEST_CASE("elastic material through ElasticUpdate")
     eps.set_strain(
         (Eigen::Vector<double, 6>() << 0.001, -0.0003, -0.0003, 0.0, 0.0, 0.0).finished());
 
-    // Test compute_response through type-erasure → Strategy → Relation
+    // Test stress through type-erasure → Strategy → Relation
     auto sigma = mat.stress(eps);
 
     // Verify: σ = C·ε (the Strategy should not alter the result)
     auto C = mat.tangent();
     Eigen::Vector<double, 6> sigma_expected = C * eps.components();
-    // compute_response must equal C * eps for elastic material
+    // stress must equal C * eps for elastic material
     CHECK(approx_equal(sigma.components(), sigma_expected));
 
     // tangent(ε) must equal C() for elastic material
@@ -176,7 +176,7 @@ TEST_CASE("elastic material through ElasticUpdate")
     // State management through type-erasure
     mat.set_strain(eps);
     const auto& state = mat.strain();
-    // state must be updated after update_state
+    // state must be updated after set_strain
     CHECK(approx_equal(state.components(), eps.components()));
 }
 
@@ -549,7 +549,7 @@ TEST_CASE("constitutive state storage policies")
         history.push(eps_b);
         // HistoryState must preserve the full explicit history
         CHECK(history.size() == 2);
-        // HistoryState current_value must return the latest stored state
+        // HistoryState current must return the latest stored state
         CHECK(approx_equal(history.current().components(), eps_b.components()));
     }
 
@@ -562,13 +562,13 @@ TEST_CASE("constitutive state storage policies")
         eps_c.set_strain((Eigen::Vector<double, 6>() << 0.003, 0.0, 0.0, 0.0, 0.0, 0.0).finished());
         storage.push_back(eps_c);
 
-        // CircularHistoryStorage must keep a fixed-size window
+        // mat::detail::RingBuffer must keep a fixed-size window
         CHECK(storage.size() == 2);
-        // CircularHistoryStorage must overwrite the oldest sample after wrap-around
+        // mat::detail::RingBuffer must overwrite the oldest sample after wrap-around
         CHECK(approx_equal(storage[0].components(), eps_b.components()));
-        // CircularHistoryStorage logical order must remain oldest-to-newest
+        // mat::detail::RingBuffer logical order must remain oldest-to-newest
         CHECK(approx_equal(storage[1].components(), eps_c.components()));
-        // CircularHistoryStorage back() must expose the latest sample
+        // mat::detail::RingBuffer back() must expose the latest sample
         CHECK(approx_equal(storage.back().components(), eps_c.components()));
     }
 
@@ -584,11 +584,11 @@ TEST_CASE("constitutive state storage policies")
         state.push(eps_b);
         state.push(eps_c);
 
-        // CircularHistoryPolicy must expose the bounded window through MaterialState
+        // mat::StrainRing must expose the bounded window through MaterialState
         CHECK(state.size() == 2);
-        // MaterialState with CircularHistoryPolicy must keep the most recent window
+        // MaterialState with mat::StrainRing must keep the most recent window
         CHECK(approx_equal(state[0].components(), eps_b.components()));
-        // MaterialState with CircularHistoryPolicy must preserve logical ordering
+        // MaterialState with mat::StrainRing must preserve logical ordering
         CHECK(approx_equal(state[1].components(), eps_c.components()));
     }
 
@@ -600,36 +600,36 @@ TEST_CASE("constitutive state storage policies")
         // TrialStorage update must stage a trial value
         CHECK(state.has_trial());
         state.commit();
-        // TrialStorage commit_trial must promote the staged value
+        // TrialStorage commit must promote the staged value
         CHECK(approx_equal(state.committed().components(), eps_a.components()));
     }
 
     {
         fall_n::mat::detail::MaterialState<fall_n::mat::TrialStrain, fall_n::mat::Strain<6>> state;
-        // TrialCommittedState must start without a staged trial state
+        // mat::TrialStrain must start without a staged trial state
         CHECK(!state.has_trial());
 
         state.push(eps_a);
-        // TrialCommittedState update must stage a trial value
+        // mat::TrialStrain update must stage a trial value
         CHECK(state.has_trial());
-        // current_value must expose the trial state while it is staged
+        // current must expose the trial state while it is staged
         CHECK(approx_equal(state.current().components(), eps_a.components()));
         // trial_value_p must be valid while a trial state is staged
         CHECK(state.trial_value_p() != nullptr);
 
         state.revert();
-        // revert_trial must discard the staged trial state
+        // revert must discard the staged trial state
         CHECK(!state.has_trial());
-        // after revert_trial the state must return to the committed value
+        // after revert the state must return to the committed value
         CHECK(approx_equal(state.current().components(), Eigen::Vector<double, 6>::Zero()));
 
         state.push(eps_b);
         state.commit();
-        // commit_trial must clear the staged trial state
+        // commit must clear the staged trial state
         CHECK(!state.has_trial());
-        // commit_trial must promote the trial state to committed state
+        // commit must promote the trial state to committed state
         CHECK(approx_equal(state.current().components(), eps_b.components()));
-        // committed_value must expose the last accepted constitutive state
+        // committed must expose the last accepted constitutive state
         CHECK(approx_equal(state.committed().components(), eps_b.components()));
     }
 
@@ -640,7 +640,7 @@ TEST_CASE("constitutive state storage policies")
         mat.set_strain(eps_b);
         // Default inelastic constitutive sites retain only the latest committed state
         CHECK(approx_equal(mat.strain().components(), eps_b.components()));
-        // MaterialInstance::constitutive_state must expose the semantic state object
+        // mat::Instance::storage must expose the semantic state object
         CHECK(approx_equal(mat.storage().current().components(), eps_b.components()));
     }
 
@@ -663,7 +663,7 @@ TEST_CASE("constitutive state storage policies")
         mat.set_strain(eps_c);
         // Circular-history constitutive sites must expose the latest committed sample
         CHECK(approx_equal(mat.strain().components(), eps_c.components()));
-        // MaterialInstance::constitutive_state must preserve bounded history metadata
+        // mat::Instance::storage must preserve bounded history metadata
         CHECK(mat.storage().size() == 2);
         // Circular-history constitutive state must retain the most recent bounded window
         CHECK(approx_equal(mat.storage()[0].components(), eps_b.components()));

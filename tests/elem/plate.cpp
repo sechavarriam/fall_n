@@ -54,7 +54,7 @@ constexpr double young = 1.0e6;
 constexpr double poisson = 0.3;
 constexpr double pressure = 1.0;
 
-// Shear correction factor of MindlinShellSection (its default).
+// Shear correction factor of mat::ElasticShellSection (its default).
 constexpr double shear_factor = 5.0 / 6.0;
 
 // a / t = 100: thin enough that Kirchhoff theory applies to 0.05 %.

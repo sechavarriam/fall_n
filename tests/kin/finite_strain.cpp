@@ -32,7 +32,7 @@
 //
 // tests/kin/total_lagrangian.cpp, tests/kin/updated_lagrangian.cpp and
 // tests/mat/hyperelastic.cpp check the same formulas through the gradient-level API on
-// unit tetrahedra; this file runs them through ContinuumElement, Material<> and the
+// unit tetrahedra; this file runs them through elem::Continuum, Material<> and the
 // element geometry of a distorted hexahedron.
 
 #include "tests/support/library.hh"
@@ -243,7 +243,7 @@ const Vec3 translation(0.1, -0.2, 0.3);
 // ── Elements ────────────────────────────────────────────────────────────────────
 
 // Hex8 corners in tensor-product order (x fastest), the local order of
-// LagrangeElement<3, 2, 2, 2>.
+// mesh::Lagrange<3, 2, 2, 2>.
 using Corners = std::array<Vec3, 8>;
 
 Corners box_corners()
@@ -295,7 +295,7 @@ Eigen::VectorXd nodal_motion(const fall_n::mesh::Cell<3>& g, const Mat3& F, cons
 }
 
 // Stress the material point returns for the kinematics the element evaluates at point gp:
-// the same calls ContinuumElement::compute_internal_force_vector makes.
+// the same calls elem::Continuum::internal_force makes.
 template <typename Policy>
 Voigt point_stress(SolidElement<Policy>& elem, std::size_t gp, const Eigen::VectorXd& u)
 {
@@ -701,8 +701,8 @@ TEST_CASE("updated Lagrangian block recovers the homogeneous state and reports e
 }
 
 // The updated Lagrangian policy stores the Almansi strain, which the law does not take as
-// its argument. Model::capture_state reports the stress the element assembles with, sigma,
-// from the current configuration (ContinuumElement::reported_stress). Evaluating the law at
+// its argument. Model::snapshot reports the stress the element assembles with, sigma,
+// from the current configuration (elem::Continuum::reported_stress). Evaluating the law at
 // the stored strain would report S(e), neither sigma nor S, and NaN for the neo-Hookean law,
 // where 2 e + I is not positive definite for this motion.
 TEST_CASE("updated Lagrangian model state reports the Cauchy stress")

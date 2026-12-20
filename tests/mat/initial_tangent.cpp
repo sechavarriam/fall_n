@@ -14,7 +14,7 @@
 // A Kent-Park fiber that has committed a compressive strain has no stiffness at zero strain
 // (the gap behind the residual strain), so reading the tangent there loses the concrete.
 //
-// Elements: the stiffness that inject_K adds is compared before and after a commit, entry by
+// Elements: the stiffness that add_K adds is compared before and after a commit, entry by
 // entry. A corotational element also has to return to its reference frame.
 
 #include <array>

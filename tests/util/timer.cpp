@@ -92,7 +92,7 @@ TEST_CASE("scoped timer accumulates wall-clock time")
 }
 
 // =============================================================================
-//  StopWatch manual start/stop
+//  util::Stopwatch manual start/stop
 // =============================================================================
 
 TEST_CASE("stopwatch start, stop and reset")
@@ -118,7 +118,7 @@ TEST_CASE("stopwatch start, stop and reset")
 }
 
 // =============================================================================
-//  AnalysisTimer phase tracking
+//  util::Timer phase tracking
 // =============================================================================
 
 TEST_CASE("analysis timer tracks named phases")

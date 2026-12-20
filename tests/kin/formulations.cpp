@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Tests the kinematic policies (SmallStrain, TotalLagrangian, Corotational) through their
-// gradient-based (_from_gradients) API, which depends only on Eigen, plus their compile-time
-// traits and the concepts that admit a formulation in an element.
+// gradient-based b_matrix and evaluate overloads, which depend only on Eigen, plus their
+// compile-time traits and the concepts that admit a formulation in an element.
 //
 // The random displacements come from one seeded generator shared by the test cases, so the
 // values each case sees depend on running the cases in file order (the doctest default).

@@ -15,7 +15,7 @@
 
 using namespace fall_n::geom;
 
-// ── 1D cells: LagrangianCell<2> (linear) and <3> (quadratic) ─────────────
+// ── 1D cells: geom::LagrangeCell<2> (linear) and <3> (quadratic) ─────────
 TEST_CASE("1D sub-entity counts")
 {
     using Cell2 = LagrangeCell<2>;
@@ -52,7 +52,7 @@ TEST_CASE("1D face node indices")
     CHECK(f1.indices[0] == 1);
 }
 
-// ── 2D cells: LagrangianCell<2,2> (Q4) and <3,3> (Q9) ───────────────────
+// ── 2D cells: geom::LagrangeCell<2,2> (Q4) and <3,3> (Q9) ───────────────
 TEST_CASE("2D sub-entity counts")
 {
     using Q4 = LagrangeCell<2, 2>;
@@ -107,7 +107,7 @@ TEST_CASE("2D face node indices")
     CHECK(f3.indices[1] == 3);
 }
 
-// ── 3D Hex8: LagrangianCell<2,2,2> – cross-check with Domain.hh tables ──
+// ── 3D Hex8: geom::LagrangeCell<2,2,2> – cross-check with Domain.hh tables ──
 TEST_CASE("Hex8 sub-entity counts")
 {
     using Hex8 = LagrangeCell<2, 2, 2>;
@@ -147,7 +147,7 @@ TEST_CASE("Hex8 faces match the Domain.hh tables")
     }
 }
 
-// ── 3D Hex27: LagrangianCell<3,3,3> – cross-check with Domain.hh ────────
+// ── 3D Hex27: geom::LagrangeCell<3,3,3> – cross-check with Domain.hh ────
 TEST_CASE("Hex27 sub-entity counts")
 {
     using Hex27 = LagrangeCell<3, 3, 3>;
@@ -269,7 +269,7 @@ TEST_CASE("Hex8 vertices")
     CHECK(v7.indices[0] == 7);
 }
 
-// ── Non-uniform cell: LagrangianCell<2,3> ───────────────────────────────
+// ── Non-uniform cell: geom::LagrangeCell<2,3> ───────────────────────────
 TEST_CASE("non-uniform 2x3 cell")
 {
     using Cell = LagrangeCell<2, 3>;

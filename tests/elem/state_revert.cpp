@@ -153,17 +153,17 @@ TEST_CASE("FEM_Element forwards the local linearization API")
     const auto K_e = fe.K_T(u_e);
     const auto& dofs = fe.dofs();
 
-    // extract_element_dofs()
+    // gather()
     REQUIRE(u_e.size() == 2);
     CHECK(std::abs(u_e[0] - 1.0) < 1.0e-14);
-    // compute_internal_force_vector()
+    // internal_force()
     REQUIRE(f_e.size() == 2);
     CHECK(std::abs(f_e[1] - 4.0) < 1.0e-14);
     // compute_tangent_stiffness_matrix()
     REQUIRE(K_e.rows() == 2);
     REQUIRE(K_e.cols() == 2);
     CHECK(std::abs(K_e(0, 0) - 1.0) < 1.0e-14);
-    // get_dof_indices()
+    // dofs()
     REQUIRE(dofs.size() == 2);
     CHECK(dofs[1] == 1);
 }
@@ -226,7 +226,7 @@ TEST_CASE("Material revert through type erasure")
     CHECK(diff < 1e-14);
 
     // J2 plasticity: revert() reverts the constitutive state carrier
-    // (TrialCommittedState) even where the relation's internal hardening
+    // (mat::TrialStrain) even where the relation's internal hardening
     // histories are not revertible; the call must not fail.
     double E = 200.0, nu = 0.3, sigma_y = 0.5, H = 10.0;
     fall_n::mat::J2Material3D plastic_site{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
@@ -263,7 +263,7 @@ TEST_CASE("elastic material revert is a no-op")
 }
 
 // =============================================================================
-//  Commit and revert chain on ContinuumElement
+//  Commit and revert chain on elem::Continuum
 // =============================================================================
 
 TEST_CASE("ContinuumElement commit and revert chain")

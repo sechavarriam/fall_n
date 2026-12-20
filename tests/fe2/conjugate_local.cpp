@@ -941,7 +941,7 @@ void test_dual_loop()
 
 // Shear distortion of the span at mid-span, measured on the displacement
 // field that the boundary conditions impose on the faces
-// (section_displacement_at): gamma_xz = d u_x / d z + d u_z / d x.
+// (fe2::displacement_at): gamma_xz = d u_x / d z + d u_z / d x.
 [[nodiscard]] double midspan_shear_distortion(const fe2::SectionKinematics& a,
                                               const fe2::SectionKinematics& b)
 {

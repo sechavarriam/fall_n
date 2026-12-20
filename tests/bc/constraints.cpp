@@ -6,7 +6,7 @@
 //
 // The constraint, solve and capture cases read the Gmsh mesh tests/data/beam_box.msh
 // (30 x 6 x 3 Hex8, generated from beam_box.geo); the prescribed-field case builds its own
-// block with make_prismatic_domain.
+// block with mesh::make_box.
 
 #include "tests/support/library.hh"
 

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests for section::SectionGeometry and MaterialSection.
+// Tests for the section shapes of geom (geom::SectionShape) and elem::MaterialSection.
 
 #include <cmath>
 #include <numbers>
@@ -28,7 +28,7 @@
     } while (false)
 
 // ============================================================================
-//  SectionGeometry tests
+//  Section shape tests
 // ============================================================================
 
 TEST_CASE("rectangular section area")

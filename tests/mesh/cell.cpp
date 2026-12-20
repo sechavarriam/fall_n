@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests ElementGeometry: embedded topology, integration and quadrature order, copies, and MITC4 shell stiffness.
+// Tests mesh::Cell: embedded topology, integration and quadrature order, copies, and MITC4 shell stiffness.
 
 #include <cmath>
 #include <cstddef>
@@ -39,12 +39,12 @@ TEST_CASE("type erasure accepts an embedded topological dimension")
     CHECK(geom.tdim() == 1);
     CHECK(geom.num_nodes() == 2);
 
-    // evaluate_jacobian returns a 3×1 matrix for embedded beams (non-square).
+    // jacobian returns a 3×1 matrix for embedded beams (non-square).
     auto J = geom.jacobian(geom.xi(0));
     CHECK(J.rows() == 3);
     CHECK(J.cols() == 1);
 
-    // differential_measure for 1D-in-3D = ‖J‖ = L/2 = 0.5
+    // measure_density for 1D-in-3D = ‖J‖ = L/2 = 0.5
     double dm = geom.measure_density(geom.xi(0));
     CHECK(approx(dm, 0.5, 1e-10));
 }
@@ -59,7 +59,7 @@ TEST_CASE("integrating a constant over the unit square")
     fall_n::Node<dim> n4{3, 0.0, 1.0};
 
     // Q4 element in 2D (topological_dim = dim = 2)
-    // Node ordering must follow tensor-product convention of LagrangianCell<2,2>:
+    // Node ordering must follow tensor-product convention of geom::LagrangeCell<2,2>:
     //   Node 0 = (-1,-1), Node 1 = (+1,-1), Node 2 = (-1,+1), Node 3 = (+1,+1)
     // i.e. bottom-left, bottom-right, top-left, top-right  (ξ varies fastest)
     std::array<fall_n::Node<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
@@ -172,7 +172,7 @@ TEST_CASE("copy and assignment preserve geometry metadata")
 TEST_CASE("length of a line embedded in 3D")
 {
     // A line element of length 1.0 embedded in 3D.
-    // ∫ 1 ds = L = 1.0 (using differential_measure = ‖J‖ = L/2).
+    // ∫ 1 ds = L = 1.0 (using measure_density = ‖J‖ = L/2).
     static constexpr std::size_t dim = 3;
 
     fall_n::Node<dim> n1{0, 0.0, 0.0, 0.0};
@@ -252,7 +252,7 @@ TEST_CASE("area of an inclined plane in 3D")
     CHECK(J.rows() == 3);
     CHECK(J.cols() == 2);
 
-    // differential_measure at any GP (constant for affine element) = √2/4
+    // measure_density at any GP (constant for affine element) = √2/4
     double dm = geom.measure_density(geom.xi(0));
     CHECK(approx(dm, std::sqrt(2.0) / 4.0, 1e-10));
 
@@ -279,7 +279,7 @@ TEST_CASE("scaled rectangle in 2D")
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<dim> geom(element, integrator);
 
-    // differential_measure = |detJ| = (2/2)*(3/2) = 1.5 (constant for affine)
+    // measure_density = |detJ| = (2/2)*(3/2) = 1.5 (constant for affine)
     double dm = geom.measure_density(geom.xi(0));
     CHECK(approx(dm, 1.5, 1e-10));
 
@@ -564,7 +564,7 @@ TEST_CASE("line length under increasing quadrature order")
     }
 }
 
-// -- Matrix integration with differential_measure on surface ──────────────
+// -- Matrix integration with measure_density on surface ──────────────
 TEST_CASE("matrix integration over an inclined plane")
 {
     // Integrate the 3×3 identity over the tilted plane z=y (area = √2).

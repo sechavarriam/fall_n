@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests that TaoEnergyContinuation minimises the incremental potential instead of seeking a residual zero.
+// Tests that solve::EnergyMinimizer minimises the incremental potential instead of seeking a residual zero.
 //
 //   Quadratic SPD  Pi = 1/2 uT A u - bT u  ->  TAO lands on A^-1 b.
 //   Double well    Pi = (u^2-1)^2          ->  from u0 = 0.1 TAO descends to a

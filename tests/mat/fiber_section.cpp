@@ -273,7 +273,7 @@ TEST_CASE("steel with a2 = 0 hardens at the first plastic strain")
 }
 
 // =============================================================================
-//  TEST 5: KentParkConcrete — Compression envelope (ascending)
+//  TEST 5: mat::KentPark — Compression envelope (ascending)
 // =============================================================================
 
 TEST_CASE("concrete ascending compression envelope")
@@ -303,7 +303,7 @@ TEST_CASE("concrete ascending compression envelope")
 }
 
 // =============================================================================
-//  TEST 6: KentParkConcrete — Compression envelope (descending)
+//  TEST 6: mat::KentPark — Compression envelope (descending)
 // =============================================================================
 
 TEST_CASE("concrete descending compression envelope")
@@ -336,7 +336,7 @@ TEST_CASE("concrete descending compression envelope")
 }
 
 // =============================================================================
-//  TEST 7: KentParkConcrete — Tension cutoff
+//  TEST 7: mat::KentPark — Tension cutoff
 // =============================================================================
 
 TEST_CASE("concrete tension cutoff")
@@ -371,7 +371,7 @@ TEST_CASE("concrete tension cutoff")
 }
 
 // =============================================================================
-//  TEST 7b: KentParkConcrete - tensile softening branch is smooth and stateful
+//  TEST 7b: mat::KentPark - tensile softening branch is smooth and stateful
 // =============================================================================
 
 TEST_CASE("concrete tensile softening branch is smooth and stateful")
@@ -504,7 +504,7 @@ TEST_CASE("concrete crack transition tangent matches finite differences")
 }
 
 // =============================================================================
-//  TEST 8: KentParkConcrete — Unloading/reloading
+//  TEST 8: mat::KentPark — Unloading/reloading
 // =============================================================================
 
 TEST_CASE("concrete unloading and reloading")
@@ -542,7 +542,7 @@ TEST_CASE("concrete unloading and reloading")
 }
 
 // =============================================================================
-//  TEST 9: KentParkConcrete — Confined concrete (K > 1)
+//  TEST 9: mat::KentPark — Confined concrete (K > 1)
 // =============================================================================
 
 TEST_CASE("confined concrete")
@@ -617,7 +617,7 @@ TEST_CASE("steel with an external algorithmic state")
 }
 
 // =============================================================================
-//  TEST 11: KentParkConcrete — Explicit external algorithmic state
+//  TEST 11: mat::KentPark — Explicit external algorithmic state
 // =============================================================================
 
 TEST_CASE("concrete with an external algorithmic state")
@@ -662,7 +662,7 @@ TEST_CASE("concrete with an external algorithmic state")
 }
 
 // =============================================================================
-//  TEST 12: FiberSection3D — Elastic cross-check with TimoshenkoBeamSection
+//  TEST 12: FiberSection3D — Elastic cross-check with mat::ElasticSection3D
 // =============================================================================
 //
 //  A rectangular section (b × h) made of a single elastic material,
@@ -703,7 +703,7 @@ TEST_CASE("elastic 3D fiber section matches the exact section stiffness")
             double z_c = -h / 2.0 + (iz + 0.5) * dz;
             double A_f = dy * dz;
 
-            // Elastic material: use ElasticRelation<UniaxialMaterial>
+            // Elastic material: use mat::detail::LinearElastic<mat::Uniaxial>
             fall_n::mat::Instance<fall_n::mat::detail::LinearElastic<fall_n::mat::Uniaxial>>
                 elastic_inst(E);
             fall_n::Material<fall_n::mat::Uniaxial> mat(std::move(elastic_inst),

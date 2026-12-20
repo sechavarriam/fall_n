@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests for the energy line search and the proximal steps of RegularizedNewtonContinuation.
+// Tests for the energy line search and the proximal steps of solve::RegularizedNewton.
 //
 // On the double well Pi(u) = (u^2-1)^2 the residual R = grad Pi = 4u(u^2-1) has a
 // root at u=0 that is a maximum of Pi: plain LM from u0=0.15 walks straight into it.

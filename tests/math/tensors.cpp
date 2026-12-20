@@ -703,7 +703,7 @@ TEST_CASE("Tensor4 outer product")
 }
 
 // =============================================================================
-//  TensorOperations tests
+//  Tensor operation tests
 // =============================================================================
 
 TEST_CASE("polar decomposition pure rotation")

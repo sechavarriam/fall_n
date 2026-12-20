@@ -234,7 +234,7 @@ TEST_CASE("nonlinear analysis step_to advances to a control parameter")
 }
 
 // =============================================================================
-//  NL step_until + pause_at_times
+//  NL step_until + solve::pause_at
 // =============================================================================
 
 TEST_CASE("nonlinear analysis pauses at requested times")
@@ -283,7 +283,7 @@ TEST_CASE("nonlinear analysis pauses on a custom condition")
 }
 
 // =============================================================================
-//  NL set_increment_size, runtime dp change
+//  NL set_time_step, runtime dp change
 // =============================================================================
 
 TEST_CASE("nonlinear analysis increment size changes at runtime")
@@ -358,7 +358,7 @@ TEST_CASE("step-by-step nonlinear analysis matches solve_incremental")
 }
 
 // =============================================================================
-//  NL get_analysis_state
+//  NL handoff
 // =============================================================================
 
 TEST_CASE("nonlinear analysis state snapshot")
@@ -382,7 +382,7 @@ TEST_CASE("nonlinear analysis state snapshot")
 }
 
 // =============================================================================
-//  Dynamic get_analysis_state
+//  Dynamic handoff
 // =============================================================================
 
 TEST_CASE("dynamic analysis state snapshot")

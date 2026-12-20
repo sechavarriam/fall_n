@@ -14,8 +14,8 @@
 //            →  K_σ   = geometric stiffness (initial stress)
 //            →  K_t   = K_mat + K_σ         (total tangent)
 //
-//  All tests use the *_from_gradients APIs of KinematicPolicy, so they need
-//  neither ElementGeometry nor PETSc.
+//  All tests use the gradient-based evaluate overloads of the kinematic policy,
+//  so they need neither mesh::Cell nor PETSc.
 
 #include <cmath>
 #include <cstddef>

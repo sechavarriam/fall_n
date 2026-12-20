@@ -121,7 +121,7 @@ struct MITC9Fixture {
 
 struct MITC16Fixture {
     // 16 nodes for a 1×1 unit square on the z=0 plane
-    // LagrangianCell<4,4> ordering: tensor product on {-1,-1/3,+1/3,+1}²
+    // geom::LagrangeCell<4,4> ordering: tensor product on {-1,-1/3,+1/3,+1}²
     // Mapped: xi ∈ {-1,-1/3,1/3,1} → x ∈ {0, 1/3, 2/3, 1}
     std::array<fall_n::Node<3>, 16> nodes{fall_n::Node<3>{0, 0.0, 0.0, 0.0},
                                           fall_n::Node<3>{1, 1.0 / 3.0, 0.0, 0.0},

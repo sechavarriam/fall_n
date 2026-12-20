@@ -26,7 +26,7 @@
 
 // J2 aliases (J2Plasticity, J2State)
 
-// MaterialInstance + named aliases
+// mat::Instance + named aliases
 #include <fall_n/mat/Instance.hh>
 
 // Type-erasure + strategies
@@ -166,7 +166,7 @@ TEST_CASE("von Mises yield criterion")
 {
     fall_n::mat::VonMises vm;
 
-    // Build a TrialState manually: uniaxial stress σ = [σ_11, 0, 0, 0, 0, 0]
+    // Build a mat::ElasticTrial manually: uniaxial stress σ = [σ_11, 0, 0, 0, 0, 0]
     fall_n::mat::ElasticTrial<6> trial;
     double sigma_11 = 300.0;
     trial.stress = (Eigen::Vector<double, 6>() << sigma_11, 0, 0, 0, 0, 0).finished();
@@ -301,7 +301,7 @@ TEST_CASE("plasticity relation return mapping and consistent tangent")
     CHECK(rel.poisson_ratio() == 0.3);
 }
 
-// ─── J2PlasticityRelation alias ──────────────────────────────────────────────
+// ─── mat::J2Plasticity alias ──────────────────────────────────────────────
 
 TEST_CASE("J2 aliases match the composed plasticity relation")
 {
@@ -327,7 +327,7 @@ TEST_CASE("J2 aliases match the composed plasticity relation")
     auto composed_tangent = composed.tangent(eps);
     CHECK(approx_equal(C_alias, composed_tangent));
 
-    // Named material alias through MaterialInstance
+    // Named material alias through mat::Instance
     fall_n::mat::J2Material3D mat{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
     auto instance_stress = mat.stress(eps);
     CHECK(approx_equal(instance_stress.components(), sigma_composed.components()));
@@ -500,10 +500,10 @@ TEST_CASE("plasticity relation through Material type erasure")
     double state_diff = (sigma_committed.components() - sigma_fresh_val.components()).norm();
     CHECK(state_diff > 1e-10);
 
-    // Deep clone:  MaterialInstance uses shared_ptr<Relation> (flyweight).
+    // Deep clone:  mat::Instance uses shared_ptr<Relation> (flyweight).
     // For inelastic materials, the relation carries mutable α, so clones
     // share internal state by design.  True independence requires separate
-    // MaterialInstance construction (each with its own Relation copy).
+    // mat::Instance construction (each with its own Relation copy).
     //
     // Here we verify that TWO independently-constructed instances wrapped
     // in type-erasure evolve independently after divergent commits.

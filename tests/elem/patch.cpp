@@ -8,7 +8,7 @@
 // nodes. The interior nodal values must match the field, and every integration point must
 // carry the constant strain and stress of the field.
 //
-// Families: Hex8, Hex20 (also through make_prismatic_domain), Hex27, Tet4, Tet10, two- and
+// Families: Hex8, Hex20 (also through mesh::make_box), Hex27, Tet4, Tet10, two- and
 // three-node trusses, the two-node BeamElement, TimoshenkoBeamN with two to four nodes, and
 // the MITC4, MITC9 and MITC16 shells (membrane and bending fields).
 //
@@ -534,7 +534,7 @@ void run_truss_patch(const std::vector<double>& s)
         }
         ++e;
     }
-    // GaussLegendreCellIntegrator<NN> has NN points.
+    // gauss::Legendre<NN> has NN points.
     CHECK(n_points == ne * NN);
     check_worst(strain_err, point_tol * std::abs(eps), "axial strain");
     check_worst(stress_err, point_tol * E * std::abs(eps), "axial stress");

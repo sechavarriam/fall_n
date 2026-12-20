@@ -105,7 +105,7 @@ TEST_CASE("displacement threshold director pauses dynamic analysis")
 }
 
 // =============================================================================
-//  TransitionReport captures complete detail
+//  solve::Trigger captures complete detail
 // =============================================================================
 
 TEST_CASE("transition report captures the trigger details")
@@ -317,7 +317,7 @@ TEST_CASE("analysis director pipeline with a threshold transition")
 }
 
 // =============================================================================
-//  ExceedanceReport identifies affected nodes
+//  solve::Exceedance identifies affected nodes
 // =============================================================================
 
 TEST_CASE("exceedance report identifies the affected nodes")

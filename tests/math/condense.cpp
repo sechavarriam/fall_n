@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Unit tests for static condensation (condense, recover_internal) and the sparse Schur operator.
+// Unit tests for static condensation (condense, math::recover) and the sparse Schur operator.
 //
 // All cases use block systems whose Schur complement and recovered DOFs can be
 // computed by hand or by a direct solve of the full system.

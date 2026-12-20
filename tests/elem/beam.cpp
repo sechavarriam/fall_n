@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests for elem::Beam<BeamPolicy, Dim>: element length, rotation matrices,
+// Tests for elem::Beam<Space, Dim>: element length, rotation matrices,
 // stiffness symmetry, analytical 2D Timoshenko entries, rotation invariance, rigid body
 // modes and section access, in 2D and 3D.
 
@@ -35,8 +35,8 @@
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-// Build a 2-node line ElementGeometry<2> from two Node<2>* with given coords.
-// Caller owns the returned ElementGeometry.
+// Build a 2-node line mesh::Cell<2> from two Node<2>* with given coords.
+// Caller owns the returned mesh::Cell.
 struct Beam2DFixture {
     fall_n::Node<2> n0, n1;
     fall_n::mesh::Lagrange<2, 2> element; // 2-node line in 2D
@@ -62,7 +62,7 @@ struct Beam2DFixture {
     auto make_beam() { return fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2>{&geom, mat}; }
 };
 
-// Build a 2-node line ElementGeometry<3> for 3D beams.
+// Build a 2-node line mesh::Cell<3> for 3D beams.
 struct Beam3DFixture {
     fall_n::Node<3> n0, n1;
     fall_n::mesh::Lagrange<3, 2> element; // 2-node line in 3D
@@ -93,7 +93,7 @@ struct Beam3DFixture {
     auto make_beam() { return fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>{&geom, mat}; }
 };
 
-// Build a 2-node line ElementGeometry<2> from geometric vertices only.
+// Build a 2-node line mesh::Cell<2> from geometric vertices only.
 // This verifies that BeamElement frame construction depends on geometry,
 // not on analysis-node materialisation.
 struct VertexFixture {

@@ -15,7 +15,7 @@
 #include <fall_n/mesh/DofStorage.hh>
 #include <fall_n/Node.hh>
 
-// ─── InlineDoFs ──────────────────────────────────────────────────────────────
+// ─── mesh::InlineDofs ────────────────────────────────────────────────────────
 
 TEST_CASE("inline storage starts empty with its fixed capacity")
 {
@@ -67,7 +67,7 @@ TEST_CASE("inline storage iterates its elements")
     CHECK(sum == 6);
 }
 
-// ─── DynamicDoFStorage ───────────────────────────────────────────────────────
+// ─── mesh::DynamicDofs ───────────────────────────────────────────────────────
 
 TEST_CASE("dynamic storage starts empty")
 {
@@ -104,7 +104,7 @@ TEST_CASE("dynamic storage has no capacity limit")
     CHECK(s[999] == 42);
 }
 
-// ─── SmallDoFs (small buffer optimization) ──────────────────────────────────
+// ─── mesh::SmallDofs (small buffer optimization) ────────────────────────────
 
 TEST_CASE("small buffer storage starts empty with its inline capacity")
 {

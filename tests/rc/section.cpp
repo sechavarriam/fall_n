@@ -16,7 +16,7 @@
 // idealization: a bar enters the transformed section with n A, n = Es / Ec, where the
 // classical transformed section of a bar embedded in uncracked concrete uses (n - 1) A.
 //
-// (a) Elastic stiffness: tangent of make_rc_column_section at zero strain, which integrates
+// (a) Elastic stiffness: tangent of rc::make_section at zero strain, which integrates
 //     the initial moduli of its laws: Ec = 2 f'c / 0.002 = 30 000 MPa for the unconfined
 //     Kent-Park concrete and 2 K f'c / (0.002 K), the same value, for the confined one;
 //     Es for the Menegotto-Pinto steel. With A_b = pi 0.02^2 / 4, z_s = 0.21, y_s = 0.11:
@@ -32,7 +32,7 @@
 //     eps_y = fy / Es = 0.0021. Both cases use linear elastic steel: the Menegotto-Pinto
 //     virgin branch is already curved at eps_y (stress 0.966 fy there, MenegottoPintoSteel.hh)
 //     and the transformed section assumes a linear law.
-//     Uncracked (make_rc_column_section_elasticized, every fiber linear elastic):
+//     Uncracked (rc::make_elastic_section, every fiber linear elastic):
 //       kappa = eps_y / z_s,  M = Ec I_tr kappa = fy I_tr / (n z_s),
 //       I_tr = b h^3 / 12 + n sum A_i z_i^2,
 //       M_y = 110.375 * 0.0021 / 0.21 = 1.10375 MN m,  M_z = 38.312 * 0.0021 / 0.11
@@ -218,7 +218,7 @@ private:
     double modulus_;
 };
 
-// The fiber layout of make_rc_column_section with no-tension concrete and elastic steel.
+// The fiber layout of rc::make_section with no-tension concrete and elastic steel.
 fall_n::mat::FiberSection3D cracked_section(const fall_n::rc::ColumnSpec& spec)
 {
     const auto concrete = [] {

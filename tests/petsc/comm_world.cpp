@@ -355,7 +355,7 @@ TEST_CASE("consistent mass is assembled through the local-to-global mapping")
     // four nodes on that plane, so each of the three directional blocks keeps only the
     // 4 x 4 sub-block of the x = 1 face, whose entries (8 diagonal, 4 edge, 2
     // face-diagonal, over 216) sum to (4*8 + 8*4 + 4*2) / 216 = 1/3. Hence
-    // sum(M·1) = 3 * 1/3 = 1. The value is reached only when inject_mass goes through the
+    // sum(M·1) = 3 * 1/3 = 1. The value is reached only when add_mass goes through the
     // local-to-global mapping: the element indices are local (24) and the assembled matrix
     // is global (12 x 12).
     PetscInt m_rows, m_cols;

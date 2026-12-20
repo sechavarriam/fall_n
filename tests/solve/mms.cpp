@@ -12,7 +12,7 @@
 //     quadratic field  u = (x^2 - y^2, -2 x y, 0)
 //     cubic field      u = (x^3 - 3 x y^2, y^3 - 3 x^2 y, 0)
 //
-// Meshes come from make_prismatic_domain on [0, 1]^3 with n x n x n cells, graded in x and
+// Meshes come from mesh::make_box on [0, 1]^3 with n x n x n cells, graded in x and
 // y by exponential maps (cell sizes vary by factors 1.65 and 1.49 across the cube). Every
 // cell stays a box, so all three families keep the quadratic polynomials and the a priori
 // estimates apply, but no two neighbouring cells are equal. A uniform grid would hide the

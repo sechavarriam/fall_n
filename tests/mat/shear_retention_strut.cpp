@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Unit tests for the strut shield of CrackShearTransferLaw.
+// Unit tests for the strut shield of mat::ShearRetention.
 
 #include <cmath>
 

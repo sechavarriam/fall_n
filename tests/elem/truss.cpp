@@ -231,7 +231,7 @@ TEST_CASE("stiffness of an x-aligned bar")
     TrussTestFixture fix({0, 0, 0}, {L, 0, 0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
 
-    // Set up DOFs (needed for inject_K)
+    // Set up DOFs (needed for add_K)
     truss.declare_dofs();
 
     // Build PETSc DM + section for the domain

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests MultiscaleCoordinator, which turns beam section kinematics into continuum
+// Tests fe2::Coordinator, which turns beam section kinematics into continuum
 // sub-models: single and multiple elements, report statistics, clear and rebuild,
 // zero and mixed displacement states, rotated elements, repeated parent elements and
 // longitudinal mesh bias. Section kinematics are built by hand, without a beam solve.
@@ -20,7 +20,7 @@
 
 static constexpr double tol = 1e-10;
 
-// ── Helper: make ElementKinematics for an axis-aligned beam ──────────────────
+// ── Helper: make fe2::BeamEnds for an axis-aligned beam ──────────────────
 
 static fall_n::fe2::BeamEnds make_beam_kinematics(std::size_t id,
                                                   double x_A,

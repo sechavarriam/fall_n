@@ -590,7 +590,7 @@ TEST_CASE("conical product integrator on the triangle")
 }
 
 // =========================================================================
-//  4. SimplexElement — isoparametric mapping & Jacobian
+//  4. mesh::Simplex — isoparametric mapping & Jacobian
 // =========================================================================
 
 TEST_CASE("reference tet4 has an identity Jacobian")
@@ -679,7 +679,7 @@ TEST_CASE("tet4 maps local points")
 }
 
 // =========================================================================
-//  5. ElementGeometry with SimplexElement — type erasure & integration
+//  5. mesh::Cell with mesh::Simplex — type erasure & integration
 // =========================================================================
 
 TEST_CASE("tet4 geometry volume")
@@ -1292,9 +1292,9 @@ TEST_CASE("simplex element concept detection")
     CHECK(fall_n::mesh::detail::SimplexFamily<fall_n::mesh::Simplex<3, 2, 1>>);
     CHECK(fall_n::mesh::detail::SimplexFamily<fall_n::mesh::Simplex<2, 2, 1>>);
 
-    // LagrangeElement should NOT satisfy is_SimplexElement
+    // mesh::Lagrange should NOT satisfy mesh::detail::SimplexFamily
     CHECK(!fall_n::mesh::detail::SimplexFamily<fall_n::mesh::Lagrange<3, 2, 2, 2>>);
 
-    // SimplexElement should NOT satisfy is_LagrangeElement
+    // mesh::Simplex should NOT satisfy mesh::detail::LagrangeFamily
     CHECK(!fall_n::mesh::detail::LagrangeFamily<fall_n::mesh::Simplex<3, 3, 1>>);
 }

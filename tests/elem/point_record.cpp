@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests that a GaussFieldRecord owns the plastic strain that its snapshot views, whatever way
+// Tests that an elem::PointRecord owns the plastic strain that its snapshot views, whatever way
 // the record was copied or moved.
 
 #include <fall_n/mat/FieldSnapshot.hh>

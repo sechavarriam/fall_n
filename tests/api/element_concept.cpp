@@ -75,7 +75,7 @@ static_assert(!fall_n::FiniteElement<int>);
 //    (also asserted inside Element.hh itself)
 static_assert(fall_n::FiniteElement<fall_n::Element>);
 
-// 3. ContinuumElement satisfies FiniteElement for all solid policies
+// 3. elem::Continuum satisfies FiniteElement for all solid policies
 static_assert(fall_n::FiniteElement<fall_n::elem::Continuum<fall_n::mat::Solid3D>>);
 static_assert(fall_n::FiniteElement<fall_n::elem::Continuum<fall_n::mat::Plane2D>>);
 

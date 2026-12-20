@@ -264,7 +264,7 @@ TEST_CASE("load-displacement table")
 }
 
 // =============================================================================
-//  InternalFieldSnapshot, accumulated plastic strain
+//  mat::FieldSnapshot, accumulated plastic strain
 // =============================================================================
 
 TEST_CASE("internal field snapshot exposes the plastic strain")
