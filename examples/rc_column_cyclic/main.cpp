@@ -168,7 +168,7 @@ bool run()
     std::println("rc_column_cyclic: L = {} m, P = {:.1f} kN, {} four-node fiber elements, {} steps",
                  L, 1.0e3 * P, num_elements, total_steps);
     if (!csv || !converged) {
-        std::println("  {}\n  FAIL", converged ? "could not write the CSV" : "a step failed");
+        std::println("  {}\n  FAILED", converged ? "could not write the CSV" : "a step failed");
         return false;
     }
 
@@ -202,7 +202,7 @@ bool run()
     std::println("  shear at the first +2 % peak {:.2f} kN, bounds {:.2f} and {:.2f} kN",
                  1.0e3 * peak_shear, 1.0e3 * first_yield_shear, 1.5e3 * nominal_shear);
     std::println("  cycle 2 / cycle 1 peak shear, 0.25 to 2 %: {::.3f} (15 %)", cycle_ratio);
-    std::println("  hysteresis in rc_column_cyclic.csv\n  {}", passed ? "PASS" : "FAIL");
+    std::println("  hysteresis in rc_column_cyclic.csv\n  {}", passed ? "PASSED" : "FAILED");
     return passed;
 }
 

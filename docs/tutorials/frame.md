@@ -214,7 +214,7 @@ cantilever_beam: 20 two-node Timoshenko elements, L = 3 m, P = 0.1 MN
   reference        9.792000e-03 m  (bending 9.600000e-03 m, shear 1.920000e-04 m)
   relative error   6.127e-04  (tolerance 1.0e-03)
   deflection along the axis in cantilever_beam.csv
-  PASS
+  PASSED
 ```
 
 `cantilever_beam.csv` has one row per node, from the clamp to the tip (21 rows).

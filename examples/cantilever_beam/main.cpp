@@ -142,7 +142,7 @@ bool run()
                  P * L * L * L / (3.0 * E * Iy), P * L / (kappa * G * A));
     std::println("  relative error   {:.3e}  (tolerance {:.1e})", error, tolerance);
     std::println("  deflection along the axis in cantilever_beam.csv");
-    std::println("  {}", passed ? "PASS" : "FAIL");
+    std::println("  {}", passed ? "PASSED" : "FAILED");
     return passed;
 }
 

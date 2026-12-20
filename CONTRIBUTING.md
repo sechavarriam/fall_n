@@ -44,7 +44,7 @@ Every test lives in `tests/<ns>/<topic>.cpp` and is registered with
 CTest name `<ns>.<topic>`, a cost label (`unit`, `integration`, `slow`) and
 the label of its namespace. A change to a solver,
 an element or a material must keep `ctest -L unit` green and should add
-a test that pins the property it introduces. A PASS line must be backed
+a test that pins the property it introduces. A PASSED line must be backed
 by a live assertion; do not write `check(true, ...)`.
 
 Warnings are errors in the development toolchain (`FALL_N_WERROR=ON`).

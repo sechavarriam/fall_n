@@ -234,7 +234,7 @@ bool run_all()
                  errors.stiffness[0], errors.stiffness[1], errors.stiffness[2], errors.forces,
                  tip_error);
     std::println("  results per step and site in fe2_cantilever.csv\n  {}",
-                 passed ? "PASS" : "FAIL");
+                 passed ? "PASSED" : "FAILED");
     return passed;
 }
 

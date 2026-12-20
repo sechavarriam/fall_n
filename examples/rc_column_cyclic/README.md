@@ -109,7 +109,7 @@ Expected output:
       shear at the first +2 % peak 24.31 kN, bounds 21.70 and 38.25 kN
       cycle 2 / cycle 1 peak shear, 0.25 to 2 %: [1.000, 1.000, 1.000, 0.980] (15 %)
       hysteresis in rc_column_cyclic.csv
-      PASS
+      PASSED
 
 ## Output file
 

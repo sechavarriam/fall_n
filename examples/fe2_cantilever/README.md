@@ -89,7 +89,7 @@ Expected output:
       tip u_z: one-scale beam 5.344500e-03 m, two-way 5.349367e-03 m, closed form 5.365333e-03 m
       relative errors: EA 9.5e-15, EI_y 1.5e-14, EI_z 6.2e-15 (1e-2, 2e-2, 2e-2); N, M_y, M_z 1.7e-13 (1e-2); tip 3.1e-03 (2e-2)
       results per step and site in fe2_cantilever.csv
-      PASS
+      PASSED
 
 `fe2::ContinuumLocal` also logs the first ramp of each prism through `util::log` at the debug
 level, which the default level (warning) hides; `fall_n::util::set_level(fall_n::util::Level::debug)`

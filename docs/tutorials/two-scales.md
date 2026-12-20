@@ -274,7 +274,7 @@ fe2_cantilever: L = 3 m, 8 beam elements, prisms of 2 x 2 x 4 hex27 at elements 
   tip u_z: one-scale beam 5.344500e-03 m, two-way 5.349367e-03 m, closed form 5.365333e-03 m
   relative errors: EA 9.5e-15, EI_y 1.5e-14, EI_z 6.2e-15 (1e-2, 2e-2, 2e-2); N, M_y, M_z 1.7e-13 (1e-2); tip 3.1e-03 (2e-2)
   results per step and site in fe2_cantilever.csv
-  PASS
+  PASSED
 ```
 
 Each two-way step converges in one staggered iteration. The predictor of a step is the local law of
