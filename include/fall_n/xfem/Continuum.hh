@@ -1207,10 +1207,15 @@ private:
 
     /// Cohesive tangent by finite differences of the cohesive force over every element DOF [F/L].
     ///
-    /// The step of DOF j is the one of ContinuumOptions::h_rel. A column takes the central
-    /// difference when both perturbed forces exist, a one-sided difference when one exists, and
-    /// keeps the frozen-frame column when none does. When the force at u_e itself fails, the
+    /// The step of DOF j is the one of ContinuumOptions::h_rel. A force exists when it is
+    /// finite and its evaluation does not throw DomainError (a trial state outside the domain of
+    /// the cohesive surface map, such as det F <= 0). A column takes the central difference when
+    /// both perturbed forces exist, a one-sided difference when one exists, and keeps the
+    /// frozen-frame column when none does. When the force at u_e itself does not exist, the
     /// result is the frozen-frame tangent.
+    ///
+    /// \throws fall_n::Error of any kind but domain that the force evaluation throws; such an
+    ///         error is not a trial state outside a domain, so the tangent does not hide it
     [[nodiscard]] Eigen::MatrixXd cohesive_finite_difference_surface_tangent_(
         const Eigen::VectorXd& u_e)
     {
@@ -1218,7 +1223,7 @@ private:
         Eigen::VectorXd f0;
         try {
             f0 = cohesive_internal_force_vector_(u_e);
-        } catch (const std::exception&) {
+        } catch (const DomainError&) {
             return K_e;
         }
         if (!f0.allFinite()) {
@@ -1240,7 +1245,7 @@ private:
                 if (f.allFinite()) {
                     return f;
                 }
-            } catch (const std::exception&) {
+            } catch (const DomainError&) {
             }
             return Eigen::VectorXd{};
         };
