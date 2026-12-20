@@ -11,10 +11,10 @@
 
 // ── Helper: create unit cube domain ──────────────────────────────────────────
 
-static constexpr std::size_t DIM  = 3;
-static constexpr std::size_t NDOF = DIM;
+static constexpr std::size_t dim  = 3;
+static constexpr std::size_t ndof = dim;
 
-static void create_unit_cube(fall_n::Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -172,7 +172,7 @@ TEST_CASE("FEM_Element forwards the local linearization API") {
 // =============================================================================
 
 TEST_CASE("a model of FEM_Element holds and iterates heterogeneous elements") {
-    using MixedModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, NDOF>;
+    using MixedModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, ndof>;
     static_assert(std::same_as<MixedModel::container_type,
                                std::vector<fall_n::Element>>,
         "a model of FEM_Element stores the type-erased handles");
@@ -211,7 +211,7 @@ TEST_CASE("Material revert through type erasure") {
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     StateT zero_strain{};
-    auto C_initial = mat.tangent(zero_strain);
+    auto C_0 = mat.tangent(zero_strain);
 
     StateT strain{};
     strain[0] = 0.001;
@@ -220,7 +220,7 @@ TEST_CASE("Material revert through type erasure") {
     mat.revert();
 
     auto C_after = mat.tangent(zero_strain);
-    double diff = (C_initial - C_after).norm();
+    double diff = (C_0 - C_after).norm();
     CHECK(diff < 1e-14);
 
     // J2 plasticity: revert() reverts the constitutive state carrier
@@ -266,7 +266,7 @@ TEST_CASE("elastic material revert is a no-op") {
 TEST_CASE("ContinuumElement commit and revert chain") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
@@ -302,7 +302,7 @@ TEST_CASE("ContinuumElement commit and revert chain") {
 TEST_CASE("revert after a converged SNES solve") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
@@ -341,14 +341,14 @@ TEST_CASE("Model takes its element type, space and DOF count from the element") 
     static_assert(std::same_as<SolidModel::element_type, SolidElement>);
     static_assert(std::same_as<SolidModel::container_type, std::vector<SolidElement>>);
     static_assert(std::same_as<SolidModel::space_type, fall_n::mat::Solid3D>);
-    static_assert(SolidModel::ndof == NDOF);
-    CHECK(SolidModel::dim == DIM);
+    static_assert(SolidModel::ndof == ndof);
+    CHECK(SolidModel::dim == dim);
 
     // The type-erased handles declare no space and no DOF count, so their models name them.
     static_assert(std::same_as<fall_n::FrameModel::element_type,
                                fall_n::elem::StructuralElement>);
     static_assert(fall_n::FrameModel::ndof == 6);
-    using MixedModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, NDOF>;
+    using MixedModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, ndof>;
     static_assert(std::same_as<MixedModel::element_type, fall_n::Element>);
-    CHECK(MixedModel::dim == DIM);
+    CHECK(MixedModel::dim == dim);
 }

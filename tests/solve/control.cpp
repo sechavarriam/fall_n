@@ -15,11 +15,11 @@
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-static constexpr std::size_t DIM  = 3;
+static constexpr std::size_t dim  = 3;
 
 // ── Helper: create a single-hex unit cube domain ──────────────────────────────
 
-static void create_unit_cube(fall_n::Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -43,7 +43,7 @@ using Policy = fall_n::mat::Solid3D;
 // =============================================================================
 
 TEST_CASE("default load control solves the load steps") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
@@ -69,7 +69,7 @@ TEST_CASE("default load control solves the load steps") {
 }
 
 TEST_CASE("explicit load control solves the load steps") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
@@ -98,7 +98,7 @@ TEST_CASE("explicit load control solves the load steps") {
 // =============================================================================
 
 TEST_CASE("displacement control on a single dof") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
@@ -119,7 +119,7 @@ TEST_CASE("displacement control on a single dof") {
     fall_n::NonlinearAnalysis nl{M};
 
     const double target_disp = 0.005;
-    std::vector<double> imposed_vs_total_state_mismatch;
+    std::vector<double> state_mismatch;
     nl.set_step_callback([&](int /*step*/, double p, const auto& model) {
         // At every converged step the imposed value and the total state
         // follow the incremental target.
@@ -127,7 +127,7 @@ TEST_CASE("displacement control on a single dof") {
         const double imposed = model.prescribed_value(1, 0);
         const double total_state =
             fall_n::io::nodal_dof_value(model, model.displacement(), 1, 0);
-        imposed_vs_total_state_mismatch.push_back(std::abs(imposed - total_state));
+        state_mismatch.push_back(std::abs(imposed - total_state));
         CHECK(std::abs(imposed - expected) < 1e-10);
         CHECK(std::abs(total_state - expected) < 1e-10);
     });
@@ -157,14 +157,14 @@ TEST_CASE("displacement control on a single dof") {
     CHECK(std::abs(total_state_x - target_disp) < 1e-10);
     // The step callback ran, and every converged step kept the imposed and
     // total constrained state aligned.
-    CHECK(!imposed_vs_total_state_mismatch.empty());
+    CHECK(!state_mismatch.empty());
     CHECK(std::ranges::all_of(
-              imposed_vs_total_state_mismatch,
+              state_mismatch,
               [](double err) { return err < 1e-10; }));
 }
 
 TEST_CASE("displacement control on several dofs") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
@@ -197,7 +197,7 @@ TEST_CASE("displacement control on several dofs") {
 }
 
 TEST_CASE("a constrained dof removes one PETSc global unknown") {
-    fall_n::Domain<DIM> D_ref;
+    fall_n::Domain<dim> D_ref;
     create_unit_cube(D_ref);
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
@@ -212,7 +212,7 @@ TEST_CASE("a constrained dof removes one PETSc global unknown") {
     VecGetSize(u_ref, &n_ref);
     VecDestroy(&u_ref);
 
-    fall_n::Domain<DIM> D_ctrl;
+    fall_n::Domain<dim> D_ctrl;
     create_unit_cube(D_ctrl);
     fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M_ctrl{D_ctrl, mat};
     M_ctrl.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -229,7 +229,7 @@ TEST_CASE("a constrained dof removes one PETSc global unknown") {
 }
 
 TEST_CASE("batched imposed-value edits are visible after one finalization") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
@@ -259,7 +259,7 @@ TEST_CASE("batched imposed-value edits are visible after one finalization") {
 // =============================================================================
 
 TEST_CASE("custom control from a lambda") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
@@ -317,9 +317,9 @@ TEST_CASE("small-residual acceptance policy") {
     CHECK(!rejected.accepted);
 
     // Large residuals are still rejected.
-    const auto rejected_large_residual = fall_n::assess_attempt(
+    const auto rejected_large = fall_n::assess_attempt(
         profile, SNES_DIVERGED_LINE_SEARCH, 1.0e-4);
-    CHECK(!rejected_large_residual.accepted);
+    CHECK(!rejected_large.accepted);
 }
 
 // =============================================================================
@@ -327,7 +327,7 @@ TEST_CASE("small-residual acceptance policy") {
 // =============================================================================
 
 TEST_CASE("trial residual and tangent evaluation") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};

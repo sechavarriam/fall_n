@@ -47,7 +47,7 @@ double cubic_pi(double u) {
 }
 
 // Toy 1-DOF backends (control inert -> advance() is a root find / descent).
-struct SeqOneDofBackend {
+struct OneDofBackend {
     [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const {
         Vec v = nullptr;
         VecCreateSeq(PETSC_COMM_SELF, 1, &v);
@@ -65,7 +65,7 @@ struct SeqOneDofBackend {
 };
 
 // Pi = (u^2-1)^2, R = 4u(u^2-1), K = 12u^2-4. The root u=0 is a maximum of Pi.
-struct DoubleWellEnergyBackend : SeqOneDofBackend {
+struct DoubleWellBackend : OneDofBackend {
     void residual(Vec u, Vec r) const {
         const double x = get1(u);
         set1(r, 4.0 * x * (x * x - 1.0));
@@ -82,7 +82,7 @@ struct DoubleWellEnergyBackend : SeqOneDofBackend {
 };
 
 // The cubic (u-1)(u-2)(u-4), without and with analytic energy.
-struct CubicBackend : SeqOneDofBackend {
+struct CubicBackend : OneDofBackend {
     void residual(Vec u, Vec r) const { set1(r, cubic(get1(u))); }
     void K_T(Vec u, Mat k) const {
         const double uu = get1(u);
@@ -106,15 +106,15 @@ void seed(Solver& s, double value) {
     VecDestroy(&v);
 }
 
-fall_n::solve::RegularizedOptions base_config() {
+fall_n::solve::RegularizedOptions base_options() {
     fall_n::solve::RegularizedOptions cfg;
     cfg.max_iter = 200;
     cfg.atol = 1.0e-9;
     return cfg;
 }
 
-fall_n::solve::RegularizedOptions line_search_config() {
-    fall_n::solve::RegularizedOptions cfg = base_config();
+fall_n::solve::RegularizedOptions line_search_options() {
+    fall_n::solve::RegularizedOptions cfg = base_options();
     cfg.energy_search = true;
     return cfg;
 }
@@ -122,8 +122,8 @@ fall_n::solve::RegularizedOptions line_search_config() {
 }  // namespace
 
 TEST_CASE("plain LM from u0 = 0.15 lands on the maximum u = 0") {
-    fall_n::solve::RegularizedNewton<DoubleWellEnergyBackend> solver(
-        DoubleWellEnergyBackend{}, base_config());
+    fall_n::solve::RegularizedNewton<DoubleWellBackend> solver(
+        DoubleWellBackend{}, base_options());
     seed(solver, 0.15);
     const auto r = solver.advance(0.0);
     const double u = get1(solver.solution());
@@ -134,8 +134,8 @@ TEST_CASE("plain LM from u0 = 0.15 lands on the maximum u = 0") {
 }
 
 TEST_CASE("energy line search refuses the maximum") {
-    fall_n::solve::RegularizedNewton<DoubleWellEnergyBackend> solver(
-        DoubleWellEnergyBackend{}, line_search_config());
+    fall_n::solve::RegularizedNewton<DoubleWellBackend> solver(
+        DoubleWellBackend{}, line_search_options());
     seed(solver, 0.15);
     const auto r = solver.advance(0.0);
     const double u = get1(solver.solution());
@@ -146,8 +146,8 @@ TEST_CASE("energy line search refuses the maximum") {
 }
 
 TEST_CASE("energy line search leaves descent inside a good basin unimpeded") {
-    fall_n::solve::RegularizedNewton<DoubleWellEnergyBackend> solver(
-        DoubleWellEnergyBackend{}, line_search_config());
+    fall_n::solve::RegularizedNewton<DoubleWellBackend> solver(
+        DoubleWellBackend{}, line_search_options());
     seed(solver, 0.8);
     const auto r = solver.advance(0.0);
     const double u = get1(solver.solution());
@@ -158,7 +158,7 @@ TEST_CASE("energy line search leaves descent inside a good basin unimpeded") {
 
 TEST_CASE("energy line search leaves the cubic benchmark unaffected") {
     fall_n::solve::RegularizedNewton<CubicEnergyBackend> solver(
-        CubicEnergyBackend{}, line_search_config());
+        CubicEnergyBackend{}, line_search_options());
     seed(solver, 3.8);
     const auto r = solver.advance(0.0);
     const double u = get1(solver.solution());
@@ -168,7 +168,7 @@ TEST_CASE("energy line search leaves the cubic benchmark unaffected") {
 }
 
 TEST_CASE("with the gate off the energy backend is bit-identical to the plain backend") {
-    const auto cfg = base_config();
+    const auto cfg = base_options();
     fall_n::solve::RegularizedNewton<CubicBackend> plain(CubicBackend{}, cfg);
     fall_n::solve::RegularizedNewton<CubicEnergyBackend> ecap(
         CubicEnergyBackend{}, cfg);
@@ -187,15 +187,15 @@ TEST_CASE("proximal continuation crosses the residual ridge to the minimum") {
     // alone refuses to move (every energy-downhill step raises |R|). The proximal
     // steps minimise Pi + kappa/2 (u-u_n)^2, whose convexified solution lies past
     // the ridge, and the kappa = 0 polish then converges to the true minimum u = 1.
-    fall_n::solve::RegularizedOptions cfg_prox = base_config();
+    fall_n::solve::RegularizedOptions cfg_prox = base_options();
     cfg_prox.max_iter = 400;
     // kappa = frac*||diag K|| must exceed the largest negative curvature of the
     // potential (|Pi''(0)| = 4, with ||diag K(0.15)|| = 3.73) so that every proximal
     // subproblem is strictly convex (a single root) and the flow cannot jump
     // basins: frac = 2.
     cfg_prox.proximal = 2.0;
-    fall_n::solve::RegularizedNewton<DoubleWellEnergyBackend> solver(
-        DoubleWellEnergyBackend{}, cfg_prox);
+    fall_n::solve::RegularizedNewton<DoubleWellBackend> solver(
+        DoubleWellBackend{}, cfg_prox);
     seed(solver, 0.15);
     const auto r = solver.advance(0.0);
     const double u = get1(solver.solution());
@@ -204,7 +204,7 @@ TEST_CASE("proximal continuation crosses the residual ridge to the minimum") {
 }
 
 TEST_CASE("proximal continuation keeps the cubic benchmark intact") {
-    fall_n::solve::RegularizedOptions cfg_prox = base_config();
+    fall_n::solve::RegularizedOptions cfg_prox = base_options();
     cfg_prox.proximal = 0.5;
     fall_n::solve::RegularizedNewton<CubicEnergyBackend> solver(
         CubicEnergyBackend{}, cfg_prox);

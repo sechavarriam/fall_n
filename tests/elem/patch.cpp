@@ -35,25 +35,25 @@ using Vec3 = Eigen::Vector3d;
 
 // Nodal values: the exact field lies in every discrete space below, so the only error is
 // rounding in assembly and in the direct LU solve of a small, well-conditioned system.
-constexpr double kNodalTol = 1.0e-10;
+constexpr double nodal_tol = 1.0e-10;
 // Strains and stresses: nodal values differenced over elements no smaller than 0.2, with
 // the rigid part of the field cancelling in the sum; one decade looser than kNodalTol.
-constexpr double kPointTol = 1.0e-9;
+constexpr double point_tol = 1.0e-9;
 
 // Elastic constants shared by all families.
-constexpr double kE  = 1000.0;
-constexpr double kNu = 0.25;
+constexpr double E  = 1000.0;
+constexpr double nu = 0.25;
 
 // Beam section: stocky, with different bending inertias to expose an axis mix-up.
-constexpr double kG     = 400.0;
-constexpr double kArea  = 0.09;
-constexpr double kIy    = 6.75e-4;
-constexpr double kIz    = 4.0e-4;
-constexpr double kJ     = 1.1e-3;
-constexpr double kShear = 5.0 / 6.0;
+constexpr double G_beam     = 400.0;
+constexpr double area  = 0.09;
+constexpr double Iy    = 6.75e-4;
+constexpr double Iz    = 4.0e-4;
+constexpr double J     = 1.1e-3;
+constexpr double shear_factor = 5.0 / 6.0;
 
-constexpr double kTrussArea = 0.02;
-constexpr double kThickness = 0.2;
+constexpr double truss_area = 0.02;
+constexpr double thickness = 0.2;
 
 // ── Reporting ───────────────────────────────────────────────────────────────────
 
@@ -82,8 +82,8 @@ void check_worst(const Worst& w, double limit, const char* what) {
 }
 
 // All DOF values of one node in the converged state vector.
-template <typename ModelT>
-std::vector<double> nodal_values(const ModelT& model, std::size_t node_id) {
+template <typename ModelType>
+std::vector<double> nodal_values(const ModelType& model, std::size_t node_id) {
     const auto dofs = model.domain().node(node_id).dofs();
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.displacement(), &values);
@@ -121,8 +121,8 @@ std::array<double, 6> engineering_strain(const Eigen::Matrix3d& G) {
 }
 
 std::array<double, 6> isotropic_stress(const std::array<double, 6>& e) {
-    const double lambda = kE * kNu / ((1.0 + kNu) * (1.0 - 2.0 * kNu));
-    const double mu = kE / (2.0 * (1.0 + kNu));
+    const double lambda = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
+    const double mu = E / (2.0 * (1.0 + nu));
     const double tr = e[0] + e[1] + e[2];
     return {lambda * tr + 2.0 * mu * e[0], lambda * tr + 2.0 * mu * e[1],
             lambda * tr + 2.0 * mu * e[2], mu * e[3], mu * e[4], mu * e[5]};
@@ -179,9 +179,9 @@ struct VertexGrid {
 // [-1, 1]^3) of the element's local nodes in local order. Every node sits at the trilinear
 // image of its cell, so edges are straight; only the fine-grid points an element uses
 // become nodes (Hex20 has no face or body centres).
-template <typename ElementT, typename IntegratorT, typename RefNodes>
+template <typename ElementType, typename Integrator, typename RefNodes>
 MeshNodes build_hex_mesh(fall_n::Domain<3>& D, const VertexGrid& g, int p, const RefNodes& ref) {
-    constexpr std::size_t nn = ElementT::num_nodes;
+    constexpr std::size_t nn = ElementType::num_nodes;
     static_assert(std::tuple_size_v<RefNodes> == nn);
 
     const int m = p * g.n + 1;
@@ -235,7 +235,7 @@ MeshNodes build_hex_mesh(fall_n::Domain<3>& D, const VertexGrid& g, int p, const
         for (std::size_t a = 0; a < nn; ++a) {
             conn[a] = static_cast<PetscInt>(id_of[cell[a]]);
         }
-        D.template add_cell<ElementT>(IntegratorT{}, tag++, conn.data());
+        D.template add_cell<ElementType>(Integrator{}, tag++, conn.data());
     }
     D.build();
     return mesh;
@@ -246,10 +246,10 @@ MeshNodes build_hex_mesh(fall_n::Domain<3>& D, const VertexGrid& g, int p, const
 // of every edge, so every tetrahedron is affine.
 template <std::size_t Order>
 MeshNodes build_tet_mesh(fall_n::Domain<3>& D, const VertexGrid& g) {
-    using ElementT    = fall_n::mesh::Simplex<3, 3, Order>;
-    using IntegratorT = fall_n::gauss::SimplexRule<3, Order>;
+    using ElementType    = fall_n::mesh::Simplex<3, 3, Order>;
+    using Integrator = fall_n::gauss::SimplexRule<3, Order>;
     using Index3      = std::array<int, 3>;
-    constexpr std::size_t nn = ElementT::num_nodes;
+    constexpr std::size_t nn = ElementType::num_nodes;
     constexpr auto ref = fall_n::geom::SimplexCell<3, Order>::reference_nodes;
 
     const int nv = g.n + 1;
@@ -338,7 +338,7 @@ MeshNodes build_tet_mesh(fall_n::Domain<3>& D, const VertexGrid& g) {
     }
     std::size_t tag = 0;
     for (auto& conn : conns) {
-        D.template add_cell<ElementT>(IntegratorT{}, tag++, conn.data());
+        D.template add_cell<ElementType>(Integrator{}, tag++, conn.data());
     }
     D.build();
     return mesh;
@@ -346,12 +346,12 @@ MeshNodes build_tet_mesh(fall_n::Domain<3>& D, const VertexGrid& g) {
 
 // Solves the solid patch on D and checks nodes and integration points.
 void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh) {
-    using ModelT  = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
-    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
+    using ModelType  = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
+    using SolverT = fall_n::NonlinearAnalysis<ModelType>;
 
-    fall_n::mat::ElasticMaterial3D site{kE, kNu};
+    fall_n::mat::ElasticMaterial3D site{E, nu};
     fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
-    ModelT model{D, material};
+    ModelType model{D, material};
 
     const LinearField field = solid_field();
 
@@ -383,7 +383,7 @@ void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh) {
             nodal.update(std::abs(uh[c] - u[static_cast<Eigen::Index>(c)]), id, 0, c);
         }
     }
-    check_worst(nodal, kNodalTol * u_scale, "interior displacement");
+    check_worst(nodal, nodal_tol * u_scale, "interior displacement");
 
     const auto eps = engineering_strain(field.G);
     const auto sig = isotropic_stress(eps);
@@ -410,8 +410,8 @@ void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh) {
         }
     }
     REQUIRE(n_points > 0);
-    check_worst(strain_err, kPointTol * eps_scale, "integration-point strain");
-    check_worst(stress_err, kPointTol * sig_scale, "integration-point stress");
+    check_worst(strain_err, point_tol * eps_scale, "integration-point strain");
+    check_worst(stress_err, point_tol * sig_scale, "integration-point stress");
 }
 
 // ── Trusses and beams ───────────────────────────────────────────────────────────
@@ -423,8 +423,8 @@ Vec3 line_origin() { return Vec3(0.3, -0.2, 0.1); }
 // Straight chain of NN-node bars along the axis; node id = e (NN - 1) + local index.
 template <std::size_t NN>
 void run_truss_patch(const std::vector<double>& s) {
-    using ModelT  = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>;
-    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
+    using ModelType  = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>;
+    using SolverT = fall_n::NonlinearAnalysis<ModelType>;
 
     REQUIRE((s.size() - 1) % (NN - 1) == 0);
     const std::size_t ne = (s.size() - 1) / (NN - 1);
@@ -447,13 +447,13 @@ void run_truss_patch(const std::vector<double>& s) {
     }
     D.build();
 
-    fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::ElasticMaterial1D{kE}, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::ElasticMaterial1D{E}, fall_n::mat::ElasticUpdate{}};
     std::vector<fall_n::Element> elements;
     elements.reserve(ne);
     for (std::size_t e = 0; e < ne; ++e) {
-        elements.emplace_back(fall_n::elem::Truss<3, NN>{&D.cell(e), bar, kTrussArea});
+        elements.emplace_back(fall_n::elem::Truss<3, NN>{&D.cell(e), bar, truss_area});
     }
-    ModelT model{D, std::move(elements)};
+    ModelType model{D, std::move(elements)};
 
     const LinearField field = solid_field();
     double u_scale = 0.0;
@@ -482,7 +482,7 @@ void run_truss_patch(const std::vector<double>& s) {
         REQUIRE(uh.size() == 3);
         nodal.update(std::abs(uh[0] - u[0]), id, 0, 0);
     }
-    check_worst(nodal, kNodalTol * u_scale, "interior axial displacement");
+    check_worst(nodal, nodal_tol * u_scale, "interior axial displacement");
 
     const double eps = t.dot(field.G * t);
     Worst strain_err;
@@ -495,15 +495,15 @@ void run_truss_patch(const std::vector<double>& s) {
             REQUIRE(!records[g].strain.empty());
             REQUIRE(!records[g].stress.empty());
             strain_err.update(std::abs(records[g].strain[0] - eps), e, g, 0);
-            stress_err.update(std::abs(records[g].stress[0] - kE * eps), e, g, 0);
+            stress_err.update(std::abs(records[g].stress[0] - E * eps), e, g, 0);
             ++n_points;
         }
         ++e;
     }
     // GaussLegendreCellIntegrator<NN> has NN points.
     CHECK(n_points == ne * NN);
-    check_worst(strain_err, kPointTol * std::abs(eps), "axial strain");
-    check_worst(stress_err, kPointTol * kE * std::abs(eps), "axial stress");
+    check_worst(strain_err, point_tol * std::abs(eps), "axial strain");
+    check_worst(stress_err, point_tol * E * std::abs(eps), "axial stress");
 }
 
 // Small-rotation beam field along the axis t, with arc length s from the origin:
@@ -537,7 +537,7 @@ BeamField twist_beam_field() {
 // Chain of N-node beam elements with uneven element lengths. Inner element nodes are
 // equally spaced within each element so that s(xi) is affine: the bending field is
 // quadratic in s and lies in the element space only for an affine map.
-template <std::size_t N, typename IntegratorT>
+template <std::size_t N, typename Integrator>
 std::vector<double> build_beam_chain(fall_n::Domain<3>& D, const std::vector<double>& s_end) {
     constexpr auto ref = fall_n::geom::LagrangeCell<N>::reference_nodes;
     const Vec3 x0 = line_origin();
@@ -560,26 +560,26 @@ std::vector<double> build_beam_chain(fall_n::Domain<3>& D, const std::vector<dou
         for (std::size_t a = 0; a < N; ++a) {
             conn[a] = static_cast<PetscInt>(e * (N - 1) + a);
         }
-        D.template add_cell<fall_n::mesh::Lagrange<3, N>>(IntegratorT{}, e, conn.data());
+        D.template add_cell<fall_n::mesh::Lagrange<3, N>>(Integrator{}, e, conn.data());
     }
     D.build();
     return s;
 }
 
-template <typename ElemT, std::size_t N, typename IntegratorT>
+template <typename ElementType, std::size_t N, typename Integrator>
 void run_beam_patch(const BeamField& field) {
-    using ModelT  = fall_n::Model<ElemT>;
-    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
+    using ModelType  = fall_n::Model<ElementType>;
+    using SolverT = fall_n::NonlinearAnalysis<ModelType>;
 
     const Vec3 t = line_axis();
     fall_n::Domain<3> D;
     const std::vector<double> s =
-        build_beam_chain<N, IntegratorT>(D, {0.0, 0.8, 1.5, 2.6, 3.0});
+        build_beam_chain<N, Integrator>(D, {0.0, 0.8, 1.5, 2.6, 3.0});
 
-    fall_n::mat::TimoshenkoMaterial3D section{{.E = kE, .G = kG, .A = kArea, .Iy = kIy,
-                                                   .Iz = kIz, .J = kJ, .ky = kShear, .kz = kShear}};
+    fall_n::mat::TimoshenkoMaterial3D section{{.E = E, .G = G_beam, .A = area, .Iy = Iy, .Iz = Iz,
+                                                   .J = J, .ky = shear_factor, .kz = shear_factor}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{section, fall_n::mat::ElasticUpdate{}};
-    ModelT model{D, material};
+    ModelType model{D, material};
 
     const std::size_t last = s.size() - 1;
     REQUIRE(last >= 2);
@@ -612,12 +612,13 @@ void run_beam_patch(const BeamField& field) {
             r_err.update(std::abs(uh[c + 3] - th[ci]), id, 0, c + 3);
         }
     }
-    check_worst(u_err, kNodalTol * u_scale, "interior translation");
-    check_worst(r_err, kNodalTol * r_scale, "interior rotation");
+    check_worst(u_err, nodal_tol * u_scale, "interior translation");
+    check_worst(r_err, nodal_tol * r_scale, "interior rotation");
 
     // Section stiffness in the generalized-strain order below.
-    const std::array<double, 6> stiffness{kE * kArea, kE * kIy, kE * kIz,
-                                          kShear * kG * kArea, kShear * kG * kArea, kG * kJ};
+    const std::array<double, 6> stiffness{E * area, E * Iy, E * Iz,
+                                          shear_factor * G_beam * area,
+                                          shear_factor * G_beam * area, G_beam * J};
     const double strain_scale = std::max(std::abs(field.eps), field.K.cwiseAbs().maxCoeff());
 
     Worst strain_err;
@@ -646,8 +647,8 @@ void run_beam_patch(const BeamField& field) {
         ++e;
     }
     REQUIRE(n_points > 0);
-    check_worst(strain_err, kPointTol, "generalized strain over the strain scale");
-    check_worst(force_err, kPointTol, "section force over stiffness times strain scale");
+    check_worst(strain_err, point_tol, "generalized strain over the strain scale");
+    check_worst(force_err, point_tol, "section force over stiffness times strain scale");
 }
 
 // ── Shells ──────────────────────────────────────────────────────────────────────
@@ -803,24 +804,24 @@ std::array<double, 8> shell_strain(const ShellField& f, const Plate& pl,
 }
 
 std::array<double, 8> shell_resultants(const std::array<double, 8>& e) {
-    const double dm = kE * kThickness / (1.0 - kNu * kNu);
-    const double db = kE * kThickness * kThickness * kThickness / (12.0 * (1.0 - kNu * kNu));
-    return {dm * (e[0] + kNu * e[1]), dm * (kNu * e[0] + e[1]), dm * 0.5 * (1.0 - kNu) * e[2],
-            db * (e[3] + kNu * e[4]), db * (kNu * e[3] + e[4]), db * 0.5 * (1.0 - kNu) * e[5],
+    const double dm = E * thickness / (1.0 - nu * nu);
+    const double db = E * thickness * thickness * thickness / (12.0 * (1.0 - nu * nu));
+    return {dm * (e[0] + nu * e[1]), dm * (nu * e[0] + e[1]), dm * 0.5 * (1.0 - nu) * e[2],
+            db * (e[3] + nu * e[4]), db * (nu * e[3] + e[4]), db * 0.5 * (1.0 - nu) * e[5],
             0.0, 0.0};
 }
 
-template <typename ElemT, std::size_t P>
+template <typename ElementType, std::size_t P>
 void run_shell_patch(const Plate& plate, const ShellField& field) {
-    using ModelT  = fall_n::Model<ElemT>;
-    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
+    using ModelType  = fall_n::Model<ElementType>;
+    using SolverT = fall_n::NonlinearAnalysis<ModelType>;
 
     fall_n::Domain<3> D;
     const PlateNodes mesh = build_plate_mesh<P>(D, plate);
 
-    fall_n::mat::MindlinShellMaterial section{{.E = kE, .nu = kNu, .t = kThickness}};
+    fall_n::mat::MindlinShellMaterial section{{.E = E, .nu = nu, .t = thickness}};
     fall_n::Material<fall_n::mat::Shell3D> material{section, fall_n::mat::ElasticUpdate{}};
-    ModelT model{D, material};
+    ModelType model{D, material};
 
     std::vector<std::size_t> interior;
     double u_scale = 0.0;
@@ -855,8 +856,8 @@ void run_shell_patch(const Plate& plate, const ShellField& field) {
             r_err.update(std::abs(uh[c + 3] - th[ci]), id, 0, c + 3);
         }
     }
-    check_worst(u_err, kNodalTol * u_scale, "interior translation");
-    check_worst(r_err, kNodalTol * r_scale, "interior rotation");
+    check_worst(u_err, nodal_tol * u_scale, "interior translation");
+    check_worst(r_err, nodal_tol * r_scale, "interior rotation");
 
     Worst strain_err;
     Worst force_err;
@@ -883,8 +884,8 @@ void run_shell_patch(const Plate& plate, const ShellField& field) {
         ++e;
     }
     REQUIRE(n_points > 0);
-    check_worst(strain_err, kPointTol * strain_scale, "generalized strain");
-    check_worst(force_err, kPointTol * force_scale, "stress resultant");
+    check_worst(strain_err, point_tol * strain_scale, "generalized strain");
+    check_worst(force_err, point_tol * force_scale, "stress resultant");
 }
 
 }  // namespace

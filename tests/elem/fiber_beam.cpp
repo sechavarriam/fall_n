@@ -15,21 +15,21 @@
 
 namespace {
 
-using BeamElem = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
+using BeamElement = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
 using BeamModel = fall_n::FrameModel;
 
-constexpr double NU_RC = 0.20;
-constexpr double FPC   = 30.0;      // MPa = MN/m²
-constexpr double ES    = 200000.0;  // MPa
-constexpr double FY    = 420.0;     // MPa
-constexpr double BH    = 0.01;
-constexpr double KAPPA = 5.0 / 6.0;
+constexpr double nu = 0.20;
+constexpr double fc   = 30.0;      // MPa = MN/m²
+constexpr double Es    = 200000.0;  // MPa
+constexpr double fy    = 420.0;     // MPa
+constexpr double hardening    = 0.01;
+constexpr double kappa = 5.0 / 6.0;
 
 constexpr double B = 0.30;
 constexpr double H = 0.50;
-constexpr double COVER = 0.05;
-constexpr double BAR_D = 0.020;
-constexpr double LENGTH = 4.0;
+constexpr double cover = 0.05;
+constexpr double bar_diameter = 0.020;
+constexpr double length = 4.0;
 
 constexpr double concrete_initial_modulus(double fpc) noexcept {
     return 1000.0 * fpc;
@@ -52,14 +52,15 @@ constexpr double bar_area(double d) noexcept {
 
 fall_n::Material<fall_n::mat::Uniaxial> make_steel() {
     return fall_n::Material<fall_n::mat::Uniaxial>{
-        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{{.E = ES, .fy = FY, .b = BH}},
+        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{
+            {.E = Es, .fy = fy, .b = hardening}},
         fall_n::mat::InelasticUpdate{}
     };
 }
 
 fall_n::Material<fall_n::mat::Uniaxial> make_concrete() {
     return fall_n::Material<fall_n::mat::Uniaxial>{
-        fall_n::mat::InelasticMaterial<fall_n::mat::KentPark>{{.fc = FPC, .ft = 0.10 * FPC}},
+        fall_n::mat::InelasticMaterial<fall_n::mat::KentPark>{{.fc = fc, .ft = 0.10 * fc}},
         fall_n::mat::InelasticUpdate{}
     };
 }
@@ -87,9 +88,9 @@ void add_patch(
     }
 }
 
-fall_n::Material<fall_n::mat::Timoshenko3D> make_rc_beam_material() {
-    const double Ec = concrete_initial_modulus(FPC);
-    const double Gc = shear_modulus(Ec, NU_RC);
+fall_n::Material<fall_n::mat::Timoshenko3D> make_rc_material() {
+    const double Ec = concrete_initial_modulus(fc);
+    const double Gc = shear_modulus(Ec, nu);
 
     std::vector<fall_n::mat::Fiber> fibers;
     fibers.reserve(32);
@@ -100,9 +101,9 @@ fall_n::Material<fall_n::mat::Timoshenko3D> make_rc_beam_material() {
         -0.5 * H, 0.5 * H, 6,
         [] { return make_concrete(); });
 
-    const double y_bar = 0.5 * B - COVER;
-    const double z_bar = 0.5 * H - COVER;
-    const double A_bar = bar_area(BAR_D);
+    const double y_bar = 0.5 * B - cover;
+    const double z_bar = 0.5 * H - cover;
+    const double A_bar = bar_area(bar_diameter);
 
     const std::array<std::pair<double, double>, 4> bars = {{
         {-y_bar, -z_bar}, {y_bar, -z_bar},
@@ -113,7 +114,7 @@ fall_n::Material<fall_n::mat::Timoshenko3D> make_rc_beam_material() {
         fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, A_bar, make_steel());
     }
 
-    fall_n::mat::FiberSection3D section{{.G = Gc, .ky = KAPPA, .kz = KAPPA,
+    fall_n::mat::FiberSection3D section{{.G = Gc, .ky = kappa, .kz = kappa,
                                          .J = torsion_constant(B, H)}, std::move(fibers)};
     return fall_n::Material<fall_n::mat::Timoshenko3D>{
         fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{std::move(section)},
@@ -137,7 +138,7 @@ double tip_uz(const BeamModel& model, std::size_t node_id) {
 TEST_CASE("RC fiber cantilever converges with incremental SNES") {
     fall_n::Domain<3> domain;
     domain.add_node(0, 0.0, 0.0, 0.0);
-    domain.add_node(1, LENGTH, 0.0, 0.0);
+    domain.add_node(1, length, 0.0, 0.0);
 
     PetscInt conn[2] = {0, 1};
     auto& geom = domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(
@@ -146,7 +147,7 @@ TEST_CASE("RC fiber cantilever converges with incremental SNES") {
     domain.build();
 
     BeamModel::container_type elements;
-    elements.emplace_back(BeamElem{&geom, make_rc_beam_material()});
+    elements.emplace_back(BeamElement{&geom, make_rc_material()});
 
     BeamModel model{domain, std::move(elements)};
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});

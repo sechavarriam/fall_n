@@ -93,7 +93,7 @@ struct Beam3DFixture {
 // Build a 2-node line ElementGeometry<2> from geometric vertices only.
 // This verifies that BeamElement frame construction depends on geometry,
 // not on analysis-node materialisation.
-struct Beam2DVertexFixture {
+struct VertexFixture {
     fall_n::geom::Vertex<2> v0, v1;
     fall_n::mesh::Lagrange<2, 2> element;
     fall_n::gauss::Legendre<2> integrator;
@@ -103,7 +103,7 @@ struct Beam2DVertexFixture {
                                                         .k = 1.0}};
     fall_n::Material<fall_n::mat::Timoshenko2D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
-    Beam2DVertexFixture(double x0, double y0, double x1, double y1)
+    VertexFixture(double x0, double y0, double x1, double y1)
         : v0{0, x0, y0}
         , v1{1, x1, y1}
         , element{0, std::array<PetscInt, 2>{0, 1}}
@@ -202,7 +202,7 @@ TEST_CASE("sieve id") {
 }
 
 TEST_CASE("beam frame uses geometry points only") {
-    Beam2DVertexFixture f(0.0, 0.0, 3.0, 4.0);
+    VertexFixture f(0.0, 0.0, 3.0, 4.0);
     auto beam = f.make_beam();
     auto R = beam.rotation();
 

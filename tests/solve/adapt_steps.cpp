@@ -19,7 +19,7 @@ struct FakeCheckpoint {
 };
 
 // A solver that converges for any increment up to 0.20 and stops above it.
-class FakeMixedControlSolver {
+class FakeMixedSolver {
 public:
     using checkpoint_type = FakeCheckpoint;
 
@@ -35,7 +35,7 @@ public:
         if (dp <= 0.0) {
             return fall_n::solve::StepVerdict::proceed;
         }
-        if (dp > fail_above_increment_) {
+        if (dp > max_increment_) {
             return fall_n::solve::StepVerdict::stop;
         }
         p_ = target;
@@ -80,26 +80,26 @@ private:
     double p_{0.0};
     int step_{0};
     double increment_{0.10};
-    double fail_above_increment_{0.20};
+    double max_increment_{0.20};
 };
 
-static_assert(fall_n::solve::Checkpointable<FakeMixedControlSolver>);
+static_assert(fall_n::solve::Checkpointable<FakeMixedSolver>);
 
 } // namespace
 
 TEST_CASE("mixed arc length rejects large observable jumps") {
-    FakeMixedControlSolver solver;
-    int accepted_callback_count = 0;
+    FakeMixedSolver solver;
+    int accepted_calls = 0;
     std::vector<double> accepted_targets;
 
     // The reaction slope grows fourfold past p = 0.48.
     auto sampler = [&]() {
         const double p = solver.time();
-        const double snap_like_reaction =
+        const double snap_reaction =
             p < 0.48 ? p : p + 3.0 * (p - 0.48);
         return fall_n::solve::Observables{
             .control = 200.0 * p,
-            .reaction = snap_like_reaction,
+            .reaction = snap_reaction,
             .internal = std::max(0.0, p - 0.48)};
     };
 
@@ -124,14 +124,14 @@ TEST_CASE("mixed arc length rejects large observable jumps") {
                     .reaction = 1.0,
                     .internal = 0.0}},
             [&](const fall_n::solve::AdaptiveRecord& record) {
-                ++accepted_callback_count;
+                ++accepted_calls;
                 accepted_targets.push_back(record.time_reached);
             });
 
     // The continuation reaches the target.
     CHECK(result.is_complete());
     // The accepted-step callback runs only for accepted steps.
-    CHECK(result.num_accepted == accepted_callback_count);
+    CHECK(result.num_accepted == accepted_calls);
     // Large observable jumps are rejected even though the solver converged.
     CHECK(result.num_rejected > 0);
     // Accepted records respect the declared mixed arc bound.

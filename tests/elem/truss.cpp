@@ -42,13 +42,13 @@ static PetscScalar mat_val(Mat K, PetscInt i, PetscInt j) {
 //  MenegottoPintoSteel with very high yield stress → elastic response.
 //  This gives exact σ = E·ε for any strain below fy/E ≈ 5e6.
 
-static constexpr double E_STEEL  = 200000.0;  // MPa
-static constexpr double FY_HIGH  = 1.0e12;    // MPa (effectively infinite yield)
-static constexpr double B_HARD   = 0.01;      // hardening ratio (irrelevant)
+static constexpr double Es  = 200000.0;  // MPa
+static constexpr double fy_high  = 1.0e12;    // MPa (effectively infinite yield)
+static constexpr double hardening   = 0.01;      // hardening ratio (irrelevant)
 
 fall_n::Material<fall_n::mat::Uniaxial> make_elastic_steel() {
     fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto> inst{{
-            .E = E_STEEL, .fy = FY_HIGH, .b = B_HARD}};
+            .E = Es, .fy = fy_high, .b = hardening}};
     return fall_n::Material<fall_n::mat::Uniaxial>{std::move(inst), fall_n::mat::InelasticUpdate{}};
 }
 
@@ -78,11 +78,11 @@ struct TrussTestFixture {
     }
 };
 
-struct QuadraticTrussTestFixture {
+struct QuadraticFixture {
     fall_n::Domain<3> domain;
     double area;
 
-    explicit QuadraticTrussTestFixture(
+    explicit QuadraticFixture(
         std::array<double, 3> p0,
         std::array<double, 3> p1,
         std::array<double, 3> p2,
@@ -139,14 +139,14 @@ TEST_CASE("geometry of a diagonal bar") {
     TrussTestFixture fix({0,0,0}, {1,1,1});
     auto truss = fix.make_truss(make_elastic_steel());
 
-    double expected_L = std::sqrt(3.0);
-    CHECK(approx_eq(truss.length(), expected_L));
+    double L_ref = std::sqrt(3.0);
+    CHECK(approx_eq(truss.length(), L_ref));
 }
 
 TEST_CASE("quadratic three-node truss stiffness and force") {
     const double L = 2.0;
     const double A = 1.0e-4;
-    QuadraticTrussTestFixture fix({0, 0, 0}, {L / 2.0, 0, 0}, {L, 0, 0}, A);
+    QuadraticFixture fix({0, 0, 0}, {L / 2.0, 0, 0}, {L, 0, 0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
     truss.declare_dofs();
 
@@ -185,7 +185,7 @@ TEST_CASE("quadratic three-node truss stiffness and force") {
     MatAssemblyBegin(K, MAT_FINAL_ASSEMBLY);
     MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY);
 
-    const double EA_over_3L = E_STEEL * A / (3.0 * L);
+    const double EA_over_3L = Es * A / (3.0 * L);
     CHECK(approx_eq(mat_val(K, 0, 0), 7.0 * EA_over_3L, 1e-4));
     CHECK(approx_eq(mat_val(K, 0, 3), -8.0 * EA_over_3L, 1e-4));
     CHECK(approx_eq(mat_val(K, 0, 6), 1.0 * EA_over_3L, 1e-4));
@@ -203,7 +203,7 @@ TEST_CASE("quadratic three-node truss stiffness and force") {
     VecSet(f, 0.0);
     truss.add_internal_force(u, f);
 
-    const double expected_force = E_STEEL * A * 0.001;
+    const double expected_force = Es * A * 0.001;
     PetscScalar f_vals[9];
     PetscInt idx[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
     VecGetValues(f, 9, idx, f_vals);
@@ -267,7 +267,7 @@ TEST_CASE("stiffness of an x-aligned bar") {
     MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY);
 
     // Read out entries
-    const double EA_L = E_STEEL * A / L;
+    const double EA_L = Es * A / L;
 
     // K[0,0] = EA/L (u1 self-coupling)
     PetscScalar val;
@@ -338,7 +338,7 @@ TEST_CASE("stiffness of a diagonal bar") {
     MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY);
 
     const double L = std::sqrt(2.0);
-    const double EA_L = E_STEEL * A / L;
+    const double EA_L = Es * A / L;
     // Direction cosines: l = m = 1/sqrt(2), n = 0
     // K_11 = EA/L · l² = EA/L · 0.5
     // K_12 = EA/L · l·m = EA/L · 0.5
@@ -411,14 +411,14 @@ TEST_CASE("internal forces under axial extension") {
     // Axial strain: ε = δ/L
     // Axial stress: σ = E · ε
     // Axial force:  F = σ · A = E · A · δ / L
-    const double F_expected = E_STEEL * A * delta / L;
+    const double F_ref = Es * A * delta / L;
 
     PetscScalar f_vals[6];
     PetscInt idx[6] = {0, 1, 2, 3, 4, 5};
     VecGetValues(f, 6, idx, f_vals);
 
-    CHECK(approx_eq(f_vals[0], -F_expected, 1e-4));
-    CHECK(approx_eq(f_vals[3],  F_expected, 1e-4));
+    CHECK(approx_eq(f_vals[0], -F_ref, 1e-4));
+    CHECK(approx_eq(f_vals[3],  F_ref, 1e-4));
     CHECK(approx_eq(f_vals[1], 0.0, 1e-10));
     CHECK(approx_eq(f_vals[4], 0.0, 1e-10));
 
@@ -508,7 +508,7 @@ TEST_CASE("tangent stiffness equals the linear stiffness for an elastic material
 TEST_CASE("quadratic truss local tangent under nonuniform strain") {
     const double L = 2.0;
     const double A = 1.0e-4;
-    QuadraticTrussTestFixture fix({0, 0, 0}, {L / 2.0, 0, 0}, {L, 0, 0}, A);
+    QuadraticFixture fix({0, 0, 0}, {L / 2.0, 0, 0}, {L, 0, 0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
 
     Eigen::VectorXd u = Eigen::VectorXd::Zero(9);

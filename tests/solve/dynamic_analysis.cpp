@@ -25,7 +25,7 @@
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-static constexpr std::size_t DIM  = 3;
+static constexpr std::size_t dim  = 3;
 
 static constexpr double E_modulus  = 1000.0;   // Young's modulus
 static constexpr double nu_poisson = 0.0;      // Poisson's ratio (1D-like)
@@ -34,7 +34,7 @@ static constexpr double rho_density = 1.0;     // Mass density
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 /// Create a unit cube [0,1]³ domain with 1 hex8 element.
-static void create_unit_cube(fall_n::Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -265,7 +265,7 @@ TEST_CASE("initial conditions") {
 //  - For ρ=1: Σ_i M_ii = 1 (diagonal sum per direction = total mass)
 
 TEST_CASE("consistent mass matrix of a unit hex8") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
@@ -306,7 +306,7 @@ TEST_CASE("consistent mass matrix of a unit hex8") {
 // =============================================================================
 
 TEST_CASE("lumped mass vector") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
@@ -337,7 +337,7 @@ TEST_CASE("lumped mass vector") {
 // =============================================================================
 
 TEST_CASE("mass matrix assembly in the model") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
@@ -376,7 +376,7 @@ TEST_CASE("mass matrix assembly in the model") {
 //  free vibration is checked against its discrete mode in solve.time_order.
 
 TEST_CASE("free vibration with Rayleigh damping") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
@@ -423,7 +423,7 @@ TEST_CASE("free vibration with Rayleigh damping") {
 //  DynamicAnalysis computes a non-trivial response.
 
 TEST_CASE("forced harmonic vibration") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};

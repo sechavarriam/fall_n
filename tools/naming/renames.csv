@@ -6329,3 +6329,136 @@ w13b-tests:225,W13b-tests-2,type,Probe,StrainPath,,code,FORBIDDEN; committed str
 w13b-tests:226,W13b-tests-2,type,UniaxialProbe,UniaxialPath,,code,FORBIDDEN,yes
 w13b-tests:227,W13b-tests-2,type,RoundOffFloorProblem,RoundoffProblem,,code,WORDS,yes
 w13b-tests:228,W13b-tests-2,type,ShiftedCenterHardening,ShiftedHardening,,code,LEN?,yes
+w13b-tests:229,W13b-tests-3,alias,BeamElem,BeamElement,,code,ABBREV,yes
+w13b-tests:230,W13b-tests-3,constant,NU_RC,nu,,code,N15; Poisson's ratio of the section,yes
+w13b-tests:231,W13b-tests-3,constant,FPC,fc,,code,N15; concrete strength f_c,yes
+w13b-tests:232,W13b-tests-3,constant,ES,Es,,code,N15; steel modulus E_s,yes
+w13b-tests:233,W13b-tests-3,constant,FY,fy,,code,N15; steel yield stress f_y,yes
+w13b-tests:234,W13b-tests-3,constant,BH,hardening,,code,"N15; Menegotto-Pinto hardening ratio b, as in examples/fiber_section",yes
+w13b-tests:235,W13b-tests-3,constant,KAPPA,kappa,,code,N15; shear correction factor,yes
+w13b-tests:236,W13b-tests-3,constant,COVER,cover,,code,N15,yes
+w13b-tests:237,W13b-tests-3,constant,BAR_D,bar_diameter,,code,N15; as in examples/fiber_section,yes
+w13b-tests:238,W13b-tests-3,constant,LENGTH,length,,code,N15,yes
+w13b-tests:239,W13b-tests-3,constant,kNodalTol,nodal_tol,,code,N15,yes
+w13b-tests:240,W13b-tests-3,constant,kPointTol,point_tol,,code,N15,yes
+w13b-tests:241,W13b-tests-3,constant,kE,E,,code,N15; notation symbol,yes
+w13b-tests:242,W13b-tests-3,constant,kNu,nu,,code,N15; notation symbol,yes
+w13b-tests:243,W13b-tests-3,constant,kG,G_beam,,code,N15; shear modulus G of the beam section,yes
+w13b-tests:244,W13b-tests-3,constant,kArea,area,,code,N15,yes
+w13b-tests:245,W13b-tests-3,constant,kIy,Iy,,code,N15,yes
+w13b-tests:246,W13b-tests-3,constant,kIz,Iz,,code,N15,yes
+w13b-tests:247,W13b-tests-3,constant,kJ,J,,code,N15; torsion constant,yes
+w13b-tests:248,W13b-tests-3,constant,kShear,shear_factor,,code,N15; shear correction factor 5/6,yes
+w13b-tests:249,W13b-tests-3,constant,kTrussArea,truss_area,,code,N15,yes
+w13b-tests:250,W13b-tests-3,constant,kThickness,thickness,,code,N15,yes
+w13b-tests:251,W13b-tests-3,constant,DIM,dim,,code,N15,yes
+w13b-tests:252,W13b-tests-3,constant,NDOF,ndof,,code,N15,yes
+w13b-tests:253,W13b-tests-3,constant,E_STEEL,Es,,code,N15; steel modulus E_s,yes
+w13b-tests:254,W13b-tests-3,constant,FY_HIGH,fy_high,,code,N15,yes
+w13b-tests:255,W13b-tests-3,constant,B_HARD,hardening,,code,N15; hardening ratio b,yes
+w13b-tests:256,W13b-tests-3,function,check_corotational_rigid_rotation_about_normal,check_normal_rotation,,code,"LEN, WORDS",yes
+w13b-tests:257,W13b-tests-3,function,check_corotational_rotation_columns,check_rotation_columns,,code,"LEN, WORDS",yes
+w13b-tests:258,W13b-tests-3,function,check_free_shell_stiffness,check_free_stiffness,,code,"LEN, WORDS",yes
+w13b-tests:259,W13b-tests-3,function,check_in_plane_rigid_rotations,check_plane_rotations,,code,"LEN, WORDS",yes
+w13b-tests:260,W13b-tests-3,function,check_internal_force_is_K_u,check_linear_force,,code,"LEN, WORDS; f_int = K u",yes
+w13b-tests:261,W13b-tests-3,function,count_nonzero_eigenvalues,count_nonzero,,code,LEN,yes
+w13b-tests:262,W13b-tests-3,function,exact_line_monomial_integral,monomial_integral,,code,"LEN, WORDS",yes
+w13b-tests:263,W13b-tests-3,function,make_distorted_tilted_nodes,make_distorted_nodes,,code,"LEN, WORDS",yes
+w13b-tests:264,W13b-tests-3,function,make_rc_beam_material,make_rc_material,,code,WORDS,yes
+w13b-tests:265,W13b-tests-3,type,Beam2DVertexFixture,VertexFixture,,code,WORDS,yes
+w13b-tests:266,W13b-tests-3,type,DistortedTiltedShellFixture,DistortedFixture,,code,"LEN, WORDS",yes
+w13b-tests:267,W13b-tests-3,type,QuadraticTrussTestFixture,QuadraticFixture,,code,"LEN, WORDS",yes
+w13b-tests:268,W13b-tests-3,type,RefBeam3DFixture,RefBeamFixture,,code,WORDS,yes
+w13b-tests:269,W13b-tests-3,local,C_initial,C_0,file:tests/elem/state_revert.cpp,code,CASE; initial tangent,yes
+w13b-tests:270,W13b-tests-3,local,F_expected,F_ref,file:tests/elem/truss.cpp,code,CASE,yes
+w13b-tests:271,W13b-tests-3,local,expected_L,L_ref,file:tests/elem/truss.cpp,code,CASE,yes
+w13b-tests:272,W13b-tests-3,local,beamN,beam_n,file:tests/elem/timoshenko_beam.cpp,code,CASE,yes
+w13b-tests:273,W13b-tests-3,tparam,ElemT,ElementType,file:tests/elem/patch.cpp,code,"ABBREV, N17; root noun Element (a local alias in big_rotation.cpp)",yes
+w13b-tests:274,W13b-tests-3,tparam,ElemT,ElementType,file:tests/elem/plate.cpp,code,"ABBREV, N17; root noun Element (a local alias in big_rotation.cpp)",yes
+w13b-tests:275,W13b-tests-3,tparam,ElemT,ElementType,file:tests/elem/big_rotation.cpp,code,"ABBREV, N17; root noun Element (a local alias in big_rotation.cpp)",yes
+w13b-tests:276,W13b-tests-3,tparam,ElementT,ElementType,file:tests/elem/patch.cpp,code,N17; root noun Element,yes
+w13b-tests:277,W13b-tests-3,tparam,IntegratorT,Integrator,file:tests/elem/patch.cpp,code,N17,yes
+w13b-tests:278,W13b-tests-3,tparam,ModelT,ModelType,file:tests/elem/big_rotation.cpp,code,N17; root noun Model,yes
+w13b-tests:279,W13b-tests-3,tparam,ModelT,ModelType,file:tests/elem/patch.cpp,code,N17; root noun Model,yes
+w13b-tests:280,W13b-tests-3,tparam,ShellElem,ShellType,file:tests/elem/shell.cpp,code,ABBREV,yes
+w13b-tests:281,W13b-tests-3,tparam,ShellT,ShellType,file:tests/elem/shell.cpp,code,N17,yes
+w13b-tests:282,W13b-tests-3,tparam,SolverT,Solver,file:tests/elem/big_rotation.cpp,code,N17,yes
+w13b-tests:283,W13b-tests-3,alias,ArcTL,TotalArcLength,,code,ABBREV,yes
+w13b-tests:284,W13b-tests-3,alias,BeamCRElem,CorotationalBeam,,code,ABBREV,yes
+w13b-tests:285,W13b-tests-3,alias,BeamSRElem,SmallRotationBeam,,code,ABBREV,yes
+w13b-tests:286,W13b-tests-3,alias,ContSmallElem,SmallContinuum,,code,ABBREV,yes
+w13b-tests:287,W13b-tests-3,alias,ContTLElem,TotalContinuum,,code,ABBREV,yes
+w13b-tests:288,W13b-tests-3,alias,ContULElem,UpdatedContinuum,,code,ABBREV,yes
+w13b-tests:289,W13b-tests-3,alias,DynTL,TotalDynamics,,code,ABBREV,yes
+w13b-tests:290,W13b-tests-3,alias,ModelTL,TotalModel,,code,ABBREV,yes
+w13b-tests:291,W13b-tests-3,alias,ModelUL,UpdatedModel,,code,ABBREV,yes
+w13b-tests:292,W13b-tests-3,alias,NLA_TL,TotalAnalysis,,code,"ABBREV, CASE",yes
+w13b-tests:293,W13b-tests-3,alias,NLA_UL,UpdatedAnalysis,,code,"ABBREV, CASE",yes
+w13b-tests:294,W13b-tests-3,alias,ShellCRElem,CorotationalShell,,code,ABBREV,yes
+w13b-tests:295,W13b-tests-3,alias,ShellSRElem,SmallRotationShell,,code,ABBREV,yes
+w13b-tests:296,W13b-tests-3,constant,MESH_FILE,mesh_file,,code,N15,yes
+w13b-tests:297,W13b-tests-3,constant,modal_steps_per_period,steps_per_period,,code,WORDS,yes
+w13b-tests:298,W13b-tests-3,function,base_config,base_options,,code,VOCAB,yes
+w13b-tests:299,W13b-tests-3,function,check_arc_length_traces_through_limit_point,check_limit_point,,code,"LEN, WORDS",yes
+w13b-tests:300,W13b-tests-3,function,get_value,value_at,,code,N9,yes
+w13b-tests:301,W13b-tests-3,function,line_search_config,line_search_options,,code,VOCAB,yes
+w13b-tests:302,W13b-tests-3,function,make_config,make_options,,code,VOCAB,yes
+w13b-tests:303,W13b-tests-3,function,make_fixed_lambda_eval,make_fixed_lambda,,code,WORDS,yes
+w13b-tests:304,W13b-tests-3,function,make_parabola_arc_eval,make_parabola_arc,,code,WORDS,yes
+w13b-tests:305,W13b-tests-3,function,snes_tolerances,solver_tolerances,,code,N7,yes
+w13b-tests:306,W13b-tests-3,function,snes_type,solver_type,,code,N7,yes
+w13b-tests:307,W13b-tests-3,function,to_eigen,to_vector,,code,N7,yes
+w13b-tests:308,W13b-tests-3,member,fail_above_increment_,max_increment_,class:FakeMixedControlSolver,code,LEN?,yes
+w13b-tests:309,W13b-tests-3,type,DoubleWellEnergyBackend,DoubleWellBackend,,code,"LEN?, WORDS",yes
+w13b-tests:310,W13b-tests-3,type,FakeMixedControlSolver,FakeMixedSolver,,code,"LEN?, WORDS",yes
+w13b-tests:311,W13b-tests-3,type,LoadDisplacementPoint,LoadPoint,,code,LEN?,yes
+w13b-tests:312,W13b-tests-3,type,SeqOneDofBackend,OneDofBackend,,code,WORDS,yes
+w13b-tests:313,W13b-tests-3,local,T_discrete,T_disc,file:tests/solve/dynamic_response.cpp,code,CASE,yes
+w13b-tests:314,W13b-tests-3,local,T_measured,T_obs,file:tests/solve/dynamic_response.cpp,code,CASE,yes
+w13b-tests:315,W13b-tests-3,local,accepted_callback_count,accepted_calls,file:tests/solve/adapt_steps.cpp,code,LEN,yes
+w13b-tests:316,W13b-tests-3,local,snap_like_reaction,snap_reaction,file:tests/solve/adapt_steps.cpp,code,LEN,yes
+w13b-tests:317,W13b-tests-3,local,global_residual_calls,global_calls,file:tests/solve/steppable.cpp,code,LEN,yes
+w13b-tests:318,W13b-tests-3,local,local_residual_calls,local_calls,file:tests/solve/steppable.cpp,code,LEN,yes
+w13b-tests:319,W13b-tests-3,local,imposed_vs_total_state_mismatch,state_mismatch,file:tests/solve/control.cpp,code,"LEN, WORDS",yes
+w13b-tests:320,W13b-tests-3,local,rejected_large_residual,rejected_large,file:tests/solve/control.cpp,code,LEN,yes
+w13b-tests:321,W13b-tests-3,local,phase_a_end_time,phase_a_end,file:tests/solve/trigger.cpp,code,WORDS,yes
+w13b-tests:322,W13b-tests-3,local,transition_report,transition,file:tests/solve/trigger.cpp,code,LEN,yes
+w13b-tests:323,W13b-tests-3,local,v2,second,file:tests/solve/dynamic_stepping.cpp,code,FORBIDDEN,yes
+w13b-tests:324,W13b-tests-3,local,v1,first,file:tests/solve/dynamic_stepping.cpp,code,pairs with second,yes
+w13b-tests:325,W13b-tests-3,tparam,AnalysisT,AnalysisType,file:tests/solve/steppable.cpp,code,N17,yes
+w13b-tests:326,W13b-tests-3,tparam,ModelT,ModelType,file:tests/solve/dynamic_response.cpp,code,N17; root noun Model,yes
+w13b-tests:327,W13b-tests-3,tparam,ModelT,ModelType,file:tests/solve/hyperelastic.cpp,code,N17; root noun Model,yes
+w13b-tests:328,W13b-tests-3,tparam,ModelT,ModelType,file:tests/solve/nonlinear_cube.cpp,code,N17; root noun Model,yes
+w13b-tests:329,W13b-tests-3,tparam,ModelT,ModelType,file:tests/solve/plastic_cube.cpp,code,N17; root noun Model,yes
+w13b-tests:330,W13b-tests-3,function,axial_stretch_displacement,axial_stretch,,code,LEN,yes
+w13b-tests:331,W13b-tests-3,function,check_direct_tension_bvp,check_direct_tension,,code,WORDS,yes
+w13b-tests:332,W13b-tests-3,function,gp_from_F,make_point,,code,PHRASE,yes
+w13b-tests:333,W13b-tests-3,function,make_two_line_law,make_bilinear_law,,code,WORDS,yes
+w13b-tests:334,W13b-tests-3,function,make_unit_hex8_domain,make_unit_cube,,code,WORDS,yes
+w13b-tests:335,W13b-tests-3,function,rigid_rotation_displacement,rigid_rotation,,code,LEN,yes
+w13b-tests:336,W13b-tests-3,local,FloorProbe,FloorCase,file:tests/xfem/enrichment.cpp,code,FORBIDDEN; a struct local to a test case,yes
+w13b-tests:337,W13b-tests-3,local,active_set_cohesive,active_cohesive,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:338,W13b-tests-3,local,active_set_softening,active_softening,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:339,W13b-tests-3,local,audit,cut_report,file:tests/xfem/enrichment.cpp,code,FORBIDDEN,yes
+w13b-tests:340,W13b-tests-3,local,base_element_enriched,base_enriched,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:341,W13b-tests-3,local,capped_shear_cohesive,capped_cohesive,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:342,W13b-tests-3,local,central_tangent_cohesive,central_cohesive,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:343,W13b-tests-3,local,crack_band_cohesive,band_cohesive,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:344,W13b-tests-3,local,derivative_matches,slope_matches,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:345,W13b-tests-3,local,enriched_by_host_tangent_norm,coupling_norm,file:tests/xfem/enrichment.cpp,code,"LEN, WORDS",yes
+w13b-tests:346,W13b-tests-3,local,enriched_residual_norm,enriched_norm,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:347,W13b-tests-3,local,envelope_traction_at_history,history_traction,file:tests/xfem/enrichment.cpp,code,"LEN, WORDS",yes
+w13b-tests:348,W13b-tests-3,local,fd_nominal_column,fd_nominal,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:349,W13b-tests-3,local,finite_difference,fd_slope,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:350,W13b-tests-3,local,force_after_separation,separated_force,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:351,W13b-tests-3,local,healthy_top_unenriched,top_unenriched,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:352,W13b-tests-3,local,host_residual_norm,host_norm,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:353,W13b-tests-3,local,local_to_global,global_map,file:tests/xfem/enrichment.cpp,code,PHRASE,yes
+w13b-tests:354,W13b-tests-3,local,metre_jump_cohesive,metre_cohesive,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:355,W13b-tests-3,local,oblique_audit,oblique_report,file:tests/xfem/enrichment.cpp,code,FORBIDDEN,yes
+w13b-tests:356,W13b-tests-3,local,peak_displacement,u_peak,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:357,W13b-tests-3,local,peak_displacement_exact,u_peak_exact,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:358,W13b-tests-3,local,saw_activation_metadata,saw_activation,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:359,W13b-tests-3,local,saw_oblique_normal,saw_oblique,file:tests/xfem/enrichment.cpp,code,LEN,yes
+w13b-tests:360,W13b-tests-3,local,softening_with_tangent,fd_softening,file:tests/xfem/enrichment.cpp,code,"LEN, PHRASE",yes
+w13b-tests:361,W13b-tests-3,local,small,small_strain,file:tests/xfem/kinematics.cpp,code,N24,yes

@@ -41,7 +41,7 @@ fall_n::petsc::OwnedMat make_seq_mat(PetscInt rows, PetscInt cols)
     return m;
 }
 
-double get_value(Vec v, PetscInt i)
+double value_at(Vec v, PetscInt i)
 {
     PetscScalar value = 0.0;
     VecGetValues(v, 1, &i, &value);
@@ -52,7 +52,7 @@ double get_value(Vec v, PetscInt i)
 fall_n::solve::bordered::System make_linear_eval(
     const fall_n::solve::bordered::State& state)
 {
-    const double u = get_value(state.u, 0);
+    const double u = value_at(state.u, 0);
     const double lambda = state.lambda;
     fall_n::solve::bordered::System e;
     e.residual = make_seq_vec({10.0 * u - lambda});
@@ -71,7 +71,7 @@ fall_n::solve::bordered::System make_linear_eval(
 fall_n::solve::bordered::System make_nonlinear_eval(
     const fall_n::solve::bordered::State& state)
 {
-    const double u = get_value(state.u, 0);
+    const double u = value_at(state.u, 0);
     const double lambda = state.lambda;
     fall_n::solve::bordered::System e;
     e.residual = make_seq_vec({u * u - lambda});
@@ -87,10 +87,10 @@ fall_n::solve::bordered::System make_nonlinear_eval(
 }
 
 // R = u^2 - lambda with the load held at lambda = 1.
-fall_n::solve::bordered::System make_fixed_lambda_eval(
+fall_n::solve::bordered::System make_fixed_lambda(
     const fall_n::solve::bordered::State& state)
 {
-    const double u = get_value(state.u, 0);
+    const double u = value_at(state.u, 0);
     const double lambda = state.lambda;
     fall_n::solve::bordered::System e;
     e.residual = make_seq_vec({u * u - lambda});
@@ -111,14 +111,14 @@ fall_n::solve::bordered::System make_fixed_lambda_eval(
 // continuation traces the whole parabola from u = +1 through u = 0 to u = -1.
 // This isolates the bordered algebra, the arc-length constraint and the secant
 // predictor across a singular tangent from any finite element assembly.
-fall_n::solve::bordered::System make_parabola_arc_eval(
+fall_n::solve::bordered::System make_parabola_arc(
     const fall_n::solve::bordered::State& state,
     double u_ref,
     double lambda_ref,
     double ds,
     double psi)
 {
-    const double u = get_value(state.u, 0);
+    const double u = value_at(state.u, 0);
     const double lambda = state.lambda;
     fall_n::solve::bordered::System e;
     e.residual = make_seq_vec({u * u - lambda});
@@ -135,7 +135,7 @@ fall_n::solve::bordered::System make_parabola_arc_eval(
     return e;
 }
 
-void check_arc_length_traces_through_limit_point(bool with_regularization)
+void check_limit_point(bool with_regularization)
 {
     const double ds = 0.1;
     const double psi = 1.0;  // spherical
@@ -168,7 +168,7 @@ void check_arc_length_traces_through_limit_point(bool with_regularization)
                 .u = u_pred_vec.get(),
                 .lambda = lam_pred},
             [&](const fall_n::solve::bordered::State& st) {
-                return make_parabola_arc_eval(st, u_ref, lam_ref, ds, psi);
+                return make_parabola_arc(st, u_ref, lam_ref, ds, psi);
             },
             [&] {
                 fall_n::solve::bordered::NewtonOptions s;
@@ -192,7 +192,7 @@ void check_arc_length_traces_through_limit_point(bool with_regularization)
         }
         u_prev = u_cur;
         lam_prev = lam_cur;
-        u_cur = get_value(res.u.get(), 0);
+        u_cur = value_at(res.u.get(), 0);
         lam_cur = res.lambda;
         // residual of the accepted point on the true path (should be ~0)
         max_residual = std::max(max_residual, std::abs(u_cur * u_cur - lam_cur));
@@ -227,7 +227,7 @@ TEST_CASE("bordered Newton enforces a linear displacement constraint") {
 
     REQUIRE(result.is_converged());
     // The displacement constraint holds and the load parameter is recovered.
-    CHECK_WITHIN(get_value(result.u.get(), 0), 2.0, 1.0e-12);
+    CHECK_WITHIN(value_at(result.u.get(), 0), 2.0, 1.0e-12);
     CHECK_WITHIN(result.lambda, 20.0, 1.0e-12);
     CHECK(result.num_allocations == 4);
     CHECK(result.num_evals >= result.num_iter);
@@ -239,7 +239,7 @@ TEST_CASE("fixed-control residual line search damps a bad Newton step") {
         fall_n::solve::bordered::State{
             .u = u0.get(),
             .lambda = 1.0},
-        make_fixed_lambda_eval,
+        make_fixed_lambda,
         fall_n::solve::bordered::NewtonOptions{
             .max_iter = 20,
             .atol = 1.0e-12,
@@ -251,7 +251,7 @@ TEST_CASE("fixed-control residual line search damps a bad Newton step") {
 
     REQUIRE(result.is_converged());
     // The line search closes the residual and keeps lambda fixed.
-    CHECK_WITHIN(get_value(result.u.get(), 0), 1.0, 1.0e-10);
+    CHECK_WITHIN(value_at(result.u.get(), 0), 1.0, 1.0e-10);
     CHECK_WITHIN(result.lambda, 1.0, 1.0e-12);
     CHECK(result.num_allocations == 4);
     CHECK(result.num_evals > result.num_iter);
@@ -270,7 +270,7 @@ TEST_CASE("bordered Newton closes a nonlinear constraint problem") {
             .line_search_enabled = true});
 
     REQUIRE(result.is_converged());
-    CHECK_WITHIN(get_value(result.u.get(), 0), 3.0, 1.0e-12);
+    CHECK_WITHIN(value_at(result.u.get(), 0), 3.0, 1.0e-12);
     CHECK_WITHIN(result.lambda, 9.0, 1.0e-10);
 }
 
@@ -299,18 +299,18 @@ TEST_CASE("invalid evaluation is rejected") {
 }
 
 TEST_CASE("arc length traces through a limit point") {
-    check_arc_length_traces_through_limit_point(false);
+    check_limit_point(false);
 }
 
 TEST_CASE("arc length with kernel regularization traces through a limit point") {
-    check_arc_length_traces_through_limit_point(true);
+    check_limit_point(true);
 }
 
 TEST_CASE("bordered line search requires a sufficient decrease of the merit") {
     // R = atan(u) - lambda under the fixed control c = lambda, from u = 1.35.
     // The full step keeps 95 % of the merit and is cut back to the half step.
     auto evaluator = [](const fall_n::solve::bordered::State& state) {
-        const double u = get_value(state.u, 0);
+        const double u = value_at(state.u, 0);
         const double lambda = state.lambda;
         fall_n::solve::bordered::System e;
         e.residual = make_seq_vec({std::atan(u) - lambda});
@@ -341,5 +341,5 @@ TEST_CASE("bordered line search requires a sufficient decrease of the merit") {
     REQUIRE_FALSE(result.history.empty());
     CHECK_WITHIN(result.history.front().alpha, 0.5, 1.0e-12);
     CHECK(result.num_iter == 3);
-    CHECK_WITHIN(get_value(result.u.get(), 0), 0.0, 1.0e-12);
+    CHECK_WITHIN(value_at(result.u.get(), 0), 0.0, 1.0e-12);
 }

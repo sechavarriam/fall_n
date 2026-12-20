@@ -23,13 +23,13 @@
 
 namespace {
 
-constexpr std::size_t DIM  = 3;
+constexpr std::size_t dim  = 3;
 
 constexpr double E_modulus  = 200.0;
 constexpr double nu_poisson = 0.3;
 
 /// Create a unit cube [0,1]³ domain with 1 hex8 element (2×2×2 GP).
-void create_unit_cube(fall_n::Domain<DIM>& D) {
+void create_unit_cube(fall_n::Domain<dim>& D) {
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);  // x=0 face
     D.add_node(1, 1.0, 0.0, 0.0);  // x=1 face
@@ -58,20 +58,20 @@ std::vector<double> extract_solution(auto& model) {
 }
 
 /// Extract displacement of a specific node from a model's current_state.
-std::array<double, DIM> node_displacement(auto& model, std::size_t node_idx) {
+std::array<double, dim> node_displacement(auto& model, std::size_t node_idx) {
     auto& node = model.domain().node(node_idx);
     auto dof_idx = node.dofs();
-    std::array<double, DIM> u{};
-    PetscInt idx[DIM];
-    for (std::size_t i = 0; i < DIM; ++i)
+    std::array<double, dim> u{};
+    PetscInt idx[dim];
+    for (std::size_t i = 0; i < dim; ++i)
         idx[i] = dof_idx[i];
-    VecGetValues(model.displacement(), static_cast<PetscInt>(DIM), idx, u.data());
+    VecGetValues(model.displacement(), static_cast<PetscInt>(dim), idx, u.data());
     return u;
 }
 
 /// Apply distributed uniaxial tension on the x = 1 face (nodes 1,3,5,7).
-template <typename ModelT>
-void apply_uniaxial_tension(ModelT& M, double total_force) {
+template <typename ModelType>
+void apply_uniaxial_tension(ModelType& M, double total_force) {
     const double f_per_node = total_force / 4.0;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         M.add_load(id, f_per_node, 0.0, 0.0);
@@ -94,7 +94,7 @@ double linf_relative_error(const std::vector<double>& a,
 /// hyperelastic runs. Solved once on first use.
 const std::vector<double>& reference_solution() {
     static const std::vector<double> solution = [] {
-        fall_n::Domain<DIM> D;
+        fall_n::Domain<dim> D;
         create_unit_cube(D);
 
         fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
@@ -117,7 +117,7 @@ const std::vector<double>& reference_solution() {
 
 // A linear problem converges in one Newton iteration; it is also the reference solution.
 TEST_CASE("small strain linear elastic SNES solve") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
@@ -154,7 +154,7 @@ TEST_CASE("small strain linear elastic SNES solve") {
 
 // SVK with SmallStrain reduces to linear elasticity, so it matches the reference.
 TEST_CASE("small strain SVK through type erasure matches linear elasticity") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
@@ -180,7 +180,7 @@ TEST_CASE("small strain SVK through type erasure matches linear elasticity") {
 
 // For a small load TL + SVK differs from small strain by O(ε²).
 TEST_CASE("total Lagrangian SVK is close to small strain for a small load") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
@@ -210,7 +210,7 @@ TEST_CASE("total Lagrangian SVK is close to small strain for a small load") {
 
 // All hyperelastic models share the linearization at the reference configuration.
 TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small load") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     auto nh_model = fall_n::mat::NeoHookean<3>::from_E_nu(E_modulus, nu_poisson);
@@ -240,7 +240,7 @@ TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small loa
 
 // A larger load makes geometric nonlinearity matter; five load steps converge.
 TEST_CASE("total Lagrangian SVK converges under incremental loading") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
@@ -266,7 +266,7 @@ TEST_CASE("total Lagrangian SVK converges under incremental loading") {
 
 
 TEST_CASE("total Lagrangian Neo-Hookean converges under incremental loading") {
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     auto nh_model = fall_n::mat::NeoHookean<3>::from_E_nu(E_modulus, nu_poisson);
@@ -297,7 +297,7 @@ TEST_CASE("total Lagrangian Neo-Hookean converges under incremental loading") {
 TEST_CASE("two identical runs give identical solutions") {
     std::vector<double> sol1;
     {
-        fall_n::Domain<DIM> D;
+        fall_n::Domain<dim> D;
         create_unit_cube(D);
         auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
@@ -315,7 +315,7 @@ TEST_CASE("two identical runs give identical solutions") {
 
     std::vector<double> sol2;
     {
-        fall_n::Domain<DIM> D;
+        fall_n::Domain<dim> D;
         create_unit_cube(D);
         auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};

@@ -44,7 +44,7 @@ Eigen::Matrix<double, Eigen::Dynamic, 3> affine_tetra_gradients()
     return grad;
 }
 
-Eigen::VectorXd rigid_rotation_displacement()
+Eigen::VectorXd rigid_rotation()
 {
     const double angle = 0.62;
     Eigen::Matrix3d R = Eigen::Matrix3d::Identity();
@@ -70,7 +70,7 @@ Eigen::VectorXd rigid_rotation_displacement()
     return u;
 }
 
-Eigen::VectorXd axial_stretch_displacement(double lambda)
+Eigen::VectorXd axial_stretch(double lambda)
 {
     const std::array<Eigen::Vector3d, 4> X{
         Eigen::Vector3d{0.0, 0.0, 0.0},
@@ -89,7 +89,7 @@ Eigen::VectorXd axial_stretch_displacement(double lambda)
     return u;
 }
 
-fall_n::kin::Evaluation<3> gp_from_F(const Eigen::Matrix3d& F)
+fall_n::kin::Evaluation<3> make_point(const Eigen::Matrix3d& F)
 {
     fall_n::kin::Evaluation<3> gp;
     gp.F = fall_n::math::Tensor2<3>{F};
@@ -120,7 +120,7 @@ auto surface(const Eigen::Vector3d& normal, const Eigen::Matrix3d& F)
 {
     return fall_n::xfem::map_area<Kinematics>(
             normal,
-            gp_from_F(F));
+            make_point(F));
 }
 
 Eigen::Matrix3d diagonal_stretch()
@@ -135,12 +135,12 @@ Eigen::Matrix3d diagonal_stretch()
 } // namespace
 
 TEST_CASE("small-strain path sees a finite rigid-rotation strain") {
-    const auto small = evaluate<fall_n::kin::SmallStrain>(rigid_rotation_displacement());
-    CHECK(small.strain.norm() > 1.0e-3);
+    const auto small_strain = evaluate<fall_n::kin::SmallStrain>(rigid_rotation());
+    CHECK(small_strain.strain.norm() > 1.0e-3);
 }
 
 TEST_CASE("corotational path filters a rigid rotation") {
-    const auto coro = evaluate<fall_n::kin::detail::Corotational>(rigid_rotation_displacement());
+    const auto coro = evaluate<fall_n::kin::detail::Corotational>(rigid_rotation());
     CHECK(coro.strain.norm() < 1.0e-12);
     // The deformation gradient stays proper.
     CHECK(approx(coro.detF, 1.0, 1.0e-12));
@@ -177,20 +177,20 @@ TEST_CASE("corotational path turns the forces of the unrotated element by R") {
 
 TEST_CASE("total-Lagrangian path filters a rigid rotation") {
     const auto tl_rotation =
-        evaluate<fall_n::kin::TotalLagrangian>(rigid_rotation_displacement());
+        evaluate<fall_n::kin::TotalLagrangian>(rigid_rotation());
     CHECK(tl_rotation.strain.norm() < 1.0e-12);
     CHECK(approx(tl_rotation.detF, 1.0, 1.0e-12));
 }
 
 TEST_CASE("updated-Lagrangian path filters a rigid rotation") {
     const auto ul_rotation =
-        evaluate<fall_n::kin::UpdatedLagrangian>(rigid_rotation_displacement());
+        evaluate<fall_n::kin::UpdatedLagrangian>(rigid_rotation());
     CHECK(ul_rotation.strain.norm() < 1.0e-12);
     CHECK(approx(ul_rotation.detF, 1.0, 1.0e-12));
 }
 
 TEST_CASE("finite-strain paths measure an axial stretch") {
-    const auto stretch_u = axial_stretch_displacement(lambda);
+    const auto stretch_u = axial_stretch(lambda);
     const auto tl_stretch = evaluate<fall_n::kin::TotalLagrangian>(stretch_u);
     const auto ul_stretch = evaluate<fall_n::kin::UpdatedLagrangian>(stretch_u);
 
@@ -297,7 +297,7 @@ TEST_CASE("Nanson cohesive surface differential matches finite differences") {
     const auto nanson_diff =
         fall_n::xfem::nanson_derivative(
             Eigen::Vector3d::UnitZ(),
-            gp_from_F(stretch),
+            make_point(stretch),
             dF);
     constexpr double h = 1.0e-7;
     const auto plus_surface = surface<fall_n::kin::TotalLagrangian>(

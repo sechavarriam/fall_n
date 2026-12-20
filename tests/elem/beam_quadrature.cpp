@@ -38,7 +38,7 @@ double integrate_monomial(int degree) {
     });
 }
 
-double exact_line_monomial_integral(int degree) {
+double monomial_integral(int degree) {
     if (degree % 2 != 0) {
         return 0.0;
     }
@@ -53,7 +53,7 @@ void check_exactness_family() {
     for (int degree = 0; degree <= max_degree; ++degree) {
         INFO("points: " << n << ", degree: " << degree);
         CHECK_WITHIN(integrate_monomial<Quadrature>(degree),
-                     exact_line_monomial_integral(degree), 1e-11);
+                     monomial_integral(degree), 1e-11);
     }
 }
 

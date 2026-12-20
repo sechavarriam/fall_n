@@ -17,7 +17,7 @@
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-static constexpr std::size_t DIM = 3;
+static constexpr std::size_t dim = 3;
 
 static constexpr double E_mod = 1000.0;
 static constexpr double nu    = 0.0;
@@ -29,7 +29,7 @@ static const double T_est = 2.0 * M_PI / omega_est;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-static void create_unit_cube(fall_n::Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -50,7 +50,7 @@ using Policy = fall_n::mat::Solid3D;
 
 /// Unit-cube model with clamped x=0 face and density, ready for a DynamicAnalysis.
 struct TestFixture {
-    fall_n::Domain<DIM>                       domain;
+    fall_n::Domain<dim>                       domain;
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
     fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
     std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Policy>>>    model;
@@ -67,7 +67,7 @@ struct TestFixture {
 static constexpr double u0 = 0.001;
 
 static void apply_ic(fall_n::DynamicAnalysis<fall_n::Model<fall_n::elem::Continuum<Policy>>>& dyn) {
-    fall_n::bc::Pattern<DIM> bcs;
+    fall_n::bc::Pattern<dim> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
         bcs.add_initial_condition({id, {u0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     }
@@ -147,14 +147,14 @@ TEST_CASE("step_to pauses at a breakpoint time and resumes") {
         fall_n::Model<fall_n::elem::Continuum<Policy>>>({t_pause});
 
     // Pauses at t_pause, before the final target
-    auto v1 = dyn.step_until(t_final, dir);
-    CHECK(v1 == fall_n::solve::StepVerdict::pause);
+    auto first = dyn.step_until(t_final, dir);
+    CHECK(first == fall_n::solve::StepVerdict::pause);
     CHECK(dyn.time() >= t_pause - dt);
     CHECK(dyn.time() < t_final - dt);
 
     // Resumes to the final time; the breakpoint is consumed.
-    auto v2 = dyn.step_until(t_final, dir);
-    CHECK(v2 == fall_n::solve::StepVerdict::proceed);
+    auto second = dyn.step_until(t_final, dir);
+    CHECK(second == fall_n::solve::StepVerdict::proceed);
     CHECK(dyn.time() >= t_final - 1e-10);
 }
 
@@ -171,13 +171,13 @@ TEST_CASE("step_n pauses every n steps") {
         fall_n::Model<fall_n::elem::Continuum<Policy>>>(5);
 
     // Pauses after 5 steps
-    auto v1 = dyn.step_n(20, dir);
-    CHECK(v1 == fall_n::solve::StepVerdict::pause);
+    auto first = dyn.step_n(20, dir);
+    CHECK(first == fall_n::solve::StepVerdict::pause);
     CHECK(dyn.num_steps() == 5);
 
     // Resuming for 20 more pauses again at step 10
-    auto v2 = dyn.step_n(20, dir);
-    CHECK(v2 == fall_n::solve::StepVerdict::pause);
+    auto second = dyn.step_n(20, dir);
+    CHECK(second == fall_n::solve::StepVerdict::pause);
     CHECK(dyn.num_steps() == 10);
 }
 

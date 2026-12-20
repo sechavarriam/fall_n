@@ -102,7 +102,7 @@ struct Cube {
     }
 };
 
-std::string snes_type(SNES snes)
+std::string solver_type(SNES snes)
 {
     SNESType type = nullptr;
     SNESGetType(snes, &type);
@@ -114,7 +114,7 @@ struct SnesTolerances {
     PetscInt max_it, max_funcs;
 };
 
-SnesTolerances snes_tolerances(SNES snes)
+SnesTolerances solver_tolerances(SNES snes)
 {
     SnesTolerances t{};
     SNESGetTolerances(snes, &t.atol, &t.rtol, &t.stol, &t.max_it, &t.max_funcs);
@@ -150,7 +150,7 @@ TEST_CASE("a user option wins over the primary profile")
     REQUIRE(nl.solve());
 
     // the default profile asks for Newton with a line search; the user option replaces it
-    CHECK(snes_type(nl.snes()) == SNESNEWTONTR);
+    CHECK(solver_type(nl.snes()) == SNESNEWTONTR);
     CHECK(nl.report().last.snes_type == SNESNEWTONTR);
     CHECK(nl.report().last.profile.label == "newton_backtracking");
     CHECK(nl.report().num_attempts == 1);
@@ -207,8 +207,8 @@ TEST_CASE("a fallback profile runs with its own type and tolerances, not the use
     CHECK(report.last.snes_type == SNESNEWTONLS);
     CHECK(report.last.rtol == 1.0e-9);
     CHECK(report.last.max_iter == 30);
-    CHECK(snes_type(nl.snes()) == SNESNEWTONLS);
-    const auto tolerances = snes_tolerances(nl.snes());
+    CHECK(solver_type(nl.snes()) == SNESNEWTONLS);
+    const auto tolerances = solver_tolerances(nl.snes());
     CHECK(tolerances.rtol == 1.0e-9);
     CHECK(tolerances.max_it == 30);
 }
@@ -219,7 +219,7 @@ TEST_CASE("an analysis with an options prefix reads only the options with that p
     Cube cube{0.5};
     fall_n::NonlinearAnalysis nl{*cube.model, fall_n::solve::local_options_prefix};
     REQUIRE(nl.solve());
-    CHECK(snes_type(nl.snes()) == SNESNEWTONTR);
+    CHECK(solver_type(nl.snes()) == SNESNEWTONTR);
     CHECK(nl.report().last.snes_type == SNESNEWTONTR);
     CHECK(!option_used("-snes_type"));
 }
@@ -245,13 +245,13 @@ TEST_CASE("a user option reaches the SNES of DynamicAnalysis only under the prim
 
     SNES snes = nullptr;
     TSGetSNES(dyn.ts(), &snes);
-    CHECK(snes_type(snes) == SNESNEWTONTR);
+    CHECK(solver_type(snes) == SNESNEWTONTR);
 
     dyn.select_profile(1);
-    CHECK(snes_type(snes) == SNESNEWTONLS);
+    CHECK(solver_type(snes) == SNESNEWTONLS);
 
     dyn.select_profile(0);
-    CHECK(snes_type(snes) == SNESNEWTONTR);
+    CHECK(solver_type(snes) == SNESNEWTONTR);
 }
 
 TEST_CASE("the ASM subdomain settings stay out of the global options database")

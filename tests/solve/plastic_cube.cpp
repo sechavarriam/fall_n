@@ -17,14 +17,14 @@
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
-static constexpr std::size_t DIM  = 3;
+static constexpr std::size_t dim  = 3;
 
 static constexpr double E_mod   = 200.0;
 static constexpr double nu      = 0.3;
 static constexpr double sigma_y = 0.250;
 static constexpr double H_hard  = 10.0;
 
-static const std::string MESH_FILE =
+static const std::string mesh_file =
 #ifdef FALL_N_SOURCE_DIR
     std::string(FALL_N_SOURCE_DIR) + "/tests/validation_cube.msh";
 #else
@@ -36,27 +36,27 @@ static constexpr double A_face = L_cube * L_cube;
 
 // ── Load-displacement record ─────────────────────────────────────────────────
 
-struct LoadDisplacementPoint {
+struct LoadPoint {
     int    step;
     double lambda;
     double max_uz;
 };
 
-template <typename ModelT>
-static double max_z_displacement(const ModelT& M) {
+template <typename ModelType>
+static double max_z_displacement(const ModelType& M) {
     const PetscScalar* arr;
     PetscInt n;
     VecGetLocalSize(M.displacement(), &n);
     VecGetArrayRead(M.displacement(), &arr);
     double max_uz = 0.0;
-    for (PetscInt i = 2; i < n; i += static_cast<PetscInt>(DIM))
+    for (PetscInt i = 2; i < n; i += static_cast<PetscInt>(dim))
         max_uz = std::max(max_uz, std::abs(arr[i]));
     VecRestoreArrayRead(M.displacement(), &arr);
     return max_uz;
 }
 
-template <typename ModelT>
-static void apply_z_traction(ModelT& M, double total_force) {
+template <typename ModelType>
+static void apply_z_traction(ModelType& M, double total_force) {
     double tz = total_force / A_face;
     auto& D = M.domain();
     if (!D.has_faces("Load_z1")) {
@@ -70,15 +70,15 @@ static void apply_z_traction(ModelT& M, double total_force) {
 struct CurveRun {
     bool ok = false;
     double final_uz = 0.0;
-    std::vector<LoadDisplacementPoint> curve;
+    std::vector<LoadPoint> curve;
 };
 
 // Elastic reference: 20 load steps up to a total load of 1.
 static CurveRun run_elastic_reference() {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     fall_n::mat::ElasticMaterial3D elastic_site{E_mod, nu};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
@@ -107,8 +107,8 @@ static CurveRun run_elastic_reference() {
 static CurveRun run_j2_incremental() {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
@@ -259,8 +259,8 @@ TEST_CASE("load-displacement table") {
 TEST_CASE("internal field snapshot exposes the plastic strain") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
@@ -310,8 +310,8 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
 TEST_CASE("explicit revert after commit preserves the committed state") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
@@ -357,8 +357,8 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
 TEST_CASE("loading leaves accumulated plastic strain") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
@@ -393,8 +393,8 @@ TEST_CASE("PETSc RAII wrappers are destroyed without abort") {
 
     // All PETSc objects are created and destroyed within this scope.
     {
-        fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<dim> D;
+        fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         fall_n::mat::ElasticMaterial3D elastic_site{E_mod, nu};
         fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};

@@ -121,9 +121,9 @@ struct Deflection {
 
 // The plate on a cells x cells mesh of P-th order MITC shells (P = 1 for MITC4, P = 2 for
 // MITC9, P = 3 for MITC16), under hard simple support and consistent nodal loads.
-template <typename ElemT, std::size_t P>
+template <typename ElementType, std::size_t P>
 Deflection solve_plate(int cells, double t) {
-    using ModelT  = fall_n::Model<ElemT>;
+    using ModelT  = fall_n::Model<ElementType>;
     using SolverT = fall_n::LinearAnalysis<ModelT>;
     using Conn    = std::array<PetscInt, (P + 1) * (P + 1)>;
 
@@ -231,7 +231,7 @@ constexpr double fine_tol = 0.01;
 // the direct solve remains, far below this bound for a few thousand unknowns.
 constexpr double mirror_tol = 1.0e-9;
 
-template <typename ElemT, std::size_t P>
+template <typename ElementType, std::size_t P>
 void run_refinement(const char* name) {
     const Navier series = navier_centre();
     const double kirchhoff = kirchhoff_deflection(series, thick);
@@ -241,7 +241,7 @@ void run_refinement(const char* name) {
     std::array<double, meshes.size()> error{};
     for (std::size_t k = 0; k < meshes.size(); ++k) {
         const int cells = meshes[k];
-        const double w = solve_plate<ElemT, P>(cells, thick).centre;
+        const double w = solve_plate<ElementType, P>(cells, thick).centre;
         const double ratio = w / kirchhoff;
         error[k] = std::abs(w - mindlin) / mindlin;
         const bool finest = k + 1 == meshes.size();
@@ -264,11 +264,11 @@ void run_refinement(const char* name) {
     }
 }
 
-template <typename ElemT, std::size_t P>
+template <typename ElementType, std::size_t P>
 void run_thin(const char* name) {
     const Navier series = navier_centre();
     const double kirchhoff = kirchhoff_deflection(series, thin);
-    const double ratio = solve_plate<ElemT, P>(4, thin).centre / kirchhoff;
+    const double ratio = solve_plate<ElementType, P>(4, thin).centre / kirchhoff;
 
     const std::string quantity =
         std::string{name} + " 4x4 centre deflection over Kirchhoff, a/t = 10000";
@@ -277,9 +277,9 @@ void run_thin(const char* name) {
     fall_n::test::record({"elem.plate", quantity, ratio, 1.0, lock_tol, kirchhoff_source});
 }
 
-template <typename ElemT, std::size_t P>
+template <typename ElementType, std::size_t P>
 void run_mirror(const char* name) {
-    const double asymmetry = solve_plate<ElemT, P>(8, thick).asymmetry;
+    const double asymmetry = solve_plate<ElementType, P>(8, thick).asymmetry;
     const std::string quantity =
         std::string{name} + " 8x8 mirror asymmetry of w over the centre deflection, a/t = 100";
     INFO(quantity << ": " << asymmetry);

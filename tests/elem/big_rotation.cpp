@@ -76,8 +76,8 @@ Tip arc_tip(double level) {
 }
 
 // All DOF values of one node in the converged state vector.
-template <typename ModelT>
-std::vector<double> nodal_values(const ModelT& model, std::size_t node_id) {
+template <typename ModelType>
+std::vector<double> nodal_values(const ModelType& model, std::size_t node_id) {
     const auto dofs = model.domain().node(node_id).dofs();
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.displacement(), &values);
@@ -103,16 +103,16 @@ struct Run {
 // a step by ||R||: the linear predictor stretches the rotating chords, so a full step raises
 // the axial residual and the search shortens it, although the next Newton step would remove
 // the stretch. Tolerances are those of the default profile.
-template <typename SolverT, typename ModelT>
-Run roll_up(ModelT& model, std::size_t lateral, double top, const std::vector<double>& levels) {
+template <typename Solver, typename ModelType>
+Run roll_up(ModelType& model, std::size_t lateral, double top, const std::vector<double>& levels) {
     const auto tip = static_cast<std::size_t>(elements);
-    SolverT solver{model};
+    Solver solver{model};
     solver.set_log(fall_n::solve::Trace::off);
     solver.set_profiles({fall_n::make_newton_basic()});
 
     Run run;
     run.tips.assign(levels.size(), Tip{});
-    solver.set_step_callback([&](int, double p, const ModelT& state) {
+    solver.set_step_callback([&](int, double p, const ModelType& state) {
         for (std::size_t k = 0; k < levels.size(); ++k) {
             if (std::abs(p * top - levels[k]) > 1.0e-9) continue;
             const auto u = nodal_values(state, tip);
@@ -127,9 +127,9 @@ Run roll_up(ModelT& model, std::size_t lateral, double top, const std::vector<do
 
 // Clamped at x = 0, moment about the out-of-plane axis at x = L.
 Run run_plane(double top, const std::vector<double>& levels) {
-    using ElemT   = fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2, fall_n::kin::beam::Corotational>;
-    using ModelT  = fall_n::Model<ElemT>;
-    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
+    using ElementType   = fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2, fall_n::kin::beam::Corotational>;
+    using ModelType  = fall_n::Model<ElementType>;
+    using Solver = fall_n::NonlinearAnalysis<ModelType>;
 
     fall_n::Domain<2> D;
     for (int i = 0; i <= elements; ++i) {
@@ -146,20 +146,20 @@ Run run_plane(double top, const std::vector<double>& levels) {
     fall_n::mat::TimoshenkoMaterial2D section{{.E = young, .G = shear, .A = area, .I = inertia,
                                                    .k = shear_factor}};
     fall_n::Material<fall_n::mat::Timoshenko2D> material{section, fall_n::mat::ElasticUpdate{}};
-    ModelT model{D, material};
+    ModelType model{D, material};
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
     model.add_load(static_cast<std::size_t>(elements), 0.0, 0.0, top * full_moment);
 
-    return roll_up<SolverT>(model, 1, top, levels);
+    return roll_up<Solver>(model, 1, top, levels);
 }
 
 // The same cantilever along x in 3D, bent in the x-z plane by a moment about -y. The
 // reference frame of the elements has e2 = y, which stays normal to the bending plane.
 Run run_space(double top, const std::vector<double>& levels) {
-    using ElemT   = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
-    using ModelT  = fall_n::Model<ElemT>;
-    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
+    using ElementType   = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
+    using ModelType  = fall_n::Model<ElementType>;
+    using Solver = fall_n::NonlinearAnalysis<ModelType>;
 
     fall_n::Domain<3> D;
     for (int i = 0; i <= elements; ++i) {
@@ -181,13 +181,13 @@ Run run_space(double top, const std::vector<double>& levels) {
                                      .ky = shear_factor,
                                      .kz = shear_factor}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{section, fall_n::mat::ElasticUpdate{}};
-    ModelT model{D, material};
+    ModelType model{D, material};
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
     model.add_load(static_cast<std::size_t>(elements), 0.0, 0.0, 0.0, 0.0,
                            -top * full_moment, 0.0);
 
-    return roll_up<SolverT>(model, 2, top, levels);
+    return roll_up<Solver>(model, 2, top, levels);
 }
 
 // Checks and records the tip at every level and the last level reached. The axis names the

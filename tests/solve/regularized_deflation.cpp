@@ -76,7 +76,7 @@ void seed(Solver& s, double value) {
     VecDestroy(&v);
 }
 
-fall_n::solve::RegularizedOptions make_config() {
+fall_n::solve::RegularizedOptions make_options() {
     fall_n::solve::RegularizedOptions cfg;
     cfg.max_iter = 200;
     cfg.atol = 1.0e-9;
@@ -86,7 +86,7 @@ fall_n::solve::RegularizedOptions make_config() {
 }  // namespace
 
 TEST_CASE("without deflation the solver lands on the nearest stable root") {
-    fall_n::solve::RegularizedNewton<CubicBackend> solver(CubicBackend{}, make_config());
+    fall_n::solve::RegularizedNewton<CubicBackend> solver(CubicBackend{}, make_options());
     seed(solver, 3.8);
     const auto r = solver.advance(0.0);
     const double u = get1(solver.solution());
@@ -99,7 +99,7 @@ TEST_CASE("without deflation the solver lands on the nearest stable root") {
 TEST_CASE("deflation escapes a registered spurious root") {
     fall_n::solve::RegularizedNewton<CubicBackend, fall_n::solve::LevenbergMarquardt,
                                   fall_n::solve::PowerDeflation>
-        solver(CubicBackend{}, make_config(), fall_n::solve::LevenbergMarquardt{},
+        solver(CubicBackend{}, make_options(), fall_n::solve::LevenbergMarquardt{},
                fall_n::solve::PowerDeflation{/*power=*/2.0, /*shift=*/1.0,
                                         /*tau_max=*/50.0});
     seed(solver, 3.8);
@@ -119,7 +119,7 @@ TEST_CASE("deflation escapes a registered spurious root") {
 }
 
 TEST_CASE("restore_state restores the captured solution") {
-    fall_n::solve::RegularizedNewton<CubicBackend> solver(CubicBackend{}, make_config());
+    fall_n::solve::RegularizedNewton<CubicBackend> solver(CubicBackend{}, make_options());
     seed(solver, 3.8);
     solver.advance(0.0);
     const double before = get1(solver.solution());
@@ -145,13 +145,13 @@ struct CountingCubicBackend : CubicBackend {
 
 TEST_CASE("a step that does not converge commits nothing and keeps the history") {
     fall_n::solve::RegularizedNewton<CountingCubicBackend> solver(
-        CountingCubicBackend{}, make_config());
+        CountingCubicBackend{}, make_options());
     seed(solver, 3.8);
     const auto before = solver.checkpoint();
 
     // With a budget of one iteration the step from 3.8 stops at u ~ 4.044,
     // |R| ~ 0.27: short of the root and above the acceptance floor.
-    fall_n::solve::RegularizedOptions one_iteration = make_config();
+    fall_n::solve::RegularizedOptions one_iteration = make_options();
     one_iteration.max_iter = 1;
     solver.set_options(one_iteration);
     const auto failed = solver.advance(1.0);
@@ -170,7 +170,7 @@ TEST_CASE("a step that does not converge commits nothing and keeps the history")
 
     // Cutting the step and retrying with the full budget converges from the
     // same start and commits exactly once.
-    solver.set_options(make_config());
+    solver.set_options(make_options());
     const auto retried = solver.advance(0.5);
     CHECK(retried.converged);
     CHECK(solver.backend().accepts == 1);

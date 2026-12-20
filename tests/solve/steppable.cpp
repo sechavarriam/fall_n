@@ -19,11 +19,11 @@
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-static constexpr std::size_t DIM  = 3;
+static constexpr std::size_t dim  = 3;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-static void create_unit_cube(fall_n::Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -42,27 +42,27 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 
 using Policy = fall_n::mat::Solid3D;
 using ModelT = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
-using ModelTL = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::TotalLagrangian>>;
-using ModelUL = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::UpdatedLagrangian>>;
+using TotalModel = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::TotalLagrangian>>;
+using UpdatedModel = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::UpdatedLagrangian>>;
 using LinA   = fall_n::LinearAnalysis<ModelT>;
 using NLA    = fall_n::NonlinearAnalysis<ModelT>;
-using NLA_TL = fall_n::NonlinearAnalysis<ModelTL>;
-using NLA_UL = fall_n::NonlinearAnalysis<ModelUL>;
+using TotalAnalysis = fall_n::NonlinearAnalysis<TotalModel>;
+using UpdatedAnalysis = fall_n::NonlinearAnalysis<UpdatedModel>;
 using DynA   = fall_n::DynamicAnalysis<ModelT>;
-using DynTL  = fall_n::DynamicAnalysis<ModelTL>;
-using ArcTL  = fall_n::solve::ArcLength<ModelTL>;
+using TotalDynamics  = fall_n::DynamicAnalysis<TotalModel>;
+using TotalArcLength  = fall_n::solve::ArcLength<TotalModel>;
 
-using ContSmallElem = fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>;
-using ContTLElem    = fall_n::elem::Continuum<Policy, fall_n::kin::TotalLagrangian>;
-using ContULElem    = fall_n::elem::Continuum<Policy, fall_n::kin::UpdatedLagrangian>;
-using BeamCRElem    = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
-using BeamSRElem    = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
-using ShellSRElem   = fall_n::elem::MITC4<>;
-using ShellCRElem   = fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>;
-using BeamSRModel   = fall_n::Model<BeamSRElem>;
-using BeamCRModel   = fall_n::Model<BeamCRElem>;
-using ShellSRModel  = fall_n::Model<ShellSRElem>;
-using ShellCRModel  = fall_n::Model<ShellCRElem>;
+using SmallContinuum = fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>;
+using TotalContinuum    = fall_n::elem::Continuum<Policy, fall_n::kin::TotalLagrangian>;
+using UpdatedContinuum    = fall_n::elem::Continuum<Policy, fall_n::kin::UpdatedLagrangian>;
+using CorotationalBeam    = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
+using SmallRotationBeam    = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
+using SmallRotationShell   = fall_n::elem::MITC4<>;
+using CorotationalShell   = fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>;
+using BeamSRModel   = fall_n::Model<SmallRotationBeam>;
+using BeamCRModel   = fall_n::Model<CorotationalBeam>;
+using ShellSRModel  = fall_n::Model<SmallRotationShell>;
+using ShellCRModel  = fall_n::Model<CorotationalShell>;
 using BeamSRLin     = fall_n::LinearAnalysis<BeamSRModel>;
 using BeamCRNLA     = fall_n::NonlinearAnalysis<BeamCRModel>;
 using ShellSRLin    = fall_n::LinearAnalysis<ShellSRModel>;
@@ -71,28 +71,28 @@ using ShellCRNLA    = fall_n::NonlinearAnalysis<ShellCRModel>;
 // The analyses hand PETSc pointers into themselves as callback contexts
 // (SNES function/Jacobian, TS I2Function/I2Jacobian/monitor), so they are
 // built in place and can be neither copied nor moved.
-template <typename AnalysisT>
+template <typename AnalysisType>
 inline constexpr bool pinned_analysis_v =
-    !std::is_copy_constructible_v<AnalysisT>
-    && !std::is_copy_assignable_v<AnalysisT>
-    && !std::is_move_constructible_v<AnalysisT>
-    && !std::is_move_assignable_v<AnalysisT>;
+    !std::is_copy_constructible_v<AnalysisType>
+    && !std::is_copy_assignable_v<AnalysisType>
+    && !std::is_move_constructible_v<AnalysisType>
+    && !std::is_move_assignable_v<AnalysisType>;
 
 static_assert(pinned_analysis_v<LinA>);
 static_assert(pinned_analysis_v<NLA>);
-static_assert(pinned_analysis_v<NLA_TL>);
-static_assert(pinned_analysis_v<NLA_UL>);
+static_assert(pinned_analysis_v<TotalAnalysis>);
+static_assert(pinned_analysis_v<UpdatedAnalysis>);
 static_assert(pinned_analysis_v<DynA>);
-static_assert(pinned_analysis_v<DynTL>);
+static_assert(pinned_analysis_v<TotalDynamics>);
 static_assert(pinned_analysis_v<BeamSRLin>);
 static_assert(pinned_analysis_v<BeamCRNLA>);
 static_assert(pinned_analysis_v<ShellSRLin>);
 static_assert(pinned_analysis_v<ShellCRNLA>);
-static_assert(pinned_analysis_v<ArcTL>);
+static_assert(pinned_analysis_v<TotalArcLength>);
 
 /// Create a fresh Model with unit cube, BCs, and forces.
 struct NLFixture {
-    fall_n::Domain<DIM>                               domain;
+    fall_n::Domain<dim>                               domain;
     fall_n::mat::ElasticMaterial3D         mat_site{200.0, 0.3};
     fall_n::Material<Policy>                          mat{mat_site, fall_n::mat::ElasticUpdate{}};
     std::unique_ptr<ModelT>                   model;
@@ -111,7 +111,7 @@ struct NLFixture {
 
 /// Create a fixture for DynamicAnalysis (reuse from steppable_dynamic tests).
 struct DynFixture {
-    fall_n::Domain<DIM>                               domain;
+    fall_n::Domain<dim>                               domain;
     fall_n::mat::ElasticMaterial3D         mat_site{1000.0, 0.0};
     fall_n::Material<Policy>                          mat{mat_site, fall_n::mat::ElasticUpdate{}};
     std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Policy>>>            model;
@@ -126,14 +126,14 @@ struct DynFixture {
 };
 
 struct ArcFixture {
-    fall_n::Domain<DIM>                               domain;
+    fall_n::Domain<dim>                               domain;
     fall_n::mat::ElasticMaterial3D         mat_site{200.0, 0.3};
     fall_n::Material<Policy>                          mat{mat_site, fall_n::mat::ElasticUpdate{}};
-    std::unique_ptr<ModelTL>                  model;
+    std::unique_ptr<TotalModel>                  model;
 
     ArcFixture() {
         create_unit_cube(domain);
-        model = std::make_unique<ModelTL>(domain, mat);
+        model = std::make_unique<TotalModel>(domain, mat);
         model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         model->setup();
 
@@ -415,20 +415,20 @@ TEST_CASE("dynamic analysis state snapshot") {
 
 TEST_CASE("arc-length solver runs its residual and Jacobian hooks") {
     ArcFixture f;
-    ArcTL arc{*f.model};
+    TotalArcLength arc{*f.model};
     arc.set_arc_length(1.0e-3);
     arc.set_psi(1.0);
     arc.set_max_iterations(20);
     arc.set_tolerances(1.0e-8, 1.0e-10);
 
-    int local_residual_calls = 0;
-    int global_residual_calls = 0;
+    int local_calls = 0;
+    int global_calls = 0;
     int jacobian_calls = 0;
 
     arc.set_residual_hook(
-        [&](Vec, Vec, DM) { ++local_residual_calls; });
+        [&](Vec, Vec, DM) { ++local_calls; });
     arc.set_global_hook(
-        [&](Vec, Vec, DM) { ++global_residual_calls; });
+        [&](Vec, Vec, DM) { ++global_calls; });
     arc.set_jacobian_hook(
         [&](Vec, Mat, DM) { ++jacobian_calls; });
 
@@ -437,7 +437,7 @@ TEST_CASE("arc-length solver runs its residual and Jacobian hooks") {
     CHECK(result.converged);
     CHECK(std::abs(result.lambda) > 0.0);
     // The local residual, global residual and Jacobian hooks all run.
-    CHECK(local_residual_calls > 0);
-    CHECK(global_residual_calls > 0);
+    CHECK(local_calls > 0);
+    CHECK(global_calls > 0);
     CHECK(jacobian_calls > 0);
 }

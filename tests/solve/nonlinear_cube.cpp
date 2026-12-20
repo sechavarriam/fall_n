@@ -47,7 +47,7 @@
 //  Constants
 // =============================================================================
 
-static constexpr std::size_t DIM  = 3;
+static constexpr std::size_t dim  = 3;
 
 // Material properties (steel-like)
 static constexpr double E_mod      = 200.0;   // Young's modulus
@@ -56,10 +56,10 @@ static constexpr double sigma_y    = 0.250;   // Initial yield stress (J2)
 static constexpr double H_hard     = 10.0;    // Isotropic hardening modulus
 
 #ifdef FALL_N_SOURCE_DIR
-static const std::string MESH_FILE =
+static const std::string mesh_file =
     std::string(FALL_N_SOURCE_DIR) + "/tests/validation_cube.msh";
 #else
-static const std::string MESH_FILE = "./tests/validation_cube.msh";
+static const std::string mesh_file = "./tests/validation_cube.msh";
 #endif
 
 // Cube dimensions
@@ -100,7 +100,7 @@ static double max_z_displacement(auto& M) {
     VecGetLocalSize(M.displacement(), &n);
     VecGetArrayRead(M.displacement(), &arr);
     double max_uz = 0.0;
-    for (PetscInt i = 2; i < n; i += static_cast<PetscInt>(DIM))
+    for (PetscInt i = 2; i < n; i += static_cast<PetscInt>(dim))
         max_uz = std::max(max_uz, std::abs(arr[i]));
     VecRestoreArrayRead(M.displacement(), &arr);
     return max_uz;
@@ -125,8 +125,8 @@ static double linf_relative_error(const std::vector<double>& a,
 /// create_boundary_from_plane finds the nodes on z=L_cube and the traction is
 /// distributed by consistent surface integration (quad9). The guard avoids
 /// creating the boundary twice on the same Domain.
-template <typename ModelT>
-static void apply_z_traction(ModelT& M, double total_force) {
+template <typename ModelType>
+static void apply_z_traction(ModelType& M, double total_force) {
     double tz = total_force / A_face;  // uniform traction
     auto& D = M.domain();
     if (!D.has_faces("Load_z1")) {
@@ -153,8 +153,8 @@ static std::vector<double> ref_solution;  // SmallStrain reference
 TEST_CASE("small-strain linear elastic reference") {
     print_converged_reasons();
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
@@ -205,8 +205,8 @@ TEST_CASE("small-strain linear elastic reference") {
 TEST_CASE("Gauss point strains and stresses of the reference case") {
     print_converged_reasons();
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
@@ -277,8 +277,8 @@ TEST_CASE("Gauss point strains and stresses of the reference case") {
 TEST_CASE("total-Lagrangian SVK matches small strain for a small load") {
     print_converged_reasons();
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
@@ -314,8 +314,8 @@ TEST_CASE("total-Lagrangian SVK matches small strain for a small load") {
 TEST_CASE("total-Lagrangian Neo-Hookean matches small strain for a small load") {
     print_converged_reasons();
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_mod, nu);
     fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
@@ -355,8 +355,8 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {
     // TL reference
     std::vector<double> tl_sol;
     {
-        fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<dim> D;
+        fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
@@ -375,8 +375,8 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {
     // UL solution
     std::vector<double> ul_sol;
     {
-        fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<dim> D;
+        fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
@@ -413,8 +413,8 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean") 
     // TL reference
     std::vector<double> tl_sol;
     {
-        fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<dim> D;
+        fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_mod, nu);
         fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
@@ -433,8 +433,8 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean") 
     // UL solution
     std::vector<double> ul_sol;
     {
-        fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<dim> D;
+        fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_mod, nu);
         fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
@@ -471,8 +471,8 @@ static double svk_large_uz = 0.0;   // used by the cross-check case
 TEST_CASE("total-Lagrangian SVK converges incrementally under a large load") {
     print_converged_reasons();
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
@@ -510,8 +510,8 @@ static double nh_large_uz = 0.0;   // used by the cross-check case
 TEST_CASE("total-Lagrangian Neo-Hookean converges incrementally under a large load") {
     print_converged_reasons();
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_mod, nu);
     fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
@@ -555,8 +555,8 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
 
     // Plastic solution (20 increments)
     {
-        fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<dim> D;
+        fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         fall_n::mat::J2Material3D j2_inst{{.E = E_mod, .nu = nu, .sigma_y = sigma_y,
                                                   .H = H_hard}};
@@ -579,8 +579,8 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
     // Elastic reference at the same load
     double elastic_uz;
     {
-        fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<dim> D;
+        fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
         fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
@@ -615,8 +615,8 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
 TEST_CASE("bisection recovers a large total-Lagrangian SVK step") {
     print_converged_reasons();
 
-    fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};

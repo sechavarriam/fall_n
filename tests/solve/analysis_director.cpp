@@ -18,11 +18,11 @@
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-static constexpr std::size_t DIM  = 3;
+static constexpr std::size_t dim  = 3;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-static void create_unit_cube(fall_n::Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -46,7 +46,7 @@ using DynA   = fall_n::DynamicAnalysis<ModelT>;
 
 /// NL fixture: elastic unit cube, x=0 clamped, x=1 loaded.
 struct NLFixture {
-    fall_n::Domain<DIM>                               domain;
+    fall_n::Domain<dim>                               domain;
     fall_n::mat::ElasticMaterial3D         mat_site{200.0, 0.3};
     fall_n::Material<Policy>                          mat{mat_site, fall_n::mat::ElasticUpdate{}};
     std::unique_ptr<ModelT>                   model;
@@ -65,7 +65,7 @@ struct NLFixture {
 
 /// Dynamic fixture: elastic unit cube with mass, x=0 clamped.
 struct DynFixture {
-    fall_n::Domain<DIM>                               domain;
+    fall_n::Domain<dim>                               domain;
     fall_n::mat::ElasticMaterial3D         mat_site{1000.0, 0.0};
     fall_n::Material<Policy>                          mat{mat_site, fall_n::mat::ElasticUpdate{}};
     std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Policy>>>            model;
@@ -182,7 +182,7 @@ TEST_CASE("static preload followed by dynamic excitation") {
     // its state, because AnalysisState holds borrowed Vec references.
     // We achieve this by constructing the NLA outside the callbacks.
 
-    fall_n::Domain<DIM>                       domain;
+    fall_n::Domain<dim>                       domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
     fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
@@ -395,7 +395,7 @@ TEST_CASE("report summary counts succeeded and failed phases") {
 
 TEST_CASE("three-phase pipeline") {
     // All three phases share the same domain/model so vectors are compatible.
-    fall_n::Domain<DIM>                       domain;
+    fall_n::Domain<dim>                       domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
     fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
 

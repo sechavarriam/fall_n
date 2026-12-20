@@ -31,7 +31,7 @@
 //  Constants
 // =============================================================================
 
-static constexpr std::size_t DIM = 3;
+static constexpr std::size_t dim = 3;
 
 static constexpr double E_mod  = 1000.0;  // Young's modulus
 static constexpr double nu     = 0.0;     // Poisson ratio (1-D like axial)
@@ -72,7 +72,7 @@ static void write_csv(const std::string& filename,
 }
 
 /// Create a unit cube [0,1]³ with 1 hex8 element, 8 nodes.
-static void create_unit_cube(fall_n::Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -98,8 +98,8 @@ struct Operators {
     fall_n::petsc::OwnedMat M;
 };
 
-template <class ModelT>
-static Operators assemble_operators(ModelT& model) {
+template <class ModelType>
+static Operators assemble_operators(ModelType& model) {
     Operators ops;
     FALL_N_PETSC_CHECK(DMCreateMatrix(model.dm(), ops.K.ptr()));
     FALL_N_PETSC_CHECK(MatSetOption(ops.K, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
@@ -161,7 +161,7 @@ static ModalFrequency modal_frequency(const Operators& ops, Vec u) {
 TEST_CASE("free vibration oscillates with the period of its discrete mode") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
@@ -175,7 +175,7 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode") {
 
     fall_n::DynamicAnalysis dyn(M);
 
-    fall_n::bc::Pattern<DIM> bcs;
+    fall_n::bc::Pattern<dim> bcs;
     for (auto nid : X1_NODES)
         bcs.add_initial_condition({nid, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     dyn.set_initial_conditions(bcs);
@@ -212,15 +212,15 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode") {
 
     // t_final = 1.65 T_h: crossings at T_h/4, 3T_h/4 and 5T_h/4
     REQUIRE(crossings.size() >= 3);
-    const double T_measured = crossings[2] - crossings[0];
+    const double T_obs = crossings[2] - crossings[0];
     const double theta = 2.0 * std::atan(0.5 * mode.omega * dt);
-    const double T_discrete = 2.0 * M_PI * dt / theta;
-    MESSAGE("T_measured = " << T_measured << " s, 2 pi / w_h = " << T_h
-            << " s, discrete period " << T_discrete << " s, 1D bar estimate " << T_analytical
-            << " s; relative gaps " << T_measured / T_h - 1.0 << " and "
-            << T_measured / T_discrete - 1.0);
-    CHECK(std::abs(T_measured / T_h - 1.0) <= 1.0e-2);
-    CHECK(std::abs(T_measured / T_discrete - 1.0) <= 1.0e-5);
+    const double T_disc = 2.0 * M_PI * dt / theta;
+    MESSAGE("T_measured = " << T_obs << " s, 2 pi / w_h = " << T_h
+            << " s, discrete period " << T_disc << " s, 1D bar estimate " << T_analytical
+            << " s; relative gaps " << T_obs / T_h - 1.0 << " and "
+            << T_obs / T_disc - 1.0);
+    CHECK(std::abs(T_obs / T_h - 1.0) <= 1.0e-2);
+    CHECK(std::abs(T_obs / T_disc - 1.0) <= 1.0e-5);
 
     // CSV output
     write_csv("free_vibration_history.csv",
@@ -243,7 +243,7 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode") {
 TEST_CASE("undamped free vibration conserves the amplitude and the energy") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
@@ -258,7 +258,7 @@ TEST_CASE("undamped free vibration conserves the amplitude and the energy") {
     fall_n::DynamicAnalysis dyn(M);
 
     constexpr double u0 = 0.001;
-    fall_n::bc::Pattern<DIM> bcs;
+    fall_n::bc::Pattern<dim> bcs;
     for (auto nid : X1_NODES)
         bcs.add_initial_condition({nid, {u0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     dyn.set_initial_conditions(bcs);
@@ -301,7 +301,7 @@ TEST_CASE("undamped free vibration conserves the amplitude and the energy") {
 TEST_CASE("Rayleigh damping makes the amplitude decay") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
@@ -315,7 +315,7 @@ TEST_CASE("Rayleigh damping makes the amplitude decay") {
     fall_n::DynamicAnalysis dyn(M);
 
     constexpr double u0 = 0.001;
-    fall_n::bc::Pattern<DIM> bcs;
+    fall_n::bc::Pattern<dim> bcs;
     for (auto nid : X1_NODES)
         bcs.add_initial_condition({nid, {u0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     dyn.set_initial_conditions(bcs);
@@ -395,7 +395,7 @@ TEST_CASE("damping factories return a damping model except none") {
 TEST_CASE("ground motion pulse gives a seismic response") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
@@ -413,7 +413,7 @@ TEST_CASE("ground motion pulse gives a seismic response") {
     double omega_g = 30.0;
     double t_pulse = 0.2;
 
-    fall_n::bc::Pattern<DIM> bcs;
+    fall_n::bc::Pattern<dim> bcs;
     fall_n::bc::UniformExcitation gm;
     gm.axis = 0;  // x-direction
     gm.acceleration = [=](double t) -> double {
@@ -458,7 +458,7 @@ TEST_CASE("ground motion pulse gives a seismic response") {
 TEST_CASE("simultaneous x and z ground motion excites both directions") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
@@ -475,7 +475,7 @@ TEST_CASE("simultaneous x and z ground motion excites both directions") {
     double omega_x = 20.0, omega_z = 35.0;
     double t_pulse = 0.15;
 
-    fall_n::bc::Pattern<DIM> bcs;
+    fall_n::bc::Pattern<dim> bcs;
 
     fall_n::bc::UniformExcitation gm_x;
     gm_x.axis = 0;
@@ -518,7 +518,7 @@ TEST_CASE("simultaneous x and z ground motion excites both directions") {
 TEST_CASE("harmonic nodal forces drive a forced vibration") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
@@ -536,9 +536,9 @@ TEST_CASE("harmonic nodal forces drive a forced vibration") {
 
     double force_per_node = F0 / static_cast<double>(X1_NODES.size());
 
-    fall_n::bc::Pattern<DIM> bcs;
+    fall_n::bc::Pattern<dim> bcs;
     for (auto nid : X1_NODES) {
-        fall_n::bc::NodalLoad<DIM> fbc;
+        fall_n::bc::NodalLoad<dim> fbc;
         fbc.node_id = nid;
         fbc.components[0] = fall_n::bc::harmonic(force_per_node, omega_f);
         bcs.add_load(std::move(fbc));
@@ -579,7 +579,7 @@ TEST_CASE("harmonic nodal forces drive a forced vibration") {
 TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     double E_soft  = 200.0;
@@ -598,7 +598,7 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
     fall_n::DynamicAnalysis dyn(M);
 
     constexpr double u0_large = 0.01;
-    fall_n::bc::Pattern<DIM> bcs;
+    fall_n::bc::Pattern<dim> bcs;
     for (auto nid : X1_NODES)
         bcs.add_initial_condition({nid, {u0_large, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     dyn.set_initial_conditions(bcs);
@@ -631,7 +631,7 @@ TEST_CASE("generalized-alpha runs with spectral radius 1 and 0") {
     using Policy = fall_n::mat::Solid3D;
 
     auto run_with_radius = [](double rho_inf) {
-        fall_n::Domain<DIM> D;
+        fall_n::Domain<dim> D;
         create_unit_cube(D);
 
         fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
@@ -646,7 +646,7 @@ TEST_CASE("generalized-alpha runs with spectral radius 1 and 0") {
         TSAlpha2SetRadius(dyn.ts(), rho_inf);
 
         constexpr double u0 = 0.001;
-        fall_n::bc::Pattern<DIM> bcs;
+        fall_n::bc::Pattern<dim> bcs;
         for (auto nid : X1_NODES)
             bcs.add_initial_condition({nid, {u0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
         dyn.set_initial_conditions(bcs);

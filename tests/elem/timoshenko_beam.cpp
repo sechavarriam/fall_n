@@ -69,7 +69,7 @@ struct BeamN2Fixture {
 };
 
 // Reference 2-node BeamElement with 1 GP, matching TimoshenkoBeamN<2>.
-struct RefBeam3DFixture {
+struct RefBeamFixture {
     fall_n::Node<3> n0, n1;
     fall_n::mesh::Lagrange<3, 2> element;
     fall_n::gauss::Legendre<1> integrator; // 1 GP (same as TimoshenkoBeamN<2>)
@@ -80,7 +80,7 @@ struct RefBeam3DFixture {
                                                         .ky = 5.0/6.0, .kz = 5.0/6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
-    RefBeam3DFixture(double x0, double y0, double z0,
+    RefBeamFixture(double x0, double y0, double z0,
                      double x1, double y1, double z1)
         : n0{0, x0, y0, z0}
         , n1{1, x1, y1, z1}
@@ -174,7 +174,7 @@ int count_zero_eigenvalues(const Eigen::VectorXd& evals) {
 }
 
 // Number of eigenvalues with |λ| > 1e-8.
-int count_nonzero_eigenvalues(const Eigen::VectorXd& evals) {
+int count_nonzero(const Eigen::VectorXd& evals) {
     int n_nonzero = 0;
     for (int i = 0; i < evals.size(); ++i)
         if (std::abs(evals[i]) > 1e-8) ++n_nonzero;
@@ -197,10 +197,10 @@ int count_nonzero_eigenvalues(const Eigen::VectorXd& evals) {
 //   - Shear: the reduced basis of order 0 (constant) on 1 GP is 1-point integration.
 TEST_CASE("N=2 stiffness matches BeamElement") {
     BeamN2Fixture fn(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);
-    auto beamN = fn.make_beam();
-    auto K_N = beamN.K();
+    auto beam_n = fn.make_beam();
+    auto K_N = beam_n.K();
 
-    RefBeam3DFixture fr(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);
+    RefBeamFixture fr(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);
     auto beam_ref = fr.make_beam();
     auto K_ref = beam_ref.K();
 
@@ -487,7 +487,7 @@ TEST_CASE("N=3 stiffness rank") {
     auto evals = solver.eigenvalues();
 
     // 18 DOFs - 6 rigid body modes = 12 non-zero eigenvalues
-    CHECK(count_nonzero_eigenvalues(evals) == 12);
+    CHECK(count_nonzero(evals) == 12);
 }
 
 TEST_CASE("N=4 stiffness rank") {
@@ -499,7 +499,7 @@ TEST_CASE("N=4 stiffness rank") {
     auto evals = solver.eigenvalues();
 
     // 24 DOFs - 6 rigid body modes = 18 non-zero eigenvalues
-    CHECK(count_nonzero_eigenvalues(evals) == 18);
+    CHECK(count_nonzero(evals) == 18);
 }
 
 // ============================================================================

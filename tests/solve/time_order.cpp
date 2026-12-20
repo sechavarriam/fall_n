@@ -369,7 +369,7 @@ constexpr std::size_t modal_dofs = 12;      // four free nodes, three components
 // 200 steps per period over 1.5 periods. The trapezoidal rule lags the exact phase by
 // n theta - w t = w t (w dt)^2 / 12 + O(dt^4), 7.8e-4 rad at the end, so the gap to
 // u0 phi cos(w_h t) stays below 1e-3 u0.
-constexpr int modal_steps_per_period = 200;
+constexpr int steps_per_period = 200;
 constexpr double modal_periods = 1.5;
 constexpr double modal_continuous_tol = 1.0e-3;
 
@@ -392,7 +392,7 @@ Eigen::MatrixXd dense(Mat a, PetscInt n)
     return out;
 }
 
-Eigen::VectorXd to_eigen(Vec v)
+Eigen::VectorXd to_vector(Vec v)
 {
     PetscInt n = 0;
     VecGetSize(v, &n);
@@ -447,7 +447,7 @@ TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)") {
     FALL_N_PETSC_CHECK(VecAssemblyEnd(initial));
 
     const double period = 2.0 * std::numbers::pi / omega;
-    const double dt = period / modal_steps_per_period;
+    const double dt = period / steps_per_period;
     const double theta = trapezoidal_angle(omega, dt);
 
     fall_n::DynamicAnalysis analysis(model);
@@ -456,7 +456,7 @@ TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)") {
     double discrete_gap = 0.0;
     PetscInt last_step = 0;
     analysis.set_monitor([&](PetscInt step, double t, Vec U, Vec) {
-        const Eigen::VectorXd u = to_eigen(U);
+        const Eigen::VectorXd u = to_vector(U);
         continuous_gap = std::max(continuous_gap,
                                   (u - phi * std::cos(omega * t)).cwiseAbs().maxCoeff());
         discrete_gap = std::max(
@@ -471,7 +471,7 @@ TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)") {
     MESSAGE("first discrete mode: w_h = " << omega << " rad/s, period " << period << " s, "
             << last_step << " steps; largest gap to u0 phi cos(w_h t) " << continuous_gap
             << " u0, to u0 phi cos(n theta) " << discrete_gap << " u0");
-    CHECK(last_step >= static_cast<PetscInt>(modal_periods * modal_steps_per_period));
+    CHECK(last_step >= static_cast<PetscInt>(modal_periods * steps_per_period));
     CHECK(continuous_gap <= modal_continuous_tol);
     CHECK(discrete_gap <= modal_discrete_tol);
     fall_n::test::record({test_name, "first-mode free vibration, max |u - u0 phi cos(w_h t)| / u0",
