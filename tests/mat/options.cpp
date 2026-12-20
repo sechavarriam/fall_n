@@ -4,8 +4,8 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
-#include <stdexcept>
 
+#include "check.hh"
 #include "doctest.h"
 
 #include <fall_n/mat/CyclicCrackBand3D.hh>
@@ -155,9 +155,9 @@ TEST_CASE("PlasticityParameters defaults are zero and reach the J2 law") {
     CHECK(law.initial_yield_stress() == 0.25);
     CHECK(law.hardening_modulus() == 10.0);
     // the zero defaults leave E undefined, which the law rejects
-    CHECK_THROWS_AS(
+    CHECK_THROWS_KIND(
         (fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>{fall_n::mat::PlasticityParameters{}}),
-        std::invalid_argument);
+        fall_n::ErrorKind::input);
 }
 
 TEST_CASE("DamageParameters defaults are those of the exponential damage evolution") {

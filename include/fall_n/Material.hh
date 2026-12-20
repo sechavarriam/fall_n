@@ -19,6 +19,7 @@
 #include <typeinfo>
 #include <utility>
 
+#include <fall_n/Error.hh>
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/Law.hh>
@@ -73,11 +74,12 @@ struct StateRef {
    /// \tparam T  the exact type the reference was built from. No conversion or base class is
    ///            accepted
    /// \return  the referred object
-   /// \throws std::runtime_error  when the reference is empty or refers to another type
+   /// \throws fall_n::Error of kind usage when the reference is empty or refers to another type
    template <typename T>
    [[nodiscard]] const T& as() const {
       if (!type_ || *type_ != typeid(T))
-         throw std::runtime_error("StateRef::as(): type mismatch in state injection");
+         throw Error{ErrorKind::usage,
+             "fall_n::mat::StateRef::as: type mismatch in state injection"};
       return *static_cast<const T*>(data_);
    }
 
@@ -221,11 +223,11 @@ public:
    ///
    /// The default rejects every injection.
    ///
-   /// \throws std::runtime_error  always, unless a holder overrides it
+   /// \throws fall_n::Error of kind unsupported always, unless a holder overrides it
    virtual void set_state(StateRef /*state*/) {
-      throw std::runtime_error(
-         "set_state: the material does not accept injected internal variables. "
-         "Check can_set_state() before the call.");
+      throw Error{ErrorKind::unsupported,
+         "fall_n::Material::set_state: the material does not accept injected internal "
+         "variables. Check can_set_state() before the call."};
    }
 
    /// True when set_state can inject into the concrete instance. The default is false.
@@ -509,8 +511,8 @@ public:
    /// with an injectable law passes it to law().set_state().
    ///
    /// \param state  reference to an object of the law's state_type, not owned
-   /// \throws std::runtime_error  when state refers to another type, or when the instance has
-   ///                             no injection route
+   /// \throws fall_n::Error of kind usage when state refers to another type, and of kind
+   ///         unsupported when the instance has no injection route
    void set_state(StateRef state) override {
       if constexpr (HasSetInternalState<MaterialType>) {
          material_.set_state(
@@ -524,9 +526,9 @@ public:
             material_.law().set_state(s);
          }
       } else {
-         throw std::runtime_error(
-            "set_state: neither the instance nor its law has set_state(state_type). "
-            "Check can_set_state() before the call.");
+         throw Error{ErrorKind::unsupported,
+            "fall_n::Material::set_state: neither the instance nor its law has "
+            "set_state(state_type). Check can_set_state() before the call."};
       }
    }
 
@@ -764,8 +766,8 @@ public:
    /// Holder::set_state.
    ///
    /// \param state  reference to an object of the law's state_type, not owned
-   /// \throws std::runtime_error  when state refers to another type, or when the instance has
-   ///                             no injection route
+   /// \throws fall_n::Error of kind usage when state refers to another type, and of kind
+   ///         unsupported when the instance has no injection route
    void set_state(StateRef state) override {
       using MT = std::remove_cvref_t<MaterialType>;
       if constexpr (HasSetInternalState<MT>) {
@@ -780,9 +782,9 @@ public:
             material_->law().set_state(s);
          }
       } else {
-         throw std::runtime_error(
-            "set_state: neither the instance nor its law has set_state(state_type). "
-            "Check can_set_state() before the call.");
+         throw Error{ErrorKind::unsupported,
+            "fall_n::MaterialRef::set_state: neither the instance nor its law has "
+            "set_state(state_type). Check can_set_state() before the call."};
       }
    }
 
@@ -1063,7 +1065,8 @@ public:
    void revert() { pimpl()->revert(); }
    /// Replaces the internal variables, see mat::detail::Holder::set_state.
    ///
-   /// \throws std::runtime_error  when state refers to another type or injection is unsupported
+   /// \throws fall_n::Error of kind usage when state refers to another type, and of kind
+   ///         unsupported when the instance has no injection route
    void set_state(mat::StateRef state) { pimpl()->set_state(state); }
    /// True when set_state can inject into the instance.
    [[nodiscard]] bool can_set_state() const noexcept { return pimpl()->can_set_state(); }
@@ -1199,7 +1202,8 @@ public:
    /// Replaces the internal variables with the object state refers to, for FE² state transfer.
    ///
    /// \param state  reference to an object of the law's state_type, not owned
-   /// \throws std::runtime_error  when state refers to another type or injection is unsupported
+   /// \throws fall_n::Error of kind usage when state refers to another type, and of kind
+   ///         unsupported when the instance has no injection route
    void set_state(mat::StateRef state) { holder_->set_state(state); }
    /// True when set_state can inject into the instance.
    [[nodiscard]] bool can_set_state() const noexcept { return holder_->can_set_state(); }

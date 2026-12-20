@@ -2,11 +2,11 @@
 
 #include <concepts>
 #include <memory>
-#include <stdexcept>
 #include <type_traits>
 #include <utility>
 #include <cmath>
 
+#include "check.hh"
 #include "doctest.h"
 
 #include <fall_n/mat/Instance.hh>
@@ -498,10 +498,10 @@ TEST_CASE("assignment rebinds a borrowed view to another instance") {
 }
 
 TEST_CASE("an instance rejects a null shared law") {
-    CHECK_THROWS_AS(
+    CHECK_THROWS_KIND(
         fall_n::mat::ContinuumIsotropicElasticMaterial{
             std::shared_ptr<fall_n::mat::LinearElastic3D>{}},
-        std::invalid_argument);
+        fall_n::ErrorKind::usage);
 }
 
 // Two material points share one J2 law object. Each keeps its own plastic strain, so the point

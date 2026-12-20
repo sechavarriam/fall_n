@@ -14,11 +14,11 @@
 #include <cstddef>
 #include <format>
 #include <iostream>
-#include <stdexcept>
 #include <type_traits>
 
 #include <Eigen/Dense>
 
+#include <fall_n/Error.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/mat/Law.hh>
 
@@ -738,7 +738,7 @@ public:
     /// \param flow              flow rule
     /// \param yield_function    yield function
     /// \param return_algorithm  return algorithm
-    /// \throws std::invalid_argument  unless E > 0, −1 < ν < ½ in three dimensions, and
+    /// \throws fall_n::Error of kind input unless E > 0, −1 < ν < ½ in three dimensions, and
     ///         3G + H > 0 (E + H > 0 in uniaxial stress) at the virgin state
     constexpr Plasticity(
         double E, double nu,
@@ -758,19 +758,19 @@ public:
           return_{std::move(return_algorithm)}
     {
         if (!(E > 0.0)) {
-            throw std::invalid_argument(std::format(
-                "Plasticity: Young's modulus is {} and must be positive", E));
+            throw Error{ErrorKind::input, std::format(
+                "fall_n::mat::Plasticity: Young's modulus is {} and must be positive", E)};
         }
         if constexpr (num_components == 6) {
-            detail::require_poisson_ratio("Plasticity", nu);
+            detail::require_poisson_ratio("fall_n::mat::Plasticity", nu);
         }
         const double H = hardening_.modulus(HardeningStateT{});
         if (!(consistency_modulus(H) > 0.0)) {
-            throw std::invalid_argument(std::format(
-                "Plasticity: the hardening modulus {} softens as fast as the elastic unloading "
-                "or faster, and the stress cannot return to the yield surface; use a modulus "
-                "above {}",
-                H, num_components == 1 ? -E_ : -3.0 * G_));
+            throw Error{ErrorKind::input, std::format(
+                "fall_n::mat::Plasticity: the hardening modulus {} softens as fast as the elastic "
+                "unloading or faster, and the stress cannot return to the yield surface; use a "
+                "modulus above {}",
+                H, num_components == 1 ? -E_ : -3.0 * G_)};
         }
         build_elastic_tangent();
     }
@@ -782,7 +782,7 @@ public:
     /// is, and YieldF and Flow are default-constructible.
     ///
     /// \param parameters  E, ν, σ_y0 and H
-    /// \throws std::invalid_argument  as the constructor from the parts does
+    /// \throws fall_n::Error of kind input as the constructor from the parts does
     constexpr explicit Plasticity(const PlasticityParameters& parameters)
         requires std::constructible_from<Hardening, double, double>
               && std::default_initializable<YieldF>

@@ -8,8 +8,8 @@
 /// the return-mapping discipline of [SimoHughes1998_ComputationalInelasticity].
 
 #include <memory>
-#include <stdexcept>
 
+#include <fall_n/Error.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/detail/ConstitutiveState.hh>
 #include <fall_n/mat/StateStorage.hh>
@@ -314,14 +314,15 @@ public:
     /// law object, where a commit of one instance would change it for all sharers.
     ///
     /// \param relation  law to share, not null
-    /// \throws std::invalid_argument  when relation is null
+    /// \throws fall_n::Error of kind usage when relation is null
     explicit Instance(std::shared_ptr<Relation> relation)
         requires ShareableLaw<Relation>
         : law_{std::move(relation)}
     {
         if (!law_) {
-            throw std::invalid_argument(
-                "mat::Instance: the shared law is null. Pass a pointer to a constructed law.");
+            throw Error{ErrorKind::usage,
+                "fall_n::mat::Instance: the shared law is null. Pass a pointer to a "
+                "constructed law."};
         }
     }
 

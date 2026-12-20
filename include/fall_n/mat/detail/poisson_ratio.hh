@@ -5,8 +5,9 @@
 /// before they compute the Lamé parameters from E and ν.
 
 #include <format>
-#include <stdexcept>
 #include <string_view>
+
+#include <fall_n/Error.hh>
 
 namespace fall_n::mat::detail {
 
@@ -18,14 +19,14 @@ namespace fall_n::mat::detail {
 ///
 /// \param where  name of the law, first in the message
 /// \param nu     Poisson's ratio ν [-]
-/// \throws std::invalid_argument  when ν is outside the range or is not a number
+/// \throws fall_n::Error of kind input when ν is outside the range or is not a number
 constexpr void require_poisson_ratio(std::string_view where, double nu)
 {
     if (!(nu > -1.0 && nu < 0.5)) {
-        throw std::invalid_argument(std::format(
+        throw Error{ErrorKind::input, std::format(
             "{}: Poisson's ratio is {} and must lie between -1 and 0.5, both excluded; for a "
             "nearly incompressible material use a value such as 0.499",
-            where, nu));
+            where, nu)};
     }
 }
 
