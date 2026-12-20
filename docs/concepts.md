@@ -79,7 +79,7 @@ accepts it through a concept that checks the members the element calls:
 
 - `kin::Formulation<P, dim>` for `elem::Continuum`: `is_spatial`,
   `has_geometric_stiffness`, `b_matrix`, `evaluate`, `geometric_stiffness`
-  when the formulation has one, and the `KinematicFormulationTraits<P>` record
+  when the formulation has one, and the `FormulationTraits<P>` record
   that `make_measures` reads. `xfem::Continuum` refines it to the four
   formulations whose enriched kinematics it implements.
 - `kin::beam::Formulation<P, Dim>` for `elem::Beam`: `is_linear`, `State`,

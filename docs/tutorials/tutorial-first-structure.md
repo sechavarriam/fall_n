@@ -6,7 +6,7 @@ This tutorial mirrors compiled, in-tree tests you can read alongside. The hex mo
 
 In this tutorial you build a complete finite-element model without any mesh file and without any builder class. You place every node yourself, create one hexahedral element by hand, choose its quadrature explicitly, wrap it in a `Model`, clamp one face, pull on the opposite face, solve, and read the displacements back out of PETSc.
 
-The structure is deliberately tiny — a single 8-node hexahedron, a unit cube clamped at $x=0$ and loaded axially at $x=1$, a one-element cantilever block. Its value is that nothing is hidden. Once you can assemble this by hand you know exactly what `GmshDomainBuilder` and the other builders do for you on real meshes, and you know which pieces of the pipeline are interchangeable.
+The structure is deliberately tiny — a single 8-node hexahedron, a unit cube clamped at $x=0$ and loaded axially at $x=1$, a one-element cantilever block. Its value is that nothing is hidden. Once you can assemble this by hand you know exactly what `DomainBuilder` and the other builders do for you on real meshes, and you know which pieces of the pipeline are interchangeable.
 
 You will learn
 
@@ -60,7 +60,7 @@ Link the `fall_n::fall_n` CMake target, which puts `include/` on the include pat
 ```cpp
 Domain<3> domain;
 
-domain.preallocate_node_capacity(8);      // reserve; avoids reallocation
+domain.reserve_nodes(8);      // reserve; avoids reallocation
 domain.add_node(0, 0.0, 0.0, 0.0);        //  x=0 face
 domain.add_node(1, 1.0, 0.0, 0.0);        //  x=1 face
 domain.add_node(2, 0.0, 1.0, 0.0);
@@ -229,7 +229,7 @@ Nothing in Steps 1–6 was specific to solid mechanics. To prove it, here is a g
 ```cpp
 // Geometry: 11 nodes on the x-axis, 10 two-node line elements
 Domain<3> beam_domain;
-beam_domain.preallocate_node_capacity(11);
+beam_domain.reserve_nodes(11);
 const double dx = 10.0 / 10;                       // 1 m spacing
 for (int i = 0; i <= 10; ++i)
     beam_domain.add_node(i, i * dx, 0.0, 0.0);
@@ -306,7 +306,7 @@ Each row is one template argument or one constructor argument away from the prog
 static void run_hex_block() {
     // 1. Geometry by hand
     Domain<3> domain;
-    domain.preallocate_node_capacity(8);
+    domain.reserve_nodes(8);
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
     domain.add_node(2, 0.0, 1.0, 0.0);
@@ -357,7 +357,7 @@ static void run_hex_block() {
 // ── B: 10-element Timoshenko cantilever, tip load in z ─────────────────────
 static void run_beam_alternative() {
     Domain<3> beam_domain;
-    beam_domain.preallocate_node_capacity(11);
+    beam_domain.reserve_nodes(11);
     const double dx = 10.0 / 10;
     for (int i = 0; i <= 10; ++i)
         beam_domain.add_node(i, i * dx, 0.0, 0.0);
@@ -417,5 +417,5 @@ int main(int argc, char** argv) {
 - **Materials tutorial** (`tutorial-materials`) — replace the elastic relation with Saint-Venant–Kirchhoff, Neo-Hookean and J2 plasticity on this same one-element model, and see why `Material<Policy>` type-erasure means the `Model` never notices.
 - **Fiber sections tutorial** (`tutorial-fiber-sections`) — the beam path of Step 7 with a reinforced-concrete fiber section instead of an elastic one.
 - **Modularity tutorial** (`tutorial-modularity`) — the seam table above, exercised one axis at a time on a fixed problem.
-- **Meshing** (`mesh` page) — when hand-placing nodes stops scaling, `GmshDomainBuilder(path, domain)` produces exactly the state you built in Steps 1–3, including boundary physical groups for `apply_surface_traction`.
+- **Meshing** (`mesh` page) — when hand-placing nodes stops scaling, `DomainBuilder(path, domain)` produces exactly the state you built in Steps 1–3, including boundary physical groups for `apply_surface_traction`.
 - **Ground truth** — read `tests/test_snes_hyperelastic.cpp` end to end. It is short, it is the origin of half of this tutorial, and its Tests 2–6 are precisely the material/kinematics swaps you will meet next.

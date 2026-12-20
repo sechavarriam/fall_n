@@ -183,7 +183,7 @@ First, a mesh with two hexahedra sharing the face $x = 1$ — a bar of length 2 
 
 ```cpp
 static void create_two_hex_bar(Domain<3>& D) {
-    D.preallocate_node_capacity(12);
+    D.reserve_nodes(12);
     //          id    x    y    z
     D.add_node( 0, 0.0, 0.0, 0.0);  D.add_node( 1, 1.0, 0.0, 0.0);
     D.add_node( 2, 2.0, 0.0, 0.0);  D.add_node( 3, 0.0, 1.0, 0.0);
@@ -203,7 +203,7 @@ static void create_two_hex_bar(Domain<3>& D) {
 }
 ```
 
-Then build each element with its own material and collect them into a `std::vector<FEM_Element>` — the type-erased element wrapper that `MultiElementPolicy` models store:
+Then build each element with its own material and collect them into a `std::vector<Element>` — the type-erased element wrapper that `MultiElementPolicy` models store:
 
 ```cpp
 using ContinuumElemT =
@@ -219,7 +219,7 @@ Material<ThreeDimensionalMaterial> steel{
 Material<ThreeDimensionalMaterial> mild_steel{
     J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, InelasticUpdate{}};
 
-std::vector<FEM_Element> elements;
+std::vector<Element> elements;
 elements.reserve(D.num_elements());
 elements.emplace_back(ContinuumElemT{&D.element(0), steel});       // elastic hex
 elements.emplace_back(ContinuumElemT{&D.element(1), mild_steel});  // J2 hex
@@ -229,13 +229,13 @@ M.fix(bc::OnPlane{.axis = 0, .at = 0.0});
 M.setup();
 ```
 
-This is precisely the pattern of `tests/test_reduced_rc_column_continuum_baseline.cpp`, which loops over a reinforced prism assigning elastic concrete (`Material<ThreeDimensionalMaterial>`) to the hexahedra and elastic steel (`Material<UniaxialMaterial>`) to `TrussElement` rebar lines — different *element types* carrying different *constitutive spaces* in the same `std::vector<FEM_Element>`, then `ModelT model{domain, std::move(elements)}`.
+This is precisely the pattern of `tests/test_reduced_rc_column_continuum_baseline.cpp`, which loops over a reinforced prism assigning elastic concrete (`Material<ThreeDimensionalMaterial>`) to the hexahedra and elastic steel (`Material<UniaxialMaterial>`) to `TrussElement` rebar lines — different *element types* carrying different *constitutive spaces* in the same `std::vector<Element>`, then `ModelT model{domain, std::move(elements)}`.
 
 Three layers of modularity are in play, and it pays to see them separately:
 
 1. **Per-element material** comes from the element constructor `ContinuumElemT{&geometry, material}`. Each call clones the handle into that element's Gauss points, so the elastic hex and the plastic hex evolve fully independent state.
-2. **Per-model element storage** comes from the fourth `Model` template parameter, an `ElementPolicyLike` policy. The default `SingleElementPolicy<E>` stores `std::vector<E>` — zero indirection, and still perfectly capable of per-element materials as long as all elements share one concrete type. `MultiElementPolicy` stores `std::vector<FEM_Element>` and buys arbitrary type mixing for one virtual dispatch per call.
-3. **The uniform contract** is what makes the mix solvable. `FEM_Element` erases any type satisfying the `FiniteElement` concept, which requires — among stiffness and force injection — `commit_material_state(Vec)` and `revert_material_state()`. The solver loop therefore treats the heterogeneous container exactly like a homogeneous one:
+2. **Per-model element storage** comes from the fourth `Model` template parameter, an `ElementPolicyLike` policy. The default `SingleElementPolicy<E>` stores `std::vector<E>` — zero indirection, and still perfectly capable of per-element materials as long as all elements share one concrete type. `MultiElementPolicy` stores `std::vector<Element>` and buys arbitrary type mixing for one virtual dispatch per call.
+3. **The uniform contract** is what makes the mix solvable. `Element` erases any type satisfying the `FiniteElement` concept, which requires — among stiffness and force injection — `commit_material_state(Vec)` and `revert_material_state()`. The solver loop therefore treats the heterogeneous container exactly like a homogeneous one:
 
 ```cpp
 Vec u_local;
@@ -274,7 +274,7 @@ For meshes imported with physical groups (e.g. from Gmsh), `Model` also offers a
 // ── Meshes ───────────────────────────────────────────────────────────────────
 
 static void create_unit_cube(Domain<3>& D) {
-    D.preallocate_node_capacity(8);
+    D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);  D.add_node(1, 1.0, 0.0, 0.0);
     D.add_node(2, 0.0, 1.0, 0.0);  D.add_node(3, 1.0, 1.0, 0.0);
     D.add_node(4, 0.0, 0.0, 1.0);  D.add_node(5, 1.0, 0.0, 1.0);
@@ -287,7 +287,7 @@ static void create_unit_cube(Domain<3>& D) {
 }
 
 static void create_two_hex_bar(Domain<3>& D) {
-    D.preallocate_node_capacity(12);
+    D.reserve_nodes(12);
     D.add_node( 0, 0.0, 0.0, 0.0);  D.add_node( 1, 1.0, 0.0, 0.0);
     D.add_node( 2, 2.0, 0.0, 0.0);  D.add_node( 3, 0.0, 1.0, 0.0);
     D.add_node( 4, 1.0, 1.0, 0.0);  D.add_node( 5, 2.0, 1.0, 0.0);
@@ -381,7 +381,7 @@ static void build_heterogeneous_bar() {
 
     // Construction-time binding: each element clones its material
     // into its own Gauss points.
-    std::vector<FEM_Element> elements;
+    std::vector<Element> elements;
     elements.reserve(D.num_elements());
     elements.emplace_back(ContinuumElemT{&D.element(0), steel});       // x in [0,1]
     elements.emplace_back(ContinuumElemT{&D.element(1), mild_steel});  // x in [1,2]

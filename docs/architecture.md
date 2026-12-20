@@ -23,7 +23,7 @@ context, consequences and the alternatives that were weighed.
 
 2. **Semantics in the type system.** Kinematic formulation and the
    work-conjugate stress/strain pairing are encoded as compile-time metadata
-   (`KinematicFormulationTraits`), not runtime flags. Each element family
+   (`FormulationTraits`), not runtime flags. Each element family
    accepts a formulation through a concept that checks the members the element
    calls (`kin::Formulation`, `kin::beam::Formulation`,
    `kin::shell::Formulation`), so an element paired with a formulation of

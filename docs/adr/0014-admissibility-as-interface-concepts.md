@@ -24,7 +24,7 @@ a compile-time and a run-time warning (the corotational continuum, known
 limitation T3). The support tables, the route records and the descriptors of
 the local models leave the library. The meaning of a formulation (its measure pair,
 configurations and virtual-work statement) stays in
-`kin::KinematicFormulationTraits`.
+`kin::FormulationTraits`.
 
 ## Consequences
 

@@ -31,7 +31,7 @@ File: `tests/test_petsc_bordered_mixed_control_newton.cpp`. Exercises the PETSc 
 
 **Implementation.** Evaluators build sequential PETSc `Vec`/`Mat` objects; `main` wraps everything in `PetscInitialize`/`PetscFinalize`.
 
-- *Linear displacement constraint* ($R=10u-\lambda$, $c=u-2$): asserts $u=2$, $\lambda=20$, that the reused workspace counter `augmented_system_allocations == 4` (the bordered matrix and vectors are allocated once outside the Newton loop, not per iteration), and `evaluator_calls >= iterations`.
+- *Linear displacement constraint* ($R=10u-\lambda$, $c=u-2$): asserts $u=2$, $\lambda=20$, that the reused workspace counter `num_allocations == 4` (the bordered matrix and vectors are allocated once outside the Newton loop, not per iteration), and `evaluator_calls >= iterations`.
 - *Fixed-control line search* ($c=\lambda-1$, so $g=0$, $c_\lambda=1$; $R=u^2-\lambda$) started at $u=0.1$ where $K=2u=0.2$ makes the raw Newton step overshoot wildly. With the `residual_only` merit the line search damps it; asserts $u\to1$, $\lambda$ held at $1$, and `evaluator_calls > iterations` (line-search trials cost extra evaluations).
 - *Nonlinear constraint* ($c=u-3$): asserts $u=3$, $\lambda=u^2=9$.
 - *Arc-length through a limit point* (run twice, `with_regularization` false then true). Toy path $\lambda = u^2$ with $K = 2u \to 0$ at the fold $(0,0)$. A secant predictor plus a spherical Crisfield constraint $c = \Delta u^2 + \psi^2\Delta\lambda^2 - \mathrm{d}s^2$ ($\psi=1$, $\mathrm{d}s=0.1$) is stepped from $u=+1$. Assertions: at least 15 accepted steps; a converged point lands in the singular-tangent zone $\lvert 2u\rvert<0.2$; $u_{\min} < -0.5$ (the fold is actually *crossed*, not stalled at); and every accepted point stays on the true path, $\max\lvert u^2-\lambda\rvert < 10^{-6}$.
@@ -42,7 +42,7 @@ File: `tests/test_petsc_bordered_mixed_control_newton.cpp`. Exercises the PETSc 
 **Theory.** Under pure load control the tangent $K=\partial R/\partial u$ is singular at a limit (fold) point, so load-parameter Newton cannot pass it. Replacing the trivial constraint $\lambda=\text{const}$ with a spherical arc-length constraint keeps the bordered matrix regular through the fold, because the border row supplies curvature the vanishing $K$ block loses — the Riks (1979)/Crisfield (1981) mechanism. The regularized variant adds an iteration-level Levenberg–Marquardt shift $K \to K + \mu I$ with $\mu$ seeded at `regularization_mu_frac`$\cdot\lVert\operatorname{diag}K\rVert$, escalated (capped at `regularization_mu_max_frac`) whenever the linear solve is singular or the line search cannot reduce the merit, and relaxed after a clean full step. This lets the corrector cross the near-singular tangent without over-damping the well-conditioned regions.
 
 ::: note
-`augmented_system_allocations == 4` is a performance-contract assertion, not a mathematical one: it certifies the augmented `Mat`/`Vec` workspace is reused across Newton iterations rather than reallocated each time.
+`num_allocations == 4` is a performance-contract assertion, not a mathematical one: it certifies the augmented `Mat`/`Vec` workspace is reused across Newton iterations rather than reallocated each time.
 :::
 
 ## test_mixed_control_arc_length

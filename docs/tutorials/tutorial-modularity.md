@@ -86,7 +86,7 @@ static constexpr std::size_t DIM  = 3;
 static constexpr std::size_t NDOF = DIM;
 
 static void create_unit_cube(Domain<DIM>& D) {
-    D.preallocate_node_capacity(8);
+    D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);   D.add_node(1, 1.0, 0.0, 0.0);
     D.add_node(2, 0.0, 1.0, 0.0);   D.add_node(3, 1.0, 1.0, 0.0);
     D.add_node(4, 0.0, 0.0, 1.0);   D.add_node(5, 1.0, 0.0, 1.0);
@@ -296,7 +296,7 @@ solver inside each Newton step:
 ```cpp
 #include "src/analysis/NonlinearSolvePolicy.hh"
 
-auto profile = fall_n::make_newton_backtracking_profile("cube_newton_bt");
+auto profile = fall_n::make_newton_backtracking("cube_newton_bt");
 profile.rtol = 1.0e-8;     // relative residual drop
 profile.atol = 1.0e-10;    // absolute residual norm (GN in these units)
 profile.max_iterations = 100;
@@ -309,10 +309,12 @@ one attempt is accepted, per increment and even per bisection attempt:
 
 ```cpp
 nl.set_solve_profiles({
-    fall_n::make_newton_basic_profile(),          // cheapest first
-    fall_n::make_newton_backtracking_profile(),
-    fall_n::make_newton_l2_profile(),
-    fall_n::make_newton_trust_region_profile(),   // most robust last
+    fall_n::make_newton_basic(),          // cheapest first
+    fall_n::make_newton_backtracking(),
+    fall_n::make_newton_l2(),
+    fall_n::solve::Profile{.label = "newton_trust_region",
+                           .method = fall_n::solve::Method::trust_region,
+                           .line_search = fall_n::solve::LineSearch::none},   // most robust last
 });
 ```
 
@@ -321,7 +323,7 @@ validated reduced-column baseline promotes
 (`main_rc_column_multiscale.cpp`). Pass an empty list and you get the
 canonical default, a single Newton-with-backtracking profile. The
 per-attempt diagnostics record which profile finally converged
-(`last_solver_profile_label`), so a cascade is auditable after the fact.
+(`last.profile.label`), so a cascade is auditable after the fact.
 
 Two refinements worth knowing, both regression-tested in
 `tests/test_nonlinear_solve_policy.cpp` and
@@ -332,10 +334,10 @@ additive-Schwarz preconditioner and LU subdomain solves — and the test
 asserts it is *not* a factor-storage promotion in disguise:
 
 ```cpp
-const auto scalable = fall_n::make_newton_l2_gmres_asm_profile("cube_l2_asm");
+const auto scalable = fall_n::make_newton_asm("cube_l2_asm");
 // scalable.ksp_type == KSPFGMRES, scalable.pc_type == PCASM,
 // subdomain solves KSPPREONLY + PCLU, overlap 1, options prefixed "fall_n_asm_"
-assert(!fall_n::profile_uses_factor_preconditioner(scalable));
+assert(!fall_n::has_factorization(scalable));
 ```
 
 A **typed small-residual acceptance policy** handles the awkward case where
@@ -343,17 +345,17 @@ PETSc reports a negative reason (a line-search safeguard tripped) even
 though $\lVert F \rVert$ is already negligible:
 
 ```cpp
-auto tolerant = fall_n::make_newton_backtracking_profile();
+auto tolerant = fall_n::make_newton_backtracking();
 tolerant.atol = 1.0e-10;
 tolerant.small_residual_acceptance = {
     .absolute_function_norm_threshold = 0.0,
     .profile_atol_multiplier = 100.0,      // accept when ||F|| ≤ 100 · atol
-    .accept_diverged_line_search = true,   // ...and only for this SNES reason
-    .accept_diverged_tr_delta = false,
-    .accept_diverged_dtol = false};
+    .admitted = {.line_search = true,     // ...and only for this SNES reason
+                 .tr_delta = false,
+                 .dtol = false}};
 ```
 
-`fall_n::assess_nonlinear_solve_attempt(profile, reason, function_norm)`
+`fall_n::assess_attempt(profile, reason, function_norm)`
 applies the rule. The point of putting this on the profile is
 methodological — the acceptance decision is declared, versioned, and reused,
 instead of hiding as an ad hoc `if (residual < ...)` inside some driver.
@@ -602,7 +604,7 @@ static constexpr double E_modulus  = 200.0;   // GPa
 static constexpr double nu_poisson = 0.3;
 
 static void create_unit_cube(Domain<DIM>& D) {
-    D.preallocate_node_capacity(8);
+    D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);   D.add_node(1, 1.0, 0.0, 0.0);
     D.add_node(2, 0.0, 1.0, 0.0);   D.add_node(3, 1.0, 1.0, 0.0);
     D.add_node(4, 0.0, 0.0, 1.0);   D.add_node(5, 1.0, 0.0, 1.0);
@@ -645,10 +647,12 @@ static double pull_cube(double total_force_gn) {
 
     // Axis (c): typed cascade, tried in order until an attempt is accepted.
     nl.set_solve_profiles({
-        fall_n::make_newton_basic_profile(),
-        fall_n::make_newton_backtracking_profile(),
-        fall_n::make_newton_l2_profile(),
-        fall_n::make_newton_trust_region_profile(),
+        fall_n::make_newton_basic(),
+        fall_n::make_newton_backtracking(),
+        fall_n::make_newton_l2(),
+        fall_n::solve::Profile{.label = "newton_trust_region",
+                           .method = fall_n::solve::Method::trust_region,
+                           .line_search = fall_n::solve::LineSearch::none},
     });
 
     // Axis (d): sqrt load ramp via a lambda-based control scheme.
