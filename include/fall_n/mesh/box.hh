@@ -83,18 +83,25 @@ enum class BoxFace { x_min, x_max, y_min, y_max, z_min, z_max };
 /// Coordinates are local to the frame of the BoxSpec: x across the width, y across the height,
 /// z along the length from 0 at the face z_min.
 struct BoxGrid {
+    ///@{
     /// Number of cells along local x, y and z [-]; num_nodes_x(), num_nodes_y() and
     /// num_nodes_z() count the grid positions.
     int num_cells_x, num_cells_y, num_cells_z;
+    ///@}
     /// Grid index stride between the corners of a cell [-]: 1 for hex8, 2 for hex20 and hex27.
     int step;
+    ///@{
     /// Nominal cell sizes width/num_cells_x, height/num_cells_y and length/num_cells_z [L]. The
     /// actual sizes differ when levels are given or the z axis is graded; x(), y() and z() use
     /// them only as a fallback.
     double dx, dy, dz;
-    double width, height, length; ///< extents of the box along local x, y and z [L]
-    Hex hex;                      ///< kind of hexahedral cell of the mesh
-    double bias_power{1.0};       ///< exponent p of the grading of the z levels [-]
+    ///@}
+    ///@{
+    /// Extents of the box along local x, y and z [L].
+    double width, height, length;
+    ///@}
+    Hex hex;                ///< kind of hexahedral cell of the mesh
+    double bias_power{1.0}; ///< exponent p of the grading of the z levels [-]
     /// End of the z axis toward which the z levels cluster.
     BiasEnd bias_end{BiasEnd::z_min};
     /// Local x of every grid line [L], num_nodes_x() ascending values; make_box fills it. Empty

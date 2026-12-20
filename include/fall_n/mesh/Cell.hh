@@ -380,8 +380,8 @@ public: // Overrides of the virtual operations of Interface.
         }
     }
 
-    /// Local node indices of face f, in the node order of the face cell of make_face(f, …);
-    /// empty without cell_type.
+    /// Local node indices of face f, in the node order of the face cell of make_face(f, …).
+    /// Empty without cell_type.
     ///
     /// \param f  face index, f < num_faces() (not checked)
     std::vector<std::size_t> face_nodes(std::size_t f) const override

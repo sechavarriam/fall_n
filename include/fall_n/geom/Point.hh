@@ -5,7 +5,7 @@
 
 /// \file
 /// Points of an affine space. geom::Point holds the Cartesian coordinates of one point and is the
-/// canonical model of the concepts geom::AffinePoint (readable position) and geom::MutablePoint
+/// plain model of the concepts geom::AffinePoint (readable position) and geom::MutablePoint
 /// (settable position). Points are neither added nor scaled, and the difference of two points is
 /// a vector [Reventos2011_AffineGeometry]. Vertex, Node, IntegrationPoint and MaterialPoint are
 /// points with added structure, and all of them model AffinePoint.
@@ -37,7 +37,7 @@ namespace fall_n::geom {
 /// holds natural coordinates ξ ∈ Ω̂ ⊂ ℝ^d, with Dim = d and coordinates in [-], as in
 /// LagrangeCell::reference_nodes.
 ///
-/// Point is the canonical model of AffinePoint and MutablePoint. Vertex and Node derive from it
+/// Point is the plain model of AffinePoint and MutablePoint. Vertex and Node derive from it
 /// and add a mesh identity and degrees of freedom. IntegrationPoint and MaterialPoint model
 /// AffinePoint without deriving from it.
 ///
@@ -115,7 +115,7 @@ public:
 /// T models AffinePoint when it exposes the dimension T::dim, the coordinate array coord() as
 /// const std::array<double, T::dim>&, one coordinate coord(i) and the contiguous storage
 /// data(). The concept asks for no arithmetic, so a model carries a position and nothing that
-/// adds or scales points [Reventos2011_AffineGeometry]. geom::Point is the canonical model.
+/// adds or scales points [Reventos2011_AffineGeometry]. geom::Point is the plain model.
 /// Vertex and Node model it through their base class Point. IntegrationPoint models it
 /// directly. MaterialPoint and MaterialSection model it by forwarding the coordinates of the
 /// IntegrationPoint they are bound to.

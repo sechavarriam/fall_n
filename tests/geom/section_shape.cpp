@@ -113,7 +113,8 @@ TEST_CASE("section shapes satisfy the concept")
 
 TEST_CASE("material section stiffness")
 {
-    // Build a Timoshenko beam section constitutive site using the legacy alias.
+    // Build a Timoshenko beam section constitutive site through the alias
+    // mat::TimoshenkoMaterial3D.
     fall_n::mat::TimoshenkoMaterial3D mat_instance{
         {.E = 200.0e9, .G = 80.0e9, .A = 0.01, .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
 

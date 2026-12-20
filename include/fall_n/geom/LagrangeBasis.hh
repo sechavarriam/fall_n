@@ -232,7 +232,7 @@ public:
     /// One-dimensional Lagrange basis of each axis, built on nodes.
     ///
     /// For d = 1 this is a single LagrangeBasis1D. Otherwise it is a tuple whose element a is
-    /// the LagrangeBasis1D<Nₐ> of axis a.
+    /// the `LagrangeBasis1D<Nₐ>` of axis a.
     BasisType axes{};
 
     /// Callable that evaluates the shape function Nᵢ(x) = Πₐ L⁽ᵃ⁾_{iₐ}(xₐ).

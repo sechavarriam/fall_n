@@ -44,11 +44,16 @@ struct BuildingGrid {
     int num_stories;              ///< number of stories [-]; the grid has num_stories + 1 levels
     double story_height;          ///< height of every story [L]
 
+    ///@{
     /// Half-open range [cutout_x_start, cutout_x_end) of bay indices removed by the cutout along
     /// x [-], 0-based. cutout_x_start ≥ cutout_x_end means no cutout.
     int cutout_x_start = 0, cutout_x_end = 0;
-    /// Half-open range of bay indices removed by the cutout along y [-], 0-based.
+    ///@}
+    ///@{
+    /// Half-open range [cutout_y_start, cutout_y_end) of bay indices removed by the cutout along
+    /// y [-], 0-based.
     int cutout_y_start = 0, cutout_y_end = 0;
+    ///@}
     /// Floors k > cutout_above_story lose the cutout bays [-]; 0 removes them from every floor.
     int cutout_above_story = 0;
 
@@ -217,12 +222,16 @@ struct BuildingSpec {
     /// frame of beams and columns.
     std::string slab_group = "Slabs";
 
+    ///@{
     /// Plan cutout, as in BuildingGrid: the bays [cutout_x_start, cutout_x_end) ×
     /// [cutout_y_start, cutout_y_end) are removed from the floors above cutout_above_story.
     /// start = end, the default, means no cutout. Indices within the bays (not checked).
     int cutout_x_start = 0, cutout_x_end = 0;
-    /// Bay range of the cutout along y; see cutout_x_start.
+    ///@}
+    ///@{
+    /// Bay range [cutout_y_start, cutout_y_end) of the cutout along y; see cutout_x_start.
     int cutout_y_start = 0, cutout_y_end = 0;
+    ///@}
     /// Floors k > cutout_above_story lose the cutout bays; 0 removes them from every floor.
     int cutout_above_story = 0;
 
@@ -424,15 +433,15 @@ struct SelfWeightSpec {
 /// (empty slab_group). The interior nodes of line4 members get no load. Each call applies six
 /// components (0, 0, −w, 0, 0, 0): three forces and three moments.
 ///
-/// \tparam ModelT  type with a member apply_node_force(id, fx, fy, fz, mx, my, mz) that adds a
-///                 nodal force; Model adds the values to its nodal force vector
+/// \tparam ModelT  type with a member add_load(id, fx, fy, fz, mx, my, mz) that adds a nodal
+///                 force; Model adds the values to its nodal force vector
 /// \param model    model built on the domain of make_building; modified
 /// \param grid     the grid returned with that domain; read only
 /// \param sw       density, gravity and member sizes; read only
 /// \pre the axes of grid are strictly increasing, so that L, L_x and L_y are positive (not
 ///      checked)
-/// \throws whatever apply_node_force throws; Model throws fall_n::Error of kind usage when a loaded
-///         node does not have six degrees of freedom
+/// \throws whatever add_load throws; Model throws fall_n::Error of kind usage when a loaded node
+///         does not have six degrees of freedom
 template <typename ModelT>
 void apply_building_self_weight(ModelT& model, const BuildingGrid& grid, const SelfWeightSpec& sw)
 {

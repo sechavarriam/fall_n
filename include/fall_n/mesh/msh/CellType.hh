@@ -15,7 +15,7 @@ namespace fall_n::mesh::msh {
 /// Each name gives the shape and the number of nodes: line, tri (triangle), quad
 /// (quadrilateral), tet (tetrahedron), hex (hexahedron), wedge (the six-node prism of the
 /// format and its second-order variants), pyramid and point. The node order of each type is
-/// the one of the MSH file format chapter of the Gmsh reference manual;
+/// the one that the section on the MSH file format of the Gmsh reference manual gives.
 /// msh::DomainBuilder permutes it into the node order of the fall_n cell it builds.
 /// The values must stay equal to the codes of the format, so that
 /// static_cast<CellType>(block.elementType) names the cell type of an entity block.

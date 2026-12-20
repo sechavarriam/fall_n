@@ -768,7 +768,7 @@ TEST_CASE("tri3 embedded in 3D area")
 
 TEST_CASE("inclined triangle area")
 {
-    // Equilateral-ish triangle in 3D: area = ‖(v1-v0)×(v2-v0)‖/2
+    // Equilateral-ish triangle in 3D: area = ‖(v₁ − v₀) × (v₂ − v₀)‖/2
     fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
     fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
     fall_n::Node<3> n2{2, 0.0, 1.0, 1.0};
@@ -1238,8 +1238,8 @@ TEST_CASE("tet4 face geometry integrates the face area")
 
 TEST_CASE("general tetrahedron volume")
 {
-    // Arbitrary tetrahedron: v0=(1,0,0), v1=(0,2,0), v2=(0,0,3), v3=(0,0,0)
-    // Volume = |det([v1-v0, v2-v0, v3-v0])| / 6
+    // Arbitrary tetrahedron: v₀ = (1,0,0), v₁ = (0,2,0), v₂ = (0,0,3), v₃ = (0,0,0)
+    // Volume = |det([v₁ − v₀, v₂ − v₀, v₃ − v₀])| / 6
     //        = |det([-1,2,0], [-1,0,3], [-1,0,0])| / 6
     //        = |(-1)(0·0 - 3·0) - 2((-1)·0 - 3·(-1)) + 0| / 6
     //        = |0 - 2(3) + 0| / 6 = 6/6 = 1

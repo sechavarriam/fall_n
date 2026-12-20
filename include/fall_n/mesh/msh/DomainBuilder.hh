@@ -38,10 +38,10 @@ namespace fall_n::mesh::msh {
 ///
 /// All the work happens in the constructor. Afterwards the domain holds
 /// - one vertex per node of $Nodes, with id nodeTag − 1 and the coordinates (x, y, z) of the
-///   file, without unit conversion;
+///   file, without unit conversion.
 /// - one volume cell (Domain::cells) per element of each 3-dimensional block, with id
 ///   elementTag (the MSH tag, unchanged) and, when its volume entity belongs to a named
-///   physical group, that name as group label (mesh::Cell::group);
+///   physical group, that name as group label (mesh::Cell::group).
 /// - one boundary cell per element of each 2-dimensional block, in the face group
 ///   (Domain::faces) named after the physical group of its surface entity, or
 ///   "surface_<entityTag>" when the surface belongs to no named group.

@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests for Domain vertex storage: canonical vertex order, the node view over it, and
-// geometry binding of elements and boundaries without materializing analysis nodes.
+// Tests for Domain vertex storage: vertices kept in insertion order until sort_vertices, the
+// node view over them, and geometry binding of elements and boundaries without materializing
+// analysis nodes.
 
 #include <array>
 #include <cmath>
