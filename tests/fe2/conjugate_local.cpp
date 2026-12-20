@@ -172,7 +172,7 @@ struct Faces {
 //
 //  Returns the face-B resultants with the moment about the centroid of that
 //  face, M_B = M_mid + V L / 2, which is what a continuum local model in
-//  equilibrium returns. It has every optional member that MultiscaleAnalysis
+//  equilibrium returns. It has every optional member that fe2::Analysis
 //  detects and logs every call with its arguments.
 
 struct ElasticSegmentResult {
@@ -333,7 +333,7 @@ using WrappedSegment = fe2::ConjugateLocal<ElasticSegmentModel>;
 
 // =============================================================================
 //  Compile-time checks: the wrapper exposes the same optional members as the
-//  wrapped model (the same expressions as MultiscaleAnalysis)
+//  wrapped model (the same expressions as fe2::Analysis)
 // =============================================================================
 
 template <typename T>
@@ -381,7 +381,7 @@ static_assert(
     std::same_as<decltype(std::declval<WrappedSegment&>().solve_step(0.0)), ElasticSegmentResult>);
 
 // =============================================================================
-//  Sequence of one local solve, as MultiscaleAnalysis does it
+//  Sequence of one local solve, as fe2::Analysis does it
 // =============================================================================
 
 template <typename ModelType>

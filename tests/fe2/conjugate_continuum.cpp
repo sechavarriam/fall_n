@@ -93,7 +93,7 @@ struct LocalRun {
     double secant_after_restore{0.0};
 };
 
-// One solve through the wrapper with the sequence of MultiscaleAnalysis:
+// One solve through the wrapper with the sequence of fe2::Analysis:
 // checkpoint, kinematics, macro state, solve, homogenization, commit and
 // restore.
 [[nodiscard]] LocalRun run_local(fe2::ConjugateOptions options, double macro_moment)

@@ -42,9 +42,8 @@ namespace fall_n::kin {
 /// describes an undeformed small-strain point: the pair (ε, σ), zero strains, F = R = I and
 /// det F = 1.
 ///
-/// The fields from kind to virtual_work_compatibility, and the queries that read them, describe
-/// the formulation rather than the deformation. make_measures copies them from
-/// FormulationTraits.
+/// The fields from kind to compatibility, and the queries that read them, describe the
+/// formulation rather than the deformation. make_measures copies them from FormulationTraits.
 ///
 /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3 (math::voigt_size requires math::Embeddable)
 template <std::size_t dim>
