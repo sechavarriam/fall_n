@@ -2,9 +2,8 @@
 
 /// \file
 /// io::vtk::Recorder, an observer that writes a VTK snapshot of the model every few steps and
-/// at the end of the run, and a PVD collection that lists the snapshots by time; and
-/// io::make_vtk_observer, its factory. An exporter such as io::vtk::FrameExporter, chosen by a
-/// template argument, writes each snapshot.
+/// at the end of the run, and a PVD collection that lists the snapshots by time. An exporter
+/// such as io::vtk::FrameExporter, chosen by a template argument, writes each snapshot.
 
 #include <algorithm>
 #include <array>
@@ -128,32 +127,3 @@ public:
 
 
 }  // namespace fall_n::io::vtk
-
-namespace fall_n::io {
-
-/// Builds an io::vtk::Recorder, deducing the type of the factory.
-///
-/// A factory that returns an io::vtk::FrameExporter, whose header the caller includes, is
-/// `[](const Model& m) { return fall_n::io::vtk::FrameExporter(m); }`; it may also pass the
-/// beam outline and the shell thickness samples to the exporter.
-///
-/// \tparam ModelType           model type of the analysis, given explicitly
-/// \tparam ExporterFactory  deduced; see io::vtk::Recorder
-/// \param output_dir        directory of the snapshots and of the collection
-/// \param base_name         prefix of the snapshot files and name of the collection
-/// \param interval          writing period in steps [-]
-/// \param factory           callable factory(model) returning an exporter with write(filename)
-/// \return the recorder, by value
-template <typename ModelType, typename ExporterFactory>
-auto make_vtk_observer(std::string output_dir,
-                       std::string base_name,
-                       int interval,
-                       ExporterFactory factory) {
-    return vtk::Recorder<ModelType, ExporterFactory>(
-        std::move(output_dir),
-        std::move(base_name),
-        interval,
-        std::move(factory));
-}
-
-}  // namespace fall_n::io

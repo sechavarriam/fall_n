@@ -2,8 +2,8 @@
 
 /// \file
 /// Options of the VTK output of the local models of a two-scale analysis: OutputLevel,
-/// CrackFilter, FieldSet and Placement, with their label tables and to_string, and the
-/// parsers parse_local_vtk_* that read them from command-line option values.
+/// CrackFilter, FieldSet and Placement, with their label tables and to_string, and
+/// parse_output_level, which reads an OutputLevel from a command-line option value.
 
 #include <algorithm>
 #include <array>
@@ -78,8 +78,7 @@ static_assert(util::is_complete(labels(OutputLevel{})));
     return util::to_string(profile);
 }
 
-/// Label table of CrackFilter: "all", "visible" and "both", the values accepted by
-/// parse_local_vtk_crack_filter_mode.
+/// Label table of CrackFilter: "all", "visible" and "both".
 [[nodiscard]] constexpr std::array<util::Label<CrackFilter>, 3> labels(CrackFilter) noexcept
 {
     using enum CrackFilter;
@@ -95,8 +94,7 @@ static_assert(util::is_complete(labels(CrackFilter{})));
     return util::to_string(mode);
 }
 
-/// Label table of FieldSet: "damage", "compact" and "full", the values accepted by
-/// parse_local_vtk_gauss_field_profile.
+/// Label table of FieldSet: "damage", "compact" and "full".
 [[nodiscard]] constexpr std::array<util::Label<FieldSet>, 3> labels(FieldSet) noexcept
 {
     using enum FieldSet;
@@ -112,8 +110,7 @@ static_assert(util::is_complete(labels(FieldSet{})));
     return util::to_string(profile);
 }
 
-/// Label table of Placement: "reference", "current" and "both", the values accepted by
-/// parse_local_vtk_placement_frame.
+/// Label table of Placement: "reference", "current" and "both".
 [[nodiscard]] constexpr std::array<util::Label<Placement>, 3> labels(Placement) noexcept
 {
     using enum Placement;
@@ -178,46 +175,6 @@ parse_output_level(std::string_view raw)
 {
     return detail::parse_label<OutputLevel>(
         raw, "--local-vtk-profile", "fall_n::io::vtk::parse_output_level");
-}
-
-/// Reads the value of the option --local-vtk-crack-filter-mode as a CrackFilter (see
-/// detail::parse_label).
-///
-/// \param raw  value of the option, read without regard to case and with '-' as '_'
-/// \return the CrackFilter whose label matches
-/// \throws fall_n::Error of kind input when the value is not a label of CrackFilter
-[[nodiscard]] inline CrackFilter
-parse_local_vtk_crack_filter_mode(std::string_view raw)
-{
-    return detail::parse_label<CrackFilter>(
-        raw, "--local-vtk-crack-filter-mode",
-        "fall_n::io::vtk::parse_local_vtk_crack_filter_mode");
-}
-
-/// Reads the value of the option --local-vtk-gauss-fields as a FieldSet (see
-/// detail::parse_label).
-///
-/// \param raw  value of the option, read without regard to case and with '-' as '_'
-/// \return the FieldSet whose label matches
-/// \throws fall_n::Error of kind input when the value is not a label of FieldSet
-[[nodiscard]] inline FieldSet
-parse_local_vtk_gauss_field_profile(std::string_view raw)
-{
-    return detail::parse_label<FieldSet>(
-        raw, "--local-vtk-gauss-fields", "fall_n::io::vtk::parse_local_vtk_gauss_field_profile");
-}
-
-/// Reads the value of the option --local-vtk-placement-frame as a Placement (see
-/// detail::parse_label).
-///
-/// \param raw  value of the option, read without regard to case and with '-' as '_'
-/// \return the Placement whose label matches
-/// \throws fall_n::Error of kind input when the value is not a label of Placement
-[[nodiscard]] inline Placement
-parse_local_vtk_placement_frame(std::string_view raw)
-{
-    return detail::parse_label<Placement>(
-        raw, "--local-vtk-placement-frame", "fall_n::io::vtk::parse_local_vtk_placement_frame");
 }
 
 }  // namespace fall_n::io::vtk

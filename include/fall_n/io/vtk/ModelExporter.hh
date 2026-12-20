@@ -615,9 +615,6 @@ private:
     /// Fields of the mesh cells, one tuple per cell: the local axes.
     std::vector<FieldBuffer> cell_fields_;
 
-    /// Projection applied by the last compute_material_fields on the material-point path;
-    /// empty before it.
-    std::optional<Projection> last_projection_{};
     /// Names of the point arrays attached to the mesh grid by the last write_mesh.
     std::vector<std::string> nodal_array_names_;
     /// Names of the cell arrays attached to the mesh grid by the last write_mesh.
@@ -1927,15 +1924,13 @@ public:
     ///   - element_type has material_points(): for each point, the stored strain, the stress
     ///     (elem::Continuum::reported_stress when the element has it, else the law at the
     ///     stored strain) and the internal fields of mat::FieldSnapshot. The projection is
-    ///     `requested_strategy` or the automatic choice (resolve_projection),
-    ///     and last_material_field_projection() records it.
+    ///     `requested_strategy` or the automatic choice (resolve_projection).
     ///   - otherwise, element_type has fields(u) (type-erased elements): one record per point.
     ///     An element with no record gets zero strain and stress at its points; an element
     ///     with fewer records than its cell has points repeats its last record. Optional
     ///     arrays are padded with zeros to the cloud size (closure flags with 1). The
     ///     projection is always the volume average over the domain cells:
-    ///     `requested_strategy` is ignored and last_material_field_projection() is not
-    ///     updated.
+    ///     `requested_strategy` is ignored.
     /// An element type with neither member makes the call do nothing.
     ///
     /// The cloud receives qp_strain_voigt, qp_stress_voigt and, when some point has them,
@@ -1960,7 +1955,6 @@ public:
             const auto total_gp = domain.num_integration_points();
             const auto projection =
                 resolve_projection(requested_strategy);
-            last_projection_ = projection;
 
             // ── Pre-allocate flat Gauss-point buffers ────────────────────
             std::vector<double> strain_buf;
@@ -2577,44 +2571,6 @@ public:
                 }
             }
         }
-    }
-
-    /// compute_material_fields with Projection::lumped_l2.
-    void compute_material_fields_l2() {
-        compute_material_fields(Projection::lumped_l2);
-    }
-
-    /// compute_material_fields with Projection::patch_recovery.
-    void compute_material_fields_patch() {
-        compute_material_fields(Projection::patch_recovery);
-    }
-
-    /// compute_material_fields with Projection::volume_average.
-    ///
-    /// The volume average is the most diffusive of the three methods and the only one with
-    /// positive weights for every rule. The name says spr, but the method fits no polynomial
-    /// (see project_volume_average).
-    void compute_material_fields_spr() {
-        compute_material_fields(Projection::volume_average);
-    }
-
-    /// Projection that compute_material_fields() would choose without a request.
-    ///
-    /// \return the automatic choice of resolve_projection
-    [[nodiscard]] Projection
-    recommended_material_field_projection() const
-    {
-        return resolve_projection(std::nullopt);
-    }
-
-    /// Projection applied by the last compute_material_fields on the material-point path.
-    ///
-    /// \return the projection, or empty before the first call and for type-erased elements,
-    ///         whose path does not record it
-    [[nodiscard]] std::optional<Projection>
-    last_material_field_projection() const noexcept
-    {
-        return last_projection_;
     }
 
     /// Writes the mesh file: the cells with the nodal and cell fields.

@@ -1785,24 +1785,6 @@ public:
             [](const CrackPlane& plane) { return plane.active; }));
     }
 
-    /// Id of the active plane with the largest sequence, the later one on a tie; 0 when none
-    /// is active.
-    [[nodiscard]] int last_active_crack_plane_id() const noexcept
-    {
-        int last = 0;
-        int last_sequence = std::numeric_limits<int>::min();
-        for (const auto& plane : crack_planes_) {
-            if (!plane.active) {
-                continue;
-            }
-            if (plane.sequence >= last_sequence) {
-                last_sequence = plane.sequence;
-                last = plane.id;
-            }
-        }
-        return last;
-    }
-
     /// One mat::CrackRecord per crack-surface point of every plane, at the displacements of
     /// u_local and the stored cohesive states.
     ///
