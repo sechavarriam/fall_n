@@ -23,6 +23,7 @@
 #include <utility>
 #include <vector>
 
+#include <fall_n/Error.hh>
 #include <fall_n/bc/Pattern.hh>   // TimeFunction, piecewise_linear
 
 
@@ -168,12 +169,12 @@ public:
     /// \param t_start  start of the window [T]
     /// \param t_end    end of the window [T], greater than t_start
     /// \return the windowed record
-    /// \throws std::invalid_argument if t_start ≥ t_end
-    /// \throws std::runtime_error if fewer than two samples fall in the window
+    /// \throws fall_n::Error of kind input if t_start ≥ t_end
+    /// \throws fall_n::Error of kind input if fewer than two samples fall in the window
     [[nodiscard]] Accelerogram trim(double t_start, double t_end) const {
         if (t_start >= t_end)
-            throw std::invalid_argument(
-                "bc::Accelerogram::trim: t_start must be < t_end");
+            throw Error{ErrorKind::input,
+                "fall_n::bc::Accelerogram::trim: t_start must be < t_end"};
 
         Accelerogram rec;
         rec.name_ = name_ + "_trim";
@@ -186,9 +187,9 @@ public:
         }
 
         if (rec.times_.size() < 2)
-            throw std::runtime_error(
-                "bc::Accelerogram::trim: fewer than 2 points in window [" +
-                std::to_string(t_start) + ", " + std::to_string(t_end) + "]");
+            throw Error{ErrorKind::input,
+                "fall_n::bc::Accelerogram::trim: fewer than 2 points in window [" +
+                std::to_string(t_start) + ", " + std::to_string(t_end) + "]"};
 
         rec.dt_ = rec.times_[1] - rec.times_[0];
         return rec;
@@ -206,15 +207,16 @@ public:
     /// \param scale  factor applied to every acceleration [-], 1 by default; 9.81 turns g into
     ///               m/s² and 0.01 turns cm/s² into m/s²
     /// \return the record, named after the file stem, with dt = t_1 − t_0
-    /// \throws std::runtime_error if the file cannot be opened or holds fewer than two samples
+    /// \throws fall_n::Error of kind io if the file cannot be opened, and of kind input if it
+    ///         holds fewer than two samples
     [[nodiscard]] static Accelerogram from_file(
         const std::filesystem::path& path,
         double scale = 1.0)
     {
         std::ifstream ifs(path);
         if (!ifs.is_open())
-            throw std::runtime_error(
-                "bc::Accelerogram: cannot open '" + path.string() + "'");
+            throw Error{ErrorKind::io,
+                "fall_n::bc::Accelerogram::from_file: cannot open '" + path.string() + "'"};
 
         Accelerogram rec;
         rec.name_ = path.stem().string();
@@ -235,10 +237,10 @@ public:
         }
 
         if (rec.times_.size() < 2)
-            throw std::runtime_error(
-                "bc::Accelerogram: need ≥ 2 data points in '" +
+            throw Error{ErrorKind::input,
+                "fall_n::bc::Accelerogram::from_file: need ≥ 2 data points in '" +
                 path.string() + "', got " +
-                std::to_string(rec.times_.size()));
+                std::to_string(rec.times_.size())};
 
         rec.dt_ = rec.times_[1] - rec.times_[0];
         return rec;
@@ -254,7 +256,8 @@ public:
     /// \param dt     sampling interval [T], positive (not checked)
     /// \param scale  factor applied to every acceleration [-], 1 by default
     /// \return the record, named after the file stem
-    /// \throws std::runtime_error if the file cannot be opened or holds fewer than two samples
+    /// \throws fall_n::Error of kind io if the file cannot be opened, and of kind input if it
+    ///         holds fewer than two samples
     [[nodiscard]] static Accelerogram from_single_column(
         const std::filesystem::path& path,
         double dt,
@@ -262,8 +265,9 @@ public:
     {
         std::ifstream ifs(path);
         if (!ifs.is_open())
-            throw std::runtime_error(
-                "bc::Accelerogram: cannot open '" + path.string() + "'");
+            throw Error{ErrorKind::io,
+                "fall_n::bc::Accelerogram::from_single_column: cannot open '" +
+                path.string() + "'"};
 
         Accelerogram rec;
         rec.name_ = path.stem().string();
@@ -287,9 +291,9 @@ public:
         }
 
         if (rec.times_.size() < 2)
-            throw std::runtime_error(
-                "bc::Accelerogram: need ≥ 2 data points, got " +
-                std::to_string(rec.times_.size()));
+            throw Error{ErrorKind::input,
+                "fall_n::bc::Accelerogram::from_single_column: need ≥ 2 data points, got " +
+                std::to_string(rec.times_.size())};
 
         return rec;
     }
@@ -312,10 +316,10 @@ public:
     /// \param path     the file; opened for reading
     /// \param options  unit scale, offset removal and pre-event window
     /// \return the record, named after the file stem, with dt = Δt
-    /// \throws std::runtime_error if the file cannot be opened, if no positive sampling
-    ///         frequency is found, if no "Scale Factor" line with a nonzero numerator and
-    ///         denominator is found, or if fewer than two samples are read
-    /// \throws std::invalid_argument if options.pre_event is not positive with
+    /// \throws fall_n::Error of kind io if the file cannot be opened, and of kind input if no
+    ///         positive sampling frequency is found, if no "Scale Factor" line with a nonzero
+    ///         numerator and denominator is found, or if fewer than two samples are read
+    /// \throws fall_n::Error of kind input if options.pre_event is not positive with
     ///         KnetBaseline::pre_event
     /// \throws std::invalid_argument or std::out_of_range from std::stod if a header value
     ///         read does not parse as a number
@@ -325,12 +329,12 @@ public:
     {
         const double scale = options.scale;
         if (options.baseline == KnetBaseline::pre_event && !(options.pre_event > 0.0))
-            throw std::invalid_argument(
-                "bc::Accelerogram::from_knet: the pre-event window must be positive");
+            throw Error{ErrorKind::input,
+                "fall_n::bc::Accelerogram::from_knet: the pre-event window must be positive"};
         std::ifstream ifs(path);
         if (!ifs.is_open())
-            throw std::runtime_error(
-                "bc::Accelerogram::from_knet: cannot open '" + path.string() + "'");
+            throw Error{ErrorKind::io,
+                "fall_n::bc::Accelerogram::from_knet: cannot open '" + path.string() + "'"};
 
         Accelerogram rec;
         rec.name_ = path.stem().string();
@@ -371,13 +375,13 @@ public:
         }
 
         if (sampling_hz <= 0.0)
-            throw std::runtime_error(
-                "bc::Accelerogram::from_knet: could not parse Sampling Freq from '" +
-                path.string() + "'");
+            throw Error{ErrorKind::input,
+                "fall_n::bc::Accelerogram::from_knet: could not parse Sampling Freq from '" +
+                path.string() + "'"};
         if (scale_num == 0.0 || scale_den == 0.0)
-            throw std::runtime_error(
-                "bc::Accelerogram::from_knet: no valid Scale Factor line in '" +
-                path.string() + "'");
+            throw Error{ErrorKind::input,
+                "fall_n::bc::Accelerogram::from_knet: no valid Scale Factor line in '" +
+                path.string() + "'"};
 
         rec.dt_ = 1.0 / sampling_hz;
         const double count_to_gal = scale_num / scale_den; // gal per count
@@ -411,9 +415,9 @@ public:
         }
 
         if (rec.times_.size() < 2)
-            throw std::runtime_error(
-                "bc::Accelerogram::from_knet: need ≥ 2 data points in '" +
-                path.string() + "'");
+            throw Error{ErrorKind::input,
+                "fall_n::bc::Accelerogram::from_knet: need ≥ 2 data points in '" +
+                path.string() + "'"};
 
         if (options.baseline != KnetBaseline::none) {
             std::size_t n = rec.values_.size();
@@ -456,17 +460,17 @@ public:
     /// \param scale  factor from the unit of the file, usually cm/s², to the unit of the model
     ///               [-]; 0.01 by default, which turns cm/s² into m/s²
     /// \return the record, named after the file stem, with dt = Δt
-    /// \throws std::runtime_error if the file cannot be opened, if no line opens an
-    ///         acceleration block, or if fewer than two samples are read
+    /// \throws fall_n::Error of kind io if the file cannot be opened, and of kind input if no
+    ///         line opens an acceleration block or if fewer than two samples are read
     [[nodiscard]] static Accelerogram from_cosmos_v2(
         const std::filesystem::path& path,
         double scale = 0.01)          // default: cm/s² → m/s²
     {
         std::ifstream ifs(path);
         if (!ifs.is_open())
-            throw std::runtime_error(
-                "bc::Accelerogram::from_cosmos_v2: cannot open '" +
-                path.string() + "'");
+            throw Error{ErrorKind::io,
+                "fall_n::bc::Accelerogram::from_cosmos_v2: cannot open '" +
+                path.string() + "'"};
 
         Accelerogram rec;
         rec.name_ = path.stem().string();
@@ -513,13 +517,13 @@ public:
         }
 
         if (npts == 0)
-            throw std::runtime_error(
-                "bc::Accelerogram::from_cosmos_v2: could not find "
-                "accel data delimiter in '" + path.string() + "'");
+            throw Error{ErrorKind::input,
+                "fall_n::bc::Accelerogram::from_cosmos_v2: could not find "
+                "accel data delimiter in '" + path.string() + "'"};
         if (dt <= 0.0)
-            throw std::runtime_error(
-                "bc::Accelerogram::from_cosmos_v2: could not parse dt "
-                "from delimiter in '" + path.string() + "'");
+            throw Error{ErrorKind::input,
+                "fall_n::bc::Accelerogram::from_cosmos_v2: could not parse dt "
+                "from delimiter in '" + path.string() + "'"};
 
         rec.dt_ = dt;
 
@@ -543,9 +547,9 @@ public:
             rec.times_[i] = static_cast<double>(i) * dt;
 
         if (rec.times_.size() < 2)
-            throw std::runtime_error(
-                "bc::Accelerogram::from_cosmos_v2: need ≥ 2 data points in '" +
-                path.string() + "'");
+            throw Error{ErrorKind::input,
+                "fall_n::bc::Accelerogram::from_cosmos_v2: need ≥ 2 data points in '" +
+                path.string() + "'"};
 
         return rec;
     }
@@ -563,17 +567,17 @@ public:
     /// \param path   the file; opened to read its first line, then by the selected reader
     /// \param scale  factor passed to the selected reader [-], 1 by default
     /// \return the record that the selected reader returns
-    /// \throws std::runtime_error if the file cannot be opened, and whatever the selected
-    ///         reader throws
+    /// \throws fall_n::Error of kind io if the file cannot be opened, and whatever the
+    ///         selected reader throws
     [[nodiscard]] static Accelerogram from_auto(
         const std::filesystem::path& path,
         double scale = 1.0)
     {
         std::ifstream ifs(path);
         if (!ifs.is_open())
-            throw std::runtime_error(
-                "bc::Accelerogram::from_auto: cannot open '" +
-                path.string() + "'");
+            throw Error{ErrorKind::io,
+                "fall_n::bc::Accelerogram::from_auto: cannot open '" +
+                path.string() + "'"};
 
         // Read first non-empty line
         std::string first_line;
@@ -602,18 +606,19 @@ public:
     /// \param accels  ground accelerations a_i [L/T²], one per time; moved into the record
     /// \param name    label of the record, "custom" by default
     /// \return the record, with dt = t_1 − t_0
-    /// \throws std::invalid_argument if the sizes differ or fewer than two samples are given
+    /// \throws fall_n::Error of kind usage if the sizes differ, and of kind input if fewer than
+    ///         two samples are given
     [[nodiscard]] static Accelerogram from_vectors(
         std::vector<double> times,
         std::vector<double> accels,
         std::string name = "custom")
     {
         if (times.size() != accels.size())
-            throw std::invalid_argument(
-                "bc::Accelerogram: times and accels must have same size");
+            throw Error{ErrorKind::usage,
+                "fall_n::bc::Accelerogram::from_vectors: times and accels must have same size"};
         if (times.size() < 2)
-            throw std::invalid_argument(
-                "bc::Accelerogram: need ≥ 2 data points");
+            throw Error{ErrorKind::input,
+                "fall_n::bc::Accelerogram::from_vectors: need ≥ 2 data points"};
 
         Accelerogram rec;
         rec.name_   = std::move(name);

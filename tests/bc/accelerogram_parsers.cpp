@@ -11,9 +11,9 @@
 #include <cstddef>
 #include <filesystem>
 #include <numbers>
-#include <stdexcept>
 #include <vector>
 
+#include "check.hh"
 #include "doctest.h"
 
 #include "tests/support/library.hh"
@@ -104,10 +104,10 @@ TEST_CASE("the K-NET baselines remove the offset of the counts") {
         CHECK(std::abs(pre_event.values()[i] - whole.values()[i]) <= 1e-9);
     }
 
-    CHECK_THROWS_AS(static_cast<void>(fall_n::bc::Accelerogram::from_knet(
+    CHECK_THROWS_KIND(static_cast<void>(fall_n::bc::Accelerogram::from_knet(
                         knet_file(), {.baseline = fall_n::bc::KnetBaseline::pre_event,
                                       .pre_event = 0.0})),
-                    std::invalid_argument);
+                      fall_n::ErrorKind::input);
 }
 
 TEST_CASE("the K-NET reader turns gal into m/s^2 by default") {
@@ -199,7 +199,7 @@ TEST_CASE("trim edge cases") {
     CHECK(std::abs(mid.values().front() - 2.0) < 1e-10);
 
     // An inverted range throws.
-    CHECK_THROWS_AS(static_cast<void>(record.trim(3.0, 1.0)), std::invalid_argument);
+    CHECK_THROWS_KIND(static_cast<void>(record.trim(3.0, 1.0)), fall_n::ErrorKind::input);
 }
 
 TEST_CASE("a trimmed K-NET record as a time function") {

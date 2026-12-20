@@ -13,13 +13,13 @@
 #include <vector>
 #include <array>
 #include <algorithm>
-#include <stdexcept>
 #include <utility>
 #include <string>
 #include <iostream>
 
 #include <petsc.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/petsc/check.hh>
 
 
@@ -121,10 +121,10 @@ inline TimeFunction pulse(double t_start, double t_end, double val = 1.0) {
 /// \param data  the points (t_i [T], v_i), at least two; taken by value and moved into the
 ///              result
 /// \return the interpolant, which owns the sorted points
-/// \throws std::invalid_argument if data holds fewer than two points
+/// \throws fall_n::Error of kind input if data holds fewer than two points
 inline TimeFunction piecewise_linear(std::vector<std::pair<double, double>> data) {
     if (data.size() < 2)
-        throw std::invalid_argument("bc::piecewise_linear requires at least two points");
+        throw Error{ErrorKind::input, "fall_n::bc::piecewise_linear: requires at least two points"};
     std::ranges::stable_sort(data, {}, &std::pair<double, double>::first);
     return [data = std::move(data)](double t) -> double {
         if (t <= data.front().first) return data.front().second;

@@ -10,12 +10,12 @@
 #include <array>
 #include <cstddef>
 #include <span>
-#include <stdexcept>
 #include <vector>
 
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/mesh/Cell.hh>
 
 
@@ -99,7 +99,7 @@ namespace fall_n::bc {
 ///                            Model::loads(); the forces [F] are added, not owned
 /// \pre the nodes of every cell carry their degree-of-freedom indices, so Model::setup has
 ///      run (not checked)
-/// \throws std::invalid_argument if a node of a cell has fewer than dim degrees of freedom;
+/// \throws fall_n::Error of kind usage if a node of a cell has fewer than dim degrees of freedom;
 ///         the forces of the cells before it are then already added and the vector is not
 ///         assembled
 template <std::size_t dim>
@@ -120,9 +120,9 @@ void apply_traction(
         for (std::size_t I = 0; I < n_nodes; ++I) {
             const auto node_dofs = surf_geo.node(I).dofs();
             if (node_dofs.size() < dim) {
-                throw std::invalid_argument(
-                    "bc::apply_traction: a surface node has fewer DOFs "
-                    "than the traction has components");
+                throw Error{ErrorKind::usage,
+                    "fall_n::bc::apply_traction: a surface node has fewer DOFs "
+                    "than the traction has components"};
             }
             for (std::size_t d = 0; d < dim; ++d) {
                 dof_indices.push_back(static_cast<PetscInt>(node_dofs[d]));
