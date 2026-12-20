@@ -52,6 +52,8 @@ snapshot are reproduced by building that tag, not this release.
   and write a CSV file.
 - A CTest suite labeled by cost (`unit`, `integration`, `slow`) and by namespace, and compile
   checks of the combinations that the library rejects.
+- The documentation site, built with Doxygen and Sphinx, and the CMake target `docs` that
+  builds it when `FALL_N_BUILD_DOCS` is `ON` and both programs are found.
 
 ### Changed
 

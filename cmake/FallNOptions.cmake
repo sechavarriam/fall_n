@@ -6,7 +6,7 @@
 option(FALL_N_BUILD_EXAMPLES "Build the examples in examples/" ${PROJECT_IS_TOP_LEVEL})
 option(FALL_N_BUILD_BENCH "Build the reference benchmarks in bench/" ${PROJECT_IS_TOP_LEVEL})
 option(FALL_N_BUILD_PERF "Build the performance probes in perf/" ${PROJECT_IS_TOP_LEVEL})
-option(FALL_N_BUILD_DOCS "Build the API reference" OFF)
+option(FALL_N_BUILD_DOCS "Add the target docs, which builds the documentation site" OFF)
 option(FALL_N_WERROR "Treat compiler warnings as errors" OFF)
 option(FALL_N_COVERAGE "Instrument the build for gcov" OFF)
 set(FALL_N_SANITIZE "" CACHE STRING

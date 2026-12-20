@@ -151,7 +151,13 @@ sphinx-build -W --keep-going -b html docs docs/_build/html
 ```
 
 `-W` turns every warning into an error. When the XML is missing, `docs/conf.py` runs Doxygen
-itself before it reads the pages.
+itself before it reads the pages. A CMake build configured with `-DFALL_N_BUILD_DOCS=ON` has
+the target `docs`, which runs both steps and writes the site to `<build>/docs/html`:
+
+```bash
+cmake --preset release -DFALL_N_BUILD_DOCS=ON
+cmake --build --preset release --target docs
+```
 
 ```{note}
 The degree-of-freedom section of a `fall_n::Model` spans the whole DMPlex chart, cells

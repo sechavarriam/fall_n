@@ -47,12 +47,9 @@ if(FALL_N_BUILD_BENCH AND EXISTS "${PROJECT_SOURCE_DIR}/bench/CMakeLists.txt")
   add_subdirectory(bench)
 endif()
 
+# The target docs: Doxygen and sphinx-build, when both are found.
 if(FALL_N_BUILD_DOCS)
-  if(EXISTS "${PROJECT_SOURCE_DIR}/docs/CMakeLists.txt")
-    add_subdirectory(docs)
-  else()
-    message(WARNING "FALL_N_BUILD_DOCS is ON but docs/CMakeLists.txt does not exist")
-  endif()
+  add_subdirectory(docs)
 endif()
 
 set(CPACK_PROJECT_NAME ${PROJECT_NAME})

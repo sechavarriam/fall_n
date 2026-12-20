@@ -14,7 +14,7 @@ gives the commands, and {doc}`../guides/cmake` the use of the installed package.
 | `FALL_N_BUILD_EXAMPLES` | `ON` when fall_n is the top-level project | the programs of `examples/` and their tests `example.<name>` |
 | `FALL_N_BUILD_PERF` | `ON` when fall_n is the top-level project | the performance probes of `perf/` |
 | `FALL_N_BUILD_BENCH` | `ON` when fall_n is the top-level project | the programs of a `bench/` directory, which the release does not have |
-| `FALL_N_BUILD_DOCS` | `OFF` | reads `docs/CMakeLists.txt`, which the release does not have, so the configure step only warns; the documentation builds with Doxygen and Sphinx (see {doc}`../guides/install`) |
+| `FALL_N_BUILD_DOCS` | `OFF` | adds the target `docs`, which runs Doxygen and `sphinx-build -W` and writes the site to `<build>/docs/html`, when both programs are found; otherwise the configure step warns (see {doc}`../guides/install`) |
 | `FALL_N_WERROR` | `OFF` | compiler warnings become errors (`-Werror`, `/WX` with MSVC) |
 | `FALL_N_ASSERTS` | `OFF` | removes `-DNDEBUG` from the Release and RelWithDebInfo flags, so that `assert()` stays live |
 | `FALL_N_SANITIZE` | empty | a list passed to `-fsanitize=`, for example `address,undefined` |
