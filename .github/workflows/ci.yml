@@ -116,10 +116,18 @@ jobs:
           sudo apt-get install -y --no-install-recommends doxygen
           doxygen --version
 
-      # The paths of docs/Doxyfile are relative to docs/.
+      # The paths of docs/Doxyfile are relative to docs/. Doxygen fails on any warning
+      # (WARN_AS_ERROR); the first warnings are also written as one annotation, which can be
+      # read without the job log.
       - name: Build the API reference
         working-directory: docs
-        run: doxygen Doxyfile
+        run: |
+          if ! doxygen Doxyfile 2> doxygen-warnings.txt; then
+            cat doxygen-warnings.txt
+            msg="$(head -n 60 doxygen-warnings.txt | sed -e 's/%/%25/g' -e 's/\r//g' | awk '{printf "%s%%0A", $0}')"
+            echo "::error title=Doxygen warnings::${msg}"
+            exit 1
+          fi
 
   # Debian 13 ships GCC 14 and PETSc 3.22, the oldest PETSc that fall_n supports. The
   # Ubuntu 24.04 image ships PETSc 3.19, which reads PETSC_DETERMINE and PETSC_UNLIMITED
