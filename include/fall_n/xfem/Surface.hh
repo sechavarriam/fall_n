@@ -163,13 +163,13 @@ select_frame(
     TractionMeasure kind,
     const AreaMap& surface)
 {
-    const auto normalized_reference =
+    const auto N_hat =
         normalized_cohesive_normal(surface.reference_normal);
 
     if (kind ==
         TractionMeasure::reference_nominal) {
         return {
-            .normal = normalized_reference,
+            .normal = N_hat,
             .area_ratio = 1.0,
             .measure = kind,
             .uses_reference_surface = true,
@@ -177,7 +177,7 @@ select_frame(
     }
     if (kind == TractionMeasure::audit_dual) {
         return {
-            .normal = normalized_reference,
+            .normal = N_hat,
             .area_ratio = 1.0,
             .measure = kind,
             .uses_reference_surface = true,

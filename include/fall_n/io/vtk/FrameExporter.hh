@@ -56,12 +56,12 @@ template <typename T>
 struct is_beam : std::false_type {};
 
 /// True for every two-node 3D beam elem::Beam, whatever its kinematic formulation.
-template <typename BeamPolicy, typename KinematicPolicy>
-struct is_beam<elem::Beam<BeamPolicy, 3, KinematicPolicy>> : std::true_type {};
+template <typename Space, typename KinematicPolicy>
+struct is_beam<elem::Beam<Space, 3, KinematicPolicy>> : std::true_type {};
 
 /// True for every N-node elem::TimoshenkoBeam.
-template <std::size_t N, typename BeamPolicy>
-struct is_beam<elem::TimoshenkoBeam<N, BeamPolicy>> : std::true_type {};
+template <std::size_t N, typename Space>
+struct is_beam<elem::TimoshenkoBeam<N, Space>> : std::true_type {};
 
 /// True when T is a shell element type that Reduction supports; false by default.
 template <typename T>
@@ -180,10 +180,10 @@ inline vtkSmartPointer<vtkPolyData> empty_block() {
 /// \tparam BeamProfileT  outline type, a model of Outline
 /// \param snapshot  section state at the station
 /// \param fallback  outline used when no fit applies; it also fixes the sampling of the ring
-template <typename BeamProfileT>
-BeamProfileT fit_outline(const mat::SectionSnapshot& snapshot,
-                                   const BeamProfileT& fallback) {
-    if constexpr (is_rectangular_section_profile_v<BeamProfileT>) {
+template <typename OutlineType>
+OutlineType fit_outline(const mat::SectionSnapshot& snapshot,
+                                   const OutlineType& fallback) {
+    if constexpr (is_rectangular_section_profile_v<OutlineType>) {
         if (snapshot.has_beam()) {
             const auto& sec = *snapshot.beam;
             if (sec.area > 0.0 && sec.inertia_y > 0.0 && sec.inertia_z > 0.0) {
@@ -191,7 +191,7 @@ BeamProfileT fit_outline(const mat::SectionSnapshot& snapshot,
                 if (std::isfinite(aspect) && aspect > 0.0) {
                     const double width = std::sqrt(sec.area / aspect);
                     const double height = std::sqrt(sec.area * aspect);
-                    return BeamProfileT{width, height};
+                    return OutlineType{width, height};
                 }
             }
         }
@@ -214,7 +214,7 @@ BeamProfileT fit_outline(const mat::SectionSnapshot& snapshot,
 
             if (std::isfinite(width) && std::isfinite(height)
                 && width > 0.0 && height > 0.0) {
-                return BeamProfileT{width, height};
+                return OutlineType{width, height};
             }
         }
     }
@@ -366,10 +366,10 @@ inline void write_index(
 /// \param snapshot  section state used for the elastic moduli
 /// \param u_petsc   local PETSc vector of the model DOFs for the global displacement, or null;
 ///                  not owned
-template <typename BeamElementT, typename LocalStateT>
+template <typename ElementType, typename Dofs>
 BeamPoint reconstruct_beam_point(
-    const BeamElementT& element,
-    const LocalStateT& u_loc,
+    const ElementType& element,
+    const Dofs& u_loc,
     double xi,
     double y,
     double z,
@@ -436,23 +436,23 @@ BeamPoint reconstruct_beam_point(
 ///                            compile time)
 /// \tparam ThicknessProfileT  samples through the shell thickness, a model of Thickness with a
 ///                            static num_offsets() (the concept is checked at compile time)
-template <typename ModelT,
-          typename BeamProfileT,
-          typename ThicknessProfileT>
-class StructuralVTMExporterImpl {
+template <typename ModelType,
+          typename OutlineType,
+          typename ThicknessType>
+class FrameExporterBase {
     /// Element type of the model.
-    using ElementT = typename ModelT::element_type;
+    using element_type = typename ModelType::element_type;
     /// Point-field recovery for ElementT.
-    using ReductionPolicy = Reduction<ElementT>;
+    using ReductionPolicy = Reduction<element_type>;
 
     /// True when ElementT is a supported beam type.
-    static constexpr bool is_beam_model = is_beam<ElementT>::value;
+    static constexpr bool is_beam_model = is_beam<element_type>::value;
     /// True when ElementT is a supported shell type.
-    static constexpr bool is_shell_model = is_shell<ElementT>::value;
+    static constexpr bool is_shell_model = is_shell<element_type>::value;
 
-    const ModelT*          model_;                  ///< exported model; not owned
-    BeamProfileT           beam_profile_;           ///< outline drawn when no fit applies
-    ThicknessProfileT      thickness_profile_;      ///< samples of the shell sections block
+    const ModelType*          model_;                  ///< exported model; not owned
+    OutlineType           beam_profile_;           ///< outline drawn when no fit applies
+    ThicknessType      thickness_profile_;      ///< samples of the shell sections block
     /// Local PETSc vector of the model DOFs that write() reads; not owned.
     Vec                    displacement_{nullptr};
     /// Yield strain ε_y of the yield measures [-]; 0 omits them.
@@ -460,9 +460,9 @@ class StructuralVTMExporterImpl {
 
     static_assert(is_beam_model || is_shell_model,
                   "StructuralVTMExporter supports 3D beam and shell elements only.");
-    static_assert(Outline<BeamProfileT>,
+    static_assert(Outline<OutlineType>,
                   "BeamProfileT must satisfy BeamSectionProfileLike.");
-    static_assert(Thickness<ThicknessProfileT>,
+    static_assert(Thickness<ThicknessType>,
                   "ThicknessProfileT must satisfy ShellThicknessProfileLike.");
 
 public:
@@ -472,10 +472,10 @@ public:
     /// \param beam_profile       outline of the beam sections, used as given or as the
     ///                           sampling of a fitted rectangle (detail::fit_outline)
     /// \param thickness_profile  samples through the shell thickness for the sections block
-    explicit StructuralVTMExporterImpl(
-        const ModelT& model,
-        BeamProfileT beam_profile,
-        ThicknessProfileT thickness_profile)
+    explicit FrameExporterBase(
+        const ModelType& model,
+        OutlineType beam_profile,
+        ThicknessType thickness_profile)
         : model_{std::addressof(model)},
           beam_profile_{std::move(beam_profile)},
           thickness_profile_{std::move(thickness_profile)},
@@ -534,7 +534,7 @@ public:
             {"axis", build_axis_block(accessor)},
             {"surface", build_surface_block(accessor)},
             {"sections", build_sections_block(accessor)},
-            {"material_sites", build_material_sites_block(accessor)},
+            {"material_sites", build_points_block(accessor)},
             {"fibers", build_fibers_block(accessor)}
         }};
         write_index(filename, blocks);
@@ -545,9 +545,9 @@ protected:
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_axis_block(StateAccessor&& accessor) const {
         if constexpr (is_beam_model) {
-            return build_beam_axis_block(std::forward<StateAccessor>(accessor));
+            return build_beam_axis(std::forward<StateAccessor>(accessor));
         } else {
-            return build_shell_axis_block(std::forward<StateAccessor>(accessor));
+            return build_shell_axis(std::forward<StateAccessor>(accessor));
         }
     }
 
@@ -555,9 +555,9 @@ protected:
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_surface_block(StateAccessor&& accessor) const {
         if constexpr (is_beam_model) {
-            return build_beam_surface_block(std::forward<StateAccessor>(accessor));
+            return build_beam_surface(std::forward<StateAccessor>(accessor));
         } else {
-            return build_shell_surface_block(std::forward<StateAccessor>(accessor));
+            return build_shell_surface(std::forward<StateAccessor>(accessor));
         }
     }
 
@@ -565,19 +565,19 @@ protected:
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_sections_block(StateAccessor&& accessor) const {
         if constexpr (is_beam_model) {
-            return build_beam_sections_block(std::forward<StateAccessor>(accessor));
+            return build_beam_sections(std::forward<StateAccessor>(accessor));
         } else {
-            return build_shell_sections_block(std::forward<StateAccessor>(accessor));
+            return build_shell_sections(std::forward<StateAccessor>(accessor));
         }
     }
 
     /// Block "material_sites" of the model's element family.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_material_sites_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_points_block(StateAccessor&& accessor) const {
         if constexpr (is_beam_model) {
-            return build_beam_material_sites_block(std::forward<StateAccessor>(accessor));
+            return build_beam_points(std::forward<StateAccessor>(accessor));
         } else {
-            return build_shell_material_sites_block(std::forward<StateAccessor>(accessor));
+            return build_shell_points(std::forward<StateAccessor>(accessor));
         }
     }
 
@@ -585,7 +585,7 @@ protected:
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_fibers_block(StateAccessor&& accessor) const {
         if constexpr (is_beam_model) {
-            return build_beam_fibers_block(std::forward<StateAccessor>(accessor));
+            return build_beam_fibers(std::forward<StateAccessor>(accessor));
         } else {
             return empty_block();
         }
@@ -599,7 +599,7 @@ protected:
     /// the section strain B(ξ) u_loc, the resultants at the integration points (NaN at the
     /// end nodes) and its station_role. Strains and resultants are in the local axes.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_beam_axis_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_beam_axis(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto lines = vtkSmartPointer<vtkCellArray>::New();
@@ -712,7 +712,7 @@ protected:
 
     /// Snapshot of the first section of element, drawn at the end ξ = −1; empty without
     /// sections.
-    static mat::SectionSnapshot first_section_snapshot(const ElementT& element) {
+    static mat::SectionSnapshot first_section_snapshot(const element_type& element) {
         return element.sections().empty()
             ? mat::SectionSnapshot{}
             : element.sections().front().snapshot();
@@ -720,7 +720,7 @@ protected:
 
     /// Snapshot of the last section of element, drawn at the end ξ = 1; empty without
     /// sections.
-    static mat::SectionSnapshot last_section_snapshot(const ElementT& element) {
+    static mat::SectionSnapshot last_section_snapshot(const element_type& element) {
         return element.sections().empty()
             ? mat::SectionSnapshot{}
             : element.sections().back().snapshot();
@@ -733,7 +733,7 @@ protected:
     /// section); consecutive rings are joined by quadrilaterals. The point fields are those of
     /// reconstruct_beam_point.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_beam_surface_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_beam_surface(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto polys = vtkSmartPointer<vtkCellArray>::New();
@@ -822,7 +822,7 @@ protected:
     /// Block "sections" of a beam model: one closed polygon per station, the same rings as the
     /// surface block, tagged end_section at ξ = ±1 and integration_point at ξ_g.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_beam_sections_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_beam_sections(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto polys = vtkSmartPointer<vtkCellArray>::New();
@@ -895,7 +895,7 @@ protected:
     /// With a yield strain set, the section's fibers give the yield measures; a section
     /// without fibers gets zeros.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_beam_material_sites_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_beam_points(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto verts = vtkSmartPointer<vtkCellArray>::New();
@@ -923,7 +923,7 @@ protected:
         auto yield_ratio = make_array("yield_ratio");
         auto max_fiber_strain = make_array("max_fiber_strain");
         auto min_fiber_strain = make_array("min_fiber_strain");
-        auto num_yielded_fibers = make_array("num_yielded_fibers");
+        auto yielded_fibers = make_array("num_yielded_fibers");
         const bool has_yield = yield_strain_ > 0.0;
 
         for (const auto& element : model_->elements()) {
@@ -964,12 +964,12 @@ protected:
                     push(yield_ratio, abs_max / yield_strain_);
                     push(max_fiber_strain, max_eps);
                     push(min_fiber_strain, min_eps);
-                    push(num_yielded_fibers, static_cast<double>(n_yielded));
+                    push(yielded_fibers, static_cast<double>(n_yielded));
                 } else if (has_yield) {
                     push(yield_ratio, 0.0);
                     push(max_fiber_strain, 0.0);
                     push(min_fiber_strain, 0.0);
-                    push(num_yielded_fibers, 0.0);
+                    push(yielded_fibers, 0.0);
                 }
             }
         }
@@ -994,7 +994,7 @@ protected:
             poly->GetPointData()->AddArray(yield_ratio);
             poly->GetPointData()->AddArray(max_fiber_strain);
             poly->GetPointData()->AddArray(min_fiber_strain);
-            poly->GetPointData()->AddArray(num_yielded_fibers);
+            poly->GetPointData()->AddArray(yielded_fibers);
         }
         return poly;
     }
@@ -1007,7 +1007,7 @@ protected:
     /// section strain it stores, from the committed fiber histories, and not at the strain of
     /// the exported DOFs. Integration points without fibers add nothing.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_beam_fibers_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_beam_fibers(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto verts = vtkSmartPointer<vtkCellArray>::New();
@@ -1026,7 +1026,7 @@ protected:
         auto yield_ratio = make_array("yield_ratio");
         auto yielded = make_array("yielded");
         auto element_id = make_array("element_id");
-        auto integration_point_id = make_array("integration_point_id");
+        auto point_id = make_array("integration_point_id");
         const bool has_yield = yield_strain_ > 0.0;
 
         std::size_t elem_counter = 0;
@@ -1075,7 +1075,7 @@ protected:
                         push(yield_ratio, di);
                         push(yielded, di >= 1.0 ? 1.0 : 0.0);
                         push(element_id, static_cast<double>(elem_counter));
-                        push(integration_point_id, static_cast<double>(gp));
+                        push(point_id, static_cast<double>(gp));
                     }
                 }
             }
@@ -1095,7 +1095,7 @@ protected:
             poly->GetPointData()->AddArray(yield_ratio);
             poly->GetPointData()->AddArray(yielded);
             poly->GetPointData()->AddArray(element_id);
-            poly->GetPointData()->AddArray(integration_point_id);
+            poly->GetPointData()->AddArray(point_id);
         }
         return poly;
     }
@@ -1105,7 +1105,7 @@ protected:
     /// global components (from global_displacement when the element provides it and the
     /// displacement vector is set, else Rᵀ u_m from the local DOFs).
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_shell_axis_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_shell_axis(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto lines = vtkSmartPointer<vtkCellArray>::New();
@@ -1158,7 +1158,7 @@ protected:
     /// displacement is u_g + Rᵀ (θ × (0, 0, z)), with u_g the interpolated global nodal
     /// translations, so the warped faces of corotational shells follow the rigid motion.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_shell_surface_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_shell_surface(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto polys = vtkSmartPointer<vtkCellArray>::New();
@@ -1238,7 +1238,7 @@ protected:
     /// The displacement comes from the local DOFs, without the replacement of the surface
     /// block, so for a corotational shell it lacks the rigid motion.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_shell_sections_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_shell_sections(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto lines = vtkSmartPointer<vtkCellArray>::New();
@@ -1252,9 +1252,9 @@ protected:
             const auto u_loc = accessor(element);
             for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                 std::vector<vtkIdType> ids;
-                ids.reserve(ThicknessProfileT::num_offsets());
+                ids.reserve(ThicknessType::num_offsets());
 
-                for (std::size_t k = 0; k < ThicknessProfileT::num_offsets(); ++k) {
+                for (std::size_t k = 0; k < ThicknessType::num_offsets(); ++k) {
                     const auto field = ReductionPolicy::reconstruct_thickness_point_at_material_site(
                         element, u_loc, ReductionPolicy::sample(element, u_loc, gp),
                         thickness_profile_.offset(k));
@@ -1290,7 +1290,7 @@ protected:
     /// reference position, with the displacement of SectionSample (from the local DOFs) and
     /// the eight generalized strains of the shell in the local axes.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_shell_material_sites_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_shell_points(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto verts = vtkSmartPointer<vtkCellArray>::New();
@@ -1440,9 +1440,9 @@ template <typename ModelT,
           typename BeamProfileT = RectangleOutline<1>,
           typename ThicknessProfileT = ThicknessSamples<3>>
 class FrameExporter
-    : public detail::StructuralVTMExporterImpl<ModelT, BeamProfileT, ThicknessProfileT> {
+    : public detail::FrameExporterBase<ModelT, BeamProfileT, ThicknessProfileT> {
     /// Implementation that holds the state and writes the blocks.
-    using Base = detail::StructuralVTMExporterImpl<ModelT, BeamProfileT, ThicknessProfileT>;
+    using Base = detail::FrameExporterBase<ModelT, BeamProfileT, ThicknessProfileT>;
 
 public:
     /// Exporter of model that reads the displacement vector of the model.
@@ -1523,7 +1523,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         auto lines = vtkSmartPointer<vtkCellArray>::New();
 
         auto displacement = detail::make_array("displacement", 3);
-        auto structural_family = make_code_array("structural_family");
+        auto family = make_code_array("structural_family");
         auto axial_strain = detail::make_array("axial_strain");
         auto curvature_y = detail::make_array("curvature_y");
         auto curvature_z = detail::make_array("curvature_z");
@@ -1577,7 +1577,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         ids.push_back(id);
 
                         detail::push(displacement, u);
-                        push_code(structural_family, StructuralFamily::beam);
+                        push_code(family, StructuralFamily::beam);
                         detail::push(axial_strain, e[0]);
                         detail::push(curvature_y, e[1]);
                         detail::push(curvature_z, e[2]);
@@ -1636,7 +1636,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
 
                         ids[i] = points->InsertNextPoint(x[0], x[1], x[2]);
                         detail::push(displacement, u);
-                        push_code(structural_family, StructuralFamily::shell);
+                        push_code(family, StructuralFamily::shell);
                         detail::push(axial_strain, detail::missing());
                         detail::push(curvature_y, detail::missing());
                         detail::push(curvature_z, detail::missing());
@@ -1664,7 +1664,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         poly->SetLines(lines);
         poly->GetPointData()->AddArray(displacement);
         poly->GetPointData()->SetVectors(displacement);
-        poly->GetPointData()->AddArray(structural_family);
+        poly->GetPointData()->AddArray(family);
         add_legend<StructuralFamily>(poly->GetFieldData(), "structural_family");
         poly->GetPointData()->AddArray(axial_strain);
         poly->GetPointData()->AddArray(curvature_y);
@@ -1694,7 +1694,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         auto polys = vtkSmartPointer<vtkCellArray>::New();
 
         auto displacement = detail::make_array("displacement", 3);
-        auto structural_family = make_code_array("structural_family");
+        auto family = make_code_array("structural_family");
         auto section_y = detail::make_array("section_y");
         auto section_z = detail::make_array("section_z");
         auto thickness_offset = detail::make_array("thickness_offset");
@@ -1750,7 +1750,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                 field.reference_position[2]);
                             ring.push_back(id);
                             detail::push(displacement, field.displacement);
-                            push_code(structural_family, StructuralFamily::beam);
+                            push_code(family, StructuralFamily::beam);
                             detail::push(section_y, field.y);
                             detail::push(section_z, field.z);
                             detail::push(thickness_offset, detail::missing());
@@ -1804,7 +1804,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                 field.reference_position[1],
                                 field.reference_position[2]);
                             detail::push(displacement, field.displacement);
-                            push_code(structural_family, StructuralFamily::shell);
+                            push_code(family, StructuralFamily::shell);
                             detail::push(section_y, detail::missing());
                             detail::push(section_z, detail::missing());
                             detail::push(thickness_offset, field.offset);
@@ -1834,7 +1834,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         poly->SetPolys(polys);
         poly->GetPointData()->AddArray(displacement);
         poly->GetPointData()->SetVectors(displacement);
-        poly->GetPointData()->AddArray(structural_family);
+        poly->GetPointData()->AddArray(family);
         add_legend<StructuralFamily>(poly->GetFieldData(), "structural_family");
         poly->GetPointData()->AddArray(section_y);
         poly->GetPointData()->AddArray(section_z);
@@ -1862,7 +1862,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         auto lines = vtkSmartPointer<vtkCellArray>::New();
 
         auto displacement = detail::make_array("displacement", 3);
-        auto structural_family = make_code_array("structural_family");
+        auto family = make_code_array("structural_family");
         auto section_role = make_code_array("section_role");
         auto section_y = detail::make_array("section_y");
         auto section_z = detail::make_array("section_z");
@@ -1902,7 +1902,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                 field.reference_position[2]);
                             ring.push_back(id);
                             detail::push(displacement, field.displacement);
-                            push_code(structural_family, StructuralFamily::beam);
+                            push_code(family, StructuralFamily::beam);
                             push_code(section_role, role);
                             detail::push(section_y, field.y);
                             detail::push(section_z, field.z);
@@ -1941,7 +1941,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                 field.reference_position[2]);
                             ids.push_back(id);
                             detail::push(displacement, field.displacement);
-                            push_code(structural_family, StructuralFamily::shell);
+                            push_code(family, StructuralFamily::shell);
                             push_code(section_role, SectionRole::integration_point);
                             detail::push(section_y, detail::missing());
                             detail::push(section_z, detail::missing());
@@ -1962,7 +1962,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         poly->SetLines(lines);
         poly->GetPointData()->AddArray(displacement);
         poly->GetPointData()->SetVectors(displacement);
-        poly->GetPointData()->AddArray(structural_family);
+        poly->GetPointData()->AddArray(family);
         add_legend<StructuralFamily>(poly->GetFieldData(), "structural_family");
         poly->GetPointData()->AddArray(section_role);
         add_legend<SectionRole>(poly->GetFieldData(), "section_role");
@@ -1978,13 +1978,13 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
     /// sample of Reduction::sample. Its displacement comes from the local DOFs, so for the
     /// corotational policies it lacks the rigid motion of the element.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_material_sites_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_points_block(StateAccessor&& accessor) const {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto verts = vtkSmartPointer<vtkCellArray>::New();
 
         auto displacement = detail::make_array("displacement", 3);
-        auto structural_family = make_code_array("structural_family");
+        auto family = make_code_array("structural_family");
         auto axial_strain = detail::make_array("axial_strain");
         auto curvature_y = detail::make_array("curvature_y");
         auto curvature_z = detail::make_array("curvature_z");
@@ -2014,7 +2014,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         auto yield_ratio = detail::make_array("yield_ratio");
         auto max_fiber_strain = detail::make_array("max_fiber_strain");
         auto min_fiber_strain = detail::make_array("min_fiber_strain");
-        auto num_yielded_fibers = detail::make_array("num_yielded_fibers");
+        auto yielded_fibers = detail::make_array("num_yielded_fibers");
         const bool has_yield = yield_strain_ > 0.0;
 
         for (const auto& wrapped : model_->elements()) {
@@ -2035,7 +2035,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                     detail::push(displacement, sample.displacement);
 
                     if constexpr (detail::is_beam<ElementT>::value) {
-                        push_code(structural_family, StructuralFamily::beam);
+                        push_code(family, StructuralFamily::beam);
                         detail::push(axial_strain, sample.strain[0]);
                         detail::push(curvature_y, sample.strain[1]);
                         detail::push(curvature_z, sample.strain[2]);
@@ -2070,15 +2070,15 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                             detail::push(yield_ratio, abs_max / yield_strain_);
                             detail::push(max_fiber_strain, max_eps);
                             detail::push(min_fiber_strain, min_eps);
-                            detail::push(num_yielded_fibers, static_cast<double>(n_yielded));
+                            detail::push(yielded_fibers, static_cast<double>(n_yielded));
                         } else if (has_yield) {
                             detail::push(yield_ratio, 0.0);
                             detail::push(max_fiber_strain, 0.0);
                             detail::push(min_fiber_strain, 0.0);
-                            detail::push(num_yielded_fibers, 0.0);
+                            detail::push(yielded_fibers, 0.0);
                         }
                     } else {
-                        push_code(structural_family, StructuralFamily::shell);
+                        push_code(family, StructuralFamily::shell);
                         detail::push(axial_strain, detail::missing());
                         detail::push(curvature_y, detail::missing());
                         detail::push(curvature_z, detail::missing());
@@ -2104,7 +2104,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                             detail::push(yield_ratio, 0.0);
                             detail::push(max_fiber_strain, 0.0);
                             detail::push(min_fiber_strain, 0.0);
-                            detail::push(num_yielded_fibers, 0.0);
+                            detail::push(yielded_fibers, 0.0);
                         }
                     }
                 }
@@ -2115,7 +2115,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         poly->SetVerts(verts);
         poly->GetPointData()->AddArray(displacement);
         poly->GetPointData()->SetVectors(displacement);
-        poly->GetPointData()->AddArray(structural_family);
+        poly->GetPointData()->AddArray(family);
         add_legend<StructuralFamily>(poly->GetFieldData(), "structural_family");
         poly->GetPointData()->AddArray(axial_strain);
         poly->GetPointData()->AddArray(curvature_y);
@@ -2141,7 +2141,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
             poly->GetPointData()->AddArray(yield_ratio);
             poly->GetPointData()->AddArray(max_fiber_strain);
             poly->GetPointData()->AddArray(min_fiber_strain);
-            poly->GetPointData()->AddArray(num_yielded_fibers);
+            poly->GetPointData()->AddArray(yielded_fibers);
         }
         return poly;
     }
@@ -2156,7 +2156,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         auto verts = vtkSmartPointer<vtkCellArray>::New();
 
         auto displacement = detail::make_array("displacement", 3);
-        auto structural_family = make_code_array("structural_family");
+        auto family = make_code_array("structural_family");
         auto fiber_y = detail::make_array("fiber_y");
         auto fiber_z = detail::make_array("fiber_z");
         auto fiber_area = detail::make_array("fiber_area");
@@ -2170,7 +2170,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         auto yield_ratio = detail::make_array("yield_ratio");
         auto yielded = detail::make_array("yielded");
         auto element_id = detail::make_array("element_id");
-        auto integration_point_id = detail::make_array("integration_point_id");
+        auto point_id = detail::make_array("integration_point_id");
         const bool has_yield = yield_strain_ > 0.0;
 
         std::size_t elem_counter = 0;
@@ -2214,7 +2214,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                             verts->InsertNextCell(1);
                             verts->InsertCellPoint(id);
                             detail::push(displacement, u_disp);
-                            push_code(structural_family, StructuralFamily::beam);
+                            push_code(family, StructuralFamily::beam);
                             detail::push(fiber_y, fiber.y);
                             detail::push(fiber_z, fiber.z);
                             detail::push(fiber_area, fiber.area);
@@ -2226,7 +2226,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                 detail::push(yield_ratio, di);
                                 detail::push(yielded, di >= 1.0 ? 1.0 : 0.0);
                                 detail::push(element_id, static_cast<double>(elem_counter));
-                                detail::push(integration_point_id, static_cast<double>(gp));
+                                detail::push(point_id, static_cast<double>(gp));
                             }
                         }
                     }
@@ -2243,7 +2243,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
         poly->SetVerts(verts);
         poly->GetPointData()->AddArray(displacement);
         poly->GetPointData()->SetVectors(displacement);
-        poly->GetPointData()->AddArray(structural_family);
+        poly->GetPointData()->AddArray(family);
         add_legend<StructuralFamily>(poly->GetFieldData(), "structural_family");
         poly->GetPointData()->AddArray(fiber_y);
         poly->GetPointData()->AddArray(fiber_z);
@@ -2254,7 +2254,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
             poly->GetPointData()->AddArray(yield_ratio);
             poly->GetPointData()->AddArray(yielded);
             poly->GetPointData()->AddArray(element_id);
-            poly->GetPointData()->AddArray(integration_point_id);
+            poly->GetPointData()->AddArray(point_id);
         }
         return poly;
     }
@@ -2338,7 +2338,7 @@ public:
         auto sections = build_sections_block([&](const auto& concrete_element) {
             return state_accessor(concrete_element);
         });
-        auto material_sites = build_material_sites_block([&](const auto& concrete_element) {
+        auto material_sites = build_points_block([&](const auto& concrete_element) {
             return state_accessor(concrete_element);
         });
         auto fibers = build_fibers_block([&](const auto& concrete_element) {

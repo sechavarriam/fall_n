@@ -298,11 +298,11 @@ private:
     /// element, station or fiber is not found records 0 for both.
     void record_step(double time, const auto& elements) {
         // Section snapshots of each target element, taken once per step.
-        struct ElemSnap {
+        struct ElementSnapshot {
             std::size_t elem_idx;                     ///< position in model.elements()
             std::vector<mat::SectionSnapshot> snaps;  ///< one snapshot per section station
         };
-        std::vector<ElemSnap> snap_cache;
+        std::vector<ElementSnapshot> snap_cache;
         snap_cache.reserve(target_elements_.size());
         for (auto idx : target_elements_) {
             if (idx < elements.size())

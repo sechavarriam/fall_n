@@ -55,7 +55,7 @@ struct Curve {
 namespace detail {
 
 /// Empty double array with one component, named name.
-inline vtkSmartPointer<vtkDoubleArray> make_curve_series_array(std::string_view name) {
+inline vtkSmartPointer<vtkDoubleArray> make_curve_array(std::string_view name) {
     auto arr = vtkSmartPointer<vtkDoubleArray>::New();
     arr->SetName(std::string(name).c_str());
     arr->SetNumberOfComponents(1);
@@ -63,7 +63,7 @@ inline vtkSmartPointer<vtkDoubleArray> make_curve_series_array(std::string_view 
 }
 
 /// Copy of name with each character outside [A-Za-z0-9_-] replaced by '_', for file names.
-inline std::string sanitize_curve_series_name(std::string_view name) {
+inline std::string sanitize_curve_name(std::string_view name) {
     std::string out;
     out.reserve(name.size());
     for (const char ch : name) {
@@ -124,10 +124,10 @@ inline vtkSmartPointer<vtkPolyData> curve_line(
     auto points = vtkSmartPointer<vtkPoints>::New();
     auto lines = vtkSmartPointer<vtkCellArray>::New();
 
-    auto abscissa = make_curve_series_array(series.x_name);
-    auto ordinate = make_curve_series_array(series.y_name);
-    auto step = make_curve_series_array("step");
-    auto path_parameter = make_curve_series_array("path_parameter");
+    auto abscissa = make_curve_array(series.x_name);
+    auto ordinate = make_curve_array(series.y_name);
+    auto step = make_curve_array("step");
+    auto path_parameter = make_curve_array("path_parameter");
 
     for (const auto& sample : series.samples) {
         points->InsertNextPoint(sample.abscissa, sample.ordinate, 0.0);
@@ -161,10 +161,10 @@ inline vtkSmartPointer<vtkTable> curve_table(
     const Curve& series)
 {
     auto table = vtkSmartPointer<vtkTable>::New();
-    auto abscissa = make_curve_series_array(series.x_name);
-    auto ordinate = make_curve_series_array(series.y_name);
-    auto step = make_curve_series_array("step");
-    auto path_parameter = make_curve_series_array("path_parameter");
+    auto abscissa = make_curve_array(series.x_name);
+    auto ordinate = make_curve_array(series.y_name);
+    auto step = make_curve_array("step");
+    auto path_parameter = make_curve_array("path_parameter");
 
     for (const auto& sample : series.samples) {
         abscissa->InsertNextValue(sample.abscissa);
@@ -189,7 +189,7 @@ inline vtkSmartPointer<vtkTable> curve_table(
 /// \param filename  path of the .vtm index
 /// \param blocks    (name, polyline) pairs, in block order
 /// \throws fall_n::Error of kind io when the index cannot be opened
-inline void write_curve_multiblock_index(
+inline void write_curve_blocks(
     const std::string& filename,
     std::span<const std::pair<std::string, vtkSmartPointer<vtkPolyData>>> blocks)
 {
@@ -204,7 +204,7 @@ inline void write_curve_multiblock_index(
 
     for (const auto& [name, poly] : blocks) {
         const fs::path sidecar =
-            vtm_path.parent_path() / (stem + "_" + sanitize_curve_series_name(name) + ".vtp");
+            vtm_path.parent_path() / (stem + "_" + sanitize_curve_name(name) + ".vtp");
         vtkNew<vtkXMLPolyDataWriter> writer;
         writer->SetFileName(sidecar.string().c_str());
         writer->SetInputData(poly);
@@ -224,7 +224,7 @@ inline void write_curve_multiblock_index(
     vtm << "  <vtkMultiBlockDataSet>\n";
     for (std::size_t i = 0; i < blocks.size(); ++i) {
         const auto& [name, _poly] = blocks[i];
-        const std::string sidecar = stem + "_" + sanitize_curve_series_name(name) + ".vtp";
+        const std::string sidecar = stem + "_" + sanitize_curve_name(name) + ".vtp";
         vtm << "    <DataSet index=\"" << i << "\" name=\""
             << escape_curve_xml(name) << "\" file=\"" << escape_curve_xml(sidecar) << "\"/>\n";
     }
@@ -291,7 +291,7 @@ inline void write_curve_index(
     out << "name,file,abscissa,ordinate,num_samples\n";
     for (const auto& entry : series) {
         const auto sidecar = std::string(stem) + "_" +
-            sanitize_curve_series_name(entry.name) + ".vtt";
+            sanitize_curve_name(entry.name) + ".vtt";
         out << entry.name << ","
             << sidecar << ","
             << entry.x_name << ","
@@ -334,7 +334,7 @@ inline void write_chart(
     out << "curves = [\n";
     for (const auto& entry : series) {
         const auto sidecar =
-            std::string(stem) + "_" + sanitize_curve_series_name(entry.name) + ".vtt";
+            std::string(stem) + "_" + sanitize_curve_name(entry.name) + ".vtt";
         out << "    {\n";
         out << "        \"name\": \"" << escape_python(entry.name) << "\",\n";
         out << "        \"file\": \"" << escape_python(sidecar) << "\",\n";
@@ -439,7 +439,7 @@ public:
         for (const auto& entry : series) {
             blocks.emplace_back(entry.name, detail::curve_line(entry));
         }
-        detail::write_curve_multiblock_index(filename, blocks);
+        detail::write_curve_blocks(filename, blocks);
     }
 
     /// Writes a chart bundle: one VTK table `<stem>_<name>.vtt` per series, the index
@@ -470,7 +470,7 @@ public:
 
         for (const auto& entry : series) {
             const fs::path sidecar =
-                directory / (stem + "_" + detail::sanitize_curve_series_name(entry.name) + ".vtt");
+                directory / (stem + "_" + detail::sanitize_curve_name(entry.name) + ".vtt");
             write(entry, sidecar.string());
         }
 

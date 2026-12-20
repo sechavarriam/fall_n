@@ -5285,3 +5285,128 @@ w13b-mat:255,W13b-mat-p,local,embedded_rebar_elements,path_segments,file:include
 w13b-mat:256,W13b-mat-p,local,embedded_rebar_base_id,path_base_id,file:include/fall_n/rc/reinforced_box.hh,code,,yes
 w13b-mat:257,W13b-mat-p,local,polyline_node_ids,path_node_ids,file:include/fall_n/rc/reinforced_box.hh,code,,yes
 w13b-mat:258,W13b-mat-p,local,embedded_rebar_last,path_last,file:include/fall_n/rc/reinforced_box.hh,code,pairs with rebar_last,yes
+w13b-ioxfem:6,W13b-ioxfem-p,local,ElemSnap,ElementSnapshot,file:include/fall_n/io/FiberRecorder.hh,code,type declared inside a member function,yes
+w13b-ioxfem:10,W13b-ioxfem-p,function,make_curve_series_array,fall_n::io::vtk::detail::make_curve_array,fall_n::io::vtk::detail,code,"same body as detail::make_array of FrameExporter.hh with num_components = 1; merging them needs the function in a header both include (Legend.hh), since two inline make_array in io::vtk::detail would be a redefinition",yes
+w13b-ioxfem:11,W13b-ioxfem-p,function,sanitize_curve_series_name,fall_n::io::vtk::detail::sanitize_curve_name,fall_n::io::vtk::detail,code,identical to detail::sanitize of FrameExporter.hh; can merge as make_curve_array,yes
+w13b-ioxfem:12,W13b-ioxfem-p,function,write_curve_multiblock_index,fall_n::io::vtk::detail::write_curve_blocks,fall_n::io::vtk::detail,code,"detail::write_index of FrameExporter.hh differs (clears information keys, adds the frame schema), so no merge",yes
+w13b-ioxfem:14,W13b-ioxfem-p,tparam,BeamPolicy,Space,file:include/fall_n/io/vtk/FrameExporter.hh,code,D24: selects a constitutive space,yes
+w13b-ioxfem:16,W13b-ioxfem-p,tparam,BeamProfileT,OutlineType,file:include/fall_n/io/vtk/FrameExporter.hh,code,"Outline is the concept and Profile is reserved for option packages (D24), hence <Noun>Type",yes
+w13b-ioxfem:17,W13b-ioxfem-p,tparam,BeamElementT,ElementType,file:include/fall_n/io/vtk/FrameExporter.hh,code,,yes
+w13b-ioxfem:18,W13b-ioxfem-p,tparam,LocalStateT,Dofs,file:include/fall_n/io/vtk/FrameExporter.hh,code,local is fe2 vocabulary,yes
+w13b-ioxfem:19,W13b-ioxfem-p,tparam,ModelT,ModelType,file:include/fall_n/io/vtk/FrameExporter.hh,code,,yes
+w13b-ioxfem:20,W13b-ioxfem-p,tparam,ThicknessProfileT,ThicknessType,file:include/fall_n/io/vtk/FrameExporter.hh,code,"Thickness is the concept, hence <Noun>Type",yes
+w13b-ioxfem:21,W13b-ioxfem-p,type,StructuralVTMExporterImpl,fall_n::io::vtk::detail::FrameExporterBase,fall_n::io::vtk::detail,code,"static_assert and runtime messages still say StructuralVTMExporter (W13 step 6 backlog), they are not identifiers",yes
+w13b-ioxfem:22,W13b-ioxfem-p,member,ElementT,element_type,class:StructuralVTMExporterImpl,code,"element_type already appears in FrameExporter.hh as ModelT::element_type (same meaning); the renaming tool rejects the file, apply by hand",yes
+w13b-ioxfem:23,W13b-ioxfem-p,member,build_material_sites_block,build_points_block,class:StructuralVTMExporterImpl,code,"block name ""material_sites"" is a string literal and stays (frozen schema); site is fe2 vocabulary. Scheme: dispatchers build_<x>_block, family builders build_<family>_<x>",yes
+w13b-ioxfem:24,W13b-ioxfem-p,member,build_beam_axis_block,build_beam_axis,class:StructuralVTMExporterImpl,code,,yes
+w13b-ioxfem:25,W13b-ioxfem-p,member,build_beam_surface_block,build_beam_surface,class:StructuralVTMExporterImpl,code,,yes
+w13b-ioxfem:26,W13b-ioxfem-p,member,build_beam_sections_block,build_beam_sections,class:StructuralVTMExporterImpl,code,,yes
+w13b-ioxfem:27,W13b-ioxfem-p,member,build_beam_material_sites_block,build_beam_points,class:StructuralVTMExporterImpl,code,"block name stays ""material_sites""",yes
+w13b-ioxfem:28,W13b-ioxfem-p,local,num_yielded_fibers,yielded_fibers,file:include/fall_n/io/vtk/FrameExporter.hh,code,"identifier mirrors the array name; the literal ""num_yielded_fibers"" and the comments that cite the array (FrameExporter.hh:919, 1424) stay; n_yielded is taken by the count",yes
+w13b-ioxfem:29,W13b-ioxfem-p,member,build_beam_fibers_block,build_beam_fibers,class:StructuralVTMExporterImpl,code,,yes
+w13b-ioxfem:30,W13b-ioxfem-p,local,integration_point_id,point_id,file:include/fall_n/io/vtk/FrameExporter.hh,code,"identifier mirrors the array name; the literal and the comments that cite it (FrameExporter.hh:1024, 1425) stay",yes
+w13b-ioxfem:31,W13b-ioxfem-p,member,build_shell_axis_block,build_shell_axis,class:StructuralVTMExporterImpl,code,,yes
+w13b-ioxfem:32,W13b-ioxfem-p,member,build_shell_surface_block,build_shell_surface,class:StructuralVTMExporterImpl,code,,yes
+w13b-ioxfem:33,W13b-ioxfem-p,member,build_shell_sections_block,build_shell_sections,class:StructuralVTMExporterImpl,code,,yes
+w13b-ioxfem:34,W13b-ioxfem-p,member,build_shell_material_sites_block,build_shell_points,class:StructuralVTMExporterImpl,code,"block name stays ""material_sites""",yes
+w13b-ioxfem:38,W13b-ioxfem-p,local,structural_family,family,file:include/fall_n/io/vtk/FrameExporter.hh,code,"identifier mirrors the array name; the literal ""structural_family"" stays (frozen, tests/io/schema.cpp:162)",yes
+w13b-ioxfem:39,W13b-ioxfem-p,member,build_material_sites_block,build_points_block,class:FrameExporter,code,"block name stays ""material_sites""; private member of the specialization for elem::StructuralElement",yes
+w13b-ioxfem:44,W13b-ioxfem-p,member,FractureHistoryBuffers,FractureBuffers,class:ModelExporter,code,,yes
+w13b-ioxfem:45,W13b-ioxfem-p,member,last_material_field_projection_,last_projection_,class:ModelExporter,code,dead if last_material_field_projection() is deleted (only that accessor reads it); then delete it with its assignment,yes
+w13b-ioxfem:46,W13b-ioxfem-p,member,attached_mesh_point_field_names_,nodal_array_names_,class:ModelExporter,code,,yes
+w13b-ioxfem:47,W13b-ioxfem-p,member,attached_mesh_cell_field_names_,cell_array_names_,class:ModelExporter,code,,yes
+w13b-ioxfem:48,W13b-ioxfem-p,member,attached_gauss_point_field_names_,gauss_array_names_,class:ModelExporter,code,,yes
+w13b-ioxfem:49,W13b-ioxfem-p,member,point_transform_enabled_,has_transform_,class:ModelExporter,code,,yes
+w13b-ioxfem:50,W13b-ioxfem-p,member,point_transform_origin_,transform_origin_,class:ModelExporter,code,,yes
+w13b-ioxfem:51,W13b-ioxfem-p,member,point_transform_basis_,transform_basis_,class:ModelExporter,code,,yes
+w13b-ioxfem:52,W13b-ioxfem-p,member,displacement_offset_enabled_,has_offset_,class:ModelExporter,code,,yes
+w13b-ioxfem:53,W13b-ioxfem-p,member,current_point_coordinates_,current_points_,class:ModelExporter,code,,yes
+w13b-ioxfem:54,W13b-ioxfem-p,member,gauss_metadata_enabled_,metadata_enabled_,class:ModelExporter,code,always true (no member sets it false); could go with its branch,yes
+w13b-ioxfem:55,W13b-ioxfem-p,member,gauss_parent_element_id_,gauss_parent_id_,class:ModelExporter,code,"identifier mirrors the array name; the literal ""parent_element_id"" stays",yes
+w13b-ioxfem:57,W13b-ioxfem-p,member,push_scalar_field_buffer,push_scalar_buffer,class:ModelExporter,code,,yes
+w13b-ioxfem:58,W13b-ioxfem-p,member,nodal_name_for,nodal_name,class:ModelExporter,code,,yes
+w13b-ioxfem:59,W13b-ioxfem-p,member,field_prefix_from_raw_name,field_prefix,class:ModelExporter,code,,yes
+w13b-ioxfem:60,W13b-ioxfem-p,member,clear_material_field_buffers,clear_material_fields,class:ModelExporter,code,,yes
+w13b-ioxfem:61,W13b-ioxfem-p,member,should_write_gauss_field_,is_selected_,class:ModelExporter,code,the array names it compares are literals and stay,yes
+w13b-ioxfem:62,W13b-ioxfem-p,member,detach_mesh_exported_arrays,detach_nodal_arrays,class:ModelExporter,code,,yes
+w13b-ioxfem:63,W13b-ioxfem-p,member,detach_gauss_exported_arrays,detach_gauss_arrays,class:ModelExporter,code,,yes
+w13b-ioxfem:64,W13b-ioxfem-p,member,detach_mesh_cell_arrays,detach_cell_arrays,class:ModelExporter,code,,yes
+w13b-ioxfem:65,W13b-ioxfem-p,member,interpolate_gauss_displacement_field,interpolate_displacement,class:ModelExporter,code,,yes
+w13b-ioxfem:66,W13b-ioxfem-p,local,gauss_displacement,u_g,file:include/fall_n/io/vtk/ModelExporter.hh,code,notation symbol of the doc comment,yes
+w13b-ioxfem:67,W13b-ioxfem-p,member,set_active_mesh_point_fields,activate_nodal_arrays,class:ModelExporter,code,,yes
+w13b-ioxfem:68,W13b-ioxfem-p,local,scalar_candidates,candidates,file:include/fall_n/io/vtk/ModelExporter.hh,code,,yes
+w13b-ioxfem:69,W13b-ioxfem-p,member,set_active_gauss_point_fields,activate_gauss_arrays,class:ModelExporter,code,,yes
+w13b-ioxfem:70,W13b-ioxfem-p,member,append_tensor_component_fields,append_components,class:ModelExporter,code,,yes
+w13b-ioxfem:71,W13b-ioxfem-p,member,append_stress_field_views,append_stress_views,class:ModelExporter,code,"the suffixes _trace, _mean, ... are literals and stay",yes
+w13b-ioxfem:72,W13b-ioxfem-p,member,append_strain_field_views,append_strain_views,class:ModelExporter,code,,yes
+w13b-ioxfem:73,W13b-ioxfem-p,member,l2_project_to_nodes,project_lumped_l2,class:ModelExporter,code,named after Projection::lumped_l2,yes
+w13b-ioxfem:74,W13b-ioxfem-p,member,spr_average_to_nodes,project_volume_average,class:ModelExporter,code,named after Projection::volume_average; the old name said spr although the method fits no polynomial (its doc says so),yes
+w13b-ioxfem:75,W13b-ioxfem-p,member,spr_average_to_nodes_via_domain,project_domain_average,class:ModelExporter,code,,yes
+w13b-ioxfem:76,W13b-ioxfem-p,member,patch_recover_to_nodes,project_patch_recovery,class:ModelExporter,code,named after Projection::patch_recovery,yes
+w13b-ioxfem:77,W13b-ioxfem-p,member,resolve_material_field_projection,resolve_projection,class:ModelExporter,code,,yes
+w13b-ioxfem:79,W13b-ioxfem-p,local,resolved_strategy,projection,file:include/fall_n/io/vtk/ModelExporter.hh,code,strategy is taken in ModelExporter.hh,yes
+w13b-ioxfem:81,W13b-ioxfem-p,local,has_plastic_strain,has_plastic,file:include/fall_n/io/vtk/ModelExporter.hh,code,,yes
+w13b-ioxfem:83,W13b-ioxfem-p,local,crack_normal_1_buf,normal_1_buf,file:include/fall_n/io/vtk/ModelExporter.hh,code,identifier mirrors the array name; the literal stays,yes
+w13b-ioxfem:84,W13b-ioxfem-p,local,crack_normal_2_buf,normal_2_buf,file:include/fall_n/io/vtk/ModelExporter.hh,code,identifier mirrors the array name; the literal stays,yes
+w13b-ioxfem:85,W13b-ioxfem-p,local,crack_normal_3_buf,normal_3_buf,file:include/fall_n/io/vtk/ModelExporter.hh,code,identifier mirrors the array name; the literal stays,yes
+w13b-ioxfem:86,W13b-ioxfem-p,local,crack_strain_1_buf,opening_1_buf,file:include/fall_n/io/vtk/ModelExporter.hh,code,strain_N_buf would read as the strain buffer; the literal stays,yes
+w13b-ioxfem:87,W13b-ioxfem-p,local,crack_strain_2_buf,opening_2_buf,file:include/fall_n/io/vtk/ModelExporter.hh,code,strain_N_buf would read as the strain buffer; the literal stays,yes
+w13b-ioxfem:88,W13b-ioxfem-p,local,crack_strain_3_buf,opening_3_buf,file:include/fall_n/io/vtk/ModelExporter.hh,code,strain_N_buf would read as the strain buffer; the literal stays,yes
+w13b-ioxfem:89,W13b-ioxfem-p,local,crack_closed_1_buf,closed_1_buf,file:include/fall_n/io/vtk/ModelExporter.hh,code,identifier mirrors the array name; the literal stays,yes
+w13b-ioxfem:90,W13b-ioxfem-p,local,crack_closed_2_buf,closed_2_buf,file:include/fall_n/io/vtk/ModelExporter.hh,code,identifier mirrors the array name; the literal stays,yes
+w13b-ioxfem:91,W13b-ioxfem-p,local,crack_closed_3_buf,closed_3_buf,file:include/fall_n/io/vtk/ModelExporter.hh,code,identifier mirrors the array name; the literal stays,yes
+w13b-ioxfem:92,W13b-ioxfem-p,local,projected_raw_fields,nodal_tensors,file:include/fall_n/io/vtk/ModelExporter.hh,code,,yes
+w13b-ioxfem:93,W13b-ioxfem-p,local,is_projectable_scalar,is_projectable,file:include/fall_n/io/vtk/ModelExporter.hh,code,,yes
+w13b-ioxfem:115,W13b-ioxfem-p,function,off_diagonal_tensor_component,fall_n::io::vtk::detail::shear_component,fall_n::io::vtk::detail,code,,yes
+w13b-ioxfem:127,W13b-ioxfem-p,local,raw_shear_transfer,raw_retention,file:include/fall_n/xfem/CohesiveLaw.hh,code,retention alone is the function mat::retention,yes
+w13b-ioxfem:128,W13b-ioxfem-p,local,open_floor_gradient,open_floor_grad,file:include/fall_n/xfem/CohesiveLaw.hh,code,,yes
+w13b-ioxfem:129,W13b-ioxfem-p,local,reference_tracks_opening,tracks_opening,file:include/fall_n/xfem/CohesiveLaw.hh,code,,yes
+w13b-ioxfem:130,W13b-ioxfem-p,local,reference_gradient,reference_grad,file:include/fall_n/xfem/CohesiveLaw.hh,code,,yes
+w13b-ioxfem:131,W13b-ioxfem-p,local,uncapped_closed_target,uncapped_target,file:include/fall_n/xfem/CohesiveLaw.hh,code,,yes
+w13b-ioxfem:132,W13b-ioxfem-p,local,closed_target_gradient,target_grad,file:include/fall_n/xfem/CohesiveLaw.hh,code,,yes
+w13b-ioxfem:134,W13b-ioxfem-p,local,separation_gradient,separation_grad,file:include/fall_n/xfem/CohesiveLaw.hh,code,,yes
+w13b-ioxfem:135,W13b-ioxfem-p,local,normal_scalar_gradient,normal_grad,file:include/fall_n/xfem/CohesiveLaw.hh,code,,yes
+w13b-ioxfem:136,W13b-ioxfem-p,local,shear_differential,slope,file:include/fall_n/xfem/CohesiveLaw.hh,code,,yes
+w13b-ioxfem:137,W13b-ioxfem-p,local,secant_parameters,p_secant,file:include/fall_n/xfem/CohesiveLaw.hh,code,,yes
+w13b-ioxfem:147,W13b-ioxfem-p,member,enriched_local_nodes_by_plane_,enrichment_mask_,class:Continuum,code,pairs with initialize_mask_,yes
+w13b-ioxfem:148,W13b-ioxfem-p,member,cohesive_state_by_plane_,cohesive_states_,class:Continuum,code,,yes
+w13b-ioxfem:149,W13b-ioxfem-p,member,plane_side_volume_scales_cache_,plane_scales_cache_,class:Continuum,code,,yes
+w13b-ioxfem:150,W13b-ioxfem-p,member,bulk_weight_scales_cache_,bulk_scales_cache_,class:Continuum,code,,yes
+w13b-ioxfem:151,W13b-ioxfem-p,member,bulk_weight_scales_cached_,bulk_scales_cached_,class:Continuum,code,,yes
+w13b-ioxfem:152,W13b-ioxfem-p,member,is_cut_by_plane_,is_cut_,class:Continuum,code,xfem::is_cut is a different token,yes
+w13b-ioxfem:153,W13b-ioxfem-p,member,make_legacy_crack_planes_,make_planes_,class:Continuum,code,,yes
+w13b-ioxfem:154,W13b-ioxfem-p,member,initialize_material_sites_,initialize_points_,class:Continuum,code,site is fe2 vocabulary,yes
+w13b-ioxfem:155,W13b-ioxfem-p,member,initialize_enrichment_mask_,initialize_mask_,class:Continuum,code,,yes
+w13b-ioxfem:156,W13b-ioxfem-p,member,node_has_any_enrichment_,is_enriched_,class:Continuum,code,,yes
+w13b-ioxfem:157,W13b-ioxfem-p,member,node_has_plane_enrichment_,is_enriched_,class:Continuum,code,"interface: overload is_enriched_(plane, node) of is_enriched_(node); apply after the first rename, by hand",yes
+w13b-ioxfem:159,W13b-ioxfem-p,member,shifted_heaviside_kinematics_,kinematics_,class:Continuum,code,,yes
+w13b-ioxfem:160,W13b-ioxfem-p,member,shifted_heaviside_deformation_gradient_direction_,dF_du_,class:Continuum,code,"notation symbol, accepted by the checker; alternative gradient_direction_",yes
+w13b-ioxfem:161,W13b-ioxfem-p,member,reference_coordinates_for_physical_,natural_coordinates_,class:Continuum,code,,yes
+w13b-ioxfem:162,W13b-ioxfem-p,member,add_cohesive_terms_frozen_surface_frame_,add_frozen_terms_,class:Continuum,code,"names follow ContinuumOptions::SurfaceTangent {frozen, nanson, fd}; the labels frozen_surface_frame etc. are literals and stay",yes
+w13b-ioxfem:163,W13b-ioxfem-p,local,surface_kinematics,area_map,file:include/fall_n/xfem/Continuum.hh,code,,yes
+w13b-ioxfem:164,W13b-ioxfem-p,member,cohesive_traction_normal_tangent_,normal_tangent_,class:Continuum,code,,yes
+w13b-ioxfem:165,W13b-ioxfem-p,member,cohesive_internal_force_vector_,cohesive_force_,class:Continuum,code,,yes
+w13b-ioxfem:166,W13b-ioxfem-p,member,cohesive_frozen_surface_tangent_,frozen_tangent_,class:Continuum,code,,yes
+w13b-ioxfem:167,W13b-ioxfem-p,member,cohesive_nanson_geometric_surface_tangent_,nanson_tangent_,class:Continuum,code,,yes
+w13b-ioxfem:168,W13b-ioxfem-p,local,traction_normal_tangent,dt_dn,file:include/fall_n/xfem/Continuum.hh,code,notation symbol,yes
+w13b-ioxfem:169,W13b-ioxfem-p,local,surface_differential,differential,file:include/fall_n/xfem/Continuum.hh,code,,yes
+w13b-ioxfem:170,W13b-ioxfem-p,member,cohesive_finite_difference_surface_tangent_,fd_tangent_,class:Continuum,code,,yes
+w13b-ioxfem:171,W13b-ioxfem-p,local,bulk_weight_scales,bulk_scales,file:include/fall_n/xfem/Continuum.hh,code,,yes
+w13b-ioxfem:172,W13b-ioxfem-p,local,C_assembly,C_hat,file:include/fall_n/xfem/Continuum.hh,code,notation symbol,yes
+w13b-ioxfem:173,W13b-ioxfem-p,member,strain_tensor_from_voigt_,strain_tensor_,class:Continuum,code,kin::detail::strain_tensor is a different token,yes
+w13b-ioxfem:174,W13b-ioxfem-p,member,reference_side_volume_by_sampling_,sampled_volume_,class:Continuum,code,,yes
+w13b-ioxfem:175,W13b-ioxfem-p,member,plane_side_volume_scales_,plane_scales_,class:Continuum,code,,yes
+w13b-ioxfem:176,W13b-ioxfem-p,local,reference_positive,sampled_positive,file:include/fall_n/xfem/Continuum.hh,code,,yes
+w13b-ioxfem:177,W13b-ioxfem-p,local,reference_negative,sampled_negative,file:include/fall_n/xfem/Continuum.hh,code,,yes
+w13b-ioxfem:178,W13b-ioxfem-p,member,corrected_bulk_weight_scales_,bulk_scales_,class:Continuum,code,,yes
+w13b-ioxfem:179,W13b-ioxfem-p,local,audit,report,file:include/fall_n/xfem/Continuum.hh,code,,yes
+w13b-ioxfem:190,W13b-ioxfem-p,local,has_interface_node,has_interface,file:include/fall_n/xfem/PlaneLevelSet.hh,code,,yes
+w13b-ioxfem:195,W13b-ioxfem-p,member,bounded_slip_parameters_,slip_parameters_,class:RebarBridge,code,sibling bounded_slip_state_ would follow as slip_state_,yes
+w13b-ioxfem:196,W13b-ioxfem-p,member,has_corotational_host_axis_tangent_,has_axis_tangent_,class:RebarBridge,code,,yes
+w13b-ioxfem:197,W13b-ioxfem-p,member,finite_difference_axis_step_,axis_step_,class:RebarBridge,code,,yes
+w13b-ioxfem:198,W13b-ioxfem-p,member,add_corotational_host_axis_tangent_columns_,add_axis_tangent_,class:RebarBridge,code,,yes
+w13b-ioxfem:199,W13b-ioxfem-p,local,enriched_component,enriched_dof,file:include/fall_n/xfem/RebarTie.hh,code,rename before the function shifted_heaviside_enriched_component takes this token; enriched alone is the field host.enriched,yes
+w13b-ioxfem:200,W13b-ioxfem-p,local,rebar_nodes_per_bar,nodes_per_bar,file:include/fall_n/xfem/RebarTie.hh,code,,yes
+w13b-ioxfem:201,W13b-ioxfem-p,local,host_element_index,host_index,file:include/fall_n/xfem/RebarTie.hh,code,,yes
+w13b-ioxfem:202,W13b-ioxfem-p,local,local_to_global,ltog,file:include/fall_n/xfem/RebarTie.hh,code,PETSc spelling of that handle; local is fe2 vocabulary,yes
+w13b-ioxfem:213,W13b-ioxfem-p,local,normalized_reference,N_hat,file:include/fall_n/xfem/Surface.hh,code,notation symbol,yes

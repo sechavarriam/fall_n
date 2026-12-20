@@ -87,7 +87,7 @@ private:
                     host.standard *
                     displacement_at_(section, u, host.plex_id, d);
 
-                const int enriched_component =
+                const int enriched_dof =
                     static_cast<int>(shifted_heaviside_enriched_component<3>(
                         static_cast<std::size_t>(d)));
                 gap[static_cast<std::size_t>(d)] -=
@@ -96,7 +96,7 @@ private:
                         section,
                         u,
                         host.plex_id,
-                        enriched_component);
+                        enriched_dof);
             }
         }
         return gap;
@@ -132,30 +132,30 @@ public:
         alpha_ = alpha;
         entries_.clear();
 
-        const auto rebar_nodes_per_bar =
+        const auto nodes_per_bar =
             static_cast<std::size_t>(grid.step * grid.num_cells_z + 1);
-        entries_.reserve(num_bars * rebar_nodes_per_bar);
+        entries_.reserve(num_bars * nodes_per_bar);
 
         for (std::size_t bar = 0; bar < num_bars; ++bar) {
-            for (std::size_t iz = 0; iz < rebar_nodes_per_bar; ++iz) {
+            for (std::size_t iz = 0; iz < nodes_per_bar; ++iz) {
                 if (ends == rc::BarEnds::free &&
-                    (iz == 0 || iz + 1 == rebar_nodes_per_bar)) {
+                    (iz == 0 || iz + 1 == nodes_per_bar)) {
                     continue;
                 }
 
                 const auto& embedding =
-                    embeddings.at(bar * rebar_nodes_per_bar + iz);
+                    embeddings.at(bar * nodes_per_bar + iz);
                 const auto& rebar_node = domain.node(
                     static_cast<std::size_t>(embedding.node));
                 if (rebar_node.num_dofs() == 0) {
                     continue;
                 }
 
-                const auto host_element_index = static_cast<std::size_t>(
+                const auto host_index = static_cast<std::size_t>(
                     embedding.host_elem_iz * grid.num_cells_x * grid.num_cells_y +
                     embedding.host_elem_iy * grid.num_cells_x +
                     embedding.host_elem_ix);
-                const auto& geometry = domain.cell(host_element_index);
+                const auto& geometry = domain.cell(host_index);
                 const std::array<double, 3> xi{
                     embedding.xi,
                     embedding.eta,
@@ -218,9 +218,9 @@ public:
         }
 
         PetscSection section = nullptr;
-        ISLocalToGlobalMapping local_to_global = nullptr;
+        ISLocalToGlobalMapping ltog = nullptr;
         DMGetLocalSection(dm, &section);
-        DMGetLocalToGlobalMapping(dm, &local_to_global);
+        DMGetLocalToGlobalMapping(dm, &ltog);
 
         const PetscScalar* u = nullptr;
         VecGetArrayRead(u_local, &u);
@@ -231,7 +231,7 @@ public:
                 const PetscScalar r_value =
                     alpha_ * gap[static_cast<std::size_t>(d)];
                 const PetscInt r_global = petsc_global_dof_index(
-                    section, local_to_global, entry.bar_id, d);
+                    section, ltog, entry.bar_id, d);
                 if (r_global >= 0) {
                     VecSetValues(
                         residual_global, 1, &r_global, &r_value, ADD_VALUES);
@@ -240,7 +240,7 @@ public:
                 for (const auto& host : entry.hosts) {
                     const PetscScalar h_value = -host.standard * r_value;
                     const PetscInt h_global = petsc_global_dof_index(
-                        section, local_to_global, host.plex_id, d);
+                        section, ltog, host.plex_id, d);
                     if (h_global >= 0) {
                         VecSetValues(
                             residual_global,
@@ -253,7 +253,7 @@ public:
                     const PetscScalar a_value = -host.enriched * r_value;
                     const PetscInt a_global = petsc_global_dof_index(
                         section,
-                        local_to_global,
+                        ltog,
                         host.plex_id,
                         static_cast<int>(
                             shifted_heaviside_enriched_component<3>(
@@ -288,9 +288,9 @@ public:
         }
 
         PetscSection section = nullptr;
-        ISLocalToGlobalMapping local_to_global = nullptr;
+        ISLocalToGlobalMapping ltog = nullptr;
         DMGetLocalSection(dm, &section);
-        DMGetLocalToGlobalMapping(dm, &local_to_global);
+        DMGetLocalToGlobalMapping(dm, &ltog);
 
         for (const auto& entry : entries_) {
             for (int d = 0; d < 3; ++d) {
@@ -298,21 +298,21 @@ public:
                 participants.reserve(1 + 2 * entry.hosts.size());
 
                 const PetscInt r_global = petsc_global_dof_index(
-                    section, local_to_global, entry.bar_id, d);
+                    section, ltog, entry.bar_id, d);
                 if (r_global >= 0) {
                     participants.emplace_back(r_global, 1.0);
                 }
 
                 for (const auto& host : entry.hosts) {
                     const PetscInt h_global = petsc_global_dof_index(
-                        section, local_to_global, host.plex_id, d);
+                        section, ltog, host.plex_id, d);
                     if (h_global >= 0) {
                         participants.emplace_back(h_global, -host.standard);
                     }
 
                     const PetscInt a_global = petsc_global_dof_index(
                         section,
-                        local_to_global,
+                        ltog,
                         host.plex_id,
                         static_cast<int>(
                             shifted_heaviside_enriched_component<3>(

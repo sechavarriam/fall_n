@@ -195,7 +195,7 @@ private:
     CrackCrossingRebarBridgeLawKind law_kind_{
         CrackCrossingRebarBridgeLawKind::material_strain};
     /// Parameters of the bounded slip law.
-    SlipParameters bounded_slip_parameters_{};
+    SlipParameters slip_parameters_{};
     /// Committed state of the bounded slip law.
     BoundedSlipBridgeState bounded_slip_state_{};
     /// ξ_c, natural coordinates of the crossing point in the host cell [-].
@@ -402,7 +402,7 @@ private:
             const_cast<RebarBridge&>(*this);
         if (law_kind_ == CrackCrossingRebarBridgeLawKind::bounded_slip) {
             const auto response = evaluate_bounded_slip_bridge_law(
-                bounded_slip_parameters_,
+                slip_parameters_,
                 bounded_slip_state_,
                 self.slip_(u_e));
             return BridgeResponse{
@@ -436,7 +436,7 @@ private:
     }
 
     /// True when the axis is corotated and BridgeOptions::axis_tangent is set.
-    [[nodiscard]] bool has_corotational_host_axis_tangent_() const noexcept
+    [[nodiscard]] bool has_axis_tangent_() const noexcept
     {
         return axis_frame_kind_ ==
                    AxisFrame::corotated &&
@@ -444,7 +444,7 @@ private:
     }
 
     /// Step of the axis finite differences, max(10⁻⁸, 10⁻⁷(1 + |u|)) [L].
-    [[nodiscard]] static double finite_difference_axis_step_(double value)
+    [[nodiscard]] static double axis_step_(double value)
     {
         return std::max(1.0e-8, 1.0e-7 * (1.0 + std::abs(value)));
     }
@@ -457,12 +457,12 @@ private:
     /// \param K    tangent to complete [F/L]
     /// \param u_e  element DOFs in slot order [L]
     /// \param f0   force at u_e [F], used only for its size
-    void add_corotational_host_axis_tangent_columns_(
+    void add_axis_tangent_(
         Eigen::MatrixXd& K,
         const Eigen::VectorXd& u_e,
         const Eigen::VectorXd& f0)
     {
-        if (!has_corotational_host_axis_tangent_()) {
+        if (!has_axis_tangent_()) {
             return;
         }
 
@@ -476,7 +476,7 @@ private:
             }
             const auto col = static_cast<Eigen::Index>(j);
             const double h =
-                finite_difference_axis_step_(u_e[col]);
+                axis_step_(u_e[col]);
             Eigen::VectorXd u_plus = u_e;
             Eigen::VectorXd u_minus = u_e;
             u_plus[col] += h;
@@ -591,7 +591,7 @@ public:
         BridgeOptions options)
         : geometry_{geometry},
           law_kind_{CrackCrossingRebarBridgeLawKind::bounded_slip},
-          bounded_slip_parameters_{bounded_slip_parameters},
+          slip_parameters_{bounded_slip_parameters},
           local_coordinates_{local_coordinates},
           axis_{std::move(axis)},
           area_{area},
@@ -611,7 +611,7 @@ public:
             throw Error{ErrorKind::input,
                 "fall_n::xfem::RebarBridge: requires a positive gauge length."};
         }
-        if (!(bounded_slip_parameters_.stiffness > 0.0)) {
+        if (!(slip_parameters_.stiffness > 0.0)) {
             throw Error{ErrorKind::input,
                 "fall_n::xfem::RebarBridge: Bounded slip bridge requires positive initial "
                 "stiffness."};
@@ -733,7 +733,7 @@ public:
         const auto response = bridge_response_(u_e);
         const Eigen::VectorXd G = slip_gradient_(u_e);
         Eigen::MatrixXd K = response.tangent * (G * G.transpose());
-        add_corotational_host_axis_tangent_columns_(
+        add_axis_tangent_(
             K,
             u_e,
             response.force * G);
@@ -749,7 +749,7 @@ public:
         const double stiffness_mn_per_m =
             law_kind_ == CrackCrossingRebarBridgeLawKind::bounded_slip
                 ? evaluate_bounded_slip_bridge_law(
-                      bounded_slip_parameters_, BoundedSlipBridgeState{}, 0.0)
+                      slip_parameters_, BoundedSlipBridgeState{}, 0.0)
                       .tangent
                 : area_ * material_.value().tangent()(0, 0) / gauge_length_;
         const Eigen::VectorXd u_zero = Eigen::VectorXd::Zero(

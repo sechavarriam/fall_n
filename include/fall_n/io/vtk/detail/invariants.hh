@@ -127,7 +127,7 @@ inline double trace(const double* voigt) noexcept {
 /// \param  engineering_shear  true when the entry holds an engineering shear strain
 /// \return voigt[k]/2 when engineering_shear is true, voigt[k] otherwise
 template <std::size_t dim>
-inline double off_diagonal_tensor_component(const double* voigt,
+inline double shear_component(const double* voigt,
                                             std::size_t k,
                                             bool engineering_shear) noexcept
 {
@@ -167,7 +167,7 @@ inline double squared_deviator_norm(const double* voigt,
     constexpr std::size_t nvoigt = num_components<dim>();
     for (std::size_t k = dim; k < nvoigt; ++k) {
         const double shear =
-            off_diagonal_tensor_component<dim>(voigt, k, engineering_shear);
+            shear_component<dim>(voigt, k, engineering_shear);
         norm_sq += 2.0 * shear * shear;
     }
 

@@ -253,7 +253,7 @@ struct Enrichment {
 {
     bool has_positive = false;
     bool has_negative = false;
-    bool has_interface_node = false;
+    bool has_interface = false;
 
     for (const std::size_t node_id : connectivity) {
         if (node_id >= nodes.size()) {
@@ -269,13 +269,13 @@ struct Enrichment {
                 has_negative = true;
                 break;
             case Side::on_interface:
-                has_interface_node = true;
+                has_interface = true;
                 break;
         }
     }
 
     return (has_positive && has_negative) ||
-           (has_interface_node && (has_positive || has_negative));
+           (has_interface && (has_positive || has_negative));
 }
 
 /// Enrichment mask of the mesh nodes for one plane: true for every node of a cell it cuts.

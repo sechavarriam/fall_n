@@ -397,15 +397,15 @@ shear_slope(
     double damage,
     const Eigen::Vector3d& damage_gradient)
 {
-    auto raw_shear_transfer = p.shear_retention;
-    raw_shear_transfer.residual_ratio =
-        std::max(raw_shear_transfer.residual_ratio, p.residual_shear);
-    raw_shear_transfer.large_opening_ratio = std::max(
-        raw_shear_transfer.large_opening_ratio,
+    auto raw_retention = p.shear_retention;
+    raw_retention.residual_ratio =
+        std::max(raw_retention.residual_ratio, p.residual_shear);
+    raw_retention.large_opening_ratio = std::max(
+        raw_retention.large_opening_ratio,
         p.residual_shear);
     const auto parameters =
         mat::admissible(
-            raw_shear_transfer);
+            raw_retention);
 
     const Eigen::Vector3d& n = split.normal;
     const double opening = std::max(split.opening, 0.0);
@@ -413,7 +413,7 @@ shear_slope(
         split.opening > 0.0 ? n : Eigen::Vector3d::Zero();
 
     double open_floor = parameters.residual_ratio;
-    Eigen::Vector3d open_floor_gradient = Eigen::Vector3d::Zero();
+    Eigen::Vector3d open_floor_grad = Eigen::Vector3d::Zero();
     if (parameters.kind !=
         mat::CrackShearTransferLawKind::constant &&
         opening > 0.0 &&
@@ -425,14 +425,14 @@ shear_slope(
             parameters.large_opening_ratio +
             (parameters.residual_ratio - parameters.large_opening_ratio) *
                 transition;
-        open_floor_gradient =
+        open_floor_grad =
             (parameters.large_opening_ratio - parameters.residual_ratio) *
             transition / parameters.opening_decay_strain *
             opening_gradient;
     }
 
     double floor = open_floor;
-    Eigen::Vector3d floor_gradient = open_floor_gradient;
+    Eigen::Vector3d floor_gradient = open_floor_grad;
     if (parameters.kind ==
         mat::CrackShearTransferLawKind::stirrup_floor) {
         // The stirrup contribution is a constant added to the open floor
@@ -457,12 +457,12 @@ shear_slope(
                 p.tensile_strength /
                     std::max(p.normal_stiffness, 1.0e-12),
                 1.0e-14);
-        const bool reference_tracks_opening = opening > reference_floor;
+        const bool tracks_opening = opening > reference_floor;
         const double reference =
-            reference_tracks_opening ? opening : reference_floor;
+            tracks_opening ? opening : reference_floor;
         if (reference > 1.0e-14) {
-            const Eigen::Vector3d reference_gradient =
-                reference_tracks_opening ? opening_gradient
+            const Eigen::Vector3d reference_grad =
+                tracks_opening ? opening_gradient
                                          : Eigen::Vector3d::Zero();
             const double q = (-split.opening) / reference;
             const double t = std::clamp(q, 0.0, 1.0);
@@ -471,31 +471,31 @@ shear_slope(
             if (q > 0.0 && q < 1.0) {
                 const Eigen::Vector3d q_gradient =
                     -n / reference +
-                    split.opening * reference_gradient /
+                    split.opening * reference_grad /
                         (reference * reference);
                 closure_gradient = (6.0 * t - 6.0 * t * t) * q_gradient;
             }
 
-            const double uncapped_closed_target =
+            const double uncapped_target =
                 open_floor +
                 parameters.closure_shear_gain * (1.0 - open_floor);
             const bool target_capped =
-                uncapped_closed_target >= parameters.max_closed_ratio;
+                uncapped_target >= parameters.max_closed_ratio;
             const double closed_target =
                 target_capped ? parameters.max_closed_ratio
-                              : uncapped_closed_target;
-            Eigen::Vector3d closed_target_gradient =
+                              : uncapped_target;
+            Eigen::Vector3d target_grad =
                 Eigen::Vector3d::Zero();
             if (!target_capped) {
-                closed_target_gradient =
+                target_grad =
                     (1.0 - parameters.closure_shear_gain) *
-                    open_floor_gradient;
+                    open_floor_grad;
             }
             floor =
                 open_floor + (closed_target - open_floor) * closure;
             floor_gradient =
-                open_floor_gradient +
-                (closed_target_gradient - open_floor_gradient) * closure +
+                open_floor_grad +
+                (target_grad - open_floor_grad) * closure +
                 (closed_target - open_floor) * closure_gradient;
         }
     }
@@ -604,7 +604,7 @@ namespace fall_n::xfem {
         if (damage_loading && out.separation > 1.0e-14) {
             const double positive_opening =
                 std::max(split.opening, 0.0);
-            const Eigen::Vector3d separation_gradient =
+            const Eigen::Vector3d separation_grad =
                 (positive_opening / out.separation) * n +
                 (p.mode_mixity_weight * p.mode_mixity_weight /
                  out.separation) *
@@ -613,16 +613,16 @@ namespace fall_n::xfem {
                 cohesive_damage_history_derivative(
                     p,
                     out.state.max_separation) *
-                separation_gradient;
+                separation_grad;
         }
 
         if (split.opening >= 0.0) {
-            const Eigen::Vector3d normal_scalar_gradient =
+            const Eigen::Vector3d normal_grad =
                 p.normal_stiffness *
                 ((1.0 - out.damage) * n -
                  split.opening * damage_gradient);
             out.tangent =
-                n * normal_scalar_gradient.transpose();
+                n * normal_grad.transpose();
         } else {
             out.tangent =
                 p.contact_stiffness * (n * n.transpose());
@@ -639,7 +639,7 @@ namespace fall_n::xfem {
                     (split.slip *
                      split.slip.transpose());
         } else {
-            const auto shear_differential =
+            const auto slope =
                 detail::shear_slope(
                     p,
                     split,
@@ -647,13 +647,13 @@ namespace fall_n::xfem {
                     damage_gradient);
             out.tangent +=
                 p.shear_stiffness *
-                (shear_differential.ratio * P +
+                (slope.ratio * P +
                  split.slip *
-                     shear_differential.gradient.transpose());
+                     slope.gradient.transpose());
         }
     } else if (p.tangent_mode != CohesiveTangent::secant) {
-        auto secant_parameters = p;
-        secant_parameters.tangent_mode =
+        auto p_secant = p;
+        p_secant.tangent_mode =
             CohesiveTangent::secant;
 
         const Eigen::Vector3d jump =
@@ -675,13 +675,13 @@ namespace fall_n::xfem {
             const auto minus_split =
                 split_jump(crack_normal, jump - perturb);
             const auto plus = evaluate_bilinear_cohesive_law(
-                secant_parameters,
+                p_secant,
                 state,
                 crack_normal,
                 plus_split.opening,
                 plus_split.slip);
             const auto minus = evaluate_bilinear_cohesive_law(
-                secant_parameters,
+                p_secant,
                 state,
                 crack_normal,
                 minus_split.opening,
