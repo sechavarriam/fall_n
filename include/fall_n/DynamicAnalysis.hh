@@ -750,7 +750,7 @@ public:
 
     /// Sets the observer from its three callbacks.
     ///
-    /// on_step runs after every converged step, in step(), step_until(), step_n() and solve();
+    /// on_step runs after every converged step, in step(), step_until(), step_n() and solve().
     /// on_start and on_end run only in solve().
     void set_observer(solve::detail::Callbacks<ModelType> obs) { observer_ = std::move(obs); }
 

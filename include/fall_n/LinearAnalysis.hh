@@ -251,7 +251,7 @@ public:
         return true;
     }
 
-    /// Creates the KSP on PETSC_COMM_WORLD and configures it (setup_ksp).
+    /// Creates the KSP on PETSC_COMM_WORLD and configures it (setup_solver).
     ///
     /// \param model  model to solve; not owned, must outlive the analysis. solve() sets it up
     ///               (Model::setup) when its caller has not.

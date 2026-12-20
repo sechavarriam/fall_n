@@ -445,7 +445,7 @@ bool patch_recover(std::span<const detail::PatchSample<dim>> observations,
 /// "local_x", "local_y", "local_z" after set_local_axes; field data "schema" with the value
 /// model_schema_id.
 ///
-/// Cloud file (write_gauss_points): one VTK_VERTEX per integration point at its position;
+/// Cloud file (write_gauss_points): one VTK_VERTEX per integration point at its position,
 /// point data "gauss_id", "element_id", "material_id", "site_id", "parent_element_id",
 /// "displacement" interpolated with the shape functions, and the qp_* fields that
 /// point_fields() selects; field data "schema" as for the mesh.

@@ -1087,9 +1087,8 @@ public:
     /// step when commit_rule() is true.
     ///
     /// \tparam Obs  type with on_start(const ModelType&), on_step(const solve::StepEvent&,
-    ///              const ModelType&) and on_end(const ModelType&), such as
-    ///              solve::CompositeObserver or solve::DynamicObserverList (checked at compile
-    ///              time)
+    ///              const ModelType&) and on_end(const ModelType&), such as solve::Observers
+    ///              or solve::ObserverList (checked at compile time)
     /// \param obs   observer, kept by reference; it must outlive the analysis or the next
     ///              set_observer call (not checked)
     template <typename Obs>

@@ -82,7 +82,7 @@ struct MITC4Fixture {
 
 struct MITC9Fixture {
     // 9 nodes for a 1×1 unit square on the z=0 plane
-    // LagrangianCell<3,3> ordering: tensor product {-1,0,+1}×{-1,0,+1}
+    // geom::LagrangeCell<3, 3> node order: tensor product (-1, 0, +1) × (-1, 0, +1).
     // Mapped to physical: [0,1]×[0,1]
     fall_n::Node<3> n0{0, 0.0, 0.0, 0.0}; // (-1,-1) → (0,0)
     fall_n::Node<3> n1{1, 0.5, 0.0, 0.0}; // ( 0,-1) → (0.5,0)

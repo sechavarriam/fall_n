@@ -188,7 +188,7 @@ struct GeneticRecombination {
 /// population. With `CulturalOptions::influence_rate = 0` the cultural loop becomes
 /// random search with the same initial sample, elitist slot and evaluations per
 /// generation as a cultural run, so the two compare at equal budget. A nonzero rate lets
-/// the belief space steer part of the offspring and the run is then no longer a baseline.
+/// the belief space steer part of the offspring, and the run is then not a baseline.
 /// Setting the rate to zero is up to the caller.
 struct RandomSearch {
     /// Traits of an individual drawn uniformly from the population.

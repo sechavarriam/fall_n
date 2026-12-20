@@ -223,7 +223,7 @@ TEST_CASE("uniform random model is a weaker baseline with the same budget")
     cfg.seed = 4242;
 
     // Random search needs the belief space silent, otherwise part of the
-    // offspring is steered and the run is no longer a baseline.
+    // offspring is steered and the run is not a baseline.
     fall_n::optim::CulturalOptions rnd_cfg = cfg;
     rnd_cfg.influence_rate = 0.0;
     const fall_n::optim::Result rnd =

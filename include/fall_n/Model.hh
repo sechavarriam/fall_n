@@ -80,7 +80,7 @@ namespace fall_n {
 
 /// Copy of the solved state of a model without PETSc handles or Eigen types.
 ///
-/// Model::capture_state fills it: the displacement of every node and the stress and strain of
+/// Model::snapshot fills it: the displacement of every node and the stress and strain of
 /// every integration point, in Voigt order. It is a plain value, copyable and movable, and it
 /// does not depend on the material or kinematic policy of the model, so a ModelState<3> taken
 /// from one model can be read by code that builds another. No member of Model reads it back.
@@ -98,7 +98,7 @@ struct ModelState {
         std::size_t node{};
         /// The first dim displacement components of the node, its translations [L].
         std::array<double, dim> displacement{};
-        /// Velocity of the node [L/T]; capture_state leaves it zero.
+        /// Velocity of the node [L/T]; Model::snapshot leaves it zero.
         std::array<double, dim> velocity{};
     };
 
@@ -760,8 +760,8 @@ public:
         flush_prescribed();
     }
 
-    /// Changes the value of a constrained degree of freedom without assembling prescribed();
-    /// call flush_prescribed once after the last edit.
+    /// Changes the value of a constrained degree of freedom without assembling prescribed().
+    /// Call flush_prescribed once after the last edit.
     ///
     /// For incremental control that moves several constrained degrees of freedom in one step.
     ///
@@ -1172,8 +1172,8 @@ public:
 
     /// Recomputes the strain of every material point from displacement(), without committing.
     ///
-    /// It calls update_strains(model) on every element that has it (the continuum element);
-    /// the others, the type-erased handles among them, are skipped. The analyses call it after
+    /// It calls update_strains(model) on every element that has it (the continuum element).
+    /// The others, the type-erased handles among them, are skipped. The analyses call it after
     /// a solve and restore() calls it, so that output reads the strains of the current u.
     void update_strains()
     {

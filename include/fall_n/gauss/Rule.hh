@@ -20,7 +20,7 @@ namespace fall_n::gauss {
 ///
 /// A type Q models Rule when these expressions are valid for a `std::size_t i`:
 /// - `Q::num_points`, the number of points, convertible to `std::size_t`. Every model declares
-///   it `static constexpr`, and ElementGeometry reads it as a constant expression.
+///   it `static constexpr`, and the holder of mesh::Cell reads it as a constant expression.
 /// - `Q::xi(i)`, the reference coordinates ξ_i of point i, convertible to
 ///   `std::span<const double>` with one entry per reference axis.
 /// - `Q::weight(i)`, the weight w_i of point i, convertible to `double`.
@@ -34,7 +34,7 @@ namespace fall_n::gauss {
 /// measure of the reference cell: 2^d on [−1, 1]^d (Legendre, Lobatto, Radau) and 1/D! on the
 /// unit D-simplex (SimplexRule, ConicalProduct).
 ///
-/// ElementGeometry constrains its integration strategy with this concept. It reads num_points
+/// The holder of mesh::Cell constrains its integration strategy with this concept. It reads num_points
 /// to size the integration points of an element and calls xi and weight to place and weigh
 /// them. The concept does not require the call operator that the models also provide.
 ///

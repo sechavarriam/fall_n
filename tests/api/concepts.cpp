@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Positive and negative cases of the named capability concepts: every concept that the library
-// tests in an `if constexpr` holds for a representative model and fails for a type without the
+// tests in an `if constexpr` holds for a typical model and fails for a type without the
 // member. A rename of a member then fails here at compile time instead of switching a branch
 // off. Non-template models assert their concepts at the end of their own headers; this file
-// covers the templates at representative instantiations, and mocks where the library has no
+// covers the templates at typical instantiations, and mocks where the library has no
 // model.
 
 #include <array>

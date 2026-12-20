@@ -98,8 +98,8 @@ inline void push(vtkDoubleArray* arr, const Eigen::Vector3d& value)
     arr->InsertNextTuple3(value[0], value[1], value[2]);
 }
 
-/// Regular grid of points in the natural coordinates (ξ, η) ∈ [−1, 1]² of a shell element,
-/// used to draw its mid-surface, faces and boundary.
+/// Regular grid of points in the natural coordinates (ξ, η) ∈ [−1, 1]² of a shell element, on
+/// which the exporter draws its mid-surface, faces and boundary.
 struct ShellGrid {
     /// Natural coordinates (ξ, η) of the grid points; point (i, j) has index j side + i, so ξ
     /// varies fastest [-].
@@ -446,8 +446,8 @@ BeamPoint reconstruct_beam_point(const ElementType& element,
 /// Implementation of FrameExporter for a model whose elements are all of one beam or shell
 /// type; FrameExporter derives from it and adds only the constructor defaults.
 ///
-/// The blocks carry only the arrays of the element family of the model (see FrameExporter);
-/// for a shell model the fibers block is empty_block(). Unlike the mixed-model exporter, it
+/// The blocks carry only the arrays of the element family of the model (see FrameExporter).
+/// For a shell model the fibers block is empty_block(). Unlike the mixed-model exporter, it
 /// does not check the array sizes before writing.
 ///
 /// \tparam ModelType             model whose element_type is one beam or shell type that
