@@ -2,7 +2,8 @@
 
 The stiffness symbols of N33 (K, K_T, K_0) read as words inside snake_case names. A
 template parameter that receives a policy is named <Role>Policy (D24); one that only
-selects a constitutive space is Space; a T suffix is still a finding.
+selects a constitutive space is Space; a T suffix is still a finding. A type declared
+outside namespace fall_n is a finding.
 """
 import pathlib
 import sys
@@ -34,6 +35,8 @@ def main():
     for name in ("MaterialPolicy", "BeamPolicy", "ShellPolicy", "MaterialT", "IntegratorT"):
         expect("N17" in rules("tparam", name), f"{name}: still a finding")
     expect("N6" in rules("concept", "StoragePolicy", "fall_n::mat"), "concept suffix Policy")
+    expect("GLOBAL" in rules("type", "KentParkState", "(global)"), "type outside fall_n")
+    expect("GLOBAL" not in rules("type", "KentParkState", "fall_n::mat"), "type inside fall_n")
 
     if failures:
         print("test_check: FAIL")

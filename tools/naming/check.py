@@ -465,6 +465,8 @@ def check(kind: str, name: str, scope: str):
             yield "N22", "macro without FALL_N_ prefix"
         return
 
+    if scope == "(global)" and kind in ("type", "enum", "concept", "alias", "global"):
+        yield "GLOBAL", "declared outside namespace fall_n"
     if len(name) > hard:
         yield "LEN", f"{len(name)} > {hard}"
     elif len(name) > soft:
