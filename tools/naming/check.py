@@ -381,8 +381,18 @@ class Scanner:
             return
         if p >= 2 and toks[p - 2] in ("operator", "~", ".", "->", "=", "return", ","):
             return
-        if p >= 2 and toks[p - 2] == "::" and p >= 3 and toks[p - 3] == name:
-            return                                   # out-of-class constructor
+        if p >= 3 and toks[p - 2] == "::":
+            k = p - 3
+            if toks[k] == ">":                       # Name<Args>::Name(
+                depth = 0
+                while k >= 0:
+                    depth += {">": 1, "<": -1}.get(toks[k], 0)
+                    if depth == 0:
+                        break
+                    k -= 1
+                k -= 1
+            if k >= 0 and toks[k] == name:
+                return                               # out-of-class constructor
         cls = [f[1] for f in frames if f[0] == "class"]
         if cls and name == cls[-1]:
             return                                   # constructor
@@ -518,7 +528,8 @@ def check(kind: str, name: str, scope: str):
             yield "CASE", "functions are snake_case"
         if name.startswith("get_"):
             yield "N9", "accessor with get_"
-        if set(lower) & BACKEND_WORDS and "petsc" not in scope:
+        parts = set(scope.split("::"))
+        if "petsc" not in parts and (set(lower) & BACKEND_WORDS) - parts:
             yield "N7", "backend name in a function name"
     elif kind in ("field", "enumerator", "global"):
         if not snake(name) and not (numeric and kind == "field"):
@@ -618,7 +629,7 @@ def main(argv=None) -> int:
                 findings.append(Finding(rel, line, kind, name, scope, rule, detail))
         # N21: one main type per header, named like the file
         if f.suffix == ".hh":
-            types = [d[1] for d in sc.decls if d[0] in ("type", "enum", "concept")]
+            types = [d[1] for d in sc.decls if d[0] in ("type", "enum", "concept", "alias")]
             if types and f.stem not in types and not f.stem.islower():
                 findings.append(Finding(rel, 1, "file", f.stem, "", "N21",
                                         "file not named after a type it declares"))

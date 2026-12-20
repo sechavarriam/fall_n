@@ -43,6 +43,10 @@ def main():
     expect("long_continued_name_" not in [t for t, _ in tokens], "macro continuation is not code")
     expect([m for m, _ in macros] == ["FALL_N_CHECK"], "macro name is read")
 
+    expect("N7" not in rules("function", "make_vtk_array", "fall_n::io::vtk"), "vtk inside io::vtk")
+    expect("N7" in rules("function", "make_vtk_array", "fall_n::io"), "vtk outside io::vtk")
+    expect("N7" not in rules("function", "setup_ksp", "fall_n::petsc"), "ksp inside petsc is a word of petsc")
+
     if failures:
         print("test_check: FAIL")
         for f in failures:
