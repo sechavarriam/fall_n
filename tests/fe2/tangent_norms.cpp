@@ -166,7 +166,7 @@ run_case(const BenchmarkCase& load_case, double width, double height, double tol
 // change it about as much as it changes the finite-difference tangent. The host is
 // linear elastic: with the Ko-Bathe concrete its secant tangent differs from the
 // finite-difference one by more than the bond-slip change, and comparing the
-// changes no longer cancels that gap.
+// changes would not cancel that gap.
 TEST_CASE("the condensed tangent follows the bond-slip coupling law")
 {
     constexpr double width = 0.30;

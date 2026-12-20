@@ -109,11 +109,11 @@ enum class Seed {
 ///
 /// The analysis is configured once, at construction, by AnalysisOptions (options()). step()
 /// advances one macro step in the mode AnalysisOptions::coupling:
-/// - before AnalysisOptions::start_step, or without sites, the macro solver steps alone;
+/// - before AnalysisOptions::start_step, or without sites, the macro solver steps alone.
 /// - Coupling::one_way: a macro step with no injected law, then every local model at the macro
-///   state reached; nothing returns to the macro model (step_one_way_);
+///   state reached. Nothing returns to the macro model (step_one_way_).
 /// - Coupling::lagged: a macro step with the laws of the previous step, then every local model,
-///   whose responses become the laws of the next step (perform_lagged_feedback_);
+///   whose responses become the laws of the next step (perform_lagged_feedback_).
 /// - Coupling::two_way: a staggered fixed point between the macro step and the local models,
 ///   accepted by the Tolerances AnalysisOptions::rtol, with a fallback regime when it fails
 ///   (step_two_way_).
@@ -137,7 +137,7 @@ enum class Seed {
 /// TSSetErrorIfStepFails is on (the PETSc default); the analysis does not catch it.
 ///
 /// Deviation from [FeyelChaboche2000_FE2]: the local model is a domain of the size of the member
-/// driven by the kinematics of the beam, not a representative volume driven by the strain of one
+/// driven by the kinematics of the beam, not an RVE driven by the strain of one material
 /// point, and the two scales are coupled by a staggered fixed point over whole macro steps, not
 /// by a local solve inside every macro Newton iteration.
 ///
@@ -1403,7 +1403,7 @@ private:
     /// last iteration otherwise), else "staggered_macro_failed_advanced_with_last_feedback" after
     /// a staggered macro failure, else "max_iterations_advanced_with_last_feedback". The labels
     /// say last_feedback also when the laws were cleared. feedback is last_accepted or cleared
-    /// for the law of the macro step, or current once evolve_locals refreshed the feedback;
+    /// for the law of the macro step, or current once evolve_locals refreshed the feedback, and
     /// hybrid.retried records the retry. force_jump =
     /// max_force_gap_(last iterate, accepted feedback), +∞ without feedback.
     ///
@@ -1474,7 +1474,7 @@ private:
             const auto filter_base = filter_baseline_(active_predictor, success_baseline);
             filter_predictor_(active_predictor, filter_base);
             // One macro solve from the stored checkpoint with `candidate` injected: step_until(t₁)
-            // in steps of `requested_increment` with the step-size interface, else one step().
+            // in steps of `cut_increment` with the step-size interface, else one step().
             auto try_macro_step = [&](const std::vector<SectionResponse>& candidate,
                                       double cut_increment) -> bool {
                 macro_solver_->restore(macro_checkpoint);

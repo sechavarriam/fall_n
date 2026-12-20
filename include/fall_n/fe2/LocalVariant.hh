@@ -190,8 +190,8 @@ public:
     /// Holds a small-strain continuum local model.
     ///
     /// \param model   local model, moved in
-    /// \param family  family label, continuum_kobathe_hex20 or continuum_kobathe_hex27 after the
-    ///                cells of the model (not checked)
+    /// \param family  family label, continuum_hex20 or continuum_hex27 after the cells of the
+    ///                model (not checked)
     LocalVariant(ContinuumLocal<> model, LocalFamily family)
         : model_{std::move(model)}, family_{family}, kinematics_{CellKinematics::small_strain}
     {

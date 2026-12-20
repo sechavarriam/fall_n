@@ -113,8 +113,8 @@ public:
         Eigen::Matrix<double, 6, 6> tangent{Eigen::Matrix<double, 6, 6>::Zero()};
         /// Finite-difference steps h_j; zero for the condensed route.
         std::array<double, 6> perturbation_sizes{};
-        /// Column j was formed (condensed: transfer column nonzero and the column finite;
-        /// finite differences: at least one perturbed solve converged).
+        /// Column j was formed. Condensed route: the transfer column is nonzero and finite.
+        /// Finite differences: at least one perturbed solve converged.
         std::array<bool, 6> column_valid{};
         /// Condensed: same as column_valid. Finite differences: column j used central
         /// differences.

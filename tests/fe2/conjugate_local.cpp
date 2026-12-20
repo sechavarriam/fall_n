@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // =============================================================================
-//  Downscaling wrapper of the local model (CAMP-F1.7, tests T1, T3 and T4)
+//  Downscaling wrapper of the local model (checks T1, T3 and T4)
 // =============================================================================
 //
-//  ConjugateDownscalingLocalModel wraps a local model of the FE2 loop and
+//  fe2::ConjugateLocal wraps a local model of the FE2 loop and
 //  selects the downscaling operator at run time: kinematic (the macro section
 //  planes go through unchanged) or dual (the macro moment is controlled and
 //  the curvature M / D_hat is imposed with the bounded local secant).
@@ -13,16 +13,16 @@
 //  T1  Wrapper over local models without PETSc. Shut-off equal to the wrapped
 //      model, consistent dual equal to kinematic, dual with a macro of half
 //      the stiffness that returns the macro moment, bounds of the secant, and
-//      a secant that is reverted on restore and promoted only on commit.
-//      Includes the real two-way loop (MultiscaleAnalysis) with a test macro
+//      a secant that is reverted on restore and updated only on commit.
+//      Includes the real two-way loop (fe2::Analysis) with a test macro
 //      solver.
 //  T3  Algebra of the face-B remap. A zero shift is identical bit for bit,
 //      and the sign of the translation correction is fixed against the
 //      displacement field imposed by the boundary conditions.
 //  T4  Identity of the sectional work recorder with an elastic wrapped model.
 //
-//  The first include is the new header, without a precompiled header, to
-//  check that it stands on its own.
+//  The first include is the header under test, without a precompiled header,
+//  to check that it stands on its own.
 //
 // =============================================================================
 

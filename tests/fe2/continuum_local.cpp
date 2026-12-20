@@ -338,7 +338,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "mode-specific homogenized responses")
         {"bend_y", Eigen::Vector3d::Zero(), Eigen::Vector3d{0.0, 1.0e-4, 0.0}, 1, 1, 1.05},
         {"bend_z", Eigen::Vector3d::Zero(), Eigen::Vector3d{0.0, 0.0, 1.0e-4}, 2, 2, 1.05},
         // Shear at 5e-5: the octahedral tau_o (Eq. 2b) brings the cracking
-        // onset forward in pure shear, and at 1e-4 the case is no longer elastic.
+        // onset forward in pure shear, and at 1e-4 the case leaves the elastic range.
         {"shear_y", Eigen::Vector3d{0.0, 5.0e-5, 0.0}, Eigen::Vector3d::Zero(), 3, 3, 2.0},
         {"shear_z", Eigen::Vector3d{0.0, 0.0, 5.0e-5}, Eigen::Vector3d::Zero(), 4, 4, 2.0},
         {"torsion", Eigen::Vector3d::Zero(), Eigen::Vector3d{1.0e-4, 0.0, 0.0}, 5, 5, 2.0},
@@ -728,7 +728,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator matches forced finite differ
     // The amplitude must stay well inside the elastic domain
     // (eps_cr ~ ft/E ~ 1e-4 with fc=30, and the octahedral tau_o of Eq. 2b
     // brings the onset forward in shear). At the onset the FD probes cross
-    // the branch switch and the gap to the condensation no longer measures
+    // the branch switch and the gap to the condensation does not measure
     // the linearization (0.39 against 9e-15 when elastic).
     const auto ek = make_ek(0, Eigen::Vector3d{5.0e-5, 1.25e-5, -0.75e-5},
                             Eigen::Vector3d{1.0e-5, 0.5e-5, -0.75e-5});

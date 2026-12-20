@@ -3,13 +3,14 @@
 
 // Symmetric part and spectral floor of the 6 x 6 section tangent of the two-scale coupling.
 //
-// Both operations used to be written as in-place Eigen assignments whose lazy expressions
-// read entries already overwritten: the "symmetric" tangent kept half of its skew part in
-// the upper triangle, and the spectral floor reached only half of the upper triangle. The
-// floor also compared eigenvalues of a tangent whose entries carry different units. The
-// checks below hold for the functions in SectionTangentAlgebra.hh: they evaluate into new
-// matrices, and the floor acts on the tangent scaled by the stiffness of each component,
-// so a change of units (resultants and strains kept work-conjugate) changes nothing.
+// Written as in-place Eigen assignments, both operations would read entries that their lazy
+// expressions had already overwritten: the "symmetric" tangent would keep half of its skew
+// part in the upper triangle, and the spectral floor would reach only half of the upper
+// triangle. A floor on the eigenvalues of a tangent whose entries carry different units
+// would also depend on the units. The checks below hold for the functions of
+// fe2/tangent_floor.hh: they evaluate into separate matrices, and the floor acts on the
+// tangent scaled by the stiffness of each component, so a change of units (resultants and
+// strains kept work-conjugate) changes nothing.
 
 #include "doctest.h"
 

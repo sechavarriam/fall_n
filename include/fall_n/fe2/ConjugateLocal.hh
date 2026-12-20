@@ -518,10 +518,10 @@ struct WorkIncrement {
 /// Secant bookkeeping of the dual map.
 ///
 /// Part of the checkpoint: a staggered iteration that restores the step-start checkpoint solves
-/// again with the secants of the last accepted step, and the secants are promoted only when the
-/// trial state is committed.
+/// again with the secants of the last accepted step, and the secants change only when the trial
+/// state is committed.
 struct DualState {
-    double secant_stiffness{0.0};    ///< D̂ in force, promoted on commit [F·L²]
+    double secant_stiffness{0.0};    ///< D̂ in force, updated on commit [F·L²]
     double trial_curvature{0.0};     ///< curvature imposed by the last solve [1/L]
     double trial_moment{0.0};        ///< local M_y at the station after that solve [F·L]
     bool has_trial_curvature{false}; ///< trial_curvature belongs to a solve not committed yet
@@ -532,7 +532,7 @@ struct DualState {
     double committed_moment{0.0};    ///< M_c, last accepted local moment [F·L]
     double prior_curvature{0.0};     ///< κ_cc, accepted curvature before κ_c [1/L]
     int num_commits{0};              ///< accepted solves, counted up to 2
-    double delta_stiffness{0.0};     ///< D_Δ in force, promoted on commit [F·L²]
+    double delta_stiffness{0.0};     ///< D_Δ in force, updated on commit [F·L²]
     double moment_scale{0.0};        ///< largest |M_macro| handed down so far [F·L]
 };
 
@@ -549,7 +549,7 @@ struct DualState {
 /// through it (work()). With Downscaling::dual the macro moment M_y is controlled: before each
 /// solve the wrapper infers a curvature from M_y (DualForm), moves face B to it (remap_faces)
 /// and drives the wrapped model with the remapped faces, face A staying where the macro scale
-/// put it. The secants live in the checkpoint and are promoted when the trial state is
+/// put it. The secants live in the checkpoint and are updated when the trial state is
 /// committed (commit).
 ///
 /// fe2::Analysis detects optional capabilities of a local model with requires-expressions.

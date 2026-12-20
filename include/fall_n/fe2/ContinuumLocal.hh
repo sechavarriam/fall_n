@@ -1281,7 +1281,7 @@ public:
     void set_tangent_mode(TangentMode mode) noexcept { options_.tangent.mode = mode; }
 
     /// Callback that receives the element container of the model, concrete cells first and then
-    /// the truss bars, to inject macro material history (for example inject_material_state).
+    /// the truss bars, to inject macro material history.
     using callback_type = std::function<void(typename MixedModel::container_type&)>;
 
     /// Registers the callback that the first solve_step calls once, after the model and the
@@ -1403,9 +1403,10 @@ public:
     ///  - a sub-stepped solve keeps its accepted sub-steps committed and rolls back only the
     ///    failed remainder;
     ///  - the first ramp keeps its converged increments and the model counts as built.
-    /// The failure is reported, not thrown: SolveReport::converged is false, ::progress is the
-    /// fraction of the step reached (0 for a failed full step), ::failure and ::reason give the
-    /// cause, and the caller may restore a checkpoint.
+    /// The failure is reported, not thrown: SolveReport::converged is false,
+    /// SolveReport::progress is the fraction of the step reached (0 for a failed full step),
+    /// SolveReport::failure and SolveReport::reason give the cause, and the caller may restore
+    /// a checkpoint.
     ///
     /// \return report of the solve: route, convergence, iterations, residual, sub-steps, cuts,
     ///         rescues, reached fraction, failure data, averages and crack counts
@@ -1440,8 +1441,9 @@ public:
     /// Closes an accepted macro step: collects the crack data, writes VTK when scheduled and
     /// advances the step count.
     ///
-    /// VTK is written, and the detailed crack records kept, when vtk_interval() > 0 and the step
-    /// count is a multiple of it; the crack summary is refreshed every call.
+    /// VTK is written, and the detailed crack records kept, when the VTK interval of the options
+    /// (VtkOptions::interval) is > 0 and the step count is a multiple of it. The crack summary is
+    /// refreshed every call.
     ///
     /// \param time  time of the macro step, as the analysis counts it, written in the VTK series
     void finish_step(double time)

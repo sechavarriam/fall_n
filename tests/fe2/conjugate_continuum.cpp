@@ -2,13 +2,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // =============================================================================
-//  Dual operator on the real evolver (CAMP-F1.7, dual half of T2)
+//  Dual operator on the real evolver (dual half of check T2)
 // =============================================================================
 //
-//  The test plan asked in T2 that, with the real evolver in the elastic range
-//  and pure bending, the kinematic and the dual downscaling agree to the
-//  solver tolerance. That half could not run until the wrapper existed. Here
-//  it runs with a 0.4 m span:
+//  Check T2: with the real evolver in the elastic range and pure bending, the
+//  kinematic and the dual downscaling agree to the solver tolerance. This file
+//  holds the dual half, with a 0.4 m span:
 //
 //    1. Kinematic through the wrapper: pure bending about y. The face-B shear
 //       must be negligible, which is what fixes the sign of the translation
@@ -16,7 +15,7 @@
 //    2. Dual with the measured elastic secant and the moment of step 1: it
 //       matches the kinematic operator.
 //    3. Dual with half that moment: the local model returns half, stays in
-//       pure bending, and the secant is promoted on commit and reverted on
+//       pure bending, and the secant is updated on commit and reverted on
 //       restoring the checkpoint (which here carries PETSc vectors).
 //
 // =============================================================================

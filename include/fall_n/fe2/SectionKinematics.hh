@@ -394,9 +394,12 @@ boundary_values(const SectionKinematics& kin,
 /// fields describe the bars of a reinforced block; fe2::Coordinator reads the geometry and the
 /// bars, and the steel law reaches the local model through its own setter.
 struct LocalSpec {
-    double width;   ///< extent of the block along its x axis (beam z) [L]
-    double height;  ///< extent of the block along its y axis (beam y) [L]
-    int nx, ny, nz; ///< number of cells along block x, y and z [-], positive
+    double width;  ///< extent of the block along its x axis (beam z) [L]
+    double height; ///< extent of the block along its y axis (beam y) [L]
+    ///@{
+    /// Number of cells along block x, y and z [-], positive.
+    int nx, ny, nz;
+    ///@}
     /// Kind of hexahedral cell; it also sets the number of nodes of the bar cells.
     mesh::Hex hex_order = mesh::Hex::hex8;
     /// Exponent p of the grading of the cell levels along the axis [-]; 1 gives uniform cells

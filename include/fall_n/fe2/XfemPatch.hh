@@ -152,7 +152,7 @@ struct XfemPatchOptions {
         /// f_y, yield strength of the bars [F/L²], floored at 1; it only scales the
         /// yield_ratio array of the VTK output.
         double yield_strength{420.0};
-    } overlay{};
+    } overlay{}; ///< bars that only the VTK output draws
     /// Files and arrays of write_output; VtkOptions{} by default. interval and axes are not read.
     VtkOptions vtk{};
 };
@@ -1566,7 +1566,8 @@ private:
     /// \param cracks                 records to write
     /// \param grid                   grid of the patch, for the glyph size
     /// \param site_id                site id written to every cell
-    /// \param parent_element_id      macro element id written to every cell
+    /// \param element_id             macro element id written to every cell, in the
+    ///                               parent_element_id array
     /// \param min_abs_crack_opening  visibility threshold on the opening [L]
     /// \param visible_only           when true, the cracks that are not visible are skipped
     /// \param patch                  patch, for the global placement
@@ -1991,7 +1992,7 @@ private:
         }
     }
 
-    /// Rebuilds the model with the plane list `new_planes` and carries the state over.
+    /// Rebuilds the model with the plane list `rebuilt_planes` and carries the state over.
     ///
     /// Captures the state, rebuilds with initialize while keeping the plane
     /// records, restores the element states and the nodal values, puts back the samples, the

@@ -207,7 +207,7 @@ struct PatchSpec {
         /// Smallest distance between a candidate plane and an active plane of similar
         /// orientation, as a fraction of the smallest cell size [-]; negative counts as 0.
         double min_spacing_factor{0.25};
-    } automatic_planes{};
+    } automatic_planes{}; ///< activation of the automatic planes
     /// Exponent p of the longitudinal grading of the mesh [-]; XfemPatch uses max(1, p), so 1
     /// or less gives uniform cells.
     double bias_power{1.0};
@@ -248,7 +248,7 @@ struct PatchSpec {
         std::size_t section_point{0};
         /// Natural coordinate ξ ∈ [−1, 1] of that section point, recorded for the output [-].
         double xi{0.0};
-    } output{};
+    } output{}; ///< placement of the VTK output
 };
 
 /// Boundary sample of a patch: the macro state of its site at one pseudo-time, in the form that

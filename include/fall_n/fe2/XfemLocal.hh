@@ -389,7 +389,7 @@ public:
 
     /// Sets the step rule and the tolerances of the finite-difference tangent.
     ///
-    /// \param settings  finite-difference options
+    /// \param fd_options  finite-difference options
     void set_fd_tangent(FdTangentOptions fd_options) noexcept { fd_options_ = fd_options; }
 
     /// Policy of the adaptive sub-step plan, given to the constructor.

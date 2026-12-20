@@ -84,7 +84,7 @@ struct RuntimeOptions {
 
         /// Memberwise equality.
         [[nodiscard]] bool operator==(const Triggers&) const = default;
-    } triggers{};
+    } triggers{}; ///< thresholds of the activation metric
 
     /// Memberwise equality.
     [[nodiscard]] bool operator==(const RuntimeOptions&) const = default;
