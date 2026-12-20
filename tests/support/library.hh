@@ -144,7 +144,7 @@
 #include <fall_n/fe2/ContinuumLocal.hh>
 #include <fall_n/fe2/detail/average.hh>
 #include <fall_n/fe2/LocalModel.hh>
-#include <fall_n/rc/detail/LocalMaterialDefaults.hh>
+#include <fall_n/rc/detail/KoBatheConcrete.hh>
 
 #include <fall_n/util/Timer.hh>
 #include <fall_n/bc/Cyclic.hh>

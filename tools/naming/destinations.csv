@@ -132,7 +132,7 @@ materials/SectionConstitutiveSnapshot.hh,mat/SectionSnapshot.hh,mat,public
 materials/Strain.hh,mat/Strain.hh,mat,public
 materials/Stress.hh,mat/Stress.hh,mat,public
 materials/SubmodelMaterialFactory.hh,rc/detail/LocalMaterialFactory.hh,rc,detail
-materials/SubmodelMaterialFactoryDefaults.hh,rc/detail/LocalMaterialDefaults.hh,rc,detail
+materials/SubmodelMaterialFactoryDefaults.hh,rc/detail/KoBatheConcrete.hh,rc,detail
 materials/VoigtVector.hh,mat/VoigtVector.hh,mat,public
 materials/beam/BeamGeneralizedStrain.hh,mat/BeamStrain.hh,mat,public
 materials/beam/BeamSectionForces.hh,mat/BeamResultants.hh,mat,public

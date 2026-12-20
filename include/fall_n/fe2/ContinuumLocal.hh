@@ -42,7 +42,7 @@
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
-#include <fall_n/rc/detail/LocalMaterialDefaults.hh>
+#include <fall_n/rc/detail/KoBatheConcrete.hh>
 
 #include <fall_n/fe2/detail/ReactionHomogenizer.hh>
 #include <fall_n/fe2/detail/average.hh>

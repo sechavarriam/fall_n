@@ -116,5 +116,5 @@ is the one helper in millimetres. A metre/mm confusion is a 1000× error.
 The two-scale analysis lives in `include/fall_n/fe2/` (CMake target `fall_n::fall_n`).
 A continuum local model takes its materials as values, `fe2::Materials`: a concrete
 and a steel prototype that every element copies. The Ko–Bathe/Menegotto reference
-defaults are built in `include/fall_n/rc/detail/LocalMaterialDefaults.hh`, and any
+defaults are built in `include/fall_n/rc/detail/KoBatheConcrete.hh`, and any
 other `Material` of the same space takes their place.

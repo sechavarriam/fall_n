@@ -19,7 +19,7 @@
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/Strain.hh>
-#include <fall_n/rc/detail/LocalMaterialDefaults.hh>
+#include <fall_n/rc/detail/KoBatheConcrete.hh>
 
 namespace fe2 = fall_n::fe2;
 namespace io = fall_n::io;
