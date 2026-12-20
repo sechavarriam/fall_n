@@ -214,7 +214,7 @@ TEST_CASE("linear isotropic hardening") {
     fall_n::mat::LinearIsotropicHardening hard{sigma_y0, H};
 
     // Initial state (zero plastic strain): yield stress σ_y0 and modulus H
-    IsotropicHardeningState state{};
+    fall_n::mat::IsotropicHardeningState state{};
     CHECK(std::abs(hard.yield_stress(state) - sigma_y0) < 1e-15);
     CHECK(std::abs(hard.modulus(state) - H) < 1e-15);
 
@@ -1208,7 +1208,7 @@ namespace {
 
 // Voce hardening, s_y = s_inf - (s_inf - s_0) exp(-delta ep), written for this test.
 struct VoceHardening {
-    using state_type = IsotropicHardeningState;
+    using state_type = fall_n::mat::IsotropicHardeningState;
 
     double s0{250.0e6};
     double s_inf{400.0e6};

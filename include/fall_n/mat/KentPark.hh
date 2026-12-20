@@ -20,6 +20,8 @@
 #include <fall_n/mat/Branch.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 
+namespace fall_n::mat {
+
 /// Committed history of one fall_n::mat::KentPark material point (a fiber or a component).
 ///
 /// Strain is positive in tension; every stress carries the sign of its strain. The stress depends
@@ -52,7 +54,6 @@ struct KentParkState {
     double sigma_t_max{0.0};
 };
 
-namespace fall_n::mat {
 
 /// Writes the branch and the history points of a KentParkState into an output snapshot.
 ///

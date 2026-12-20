@@ -11,6 +11,8 @@
 #include <fall_n/mat/detail/MaterialState.hh>
 #include <fall_n/mat/StateStorage.hh>
 
+namespace fall_n::mat::detail {
+
 /// Strain container of one material point, the storage_type of mat::Instance.
 ///
 /// Forwards every member of MaterialState, the optional ones included, so its interface is the
@@ -161,12 +163,14 @@ public:
 
 /// ConstitutiveState that keeps the last value (fall_n::mat::LastStrain).
 template <typename S>
-using CommittedConstitutiveState = ConstitutiveState<fall_n::mat::LastStrain, S>;
+using LastStorage = ConstitutiveState<fall_n::mat::LastStrain, S>;
 
 /// ConstitutiveState that keeps every value (fall_n::mat::HistoryState).
 template <typename S>
-using HistoryConstitutiveState = ConstitutiveState<fall_n::mat::HistoryState, S>;
+using HistoryStorage = ConstitutiveState<fall_n::mat::HistoryState, S>;
 
 /// ConstitutiveState with a trial value next to the committed one (fall_n::mat::TrialStrain).
 template <typename S>
-using TrialCommittedConstitutiveState = ConstitutiveState<fall_n::mat::TrialStrain, S>;
+using TrialStorage = ConstitutiveState<fall_n::mat::TrialStrain, S>;
+
+}  // namespace fall_n::mat::detail

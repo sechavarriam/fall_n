@@ -11,7 +11,7 @@ namespace fall_n_test::mat_rejects {
 
 // sigma_y = s_inf - (s_inf - s_0) exp(-b eps_bar_p), with s_0 = 1, s_inf = 2 and b = 10.
 struct SaturatingHardening {
-    using state_type = IsotropicHardeningState;
+    using state_type = fall_n::mat::IsotropicHardeningState;
 
     [[nodiscard]] double yield_stress(const state_type& state) const
     {

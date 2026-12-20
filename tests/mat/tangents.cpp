@@ -683,7 +683,7 @@ TEST_CASE("Ko-Bathe tangents: consistent without cracks, secant with them")
     // symmetric and positive definite where the point flows, where it is not.
     model.set_material_tangent_mode(fall_n::mat::Tangent::secant);
     check_exact(model, {uncracked[4], uncracked[5]}, h, floor);
-    const KoBatheState3D virgin{};
+    const fall_n::mat::KoBatheState3D virgin{};
     const auto C_flow = model.tangent(kinematic<fall_n::mat::Strain<6>>(crushed), virgin);
     CHECK(asymmetry(C_flow) <= kSymmetryTolerance);
     CHECK(positive_definite(C_flow));

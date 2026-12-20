@@ -18,6 +18,8 @@
 #include <fall_n/mat/Law.hh>
 
 
+namespace fall_n::mat {
+
 /// Committed history of one fall_n::mat::MenegottoPinto material point (a fiber or a bar).
 ///
 /// The active branch is the Menegotto–Pinto curve that starts at the reversal point (ε_r, σ_r)
@@ -63,7 +65,6 @@ struct MenegottoPintoState {
 };
 
 
-namespace fall_n::mat {
 
 /// Constants of the uniaxial steel law MenegottoPinto.
 ///

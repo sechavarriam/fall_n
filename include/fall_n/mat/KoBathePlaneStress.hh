@@ -21,6 +21,8 @@
 #include <fall_n/mat/Law.hh>
 #include <fall_n/Error.hh>
 
+namespace fall_n::mat {
+
 /// History variables of the plane-stress Ko–Bathe law, mat::KoBathePlaneStress.
 ///
 /// The type is declared in the global namespace.
@@ -31,7 +33,6 @@ struct KoBatheState {
     double eps_zz{0.0};
 };
 
-namespace fall_n::mat {
 
 /// Writes the fields of a plane-stress Ko–Bathe state into a field snapshot, as those of its 3D
 /// history.

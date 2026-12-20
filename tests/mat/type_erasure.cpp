@@ -24,8 +24,8 @@ static_assert(std::same_as<fall_n::mat::LastStrain<fall_n::mat::Strain<6>>, fall
 static_assert(std::same_as<fall_n::mat::HistoryTrackedInelasticMaterial<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>>,
                            fall_n::mat::HistoryTrackingConstitutiveSite<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>>>);
 static_assert(fall_n::mat::detail::HistoryBuffer<fall_n::mat::detail::RingBuffer<fall_n::mat::Strain<6>, 2>, fall_n::mat::Strain<6>>);
-static_assert(std::same_as<CommittedConstitutiveState<fall_n::mat::Strain<6>>,
-                           ConstitutiveState<fall_n::mat::LastStrain, fall_n::mat::Strain<6>>>);
+static_assert(std::same_as<fall_n::mat::detail::LastStorage<fall_n::mat::Strain<6>>,
+                           fall_n::mat::detail::ConstitutiveState<fall_n::mat::LastStrain, fall_n::mat::Strain<6>>>);
 static_assert(fall_n::mat::StressUpdate<fall_n::mat::ElasticConstitutiveIntegrator,
                                            fall_n::mat::ContinuumIsotropicElasticMaterial>);
 static_assert(fall_n::mat::StressUpdate<fall_n::mat::EmbeddedInelasticConstitutiveIntegrator,
@@ -549,15 +549,15 @@ TEST_CASE("constitutive state storage policies") {
             .finished());
 
     {
-        CommittedConstitutiveState<fall_n::mat::Strain<6>> state;
+        fall_n::mat::detail::LastStorage<fall_n::mat::Strain<6>> state;
         state.push(eps_a);
         state.push(eps_b);
-        // CommittedConstitutiveState must expose the latest committed value
+        // LastStorage must expose the latest committed value
         CHECK(approx_equal(state.current().components(), eps_b.components()));
     }
 
     {
-        MaterialState<fall_n::mat::LastStrain, fall_n::mat::Strain<6>> state;
+        fall_n::mat::detail::MaterialState<fall_n::mat::LastStrain, fall_n::mat::Strain<6>> state;
         state.push(eps_a);
         state.push(eps_b);
         // CommittedState must keep only the latest committed/current value
@@ -565,14 +565,14 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        HistoryConstitutiveState<fall_n::mat::Strain<6>> history;
+        fall_n::mat::detail::HistoryStorage<fall_n::mat::Strain<6>> history;
         history.push(eps_a);
         history.push(eps_b);
-        // HistoryConstitutiveState must preserve the full explicit history
+        // HistoryStorage must preserve the full explicit history
         CHECK(history.size() == 2);
-        // HistoryConstitutiveState must preserve logical oldest-to-newest indexing
+        // HistoryStorage must preserve logical oldest-to-newest indexing
         CHECK(approx_equal(history[0].components(), eps_a.components()));
-        // HistoryConstitutiveState latest slot must equal the latest committed sample
+        // HistoryStorage latest slot must equal the latest committed sample
         CHECK(approx_equal(history[1].components(), eps_b.components()));
     }
 
@@ -608,7 +608,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        MaterialState<fall_n::mat::StrainRing<2>::template store_type, fall_n::mat::Strain<6>> state;
+        fall_n::mat::detail::MaterialState<fall_n::mat::StrainRing<2>::template store_type, fall_n::mat::Strain<6>> state;
 
         fall_n::mat::Strain<6> eps_c;
         eps_c.set_strain(
@@ -628,19 +628,19 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        TrialCommittedConstitutiveState<fall_n::mat::Strain<6>> state;
-        // TrialCommittedConstitutiveState must start without a staged trial state
+        fall_n::mat::detail::TrialStorage<fall_n::mat::Strain<6>> state;
+        // TrialStorage must start without a staged trial state
         CHECK(!state.has_trial());
         state.push(eps_a);
-        // TrialCommittedConstitutiveState update must stage a trial value
+        // TrialStorage update must stage a trial value
         CHECK(state.has_trial());
         state.commit();
-        // TrialCommittedConstitutiveState commit_trial must promote the staged value
+        // TrialStorage commit_trial must promote the staged value
         CHECK(approx_equal(state.committed().components(), eps_a.components()));
     }
 
     {
-        MaterialState<fall_n::mat::TrialStrain, fall_n::mat::Strain<6>> state;
+        fall_n::mat::detail::MaterialState<fall_n::mat::TrialStrain, fall_n::mat::Strain<6>> state;
         // TrialCommittedState must start without a staged trial state
         CHECK(!state.has_trial());
 

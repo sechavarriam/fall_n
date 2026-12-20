@@ -121,7 +121,7 @@ int run() {
 
     // History to seed: the law advances an explicit state along 0 → 4 ε_y → 0, and the seeded
     // point receives a copy of it.
-    MenegottoPintoState history{};
+    fall_n::mat::MenegottoPintoState history{};
     for (const double eps : strain_path({4 * eps_y, 0.0}, eps_y / 10)) {
         steel_law.commit(history, Strain<1>{eps});
     }

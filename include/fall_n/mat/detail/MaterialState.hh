@@ -14,6 +14,8 @@
 #include <fall_n/mat/StateStorage.hh>
 
 
+namespace fall_n::mat::detail {
+
 /// Stores a value of type value_type through StateStoragePolicy and forwards its members.
 ///
 /// current, current_value_p and push are always present. empty, size, operator[], commit,
@@ -145,3 +147,5 @@ public:
     /// Policy built from s, moved in.
     explicit constexpr MaterialState(value_type&& s) : value_{std::move(s)} {}
 };
+
+}  // namespace fall_n::mat::detail

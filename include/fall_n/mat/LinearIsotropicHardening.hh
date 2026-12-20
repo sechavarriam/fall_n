@@ -9,6 +9,8 @@
 
 #include <fall_n/mat/YieldCriterion.hh>
 
+namespace fall_n::mat {
+
 /// State of an isotropic hardening law: the equivalent plastic strain ε̄ᵖ.
 ///
 /// The yield surface expands uniformly as ε̄ᵖ grows. Declared in the global namespace; the
@@ -19,7 +21,6 @@ struct IsotropicHardeningState {
 };
 
 
-namespace fall_n::mat {
 
 /// Linear isotropic hardening σ_y(ε̄ᵖ) = σ_y0 + H ε̄ᵖ, a bilinear uniaxial backbone.
 ///

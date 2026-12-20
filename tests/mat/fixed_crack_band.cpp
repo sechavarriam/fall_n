@@ -41,7 +41,7 @@ static_assert(
 
 TEST_CASE("pure compression reaches the peak without cracking") {
     const auto concrete = make_concrete();
-    auto alpha = FixedCrackBandConcrete3DState{};
+    auto alpha = fall_n::mat::FixedCrackBandState{};
 
     const auto peak_compression = make_strain(0.0, 0.0, -2.0e-3);
     const auto stress = concrete.stress(peak_compression, alpha);
@@ -57,7 +57,7 @@ TEST_CASE("pure compression reaches the peak without cracking") {
 TEST_CASE("tension cracks, degrades shear, closes and stores a second normal") {
     // The steps share the committed state, so they run in sequence.
     const auto concrete = make_concrete();
-    auto alpha = FixedCrackBandConcrete3DState{};
+    auto alpha = fall_n::mat::FixedCrackBandState{};
     const double eps_crack = concrete.cracking_strain();
     const double intact_shear_modulus = 30000.0 / (2.0 * (1.0 + 0.20));
 
@@ -107,7 +107,7 @@ TEST_CASE("tension cracks, degrades shear, closes and stores a second normal") {
 
 TEST_CASE("rotated tension follows the principal direction") {
     const auto concrete = make_concrete();
-    auto rotated_state = FixedCrackBandConcrete3DState{};
+    auto rotated_state = fall_n::mat::FixedCrackBandState{};
     const double e = 1.0e-3;
     const auto rotated = make_strain(0.5 * e, 0.5 * e, 0.0, 0.0, 0.0, e);
     const auto stress = concrete.stress(rotated, rotated_state);
@@ -126,7 +126,7 @@ TEST_CASE("rotated tension follows the principal direction") {
 TEST_CASE("exported crack k carries the opening along its own normal") {
     const auto concrete = make_concrete();
     const double eps_cr = concrete.cracking_strain();
-    auto alpha = FixedCrackBandConcrete3DState{};
+    auto alpha = fall_n::mat::FixedCrackBandState{};
 
     concrete.commit(alpha, make_strain(0.0, 0.0, 6.0 * eps_cr));
     concrete.commit(alpha, make_strain(3.0 * eps_cr, 0.0, 4.0 * eps_cr));
@@ -152,13 +152,13 @@ TEST_CASE("a second crack in an unstrained direction starts from the tensile str
     const double eps_cr = concrete.cracking_strain();
     const double y_peak = 20.0 * eps_cr;
 
-    auto alpha = FixedCrackBandConcrete3DState{};
+    auto alpha = fall_n::mat::FixedCrackBandState{};
     concrete.commit(alpha, make_strain(15.0 * eps_cr, 0.0, 0.0));
     concrete.commit(alpha, make_strain(y_peak, y_peak, 0.0, 0.0, 0.0, 2.0 * y_peak));
     REQUIRE(alpha.num_cracks == 1);
 
     const double eps_z = 1.01 * eps_cr;
-    auto virgin = FixedCrackBandConcrete3DState{};
+    auto virgin = fall_n::mat::FixedCrackBandState{};
     const double first = concrete.stress(make_strain(0.0, 0.0, eps_z), virgin)[2];
     REQUIRE(first > 0.98 * ft);
 
@@ -183,7 +183,7 @@ TEST_CASE("the history of the uncracked axes turns like a normal strain") {
     const double eps_cr = concrete.cracking_strain();
     const double y_peak = 20.0 * eps_cr;
 
-    auto alpha = FixedCrackBandConcrete3DState{};
+    auto alpha = fall_n::mat::FixedCrackBandState{};
     concrete.commit(alpha, make_strain(15.0 * eps_cr, 0.0, 0.0));
     concrete.commit(alpha, make_strain(y_peak, y_peak, 0.0, 0.0, 0.0, 2.0 * y_peak));
     REQUIRE(alpha.num_cracks == 1);

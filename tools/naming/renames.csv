@@ -5824,3 +5824,15 @@ w13b-core:18.1,W13b-core-1,local,Element,SolidElement,file:tests/kin/finite_stra
 w13b-core:18.2,W13b-core-1,local,Element,BeamElement,file:examples/rc_column_cyclic/main.cpp,code,example alias under using namespace fall_n; frees Element for fall_n::Element,yes
 w13b-core:18.3,W13b-core-1,local,Element,Chord,file:tests/kin/beam_corotational.cpp,code,test struct; frees Element for fall_n::Element,yes
 w13b-core:18,W13b-core-2,type,FEM_Element,fall_n::Element,fall_n::elem,comments,"root noun (D6, as FiniteElement in B8); 110 uses in 17 files; resolves N21 of Element.hh",yes
+w13b-mat:36,W13b-mat-1,type,CyclicCrackBandConcrete3DState,fall_n::mat::CyclicCrackBandState,,comments,"crack band counted as one term (Bazant-Oh), registered exception",yes
+w13b-mat:97,W13b-mat-1,type,FixedCrackBandConcrete3DState,fall_n::mat::FixedCrackBandState,,comments,"crack band counted as one term (Bazant-Oh), registered exception",yes
+w13b-mat:129,W13b-mat-1,type,KentParkState,fall_n::mat::KentParkState,,code,,yes
+w13b-mat:138,W13b-mat-1,type,KoBatheState3D,fall_n::mat::KoBatheState3D,,code,"KoBathe is one proper name (B6a), registered exception",yes
+w13b-mat:151,W13b-mat-1,type,KoBatheState,fall_n::mat::KoBatheState,,code,,yes
+w13b-mat:159,W13b-mat-1,type,IsotropicHardeningState,fall_n::mat::IsotropicHardeningState,,code,"literature term, registered exception (LEN?)",yes
+w13b-mat:163,W13b-mat-1,type,MenegottoPintoState,fall_n::mat::MenegottoPintoState,,code,the serialization tag fall_n::MenegottoPintoState:v1 is a string and stays,yes
+w13b-mat:201,W13b-mat-1,type,ConstitutiveState,fall_n::mat::detail::ConstitutiveState,,code,the header is mat/detail/,yes
+w13b-mat:215,W13b-mat-1,type,MaterialState,fall_n::mat::detail::MaterialState,,code,the header is mat/detail/,yes
+w13b-mat:204,W13b-mat-1,alias,CommittedConstitutiveState,fall_n::mat::detail::LastStorage,,comments,"named after its policy, as HistoryStorage, RingStorage and TrialStorage",yes
+w13b-mat:205,W13b-mat-1,alias,HistoryConstitutiveState,fall_n::mat::detail::HistoryStorage,,comments,,yes
+w13b-mat:207,W13b-mat-1,alias,TrialCommittedConstitutiveState,fall_n::mat::detail::TrialStorage,,comments,,yes

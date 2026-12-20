@@ -117,7 +117,7 @@ public:
     /// Tangent matrix D = ∂σ/∂ε of the law.
     using tangent_type          = typename Relation::tangent_type;
     /// Container of the stored strain, ConstitutiveState<StatePolicy, strain_type>.
-    using storage_type = ConstitutiveState<StatePolicy, strain_type>;
+    using storage_type = detail::ConstitutiveState<StatePolicy, strain_type>;
     /// Base that holds α for a driven law. Empty for any other law.
     using AlgorithmicStateHolderT =
         detail::StateHolder<Relation>;

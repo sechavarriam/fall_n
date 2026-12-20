@@ -40,7 +40,7 @@ constexpr std::string_view tag = "fall_n::MenegottoPintoState:v1";
 // Drives a macro steel fiber along a cyclic strain path and records its history.
 struct MacroFiberHistory {
     mat::MenegottoPinto steel{{.E = E, .fy = fy, .b = b}};
-    MenegottoPintoState state{};
+    mat::MenegottoPintoState state{};
     fe2::history::Key key = macro_site_key();
     std::vector<fe2::history::Sample> history;
 
@@ -81,7 +81,7 @@ TEST_CASE("last committed sample restores the macro steel state") {
     REQUIRE(last != nullptr);
     REQUIRE(!last->state.empty());
 
-    MenegottoPintoState restored{};
+    mat::MenegottoPintoState restored{};
     const bool restored_ok =
         fe2::history::restore(last->state, restored, tag);
     REQUIRE(restored_ok);
@@ -94,7 +94,7 @@ TEST_CASE("last committed sample restores the macro steel state") {
     const auto next = strain(-0.0018);
     auto macro_continued = macro.state;
     auto local_seeded = restored;
-    MenegottoPintoState virgin{};
+    mat::MenegottoPintoState virgin{};
     const double sigma_macro =
         macro.steel.stress(next, macro_continued).components();
     const double sigma_local =
@@ -121,12 +121,12 @@ TEST_CASE("seeded and virgin rebar at the first reversal after the transfer") {
     const auto packet = macro.packet();
     const auto* last = packet.last_committed();
     REQUIRE(last != nullptr);
-    MenegottoPintoState seeded{};
+    mat::MenegottoPintoState seeded{};
     REQUIRE(fe2::history::restore(last->state, seeded, tag));
 
     const auto next = strain(-0.0018);
     auto macro_continued = macro.state;
-    MenegottoPintoState virgin{};
+    mat::MenegottoPintoState virgin{};
     const double sigma_macro = macro.steel.stress(next, macro_continued).components();
     const double sigma_seeded = macro.steel.stress(next, seeded).components();
     const double sigma_virgin = macro.steel.stress(next, virgin).components();

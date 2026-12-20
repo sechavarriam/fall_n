@@ -23,12 +23,14 @@
 
 #include <Eigen/Dense>
 
+namespace fall_n::mat {
+
 /// Committed history of one fall_n::mat::CyclicCrackBand3D material point.
 ///
 /// Once the damage is positive the law records one rotating smeared crack. Its normal follows
 /// the direction of the largest principal strain while that strain is tensile and keeps its last
 /// direction otherwise.
-struct CyclicCrackBandConcrete3DState {
+struct CyclicCrackBandState {
     /// Voigt vector of six components.
     using Vec6 = Eigen::Matrix<double, 6, 1>;
 
@@ -72,19 +74,18 @@ struct CyclicCrackBandConcrete3DState {
     [[nodiscard]] double d() const noexcept { return damage; }
 };
 
-namespace fall_n::mat {
 
 /// Writes the damage, the smeared crack and the stress peaks into an output snapshot.
 ///
 /// \param s    committed state of one material point
 /// \param out  snapshot that receives damage, the crack fields and the fracture history
-inline void fields(const CyclicCrackBandConcrete3DState& s, FieldSnapshot& out)
+inline void fields(const CyclicCrackBandState& s, FieldSnapshot& out)
 {
     out.damage = s.damage;
     set_cracks(out, s);
     set_fracture_history(out, s.max_principal, s.max_shear, s.fracture_history_measure);
 }
-static_assert(FieldSource<CyclicCrackBandConcrete3DState>);
+static_assert(FieldSource<CyclicCrackBandState>);
 
 /// Tangent that CyclicCrackBand3D::tangent() returns.
 enum class CyclicCrackBandConcrete3DTangentMode {
@@ -192,14 +193,14 @@ public:
     /// 6×6 material tangent D [F/L²].
     using tangent_type = TangentMatrix<strain_type, stress_type>;
     /// Committed history of one material point.
-    using state_type = CyclicCrackBandConcrete3DState;
+    using state_type = CyclicCrackBandState;
     /// Constants of the law.
     using parameters_type = CrackBandParameters;
     /// Damage driver and tangent of the law.
     using options_type = CyclicCrackBand3DOptions;
 
     /// Storage of the last committed strain at a material point that holds this law.
-    using storage_type = CommittedConstitutiveState<strain_type>;
+    using storage_type = detail::LastStorage<strain_type>;
 
     /// Spatial dimension, three.
     static constexpr std::size_t dim = strain_type::dim;

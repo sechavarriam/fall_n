@@ -148,7 +148,6 @@ struct KoBathe3DCrackStabilization {
     }
 };
 
-}  // namespace fall_n::mat
 
 /// History variables of the 3D Ko–Bathe law, mat::KoBathe3D.
 ///
@@ -217,7 +216,6 @@ struct KoBatheState3D {
     }
 };
 
-namespace fall_n::mat {
 
 /// Writes the fields of a 3D Ko–Bathe state into a field snapshot.
 ///

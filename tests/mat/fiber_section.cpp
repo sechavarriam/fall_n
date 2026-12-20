@@ -581,7 +581,7 @@ TEST_CASE("steel with an external algorithmic state") {
     fall_n::mat::Strain<1> preload;
     preload.set_components(5.0 * fy / E);
 
-    MenegottoPintoState alpha{};
+    fall_n::mat::MenegottoPintoState alpha{};
     steel.commit(alpha, preload);
 
     // External state commit yields the explicit state
@@ -618,7 +618,7 @@ TEST_CASE("concrete with an external algorithmic state") {
     fall_n::mat::Strain<1> preload;
     preload.set_components(-0.003);
 
-    KentParkState alpha{};
+    fall_n::mat::KentParkState alpha{};
     concrete.commit(alpha, preload);
 
     // External state commit tracks compression envelope
