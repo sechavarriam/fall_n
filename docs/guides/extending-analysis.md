@@ -76,11 +76,11 @@ of five capability concepts:
 
 | Sub-concept | The model must be able to |
 |---|---|
-| `StepSolvableSubscaleModel` | solve one sub-step for an imposed state |
-| `CheckpointableSubscaleModel` | capture / restore its state (rollback) |
-| `ObservableSubscaleModel` | expose diagnostics / VTK snapshots |
-| `SectionDrivenSubscaleModel` | accept imposed section kinematics |
-| `SectionEffectiveOperatorProvider` | return the homogenized `SectionHomogenizedResponse` (forces + tangent + strain_ref) |
+| `StepSolvable` | solve one sub-step for an imposed state |
+| `Transactional` | capture / restore its state (rollback) |
+| `Hosted` | expose diagnostics / VTK snapshots |
+| `SectionDriven` | accept imposed section kinematics |
+| `ResponseProvider` | return the homogenized `SectionHomogenizedResponse` (forces + tangent + strain_ref) |
 
 Modeling all five makes a type a valid local model — the existing continuum
 evolver and the managed-XFEM adapter both do. The seam is deliberate
