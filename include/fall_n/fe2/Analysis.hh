@@ -145,12 +145,12 @@ enum class Seed {
 ///                       engine has them. NonlinearAnalysis and DynamicAnalysis model it.
 /// \tparam Bridge  bridge to the macro model with the members that CoupledModel lists
 /// \tparam Local   local model; models fe2::LocalModel and has a nested checkpoint_type
-/// \tparam ExecutionPolicy     executor whose for_each(count, fn) calls fn(i) once for every i in
-///                       [0, count); SerialExecutor by default
+/// \tparam ExecutionPolicy     executor (Executor) whose for_each(count, fn) calls fn(i) once for
+///                       every i in [0, count); SerialExecutor by default
 template <solve::Checkpointable Solver,
           typename Bridge,
           LocalModel Local,
-          typename ExecutionPolicy = SerialExecutor>
+          Executor ExecutionPolicy = SerialExecutor>
     requires solve::TrialControllable<Solver>
 class Analysis {
     // OpenMPExecutor only with local models declared thread safe (thread_safe_local).

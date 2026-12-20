@@ -1,9 +1,9 @@
 #pragma once
 
 /// \file
-/// Executors of the per-site work of a two-scale FE² step: SerialExecutor, which runs the sites
-/// in index order on the calling thread, and OpenMPExecutor, which runs them across an OpenMP
-/// team. Also thread_safe_local, the opt-in trait that fe2::Analysis requires before it runs
+/// Executors of the per-site work of a two-scale FE² step: the concept Executor, SerialExecutor,
+/// which runs the sites in index order on the calling thread, and OpenMPExecutor, which runs them
+/// across an OpenMP team. Also thread_safe_local, the opt-in trait that fe2::Analysis requires before it runs
 /// local models with OpenMPExecutor, and Communicators, the MPI communicators of the
 /// two scales.
 
@@ -36,6 +36,15 @@ struct Communicators {
 /// \tparam LocalModel  local model type, without cv-qualifiers or reference
 template <class LocalModel>
 inline constexpr bool thread_safe_local = false;
+
+/// An executor of the per-site work: e.for_each(count, fn) calls fn(i) once for every i in
+/// [0, count). fe2::Analysis requires it of its ExecutionPolicy.
+///
+/// \tparam E  executor type
+template <class E>
+concept Executor = requires(const E& e, std::size_t count, void (*fn)(std::size_t)) {
+    e.for_each(count, fn);
+};
 
 /// Executor that calls fn(i) for i = 0, 1, …, count − 1 in order, on the calling thread.
 ///
@@ -101,5 +110,7 @@ public:
 #endif
     }
 };
+
+static_assert(Executor<SerialExecutor> && Executor<OpenMPExecutor>);
 
 }  // namespace fall_n::fe2
