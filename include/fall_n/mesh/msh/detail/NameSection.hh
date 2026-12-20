@@ -8,7 +8,6 @@
 
 #include <string_view>
 #include <string>
-#include <stdexcept>
 #include <iostream>
 
 #include <vector>
@@ -18,6 +17,7 @@
 #include <cstdlib>
 #include <utility>
 
+#include <fall_n/Error.hh>
 #include <fall_n/mesh/msh/detail/read_number.hh>
 
 namespace fall_n::mesh::msh::detail {
@@ -60,8 +60,8 @@ namespace fall_n::mesh::msh::detail {
         ///              keyword to the $EndPhysicalNames keyword
         /// \pre the section has numPhysicalNames records, one per line, and a name contains no
         ///      double quote. Assumed, not checked.
-        /// \throws std::runtime_error from read_number when numPhysicalNames, a dimension or a
-        ///         physicalTag is not an int, and when a record has no name between two double
+        /// \throws fall_n::Error of kind input from read_number when numPhysicalNames, a dimension
+        ///         or a physicalTag is not an int, and when a record has no name between two double
         ///         quotes on its line.
         NameSection(std::string_view text)
         {
@@ -88,8 +88,9 @@ namespace fall_n::mesh::msh::detail {
                                        : text.find('"', open + 1);
                 if (open == std::string_view::npos || close == std::string_view::npos
                     || (line_limit != std::string_view::npos && close > line_limit))
-                    throw std::runtime_error("mesh::msh::Reader: a $PhysicalNames record has no "
-                                             "quoted name on its line");
+                    throw Error{ErrorKind::input,
+                        "fall_n::mesh::msh::GmshDomainBuilder: a $PhysicalNames record has no "
+                        "quoted name on its line"};
                 auto name = std::string(text.substr(open + 1, close - open - 1));
 
                 names.emplace_back(

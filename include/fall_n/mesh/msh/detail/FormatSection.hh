@@ -7,7 +7,6 @@
 
 #include <string>
 #include <fstream>
-#include <stdexcept>
 #include <string_view>
 
 #include <cstdlib>
@@ -17,6 +16,7 @@
 #include <map>
 #include <vector>
 
+#include <fall_n/Error.hh>
 #include <fall_n/mesh/msh/detail/read_number.hh>
 
 namespace fall_n::mesh::msh::detail {
@@ -52,9 +52,10 @@ namespace fall_n::mesh::msh::detail {
         ///
         /// \param text  text of the section, from the line after the $MeshFormat keyword
         ///              to the $EndMeshFormat keyword
-        /// \throws std::runtime_error from read_number when a field is not a number; when the
-        ///         version is not 4.x with x ≥ 1 (the reader reads MSH 4.1); when file_type is not
-        ///         0, because the reader reads only the ASCII form of the format.
+        /// \throws fall_n::Error of kind input from read_number when a field is not a number;
+        ///         of kind unsupported when the version is not 4.x with x ≥ 1 (the reader reads
+        ///         MSH 4.1) or when file_type is not 0, because the reader reads only the ASCII
+        ///         form of the format.
         MeshFormatInfo(std::string_view text)
         {
             std::size_t char_pos{0};
@@ -63,12 +64,13 @@ namespace fall_n::mesh::msh::detail {
             detail::read_number(text, char_pos, data_size, "$MeshFormat");
 
             if (!(version >= 4.1 && version < 5.0))
-                throw std::runtime_error("mesh::msh::Reader: MSH format version "
-                                         + std::to_string(version)
-                                         + " is not read; save the mesh in MSH 4.1");
+                throw Error{ErrorKind::unsupported,
+                    "fall_n::mesh::msh::GmshDomainBuilder: MSH format version "
+                    + std::to_string(version) + " is not read; save the mesh in MSH 4.1"};
             if (file_type != 0)
-                throw std::runtime_error("mesh::msh::Reader: binary MSH files are not read; "
-                                         "save the mesh in ASCII form");
+                throw Error{ErrorKind::unsupported,
+                    "fall_n::mesh::msh::GmshDomainBuilder: binary MSH files are not read; "
+                    "save the mesh in ASCII form"};
         }
     };
 

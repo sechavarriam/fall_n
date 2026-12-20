@@ -17,8 +17,8 @@
 #include <vector>
 #include <tuple>
 
-#include <stdexcept>
 
+#include <fall_n/Error.hh>
 #include <fall_n/mesh/msh/detail/read_number.hh>
 
 namespace fall_n::mesh::msh::detail {
@@ -98,9 +98,9 @@ namespace fall_n::mesh::msh::detail {
         /// \param text  text of the section, from the line after the $Nodes keyword
         ///              to the $EndNodes keyword
         /// \pre the section has numEntityBlocks blocks. Assumed, not checked.
-        /// \throws std::runtime_error when a block has parametric ≠ 0, because parametric
-        ///         coordinates are not read.
-        /// \throws std::runtime_error from read_number when a field is not a number of its
+        /// \throws fall_n::Error of kind unsupported when a block has parametric ≠ 0, because
+        ///         parametric coordinates are not read.
+        /// \throws fall_n::Error of kind input from read_number when a field is not a number of its
         ///         type, for instance a node tag outside the range of int or a coordinate
         ///         that is not a double.
         NodeSection(std::string_view text)
@@ -133,9 +133,10 @@ namespace fall_n::mesh::msh::detail {
                 get_number(parametric);
                 get_number(numNodesInBlock);
                 if (parametric != 0)
-                    throw std::runtime_error("mesh::msh::Reader: $Nodes block of entity "
-                                             + std::to_string(entityTag)
-                                             + " has parametric coordinates, which are not read");
+                    throw Error{ErrorKind::unsupported,
+                        "fall_n::mesh::msh::GmshDomainBuilder: $Nodes block of entity "
+                        + std::to_string(entityTag)
+                        + " has parametric coordinates, which are not read"};
 
                 int node_tag{};
                 double x{}, y{}, z{};

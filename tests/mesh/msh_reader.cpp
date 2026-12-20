@@ -9,9 +9,9 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
-#include <stdexcept>
 #include <string>
 
+#include "check.hh"
 #include "doctest.h"
 #include "paths.hh"
 
@@ -72,16 +72,16 @@ TEST_CASE("sections the file has are read") {
 
 TEST_CASE("a file without a required section is rejected") {
     const auto no_elements = write_mesh("no_elements.msh", format_section + nodes_section);
-    CHECK_THROWS_AS(fall_n::mesh::msh::detail::Reader{no_elements}, std::runtime_error);
+    CHECK_THROWS_KIND(fall_n::mesh::msh::detail::Reader{no_elements}, fall_n::ErrorKind::input);
     const auto no_nodes = write_mesh("no_nodes.msh", format_section + hexahedron);
-    CHECK_THROWS_AS(fall_n::mesh::msh::detail::Reader{no_nodes}, std::runtime_error);
+    CHECK_THROWS_KIND(fall_n::mesh::msh::detail::Reader{no_nodes}, fall_n::ErrorKind::input);
 }
 
 TEST_CASE("a malformed number is rejected instead of read as garbage") {
     std::string bad_nodes = nodes_section;
     bad_nodes.replace(bad_nodes.find("1 0 0\n"), 6, "1 x 0\n");
     const auto path = write_mesh("bad_number.msh", format_section + bad_nodes + hexahedron);
-    CHECK_THROWS_AS(fall_n::mesh::msh::detail::Reader{path}, std::runtime_error);
+    CHECK_THROWS_KIND(fall_n::mesh::msh::detail::Reader{path}, fall_n::ErrorKind::input);
 }
 
 TEST_CASE("the builder reads a hexahedron") {
@@ -99,7 +99,8 @@ TEST_CASE("the builder rejects a cell type it cannot build") {
         "prism.msh", format_section + names_and_entities + nodes_section
                          + elements_section(6, "1 2 3 5 6 7"));
     fall_n::Domain<3> domain;
-    CHECK_THROWS_AS(fall_n::mesh::msh::GmshDomainBuilder(path, domain), std::runtime_error);
+    CHECK_THROWS_KIND(fall_n::mesh::msh::GmshDomainBuilder(path, domain),
+                      fall_n::ErrorKind::unsupported);
 }
 
 namespace {
@@ -194,21 +195,22 @@ TEST_CASE("CRLF line ends read like LF line ends") {
 TEST_CASE("files and records the reader cannot read are rejected") {
     using fall_n::mesh::msh::detail::Reader;
     const std::string body = nodes_section + hexahedron;
-    CHECK_THROWS_AS(Reader{write_mesh("binary.msh", "$MeshFormat\n4.1 1 8\n$EndMeshFormat\n" + body)},
-                    std::runtime_error);
-    CHECK_THROWS_AS(Reader{write_mesh("v22.msh", "$MeshFormat\n2.2 0 8\n$EndMeshFormat\n" + body)},
-                    std::runtime_error);
+    CHECK_THROWS_KIND(Reader{write_mesh("binary.msh", "$MeshFormat\n4.1 1 8\n$EndMeshFormat\n" + body)},
+                      fall_n::ErrorKind::unsupported);
+    CHECK_THROWS_KIND(Reader{write_mesh("v22.msh", "$MeshFormat\n2.2 0 8\n$EndMeshFormat\n" + body)},
+                      fall_n::ErrorKind::unsupported);
     std::string parametric = nodes_section;
     parametric.replace(parametric.find("3 1 0 8\n"), 8, "3 1 1 8\n");
-    CHECK_THROWS_AS(Reader{write_mesh("parametric.msh", format_section + parametric + hexahedron)},
-                    std::runtime_error);
-    CHECK_THROWS_AS(Reader{write_mesh("unquoted.msh", format_section
+    CHECK_THROWS_KIND(Reader{write_mesh("parametric.msh", format_section + parametric + hexahedron)},
+                      fall_n::ErrorKind::unsupported);
+    CHECK_THROWS_KIND(Reader{write_mesh("unquoted.msh", format_section
                                           + "$PhysicalNames\n1\n3 1 solid\n$EndPhysicalNames\n" + body)},
-                    std::runtime_error);
+                      fall_n::ErrorKind::input);
 
     fall_n::Domain<3> domain;
     const auto short_record = write_mesh(
         "short.msh", format_section + names_and_entities + nodes_section
                          + elements_section(5, "1 2 3 4 5 6 7"));
-    CHECK_THROWS_AS(fall_n::mesh::msh::GmshDomainBuilder(short_record, domain), std::runtime_error);
+    CHECK_THROWS_KIND(fall_n::mesh::msh::GmshDomainBuilder(short_record, domain),
+                      fall_n::ErrorKind::input);
 }

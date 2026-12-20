@@ -3,15 +3,16 @@
 /// \file
 /// msh::detail::read_number, the field reader shared by the section parsers of the MSH 4.1
 /// ASCII reader ($PhysicalNames, $Entities, $Nodes and $Elements). It converts one field of
-/// a section text with std::from_chars and rejects a malformed field with std::runtime_error,
-/// so a parser never continues with a partial or garbage value.
+/// a section text with std::from_chars and rejects a malformed field with a fall_n::Error of
+/// kind input, so a parser never continues with a partial or garbage value.
 
 #include <charconv>
 #include <cstddef>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
+
+#include <fall_n/Error.hh>
 
 namespace fall_n::mesh::msh::detail {
 
@@ -39,8 +40,8 @@ namespace fall_n::mesh::msh::detail {
 /// \pre    at ≤ text.size(). Assumed, not checked.
 /// \post   `at` is one past the separator that ends the field, or text.size() + 1 when the
 ///         field ends the text.
-/// \throws std::runtime_error when the field is empty, is not a number of type Number, is out
-///         of the range of Number, or has characters after the number other than one final
+/// \throws fall_n::Error of kind input when the field is empty, is not a number of type Number, is
+///         out of the range of Number, or has characters after the number other than one final
 ///         '\r'. The message quotes the field and names `section`. Then `at` is unchanged
 ///         and `number` may hold a partial value.
 template <class Number>
@@ -55,8 +56,9 @@ Number read_number(std::string_view text, std::size_t& at, Number& number,
     const char* last = text.data() + end;
     const auto [ptr, ec] = std::from_chars(first, last, number);
     if (ec != std::errc{} || (ptr != last && !(ptr + 1 == last && *ptr == '\r'))) {
-        throw std::runtime_error("MSH reader: malformed number '" +
-                                 std::string(first, last) + "' in " + std::string(section));
+        throw Error{ErrorKind::input,
+            "fall_n::mesh::msh::GmshDomainBuilder: malformed number '" +
+            std::string(first, last) + "' in " + std::string(section)};
     }
     at = end + 1;
     return number;

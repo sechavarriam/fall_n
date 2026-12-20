@@ -139,8 +139,8 @@ namespace fall_n::mesh::msh::detail {
         ///              to the $EndEntities keyword
         /// \pre the counts match the records that follow, and each record sits on one line.
         ///      Assumed, not checked.
-        /// \throws std::runtime_error from read_number when a count or a field of a record is
-        ///         not a number of its type.
+        /// \throws fall_n::Error of kind input from read_number when a count or a field of a record
+        ///         is not a number of its type.
         EntitySection(std::string_view text)
         {
             std::size_t char_pos{0};

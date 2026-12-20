@@ -11,7 +11,6 @@
 #include <array>
 #include <cstddef>
 #include <cmath>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -19,6 +18,7 @@
 
 #include <petsc.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/Domain.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/Serendipity.hh>
@@ -335,7 +335,7 @@ struct BoxSpec {
     /// \param up     reference direction of the strong axis, not parallel to b − a
     /// \param cross  section and mesh of the box; its length, origin and frame are ignored
     /// \return the placed box
-    /// \throws std::invalid_argument if a = b or `up` is parallel to b − a
+    /// \throws fall_n::Error of kind input if a = b or `up` is parallel to b − a
     [[nodiscard]] static BoxSpec along(const std::array<double, 3>& a,
                                        const std::array<double, 3>& b,
                                        const std::array<double, 3>& up,
@@ -344,7 +344,7 @@ struct BoxSpec {
         const std::array<double, 3> ab{b[0] - a[0], b[1] - a[1], b[2] - a[2]};
         const double L = std::sqrt(ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2]);
         if (!(L > 0.0))
-            throw std::invalid_argument("mesh::BoxSpec::along: the end points coincide");
+            throw Error{ErrorKind::input, "fall_n::mesh::BoxSpec::along: the end points coincide"};
         const std::array<double, 3> ez{ab[0] / L, ab[1] / L, ab[2] / L};
 
         std::array<double, 3> ex{up[1] * ez[2] - up[2] * ez[1],
@@ -352,7 +352,8 @@ struct BoxSpec {
                                  up[0] * ez[1] - up[1] * ez[0]};
         const double norm_x = std::sqrt(ex[0] * ex[0] + ex[1] * ex[1] + ex[2] * ex[2]);
         if (!(norm_x > 0.0))
-            throw std::invalid_argument("mesh::BoxSpec::along: `up` is parallel to the axis");
+            throw Error{ErrorKind::input,
+                "fall_n::mesh::BoxSpec::along: `up` is parallel to the axis"};
         ex = {ex[0] / norm_x, ex[1] / norm_x, ex[2] / norm_x};
 
         const std::array<double, 3> ey{ez[1] * ex[2] - ez[2] * ex[1],
@@ -385,7 +386,7 @@ struct BoxSpec {
 /// \param bias_power     exponent p [-], positive
 /// \param bias_location  end toward which the levels cluster when p > 1
 /// \return the n + 1 corner levels [L], ascending
-/// \throws std::invalid_argument if subdivisions ≤ 0, or if length or bias_power is not
+/// \throws fall_n::Error of kind input if subdivisions ≤ 0, or if length or bias_power is not
 ///         positive (NaN included)
 inline std::vector<double>
 bias_axis(
@@ -395,16 +396,16 @@ bias_axis(
     BiasEnd bias_location = BiasEnd::z_min)
 {
     if (subdivisions <= 0) {
-        throw std::invalid_argument(
-            "PrismaticDomainBuilder requires positive longitudinal subdivisions.");
+        throw Error{ErrorKind::input,
+            "fall_n::mesh::bias_axis: requires positive longitudinal subdivisions."};
     }
     if (!(length > 0.0)) {
-        throw std::invalid_argument(
-            "PrismaticDomainBuilder requires a positive length.");
+        throw Error{ErrorKind::input,
+            "fall_n::mesh::bias_axis: requires a positive length."};
     }
     if (!(bias_power > 0.0)) {
-        throw std::invalid_argument(
-            "PrismaticDomainBuilder requires longitudinal_bias_power > 0.");
+        throw Error{ErrorKind::input,
+            "fall_n::mesh::bias_axis: requires longitudinal_bias_power > 0."};
     }
 
     std::vector<double> levels(static_cast<std::size_t>(subdivisions + 1), 0.0);
@@ -442,7 +443,7 @@ bias_axis(
 /// \param max_value     last level [L], greater than min_value
 /// \param subdivisions  number of cells n [-], positive
 /// \return the n + 1 corner levels [L], ascending
-/// \throws std::invalid_argument if subdivisions ≤ 0 or max_value is not greater than
+/// \throws fall_n::Error of kind input if subdivisions ≤ 0 or max_value is not greater than
 ///         min_value (NaN included)
 inline std::vector<double>
 split_axis(
@@ -451,12 +452,12 @@ split_axis(
     int subdivisions)
 {
     if (subdivisions <= 0) {
-        throw std::invalid_argument(
-            "PrismaticDomainBuilder requires positive subdivisions.");
+        throw Error{ErrorKind::input,
+            "fall_n::mesh::split_axis: requires positive subdivisions."};
     }
     if (!(max_value > min_value)) {
-        throw std::invalid_argument(
-            "PrismaticDomainBuilder requires increasing axis bounds.");
+        throw Error{ErrorKind::input,
+            "fall_n::mesh::split_axis: requires increasing axis bounds."};
     }
 
     std::vector<double> levels(static_cast<std::size_t>(subdivisions + 1), 0.0);
@@ -476,7 +477,7 @@ split_axis(
 /// \param levels        corner levels [L]
 /// \param subdivisions  number of cells n [-]
 /// \param axis_name     name of the axis, used in the error message
-/// \throws std::invalid_argument if levels.size() ≠ n + 1 or some level does not exceed the
+/// \throws fall_n::Error of kind input if levels.size() ≠ n + 1 or some level does not exceed the
 ///         one before it
 inline void check_axis(
     const std::vector<double>& levels,
@@ -484,16 +485,16 @@ inline void check_axis(
     std::string_view axis_name)
 {
     if (levels.size() != static_cast<std::size_t>(subdivisions + 1)) {
-        throw std::invalid_argument(
-            std::string{"PrismaticDomainBuilder requires "} +
+        throw Error{ErrorKind::input,
+            std::string{"fall_n::mesh::check_axis: requires "} +
             std::string{axis_name} +
-            " corner levels to match the number of elements + 1.");
+            " corner levels to match the number of elements + 1."};
     }
     for (std::size_t i = 1; i < levels.size(); ++i) {
         if (!(levels[i] > levels[i - 1])) {
-            throw std::invalid_argument(
-                std::string{"PrismaticDomainBuilder requires strictly "}
-                + "increasing " + std::string{axis_name} + " corner levels.");
+            throw Error{ErrorKind::input,
+                std::string{"fall_n::mesh::check_axis: requires strictly "}
+                + "increasing " + std::string{axis_name} + " corner levels."};
         }
     }
 }
@@ -507,19 +508,20 @@ inline void check_axis(
 /// \param corner_levels  n + 1 corner levels [L], ascending (not checked)
 /// \param step           grid index stride between cell corners, 1 or 2
 /// \return the n · step + 1 node levels [L]
-/// \throws std::invalid_argument if corner_levels has fewer than two values or step is not 1
-///         or 2. The message speaks of z levels whatever the axis.
+/// \throws fall_n::Error of kind input if corner_levels has fewer than two values, and of kind
+///         unsupported if step is not 1 or 2. The message speaks of z levels whatever the
+///         axis.
 inline std::vector<double> refine_axis(
     const std::vector<double>& corner_levels,
     int step)
 {
     if (corner_levels.size() < 2) {
-        throw std::invalid_argument(
-            "PrismaticDomainBuilder requires at least two corner levels.");
+        throw Error{ErrorKind::input,
+            "fall_n::mesh::refine_axis: requires at least two corner levels."};
     }
     if (step != 1 && step != 2) {
-        throw std::invalid_argument(
-            "PrismaticDomainBuilder supports only linear or quadratic z-level expansion.");
+        throw Error{ErrorKind::unsupported,
+            "fall_n::mesh::refine_axis: supports only linear or quadratic z-level expansion."};
     }
 
     if (step == 1) {
@@ -560,14 +562,14 @@ struct AxisLocation {
 /// \param corner_levels  n + 1 corner levels [L], strictly increasing (not checked)
 /// \param coordinate     coordinate along the same axis [L]
 /// \return the location, with cell ∈ [0, n − 1] and xi ∈ [−1, 1]
-/// \throws std::invalid_argument if corner_levels has fewer than two values
+/// \throws fall_n::Error of kind input if corner_levels has fewer than two values
 inline AxisLocation find_interval(
     const std::vector<double>& corner_levels,
     double coordinate)
 {
     if (corner_levels.size() < 2) {
-        throw std::invalid_argument(
-            "PrismaticDomainBuilder requires at least two axis levels.");
+        throw Error{ErrorKind::input,
+            "fall_n::mesh::find_interval: requires at least two axis levels."};
     }
 
     if (coordinate <= corner_levels.front()) {
@@ -611,8 +613,8 @@ inline AxisLocation find_interval(
 /// \return the built domain and the grid of its nodes
 /// \pre PetscInitialize has run, since Domain::build creates the DMPlex (not checked)
 /// \pre spec.e_x, spec.e_y and spec.e_z are orthonormal and right-handed (not checked)
-/// \throws std::invalid_argument if num_cells_x, num_cells_y or num_cells_z is not positive, if
-///         length or longitudinal_bias_power is not positive, if width or height is not
+/// \throws fall_n::Error of kind input if num_cells_x, num_cells_y or num_cells_z is not positive,
+///         if length or longitudinal_bias_power is not positive, if width or height is not
 ///         positive while its levels are empty, or if x_levels or y_levels does not hold n + 1
 ///         strictly increasing values
 inline std::pair<Domain<3>, BoxGrid>

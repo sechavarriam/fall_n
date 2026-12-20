@@ -7,11 +7,11 @@
 #include <memory>
 #include <vector>
 #include <array>
-#include <stdexcept>
 
 #include <petsc.h>
 #include <Eigen/Dense>
 
+#include "check.hh"
 #include "doctest.h"
 
 #include "tests/support/library.hh"
@@ -239,13 +239,13 @@ TEST_CASE("BoxSpec::along lays the box on the beam axis") {
     CHECK(box.group == "core");
 
     // degenerate input throws instead of returning a frame of NaN
-    CHECK_THROWS_AS((void)BoxSpec::along(a, a, up, {.width = 0.3, .height = 0.5, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1}),
-                    std::invalid_argument);
-    CHECK_THROWS_AS((void)BoxSpec::along(a, b, {2.0, 0.0, 0.0}, {.width = 0.3, .height = 0.5, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1}),
-                    std::invalid_argument);
+    CHECK_THROWS_KIND((void)BoxSpec::along(a, a, up, {.width = 0.3, .height = 0.5, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1}),
+                      fall_n::ErrorKind::input);
+    CHECK_THROWS_KIND((void)BoxSpec::along(a, b, {2.0, 0.0, 0.0}, {.width = 0.3, .height = 0.5, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1}),
+                      fall_n::ErrorKind::input);
     // a box whose length was never set is rejected by make_box
-    CHECK_THROWS_AS((void)fall_n::mesh::make_box({.width = 0.3, .height = 0.5, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1}),
-                    std::invalid_argument);
+    CHECK_THROWS_KIND((void)fall_n::mesh::make_box({.width = 0.3, .height = 0.5, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1}),
+                      fall_n::ErrorKind::input);
 }
 
 TEST_CASE("sub-model pipeline builds the mesh and boundary displacements") {

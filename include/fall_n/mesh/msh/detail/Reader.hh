@@ -10,7 +10,6 @@
 #include <string>
 #include <fstream>
 #include <iostream>
-#include <stdexcept>
 #include <string_view>
 
 #include <cstdlib>
@@ -21,6 +20,7 @@
 #include <vector>
 #include <optional>
 
+#include <fall_n/Error.hh>
 #include <fall_n/mesh/Plex.hh>
 #include <fall_n/Domain.hh>
 
@@ -47,8 +47,8 @@ namespace fall_n::mesh::msh::detail {
     /// $Parametrizations, $NodeData, $ElementData, $ElementNodeData and $InterpolationScheme)
     /// are located but not parsed.
     ///
-    /// Only the ASCII form of MSH 4.1 is read: msh::detail::MeshFormatInfo throws std::runtime_error
-    /// for a binary file or another version.
+    /// Only the ASCII form of MSH 4.1 is read: msh::detail::MeshFormatInfo throws fall_n::Error
+    /// of kind unsupported for a binary file or another version.
     ///
     /// Known limitation: each keyword is found by a plain text search from the start of the
     /// file, so a keyword string inside a physical name that precedes the section misleads it.
@@ -159,15 +159,16 @@ namespace fall_n::mesh::msh::detail {
         ///
         /// \tparam N  index of an opening keyword in keywords
         /// \return the view that section_text<N> returns
-        /// \throws std::runtime_error when section_text<N> returns std::nullopt, that is
+        /// \throws fall_n::Error of kind input when section_text<N> returns std::nullopt, that is
         ///         when the file lacks keyword N or its end keyword N + 1. The message names
         ///         the keyword and the file.
         template <std::size_t N>
         [[nodiscard]] std::string_view required_section() const
         {
             if (const auto text = section_text<N>()) return *text;
-            throw std::runtime_error("mesh::msh::Reader: section " + std::string{keywords[N]}
-                                     + " missing in '" + path_ + "'");
+            throw Error{ErrorKind::input,
+                "fall_n::mesh::msh::GmshDomainBuilder: section " + std::string{keywords[N]}
+                + " missing in '" + path_ + "'"};
         }
 
     public:
@@ -176,18 +177,20 @@ namespace fall_n::mesh::msh::detail {
         /// \param filename  path of the MSH file, absolute or relative to the working directory
         /// \post format, nodes and elements hold the parsed sections; names and entities hold
         ///       theirs when the file has them and std::nullopt otherwise.
-        /// \throws std::runtime_error when the file cannot be opened; when $MeshFormat, $Nodes
-        ///         or $Elements, or its end keyword, is missing; when a section parser meets a
-        ///         malformed number (read_number); when msh::detail::MeshFormatInfo meets a version
-        ///         other than 4.x with x ≥ 1 or a binary file; when msh::detail::NodeSection
-        ///         meets a parametric block; and when msh::detail::NameSection meets a record
-        ///         without a quoted name.
+        /// \throws fall_n::Error of kind io when the file cannot be opened; of kind input when
+        ///         $MeshFormat, $Nodes or $Elements, or its end keyword, is missing, when a
+        ///         section parser meets a malformed number (read_number), and when
+        ///         msh::detail::NameSection meets a record without a quoted name; of kind
+        ///         unsupported when msh::detail::MeshFormatInfo meets a version other than 4.x
+        ///         with x ≥ 1 or a binary file, and when msh::detail::NodeSection meets a
+        ///         parametric block.
         Reader(std::string_view filename) : path_(filename)
         {
             std::ifstream in(path_);
             if (!in) {
-                throw std::runtime_error(
-                    "mesh::msh::Reader: cannot open file '" + std::string(path_) + "'");
+                throw Error{ErrorKind::io,
+                    "fall_n::mesh::msh::GmshDomainBuilder: cannot open file '"
+                    + std::string(path_) + "'"};
             }
 
             text_ = std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());

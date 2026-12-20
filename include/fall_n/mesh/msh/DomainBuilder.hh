@@ -13,11 +13,11 @@
 #include <vector>
 #include <algorithm>
 #include <ranges>
-#include <stdexcept>
 #include <array>
 #include <concepts>
 #include <map>
 
+#include <fall_n/Error.hh>
 #include <fall_n/Domain.hh>
 
 #include <fall_n/mesh/Cell.hh>
@@ -117,7 +117,8 @@ public:
     /// point of the plex), including the edge, face and interior nodes of second-order cells.
     /// The constructor calls it once; a second call adds every node again.
     ///
-    /// \throws std::runtime_error when a node tag is not positive (MSH node tags start at 1).
+    /// \throws fall_n::Error of kind input when a node tag is not positive (MSH node tags start at
+    ///         1).
     /// \post the domain holds numNodes more vertices.
     void add_nodes(){
         // Reserve vertex storage for all numNodes nodes before the insertion loop.
@@ -128,9 +129,9 @@ public:
             for (std::size_t node = 0; node < block.num_nodes; node++)
             {
                 if (block.tags[node] <= 0)
-                    throw std::runtime_error("mesh::msh::DomainBuilder: node tag "
-                                             + std::to_string(block.tags[node])
-                                             + " is not positive");
+                    throw Error{ErrorKind::input,
+                        "fall_n::mesh::msh::GmshDomainBuilder: node tag "
+                        + std::to_string(block.tags[node]) + " is not positive"};
                 domain_->add_node(
                     block.tags[node] - 1, // MSH node tags start at 1, fall_n node ids at 0.
                     block.coordinates[node][0],
@@ -169,24 +170,26 @@ public:
     ///
     /// \pre map_groups has run. The constructor ensures it.
     /// \pre every node tag of an element appears in $Nodes. Assumed, not checked.
-    /// \throws std::runtime_error when an element record does not have exactly as many node
-    ///         tags as its type has nodes, or has a node tag that is not positive.
-    /// \throws std::runtime_error when a 3- or 2-dimensional block has an element type that
-    ///         the table above lacks; the message gives the type code and the entity tag.
+    /// \throws fall_n::Error of kind input when an element record does not have exactly as many
+    ///         node tags as its type has nodes, or has a node tag that is not positive.
+    /// \throws fall_n::Error of kind unsupported when a 3- or 2-dimensional block has an element
+    ///         type that the table above lacks; the message gives the type code and the entity tag.
     ///         The cells built before the throw stay in the domain.
     void add_cells()
     { // Processes both 3-dimensional (volume cells) and 2-dimensional (boundary cells) blocks.
         // Connectivity of a fall_n cell: entry k is the node id (nodeTag − 1) of the node that
-        // Gmsh lists at local position i_k of the element. It throws std::runtime_error when the
-        // record does not hold one node tag per index i_k, or holds the node tag 0.
+        // Gmsh lists at local position i_k of the element. It throws fall_n::Error of kind input
+        // when the record does not hold one node tag per index i_k, or holds the node tag 0.
         auto connectivity = [&](auto& tags, std::integral auto... i) {
             if (tags.size() != sizeof...(i))
-                throw std::runtime_error("mesh::msh::DomainBuilder: element with "
-                                         + std::to_string(tags.size()) + " node tags where its type has "
-                                         + std::to_string(sizeof...(i)));
+                throw Error{ErrorKind::input,
+                    "fall_n::mesh::msh::GmshDomainBuilder: element with "
+                    + std::to_string(tags.size()) + " node tags where its type has "
+                    + std::to_string(sizeof...(i))};
             for (auto t : tags)
                 if (t == 0)
-                    throw std::runtime_error("mesh::msh::DomainBuilder: node tag 0 in an element");
+                    throw Error{ErrorKind::input,
+                        "fall_n::mesh::msh::GmshDomainBuilder: node tag 0 in an element"};
             return std::array{static_cast<PetscInt>(tags[i] - 1)...};
         };
 
@@ -290,10 +293,10 @@ public:
                         break;
                         }
                     default:
-                        throw std::runtime_error(
-                            "GmshDomainBuilder: volume element type "
+                        throw Error{ErrorKind::unsupported,
+                            "fall_n::mesh::msh::GmshDomainBuilder: volume element type "
                             + std::to_string(block.elementType) + " (entity "
-                            + std::to_string(block.entity_tag) + ") is not supported");
+                            + std::to_string(block.entity_tag) + ") is not supported"};
                     }
                 }
             }
@@ -376,10 +379,10 @@ public:
                         break;
                         }
                     default:
-                        throw std::runtime_error(
-                            "GmshDomainBuilder: boundary element type "
+                        throw Error{ErrorKind::unsupported,
+                            "fall_n::mesh::msh::GmshDomainBuilder: boundary element type "
                             + std::to_string(block.elementType) + " (entity "
-                            + std::to_string(block.entity_tag) + ") is not supported");
+                            + std::to_string(block.entity_tag) + ") is not supported"};
                     }
                 }
             }
@@ -401,10 +404,11 @@ public:
     ///       points of the volume cells, built the DMPlex of the volume cells and the nodes,
     ///       and stored an integer id of the group of each labeled volume cell in the DMPlex
     ///       label Domain::group_label.
-    /// \throws std::runtime_error from msh::detail::Reader when the file cannot be opened or a
-    ///         section is missing or malformed; from add_nodes for a node tag that is not
-    ///         positive; and from add_cells for a malformed element record or an element type
-    ///         that it does not support.
+    /// \throws fall_n::Error of kind io from msh::detail::Reader when the file cannot be
+    ///         opened; of kind input when a section is missing or malformed, from add_nodes
+    ///         for a node tag that is not positive, and from add_cells for a malformed element
+    ///         record; of kind unsupported for an MSH version, a binary file, a parametric
+    ///         block or an element type that it does not read.
     GmshDomainBuilder(std::string_view filename, Domain3D &domain) : reader_(filename), domain_(std::addressof(domain))
     {
         map_groups();   // entity → physical-group name

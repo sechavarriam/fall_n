@@ -20,12 +20,12 @@
 #include <optional>
 #include <ranges>
 #include <span>
-#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
+#include <fall_n/Error.hh>
 #include <fall_n/Node.hh>
 
 #include <fall_n/geom/IntegrationPoint.hh>
@@ -752,24 +752,27 @@ public:
     /// \param face_node_ids  mesh-wide node ids of the face nodes, entry k equal to
     ///                       node_id(face_nodes(f)[k]), exactly num_face_nodes(f) of them
     /// \return the face cell
-    /// \throws std::invalid_argument when face_node_ids does not hold num_face_nodes(f) ids
-    /// \throws std::logic_error when tdim() == 1, whose faces are points, or when the cell type
-    ///         builds no face cells
+    /// \throws fall_n::Error of kind usage when face_node_ids does not hold num_face_nodes(f) ids
+    /// \throws fall_n::Error of kind unsupported when tdim() == 1, whose faces are points, or when
+    ///         the cell type builds no face cells
     Cell make_face(std::size_t f, std::size_t tag,
                                        std::span<PetscInt> face_node_ids) const {
         if (tdim() == 1) {
-            throw std::logic_error("mesh::Cell::make_face: a cell of topological dimension 1 has "
-                                   "points as faces, not face cells.");
+            throw Error{ErrorKind::unsupported,
+                "fall_n::mesh::Cell::make_face: a cell of topological dimension 1 has points "
+                "as faces, not face cells."};
         }
         if (face_node_ids.size() != num_face_nodes(f)) {
-            throw std::invalid_argument("mesh::Cell::make_face: face " + std::to_string(f)
-                                        + " has " + std::to_string(num_face_nodes(f))
-                                        + " nodes, got " + std::to_string(face_node_ids.size())
-                                        + " node ids.");
+            throw Error{ErrorKind::usage,
+                "fall_n::mesh::Cell::make_face: face " + std::to_string(f)
+                + " has " + std::to_string(num_face_nodes(f))
+                + " nodes, got " + std::to_string(face_node_ids.size())
+                + " node ids."};
         }
         auto face_pimpl = pimpl_->make_face(f, tag, face_node_ids);
         if (!face_pimpl) {
-            throw std::logic_error("mesh::Cell::make_face: the cell type builds no face cells.");
+            throw Error{ErrorKind::unsupported,
+                "fall_n::mesh::Cell::make_face: the cell type builds no face cells."};
         }
         return Cell(std::move(face_pimpl));
     }

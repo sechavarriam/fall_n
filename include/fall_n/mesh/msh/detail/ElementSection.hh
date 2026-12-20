@@ -91,7 +91,7 @@ namespace fall_n::mesh::msh::detail {
         ///              to the $EndElements keyword
         /// \pre each element record sits on one line and has at least one node tag; the
         ///      section has numEntityBlocks blocks. Assumed, not checked.
-        /// \throws std::runtime_error from read_number when a field is not a number of its
+        /// \throws fall_n::Error of kind input from read_number when a field is not a number of its
         ///         type.
         ElementSection(std::string_view text)
         {

@@ -448,7 +448,7 @@ struct SelfWeightSpec {
 /// \param sw       density, gravity and member sizes; read only
 /// \pre the axes of grid are strictly increasing, so that L, L_x and L_y are positive (not
 ///      checked)
-/// \throws whatever apply_node_force throws; Model throws std::runtime_error when a loaded
+/// \throws whatever apply_node_force throws; Model throws fall_n::Error of kind usage when a loaded
 ///         node does not have six degrees of freedom
 template <typename ModelT>
 void apply_building_self_weight(
