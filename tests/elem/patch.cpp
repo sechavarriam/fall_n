@@ -37,7 +37,7 @@ using Vec3 = Eigen::Vector3d;
 // rounding in assembly and in the direct LU solve of a small, well-conditioned system.
 constexpr double nodal_tol = 1.0e-10;
 // Strains and stresses: nodal values differenced over elements no smaller than 0.2, with
-// the rigid part of the field cancelling in the sum; one decade looser than kNodalTol.
+// the rigid part of the field cancelling in the sum; one decade looser than nodal_tol.
 constexpr double point_tol = 1.0e-9;
 
 // Elastic constants shared by all families.

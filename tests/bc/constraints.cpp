@@ -57,7 +57,7 @@ double max_abs_displacement(ModelType& M) {
     return mx;
 }
 
-// First node on the x = X_FIXED plane, or node 0 if none.
+// First node on the x = x_fixed plane, or node 0 if none.
 std::size_t first_fixed_node(const fall_n::Domain<dim>& D) {
     std::size_t nid = 0;
     for (const auto& node : D.nodes()) {

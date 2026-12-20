@@ -871,7 +871,7 @@ TEST_CASE("3D fiber section reaches the plastic moment") {
     // The moment should definitely exceed the elastic moment
     double Iy = B * H * H * H / 12.0;
     double My_limit = fy * Iy / (H / 2.0);  // = f_y · S
-    // M > My_elastic (plastic redistribution)
+    // M > My_limit (plastic redistribution)
     CHECK(std::abs(My) > My_limit * 0.9);
 }
 
