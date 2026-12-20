@@ -11,7 +11,7 @@
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/solve/Steppable.hh>
 
-namespace fall_n_test::fe2_rejects {
+namespace fall_n_test {
 
 /// State of the macro solvers.
 struct SolverCheckpoint {};
@@ -49,4 +49,4 @@ struct UndeclaredLocal : fall_n::fe2::AffineLocal {
     using AffineLocal::AffineLocal;
 };
 
-}  // namespace fall_n_test::fe2_rejects
+}  // namespace fall_n_test

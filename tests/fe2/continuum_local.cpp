@@ -327,7 +327,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "mode-specific homogenized responses")
     struct LoadCase {
         const char* name;
         Eigen::Vector3d u_B;
-        Eigen::Vector3d theta_B;
+        Eigen::Vector3d theta_b;
         int dominant_force;
         int tangent_diag;
         double dominance_ratio;
@@ -349,7 +349,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "mode-specific homogenized responses")
     for (const auto& load_case : cases) {
         INFO("case: " << load_case.name);
         const auto solved = solve_case(
-            load_case.u_B, load_case.theta_B, W, H, 1.0e-6);
+            load_case.u_B, load_case.theta_b, W, H, 1.0e-6);
 
         // sub-model converges for the pure load case
         CHECK(solved.result.converged);
@@ -452,10 +452,10 @@ TEST_CASE_FIXTURE(QuietSolvers, "linearized consistency, energy and operator com
     const Eigen::Vector<double, 6> delta_s_pred =
         base.response.tangent * delta_e;
 
-    const double linearization_error =
+    const double tangent_error =
         relative_norm(delta_s_actual, delta_s_pred);
     // boundary-reaction tangent predicts the axial force increment
-    CHECK(linearization_error < 0.20);
+    CHECK(tangent_error < 0.20);
 
     const double operator_gap =
         relative_norm(base.response.forces, base.volume_average);
@@ -468,7 +468,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "linearized consistency, energy and operator com
     const double power_gap = std::abs(macro_power - micro_power)
         / std::max({1.0, std::abs(macro_power), std::abs(micro_power)});
 
-    INFO("linearization_error = " << linearization_error
+    INFO("linearization_error = " << tangent_error
          << ", operator_gap = " << operator_gap
          << ", power_gap = " << power_gap);
 
@@ -494,26 +494,26 @@ TEST_CASE_FIXTURE(QuietSolvers, "crack summary reports a missing damage scalar a
     const auto solve = ev.solve_step(0.0);
     const auto attempted = ev.trial_cracks();
     ev.finish_step(0.0);
-    const auto summary = ev.crack_report();
+    const auto cracks = ev.crack_report();
 
     // cracking reference case converges
     CHECK(solve.converged);
     // last attempted crack summary matches the committed summary after an accepted step
-    CHECK(attempted.num_cracks == summary.num_cracks);
+    CHECK(attempted.num_cracks == cracks.num_cracks);
     // attempted crack summary preserves cracked GP counts
-    CHECK(attempted.num_cracked_points == summary.num_cracked_points);
+    CHECK(attempted.num_cracked_points == cracks.num_cracked_points);
     // crack summary does not invent a scalar damage metric for Ko-Bathe 3D
-    CHECK(!summary.has_damage);
+    CHECK(!cracks.has_damage);
     // missing scalar damage is encoded as NaN rather than zero
-    CHECK(std::isnan(summary.max_damage_scalar));
-    if (summary.num_cracks > 0) {
+    CHECK(std::isnan(cracks.max_damage_scalar));
+    if (cracks.num_cracks > 0) {
         // when cracks are recorded, crack summary exposes fracture-history invariants
-        CHECK(summary.has_history);
+        CHECK(cracks.has_history);
         // fracture-history shear invariant remains non-negative
-        CHECK(summary.max_peak_shear >= 0.0);
+        CHECK(cracks.max_peak_shear >= 0.0);
     } else {
         // without recorded cracks, fracture-history aggregates stay absent
-        CHECK(!summary.has_history);
+        CHECK(!cracks.has_history);
     }
 }
 
@@ -567,7 +567,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "local checkpoint restores the path-dependent st
 
     const auto elastic = ev.solve_step(0.0);
     const auto elastic_response = ev.response(W, H, 1.0e-6);
-    const auto elastic_checkpoint = ev.checkpoint();
+    const auto saved_elastic = ev.checkpoint();
 
     // elastic reference step converges before checkpoint capture
     REQUIRE(elastic.converged);
@@ -581,11 +581,11 @@ TEST_CASE_FIXTURE(QuietSolvers, "local checkpoint restores the path-dependent st
     // path-dependent cracked step converges before restore
     REQUIRE(cracked.converged);
 
-    ev.restore(elastic_checkpoint);
-    const auto restored_response = ev.response(W, H, 1.0e-6);
+    ev.restore(saved_elastic);
+    const auto reset_response = ev.response(W, H, 1.0e-6);
 
     const double restored_gap =
-        relative_norm(restored_response.forces, elastic_response.forces);
+        relative_norm(reset_response.forces, elastic_response.forces);
     const double damaged_gap =
         relative_norm(cracked_response.forces, elastic_response.forces);
 
@@ -638,10 +638,10 @@ TEST_CASE_FIXTURE(QuietSolvers, "trial-mode adaptive checkpoint restores the com
     CHECK(trial.substepped);
 
     ev.restore(checkpoint);
-    const auto restored_response = ev.response(W, H, 1.0e-6);
+    const auto reset_response = ev.response(W, H, 1.0e-6);
 
     const double restored_gap =
-        relative_norm(restored_response.forces, base_response.forces);
+        relative_norm(reset_response.forces, base_response.forces);
     const double trial_gap =
         relative_norm(trial_response.forces, base_response.forces);
 
@@ -667,12 +667,12 @@ TEST_CASE_FIXTURE(QuietSolvers, "uninitialized checkpoint resets the persistent 
 
     fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
 
-    const auto virgin_checkpoint = ev.checkpoint();
+    const auto saved_virgin = ev.checkpoint();
     const auto first = ev.solve_step(0.0);
     // first solve converges before restoring the virgin checkpoint
     REQUIRE(first.converged);
 
-    ev.restore(virgin_checkpoint);
+    ev.restore(saved_virgin);
     const auto restored = ev.response(W, H, 1.0e-6);
     // restoring a pre-build checkpoint clears the persistent local model state
     CHECK(restored.status == fe2::ResponseStatus::not_ready);
@@ -1071,19 +1071,19 @@ namespace {
 // address of a moved-from evolver sees an empty coupling list, the interior
 // truss nodes lose all transverse stiffness and the subsequent solve fails,
 // whether or not the freed memory has been reused.
-constexpr double kMoveW = 0.30;
-constexpr double kMoveH = 0.40;
+constexpr double move_width = 0.30;
+constexpr double move_height = 0.40;
 
 void build_reinforced_site(fe2::Coordinator& coord)
 {
     coord.add(make_ek(
         0, Eigen::Vector3d{5.0e-5, 0.0, 0.0}, Eigen::Vector3d::Zero()));
-    fe2::LocalSpec spec{kMoveW, kMoveH, 2, 2, 4};
+    fe2::LocalSpec spec{move_width, move_height, 2, 2, 4};
     spec.bars = {
-        {-kMoveW / 2 + 0.04, -kMoveH / 2 + 0.04, 3.14e-4},
-        { kMoveW / 2 - 0.04, -kMoveH / 2 + 0.04, 3.14e-4},
-        {-kMoveW / 2 + 0.04,  kMoveH / 2 - 0.04, 3.14e-4},
-        { kMoveW / 2 - 0.04,  kMoveH / 2 - 0.04, 3.14e-4},
+        {-move_width / 2 + 0.04, -move_height / 2 + 0.04, 3.14e-4},
+        { move_width / 2 - 0.04, -move_height / 2 + 0.04, 3.14e-4},
+        {-move_width / 2 + 0.04,  move_height / 2 - 0.04, 3.14e-4},
+        { move_width / 2 - 0.04,  move_height / 2 - 0.04, 3.14e-4},
     };
     coord.build(spec);
 }
@@ -1115,8 +1115,8 @@ void check_same_response(fe2::ContinuumLocal<>& moved,
     // same averaged stress
     CHECK(relative_norm(r_moved.avg_stress, r_twin.avg_stress) < 1.0e-12);
     // same section forces
-    CHECK(relative_norm(moved.average_resultants(kMoveW, kMoveH),
-                        twin.average_resultants(kMoveW, kMoveH))
+    CHECK(relative_norm(moved.average_resultants(move_width, move_height),
+                        twin.average_resultants(move_width, move_height))
           < 1.0e-12);
 }
 

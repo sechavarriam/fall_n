@@ -50,12 +50,12 @@ void check(bool cond, const std::string& msg)
     }
 }
 
-constexpr double kLength = 0.4;
-constexpr double kWidth = 0.20;
-constexpr double kHeight = 0.20;
-constexpr double kCurvature = 1.0e-4;
+constexpr double segment_length = 0.4;
+constexpr double section_width = 0.20;
+constexpr double section_height = 0.20;
+constexpr double imposed_curvature = 1.0e-4;
 
-using WrappedEvolver = fe2::ConjugateLocal<fe2::ContinuumLocal<>>;
+using ConjugateContinuum = fe2::ConjugateLocal<fe2::ContinuumLocal<>>;
 
 // Pure bending about y with face A clamped: face B rotates by kappa L and
 // moves down by kappa L^2 / 2 in z, so there is no distortion.
@@ -64,7 +64,7 @@ using WrappedEvolver = fe2::ConjugateLocal<fe2::ContinuumLocal<>>;
     fe2::BeamEnds ek;
     ek.element_id = 0;
     ek.point_a = {0.0, 0.0, 0.0};
-    ek.point_b = {kLength, 0.0, 0.0};
+    ek.point_b = {segment_length, 0.0, 0.0};
     ek.up = {0.0, 1.0, 0.0};
 
     ek.face_a.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
@@ -75,10 +75,10 @@ using WrappedEvolver = fe2::ConjugateLocal<fe2::ContinuumLocal<>>;
     ek.face_a.kappa_y = curvature;
 
     ek.face_b = ek.face_a;
-    ek.face_b.centroid = Eigen::Vector3d{kLength, 0.0, 0.0};
-    ek.face_b.theta_local = Eigen::Vector3d{0.0, curvature * kLength, 0.0};
+    ek.face_b.centroid = Eigen::Vector3d{segment_length, 0.0, 0.0};
+    ek.face_b.theta_local = Eigen::Vector3d{0.0, curvature * segment_length, 0.0};
     ek.face_b.u_local =
-        Eigen::Vector3d{0.0, 0.0, -0.5 * curvature * kLength * kLength};
+        Eigen::Vector3d{0.0, 0.0, -0.5 * curvature * segment_length * segment_length};
     return ek;
 }
 
@@ -94,12 +94,12 @@ struct LocalRun {
 // One solve through the wrapper with the sequence of MultiscaleAnalysis:
 // checkpoint, kinematics, macro state, solve, homogenization, commit and
 // restore.
-[[nodiscard]] LocalRun run_local(fe2::ConjugateOptions settings,
+[[nodiscard]] LocalRun run_local(fe2::ConjugateOptions options,
                                  double macro_moment)
 {
     fe2::Coordinator coord;
-    coord.add(make_ek(kCurvature));
-    coord.build(fe2::LocalSpec{kWidth, kHeight, 2, 2, 4});
+    coord.add(make_ek(imposed_curvature));
+    coord.build(fe2::LocalSpec{section_width, section_height, 2, 2, 4});
 
     // Tight local tolerances. With the default ones (rtol 1e-2) the residual
     // shear of pure bending sits at the level of the admitted imbalance, near
@@ -109,11 +109,11 @@ struct LocalRun {
         {.newton = {.max_iter = 50, .atol = 1.0e-12, .rtol = 1.0e-10},
          .tangent = {.correction = fe2::Correction::none, .floor = 0.0},
          .vtk = {.interval = 9999}});
-    WrappedEvolver model{std::move(ev), settings};
+    ConjugateContinuum model{std::move(ev), options};
 
-    const auto ek = make_ek(kCurvature);
+    const auto ek = make_ek(imposed_curvature);
     fe2::SectionState state;
-    state.strain[1] = kCurvature;
+    state.strain[1] = imposed_curvature;
     state.forces[1] = macro_moment;
 
     LocalRun out;
@@ -128,7 +128,7 @@ struct LocalRun {
     if (!out.converged) {
         return out;
     }
-    out.response = model.response(kWidth, kHeight, 1.0e-6);
+    out.response = model.response(section_width, section_height, 1.0e-6);
     out.applied_curvature = model.work().applied_curvature;
     out.secant_before_commit = model.secant_stiffness();
     model.commit();
@@ -138,7 +138,7 @@ struct LocalRun {
     return out;
 }
 
-void test_dual_on_real_evolver()
+void test_dual_continuum()
 {
     std::cout << "\n== Kinematic and dual on the real evolver, "
                  "L = 0.4 m, pure bending ==\n";
@@ -152,24 +152,24 @@ void test_dual_on_real_evolver()
     }
     const double m_kin = kinematic.response.forces[1];
     const double v_kin = kinematic.response.forces[4];
-    const double secant = m_kin / kCurvature;
+    const double secant = m_kin / imposed_curvature;
     std::cout << "  [T2] kinematic: M_y " << m_kin << " MN m, V_z " << v_kin
               << " MN, secant M / kappa " << secant << " MN m2\n";
     check(m_kin > 0.0, "kinematic: moment of the sign of the curvature");
-    check(std::abs(v_kin) * kLength <= 1.0e-3 * std::abs(m_kin),
+    check(std::abs(v_kin) * segment_length <= 1.0e-3 * std::abs(m_kin),
           "kinematic: pure bending, V_z L negligible against M_y");
-    check(std::abs(kinematic.applied_curvature - kCurvature)
-              <= 1.0e-12 * kCurvature,
+    check(std::abs(kinematic.applied_curvature - imposed_curvature)
+              <= 1.0e-12 * imposed_curvature,
           "kinematic: the applied curvature is the chord curvature");
 
     // 2. Consistent dual.
-    fe2::ConjugateOptions settings;
-    settings.downscaling = fe2::Downscaling::dual;
-    settings.bending_stiffness = secant;
-    settings.width = kWidth;
-    settings.height = kHeight;
+    fe2::ConjugateOptions options;
+    options.downscaling = fe2::Downscaling::dual;
+    options.bending_stiffness = secant;
+    options.width = section_width;
+    options.height = section_height;
 
-    const auto dual = run_local(settings, m_kin);
+    const auto dual = run_local(options, m_kin);
     check(dual.converged, "consistent dual: the local model converges");
     if (!dual.converged) {
         return;
@@ -180,12 +180,12 @@ void test_dual_on_real_evolver()
               << " MN m, relative difference of the resultants " << gap << "\n";
     check(gap <= 1.0e-6,
           "consistent dual: the resultants match the kinematic ones");
-    check(std::abs(dual.applied_curvature - kCurvature)
-              <= 1.0e-12 * kCurvature,
+    check(std::abs(dual.applied_curvature - imposed_curvature)
+              <= 1.0e-12 * imposed_curvature,
           "consistent dual: the imposed curvature is the kinematic one");
 
     // 3. Dual with half the moment.
-    const auto half = run_local(settings, 0.5 * m_kin);
+    const auto half = run_local(options, 0.5 * m_kin);
     check(half.converged, "dual at half the moment: the local model converges");
     if (!half.converged) {
         return;
@@ -196,12 +196,12 @@ void test_dual_on_real_evolver()
               << half.applied_curvature << " 1/m, M_y " << m_half
               << " MN m (requested " << 0.5 * m_kin << "), V_z " << v_half
               << " MN\n";
-    check(std::abs(half.applied_curvature - 0.5 * kCurvature)
-              <= 1.0e-12 * kCurvature,
+    check(std::abs(half.applied_curvature - 0.5 * imposed_curvature)
+              <= 1.0e-12 * imposed_curvature,
           "dual at half the moment: the imposed curvature is M / D_hat");
     check(std::abs(m_half - 0.5 * m_kin) <= 1.0e-2 * std::abs(0.5 * m_kin),
           "dual at half the moment: the local model returns the requested moment");
-    check(std::abs(v_half) * kLength <= 1.0e-3 * std::abs(m_half),
+    check(std::abs(v_half) * segment_length <= 1.0e-3 * std::abs(m_half),
           "dual at half the moment: the remap keeps pure bending");
     check(half.secant_before_commit == secant,
           "the secant does not change before the commit");
@@ -222,7 +222,7 @@ int main(int argc, char** argv)
     PetscOptionsSetValue(nullptr, "-local_snes_monitor_cancel", "");
     PetscOptionsSetValue(nullptr, "-local_ksp_monitor_cancel", "");
 
-    test_dual_on_real_evolver();
+    test_dual_continuum();
 
     std::cout << "\n  Summary: " << g_pass << " passed, " << g_fail
               << " failed\n";

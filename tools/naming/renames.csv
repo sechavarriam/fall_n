@@ -6101,3 +6101,132 @@ w13b-core:late-9,W13b-core-3,function,write_linear_solver_profile,fall_n::solve:
 w13b-core:late-10,W13b-core-3,function,apply_user_options_to_subdomains,fall_n::solve::detail::allow_subdomain_options,fall_n::solve::detail,comments,"step 10 detail function; LEN, PHRASE and WORDS",yes
 w13b-fe2b:late-2,W13b-fe2-3,member,warn_unwritten_collections_,warn_unwritten_pvd_,class:XfemLocal,comments,"private member function, LEN (27 > 24); it logs that the .pvd collections were not rewritten",yes
 w13b-late:1,W13b-late,alias,RelaxationVariant,fall_n::fe2::Relaxation,fall_n::fe2,comments,the main type of fe2/Relaxation.hh (N21); its Variant suffix named the implementation,yes
+w13b-tests:1,W13b-tests-1,constant,kBeamDofs,beam_dofs,,code,N15,yes
+w13b-tests:2,W13b-tests-1,constant,kBeamElements,beam_elements,,code,N15,yes
+w13b-tests:3,W13b-tests-1,constant,kCoupledElement,coupled_element,,code,N15,yes
+w13b-tests:4,W13b-tests-1,constant,kCurvature,imposed_curvature,,code,N15,yes
+w13b-tests:5,W13b-tests-1,constant,kD0,elastic_stiffness,,code,N15; the elastic section stiffness EI_e of the test segment,yes
+w13b-tests:6,W13b-tests-1,constant,kHeight,section_height,,code,N15,yes
+w13b-tests:7,W13b-tests-1,constant,kLayers,layers,,code,N15,yes
+w13b-tests:8,W13b-tests-1,constant,kLength,segment_length,,code,N15,yes
+w13b-tests:9,W13b-tests-1,constant,kLoadSteps,load_steps,,code,N15,yes
+w13b-tests:10,W13b-tests-1,constant,kMoveH,move_height,,code,N15,yes
+w13b-tests:11,W13b-tests-1,constant,kMoveW,move_width,,code,N15,yes
+w13b-tests:12,W13b-tests-1,constant,kPoisson,nu,,code,N15,yes
+w13b-tests:13,W13b-tests-1,constant,kShearCoefficient,shear_coefficient,,code,N15,yes
+w13b-tests:14,W13b-tests-1,constant,kShearModulus,G,,code,N15,yes
+w13b-tests:15,W13b-tests-1,constant,kSpan,span,,code,N15,yes
+w13b-tests:16,W13b-tests-1,constant,kTolerance,tolerance,,code,N15,yes
+w13b-tests:17,W13b-tests-1,constant,kWidth,section_width,,code,N15,yes
+w13b-tests:18,W13b-tests-1,constant,kYoung,E,,code,N15,yes
+w13b-tests:19,W13b-tests-1,alias,BeamElemT,BeamElement,,code,ABBREV,yes
+w13b-tests:20,W13b-tests-1,alias,WrappedEvolver,ConjugateContinuum,,code,VOCAB; ConjugateLocal over ContinuumLocal,yes
+w13b-tests:21,W13b-tests-1,concept,HasFdTangentSettings,HasFdTangent,,code,"VOCAB, WORDS; requires set_fd_tangent",yes
+w13b-tests:22,W13b-tests-1,concept,HasMacroStateHook,HasMacroState,,code,WORDS; requires set_macro_state,yes
+w13b-tests:23,W13b-tests-1,member,theta_B,theta_b,class:BenchmarkCase,code,CASE,yes
+w13b-tests:24,W13b-tests-1,member,theta_B,theta_b,class:LoadCase,code,CASE,yes
+w13b-tests:25,W13b-tests-1,member,projected_f_time_s,projected_f_s,class:BenchmarkResult,code,WORDS,yes
+w13b-tests:26,W13b-tests-1,member,projected_sw_time_s,projected_sw_s,class:BenchmarkResult,code,WORDS,yes
+w13b-tests:27,W13b-tests-1,member,projected_de_time_s,projected_de_s,class:BenchmarkResult,code,WORDS,yes
+w13b-tests:28,W13b-tests-1,member,projected_frobenius_time_s,projected_f_s,class:BenchmarkResult,code,"LEN, WORDS; as in gap_norms.cpp",yes
+w13b-tests:29,W13b-tests-1,member,projected_state_weighted_time_s,projected_sw_s,class:BenchmarkResult,code,"LEN, WORDS; as in gap_norms.cpp",yes
+w13b-tests:30,W13b-tests-1,member,projected_dual_energy_time_s,projected_de_s,class:BenchmarkResult,code,"LEN, WORDS; as in gap_norms.cpp",yes
+w13b-tests:31,W13b-tests-1,member,state_weighted_accepted,accepted_sw,class:BenchmarkResult,code,LEN; as in gap_norms.cpp,yes
+w13b-tests:32,W13b-tests-1,member,frobenius_accepted,accepted_f,class:BenchmarkResult,code,pairs with accepted_sw,yes
+w13b-tests:33,W13b-tests-1,member,dual_energy_accepted,accepted_de,class:BenchmarkResult,code,pairs with accepted_sw,yes
+w13b-tests:34,W13b-tests-1,member,Outcome,Response,class:BilinearBending,code,VOCAB; nested type returned by respond(),yes
+w13b-tests:35,W13b-tests-1,function,accepted_condensed_response,is_accepted,,code,LEN; predicate,yes
+w13b-tests:36,W13b-tests-1,function,clamp_and_load,load_tip,,code,PHRASE; clamps the base and loads the tip,yes
+w13b-tests:37,W13b-tests-1,function,dual_settings,dual_options,,code,VOCAB,yes
+w13b-tests:38,W13b-tests-1,function,faces_from_strain,make_faces,,code,PHRASE,yes
+w13b-tests:39,W13b-tests-1,function,incremental_settings,incremental_options,,code,VOCAB,yes
+w13b-tests:40,W13b-tests-1,function,make_elastic_evolver,make_elastic_local,,code,VOCAB,yes
+w13b-tests:41,W13b-tests-1,function,make_single_site_coordinator,make_coordinator,,code,"LEN, WORDS",yes
+w13b-tests:42,W13b-tests-1,function,reference_generalized_state,reference_state,,code,LEN,yes
+w13b-tests:43,W13b-tests-1,function,reference_section_stiffness,reference_stiffness,,code,LEN,yes
+w13b-tests:44,W13b-tests-1,function,run_two_way_loop,run_two_way,,code,WORDS,yes
+w13b-tests:45,W13b-tests-1,function,saint_venant_torsion_constant,rectangle_torsion,,code,"LEN, WORDS",yes
+w13b-tests:46,W13b-tests-1,function,tangents_for_length,tangents_at,,code,PHRASE,yes
+w13b-tests:47,W13b-tests-1,function,test_anchor_fixed_point,test_anchor_fixpoint,,code,WORDS,yes
+w13b-tests:48,W13b-tests-1,function,test_anchor_inside_two_way_loop,test_anchor_loop,,code,"LEN, WORDS",yes
+w13b-tests:49,W13b-tests-1,function,test_dual_on_real_evolver,test_dual_continuum,,code,"LEN, VOCAB, WORDS",yes
+w13b-tests:50,W13b-tests-1,function,test_incremental_inner_corrections,test_inner_corrections,,code,"LEN, WORDS",yes
+w13b-tests:51,W13b-tests-1,function,test_incremental_keeps_residual_curvature,test_residual_curvature,,code,"LEN, WORDS",yes
+w13b-tests:52,W13b-tests-1,function,test_incremental_rollback_and_first_step,test_increment_rollback,,code,"LEN, PHRASE, WORDS",yes
+w13b-tests:53,W13b-tests-1,function,test_incremental_stiffness_bounds,test_increment_bounds,,code,"LEN, WORDS",yes
+w13b-tests:54,W13b-tests-1,function,test_t1_dual_consistent_equals_kinematic,test_dual_consistent,,code,"LEN, WORDS",yes
+w13b-tests:55,W13b-tests-1,function,test_t1_dual_inside_two_way_loop,test_dual_loop,,code,"LEN, WORDS",yes
+w13b-tests:56,W13b-tests-1,function,test_t1_dual_misuse_is_reported,test_dual_misuse,,code,"LEN, WORDS",yes
+w13b-tests:57,W13b-tests-1,function,test_t1_dual_returns_macro_moment,test_dual_moment,,code,"LEN, WORDS",yes
+w13b-tests:58,W13b-tests-1,function,test_t1_secant_bounds,test_secant_bounds,,code,WORDS,yes
+w13b-tests:59,W13b-tests-1,function,test_t1_secant_rollback_and_promotion,test_secant_rollback,,code,"LEN, PHRASE, WORDS",yes
+w13b-tests:60,W13b-tests-1,function,test_t1_shutoff_equals_inner,test_shutoff_inner,,code,"LEN, WORDS",yes
+w13b-tests:61,W13b-tests-1,function,test_t1_shutoff_inside_two_way_loop,test_shutoff_loop,,code,"LEN, WORDS",yes
+w13b-tests:62,W13b-tests-1,function,test_t3_remap_algebra,test_remap_algebra,,code,WORDS,yes
+w13b-tests:63,W13b-tests-1,function,test_t4_recorder_identity,test_recorder_identity,,code,"LEN, WORDS",yes
+w13b-tests:64,W13b-tests-1,function,visit_counts_with,visit_counts,,code,PHRASE,yes
+w13b-tests:65,W13b-tests-1,type,BilinearBendingResult,BilinearResult,,code,LEN?,yes
+w13b-tests:66,W13b-tests-1,type,HarnessSolverCheckpoint,HarnessCheckpoint,,code,LEN?,yes
+w13b-tests:67,W13b-tests-1,type,LoopOutcome,LoopResult,,code,VOCAB,yes
+w13b-tests:68,W13b-tests-1,type,RuntimeLocalCheckpoint,LocalCheckpoint,,code,LEN?,yes
+w13b-tests:69,W13b-tests-1,type,RuntimeSolverCheckpoint,SolverCheckpoint,,code,LEN?,yes
+w13b-tests:70,W13b-tests-1,tparam,EvolverT,Local,file:tests/fe2/kinematic_variants.cpp,code,"N17, VOCAB",yes
+w13b-tests:71,W13b-tests-1,tparam,ExecutorT,ExecutorType,file:tests/fe2/executor.cpp,code,N17,yes
+w13b-tests:72,W13b-tests-1,tparam,LocalModelT,Local,file:tests/fe2/conjugate_local.cpp,code,N17,yes
+w13b-tests:73,W13b-tests-1,tparam,ModelT,ModelType,file:tests/fe2/conjugate_local.cpp,code,N17; root noun Model,yes
+w13b-tests:74,W13b-tests-1,local,E_section,E_mean,file:tests/fe2/section_kinematics.cpp,code,CASE; area-weighted modulus,yes
+w13b-tests:75,W13b-tests-1,local,F_stiffer,F_stiff,file:tests/fe2/tangent_floor.cpp,code,CASE,yes
+w13b-tests:76,W13b-tests-1,local,T_stiffer,T_stiff,file:tests/fe2/tangent_floor.cpp,code,CASE,yes
+w13b-tests:77,W13b-tests-1,local,N_expected,N_ref,file:tests/fe2/sub_model_solver.cpp,code,CASE,yes
+w13b-tests:78,W13b-tests-1,local,checkpoint_initializations,initializations,file:tests/fe2/xfem_local.cpp,code,LEN,yes
+w13b-tests:79,W13b-tests-1,local,restored_checkpoint,restored,file:tests/fe2/xfem_local.cpp,code,LEN,yes
+w13b-tests:80,W13b-tests-1,local,fd_settings,fd_options,file:tests/fe2/xfem_local.cpp,code,VOCAB,yes
+w13b-tests:81,W13b-tests-1,local,evolver,local_model,file:tests/fe2/xfem_local.cpp,code,VOCAB,yes
+w13b-tests:82,W13b-tests-1,local,evolver,local_model,file:tests/fe2/consistency.cpp,code,VOCAB,yes
+w13b-tests:83,W13b-tests-1,local,evolver,local_model,file:tests/fe2/kinematic_variants.cpp,code,VOCAB,yes
+w13b-tests:84,W13b-tests-1,local,dual_energy_accepts,accepts_de,file:tests/fe2/tangent_norms.cpp,code,LEN; as in gap_norms.cpp,yes
+w13b-tests:85,W13b-tests-1,local,frobenius_accepts,accepts_f,file:tests/fe2/tangent_norms.cpp,code,LEN; as in gap_norms.cpp,yes
+w13b-tests:86,W13b-tests-1,local,state_weighted_accepts,accepts_sw,file:tests/fe2/tangent_norms.cpp,code,LEN; as in gap_norms.cpp,yes
+w13b-tests:87,W13b-tests-1,local,projected_dual_energy_time,projected_de,file:tests/fe2/tangent_norms.cpp,code,"LEN, WORDS",yes
+w13b-tests:88,W13b-tests-1,local,projected_frobenius_time,projected_f,file:tests/fe2/tangent_norms.cpp,code,LEN,yes
+w13b-tests:89,W13b-tests-1,local,projected_state_weighted_time,projected_sw,file:tests/fe2/tangent_norms.cpp,code,"LEN, WORDS",yes
+w13b-tests:90,W13b-tests-1,local,projected_speedup,speedup,file:tests/fe2/tangent_norms.cpp,code,LEN,yes
+w13b-tests:91,W13b-tests-1,local,projected_speedup,speedup,file:tests/fe2/gap_norms.cpp,code,LEN,yes
+w13b-tests:92,W13b-tests-1,local,projected_f_time,projected_f,file:tests/fe2/gap_norms.cpp,code,pairs with projected_sw,yes
+w13b-tests:93,W13b-tests-1,local,projected_sw_time,projected_sw,file:tests/fe2/gap_norms.cpp,code,LEN,yes
+w13b-tests:94,W13b-tests-1,local,projected_de_time,projected_de,file:tests/fe2/gap_norms.cpp,code,LEN,yes
+w13b-tests:95,W13b-tests-1,local,tangent_metrics_f,tangent_gaps_f,file:tests/fe2/gap_norms.cpp,code,LEN,yes
+w13b-tests:96,W13b-tests-1,local,tangent_metrics_sw,tangent_gaps_sw,file:tests/fe2/gap_norms.cpp,code,LEN,yes
+w13b-tests:97,W13b-tests-1,local,tangent_metrics_de,tangent_gaps_de,file:tests/fe2/gap_norms.cpp,code,LEN,yes
+w13b-tests:98,W13b-tests-1,local,force_metrics_f,force_gaps_f,file:tests/fe2/gap_norms.cpp,code,pairs with tangent_gaps_f,yes
+w13b-tests:99,W13b-tests-1,local,force_metrics_sw,force_gaps_sw,file:tests/fe2/gap_norms.cpp,code,pairs with tangent_gaps_sw,yes
+w13b-tests:100,W13b-tests-1,local,force_metrics_de,force_gaps_de,file:tests/fe2/gap_norms.cpp,code,pairs with tangent_gaps_de,yes
+w13b-tests:101,W13b-tests-1,local,elastic_checkpoint,saved_elastic,file:tests/fe2/continuum_local.cpp,code,LEN,yes
+w13b-tests:102,W13b-tests-1,local,virgin_checkpoint,saved_virgin,file:tests/fe2/continuum_local.cpp,code,LEN,yes
+w13b-tests:103,W13b-tests-1,local,linearization_error,tangent_error,file:tests/fe2/continuum_local.cpp,code,LEN,yes
+w13b-tests:104,W13b-tests-1,local,summary,cracks,file:tests/fe2/continuum_local.cpp,code,VOCAB; holds crack_report(),yes
+w13b-tests:105,W13b-tests-1,local,restored_response,reset_response,file:tests/fe2/continuum_local.cpp,code,LEN,yes
+w13b-tests:106,W13b-tests-1,local,restored_response,reset_response,file:tests/fe2/affine_local.cpp,code,LEN,yes
+w13b-tests:107,W13b-tests-1,local,exact_curvature_gap,exact_kappa_gap,file:tests/fe2/conjugate_local.cpp,code,LEN,yes
+w13b-tests:108,W13b-tests-1,local,exact_settings,exact_options,file:tests/fe2/conjugate_local.cpp,code,VOCAB,yes
+w13b-tests:109,W13b-tests-1,local,held_settings,held_options,file:tests/fe2/conjugate_local.cpp,code,VOCAB,yes
+w13b-tests:110,W13b-tests-1,local,kinematic_settings,flag_options,file:tests/fe2/conjugate_local.cpp,code,"LEN, VOCAB; options of kinematic_flag",yes
+w13b-tests:111,W13b-tests-1,local,incremental_curvature_at_zero,incr_curvature,file:tests/fe2/conjugate_local.cpp,code,"LEN, WORDS",yes
+w13b-tests:112,W13b-tests-1,local,incremental_moment_at_zero,incr_moment,file:tests/fe2/conjugate_local.cpp,code,"LEN, WORDS",yes
+w13b-tests:113,W13b-tests-1,local,secant_curvature_at_zero,secant_curvature,file:tests/fe2/conjugate_local.cpp,code,"LEN, WORDS",yes
+w13b-tests:114,W13b-tests-1,local,secant_moment_at_zero,secant_moment,file:tests/fe2/conjugate_local.cpp,code,"LEN, WORDS",yes
+w13b-tests:115,W13b-tests-1,local,macro_moment_last,last_moment,file:tests/fe2/conjugate_local.cpp,code,LEN,yes
+w13b-tests:116,W13b-tests-1,local,outcome,law_response,file:tests/fe2/conjugate_local.cpp,code,VOCAB,yes
+w13b-tests:117,W13b-tests-1,local,promoted,kept_secant,file:tests/fe2/conjugate_local.cpp,code,FORBIDDEN,yes
+w13b-tests:118,W13b-tests-1,local,settings,options,file:tests/fe2/conjugate_local.cpp,code,VOCAB,yes
+w13b-tests:119,W13b-tests-1,local,settings,options,file:tests/fe2/conjugate_continuum.cpp,code,VOCAB,yes
+w13b-tests:120,W13b-tests-1,local,single_moment_gap,one_moment_gap,file:tests/fe2/conjugate_local.cpp,code,LEN,yes
+w13b-tests:121,W13b-tests-1,local,single_settings,single_options,file:tests/fe2/conjugate_local.cpp,code,VOCAB,yes
+w13b-tests:122,W13b-tests-1,local,worst_curvature_gap,curvature_gap,file:tests/fe2/conjugate_local.cpp,code,LEN,yes
+w13b-tests:123,W13b-tests-1,local,worst_unloading_defect,unloading_defect,file:tests/fe2/conjugate_local.cpp,code,LEN,yes
+w13b-tests:124,W13b-tests-1,local,implied_coefficient,implied_shear,file:tests/fe2/consistency.cpp,code,LEN; implied shear coefficient,yes
+w13b-tests:125,W13b-tests-1,local,section_increment,section_delta,file:tests/fe2/consistency.cpp,code,LEN,yes
+w13b-tests:126,W13b-tests-1,local,u_global_expected,u_expected,file:tests/fe2/coordinator.cpp,code,LEN,yes
+w13b-tests:127,W13b-tests-1,local,explicit_alpha_cfg,alpha_options,file:tests/fe2/sub_model_rebar.cpp,code,LEN,yes
+w13b-tests:128,W13b-tests-1,local,rc_result_explicit_alpha,alpha_result,file:tests/fe2/sub_model_rebar.cpp,code,"LEN, WORDS",yes
+w13b-tests:129,W13b-tests-1,local,summary,report,file:tests/fe2/runtime.cpp,code,VOCAB; holds runtime.report(),yes

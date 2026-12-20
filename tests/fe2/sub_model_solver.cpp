@@ -237,11 +237,11 @@ TEST_CASE("homogenized axial force equals area times sigma_xx") {
         fall_n::fe2::detail::rotate_stress(res.avg_stress,
                                      Eigen::Matrix3d::Identity());
 
-    const double N_expected = A * sig_local[0];
+    const double N_ref = A * sig_local[0];
 
     auto hs = fall_n::fe2::detail::average_section(res, sub, W, H);
 
-    CHECK(std::abs(hs.N - N_expected) < tol);
+    CHECK(std::abs(hs.N - N_ref) < tol);
     // The section area is width × height.
     CHECK(std::abs(hs.area() - A) < tol_tight);
 }

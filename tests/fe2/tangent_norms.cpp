@@ -56,7 +56,7 @@ namespace {
 struct BenchmarkCase {
     std::string_view name;
     Eigen::Vector3d u_B;
-    Eigen::Vector3d theta_B;
+    Eigen::Vector3d theta_b;
 };
 
 struct BenchmarkResult {
@@ -66,12 +66,12 @@ struct BenchmarkResult {
     double frobenius_gap{0.0};
     double state_weighted_gap{0.0};
     double dual_energy_gap{0.0};
-    bool frobenius_accepted{false};
-    bool state_weighted_accepted{false};
-    bool dual_energy_accepted{false};
-    double projected_frobenius_time_s{0.0};
-    double projected_state_weighted_time_s{0.0};
-    double projected_dual_energy_time_s{0.0};
+    bool accepted_f{false};
+    bool accepted_sw{false};
+    bool accepted_de{false};
+    double projected_f_s{0.0};
+    double projected_sw_s{0.0};
+    double projected_de_s{0.0};
 };
 
 template <typename Fn>
@@ -88,7 +88,7 @@ template <typename Fn>
     return best;
 }
 
-[[nodiscard]] bool accepted_condensed_response(
+[[nodiscard]] bool is_accepted(
     const fe2::SectionResponse& response)
 {
     return response.scheme
@@ -108,7 +108,7 @@ template <typename Fn>
 {
     fe2::Coordinator coord;
     coord.add(make_ek(
-        0, load_case.u_B, load_case.theta_B));
+        0, load_case.u_B, load_case.theta_b));
     coord.build(fe2::LocalSpec{width, height, 2, 2, 4});
 
     fe2::ContinuumLocal<> ev(
@@ -159,15 +159,15 @@ template <typename Fn>
     result.frobenius_gap = frobenius.check.relative_gap;
     result.state_weighted_gap = state_weighted.check.relative_gap;
     result.dual_energy_gap = dual_energy.check.relative_gap;
-    result.frobenius_accepted = accepted_condensed_response(frobenius);
-    result.state_weighted_accepted = accepted_condensed_response(state_weighted);
-    result.dual_energy_accepted = accepted_condensed_response(dual_energy);
-    result.projected_frobenius_time_s =
-        result.frobenius_accepted ? condensed_time : fd_time;
-    result.projected_state_weighted_time_s =
-        result.state_weighted_accepted ? condensed_time : fd_time;
-    result.projected_dual_energy_time_s =
-        result.dual_energy_accepted ? condensed_time : fd_time;
+    result.accepted_f = is_accepted(frobenius);
+    result.accepted_sw = is_accepted(state_weighted);
+    result.accepted_de = is_accepted(dual_energy);
+    result.projected_f_s =
+        result.accepted_f ? condensed_time : fd_time;
+    result.projected_sw_s =
+        result.accepted_sw ? condensed_time : fd_time;
+    result.projected_de_s =
+        result.accepted_de ? condensed_time : fd_time;
     return result;
 }
 
@@ -249,55 +249,55 @@ TEST_CASE("state-weighted and dual-energy norms do not degrade on plain Frobeniu
          Eigen::Vector3d{1.0e-5, -2.0e-5, 2.5e-5}},
     }};
 
-    int frobenius_accepts = 0;
-    int state_weighted_accepts = 0;
-    int dual_energy_accepts = 0;
-    double projected_frobenius_time = 0.0;
-    double projected_state_weighted_time = 0.0;
-    double projected_dual_energy_time = 0.0;
+    int accepts_f = 0;
+    int accepts_sw = 0;
+    int accepts_de = 0;
+    double projected_f = 0.0;
+    double projected_sw = 0.0;
+    double projected_de = 0.0;
 
     // Per-case gaps and acceptances, printed only when a check fails.
     std::ostringstream table;
     for (const auto& load_case : cases) {
         const auto result = run_case(load_case, W, H, tolerance);
-        frobenius_accepts += result.frobenius_accepted ? 1 : 0;
-        state_weighted_accepts += result.state_weighted_accepted ? 1 : 0;
-        dual_energy_accepts += result.dual_energy_accepted ? 1 : 0;
-        projected_frobenius_time += result.projected_frobenius_time_s;
-        projected_state_weighted_time += result.projected_state_weighted_time_s;
-        projected_dual_energy_time += result.projected_dual_energy_time_s;
+        accepts_f += result.accepted_f ? 1 : 0;
+        accepts_sw += result.accepted_sw ? 1 : 0;
+        accepts_de += result.accepted_de ? 1 : 0;
+        projected_f += result.projected_f_s;
+        projected_sw += result.projected_sw_s;
+        projected_de += result.projected_de_s;
 
         table << "\n  " << result.name
               << ": gap_F = " << result.frobenius_gap
               << ", gap_SW = " << result.state_weighted_gap
               << ", gap_DE = " << result.dual_energy_gap
-              << ", accepted F/SW/DE = " << result.frobenius_accepted << "/"
-              << result.state_weighted_accepted << "/"
-              << result.dual_energy_accepted
+              << ", accepted F/SW/DE = " << result.accepted_f << "/"
+              << result.accepted_sw << "/"
+              << result.accepted_de
               << ", t_cond = " << result.condensed_time_s
               << " s, t_fd = " << result.fd_time_s << " s";
     }
 
-    const double projected_speedup =
-        projected_state_weighted_time > 0.0
-            ? projected_frobenius_time / projected_state_weighted_time
+    const double speedup =
+        projected_sw > 0.0
+            ? projected_f / projected_sw
             : 1.0;
 
     INFO("tolerance = " << tolerance << table.str());
-    INFO("accepts F/SW/DE = " << frobenius_accepts << "/" << state_weighted_accepts
-         << "/" << dual_energy_accepts);
-    INFO("projected time F/SW/DE = " << projected_frobenius_time << "/"
-         << projected_state_weighted_time << "/" << projected_dual_energy_time
-         << " s, projected speedup = " << projected_speedup);
+    INFO("accepts F/SW/DE = " << accepts_f << "/" << accepts_sw
+         << "/" << accepts_de);
+    INFO("projected time F/SW/DE = " << projected_f << "/"
+         << projected_sw << "/" << projected_de
+         << " s, projected speedup = " << speedup);
 
     // The state-weighted norm accepts no fewer condensed operators and does not raise
     // the projected tangent cost.
-    CHECK(state_weighted_accepts >= frobenius_accepts);
-    CHECK(projected_state_weighted_time
-          <= projected_frobenius_time + 1.0e-12);
+    CHECK(accepts_sw >= accepts_f);
+    CHECK(projected_sw
+          <= projected_f + 1.0e-12);
     // The same holds for the dual-energy norm.
-    CHECK(dual_energy_accepts >= frobenius_accepts);
-    CHECK(projected_dual_energy_time
-          <= projected_frobenius_time + 1.0e-12);
-    CHECK(projected_speedup >= 1.0);
+    CHECK(accepts_de >= accepts_f);
+    CHECK(projected_de
+          <= projected_f + 1.0e-12);
+    CHECK(speedup >= 1.0);
 }

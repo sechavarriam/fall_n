@@ -126,10 +126,10 @@ TEST_CASE("floor_spectrum floors a softening component against its own stiffness
         CHECK(F(i, i) == doctest::Approx(T(i, i)).epsilon(1.0e-12));
 
     // The floor of the bending stiffness does not depend on the axial stiffness.
-    fall_n::fe2::SectionTangent T_stiffer = T;
+    fall_n::fe2::SectionTangent T_stiff = T;
     fall_n::fe2::StrainScale d_stiffer = d;
-    T_stiffer(0, 0) *= 1.0e3;
+    T_stiff(0, 0) *= 1.0e3;
     d_stiffer[0] *= 1.0e3;
-    const fall_n::fe2::SectionTangent F_stiffer = fall_n::fe2::floor_spectrum(T_stiffer, d_stiffer, 0.1, positive_ratio);
-    CHECK(F_stiffer(1, 1) == doctest::Approx(F(1, 1)).epsilon(1.0e-12));
+    const fall_n::fe2::SectionTangent F_stiff = fall_n::fe2::floor_spectrum(T_stiff, d_stiffer, 0.1, positive_ratio);
+    CHECK(F_stiff(1, 1) == doctest::Approx(F(1, 1)).epsilon(1.0e-12));
 }

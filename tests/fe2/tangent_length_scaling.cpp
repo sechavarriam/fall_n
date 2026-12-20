@@ -56,7 +56,7 @@ struct TangentPair {
         fe2::TangentScheme::unknown};
 };
 
-[[nodiscard]] TangentPair tangents_for_length(double length)
+[[nodiscard]] TangentPair tangents_at(double length)
 {
     const double width = 0.20;
     const double height = 0.20;
@@ -101,7 +101,7 @@ TEST_CASE("condensed tangent matches finite differences for every span length") 
     const std::array<const char*, 3> names{"axial", "bending y", "bending z"};
     const std::array<double, 3> lengths{1.0, 0.4, 0.125};
     for (const double length : lengths) {
-        const auto pair = tangents_for_length(length);
+        const auto pair = tangents_at(length);
         INFO("L = " << length << " m");
         // the local model converges
         CHECK(pair.ok);

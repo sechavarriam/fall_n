@@ -311,10 +311,10 @@ TEST_CASE("rotated beam element") {
 
     // End B: uniform axial displacement
     // u_local = (0.002, 0, 0), u_global = R^T * u_local
-    Eigen::Vector3d u_global_expected = Rt * Eigen::Vector3d(0.002, 0.0, 0.0);
+    Eigen::Vector3d u_expected = Rt * Eigen::Vector3d(0.002, 0.0, 0.0);
     bool all_match = true;
     for (const auto& [id, u] : coord.domains()[0].bc_b) {
-        if ((u - u_global_expected).norm() > 1e-8) {
+        if ((u - u_expected).norm() > 1e-8) {
             all_match = false;
             break;
         }
@@ -322,7 +322,7 @@ TEST_CASE("rotated beam element") {
     CHECK(all_match);
 
     // Expected: u_global = (0, 0.002, 0) since local x = global Y
-    CHECK(std::abs(u_global_expected[1] - 0.002) < tol);
+    CHECK(std::abs(u_expected[1] - 0.002) < tol);
 }
 
 // =============================================================================

@@ -42,19 +42,19 @@ namespace {
 using Vector6 = Eigen::Vector<double, 6>;
 using Matrix6 = Eigen::Matrix<double, 6, 6>;
 
-constexpr double kYoung = 30000.0;
-constexpr double kPoisson = 0.0;
-constexpr double kShearModulus = kYoung / (2.0 * (1.0 + kPoisson));
-constexpr double kWidth = 0.20;   // along the local z axis of the beam
-constexpr double kHeight = 0.30;  // along the local y axis of the beam
-constexpr int kLayers = 4;        // hexahedra along the prism axis
-constexpr double kShearCoefficient = 5.0 / 6.0;
+constexpr double E = 30000.0;
+constexpr double nu = 0.0;
+constexpr double G = E / (2.0 * (1.0 + nu));
+constexpr double section_width = 0.20;   // along the local z axis of the beam
+constexpr double section_height = 0.30;  // along the local y axis of the beam
+constexpr int layers = 4;        // hexahedra along the prism axis
+constexpr double shear_coefficient = 5.0 / 6.0;
 
 // Tolerance of the checks that are exact up to round-off.
-constexpr double kTolerance = 1.0e-8;
+constexpr double tolerance = 1.0e-8;
 
 // Saint-Venant torsion constant of an a x b rectangle (series solution).
-[[nodiscard]] double saint_venant_torsion_constant(double a, double b)
+[[nodiscard]] double rectangle_torsion(double a, double b)
 {
     const double t = std::min(a, b);
     const double w = std::max(a, b);
@@ -67,26 +67,27 @@ constexpr double kTolerance = 1.0e-8;
 }
 
 struct SectionProperties {
-    double area{kWidth * kHeight};
-    double inertia_y{kHeight * kWidth * kWidth * kWidth / 12.0};   // integral of z^2
-    double inertia_z{kWidth * kHeight * kHeight * kHeight / 12.0}; // integral of y^2
+    double area{section_width * section_height};
+    // integrals of z^2 and of y^2
+    double inertia_y{section_height * section_width * section_width * section_width / 12.0};
+    double inertia_z{section_width * section_height * section_height * section_height / 12.0};
     double polar{inertia_y + inertia_z};
-    double torsion{saint_venant_torsion_constant(kWidth, kHeight)};
+    double torsion{rectangle_torsion(section_width, section_height)};
 };
 
 // Beam section stiffness [EA, EI_y, EI_z, kGA, kGA, GJ]. The first three are the
 // expected values; the last three only set the scale of the comparisons.
-[[nodiscard]] Vector6 reference_section_stiffness()
+[[nodiscard]] Vector6 reference_stiffness()
 {
     const SectionProperties section{};
-    const double shear = kShearCoefficient * kShearModulus * section.area;
+    const double shear = shear_coefficient * G * section.area;
     Vector6 k;
-    k << kYoung * section.area,
-         kYoung * section.inertia_y,
-         kYoung * section.inertia_z,
+    k << E * section.area,
+         E * section.inertia_y,
+         E * section.inertia_z,
          shear,
          shear,
-         kShearModulus * section.torsion;
+         G * section.torsion;
     return k;
 }
 
@@ -94,12 +95,12 @@ struct SectionProperties {
 // by the energy of the reference strain so that forces and moments compare alike.
 [[nodiscard]] double force_tolerance(const Vector6& k, const Vector6& strain, int i)
 {
-    return kTolerance * std::sqrt(k[i] * strain.dot(k.cwiseProduct(strain)));
+    return tolerance * std::sqrt(k[i] * strain.dot(k.cwiseProduct(strain)));
 }
 
 [[nodiscard]] double strain_tolerance(const Vector6& k, const Vector6& strain, int i)
 {
-    return kTolerance * std::sqrt(strain.dot(k.cwiseProduct(strain)) / k[i]);
+    return tolerance * std::sqrt(strain.dot(k.cwiseProduct(strain)) / k[i]);
 }
 
 // Map from section strains to chord coordinates, q / L = T e.
@@ -147,11 +148,11 @@ struct SectionProperties {
 [[nodiscard]] fe2::LocalSpec prism_spec()
 {
     return fe2::LocalSpec{
-        .width = kWidth,
-        .height = kHeight,
+        .width = section_width,
+        .height = section_height,
         .nx = 2,
         .ny = 2,
-        .nz = kLayers,
+        .nz = layers,
         .hex_order = mesh::Hex::hex27,
     };
 }
@@ -164,11 +165,11 @@ struct SectionProperties {
 
 // Local model with the elastic material, one load increment, tight local
 // tolerances, no tangent regularization and the condensed tangent.
-[[nodiscard]] fe2::ContinuumLocal<> make_elastic_evolver(fe2::LocalDomain& sub)
+[[nodiscard]] fe2::ContinuumLocal<> make_elastic_local(fe2::LocalDomain& sub)
 {
-    fe2::ContinuumLocal<> evolver{
+    fe2::ContinuumLocal<> local_model{
         sub,
-        fe2::Materials{.concrete = elastic_continuum(kYoung, kPoisson)},
+        fe2::Materials{.concrete = elastic_continuum(E, nu)},
         ".",
         {.newton = {.max_iter = 20, .atol = 1.0e-12, .rtol = 1.0e-12},
          .first = {.count = 1, .max_bisections = 0},
@@ -176,7 +177,7 @@ struct SectionProperties {
                      .correction = fe2::Correction::none,
                      .floor = 0.0},
          .vtk = {.interval = 0}}};
-    return evolver;
+    return local_model;
 }
 
 struct PrismSolve {
@@ -189,12 +190,12 @@ struct PrismSolve {
     fe2::Coordinator coordinator;
     coordinator.add(prism_kinematics(length, strain));
     coordinator.build(prism_spec());
-    auto evolver = make_elastic_evolver(coordinator.domains()[0]);
+    auto local_model = make_elastic_local(coordinator.domains()[0]);
 
     PrismSolve out;
-    out.converged = evolver.solve_step(0.0).converged;
+    out.converged = local_model.solve_step(0.0).converged;
     if (out.converged) {
-        out.response = evolver.response(kWidth, kHeight, 1.0e-6);
+        out.response = local_model.response(section_width, section_height, 1.0e-6);
     }
     return out;
 }
@@ -258,16 +259,16 @@ using QuadratureWeights = std::vector<std::vector<double>>;
 
 // ── Macro cantilever ────────────────────────────────────────────────────────
 
-constexpr std::size_t kBeamDofs = 6;
-constexpr int kBeamElements = 4;
-constexpr double kSpan = 2.0;
-constexpr std::size_t kCoupledElement = 1;  // an interior element, x in [0.5, 1.0]
-constexpr int kLoadSteps = 2;
+constexpr std::size_t beam_dofs = 6;
+constexpr int beam_elements = 4;
+constexpr double span = 2.0;
+constexpr std::size_t coupled_element = 1;  // an interior element, x in [0.5, 1.0]
+constexpr int load_steps = 2;
 
-using StructModel = Model<elem::StructuralElement, mat::Timoshenko3D, kBeamDofs>;
-using BeamElemT = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
+using StructModel = Model<elem::StructuralElement, mat::Timoshenko3D, beam_dofs>;
+using BeamElement = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using MacroSolver = NonlinearAnalysis<StructModel>;
-using MacroBridge = fe2::BeamBridge<StructModel, BeamElemT>;
+using MacroBridge = fe2::BeamBridge<StructModel, BeamElement>;
 using TwoScaleAnalysis =
     fe2::Analysis<MacroSolver, MacroBridge, fe2::ContinuumLocal<>, fe2::SerialExecutor>;
 
@@ -275,10 +276,10 @@ using TwoScaleAnalysis =
 // which give the exact nodal solution under end moments and axial force.
 void build_cantilever_mesh(Domain<3>& domain)
 {
-    for (int i = 0; i <= kBeamElements; ++i) {
-        domain.add_node(i, kSpan * static_cast<double>(i) / kBeamElements, 0.0, 0.0);
+    for (int i = 0; i <= beam_elements; ++i) {
+        domain.add_node(i, span * static_cast<double>(i) / beam_elements, 0.0, 0.0);
     }
-    for (int e = 0; e < kBeamElements; ++e) {
+    for (int e = 0; e < beam_elements; ++e) {
         PetscInt conn[2] = {e, e + 1};
         static_cast<void>(domain.add_cell<mesh::Lagrange<3, 2>>(
             gauss::Legendre<1>{}, static_cast<std::size_t>(e), conn));
@@ -290,30 +291,30 @@ void build_cantilever_mesh(Domain<3>& domain)
 {
     const SectionProperties section{};
     mat::TimoshenkoMaterial3D section_law{{
-        .E = kYoung,
-        .G = kShearModulus,
+        .E = E,
+        .G = G,
         .A = section.area,
         .Iy = section.inertia_y,
         .Iz = section.inertia_z,
         .J = section.torsion,
-        .ky = kShearCoefficient,
-        .kz = kShearCoefficient}};
+        .ky = shear_coefficient,
+        .kz = shear_coefficient}};
     Material<mat::Timoshenko3D> material{section_law, mat::ElasticUpdate{}};
 
     StructModel::container_type elements;
     elements.reserve(domain.num_cells());
     for (auto& geometry : domain.cells()) {
-        elements.emplace_back(BeamElemT{&geometry, material});
+        elements.emplace_back(BeamElement{&geometry, material});
     }
     return elements;
 }
 
 // Clamps the base and applies [F_x, F_y, F_z, M_x, M_y, M_z] at the tip.
-void clamp_and_load(StructModel& model, const std::array<double, 6>& tip_load)
+void load_tip(StructModel& model, const std::array<double, 6>& tip_load)
 {
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
-    model.add_load(static_cast<std::size_t>(kBeamElements),
+    model.add_load(static_cast<std::size_t>(beam_elements),
                            tip_load[0], tip_load[1], tip_load[2],
                            tip_load[3], tip_load[4], tip_load[5]);
 }
@@ -347,7 +348,7 @@ void check_tip(const std::array<double, 6>& actual,
         const double scale = i < 3 ? translation_scale : rotation_scale;
         INFO(what << ", tip dof " << i << ": " << actual[i]
              << " against " << expected[i]);
-        CHECK(std::abs(actual[i] - expected[i]) <= kTolerance * scale);
+        CHECK(std::abs(actual[i] - expected[i]) <= tolerance * scale);
     }
 }
 
@@ -358,7 +359,7 @@ void check_tip(const std::array<double, 6>& actual,
 TEST_CASE("an elastic local prism returns EA, EI_y and EI_z as its section stiffness")
 {
     constexpr double length = 0.6;
-    const Vector6 k = reference_section_stiffness();
+    const Vector6 k = reference_stiffness();
 
     // A uniform stretch plus pure bending about both axes, without shear or twist.
     Vector6 strain;
@@ -374,7 +375,7 @@ TEST_CASE("an elastic local prism returns EA, EI_y and EI_z as its section stiff
     CHECK(response.condensation.status == fe2::CondensationStatus::success);
     CHECK_FALSE(response.regularized);
     const Matrix6 tangent = response.tangent;
-    CHECK(response.asymmetry <= kTolerance * tangent.norm());
+    CHECK(response.asymmetry <= tolerance * tangent.norm());
 
     // the section forces are EA eps, EI_y kappa_y and EI_z kappa_z, the rest zero
     const Vector6 expected_forces = k.cwiseProduct(strain);
@@ -392,13 +393,13 @@ TEST_CASE("an elastic local prism returns EA, EI_y and EI_z as its section stiff
     for (int i = 0; i < 3; ++i) {
         INFO("section stiffness " << i << ": " << section_tangent(i, i)
              << " against " << k[i]);
-        CHECK(std::abs(section_tangent(i, i) - k[i]) <= kTolerance * k[i]);
+        CHECK(std::abs(section_tangent(i, i) - k[i]) <= tolerance * k[i]);
     }
     for (int i = 0; i < 6; ++i) {
         for (int j = i + 1; j < 6; ++j) {
             INFO("coupling (" << i << ", " << j << "): " << section_tangent(i, j));
             CHECK(std::abs(section_tangent(i, j))
-                  <= kTolerance * std::sqrt(k[i] * k[j]));
+                  <= tolerance * std::sqrt(k[i] * k[j]));
         }
     }
 
@@ -411,7 +412,7 @@ TEST_CASE("the shear and torsion terms of an elastic local prism lie within thei
 {
     constexpr double length = 0.6;
     const SectionProperties section{};
-    const Vector6 k = reference_section_stiffness();
+    const Vector6 k = reference_stiffness();
 
     Vector6 strain;
     strain << 2.0e-4, 1.5e-3, -1.0e-3, 4.0e-4, -3.0e-4, 1.0e-3;
@@ -428,7 +429,7 @@ TEST_CASE("the shear and torsion terms of an elastic local prism lie within thei
     // C1 quadratic spline deflection that the quadratic mesh contains, valid for
     // Poisson's ratio zero: 12 EI / L^2 * n^2 / (n^2 - 1) for n layers.
     const double kga = k[3];
-    const double n2 = static_cast<double>(kLayers * kLayers);
+    const double n2 = static_cast<double>(layers * layers);
     auto lower_shear = [&](double ei) {
         return 1.0 / (length * length / (12.0 * ei) + 1.0 / kga);
     };
@@ -440,30 +441,30 @@ TEST_CASE("the shear and torsion terms of an elastic local prism lie within thei
     for (const int index : {3, 4}) {
         const double ei = index == 3 ? k[2] : k[1];
         const double value = section_tangent(index, index);
-        const double implied_coefficient =
-            1.0 / (kShearModulus * section.area
+        const double implied_shear =
+            1.0 / (G * section.area
                    * (1.0 / value - length * length / (12.0 * ei)));
         MESSAGE("shear term " << index << ": " << value << " in ["
                 << lower_shear(ei) << ", " << upper_shear(ei)
-                << "], implied shear coefficient " << implied_coefficient);
-        CHECK(value >= lower_shear(ei) * (1.0 - kTolerance));
-        CHECK(value <= upper_shear(ei) * (1.0 + kTolerance));
+                << "], implied shear coefficient " << implied_shear);
+        CHECK(value >= lower_shear(ei) * (1.0 - tolerance));
+        CHECK(value <= upper_shear(ei) * (1.0 + tolerance));
     }
 
     // Torsion with warping restrained at both faces. Lower bound G J from the
     // Saint-Venant stresses, upper bound G I_p from rigid rotation of the sections.
     const double torsion = section_tangent(5, 5);
-    MESSAGE("torsion term: " << torsion << " in [" << kShearModulus * section.torsion
-            << ", " << kShearModulus * section.polar << "]");
-    CHECK(torsion >= kShearModulus * section.torsion * (1.0 - kTolerance));
-    CHECK(torsion <= kShearModulus * section.polar * (1.0 + kTolerance));
+    MESSAGE("torsion term: " << torsion << " in [" << G * section.torsion
+            << ", " << G * section.polar << "]");
+    CHECK(torsion >= G * section.torsion * (1.0 - tolerance));
+    CHECK(torsion <= G * section.polar * (1.0 + tolerance));
 }
 
 // ── 2. Elastic two-scale cantilever ─────────────────────────────────────────
 
 TEST_CASE("an elastic two-scale cantilever under end moments and axial force matches the single-scale beam")
 {
-    const Vector6 k = reference_section_stiffness();
+    const Vector6 k = reference_stiffness();
 
     // Uniform section strains of the exact solution.
     constexpr double axial_strain = 1.0e-3;
@@ -476,41 +477,41 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
 
     // u_z' = -theta_y and u_y' = theta_z follow from zero shear strain.
     const std::array<double, 6> exact_tip{
-        axial_strain * kSpan,
-        0.5 * curvature_z * kSpan * kSpan,
-        -0.5 * curvature_y * kSpan * kSpan,
+        axial_strain * span,
+        0.5 * curvature_z * span * span,
+        -0.5 * curvature_y * span * span,
         0.0,
-        curvature_y * kSpan,
-        curvature_z * kSpan};
+        curvature_y * span,
+        curvature_z * span};
 
     // single-scale elastic beam
     Domain<3> reference_domain;
     build_cantilever_mesh(reference_domain);
     StructModel reference_model{reference_domain, elastic_beam_elements(reference_domain)};
-    clamp_and_load(reference_model, tip_load);
+    load_tip(reference_model, tip_load);
     MacroSolver reference_solver{reference_model};
     reference_solver.set_log(fall_n::solve::Trace::off);
     REQUIRE(reference_solver.solve());
     const auto reference_tip =
-        node_dofs(reference_model, static_cast<std::size_t>(kBeamElements));
+        node_dofs(reference_model, static_cast<std::size_t>(beam_elements));
     check_tip(reference_tip, exact_tip, "single-scale beam against the closed form");
 
     // the same beam with one element replaced by the elastic local prism
     Domain<3> domain;
     build_cantilever_mesh(domain);
     StructModel model{domain, elastic_beam_elements(domain)};
-    clamp_and_load(model, tip_load);
+    load_tip(model, tip_load);
 
     fe2::Coordinator coordinator;
     coordinator.add(
-        MacroBridge{model}.extract_ends(kCoupledElement));
+        MacroBridge{model}.extract_ends(coupled_element));
     coordinator.build(prism_spec());
 
     fe2::CoupledModel<MacroBridge, fe2::ContinuumLocal<>> two_scale_model{
         MacroBridge{model}};
     two_scale_model.add(
-        two_scale_model.bridge().find_site(kCoupledElement),
-        make_elastic_evolver(coordinator.domains()[0]));
+        two_scale_model.bridge().find_site(coupled_element),
+        make_elastic_local(coordinator.domains()[0]));
 
     MacroSolver solver{model};
     solver.set_log(fall_n::solve::Trace::off);
@@ -522,12 +523,12 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
          .rtol = {.force = 1.0e-10, .tangent = 1.0e-10},
          .relaxation = fe2::NoRelaxation{},
          .start_step = 1,
-         .section = {.width = kWidth, .height = kHeight}},
+         .section = {.width = section_width, .height = section_height}},
         fe2::SerialExecutor{});
 
     REQUIRE(analysis.initialize());
-    solver.begin_incremental({.count = kLoadSteps, .max_bisections = 0});
-    for (int step = 1; step <= kLoadSteps; ++step) {
+    solver.begin_incremental({.count = load_steps, .max_bisections = 0});
+    for (int step = 1; step <= load_steps; ++step) {
         INFO("load step " << step);
         REQUIRE(analysis.step());
         CHECK(analysis.last_converged());
@@ -538,7 +539,7 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
     }
 
     // the coupled section carries the local response
-    const auto* coupled_beam = model.elements()[kCoupledElement].as<BeamElemT>();
+    const auto* coupled_beam = model.elements()[coupled_element].as<BeamElement>();
     REQUIRE(coupled_beam != nullptr);
     CHECK(coupled_beam->has_override(0));
 
@@ -558,7 +559,7 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
               <= strain_tolerance(k, exact_strain, i));
     }
 
-    const auto tip = node_dofs(model, static_cast<std::size_t>(kBeamElements));
+    const auto tip = node_dofs(model, static_cast<std::size_t>(beam_elements));
     check_tip(tip, reference_tip, "two-scale against single-scale beam");
     check_tip(tip, exact_tip, "two-scale beam against the closed form");
 }
@@ -568,7 +569,7 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
 TEST_CASE("the section forces of an elastic local prism satisfy the Hill-Mandel condition")
 {
     constexpr double length = 0.6;
-    const Vector6 k = reference_section_stiffness();
+    const Vector6 k = reference_stiffness();
 
     Vector6 first;
     first << 2.0e-4, 1.0e-3, -1.5e-3, 3.0e-4, -2.0e-4, 1.0e-3;
@@ -582,12 +583,12 @@ TEST_CASE("the section forces of an elastic local prism satisfy the Hill-Mandel 
     coordinator.add(prism_kinematics(length, first));
     coordinator.build(prism_spec());
     auto& sub = coordinator.domains()[0];
-    auto evolver = make_elastic_evolver(sub);
+    auto local_model = make_elastic_local(sub);
 
     // The state-transfer hook receives the element container of the local model
     // once it is built; keep a reader of the Gauss-point states.
     std::function<GaussStates()> read_gauss_states;
-    evolver.set_state_transfer([&read_gauss_states](auto& elements) {
+    local_model.set_state_transfer([&read_gauss_states](auto& elements) {
         const auto* container = &elements;
         read_gauss_states = [container]() {
             GaussStates states;
@@ -606,7 +607,7 @@ TEST_CASE("the section forces of an elastic local prism satisfy the Hill-Mandel 
             volume += w;
         }
     }
-    const double prism_volume = kWidth * kHeight * length;
+    const double prism_volume = section_width * section_height * length;
     CHECK(std::abs(volume - prism_volume) <= 1.0e-12 * prism_volume);
 
     struct LocalState {
@@ -617,14 +618,14 @@ TEST_CASE("the section forces of an elastic local prism satisfy the Hill-Mandel 
         GaussStates gauss{};
     };
     auto solve_state = [&](const Vector6& strain) {
-        evolver.drive(fixed_face(), moving_face(length, strain));
-        REQUIRE(evolver.solve_step(0.0).converged);
+        local_model.drive(fixed_face(), moving_face(length, strain));
+        REQUIRE(local_model.solve_step(0.0).converged);
         REQUIRE(static_cast<bool>(read_gauss_states));
         LocalState state;
         state.strain = strain;
         state.chord = length * chord_map(length) * strain;
         state.gauss = read_gauss_states();
-        const auto response = evolver.response(kWidth, kHeight, 1.0e-6);
+        const auto response = local_model.response(section_width, section_height, 1.0e-6);
         state.forces = response.forces;
         state.tangent = response.tangent;
         return state;
@@ -647,7 +648,7 @@ TEST_CASE("the section forces of an elastic local prism satisfy the Hill-Mandel 
     const double macro_work = length * s2.forces.dot(chord_increment);
     INFO("work over the general increment: macro " << macro_work
          << ", local " << micro_work);
-    CHECK(std::abs(macro_work - micro_work) <= kTolerance * std::abs(micro_work));
+    CHECK(std::abs(macro_work - micro_work) <= tolerance * std::abs(micro_work));
 
     // The tangent stores the same energy as the local model for that increment.
     const double micro_energy = increment_energy(weights, s1.gauss, s2.gauss);
@@ -655,18 +656,18 @@ TEST_CASE("the section forces of an elastic local prism satisfy the Hill-Mandel 
         length * chord_increment.dot(s2.tangent * chord_increment);
     INFO("energy of the increment: tangent " << macro_energy
          << ", local " << micro_energy);
-    CHECK(std::abs(macro_energy - micro_energy) <= kTolerance * micro_energy);
+    CHECK(std::abs(macro_energy - micro_energy) <= tolerance * micro_energy);
 
     // In section strains the work misses (L^2 / 2) (V_y dkappa_z - V_z dkappa_y):
     // the face-B moment is paired with the mean curvature of the prism.
-    const Vector6 section_increment = second - first;
-    const double section_work = length * s2.forces.dot(section_increment);
+    const Vector6 section_delta = second - first;
+    const double section_work = length * s2.forces.dot(section_delta);
     const double moment_shift = 0.5 * length * length
-        * (s2.forces[3] * section_increment[2] - s2.forces[4] * section_increment[1]);
+        * (s2.forces[3] * section_delta[2] - s2.forces[4] * section_delta[1]);
     MESSAGE("work in section strains differs from the local work by "
             << (micro_work - section_work) / micro_work << " of it");
     CHECK(std::abs(micro_work - section_work - moment_shift)
-          <= kTolerance * std::abs(micro_work));
+          <= tolerance * std::abs(micro_work));
 
     // An increment that ends at a state without face shear: the work in
     // section strains is then exact.
@@ -679,5 +680,5 @@ TEST_CASE("the section forces of an elastic local prism satisfy the Hill-Mandel 
     INFO("work over the increment without shear: section " << section_work_23
          << ", local " << micro_work_23);
     CHECK(std::abs(section_work_23 - micro_work_23)
-          <= kTolerance * std::abs(micro_work_23));
+          <= tolerance * std::abs(micro_work_23));
 }

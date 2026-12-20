@@ -167,17 +167,17 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     CHECK(rc_result.E_eff < unr_result.E_eff * 2.0);
 
     fe2::SubModelSolver explicit_alpha_solver(30.0);
-    fe2::PenaltyOptions explicit_alpha_cfg;
-    explicit_alpha_cfg.mode = fe2::PenaltyMode::explicit_alpha;
-    explicit_alpha_cfg.alpha_penalty = 1.0e4 * 4700.0 * std::sqrt(30.0);
-    explicit_alpha_solver.set_penalty(explicit_alpha_cfg);
+    fe2::PenaltyOptions alpha_options;
+    alpha_options.mode = fe2::PenaltyMode::explicit_alpha;
+    alpha_options.alpha_penalty = 1.0e4 * 4700.0 * std::sqrt(30.0);
+    explicit_alpha_solver.set_penalty(alpha_options);
 
-    auto rc_result_explicit_alpha = explicit_alpha_solver.solve_reinforced(
+    auto alpha_result = explicit_alpha_solver.solve_reinforced(
         rc_sub, steel, reinforced.bar_range, rebar_areas, spec.num_cells_z);
 
     // An explicit penalty alpha converges and preserves the reinforced effective stiffness.
-    REQUIRE(rc_result_explicit_alpha.converged);
-    CHECK(std::abs(rc_result_explicit_alpha.E_eff - rc_result.E_eff)
+    REQUIRE(alpha_result.converged);
+    CHECK(std::abs(alpha_result.E_eff - rc_result.E_eff)
               / std::max(1.0, std::abs(rc_result.E_eff))
           < 5.0e-2);
 }

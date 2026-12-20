@@ -48,7 +48,7 @@ namespace {
 struct BenchmarkCase {
     std::string_view name;
     Eigen::Vector3d u_B;
-    Eigen::Vector3d theta_B;
+    Eigen::Vector3d theta_b;
 };
 
 struct BenchmarkResult {
@@ -63,9 +63,9 @@ struct BenchmarkResult {
     bool accepted_sw{false};
     bool accepted_de{false};
     double iteration_cost_s{0.0};
-    double projected_f_time_s{0.0};
-    double projected_sw_time_s{0.0};
-    double projected_de_time_s{0.0};
+    double projected_f_s{0.0};
+    double projected_sw_s{0.0};
+    double projected_de_s{0.0};
 };
 
 template <typename Fn>
@@ -83,15 +83,15 @@ template <typename Fn>
 }
 
 [[nodiscard]] Eigen::Vector<double, 6>
-reference_generalized_state(const BenchmarkCase& load_case)
+reference_state(const BenchmarkCase& load_case)
 {
     Eigen::Vector<double, 6> e_ref = Eigen::Vector<double, 6>::Zero();
     e_ref << load_case.u_B[0],
-        load_case.theta_B[1],
-        load_case.theta_B[2],
+        load_case.theta_b[1],
+        load_case.theta_b[2],
         load_case.u_B[1],
         load_case.u_B[2],
-        load_case.theta_B[0];
+        load_case.theta_b[0];
     return e_ref;
 }
 
@@ -103,7 +103,7 @@ reference_generalized_state(const BenchmarkCase& load_case)
 {
     fe2::Coordinator coord;
     coord.add(make_ek(
-        0, load_case.u_B, load_case.theta_B));
+        0, load_case.u_B, load_case.theta_b));
     coord.build(fe2::LocalSpec{width, height, 2, 2, 4});
 
     fe2::ContinuumLocal<> ev(
@@ -124,7 +124,7 @@ reference_generalized_state(const BenchmarkCase& load_case)
         fe2::TangentMode::fd_only);
     const auto previous = ev.response(width, height, 1.0e-6);
 
-    const auto e_ref = reference_generalized_state(load_case);
+    const auto e_ref = reference_state(load_case);
     const auto scales_f = fe2::make_scales(
         fe2::Norm::relative,
         width,
@@ -143,17 +143,17 @@ reference_generalized_state(const BenchmarkCase& load_case)
         e_ref,
         current.forces);
 
-    const auto force_metrics_f = fe2::measure_gap(
+    const auto force_gaps_f = fe2::measure_gap(
         current.forces, previous.forces, scales_f);
-    const auto force_metrics_sw = fe2::measure_gap(
+    const auto force_gaps_sw = fe2::measure_gap(
         current.forces, previous.forces, scales_sw);
-    const auto force_metrics_de = fe2::measure_gap(
+    const auto force_gaps_de = fe2::measure_gap(
         current.forces, previous.forces, scales_de);
-    const auto tangent_metrics_f = fe2::measure_gap(
+    const auto tangent_gaps_f = fe2::measure_gap(
         current.tangent, previous.tangent, scales_f);
-    const auto tangent_metrics_sw = fe2::measure_gap(
+    const auto tangent_gaps_sw = fe2::measure_gap(
         current.tangent, previous.tangent, scales_sw);
-    const auto tangent_metrics_de = fe2::measure_gap(
+    const auto tangent_gaps_de = fe2::measure_gap(
         current.tangent, previous.tangent, scales_de);
 
     ev.set_tangent_mode(
@@ -165,12 +165,12 @@ reference_generalized_state(const BenchmarkCase& load_case)
 
     BenchmarkResult result;
     result.name = load_case.name;
-    result.force_gap_f = force_metrics_f.gap;
-    result.force_gap_sw = force_metrics_sw.gap;
-    result.force_gap_de = force_metrics_de.gap;
-    result.tangent_gap_f = tangent_metrics_f.gap;
-    result.tangent_gap_sw = tangent_metrics_sw.gap;
-    result.tangent_gap_de = tangent_metrics_de.gap;
+    result.force_gap_f = force_gaps_f.gap;
+    result.force_gap_sw = force_gaps_sw.gap;
+    result.force_gap_de = force_gaps_de.gap;
+    result.tangent_gap_f = tangent_gaps_f.gap;
+    result.tangent_gap_sw = tangent_gaps_sw.gap;
+    result.tangent_gap_de = tangent_gaps_de.gap;
     result.accepted_f =
         result.force_gap_f <= force_tol && result.tangent_gap_f <= tangent_tol;
     result.accepted_sw =
@@ -180,11 +180,11 @@ reference_generalized_state(const BenchmarkCase& load_case)
         result.force_gap_de <= force_tol
         && result.tangent_gap_de <= tangent_tol;
     result.iteration_cost_s = iteration_cost;
-    result.projected_f_time_s =
+    result.projected_f_s =
         result.accepted_f ? iteration_cost : 2.0 * iteration_cost;
-    result.projected_sw_time_s =
+    result.projected_sw_s =
         result.accepted_sw ? iteration_cost : 2.0 * iteration_cost;
-    result.projected_de_time_s =
+    result.projected_de_s =
         result.accepted_de ? iteration_cost : 2.0 * iteration_cost;
     return result;
 }
@@ -218,9 +218,9 @@ TEST_CASE("coupling residual norms do not reduce acceptance or raise projected c
     int accepts_f = 0;
     int accepts_sw = 0;
     int accepts_de = 0;
-    double projected_f_time = 0.0;
-    double projected_sw_time = 0.0;
-    double projected_de_time = 0.0;
+    double projected_f = 0.0;
+    double projected_sw = 0.0;
+    double projected_de = 0.0;
 
     for (const auto& load_case : cases) {
         const auto result = run_case(
@@ -228,23 +228,23 @@ TEST_CASE("coupling residual norms do not reduce acceptance or raise projected c
         accepts_f += result.accepted_f ? 1 : 0;
         accepts_sw += result.accepted_sw ? 1 : 0;
         accepts_de += result.accepted_de ? 1 : 0;
-        projected_f_time += result.projected_f_time_s;
-        projected_sw_time += result.projected_sw_time_s;
-        projected_de_time += result.projected_de_time_s;
+        projected_f += result.projected_f_s;
+        projected_sw += result.projected_sw_s;
+        projected_de += result.projected_de_s;
     }
 
-    const double projected_speedup =
-        projected_sw_time > 0.0 ? projected_f_time / projected_sw_time : 1.0;
+    const double speedup =
+        projected_sw > 0.0 ? projected_f / projected_sw : 1.0;
 
     INFO("accepts F/SW/DE = " << accepts_f << "/" << accepts_sw << "/" << accepts_de
-         << ", projected time F/SW/DE = " << projected_f_time << "/"
-         << projected_sw_time << "/" << projected_de_time << " s");
+         << ", projected time F/SW/DE = " << projected_f << "/"
+         << projected_sw << "/" << projected_de << " s");
 
     // State-weighted norm against relative Frobenius.
     CHECK(accepts_sw >= accepts_f);
-    CHECK(projected_sw_time <= projected_f_time + 1.0e-12);
+    CHECK(projected_sw <= projected_f + 1.0e-12);
     // Dual-energy norm against relative Frobenius.
     CHECK(accepts_de >= accepts_f);
-    CHECK(projected_de_time <= projected_f_time + 1.0e-12);
-    CHECK(projected_speedup >= 1.0);
+    CHECK(projected_de <= projected_f + 1.0e-12);
+    CHECK(speedup >= 1.0);
 }

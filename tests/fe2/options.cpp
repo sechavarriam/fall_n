@@ -25,7 +25,8 @@ namespace {
 
 /// Macro solver with the members fe2::Analysis requires; nothing here steps it.
 struct Solver {
-    struct checkpoint_type {};
+    struct Checkpoint {};
+    using checkpoint_type = Checkpoint;
 
     bool step() { return true; }
     fall_n::solve::StepVerdict step_n(int) { return fall_n::solve::StepVerdict::proceed; }

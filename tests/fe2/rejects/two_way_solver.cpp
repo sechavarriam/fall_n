@@ -7,8 +7,9 @@
 
 #include "harness.hh"
 
-namespace probe = fall_n_test::fe2_rejects;
+namespace harness = fall_n_test;
 
-using Rejected = fall_n::fe2::Analysis<probe::MacroSolver, probe::Bridge, fall_n::fe2::AffineLocal>;
+using Rejected =
+    fall_n::fe2::Analysis<harness::MacroSolver, harness::Bridge, fall_n::fe2::AffineLocal>;
 
 static_assert(sizeof(Rejected) > 0);

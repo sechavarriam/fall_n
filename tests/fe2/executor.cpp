@@ -11,8 +11,8 @@ namespace {
 
 using namespace fall_n;
 
-template <typename ExecutorT>
-std::vector<int> visit_counts_with(const ExecutorT& executor, std::size_t n)
+template <typename ExecutorType>
+std::vector<int> visit_counts(const ExecutorType& executor, std::size_t n)
 {
     std::vector<std::atomic<int>> counts(n);
     for (auto& count : counts) {
@@ -33,7 +33,7 @@ std::vector<int> visit_counts_with(const ExecutorT& executor, std::size_t n)
 } // namespace
 
 TEST_CASE("serial executor visits each index once") {
-    const auto counts = visit_counts_with(fe2::SerialExecutor{}, 32);
+    const auto counts = visit_counts(fe2::SerialExecutor{}, 32);
     bool all_once = true;
     for (const int count : counts) {
         all_once = all_once && (count == 1);
@@ -43,8 +43,8 @@ TEST_CASE("serial executor visits each index once") {
 }
 
 TEST_CASE("OpenMP executor matches the serial schedule") {
-    const auto serial_counts = visit_counts_with(fe2::SerialExecutor{}, 128);
-    const auto omp_counts = visit_counts_with(fe2::OpenMPExecutor{4}, 128);
+    const auto serial_counts = visit_counts(fe2::SerialExecutor{}, 128);
+    const auto omp_counts = visit_counts(fe2::OpenMPExecutor{4}, 128);
 
     CHECK(omp_counts == serial_counts);
     // The configured thread count is kept.

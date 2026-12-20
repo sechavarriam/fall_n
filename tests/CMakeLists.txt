@@ -533,7 +533,7 @@ fall_n_compile_pass(elem ok)
 fall_n_compile_fail(fe2 openmp_local
     MATCH "static assertion failed: OpenMPExecutor runs local models concurrently and PETSc is not thread safe")
 fall_n_compile_fail(fe2 two_way_solver
-    MATCH "required for the satisfaction of .TrialControllable<Solver>. .with Solver = fall_n_test::fe2_rejects::MacroSolver.")
+    MATCH "required for the satisfaction of .TrialControllable<Solver>. .with Solver = fall_n_test::MacroSolver.")
 fall_n_compile_pass(fe2 ok)
 
 # Quadrature rules.

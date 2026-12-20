@@ -25,7 +25,7 @@ struct HarnessAnalysisState {
     double time{0.0};
 };
 
-struct HarnessSolverCheckpoint {
+struct HarnessCheckpoint {
     int committed_step{0};
     int trial_step{0};
     double committed_time{0.0};
@@ -35,7 +35,7 @@ struct HarnessSolverCheckpoint {
 };
 
 struct HarnessSolver {
-    using checkpoint_type = HarnessSolverCheckpoint;
+    using checkpoint_type = HarnessCheckpoint;
 
     int committed_step{0};
     int trial_step{0};
@@ -280,12 +280,12 @@ TEST_CASE("affine subscale model checkpoint restores the response state")
     const auto second_response = model.response(0.3, 0.3, 1.0e-6);
 
     model.restore(checkpoint);
-    const auto restored_response = model.response(0.3, 0.3, 1.0e-6);
+    const auto reset_response = model.response(0.3, 0.3, 1.0e-6);
 
     // changing the driving state changes the affine effective operator
     CHECK(!approx_equal(first_response.forces, second_response.forces));
     // restoring the checkpoint recovers the committed affine operator
-    CHECK(approx_equal(restored_response.forces, first_response.forces));
+    CHECK(approx_equal(reset_response.forces, first_response.forces));
 }
 
 TEST_CASE("multiscale analysis runs with the affine operator subscale model")

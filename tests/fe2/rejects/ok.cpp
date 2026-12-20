@@ -8,13 +8,13 @@
 
 #include "harness.hh"
 
-namespace probe = fall_n_test::fe2_rejects;
+namespace harness = fall_n_test;
 
-using Parallel = fall_n::fe2::Analysis<probe::TrialMacroSolver, probe::Bridge,
+using Parallel = fall_n::fe2::Analysis<harness::TrialMacroSolver, harness::Bridge,
                                        fall_n::fe2::AffineLocal, fall_n::fe2::OpenMPExecutor>;
-using Serial = fall_n::fe2::Analysis<probe::TrialMacroSolver, probe::Bridge,
-                                     probe::UndeclaredLocal>;
-using TwoWay = fall_n::fe2::Analysis<probe::TrialMacroSolver, probe::Bridge,
+using Serial = fall_n::fe2::Analysis<harness::TrialMacroSolver, harness::Bridge,
+                                     harness::UndeclaredLocal>;
+using TwoWay = fall_n::fe2::Analysis<harness::TrialMacroSolver, harness::Bridge,
                                      fall_n::fe2::AffineLocal>;
 
 static_assert(sizeof(Parallel) > 0);

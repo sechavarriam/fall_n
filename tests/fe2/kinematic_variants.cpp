@@ -45,7 +45,7 @@ namespace {
     return ek;
 }
 
-[[nodiscard]] fe2::Coordinator make_single_site_coordinator()
+[[nodiscard]] fe2::Coordinator make_coordinator()
 {
     fe2::Coordinator coordinator;
     coordinator.add(make_kinematics());
@@ -61,28 +61,28 @@ namespace {
 }
 
 // The variant keeps the continuum family, records its kinematics and stores a typed checkpoint.
-template <typename EvolverT,
+template <typename Local,
           fe2::CellKinematics ExpectedKinematics>
 void check_variant(std::string_view label)
 {
-    static_assert(fe2::LocalModel<EvolverT>);
+    static_assert(fe2::LocalModel<Local>);
 
     INFO(label);
-    auto coordinator = make_single_site_coordinator();
-    EvolverT evolver{
+    auto coordinator = make_coordinator();
+    Local local_model{
         coordinator.domains()[0],
         30.0,
         ".",
         fe2::ContinuumLocalOptions{.vtk = {.interval = 9999}}};
     fe2::LocalVariant local{
-        std::move(evolver),
+        std::move(local_model),
         fe2::LocalFamily::continuum_hex27};
 
     CHECK(local.family() == fe2::LocalFamily::continuum_hex27);
     CHECK(local.kinematics() == ExpectedKinematics);
 
     const auto checkpoint = local.checkpoint();
-    CHECK(std::holds_alternative<typename EvolverT::checkpoint_type>(
+    CHECK(std::holds_alternative<typename Local::checkpoint_type>(
               checkpoint.local));
 }
 

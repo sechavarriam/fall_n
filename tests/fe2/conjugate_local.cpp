@@ -67,10 +67,10 @@ void check(bool cond, const std::string& msg)
 
 // Span length other than one, so that a missing factor L cannot hide. The
 // stiffnesses are powers of two and the quotients come out exact.
-constexpr double kLength = 0.4;
-constexpr double kD0 = 4096.0;
-constexpr double kWidth = 0.30;
-constexpr double kHeight = 0.30;
+constexpr double segment_length = 0.4;
+constexpr double elastic_stiffness = 4096.0;
+constexpr double section_width = 0.30;
+constexpr double section_height = 0.30;
 
 [[nodiscard]] Mat6 section_stiffness(double bending_y)
 {
@@ -88,7 +88,7 @@ struct Faces {
 // e = [eps, kappa_y, kappa_z, gamma_y, gamma_z, twist] at mid-span.
 // Convention of the beam element (BeamElement::B_local):
 // gamma_y = du_y/ds - theta_z,  gamma_z = du_z/ds + theta_y.
-[[nodiscard]] Faces faces_from_strain(double length, const Vec6& e)
+[[nodiscard]] Faces make_faces(double length, const Vec6& e)
 {
     Faces f;
     f.a.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
@@ -178,11 +178,12 @@ struct ElasticSegmentResult {
 };
 
 struct ElasticSegmentModel {
-    struct checkpoint_type {
+    struct Checkpoint {
         fe2::SectionKinematics kin_a{};
         fe2::SectionKinematics kin_b{};
         bool auto_commit{true};
     };
+    using checkpoint_type = Checkpoint;
 
     std::size_t parent_id{0};
     Mat6 stiffness{Mat6::Identity()};
@@ -352,9 +353,9 @@ concept HasTangentMode = requires(T& lm, fe2::TangentMode mode) {
     lm.set_tangent_mode(mode);
 };
 template <typename T>
-concept HasFdTangentSettings =
-    requires(T& lm, fe2::FdTangentOptions settings) {
-        lm.set_fd_tangent(settings);
+concept HasFdTangent =
+    requires(T& lm, fe2::FdTangentOptions options) {
+        lm.set_fd_tangent(options);
     };
 template <typename T>
 concept HasLayerKinematics =
@@ -365,7 +366,7 @@ concept HasLayerKinematics =
         lm.drive_profile(kins);
     };
 template <typename T>
-concept HasMacroStateHook = requires(T& lm, const fe2::SectionState& state) {
+concept HasMacroState = requires(T& lm, const fe2::SectionState& state) {
     lm.set_macro_state(state);
 };
 
@@ -376,21 +377,21 @@ static_assert(fe2::LocalModel<WrappedSegment>);
 // Wrapped model without optional members: the wrapper has none either.
 static_assert(!HasTangentMode<fe2::AffineLocal>);
 static_assert(!HasTangentMode<WrappedAffine>);
-static_assert(!HasFdTangentSettings<WrappedAffine>);
+static_assert(!HasFdTangent<WrappedAffine>);
 static_assert(!HasLayerKinematics<WrappedAffine>);
 
 // Wrapped model with all of them: the wrapper forwards all of them.
 static_assert(HasTangentMode<ElasticSegmentModel>);
-static_assert(HasFdTangentSettings<ElasticSegmentModel>);
+static_assert(HasFdTangent<ElasticSegmentModel>);
 static_assert(HasLayerKinematics<ElasticSegmentModel>);
 static_assert(HasTangentMode<WrappedSegment>);
-static_assert(HasFdTangentSettings<WrappedSegment>);
+static_assert(HasFdTangent<WrappedSegment>);
 static_assert(HasLayerKinematics<WrappedSegment>);
 
 // The declared exception: the macro state hook always exists.
-static_assert(!HasMacroStateHook<fe2::AffineLocal>);
-static_assert(HasMacroStateHook<WrappedAffine>);
-static_assert(HasMacroStateHook<WrappedSegment>);
+static_assert(!HasMacroState<fe2::AffineLocal>);
+static_assert(HasMacroState<WrappedAffine>);
+static_assert(HasMacroState<WrappedSegment>);
 
 // The result of solve_step keeps its type (and with it, result.converged).
 static_assert(std::same_as<
@@ -404,38 +405,38 @@ static_assert(std::same_as<
 //  Sequence of one local solve, as MultiscaleAnalysis does it
 // =============================================================================
 
-template <typename ModelT>
+template <typename ModelType>
 [[nodiscard]] fe2::SectionResponse
-drive(ModelT& model, const Faces& faces, const fe2::SectionState& state,
+drive(ModelType& model, const Faces& faces, const fe2::SectionState& state,
       double time = 0.0)
 {
     model.drive(faces.a, faces.b);
-    if constexpr (HasMacroStateHook<ModelT>) {
+    if constexpr (HasMacroState<ModelType>) {
         model.set_macro_state(state);
     }
     [[maybe_unused]] const auto result = model.solve_step(time);
-    return model.response(kWidth, kHeight, 1.0e-6);
+    return model.response(section_width, section_height, 1.0e-6);
 }
 
-[[nodiscard]] fe2::ConjugateOptions dual_settings(double elastic)
+[[nodiscard]] fe2::ConjugateOptions dual_options(double elastic)
 {
-    fe2::ConjugateOptions settings;
-    settings.downscaling = fe2::Downscaling::dual;
-    settings.bending_stiffness = elastic;
-    settings.width = kWidth;
-    settings.height = kHeight;
-    return settings;
+    fe2::ConjugateOptions options;
+    options.downscaling = fe2::Downscaling::dual;
+    options.bending_stiffness = elastic;
+    options.width = section_width;
+    options.height = section_height;
+    return options;
 }
 
 // =============================================================================
 //  T1
 // =============================================================================
 
-void test_t1_shutoff_equals_inner()
+void test_shutoff_inner()
 {
     std::cout << "\n== T1: shut-off mode equal to the wrapped model ==\n";
 
-    const Mat6 stiffness = section_stiffness(kD0);
+    const Mat6 stiffness = section_stiffness(elastic_stiffness);
     Vec6 bias;
     bias << 1.0, -2.0, 3.0, -4.0, 5.0, -6.0;
 
@@ -449,7 +450,7 @@ void test_t1_shutoff_equals_inner()
     e << 1.0e-4, 2.0e-3, -1.0e-3, 3.0e-4, -2.0e-4, 5.0e-4;
     for (int step = 1; step <= 4; ++step) {
         const Vec6 strain = static_cast<double>(step) * e;
-        const auto faces = faces_from_strain(kLength, strain);
+        const auto faces = make_faces(segment_length, strain);
         // Deliberately inconsistent macro: in shut-off mode it must not matter.
         const auto state = macro_state(strain, 0.25 * stiffness);
 
@@ -488,21 +489,21 @@ void test_t1_shutoff_equals_inner()
           "in shut-off mode the applied curvature is the kinematic one");
 }
 
-void test_t1_dual_consistent_equals_kinematic()
+void test_dual_consistent()
 {
     std::cout << "\n== T1: dual with EI_e = D0 and a consistent macro moment ==\n";
 
-    const Mat6 stiffness = section_stiffness(kD0);
+    const Mat6 stiffness = section_stiffness(elastic_stiffness);
     WrappedAffine kinematic{fe2::AffineLocal{0, stiffness}};
     WrappedAffine dual{fe2::AffineLocal{0, stiffness},
-                       dual_settings(kD0)};
+                       dual_options(elastic_stiffness)};
 
     double worst = 0.0;
     for (int step = 1; step <= 5; ++step) {
         // Curvatures that are not powers of two: the quotient M / D_hat is
         // rounded and the equality is required to machine precision.
         const Vec6 strain = bending_strain(1.0e-3 * step / 3.0);
-        const auto faces = faces_from_strain(kLength, strain);
+        const auto faces = make_faces(segment_length, strain);
         const auto state = macro_state(strain, stiffness);
         const auto r_kin = drive(kinematic, faces, state);
         const auto r_dual = drive(dual, faces, state);
@@ -518,22 +519,22 @@ void test_t1_dual_consistent_equals_kinematic()
     check(worst <= 8.0 * std::numeric_limits<double>::epsilon(),
           "the consistent dual matches the kinematic operator to machine "
           "precision");
-    check(close(dual.secant_stiffness(), kD0),
+    check(close(dual.secant_stiffness(), elastic_stiffness),
           "the secant stays at the elastic stiffness");
 }
 
-void test_t1_dual_returns_macro_moment()
+void test_dual_moment()
 {
     std::cout << "\n== T1: dual with macro stiffness 0.5 D0 ==\n";
 
-    const Mat6 local_stiffness = section_stiffness(kD0);
-    const Mat6 macro_stiffness = section_stiffness(0.5 * kD0);
+    const Mat6 local_stiffness = section_stiffness(elastic_stiffness);
+    const Mat6 macro_stiffness = section_stiffness(0.5 * elastic_stiffness);
     WrappedAffine kinematic{fe2::AffineLocal{0, local_stiffness}};
     WrappedAffine dual{fe2::AffineLocal{0, local_stiffness},
-                       dual_settings(kD0)};
+                       dual_options(elastic_stiffness)};
 
     const Vec6 strain = bending_strain(1.0 / 256.0);
-    const auto faces = faces_from_strain(kLength, strain);
+    const auto faces = make_faces(segment_length, strain);
     const auto state = macro_state(strain, macro_stiffness);
     const double macro_moment = state.forces[1];
 
@@ -553,53 +554,53 @@ void test_t1_dual_returns_macro_moment()
           "the recorded kinematic curvature does not change with the operator");
 }
 
-void test_t1_secant_bounds()
+void test_secant_bounds()
 {
     std::cout << "\n== T1: bounds of the secant ==\n";
 
-    const auto settings = dual_settings(kD0);
-    check(fe2::bounded_secant(1.0e-3, 100.0 * kD0 * 1.0e-3,
-                                            settings)
-              == 25.0 * kD0,
+    const auto options = dual_options(elastic_stiffness);
+    check(fe2::bounded_secant(1.0e-3, 100.0 * elastic_stiffness * 1.0e-3,
+                                            options)
+              == 25.0 * elastic_stiffness,
           "ceiling at 25 EI_e");
-    check(fe2::bounded_secant(1.0e-3, 1.0e-3 * kD0 * 1.0e-3,
-                                            settings)
-              == 0.02 * kD0,
+    check(fe2::bounded_secant(1.0e-3, 1.0e-3 * elastic_stiffness * 1.0e-3,
+                                            options)
+              == 0.02 * elastic_stiffness,
           "floor at 0.02 EI_e");
-    check(fe2::bounded_secant(0.0, 7.0, settings) == kD0,
+    check(fe2::bounded_secant(0.0, 7.0, options) == elastic_stiffness,
           "zero curvature: elastic stiffness");
     check(fe2::bounded_secant(
-              1.0e-3, std::numeric_limits<double>::quiet_NaN(), settings)
-              == kD0,
+              1.0e-3, std::numeric_limits<double>::quiet_NaN(), options)
+              == elastic_stiffness,
           "non-finite moment: elastic stiffness");
-    check(close(fe2::bounded_secant(-1.0e-3, 0.5 * kD0 * 1.0e-3,
-                                                  settings),
-                0.5 * kD0),
+    check(close(fe2::bounded_secant(-1.0e-3, 0.5 * elastic_stiffness * 1.0e-3,
+                                                  options),
+                0.5 * elastic_stiffness),
           "the secant is the absolute value of the quotient");
 
     // Through the wrapper: a wrapped model 100 times stiffer than the reference.
     WrappedAffine stiff{
-        fe2::AffineLocal{0, section_stiffness(100.0 * kD0)},
-        dual_settings(kD0)};
+        fe2::AffineLocal{0, section_stiffness(100.0 * elastic_stiffness)},
+        dual_options(elastic_stiffness)};
     const Vec6 strain = bending_strain(1.0 / 256.0);
-    const auto faces = faces_from_strain(kLength, strain);
+    const auto faces = make_faces(segment_length, strain);
     [[maybe_unused]] const auto r_stiff =
-        drive(stiff, faces, macro_state(strain, section_stiffness(kD0)));
+        drive(stiff, faces, macro_state(strain, section_stiffness(elastic_stiffness)));
     stiff.commit();
-    check(stiff.secant_stiffness() == 25.0 * kD0,
+    check(stiff.secant_stiffness() == 25.0 * elastic_stiffness,
           "the promoted secant is bounded at 25 EI_e");
 
     WrappedAffine soft{
-        fe2::AffineLocal{0, section_stiffness(kD0 / 1024.0)},
-        dual_settings(kD0)};
+        fe2::AffineLocal{0, section_stiffness(elastic_stiffness / 1024.0)},
+        dual_options(elastic_stiffness)};
     [[maybe_unused]] const auto r_soft =
-        drive(soft, faces, macro_state(strain, section_stiffness(kD0)));
+        drive(soft, faces, macro_state(strain, section_stiffness(elastic_stiffness)));
     soft.commit();
-    check(soft.secant_stiffness() == 0.02 * kD0,
+    check(soft.secant_stiffness() == 0.02 * elastic_stiffness,
           "the promoted secant is bounded at 0.02 EI_e");
 }
 
-void test_t1_secant_rollback_and_promotion()
+void test_secant_rollback()
 {
     std::cout << "\n== T1: the secant is reverted on restore and promoted "
                  "on commit ==\n";
@@ -607,21 +608,21 @@ void test_t1_secant_rollback_and_promotion()
     // Local model with half the reference stiffness: the right secant is
     // 0.5 D0 and with it the dual operator returns the macro moment.
     WrappedAffine dual{
-        fe2::AffineLocal{0, section_stiffness(0.5 * kD0)},
-        dual_settings(kD0)};
-    const Mat6 macro_stiffness = section_stiffness(kD0);
+        fe2::AffineLocal{0, section_stiffness(0.5 * elastic_stiffness)},
+        dual_options(elastic_stiffness)};
+    const Mat6 macro_stiffness = section_stiffness(elastic_stiffness);
     const Vec6 strain = bending_strain(1.0 / 256.0);
-    const auto faces = faces_from_strain(kLength, strain);
+    const auto faces = make_faces(segment_length, strain);
     const auto state = macro_state(strain, macro_stiffness);
 
     dual.set_commit_rule(solve::CommitRule::manual);
     const auto cp0 = dual.checkpoint();
-    check(dual.secant_stiffness() == kD0, "initial secant equal to EI_e");
+    check(dual.secant_stiffness() == elastic_stiffness, "initial secant equal to EI_e");
 
     const auto r_first = drive(dual, faces, state);
     const double applied_first =
         dual.work().applied_curvature;
-    check(dual.secant_stiffness() == kD0,
+    check(dual.secant_stiffness() == elastic_stiffness,
           "solving and homogenizing do not promote the secant");
     check(close(r_first.forces[1], 0.5 * state.forces[1], 1.0e-15),
           "with the initial secant the local model returns half the moment");
@@ -633,11 +634,11 @@ void test_t1_secant_rollback_and_promotion()
           "after a restore, the next iteration uses the same secant");
 
     dual.commit();
-    check(close(dual.secant_stiffness(), 0.5 * kD0, 1.0e-15),
+    check(close(dual.secant_stiffness(), 0.5 * elastic_stiffness, 1.0e-15),
           "on commit the secant becomes M_local / imposed curvature");
-    const double promoted = dual.secant_stiffness();
+    const double kept_secant = dual.secant_stiffness();
     dual.commit();
-    check(dual.secant_stiffness() == promoted,
+    check(dual.secant_stiffness() == kept_secant,
           "committing twice without a solve does not change the secant");
 
     const auto cp1 = dual.checkpoint();
@@ -646,28 +647,28 @@ void test_t1_secant_rollback_and_promotion()
           "with the promoted secant the local model returns the macro moment");
 
     dual.restore(cp0);
-    check(dual.secant_stiffness() == kD0,
+    check(dual.secant_stiffness() == elastic_stiffness,
           "restoring the earlier checkpoint brings back the earlier "
           "secant");
     dual.restore(cp1);
-    check(dual.secant_stiffness() == promoted,
+    check(dual.secant_stiffness() == kept_secant,
           "restoring the later checkpoint brings back the promoted one");
 
     [[maybe_unused]] const auto r_fourth = drive(dual, faces, state);
     dual.revert();
     dual.commit();
-    check(dual.secant_stiffness() == promoted,
+    check(dual.secant_stiffness() == kept_secant,
           "revert discards the pending solve");
 }
 
-void test_t1_dual_misuse_is_reported()
+void test_dual_misuse()
 {
     std::cout << "\n== T1: undefined uses of the dual operator ==\n";
 
     bool threw = false;
     try {
-        WrappedAffine bad{fe2::AffineLocal{0, section_stiffness(kD0)},
-                          dual_settings(0.0)};
+        WrappedAffine bad{fe2::AffineLocal{0, section_stiffness(elastic_stiffness)},
+                          dual_options(0.0)};
     } catch (const fall_n::Error& e) {
         threw = e.kind() == fall_n::ErrorKind::input;
     }
@@ -676,9 +677,9 @@ void test_t1_dual_misuse_is_reported()
     threw = false;
     try {
         WrappedAffine dual{
-            fe2::AffineLocal{0, section_stiffness(kD0)},
-            dual_settings(kD0)};
-        const auto faces = faces_from_strain(kLength, bending_strain(1.0e-3));
+            fe2::AffineLocal{0, section_stiffness(elastic_stiffness)},
+            dual_options(elastic_stiffness)};
+        const auto faces = make_faces(segment_length, bending_strain(1.0e-3));
         dual.drive(faces.a, faces.b);
         [[maybe_unused]] const auto r = dual.solve_step(0.0);
     } catch (const fall_n::Error& e) {
@@ -690,8 +691,8 @@ void test_t1_dual_misuse_is_reported()
     try {
         ElasticSegmentModel inner;
         inner.interior = true;
-        WrappedSegment dual{inner, dual_settings(kD0)};
-        const auto faces = faces_from_strain(kLength, bending_strain(1.0e-3));
+        WrappedSegment dual{inner, dual_options(elastic_stiffness)};
+        const auto faces = make_faces(segment_length, bending_strain(1.0e-3));
         const std::array<fe2::SectionKinematics, 2> kins{faces.a, faces.b};
         dual.drive_profile(
             std::span<const fe2::SectionKinematics>{kins});
@@ -703,7 +704,7 @@ void test_t1_dual_misuse_is_reported()
 
 // ── Real two-way loop with a test macro solver ──────────────────────────────
 
-struct HarnessSolverCheckpoint {
+struct HarnessCheckpoint {
     int committed_step{0};
     int trial_step{0};
     double committed_time{0.0};
@@ -712,7 +713,7 @@ struct HarnessSolverCheckpoint {
 };
 
 struct HarnessSolver {
-    using checkpoint_type = HarnessSolverCheckpoint;
+    using checkpoint_type = HarnessCheckpoint;
 
     int committed_step{0};
     int trial_step{0};
@@ -816,7 +817,7 @@ struct BendingBridge {
     [[nodiscard]] fe2::BeamEnds
     extract_ends(std::size_t element_id) const
     {
-        const auto faces = faces_from_strain(kLength, strain());
+        const auto faces = make_faces(segment_length, strain());
         fe2::BeamEnds ek;
         ek.element_id = element_id;
         ek.face_a = faces.a;
@@ -840,7 +841,7 @@ struct BendingBridge {
     void clear(const fe2::Site&) { injected.reset(); }
 };
 
-struct LoopOutcome {
+struct LoopResult {
     std::vector<fe2::Regime> regimes{};
     std::vector<int> iterations{};
     std::vector<double> force_residuals{};
@@ -848,19 +849,19 @@ struct LoopOutcome {
     bool all_steps_ok{true};
 };
 
-template <typename LocalModelT>
-[[nodiscard]] LoopOutcome run_two_way_loop(
-    LocalModelT local_model,
+template <typename Local>
+[[nodiscard]] LoopResult run_two_way(
+    Local local_model,
     const Mat6& macro_stiffness,
     int steps,
-    std::vector<LocalModelT>* final_models = nullptr)
+    std::vector<Local>* final_models = nullptr)
 {
-    using ModelT = fe2::CoupledModel<BendingBridge, LocalModelT>;
+    using ModelType = fe2::CoupledModel<BendingBridge, Local>;
     using AnalysisT = fe2::Analysis<HarnessSolver, BendingBridge,
-                                         LocalModelT>;
+                                         Local>;
 
     HarnessSolver solver;
-    ModelT model{BendingBridge{&solver, macro_stiffness}};
+    ModelType model{BendingBridge{&solver, macro_stiffness}};
     model.add(
         fe2::Site{.element_id = 0, .section_point = 0, .xi = 0.0},
         std::move(local_model));
@@ -877,12 +878,12 @@ template <typename LocalModelT>
          .rtol = {.force = 0.03, .tangent = 0.03},
          .relaxation = fe2::NoRelaxation{},
          .start_step = 1,
-         .section = {.width = kWidth, .height = kHeight},
+         .section = {.width = section_width, .height = section_height},
          .recovery = {.mode = fe2::Regime::hybrid,
                       .max_hybrid_steps = std::nullopt,
                       .evolve_locals = true}});
 
-    LoopOutcome out;
+    LoopResult out;
     out.all_steps_ok = analysis.initialize();
     for (int step = 0; step < steps; ++step) {
         const bool ok = analysis.step();
@@ -901,7 +902,7 @@ template <typename LocalModelT>
     return out;
 }
 
-void test_t1_shutoff_inside_two_way_loop()
+void test_shutoff_loop()
 {
     std::cout << "\n== T1: shut-off inside the two-way loop "
                  "(MultiscaleAnalysis) ==\n";
@@ -909,21 +910,21 @@ void test_t1_shutoff_inside_two_way_loop()
     // Local model with half the macro stiffness: the exchange does not close
     // and the loop goes through strict iterations, restores and the hybrid
     // window.
-    const Mat6 macro_stiffness = section_stiffness(kD0);
-    const Mat6 local_stiffness = section_stiffness(0.5 * kD0);
+    const Mat6 macro_stiffness = section_stiffness(elastic_stiffness);
+    const Mat6 local_stiffness = section_stiffness(0.5 * elastic_stiffness);
 
     std::vector<std::string> bare_calls;
     ElasticSegmentModel bare;
     bare.stiffness = local_stiffness;
     bare.calls = &bare_calls;
-    const auto bare_out = run_two_way_loop(bare, macro_stiffness, 3);
+    const auto bare_out = run_two_way(bare, macro_stiffness, 3);
 
     std::vector<std::string> wrapped_calls;
     ElasticSegmentModel inner;
     inner.stiffness = local_stiffness;
     inner.calls = &wrapped_calls;
     const auto wrapped_out =
-        run_two_way_loop(WrappedSegment{inner}, macro_stiffness, 3);
+        run_two_way(WrappedSegment{inner}, macro_stiffness, 3);
 
     std::cout << "  [T1] calls to the wrapped model: " << bare_calls.size()
               << " without the wrapper, " << wrapped_calls.size()
@@ -938,9 +939,9 @@ void test_t1_shutoff_inside_two_way_loop()
           "identical regime, iterations, residual and injected response");
 
     // And with the affine wrapped model, which has no optional members.
-    const auto affine_bare = run_two_way_loop(
+    const auto affine_bare = run_two_way(
         fe2::AffineLocal{0, local_stiffness}, macro_stiffness, 3);
-    const auto affine_wrapped = run_two_way_loop(
+    const auto affine_wrapped = run_two_way(
         WrappedAffine{fe2::AffineLocal{0, local_stiffness}},
         macro_stiffness, 3);
     check(affine_bare.regimes == affine_wrapped.regimes
@@ -950,23 +951,23 @@ void test_t1_shutoff_inside_two_way_loop()
           "affine wrapped model: identical loop with and without the wrapper");
 }
 
-void test_t1_dual_inside_two_way_loop()
+void test_dual_loop()
 {
     std::cout << "\n== T1: dual operator inside the two-way loop "
                  "(MultiscaleAnalysis) ==\n";
 
-    const Mat6 macro_stiffness = section_stiffness(kD0);
-    const Mat6 local_stiffness = section_stiffness(0.5 * kD0);
+    const Mat6 macro_stiffness = section_stiffness(elastic_stiffness);
+    const Mat6 local_stiffness = section_stiffness(0.5 * elastic_stiffness);
 
     std::vector<WrappedAffine> kinematic_models;
-    const auto kinematic = run_two_way_loop(
+    const auto kinematic = run_two_way(
         WrappedAffine{fe2::AffineLocal{0, local_stiffness}},
         macro_stiffness, 3, &kinematic_models);
 
     std::vector<WrappedAffine> dual_models;
-    const auto dual = run_two_way_loop(
+    const auto dual = run_two_way(
         WrappedAffine{fe2::AffineLocal{0, local_stiffness},
-                      dual_settings(kD0)},
+                      dual_options(elastic_stiffness)},
         macro_stiffness, 3, &dual_models);
 
     for (std::size_t i = 0; i < dual.regimes.size(); ++i) {
@@ -1002,10 +1003,10 @@ void test_t1_dual_inside_two_way_loop()
               && dual.force_residuals[2] <= 1.0e-12,
           "dual: the force residual drops to zero once the secant is promoted");
     check(dual_models.size() == 1
-              && close(dual_models[0].secant_stiffness(), 0.5 * kD0),
+              && close(dual_models[0].secant_stiffness(), 0.5 * elastic_stiffness),
           "dual: the final secant is the stiffness of the local model");
-    const double macro_moment_last = kD0 * 3.0 / 256.0;
-    check(close(dual.injected_forces[2][1], macro_moment_last),
+    const double last_moment = elastic_stiffness * 3.0 / 256.0;
+    check(close(dual.injected_forces[2][1], last_moment),
           "dual: the moment injected at the last step is the macro one");
 }
 
@@ -1030,13 +1031,13 @@ void test_t1_dual_inside_two_way_loop()
     return 0.5 * (dux_dz(a) + dux_dz(b)) + duz_dx;
 }
 
-void test_t3_remap_algebra()
+void test_remap_algebra()
 {
     std::cout << "\n== T3: algebra of the face-B remap ==\n";
 
     Vec6 e;
     e << 1.0e-4, 2.0e-3, -1.0e-3, 3.0e-4, -2.0e-4, 5.0e-4;
-    auto faces = faces_from_strain(kLength, e);
+    auto faces = make_faces(segment_length, e);
     // Face A in motion and a negative zero, which adding 0.0 would change.
     faces.a.u_local = Eigen::Vector3d{1.0e-5, -2.0e-5, 3.0e-5};
     faces.a.theta_local = Eigen::Vector3d{-1.0e-4, 2.0e-4, 3.0e-4};
@@ -1163,11 +1164,11 @@ struct WorkTotals {
         && std::abs(lhs - rhs) <= 1.0e-13 * totals.exchanged;
 }
 
-template <typename ModelT>
+template <typename ModelType>
 [[nodiscard]] fe2::WorkState accepted_step(
-    ModelT& model, const Mat6& macro_stiffness, const Vec6& strain)
+    ModelType& model, const Mat6& macro_stiffness, const Vec6& strain)
 {
-    const auto faces = faces_from_strain(kLength, strain);
+    const auto faces = make_faces(segment_length, strain);
     const auto state = macro_state(strain, macro_stiffness);
     [[maybe_unused]] const auto response = drive(model, faces, state);
     model.commit();
@@ -1180,9 +1181,9 @@ template <typename ModelT>
     return out;
 }
 
-template <typename ModelT>
+template <typename ModelType>
 [[nodiscard]] WorkTotals run_work_history(
-    ModelT& model,
+    ModelType& model,
     const Mat6& macro_stiffness,
     const std::vector<Vec6>& history)
 {
@@ -1214,11 +1215,11 @@ template <typename ModelT>
     return history;
 }
 
-void test_t4_recorder_identity()
+void test_recorder_identity()
 {
     std::cout << "\n== T4: identity of the sectional work recorder ==\n";
 
-    const Mat6 stiffness = section_stiffness(kD0);
+    const Mat6 stiffness = section_stiffness(elastic_stiffness);
 
     // (a) Affine wrapped model. It does not carry the transport moment
     //     V L / 2, so the history has no shear: axial, two bendings and
@@ -1263,9 +1264,9 @@ void test_t4_recorder_identity()
     //     work is half.
     {
         WrappedAffine model{fe2::AffineLocal{0, stiffness},
-                            dual_settings(kD0)};
+                            dual_options(elastic_stiffness)};
         const auto totals = run_work_history(
-            model, section_stiffness(0.5 * kD0),
+            model, section_stiffness(0.5 * elastic_stiffness),
             cyclic_history(bending_strain(1.0 / 256.0)));
         std::cout << "  [T4] dual, macro of half the stiffness: W_loc "
                   << totals.local_face_b << ", L W_sec "
@@ -1285,9 +1286,9 @@ void test_t4_recorder_identity()
         ElasticSegmentModel inner;
         inner.stiffness = stiffness;
         inner.face_b_tangent = true;
-        fe2::ConjugateOptions settings;
-        settings.station = fe2::Station::midspan;
-        WrappedSegment model{inner, settings};
+        fe2::ConjugateOptions options;
+        options.station = fe2::Station::midspan;
+        WrappedSegment model{inner, options};
         const auto totals =
             run_work_history(model, stiffness, cyclic_history(direction));
         check(same_work(totals.local_face_b, totals.sectional_span, totals),
@@ -1320,16 +1321,16 @@ void test_station_algebra()
 {
     std::cout << "\n== Station: algebra of the reduction to mid-span ==\n";
 
-    const Mat6 stiffness = section_stiffness(kD0);
+    const Mat6 stiffness = section_stiffness(elastic_stiffness);
     Vec6 strain;
     strain << 1.0e-4, 2.0e-3, -1.0e-3, 3.0e-4, -2.0e-4, 5.0e-4;
-    const auto faces = faces_from_strain(kLength, strain);
+    const auto faces = make_faces(segment_length, strain);
 
     // e_B = J e is what the faces impose.
-    const Mat6 jacobian = fe2::midspan_transport(kLength);
+    const Mat6 jacobian = fe2::midspan_transport(segment_length);
     const Vec6 face_strain =
         (fe2::face_dofs(faces.b)
-         - fe2::face_dofs(faces.a)) / kLength;
+         - fe2::face_dofs(faces.a)) / segment_length;
     check(relative_gap(Vec6{jacobian * strain}, face_strain) <= 1.0e-15,
           "J e is the relative motion of face B per unit length");
 
@@ -1342,10 +1343,10 @@ void test_station_algebra()
     const Vec6 face_forces = segment.face_b_resultants();
     std::cout << "  [station] M_y at face B " << face_forces[1]
               << ", at mid-span " << midspan_forces[1]
-              << ", V_z L / 2 = " << 0.5 * kLength * face_forces[4] << "\n";
+              << ", V_z L / 2 = " << 0.5 * segment_length * face_forces[4] << "\n";
     check(!close(face_forces[1], midspan_forces[1], 1.0e-3),
           "with shear the moment of face B is not the mid-span one");
-    check(relative_gap(fe2::reduce_resultants(face_forces, kLength),
+    check(relative_gap(fe2::reduce_resultants(face_forces, segment_length),
                        midspan_forces) <= 1.0e-15,
           "J^T S_B returns the mid-span resultants");
 
@@ -1355,11 +1356,11 @@ void test_station_algebra()
               << face_tangent(1, 1) << " against EI " << stiffness(1, 1)
               << ", bending-shear coupling " << face_tangent(1, 4) << "\n";
     check(close(face_tangent(1, 1),
-                stiffness(1, 1) + 0.25 * kLength * kLength * shear_z, 1.0e-14),
+                stiffness(1, 1) + 0.25 * segment_length * segment_length * shear_z, 1.0e-14),
           "the face-B tangent carries EI + (L^2 / 4) kGA in bending");
-    check(close(face_tangent(1, 4), 0.5 * kLength * shear_z, 1.0e-14),
+    check(close(face_tangent(1, 4), 0.5 * segment_length * shear_z, 1.0e-14),
           "and the coupling (L / 2) kGA between bending and shear");
-    check(relative_gap(fe2::reduce_tangent(face_tangent, kLength),
+    check(relative_gap(fe2::reduce_tangent(face_tangent, segment_length),
                        stiffness) <= 1.0e-14,
           "J^T D_B J returns the section stiffness");
     check(relative_gap(Vec6{face_tangent * face_strain}, face_forces)
@@ -1371,10 +1372,10 @@ void test_station_wrapper()
 {
     std::cout << "\n== Station: what the wrapper hands up to the macro scale ==\n";
 
-    const Mat6 stiffness = section_stiffness(kD0);
+    const Mat6 stiffness = section_stiffness(elastic_stiffness);
     Vec6 strain;
     strain << 1.0e-4, 2.0e-3, -1.0e-3, 3.0e-4, -2.0e-4, 5.0e-4;
-    const auto faces = faces_from_strain(kLength, strain);
+    const auto faces = make_faces(segment_length, strain);
     const auto state = macro_state(strain, stiffness);
 
     ElasticSegmentModel inner;
@@ -1396,16 +1397,16 @@ void test_station_wrapper()
         check(wrapped.work().returned_forces
                   == wrapped.work().local_forces,
               "and the resultants handed up are those of face B");
-        check(wrapped.resultants(kWidth, kHeight) == r_bare.forces
-                  && wrapped.tangent(kWidth, kHeight) == r_bare.tangent,
+        check(wrapped.resultants(section_width, section_height) == r_bare.forces
+                  && wrapped.tangent(section_width, section_height) == r_bare.tangent,
               "section_forces and section_tangent do not change either");
     }
 
     // Mid-span: resultants and tangent of the section.
     {
-        fe2::ConjugateOptions settings;
-        settings.station = fe2::Station::midspan;
-        WrappedSegment wrapped{inner, settings};
+        fe2::ConjugateOptions options;
+        options.station = fe2::Station::midspan;
+        WrappedSegment wrapped{inner, options};
         const auto response = drive(wrapped, faces, state);
         const Vec6 midspan_forces = stiffness * strain;
         check(relative_gap(response.forces, midspan_forces) <= 1.0e-15,
@@ -1421,23 +1422,23 @@ void test_station_wrapper()
               "the recorder keeps the face-B resultants");
         check(sample.returned_forces == response.forces,
               "and records the ones handed up separately");
-        check(relative_gap(wrapped.resultants(kWidth, kHeight),
+        check(relative_gap(wrapped.resultants(section_width, section_height),
                            midspan_forces) <= 1.0e-15
-                  && relative_gap(wrapped.tangent(kWidth, kHeight),
+                  && relative_gap(wrapped.tangent(section_width, section_height),
                                   stiffness) <= 1.0e-14,
               "section_forces and section_tangent carry the same reduction");
     }
 
     // Undefined uses.
     {
-        fe2::ConjugateOptions settings;
-        settings.station = fe2::Station::midspan;
+        fe2::ConjugateOptions options;
+        options.station = fe2::Station::midspan;
 
         bool threw = false;
         try {
-            WrappedSegment wrapped{inner, settings};
+            WrappedSegment wrapped{inner, options};
             [[maybe_unused]] const auto r =
-                wrapped.response(kWidth, kHeight, 1.0e-6);
+                wrapped.response(section_width, section_height, 1.0e-6);
         } catch (const fall_n::Error& e) {
             threw = e.kind() == fall_n::ErrorKind::usage;
         }
@@ -1447,7 +1448,7 @@ void test_station_wrapper()
         try {
             ElasticSegmentModel layered = inner;
             layered.interior = true;
-            WrappedSegment wrapped{layered, settings};
+            WrappedSegment wrapped{layered, options};
             const std::array<fe2::SectionKinematics, 2> kins{faces.a, faces.b};
             wrapped.drive_profile(
                 std::span<const fe2::SectionKinematics>{kins});
@@ -1465,15 +1466,15 @@ void test_station_dual()
     // Local model of stiffness D0, macro of half the bending stiffness,
     // history with shear. The remap keeps the mid-span distortion, so the
     // local shear does not change with the imposed curvature.
-    const Mat6 local_stiffness = section_stiffness(kD0);
-    const Mat6 macro_stiffness = section_stiffness(0.5 * kD0);
+    const Mat6 local_stiffness = section_stiffness(elastic_stiffness);
+    const Mat6 macro_stiffness = section_stiffness(0.5 * elastic_stiffness);
     Vec6 strain = Vec6::Zero();
     strain[1] = 1.0 / 256.0;      // kappa_y
     strain[4] = 1.0 / 16384.0;    // gamma_z: V_z L / 2 = M_macro / 40
-    const auto faces = faces_from_strain(kLength, strain);
+    const auto faces = make_faces(segment_length, strain);
     const auto state = macro_state(strain, macro_stiffness);
     const double macro_moment = state.forces[1];
-    const double transport = 0.5 * kLength * local_stiffness(4, 4) * strain[4];
+    const double transport = 0.5 * segment_length * local_stiffness(4, 4) * strain[4];
 
     ElasticSegmentModel inner;
     inner.stiffness = local_stiffness;
@@ -1481,9 +1482,9 @@ void test_station_dual()
 
     // Mid-span: the controlled moment is the conjugate of the curvature.
     {
-        auto settings = dual_settings(kD0);
-        settings.station = fe2::Station::midspan;
-        WrappedSegment dual{inner, settings};
+        auto options = dual_options(elastic_stiffness);
+        options.station = fe2::Station::midspan;
+        WrappedSegment dual{inner, options};
         const auto response = drive(dual, faces, state);
         const auto& sample = dual.work();
         std::cout << "  [station] dual at mid-span: M_macro "
@@ -1497,7 +1498,7 @@ void test_station_dual()
         check(close(response.forces[4], state.forces[4], 1.0e-14),
               "the shear does not change with the remap");
         dual.commit();
-        check(close(dual.secant_stiffness(), kD0, 1.0e-14),
+        check(close(dual.secant_stiffness(), elastic_stiffness, 1.0e-14),
               "the promoted secant is the bending stiffness of the local model");
     }
 
@@ -1505,7 +1506,7 @@ void test_station_dual()
     // one is off by V L / 2. The secant mixes bending and shear and the
     // substitution converges linearly with ratio (V L / 2) / M.
     {
-        WrappedSegment dual{inner, dual_settings(kD0)};
+        WrappedSegment dual{inner, dual_options(elastic_stiffness)};
         double returned = 0.0;
         for (int step = 0; step < 16; ++step) {
             const auto response = drive(dual, faces, state);
@@ -1514,7 +1515,7 @@ void test_station_dual()
         }
         const auto& sample = dual.work();
         const double midspan_moment =
-            fe2::reduce_resultants(sample.local_forces, kLength)[1];
+            fe2::reduce_resultants(sample.local_forces, segment_length)[1];
         std::cout << "  [station] dual at face B after 16 steps: handed up "
                   << returned << ", mid-span " << midspan_moment
                   << ", M_macro " << macro_moment << "\n";
@@ -1523,7 +1524,7 @@ void test_station_dual()
               "macro moment");
         check(close(midspan_moment, macro_moment - transport, 1.0e-12),
               "and the mid-span one ends at M_macro - V L / 2");
-        check(!close(dual.secant_stiffness(), kD0, 1.0e-3),
+        check(!close(dual.secant_stiffness(), elastic_stiffness, 1.0e-3),
               "the face-B secant is not the bending stiffness of the local model");
     }
 }
@@ -1537,7 +1538,7 @@ void test_station_dual()
 //  state, like a real local model, so commit, revert and restore matter.
 
 struct BilinearBending {
-    double stiffness{kD0};
+    double stiffness{elastic_stiffness};
     double yield_moment{4.0};
     double hardening_ratio{0.125};   // plastic stiffness / elastic stiffness
 
@@ -1546,17 +1547,17 @@ struct BilinearBending {
         double back_moment{0.0};
     };
 
-    struct Outcome {
+    struct Response {
         State state{};
         double moment{0.0};
         double tangent{0.0};
     };
 
-    [[nodiscard]] Outcome respond(const State& from, double curvature) const
+    [[nodiscard]] Response respond(const State& from, double curvature) const
     {
         const double hardening =
             hardening_ratio * stiffness / (1.0 - hardening_ratio);
-        Outcome out;
+        Response out;
         out.state = from;
         const double trial = stiffness * (curvature - from.plastic_curvature);
         const double relative = trial - from.back_moment;
@@ -1576,12 +1577,12 @@ struct BilinearBending {
     }
 };
 
-struct BilinearBendingResult {
+struct BilinearResult {
     bool converged{true};
 };
 
 struct BilinearBendingModel {
-    struct checkpoint_type {
+    struct Checkpoint {
         BilinearBending::State committed{};
         BilinearBending::State trial{};
         fe2::SectionKinematics kin_a{};
@@ -1590,15 +1591,16 @@ struct BilinearBendingModel {
         double tangent{0.0};
         bool auto_commit{true};
     };
+    using checkpoint_type = Checkpoint;
 
     BilinearBending law{};
-    Mat6 elastic{section_stiffness(kD0)};
+    Mat6 elastic{section_stiffness(elastic_stiffness)};
     BilinearBending::State committed{};
     BilinearBending::State trial{};
     fe2::SectionKinematics kin_a{};
     fe2::SectionKinematics kin_b{};
     double moment{0.0};
-    double stiffness{kD0};
+    double stiffness{elastic_stiffness};
     bool auto_commit{true};
     int solves{0};     // solve counter, outside the checkpoint
 
@@ -1620,12 +1622,12 @@ struct BilinearBendingModel {
         return e;
     }
 
-    [[nodiscard]] BilinearBendingResult solve_step(double)
+    [[nodiscard]] BilinearResult solve_step(double)
     {
-        const auto outcome = law.respond(committed, midspan_strain()[1]);
-        trial = outcome.state;
-        moment = outcome.moment;
-        stiffness = outcome.tangent;
+        const auto law_response = law.respond(committed, midspan_strain()[1]);
+        trial = law_response.state;
+        moment = law_response.moment;
+        stiffness = law_response.tangent;
         if (auto_commit) {
             committed = trial;
         }
@@ -1692,16 +1694,16 @@ using WrappedBilinear = fe2::ConjugateLocal<BilinearBendingModel>;
 static_assert(fe2::LocalModel<WrappedBilinear>);
 static_assert(std::same_as<
     decltype(std::declval<WrappedBilinear&>().solve_step(0.0)),
-    BilinearBendingResult>);
+    BilinearResult>);
 
-[[nodiscard]] fe2::ConjugateOptions incremental_settings(
+[[nodiscard]] fe2::ConjugateOptions incremental_options(
     double elastic, int max_solves = 1, double tolerance = 1.0e-3)
 {
-    auto settings = dual_settings(elastic);
-    settings.form = fe2::DualForm::incremental;
-    settings.max_solves = max_solves;
-    settings.moment_rtol = tolerance;
-    return settings;
+    auto options = dual_options(elastic);
+    options.form = fe2::DualForm::incremental;
+    options.max_solves = max_solves;
+    options.moment_rtol = tolerance;
+    return options;
 }
 
 struct MacroPoint {
@@ -1748,19 +1750,19 @@ struct MacroHistory {
     history.residual_curvature = residual;
     BilinearBending::State walk;
     for (const double k : curvatures) {
-        const auto outcome = law.respond(walk, k);
-        walk = outcome.state;
-        history.points.push_back({k, outcome.moment});
+        const auto law_response = law.respond(walk, k);
+        walk = law_response.state;
+        history.points.push_back({k, law_response.moment});
     }
     return history;
 }
 
 // One accepted one-way step: the macro scale hands down its curvature and
 // its moment.
-template <typename ModelT>
-[[nodiscard]] double accepted_macro_step(ModelT& model, const MacroPoint& point)
+template <typename ModelType>
+[[nodiscard]] double accepted_macro_step(ModelType& model, const MacroPoint& point)
 {
-    const auto faces = faces_from_strain(kLength, bending_strain(point.curvature));
+    const auto faces = make_faces(segment_length, bending_strain(point.curvature));
     fe2::SectionState state;
     state.strain = bending_strain(point.curvature);
     state.forces = Vec6::Zero();
@@ -1771,36 +1773,36 @@ template <typename ModelT>
     return response.forces[1];
 }
 
-void test_incremental_stiffness_bounds()
+void test_increment_bounds()
 {
     std::cout << "\n== Incremental: bounds of the incremental secant ==\n";
 
-    const auto settings = incremental_settings(kD0);
-    check(fe2::bounded_increment(1.0e-3, 0.5 * kD0 * 1.0e-3,
-                                                 kD0, settings)
-              == 0.5 * kD0,
+    const auto options = incremental_options(elastic_stiffness);
+    check(fe2::bounded_increment(1.0e-3, 0.5 * elastic_stiffness * 1.0e-3,
+                                                 elastic_stiffness, options)
+              == 0.5 * elastic_stiffness,
           "positive quotient within the bounds");
-    check(fe2::bounded_increment(-1.0e-3, -0.5 * kD0 * 1.0e-3,
-                                                 kD0, settings)
-              == 0.5 * kD0,
+    check(fe2::bounded_increment(-1.0e-3, -0.5 * elastic_stiffness * 1.0e-3,
+                                                 elastic_stiffness, options)
+              == 0.5 * elastic_stiffness,
           "the quotient is signed: unloading with a positive stiffness");
-    check(fe2::bounded_increment(1.0e-3, -1.0, kD0, settings)
-              == 0.02 * kD0,
+    check(fe2::bounded_increment(1.0e-3, -1.0, elastic_stiffness, options)
+              == 0.02 * elastic_stiffness,
           "negative quotient (softening): floor");
-    check(fe2::bounded_increment(1.0e-3, 100.0 * kD0 * 1.0e-3,
-                                                 kD0, settings)
-              == 25.0 * kD0,
+    check(fe2::bounded_increment(1.0e-3, 100.0 * elastic_stiffness * 1.0e-3,
+                                                 elastic_stiffness, options)
+              == 25.0 * elastic_stiffness,
           "ceiling at 25 EI_e");
-    check(fe2::bounded_increment(0.0, 1.0, 0.25 * kD0,
-                                                 settings)
-              == 0.25 * kD0,
+    check(fe2::bounded_increment(0.0, 1.0, 0.25 * elastic_stiffness,
+                                                 options)
+              == 0.25 * elastic_stiffness,
           "zero curvature increment: keeps the previous one");
-    check(fe2::bounded_increment(0.0, 1.0, 0.0, settings)
-              == kD0,
+    check(fe2::bounded_increment(0.0, 1.0, 0.0, options)
+              == elastic_stiffness,
           "without a previous one: elastic stiffness");
 }
 
-void test_incremental_keeps_residual_curvature()
+void test_residual_curvature()
 {
     std::cout << "\n== Incremental: residual curvature at the moment crossing "
                  "==\n";
@@ -1816,15 +1818,15 @@ void test_incremental_keeps_residual_curvature()
     check(std::abs(zero.moment) <= 1.0e-12 * law.yield_moment,
           "the macro history goes through zero moment with a residual curvature");
 
-    WrappedBilinear secant{BilinearBendingModel{}, dual_settings(kD0)};
+    WrappedBilinear secant{BilinearBendingModel{}, dual_options(elastic_stiffness)};
     WrappedBilinear incremental{BilinearBendingModel{},
-                                incremental_settings(kD0)};
+                                incremental_options(elastic_stiffness)};
 
-    double secant_curvature_at_zero = 0.0;
-    double secant_moment_at_zero = 0.0;
-    double incremental_curvature_at_zero = 0.0;
-    double incremental_moment_at_zero = 0.0;
-    double worst_unloading_defect = 0.0;
+    double secant_curvature = 0.0;
+    double secant_moment = 0.0;
+    double incr_curvature = 0.0;
+    double incr_moment = 0.0;
+    double unloading_defect = 0.0;
     double worst_defect = 0.0;
     int steps_off = 0;
     for (std::size_t i = 0; i < history.points.size(); ++i) {
@@ -1838,38 +1840,38 @@ void test_incremental_keeps_residual_curvature()
             ++steps_off;
         }
         if (i > 15 && i <= history.zero_moment_index) {
-            worst_unloading_defect = std::max(worst_unloading_defect, defect);
+            unloading_defect = std::max(unloading_defect, defect);
         }
         if (i == history.zero_moment_index) {
-            secant_curvature_at_zero =
+            secant_curvature =
                 secant.work().applied_curvature;
-            secant_moment_at_zero = m_secant;
-            incremental_curvature_at_zero =
+            secant_moment = m_secant;
+            incr_curvature =
                 incremental.work().applied_curvature;
-            incremental_moment_at_zero = m_incremental;
+            incr_moment = m_incremental;
         }
     }
     std::cout << "  [incremental] at the crossing: total secant imposes "
-              << secant_curvature_at_zero << " and returns "
-              << secant_moment_at_zero << "; incremental imposes "
-              << incremental_curvature_at_zero << " and returns "
-              << incremental_moment_at_zero << "\n";
+              << secant_curvature << " and returns "
+              << secant_moment << "; incremental imposes "
+              << incr_curvature << " and returns "
+              << incr_moment << "\n";
     std::cout << "  [incremental] largest defect / M_y " << worst_defect
               << ", steps with a defect " << steps_off << " of "
               << history.points.size() << "\n";
 
-    check(std::abs(secant_curvature_at_zero)
+    check(std::abs(secant_curvature)
               < 0.25 * std::abs(history.residual_curvature),
           "the total secant erases the residual curvature at the crossing");
-    check(std::abs(secant_moment_at_zero) > 0.5 * law.yield_moment,
+    check(std::abs(secant_moment) > 0.5 * law.yield_moment,
           "and the local model returns a moment of the order of the yield "
           "moment where the macro scale asks for zero");
-    check(close(incremental_curvature_at_zero, history.residual_curvature,
+    check(close(incr_curvature, history.residual_curvature,
                 1.0e-10),
           "the incremental form reaches the crossing with the residual curvature");
-    check(std::abs(incremental_moment_at_zero) <= 1.0e-10 * law.yield_moment,
+    check(std::abs(incr_moment) <= 1.0e-10 * law.yield_moment,
           "and returns a zero moment");
-    check(worst_unloading_defect <= 1.0e-10,
+    check(unloading_defect <= 1.0e-10,
           "the elastic unloading closes the moment at every step (elastic "
           "predictor at the reversal)");
     check(steps_off <= 4,
@@ -1877,7 +1879,7 @@ void test_incremental_keeps_residual_curvature()
           "that follow a change of stiffness");
 }
 
-void test_incremental_inner_corrections()
+void test_inner_corrections()
 {
     std::cout << "\n== Incremental: inner corrections ==\n";
 
@@ -1885,26 +1887,26 @@ void test_incremental_inner_corrections()
     const auto history = bilinear_macro_history(law);
 
     WrappedBilinear dual{BilinearBendingModel{},
-                         incremental_settings(kD0, 6, 1.0e-12)};
+                         incremental_options(elastic_stiffness, 6, 1.0e-12)};
     BilinearBendingModel reference;      // direct kinematic path
 
     double worst_defect = 0.0;
-    double worst_curvature_gap = 0.0;
+    double curvature_gap = 0.0;
     double worst_state_gap = 0.0;
     int max_inner = 0;
     int extra_solves = 0;
     for (const auto& point : history.points) {
         const double moment = accepted_macro_step(dual, point);
         const auto faces =
-            faces_from_strain(kLength, bending_strain(point.curvature));
+            make_faces(segment_length, bending_strain(point.curvature));
         reference.drive(faces.a, faces.b);
         [[maybe_unused]] const auto r = reference.solve_step(0.0);
 
         const auto& sample = dual.work();
         worst_defect = std::max(
             worst_defect, std::abs(moment - point.moment) / law.yield_moment);
-        worst_curvature_gap = std::max(
-            worst_curvature_gap,
+        curvature_gap = std::max(
+            curvature_gap,
             std::abs(sample.applied_curvature - point.curvature));
         worst_state_gap = std::max(
             worst_state_gap,
@@ -1918,7 +1920,7 @@ void test_incremental_inner_corrections()
               << ", extra in total " << extra_solves << "\n";
     check(worst_defect <= 1.0e-10,
           "with inner corrections the moment closes at every step");
-    check(worst_curvature_gap <= 1.0e-12,
+    check(curvature_gap <= 1.0e-12,
           "and the imposed curvature is the macro one (same law at both "
           "scales)");
     check(worst_state_gap <= 1.0e-12,
@@ -1930,7 +1932,7 @@ void test_incremental_inner_corrections()
           "the wrapped model receives one solve per trial");
 }
 
-void test_incremental_rollback_and_first_step()
+void test_increment_rollback()
 {
     std::cout << "\n== Incremental: first step, restore and commit ==\n";
 
@@ -1942,7 +1944,7 @@ void test_incremental_rollback_and_first_step()
     {
         WrappedBilinear kinematic{BilinearBendingModel{}};
         WrappedBilinear dual{BilinearBendingModel{},
-                             incremental_settings(kD0)};
+                             incremental_options(elastic_stiffness)};
         const MacroPoint point{0.5 * yield_curvature, 0.5 * law.yield_moment};
         const double m_kin = accepted_macro_step(kinematic, point);
         const double m_dual = accepted_macro_step(dual, point);
@@ -1957,7 +1959,7 @@ void test_incremental_rollback_and_first_step()
     // repeats the same trial. A commit advances the accepted state.
     {
         WrappedBilinear dual{BilinearBendingModel{},
-                             incremental_settings(kD0)};
+                             incremental_options(elastic_stiffness)};
         [[maybe_unused]] const double m0 = accepted_macro_step(
             dual, MacroPoint{0.5 * yield_curvature, 0.5 * law.yield_moment});
 
@@ -1965,7 +1967,7 @@ void test_incremental_rollback_and_first_step()
         const auto checkpoint = dual.checkpoint();
         const MacroPoint next{0.75 * yield_curvature, 0.75 * law.yield_moment};
         const auto faces =
-            faces_from_strain(kLength, bending_strain(next.curvature));
+            make_faces(segment_length, bending_strain(next.curvature));
         fe2::SectionState state;
         state.strain = bending_strain(next.curvature);
         state.forces = Vec6::Zero();
@@ -1995,9 +1997,9 @@ void test_incremental_rollback_and_first_step()
 
     bool threw = false;
     try {
-        auto settings = incremental_settings(kD0);
-        settings.max_solves = 0;
-        WrappedBilinear bad{BilinearBendingModel{}, settings};
+        auto options = incremental_options(elastic_stiffness);
+        options.max_solves = 0;
+        WrappedBilinear bad{BilinearBendingModel{}, options};
     } catch (const fall_n::Error& e) {
         threw = e.kind() == fall_n::ErrorKind::input;
     }
@@ -2017,20 +2019,20 @@ void test_anchor_algebra()
     // applied strain, the law handed up takes at the macro curvature the
     // value the local model would give there, which is the moment of the
     // kinematic operator.
-    const Mat6 local_stiffness = section_stiffness(kD0);
-    const Mat6 macro_stiffness = section_stiffness(0.5 * kD0);
+    const Mat6 local_stiffness = section_stiffness(elastic_stiffness);
+    const Mat6 macro_stiffness = section_stiffness(0.5 * elastic_stiffness);
     const Vec6 strain = bending_strain(1.0 / 256.0);
-    const auto faces = faces_from_strain(kLength, strain);
+    const auto faces = make_faces(segment_length, strain);
     const auto state = macro_state(strain, macro_stiffness);
     const double macro_moment = state.forces[1];
 
     WrappedAffine kinematic{fe2::AffineLocal{0, local_stiffness}};
     WrappedAffine unanchored{fe2::AffineLocal{0, local_stiffness},
-                             dual_settings(kD0)};
-    auto settings = dual_settings(kD0);
-    settings.anchor = fe2::DualAnchor::applied_strain;
+                             dual_options(elastic_stiffness)};
+    auto options = dual_options(elastic_stiffness);
+    options.anchor = fe2::DualAnchor::applied_strain;
     WrappedAffine anchored{fe2::AffineLocal{0, local_stiffness},
-                           settings};
+                           options};
     check(unanchored.anchor() == fe2::DualAnchor::macro_strain,
           "the default anchor is the macro strain");
 
@@ -2054,20 +2056,20 @@ void test_anchor_algebra()
     check(r_anchored.tangent == r_free.tangent,
           "the anchor does not touch the tangent");
     anchored.commit();
-    check(close(anchored.secant_stiffness(), kD0, 1.0e-15),
+    check(close(anchored.secant_stiffness(), elastic_stiffness, 1.0e-15),
           "the secant is promoted with the unshifted moment");
 
     // In kinematic mode the option does nothing.
-    fe2::ConjugateOptions kinematic_settings;
-    kinematic_settings.anchor = fe2::DualAnchor::applied_strain;
+    fe2::ConjugateOptions flag_options;
+    flag_options.anchor = fe2::DualAnchor::applied_strain;
     WrappedAffine kinematic_flag{
-        fe2::AffineLocal{0, local_stiffness}, kinematic_settings};
+        fe2::AffineLocal{0, local_stiffness}, flag_options};
     const auto r_flag = drive(kinematic_flag, faces, state);
     check(r_flag.forces == r_kin.forces && r_flag.tangent == r_kin.tangent,
           "in kinematic mode the anchor plays no part");
 }
 
-void test_anchor_inside_two_way_loop()
+void test_anchor_loop()
 {
     std::cout << "\n== Anchor: force gate of the two-way loop ==\n";
 
@@ -2075,17 +2077,17 @@ void test_anchor_inside_two_way_loop()
     // the stiffness. Without the anchor the dual operator closes the gate by
     // construction from the second step on. With the anchor the gate sees
     // the curvature gap and gives the residual of the kinematic operator.
-    const Mat6 macro_stiffness = section_stiffness(kD0);
-    const Mat6 local_stiffness = section_stiffness(0.5 * kD0);
+    const Mat6 macro_stiffness = section_stiffness(elastic_stiffness);
+    const Mat6 local_stiffness = section_stiffness(0.5 * elastic_stiffness);
 
-    const auto kinematic = run_two_way_loop(
+    const auto kinematic = run_two_way(
         WrappedAffine{fe2::AffineLocal{0, local_stiffness}},
         macro_stiffness, 3);
-    auto settings = dual_settings(kD0);
-    settings.anchor = fe2::DualAnchor::applied_strain;
-    const auto anchored = run_two_way_loop(
+    auto options = dual_options(elastic_stiffness);
+    options.anchor = fe2::DualAnchor::applied_strain;
+    const auto anchored = run_two_way(
         WrappedAffine{fe2::AffineLocal{0, local_stiffness},
-                      settings},
+                      options},
         macro_stiffness, 3);
 
     double worst = 0.0;
@@ -2121,17 +2123,17 @@ struct SeriesPath {
     bool converged{true};
 };
 
-template <typename ModelT>
-[[nodiscard]] SeriesPath run_series_loop(ModelT model,
+template <typename ModelType>
+[[nodiscard]] SeriesPath run_series_loop(ModelType model,
                                          const std::vector<double>& rotations)
 {
     constexpr double spring = 8192.0;
     constexpr int max_iterations = 60;
-    const double scale = 4.0 / kD0;           // yield curvature
+    const double scale = 4.0 / elastic_stiffness;           // yield curvature
 
     SeriesPath path;
     double law_moment = 0.0;
-    double law_tangent = kD0;
+    double law_tangent = elastic_stiffness;
     double law_curvature = 0.0;
 
     model.set_commit_rule(solve::CommitRule::manual);
@@ -2144,7 +2146,7 @@ template <typename ModelT>
         bool closed = false;
         for (; iteration < max_iterations; ++iteration) {
             kappa = (spring * theta - law_moment + law_tangent * law_curvature)
-                / (law_tangent + spring * kLength);
+                / (law_tangent + spring * segment_length);
             moment = law_moment + law_tangent * (kappa - law_curvature);
             if (iteration > 0 && std::abs(kappa - previous) <= 1.0e-13 * scale) {
                 closed = true;
@@ -2154,7 +2156,7 @@ template <typename ModelT>
 
             model.restore(step_start);
             const auto faces =
-                faces_from_strain(kLength, bending_strain(kappa));
+                make_faces(segment_length, bending_strain(kappa));
             fe2::SectionState state;
             state.strain = bending_strain(kappa);
             state.forces = Vec6::Zero();
@@ -2186,7 +2188,7 @@ template <typename ModelT>
     return worst;
 }
 
-void test_anchor_fixed_point()
+void test_anchor_fixpoint()
 {
     std::cout << "\n== Anchor: fixed point of the loop with a reacting macro "
                  "==\n";
@@ -2208,19 +2210,19 @@ void test_anchor_fixed_point()
     const auto kinematic =
         run_series_loop(WrappedBilinear{BilinearBendingModel{}}, rotations);
 
-    auto exact_settings = incremental_settings(kD0, 8, 1.0e-13);
-    exact_settings.anchor = fe2::DualAnchor::applied_strain;
+    auto exact_options = incremental_options(elastic_stiffness, 8, 1.0e-13);
+    exact_options.anchor = fe2::DualAnchor::applied_strain;
     const auto anchored_exact = run_series_loop(
-        WrappedBilinear{BilinearBendingModel{}, exact_settings}, rotations);
+        WrappedBilinear{BilinearBendingModel{}, exact_options}, rotations);
 
-    auto single_settings = incremental_settings(kD0);
-    single_settings.anchor = fe2::DualAnchor::applied_strain;
+    auto single_options = incremental_options(elastic_stiffness);
+    single_options.anchor = fe2::DualAnchor::applied_strain;
     const auto anchored_single = run_series_loop(
-        WrappedBilinear{BilinearBendingModel{}, single_settings}, rotations);
+        WrappedBilinear{BilinearBendingModel{}, single_options}, rotations);
 
     const auto free_exact = run_series_loop(
         WrappedBilinear{BilinearBendingModel{},
-                        incremental_settings(kD0, 8, 1.0e-13)},
+                        incremental_options(elastic_stiffness, 8, 1.0e-13)},
         rotations);
 
     const double peak_curvature = *std::max_element(
@@ -2232,13 +2234,13 @@ void test_anchor_fixed_point()
 
     const double exact_moment_gap =
         worst_gap(anchored_exact.moment, kinematic.moment) / law.yield_moment;
-    const double exact_curvature_gap =
+    const double exact_kappa_gap =
         worst_gap(anchored_exact.curvature, kinematic.curvature)
         / yield_curvature;
     const double exact_scale_gap =
         worst_gap(anchored_exact.applied, anchored_exact.curvature)
         / yield_curvature;
-    const double single_moment_gap =
+    const double one_moment_gap =
         worst_gap(anchored_single.moment, kinematic.moment) / law.yield_moment;
     const double single_scale_gap =
         worst_gap(anchored_single.applied, anchored_single.curvature)
@@ -2251,11 +2253,11 @@ void test_anchor_fixed_point()
     std::cout << "  [anchor] dual with anchor and corrections: moment at "
               << exact_moment_gap
               << " M_y from the kinematic one, macro curvature at "
-              << exact_curvature_gap << " kappa_y, gap between the scales "
+              << exact_kappa_gap << " kappa_y, gap between the scales "
               << exact_scale_gap << " kappa_y, up to "
               << anchored_exact.max_iterations << " iterations\n";
     std::cout << "  [anchor] dual with anchor, one substitution: moment at "
-              << single_moment_gap << " M_y, gap between the scales "
+              << one_moment_gap << " M_y, gap between the scales "
               << single_scale_gap << " kappa_y, up to "
               << anchored_single.max_iterations << " iterations\n";
     std::cout << "  [anchor] dual without anchor, with corrections: moment at "
@@ -2268,12 +2270,12 @@ void test_anchor_fixed_point()
           "the plastic range");
     check(anchored_exact.converged,
           "the dual loop with the anchor closes at every step");
-    check(exact_moment_gap <= 1.0e-8 && exact_curvature_gap <= 1.0e-8,
+    check(exact_moment_gap <= 1.0e-8 && exact_kappa_gap <= 1.0e-8,
           "with the anchor and corrections the dual operator reaches the "
           "fixed point of the kinematic one");
     check(exact_scale_gap <= 1.0e-8,
           "and at that fixed point both scales have the same curvature");
-    check(anchored_single.converged && single_moment_gap <= 0.10,
+    check(anchored_single.converged && one_moment_gap <= 0.10,
           "with one substitution per step the loop with the anchor closes "
           "and stays close to the kinematic one");
     check(free_moment_gap > 0.05,
@@ -2305,10 +2307,10 @@ void test_dual_hold()
 
     // (a) Held, it is the kinematic operator, call for call, even though the
     // dual operator has the anchor and allows four solves per step.
-    auto held_settings = incremental_settings(kD0, 4, 1.0e-6);
-    held_settings.anchor = fe2::DualAnchor::applied_strain;
+    auto held_options = incremental_options(elastic_stiffness, 4, 1.0e-6);
+    held_options.anchor = fe2::DualAnchor::applied_strain;
     WrappedBilinear kinematic{BilinearBendingModel{}};
-    WrappedBilinear held{BilinearBendingModel{}, held_settings};
+    WrappedBilinear held{BilinearBendingModel{}, held_options};
     held.hold();
     kinematic.hold();
     check(held.is_held(), "the hold is recorded in dual mode");
@@ -2319,7 +2321,7 @@ void test_dual_hold()
     bool tracks_macro = true;
     for (const auto& point : history.points) {
         const auto faces =
-            faces_from_strain(kLength, bending_strain(point.curvature));
+            make_faces(segment_length, bending_strain(point.curvature));
         const auto state = macro_point_state(point);
         const auto from_kinematic = drive(kinematic, faces, state);
         const auto from_held = drive(held, faces, state);
@@ -2351,7 +2353,7 @@ void test_dual_hold()
     // and the macro laws are the same and the release falls on the plastic
     // branch, of constant stiffness, so the dual operator must be exact from
     // its first step.
-    WrappedBilinear released{BilinearBendingModel{}, incremental_settings(kD0)};
+    WrappedBilinear released{BilinearBendingModel{}, incremental_options(elastic_stiffness)};
     const std::size_t release_at = 10;
     double worst_defect = 0.0;
     double worst_gap = 0.0;
@@ -2384,7 +2386,7 @@ void test_dual_hold()
 
     // (c) Without the hold, the same dual operator lags behind in the steps
     // that follow yield. That is what the hold avoids in the warm-up.
-    WrappedBilinear unheld{BilinearBendingModel{}, incremental_settings(kD0)};
+    WrappedBilinear unheld{BilinearBendingModel{}, incremental_options(elastic_stiffness)};
     double unheld_worst = 0.0;
     for (std::size_t i = 0; i < release_at; ++i) {
         const auto& point = history.points[i];
@@ -2403,9 +2405,9 @@ void test_dual_hold()
     check(released.is_held(), "a rollback does not release the hold");
 
     // (e) Held, it does not require the macro moment.
-    WrappedBilinear bare{BilinearBendingModel{}, incremental_settings(kD0)};
+    WrappedBilinear bare{BilinearBendingModel{}, incremental_options(elastic_stiffness)};
     bare.hold();
-    const auto faces = faces_from_strain(kLength, bending_strain(1.0e-4));
+    const auto faces = make_faces(segment_length, bending_strain(1.0e-4));
     bare.drive(faces.a, faces.b);
     bool threw = false;
     try {
@@ -2420,26 +2422,26 @@ void test_dual_hold()
 
 int main()
 {
-    test_t1_shutoff_equals_inner();
-    test_t1_dual_consistent_equals_kinematic();
-    test_t1_dual_returns_macro_moment();
-    test_t1_secant_bounds();
-    test_t1_secant_rollback_and_promotion();
-    test_t1_dual_misuse_is_reported();
-    test_t1_shutoff_inside_two_way_loop();
-    test_t1_dual_inside_two_way_loop();
-    test_t3_remap_algebra();
-    test_t4_recorder_identity();
+    test_shutoff_inner();
+    test_dual_consistent();
+    test_dual_moment();
+    test_secant_bounds();
+    test_secant_rollback();
+    test_dual_misuse();
+    test_shutoff_loop();
+    test_dual_loop();
+    test_remap_algebra();
+    test_recorder_identity();
     test_station_algebra();
     test_station_wrapper();
     test_station_dual();
-    test_incremental_stiffness_bounds();
-    test_incremental_keeps_residual_curvature();
-    test_incremental_inner_corrections();
-    test_incremental_rollback_and_first_step();
+    test_increment_bounds();
+    test_residual_curvature();
+    test_inner_corrections();
+    test_increment_rollback();
     test_anchor_algebra();
-    test_anchor_inside_two_way_loop();
-    test_anchor_fixed_point();
+    test_anchor_loop();
+    test_anchor_fixpoint();
     test_dual_hold();
 
     std::cout << "\n  Summary: " << g_pass << " passed, " << g_fail

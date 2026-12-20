@@ -17,7 +17,7 @@ namespace {
 
 using namespace fall_n;
 
-struct RuntimeSolverCheckpoint {
+struct SolverCheckpoint {
     int committed_step{0};
     int trial_step{0};
     double committed_time{0.0};
@@ -26,7 +26,7 @@ struct RuntimeSolverCheckpoint {
 };
 
 struct RuntimeSolver {
-    using checkpoint_type = RuntimeSolverCheckpoint;
+    using checkpoint_type = SolverCheckpoint;
 
     int committed_step{0};
     int trial_step{0};
@@ -165,7 +165,7 @@ struct RuntimeLocalResult {
     bool converged{true};
 };
 
-struct RuntimeLocalCheckpoint {
+struct LocalCheckpoint {
     int solve_calls{0};
     int commit_calls{0};
     int end_calls{0};
@@ -173,7 +173,7 @@ struct RuntimeLocalCheckpoint {
 };
 
 struct RuntimeLocalModel {
-    using checkpoint_type = RuntimeLocalCheckpoint;
+    using checkpoint_type = LocalCheckpoint;
 
     std::size_t parent_id{0};
     int solve_calls{0};
@@ -369,10 +369,10 @@ TEST_CASE("seed cache budget evicts the oldest inactive seed")
     }
 
     // The summary reports the budget, one deterministic eviction and the limit.
-    const auto summary = runtime.report();
-    CHECK(summary.num_seeds == 2);
-    CHECK(summary.num_evictions == 1);
-    CHECK(summary.capacity > 0);
+    const auto report = runtime.report();
+    CHECK(report.num_seeds == 2);
+    CHECK(report.num_evictions == 1);
+    CHECK(report.capacity > 0);
 
     // The oldest seed is gone; the two newer seeds can warm-start their sites.
     RuntimeLocalModel restored0;
@@ -421,9 +421,9 @@ TEST_CASE("runtime summary reports accumulated site costs")
     runtime.record_solve_attempt(1, 4.0, true);
 
     // Totals over all attempts; the mean and maximum are per solved site.
-    const auto summary = runtime.report();
-    CHECK(summary.num_solves == 3);
-    CHECK(std::abs(summary.total_seconds - 7.0) < 1.0e-12);
-    CHECK(std::abs(summary.mean_seconds - 3.5) < 1.0e-12);
-    CHECK(std::abs(summary.max_seconds - 4.0) < 1.0e-12);
+    const auto report = runtime.report();
+    CHECK(report.num_solves == 3);
+    CHECK(std::abs(report.total_seconds - 7.0) < 1.0e-12);
+    CHECK(std::abs(report.mean_seconds - 3.5) < 1.0e-12);
+    CHECK(std::abs(report.max_seconds - 4.0) < 1.0e-12);
 }

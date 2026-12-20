@@ -132,7 +132,7 @@ TEST_CASE("evolver solves, reports a section response and restores checkpoints")
     const auto patch = make_patch();
     const auto options = make_options();
 
-    fall_n::fe2::XfemLocal evolver{4, patch, options};
+    fall_n::fe2::XfemLocal local_model{4, patch, options};
 
     fall_n::fe2::SectionKinematics kin_a{};
     fall_n::fe2::SectionKinematics kin_b{};
@@ -146,12 +146,12 @@ TEST_CASE("evolver solves, reports a section response and restores checkpoints")
     kin_a.kappa_z = -0.0005;
     kin_b.kappa_z = 0.0015;
 
-    evolver.drive(kin_a, kin_b);
-    const auto first = evolver.solve_step(0.0);
+    local_model.drive(kin_a, kin_b);
+    const auto first = local_model.solve_step(0.0);
     REQUIRE(first.converged);
-    CHECK(evolver.element_id() == 4);
+    CHECK(local_model.element_id() == 4);
 
-    const auto response = evolver.response(
+    const auto response = local_model.response(
         patch.width_m, patch.depth_m);
     CHECK(response.status == fall_n::fe2::ResponseStatus::ok);
     CHECK(response.tangent(0, 0) > 0.0);
@@ -161,15 +161,15 @@ TEST_CASE("evolver solves, reports a section response and restores checkpoints")
     CHECK(std::abs(response.tangent(2, 2)) > 0.0);
 
     // A forced finite-difference tangent fills the axial and bending columns only.
-    fall_n::fe2::FdTangentOptions fd_settings{};
-    fd_settings.scheme =
+    fall_n::fe2::FdTangentOptions fd_options{};
+    fd_options.scheme =
         fall_n::fe2::FdScheme::forward;
-    fd_settings.h_rel = 5.0e-5;
-    fd_settings.min_h = 1.0e-7;
-    evolver.set_fd_tangent(fd_settings);
-    evolver.set_tangent_mode(
+    fd_options.h_rel = 5.0e-5;
+    fd_options.min_h = 1.0e-7;
+    local_model.set_fd_tangent(fd_options);
+    local_model.set_tangent_mode(
         fall_n::fe2::TangentMode::fd_only);
-    const auto fd_response = evolver.response(
+    const auto fd_response = local_model.response(
         patch.width_m, patch.depth_m, 1.0e-7);
     CHECK(fd_response.scheme ==
           fall_n::fe2::TangentScheme::adaptive_fd);
@@ -180,29 +180,29 @@ TEST_CASE("evolver solves, reports a section response and restores checkpoints")
     CHECK(fd_response.tangent_column_valid[2]);
     CHECK(!fd_response.tangent_column_valid[3]);
     CHECK(fd_response.perturbation_sizes[0] > 0.0);
-    evolver.set_tangent_mode(
+    local_model.set_tangent_mode(
         fall_n::fe2::TangentMode::condensed);
 
     // Restoring a checkpoint rewinds the step count and keeps the initialization count.
-    const auto checkpoint = evolver.checkpoint();
+    const auto checkpoint = local_model.checkpoint();
     REQUIRE(checkpoint.adapter.has_value());
     CHECK(checkpoint.adapter->model.has_value());
-    const auto checkpoint_initializations =
+    const auto initializations =
         checkpoint.adapter->num_initializations;
-    evolver.finish_step(0.0);
-    CHECK(evolver.num_steps() == 1);
+    local_model.finish_step(0.0);
+    CHECK(local_model.num_steps() == 1);
 
-    evolver.restore(checkpoint);
-    CHECK(evolver.num_steps() == 0);
-    const auto restored_checkpoint = evolver.checkpoint();
-    REQUIRE(restored_checkpoint.adapter.has_value());
-    CHECK(restored_checkpoint.adapter->model.has_value());
-    CHECK(restored_checkpoint.adapter->num_initializations ==
-          checkpoint_initializations);
-    const auto second = evolver.solve_step(0.1);
+    local_model.restore(checkpoint);
+    CHECK(local_model.num_steps() == 0);
+    const auto restored = local_model.checkpoint();
+    REQUIRE(restored.adapter.has_value());
+    CHECK(restored.adapter->model.has_value());
+    CHECK(restored.adapter->num_initializations ==
+          initializations);
+    const auto second = local_model.solve_step(0.1);
     REQUIRE(second.converged);
-    evolver.commit();
-    CHECK(!evolver.committed_history().samples.empty());
-    CHECK(evolver.committed_history()
+    local_model.commit();
+    CHECK(!local_model.committed_history().samples.empty());
+    CHECK(local_model.committed_history()
               .last_committed() != nullptr);
 }

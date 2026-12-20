@@ -416,8 +416,8 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
             fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{std::move(section)},
             fall_n::mat::InelasticUpdate{}}};
     const auto mixed = fall_n::fe2::sample_section(composite, u, 0.0);
-    const double E_section = (Ec * Ac + Es * As) / (Ac + As);
-    CHECK(std::abs(mixed.E - E_section) < 1e-9 * E_section);
+    const double E_mean = (Ec * Ac + Es * As) / (Ac + As);
+    CHECK(std::abs(mixed.E - E_mean) < 1e-9 * E_mean);
     CHECK(std::abs(mixed.G - Gc) < tol);
     CHECK(mixed.nu == 0.0);
     // The elastic axial stress integrates to N = EA ε₀.
