@@ -6099,3 +6099,4 @@ w13b-fe2b:114,W13b-fe2-2,tparam,StateT,State,file:include/fall_n/fe2/history/Sam
 w13b-fe2b:late-1,W13b-fe2-2,local,new_plane,target_plane,file:include/fall_n/fe2/XfemPatch.hh,code,for-init local; new is a forbidden word,yes
 w13b-core:late-9,W13b-core-3,function,write_linear_solver_profile,fall_n::solve::detail::write_linear_profile,fall_n::solve::detail,comments,step 10 detail function; LEN and WORDS,yes
 w13b-core:late-10,W13b-core-3,function,apply_user_options_to_subdomains,fall_n::solve::detail::allow_subdomain_options,fall_n::solve::detail,comments,"step 10 detail function; LEN, PHRASE and WORDS",yes
+w13b-fe2b:late-2,W13b-fe2-3,member,warn_unwritten_collections_,warn_unwritten_pvd_,class:XfemLocal,comments,"private member function, LEN (27 > 24); it logs that the .pvd collections were not rewritten",yes

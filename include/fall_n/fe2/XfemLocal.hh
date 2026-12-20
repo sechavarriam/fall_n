@@ -1120,15 +1120,15 @@ private:
                 pvd_rebar_->write();
             }
         } catch (const std::exception& e) {
-            warn_unwritten_collections_(e.what());
+            warn_unwritten_pvd_(e.what());
         } catch (...) {
-            warn_unwritten_collections_("an exception that is not a std::exception");
+            warn_unwritten_pvd_("an exception that is not a std::exception");
         }
     }
 
     /// Logs that the .pvd collections were not rewritten. It runs in a noexcept writer, so a
     /// failure of the message log itself is dropped.
-    static void warn_unwritten_collections_(const char* reason) noexcept
+    static void warn_unwritten_pvd_(const char* reason) noexcept
     {
         try {
             util::warning("fe2::XfemLocal", "the .pvd collections were not rewritten: {}",
