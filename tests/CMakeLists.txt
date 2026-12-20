@@ -152,6 +152,9 @@ fall_n_test(io frame_exporter_mixed
 fall_n_test(elem shell
     LIBS FULL  LABEL unit)
 
+fall_n_test(elem frame_builder
+    LIBS FULL  LABEL unit)
+
 fall_n_test(bc accelerogram
     LIBS FULL  LABEL unit)
 
@@ -173,6 +176,9 @@ fall_n_test(mesh building
     LIBS FULL  LABEL unit)
 
 fall_n_test(solve trigger
+    LIBS FULL  LABEL unit)
+
+fall_n_test(solve observer
     LIBS FULL  LABEL unit)
 
 fall_n_test(fe2 section_kinematics

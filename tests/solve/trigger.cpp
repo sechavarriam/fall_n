@@ -516,3 +516,80 @@ TEST_CASE("analysis completes when the threshold is not reached")
     CHECK(report->time == 0.0);
     CHECK(report->step == 0);
 }
+
+// =============================================================================
+//  inject_dynamic_state continues a paused run in another analysis
+// =============================================================================
+
+TEST_CASE("inject_dynamic_state continues a paused run from its time and state")
+{
+    // Two models of the same mesh; the coarse one runs until the threshold fires and the fine
+    // one, stiffer, continues from the state and time of the pause.
+    const auto make_model = [](fall_n::Domain<dim>& domain, double E) {
+        fall_n::mat::ElasticMaterial3D elastic{E, 0.25};
+        fall_n::Material<Policy> material{elastic, fall_n::mat::ElasticUpdate{}};
+        create_unit_cube(domain);
+        auto model = std::make_unique<ModelT>(domain, material);
+        model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
+        model->setup();
+        model->set_density(1.0);
+        return model;
+    };
+    const auto constant_load = [](ModelT& model, fall_n::Domain<dim>& domain) {
+        return [&model, &domain](double /*t*/, Vec f_ext) {
+            DM dm = model.dm();
+            Vec f_local;
+            DMGetLocalVector(dm, &f_local);
+            VecSet(f_local, 0.0);
+            for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
+                PetscInt dof = domain.node(id).dofs()[0];
+                VecSetValueLocal(f_local, dof, 0.5, ADD_VALUES);
+            }
+            DMLocalToGlobal(dm, f_local, ADD_VALUES, f_ext);
+            DMRestoreLocalVector(dm, &f_local);
+        };
+    };
+
+    fall_n::Domain<dim> domain_a;
+    fall_n::Domain<dim> domain_b;
+    auto model_a = make_model(domain_a, 100.0);
+    auto model_b = make_model(domain_b, 500.0);
+
+    const double dt = 0.01;
+    const double t_end = 0.5;
+    const double u_lim = 0.001;
+
+    DynA coarse{*model_a};
+    coarse.set_time_step(dt);
+    coarse.set_force_function(constant_load(*model_a, domain_a));
+    DynA fine{*model_b};
+    fine.set_time_step(dt);
+    fine.set_force_function(constant_load(*model_b, domain_b));
+
+    auto [director, trigger] = fall_n::solve::pause_on_displacement<ModelT>(u_lim);
+    CHECK(coarse.step_until(t_end, director) == fall_n::solve::StepVerdict::pause);
+    REQUIRE(trigger->fired);
+    REQUIRE(trigger->time < t_end);
+
+    fall_n::solve::inject_dynamic_state(fine, coarse.solution(), coarse.velocity(), trigger->time);
+
+    // Before its setup the fine analysis holds copies of the coarse state, at the time of the
+    // pause.
+    const auto max_difference = [](Vec a, Vec b) {
+        Vec difference;
+        VecDuplicate(a, &difference);
+        VecWAXPY(difference, -1.0, b, a);
+        PetscReal norm;
+        VecNorm(difference, NORM_INFINITY, &norm);
+        VecDestroy(&difference);
+        return norm;
+    };
+    CHECK(fine.time() == doctest::Approx(trigger->time));
+    CHECK(max_difference(fine.solution(), coarse.solution()) == 0.0);
+    CHECK(max_difference(fine.velocity(), coarse.velocity()) == 0.0);
+
+    // The fine run starts at the time of the pause, so it takes the remaining steps only.
+    CHECK(fine.step_until(t_end) == fall_n::solve::StepVerdict::proceed);
+    CHECK(fine.time() >= t_end - 1e-12);
+    CHECK(fine.num_steps() == std::lround((t_end - trigger->time) / dt));
+}
