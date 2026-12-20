@@ -423,9 +423,9 @@ void dispatch_commit(
 ///                       MaterialPolicy, strain(), set_strain(), initial_tangent() and law()
 /// \tparam UpdatePolicy  stress update modeling StressUpdate for MaterialType
 template <typename MaterialType, typename UpdatePolicy>
-class Holder : public Interface<typename MaterialType::MaterialPolicy> {
+class Holder : public Interface<typename MaterialType::space_type> {
    /// Constitutive space of the instance.
-   using space_type = typename MaterialType::MaterialPolicy;
+   using space_type = typename MaterialType::space_type;
    /// Strain type of the space.
    using strain_type = typename space_type::StateVariableT;
    /// Stress type of the space.
@@ -579,11 +579,11 @@ public:
 /// \tparam UpdatePolicy  stress update type, const-qualified likewise
 template <typename MaterialType, typename UpdatePolicy>
 class ConstRefHolder
-   : public ConstInterface<typename std::remove_cvref_t<MaterialType>::MaterialPolicy> {
+   : public ConstInterface<typename std::remove_cvref_t<MaterialType>::space_type> {
    /// Instance type without cv and reference.
    using instance_type = std::remove_cvref_t<MaterialType>;
    /// Constitutive space of the instance.
-   using space_type = typename instance_type::MaterialPolicy;
+   using space_type = typename instance_type::space_type;
    /// Strain type of the space.
    using strain_type = typename space_type::StateVariableT;
    /// Stress type of the space.
@@ -672,11 +672,11 @@ public:
 /// \tparam UpdatePolicy  stress update type
 template <typename MaterialType, typename UpdatePolicy>
 class RefHolder
-   : public Interface<typename std::remove_cvref_t<MaterialType>::MaterialPolicy> {
+   : public Interface<typename std::remove_cvref_t<MaterialType>::space_type> {
    /// Instance type without cv and reference.
    using instance_type = std::remove_cvref_t<MaterialType>;
    /// Constitutive space of the instance.
-   using space_type = typename instance_type::MaterialPolicy;
+   using space_type = typename instance_type::space_type;
    /// Strain type of the space.
    using strain_type = typename space_type::StateVariableT;
    /// Stress type of the space.

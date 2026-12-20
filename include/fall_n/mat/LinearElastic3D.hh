@@ -26,8 +26,6 @@ namespace fall_n::mat {
 class LinearElastic3D : public detail::LinearElastic<Solid3D> {
 
 public:
-    /// Constitutive space, the same type as space_type: mat::Solid3D.
-    using MaterialPolicy = Solid3D;
 
     /// Base law that stores D.
     using Base = detail::LinearElastic<Solid3D>;

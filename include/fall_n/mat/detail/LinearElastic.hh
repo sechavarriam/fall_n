@@ -128,8 +128,6 @@ public:
     /// Constitutive space of the law, mat::Uniaxial.
     using space_type = Uniaxial;
 
-    /// Alias of space_type.
-    using MaterialPolicy = Uniaxial;
     /// Alias of strain_type.
     using StrainT        = strain_type;
     /// Alias of stress_type.

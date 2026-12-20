@@ -110,8 +110,6 @@ public:
     using space_type = typename Relation::space_type;
     /// The law type, Relation.
     using law_type         = Relation;
-    /// Alias of space_type. The holders of Material.hh and the stress updates read it.
-    using MaterialPolicy    = space_type;
     /// Generalized strain ε of the law.
     using strain_type        = typename Relation::strain_type;
     /// Generalized stress σ of the law.

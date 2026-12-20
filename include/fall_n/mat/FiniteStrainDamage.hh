@@ -71,8 +71,6 @@ public:
 
     /// Constitutive space of the law, ContinuumSpace<N>: strain and stress of a continuum point.
     using space_type = ContinuumSpace<num_components>;
-    /// Alias of space_type, under the name that mat::Material and the integrators read.
-    using MaterialPolicy = space_type;
     /// Strain the law reads, Strain<N> in engineering Voigt form [-].
     using strain_type = Strain<num_components>;
     /// Stress the law returns, Stress<N> in tensor Voigt form [F/L²].

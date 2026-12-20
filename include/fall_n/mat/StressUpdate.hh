@@ -368,7 +368,7 @@ struct ElasticUpdate {
 
     /// Stress at a continuum point, see detail::continuum_stress. For continuum spaces only.
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
+        requires (ConstitutiveSiteT::space_type::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
     [[nodiscard]] auto stress(
         const ConstitutiveSiteT& site,
@@ -380,7 +380,7 @@ struct ElasticUpdate {
 
     /// Tangent at a continuum point, see detail::continuum_tangent. For continuum spaces only.
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
+        requires (ConstitutiveSiteT::space_type::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
     [[nodiscard]] auto tangent(
         const ConstitutiveSiteT& site,
@@ -400,7 +400,7 @@ struct ElasticUpdate {
 
     /// Commits nothing for a continuum carrier either. For continuum spaces only.
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
+        requires (ConstitutiveSiteT::space_type::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
     void commit(
         ConstitutiveSiteT&,
@@ -454,7 +454,7 @@ struct InelasticUpdate {
 
     /// Stress at a continuum point, see detail::continuum_stress. For continuum spaces only.
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
+        requires (ConstitutiveSiteT::space_type::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
     [[nodiscard]] auto stress(
         const ConstitutiveSiteT& site,
@@ -466,7 +466,7 @@ struct InelasticUpdate {
 
     /// Tangent at a continuum point, see detail::continuum_tangent. For continuum spaces only.
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
+        requires (ConstitutiveSiteT::space_type::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
     [[nodiscard]] auto tangent(
         const ConstitutiveSiteT& site,
@@ -488,7 +488,7 @@ struct InelasticUpdate {
     /// Accepts the converged carrier kin, see detail::commit_continuum. For continuum spaces
     /// only.
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
+        requires (ConstitutiveSiteT::space_type::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
     void commit(
         ConstitutiveSiteT& site,
@@ -569,7 +569,7 @@ struct ProblemUpdate {
     /// \throws fall_n::DomainError  when the local solve ends without an acceptable
     ///                                    solution, so the global solver can shorten the step
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
+        requires (ConstitutiveSiteT::space_type::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
     [[nodiscard]] auto stress(
         const ConstitutiveSiteT& site,
@@ -601,7 +601,7 @@ struct ProblemUpdate {
     /// \throws fall_n::DomainError  when the local solve ends without an acceptable
     ///                                    solution
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
+        requires (ConstitutiveSiteT::space_type::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
     [[nodiscard]] auto tangent(
         const ConstitutiveSiteT& site,
@@ -644,7 +644,7 @@ struct ProblemUpdate {
     /// \param site  instance whose α and stored strain advance
     /// \param kin  converged kinematic carrier
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
+        requires (ConstitutiveSiteT::space_type::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
     void commit(
         ConstitutiveSiteT& site,
