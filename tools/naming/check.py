@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check C++ identifiers against the fall_n naming rules (docs/dev/style.md, rules N1-N31).
+"""Check C++ identifiers against the fall_n naming rules (docs/dev/style.md, rules N1-N33).
 
 The scanner is lexical. It strips comments and literals, tracks namespace and class
 scopes by braces, and classifies declarations: namespaces, types, concepts, aliases,
@@ -47,6 +47,11 @@ RETIRED_VOCAB = {"settings": "Options", "config": "Options", "outcome": "Result"
                  "upscaling": "homogenization"}
 BACKEND_WORDS = {"petsc", "vtk", "eigen", "mumps", "snes", "ksp", "tao"}
 KEEP_TOKENS = ("MITC4", "MITC9", "MITC16", "2D", "3D", "J2", "CmaEs")
+# N33: stiffness operators keep their symbol inside snake_case names (add_K_T, assemble_K_0)
+STIFFNESS = re.compile(r"(?:(?<=_)|^)K(?:_(?:T|0|e|sig))?(?=_|$)")
+STIFFNESS_WORDS = {("K", "T"), ("K", "0"), ("K", "e"), ("K", "sig")}
+# D24: a parameter that only selects a constitutive space is Space, not a policy
+SPACE_PARAMS = {"MaterialPolicy", "BeamPolicy", "ShellPolicy"}
 
 CPP_KEYWORDS = set("""alignas alignof and and_eq asm auto bitand bitor bool break case catch char
 char8_t char16_t char32_t class compl concept const consteval constexpr constinit const_cast
@@ -74,7 +79,14 @@ def split_words(name: str) -> list[str]:
     """Split snake_case and UpperCamel names into words; acronyms such as 3D stay whole."""
     core = name.strip("_")
     if "_" in core:
-        return [w for w in core.split("_") if w]
+        parts = [w for w in core.split("_") if w]
+        words = []
+        for w in parts:
+            if words and (words[-1], w) in STIFFNESS_WORDS:
+                words[-1] += "_" + w
+            else:
+                words.append(w)
+        return words
     words: list[str] = []
     rest = core
     while rest:
@@ -429,13 +441,18 @@ class Scanner:
 
 # --- rules -----------------------------------------------------------------------------
 
+def snake(name: str) -> bool:
+    """True for snake_case, reading the stiffness symbols of N33 as words."""
+    return bool(SNAKE.match(STIFFNESS.sub("k", name)))
+
+
 def check(kind: str, name: str, scope: str):
     """Yield (rule, detail) for one declaration."""
     words = split_words(name)
     lower = [w.lower() for w in words]
     hard, soft = LIMITS.get(kind, (24, 24))
     numeric = kind in ("local", "field", "function", "private_field") and \
-        NUMERIC_SYMBOL.match(name.rstrip("_")) and not SNAKE.match(name)
+        NUMERIC_SYMBOL.match(name.rstrip("_")) and not snake(name)
 
     if kind == "namespace":
         if name not in NAMESPACES | SUBNAMESPACES | {"fall_n"}:
@@ -488,26 +505,28 @@ def check(kind: str, name: str, scope: str):
         if re.search(r"[a-z]T$", name):
             yield "N19", "T suffix; use _type"
     elif kind == "tparam":
-        if re.search(r"[a-z]T$", name) or "Policy" in name:
-            yield "N17", "template parameter with T or Policy suffix"
+        if re.search(r"[a-z]T$", name):
+            yield "N17", "template parameter with T suffix"
+        if name in SPACE_PARAMS:
+            yield "N17", "selects a constitutive space; use Space (D24)"
     elif kind in ("function",):
-        if not SNAKE.match(name) and not numeric:
+        if not snake(name) and not numeric:
             yield "CASE", "functions are snake_case"
         if name.startswith("get_"):
             yield "N9", "accessor with get_"
         if set(lower) & BACKEND_WORDS and "petsc" not in scope:
             yield "N7", "backend name in a function name"
     elif kind in ("field", "enumerator", "global"):
-        if not SNAKE.match(name) and not (numeric and kind == "field"):
+        if not snake(name) and not (numeric and kind == "field"):
             yield "CASE", f"{kind}s are snake_case"
     elif kind == "private_field":
-        if not SNAKE.match(name) and not numeric:
+        if not snake(name) and not numeric:
             yield "CASE", "private fields are snake_case with a trailing underscore"
     elif kind == "constant":
         if re.match(r"^k[A-Z]", name) or re.match(r"^[A-Z][A-Z0-9_]+$", name):
             yield "N15", "constants are snake_case without k or CAPS"
     elif kind == "local" and not numeric:
-        if not SNAKE.match(name):
+        if not snake(name):
             yield "CASE", "locals are snake_case or a notation symbol"
 
 
