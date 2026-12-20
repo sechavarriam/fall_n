@@ -23,7 +23,7 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
-#include <fall_n/util/DomainError.hh>
+#include <fall_n/Error.hh>
 
 namespace fall_n::solve::bordered {
 
@@ -212,7 +212,7 @@ namespace detail {
 
 /// Evaluates a state, or returns no evaluation when the state lies outside a material's domain.
 ///
-/// \return the evaluation, or std::nullopt when the evaluator throws fall_n::util::DomainError
+/// \return the evaluation, or std::nullopt when the evaluator throws fall_n::DomainError
 /// \throws any other exception of the evaluator
 template <typename EvaluatorT>
 [[nodiscard]] std::optional<System>
@@ -220,7 +220,7 @@ try_evaluate(EvaluatorT& evaluator, const State& state)
 {
     try {
         return evaluator(state);
-    } catch (const util::DomainError&) {
+    } catch (const DomainError&) {
         return std::nullopt;
     }
 }
@@ -566,7 +566,7 @@ inline void configure_linear_solver(
 /// the shift cannot rise, and search_failed when the search and the shift are exhausted.
 ///
 /// \tparam EvaluatorT callable as System(const State&) (no concept constrains it); it may throw
-///                    fall_n::util::DomainError for a state outside a material's domain, and
+///                    fall_n::DomainError for a state outside a material's domain, and
 ///                    other exceptions propagate
 /// \param initial_state  starting point (u₀, λ₀); u₀ is borrowed, copied and never modified
 /// \param evaluator      returns r, K_T, ∂r/∂λ, c, ∂c/∂u and ∂c/∂λ at a state

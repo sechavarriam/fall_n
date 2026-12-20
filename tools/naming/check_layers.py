@@ -29,12 +29,13 @@ RANK = {ns: r for r, ns in enumerate(
 INCLUDE = re.compile(r'^\s*#\s*include\s+(?:"([^"]+)"|<(fall_n/[^>]+)>)', re.M)
 # Layer of the headers at the root of include/fall_n/: the root nouns live in the layer of
 # their namespace (Domain and Node in mesh, Material in mat, Element and FiniteElement in
-# elem), the analyses in solve, and fall_n.hh includes every layer. The umbrella <ns>.hh
-# belongs to its namespace.
+# elem), the analyses in solve, the error type and the version in util (every layer may
+# include them), and fall_n.hh includes every layer. The umbrella <ns>.hh belongs to its
+# namespace.
 ROOT = {"Domain.hh": "mesh", "Node.hh": "mesh", "Material.hh": "mat", "Element.hh": "elem",
         "FiniteElement.hh": "elem", "Model.hh": "model", "LinearAnalysis.hh": "solve",
         "NonlinearAnalysis.hh": "solve", "DynamicAnalysis.hh": "solve", "fall_n.hh": "all",
-        "version.hh": "util"}
+        "version.hh": "util", "Error.hh": "util"}
 
 
 def load_layers(root: pathlib.Path):

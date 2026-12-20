@@ -144,7 +144,7 @@ struct ContinuumLocalIntegrationAlgorithm {
     /// \param relation  the continuum law
     /// \param kin       kinematics of the point
     /// \param alpha     committed state (not modified)
-    /// \throws fall_n::util::DomainError  when the local solve ends without an acceptable
+    /// \throws fall_n::DomainError  when the local solve ends without an acceptable
     ///         solution (see local_solve_acceptable), so the global solver shortens the step
     ///         instead of using the iterate
     template <typename Relation>
@@ -189,7 +189,7 @@ struct ContinuumLocalIntegrationAlgorithm {
 
 private:
     /// Body of integrate and integrate_committed; report_failure selects whether an
-    /// unacceptable local solve throws fall_n::util::DomainError.
+    /// unacceptable local solve throws fall_n::DomainError.
     template <typename Relation>
     [[nodiscard]] auto integrate_(
         const Relation& relation,

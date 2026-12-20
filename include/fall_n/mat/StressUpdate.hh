@@ -566,7 +566,7 @@ struct ProblemUpdate {
     /// \param site  instance to evaluate. Its α does not change
     /// \param kin  kinematic carrier of the point
     /// \return  the stress of the local solution
-    /// \throws fall_n::util::DomainError  when the local solve ends without an acceptable
+    /// \throws fall_n::DomainError  when the local solve ends without an acceptable
     ///                                    solution, so the global solver can shorten the step
     template <typename ConstitutiveSiteT, std::size_t dim>
         requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
@@ -598,7 +598,7 @@ struct ProblemUpdate {
     /// \param site  instance to evaluate. Its α does not change
     /// \param kin  kinematic carrier of the point
     /// \return  the tangent the problem's finalize returns for the local solution
-    /// \throws fall_n::util::DomainError  when the local solve ends without an acceptable
+    /// \throws fall_n::DomainError  when the local solve ends without an acceptable
     ///                                    solution
     template <typename ConstitutiveSiteT, std::size_t dim>
         requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&

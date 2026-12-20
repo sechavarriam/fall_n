@@ -116,10 +116,10 @@ def wanted():
     core_order = dependency_order(core)
     umbrellas = [f"fall_n/{ns}.hh" for ns in CORE_NAMESPACES]
     title = ("Umbrella header of the core of fall_n: Domain, Node, Material, Element, "
-             "FiniteElement, Model, the three analyses, the version and the umbrellas of "
-             "util, petsc, math, gauss, geom, mesh, bc, kin, mat, elem, solve and io. The "
-             "namespaces rc, xfem, fe2 and optim have their own umbrellas and are included "
-             "apart.")
+             "FiniteElement, Model, the three analyses, the error type, the version and the "
+             "umbrellas of util, petsc, math, gauss, geom, mesh, bc, kin, mat, elem, solve and "
+             "io. The namespaces rc, xfem, fe2 and optim have their own umbrellas and are "
+             "included apart.")
     files[INC / "fall_n.hh"] = (title, ["fall_n/version.hh"] + core_order + umbrellas)
     return files
 

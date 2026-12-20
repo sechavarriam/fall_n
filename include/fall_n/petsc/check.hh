@@ -2,19 +2,18 @@
 
 /// \file
 /// Error checking of PETSc calls and exception-safe PETSc callbacks.
-/// `FALL_N_PETSC_CHECK` throws `petsc::Error` for a nonzero PetscErrorCode in every build
-/// type. PETSc calls fall_n back from C frames (residuals, Jacobians, monitors,
-/// objectives), and an exception must never unwind through those frames. Each callback
-/// therefore runs its body inside `petsc::guard`, which keeps the exception for the
-/// calling thread until the next `FALL_N_PETSC_CHECK` on that thread raises it again.
+/// `FALL_N_PETSC_CHECK` throws `petsc::Error`, a `fall_n::Error` of kind `petsc`, for a nonzero
+/// PetscErrorCode in every build type. PETSc calls fall_n back from C frames (residuals,
+/// Jacobians, monitors, objectives), and an exception must never unwind through those frames.
+/// Each callback therefore runs its body inside `petsc::guard`, which keeps the exception for
+/// the calling thread until the next `FALL_N_PETSC_CHECK` on that thread raises it again.
 
 #include <petsc.h>
 #include <exception>
-#include <stdexcept>
 #include <string>
 #include <utility>
 
-#include <fall_n/util/DomainError.hh>
+#include <fall_n/Error.hh>
 
 namespace fall_n::petsc::detail {
 
@@ -55,12 +54,13 @@ describe(PetscErrorCode code, const char* file, int line,
 
 namespace fall_n::petsc {
 
-/// Exception for a PETSc call that returned a nonzero error code.
+/// Exception for a PETSc call that returned a nonzero error code, a `fall_n::Error` of kind
+/// `petsc`.
 ///
 /// `FALL_N_PETSC_CHECK` throws it. `what()` returns the message that `detail::describe`
 /// builds, with the file, line, expression, code and PETSc description of the failed call,
 /// and `code()` returns the original error code.
-class Error : public std::runtime_error {
+class Error : public fall_n::Error {
     PetscErrorCode code_;  ///< Error code that the failed call returned.
 public:
     /// Builds the exception for a failed call.
@@ -72,7 +72,7 @@ public:
     /// \pre `file` and `expr` are non-null, null-terminated strings. Assumed, not checked.
     Error(PetscErrorCode code, const char* file, int line,
                const char* expr)
-        : std::runtime_error(detail::describe(code, file, line, expr)),
+        : fall_n::Error(ErrorKind::petsc, detail::describe(code, file, line, expr)),
           code_(code) {}
 
     /// Error code that the failed PETSc call returned.
@@ -156,9 +156,9 @@ template <class Body>
     }
 }
 
-/// Runs the body of a SNES residual callback and reports a `util::DomainError` to SNES.
+/// Runs the body of a SNES residual callback and reports a `DomainError` to SNES.
 ///
-/// As `guard(body)`, except for `util::DomainError` (a trial state outside a material's
+/// As `guard(body)`, except for `DomainError` (a trial state outside a material's
 /// domain). It is reported with `SNESSetFunctionDomainError` and the callback succeeds.
 /// `SNESComputeFunction` then marks the residual as not finite, so the line search
 /// shortens the step, or `SNESSolve` stops with SNES_DIVERGED_FUNCTION_DOMAIN when it
@@ -176,7 +176,7 @@ template <class Body>
     try {
         std::forward<Body>(body)();
         return PETSC_SUCCESS;
-    } catch (const util::DomainError&) {
+    } catch (const DomainError&) {
         if (snes != nullptr && SNESSetFunctionDomainError(snes) == PETSC_SUCCESS) {
             return PETSC_SUCCESS;
         }
@@ -188,9 +188,9 @@ template <class Body>
     }
 }
 
-/// Runs the body of a SNES Jacobian callback and reports a `util::DomainError` to SNES.
+/// Runs the body of a SNES Jacobian callback and reports a `DomainError` to SNES.
 ///
-/// As `guard(snes, body)` for residuals. A `util::DomainError` is reported with
+/// As `guard(snes, body)` for residuals. A `DomainError` is reported with
 /// `SNESSetJacobianDomainError`, and the check of that report is switched on for this
 /// SNES (PETSc checks it by default only in debug builds), so `SNESSolve` stops with
 /// SNES_DIVERGED_JACOBIAN_DOMAIN. Before the report, both operators are assembled with
@@ -214,7 +214,7 @@ template <class Body>
     try {
         std::forward<Body>(body)();
         return PETSC_SUCCESS;
-    } catch (const util::DomainError&) {
+    } catch (const DomainError&) {
         const bool assembled =
             detail::assemble_operator(jacobian) == PETSC_SUCCESS
             && (preconditioner == jacobian
@@ -247,7 +247,8 @@ template <class Body>
 /// \endcode
 ///
 /// \param expr Expression that returns a PetscErrorCode.
-/// \throws petsc::Error when `expr` returns a nonzero code and no exception is pending.
+/// \throws petsc::Error, of kind petsc, when `expr` returns a nonzero code and no exception is
+///         pending.
 /// \note An exception kept by `petsc::guard` on this thread is raised with its own
 ///       type before the code is examined.
 

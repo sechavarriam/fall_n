@@ -3,14 +3,14 @@
 /// \file
 /// When the iterate of a local Newton iteration that reached its cap may still be used, and
 /// how an unusable one is reported: the relative step tolerance mat::step_rtol, the stall test
-/// mat::is_stalled and mat::detail::throw_failure, which throws fall_n::util::DomainError so
+/// mat::is_stalled and mat::detail::throw_failure, which throws fall_n::DomainError so
 /// the global solver shortens the step.
 
 #include <cmath>
 #include <format>
 #include <string_view>
 
-#include <fall_n/util/DomainError.hh>
+#include <fall_n/Error.hh>
 
 namespace fall_n::mat {
 
@@ -54,16 +54,16 @@ namespace detail {
 /// \param where          name of the local update, first in the message
 /// \param iterations     Newton corrections applied
 /// \param residual_norm  residual norm at the last iterate
-/// \throws fall_n::util::DomainError  always, with the message
+/// \throws fall_n::DomainError  always, with the message
 ///         "<where>: local Newton stopped after <iterations> iterations with residual <r>"
 [[noreturn]] inline void throw_failure(
     std::string_view where,
     int iterations,
     double residual_norm)
 {
-    throw util::DomainError(std::format(
+    throw DomainError{std::format(
         "{}: local Newton stopped after {} iterations with residual {:.3e}",
-        where, iterations, residual_norm));
+        where, iterations, residual_norm)};
 }
 
 }  // namespace detail

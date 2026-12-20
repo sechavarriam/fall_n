@@ -16,7 +16,7 @@
 #include "doctest.h"
 
 #include <fall_n/petsc/check.hh>
-#include <fall_n/util/DomainError.hh>
+#include <fall_n/Error.hh>
 #include <fall_n/util/parallel_for.hh>
 
 namespace {
@@ -41,7 +41,7 @@ PetscErrorCode log_residual(SNES snes, Vec x, Vec r, void* ctx) {
         const double x0 = first_entry(x);
         if (!(x0 > 0.0)) {
             ++state.domain_errors;
-            throw fall_n::util::DomainError("logarithm of a non-positive number");
+            throw fall_n::DomainError("logarithm of a non-positive number");
         }
         FALL_N_PETSC_CHECK(VecSetValue(r, 0, std::log(x0), INSERT_VALUES));
         FALL_N_PETSC_CHECK(VecAssemblyBegin(r));
@@ -60,7 +60,7 @@ PetscErrorCode log_jacobian(SNES snes, Vec x, Mat J, Mat P, void*) {
 // A tangent that is never defined.
 PetscErrorCode undefined_jacobian(SNES snes, Vec, Mat J, Mat P, void*) {
     return fall_n::petsc::guard(snes, J, P, [] {
-        throw fall_n::util::DomainError("tangent outside the law's domain");
+        throw fall_n::DomainError("tangent outside the law's domain");
     });
 }
 
@@ -223,9 +223,9 @@ TEST_CASE("a domain error without a SNES is kept and raised again") {
     // The residual evaluated directly from C++ (evaluate_residual_at) has no
     // SNES to report to: the caller receives the DomainError.
     CHECK(fall_n::petsc::guard(SNES{nullptr}, [] {
-              throw fall_n::util::DomainError("strain outside the law's domain");
+              throw fall_n::DomainError("strain outside the law's domain");
           }) == PETSC_ERR_LIB);
-    CHECK_THROWS_AS(fall_n::petsc::rethrow_pending(), fall_n::util::DomainError);
+    CHECK_THROWS_AS(fall_n::petsc::rethrow_pending(), fall_n::DomainError);
 
     // Other exceptions are kept by the SNES overloads as by guard(body).
     ScalarSnes s;

@@ -25,7 +25,7 @@
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/KoBatheParameters.hh>
 #include <fall_n/mat/Law.hh>
-#include <fall_n/util/DomainError.hh>
+#include <fall_n/Error.hh>
 
 // A build that defines KOBATHE_MULTI_CRACK or KOBATHE_CRACK_ANGLE_DEG stops with an error that
 // names the KoBathe3DOptions field setting the same switch. The library reads no environment
@@ -1217,7 +1217,7 @@ private:
     /// \param eps_total ε [-].
     /// \param state     History at the start of the step.
     /// \return D [F/L²].
-    /// \throws fall_n::util::DomainError when the plastic return at ε did not converge.
+    /// \throws fall_n::DomainError when the plastic return at ε did not converge.
     [[nodiscard]] Mat6 forward_fd_tangent(
         const Vec6& eps_total,
         const KoBatheState3D& state) const
@@ -1249,7 +1249,7 @@ private:
     /// \param state                 History at the start of the step.
     /// \param allow_secant_fallback Whether the evaluation's column is kept unless confirmed.
     /// \return D [F/L²].
-    /// \throws fall_n::util::DomainError when the plastic return at ε did not converge.
+    /// \throws fall_n::DomainError when the plastic return at ε did not converge.
     [[nodiscard]] Mat6 central_fd_tangent(
         const Vec6& eps_total,
         const KoBatheState3D& state,
@@ -1322,7 +1322,7 @@ private:
     /// \param eps_total ε [-].
     /// \param state     History at the start of the step.
     /// \return D [F/L²].
-    /// \throws fall_n::util::DomainError when the plastic return at ε did not converge.
+    /// \throws fall_n::DomainError when the plastic return at ε did not converge.
     [[nodiscard]] Mat6 tangent_at(
         const Vec6& eps_total,
         const KoBatheState3D& state) const
@@ -1585,7 +1585,7 @@ private:
     /// \param eps_total ε, total strain, Voigt order [-].
     /// \param state     History at the start of the evaluation.
     /// \return The result of evaluate.
-    /// \throws fall_n::util::DomainError when the plastic return did not converge, so that the
+    /// \throws fall_n::DomainError when the plastic return did not converge, so that the
     ///         solver shortens the step instead of using that stress.
     [[nodiscard]] Evaluation evaluate_trial_(
         const Vec6& eps_total,
@@ -1593,8 +1593,8 @@ private:
     {
         auto result = evaluate(eps_total, state);
         if (!result.converged) {
-            throw fall_n::util::DomainError(
-                "KoBathe3D: the plastic return to the failure surfaces did not converge");
+            throw DomainError{
+                "KoBathe3D: the plastic return to the failure surfaces did not converge"};
         }
         return result;
     }
@@ -1607,7 +1607,7 @@ public:
     /// \param strain Total strain ε [-].
     /// \param alpha  History at the start of the step.
     /// \return σ [F/L²] in MPa.
-    /// \throws fall_n::util::DomainError when the plastic return did not converge.
+    /// \throws fall_n::DomainError when the plastic return did not converge.
     [[nodiscard]] stress_type stress(
         const strain_type& strain,
         const state_type& alpha) const
@@ -1623,7 +1623,7 @@ public:
     /// \param strain Total strain ε [-].
     /// \param alpha  History at the start of the step.
     /// \return D [F/L²] in MPa.
-    /// \throws fall_n::util::DomainError when the plastic return did not converge.
+    /// \throws fall_n::DomainError when the plastic return did not converge.
     [[nodiscard]] tangent_type tangent(
         const strain_type& strain,
         const state_type& alpha) const
@@ -1644,7 +1644,7 @@ public:
     ///
     /// \param strain Total strain ε [-].
     /// \return σ [F/L²] in MPa.
-    /// \throws fall_n::util::DomainError when the plastic return did not converge.
+    /// \throws fall_n::DomainError when the plastic return did not converge.
     [[nodiscard]] stress_type stress(const strain_type& strain) const {
         auto result = evaluate_trial_(strain.components(), state_);
         stress_type stress;
@@ -1656,7 +1656,7 @@ public:
     ///
     /// \param strain Total strain ε [-].
     /// \return D [F/L²] in MPa.
-    /// \throws fall_n::util::DomainError when the plastic return did not converge.
+    /// \throws fall_n::DomainError when the plastic return did not converge.
     [[nodiscard]] tangent_type tangent(const strain_type& strain) const {
         return tangent_at(strain.components(), state_);
     }

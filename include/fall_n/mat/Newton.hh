@@ -135,7 +135,7 @@ template <typename ResultT>
 ///
 /// \param where   name of the local update, first in the message
 /// \param result  the rejected result
-/// \throws fall_n::util::DomainError  always (see detail::throw_failure)
+/// \throws fall_n::DomainError  always (see detail::throw_failure)
 template <typename ResultT>
 [[noreturn]] void throw_failure(
     std::string_view where,

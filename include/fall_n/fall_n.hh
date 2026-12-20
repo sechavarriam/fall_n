@@ -2,11 +2,12 @@
 
 /// \file
 /// Umbrella header of the core of fall_n: Domain, Node, Material, Element, FiniteElement,
-/// Model, the three analyses, the version and the umbrellas of util, petsc, math, gauss, geom,
-/// mesh, bc, kin, mat, elem, solve and io. The namespaces rc, xfem, fe2 and optim have their
-/// own umbrellas and are included apart.
+/// Model, the three analyses, the error type, the version and the umbrellas of util, petsc,
+/// math, gauss, geom, mesh, bc, kin, mat, elem, solve and io. The namespaces rc, xfem, fe2 and
+/// optim have their own umbrellas and are included apart.
 
 #include <fall_n/version.hh>
+#include <fall_n/Error.hh>
 #include <fall_n/Node.hh>
 #include <fall_n/Domain.hh>
 #include <fall_n/Material.hh>

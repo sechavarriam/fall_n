@@ -131,7 +131,7 @@ struct ProblemReturn {
     /// \param relation      the plasticity relation
     /// \param total_strain  total strain ε, engineering Voigt [-]
     /// \param alpha         committed state α (not modified)
-    /// \throws fall_n::util::DomainError  when the local solve ends without an acceptable
+    /// \throws fall_n::DomainError  when the local solve ends without an acceptable
     ///         solution (see local_solve_acceptable), so the global solver shortens the step
     ///         instead of using the iterate
     template <typename Relation>
@@ -182,7 +182,7 @@ struct ProblemReturn {
 
 private:
     /// Body of integrate and integrate_committed; report_failure selects whether an
-    /// unacceptable local solve throws fall_n::util::DomainError.
+    /// unacceptable local solve throws fall_n::DomainError.
     template <typename Relation>
     [[nodiscard]] auto integrate_(
         const Relation& relation,
@@ -252,7 +252,7 @@ struct NewtonReturn {
 
     /// Return map of a trial state; see ProblemReturn::integrate.
     ///
-    /// \throws fall_n::util::DomainError  when the local solve ends without an acceptable
+    /// \throws fall_n::DomainError  when the local solve ends without an acceptable
     ///         solution
     template <typename Relation>
     [[nodiscard]] auto integrate(

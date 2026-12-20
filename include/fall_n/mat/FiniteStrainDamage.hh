@@ -22,7 +22,7 @@
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/Hyperelastic.hh>
 #include <fall_n/math/stress.hh>
-#include <fall_n/util/DomainError.hh>
+#include <fall_n/Error.hh>
 
 namespace fall_n::mat {
 
@@ -344,7 +344,7 @@ private:
     /// R sees R = I.
     ///
     /// \param E  Green–Lagrange strain, tensor Voigt form [-]
-    /// \throws fall_n::util::DomainError  when I + 2E is not positive definite, so no
+    /// \throws fall_n::DomainError  when I + 2E is not positive definite, so no
     ///         deformation has the strain E
     [[nodiscard]] static fall_n::kin::Measures<dim> reference_measures(
         const fall_n::math::SymmetricTensor2<dim>& E)
@@ -352,10 +352,10 @@ private:
         const auto C = E * 2.0 + fall_n::math::SymmetricTensor2<dim>::identity();
         const double smallest = C.eigenvalues().minCoeff();
         if (!(smallest > 0.0)) {
-            throw fall_n::util::DomainError(std::format(
+            throw DomainError{std::format(
                 "FiniteStrainDamage: the Green-Lagrange strain has the principal value {:.6g}, "
                 "and a deformation needs all of them above -0.5; shorten the load step",
-                0.5 * (smallest - 1.0)));
+                0.5 * (smallest - 1.0))};
         }
 
         fall_n::kin::Evaluation<dim> point;

@@ -15,7 +15,7 @@ namespace fall_n::petsc {
 /// `DMGetLocalVector` lends a vector that must go back through `DMRestoreLocalVector`. A
 /// DM destroyed with a vector still out reports an error, and each vector not returned
 /// makes a later borrow allocate another one. This guard returns the vector when the
-/// scope ends, also when an exception leaves it, for instance a `util::DomainError` that
+/// scope ends, also when an exception leaves it, for instance a `DomainError` that
 /// the solver survives. It is neither copyable nor movable.
 class DMLocalVector {
     DM  dm_{nullptr};  ///< DM that lent the vector. Not owned.

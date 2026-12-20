@@ -841,7 +841,7 @@ private:
     /// SNES residual callback: R(u) = f_int(u) − f_ext into R_out (assemble_residual_).
     ///
     /// The body runs inside petsc::guard, so no exception unwinds through PETSc. A trial state
-    /// outside a material's domain (util::DomainError) is reported to SNES as a function domain
+    /// outside a material's domain (DomainError) is reported to SNES as a function domain
     /// error, so the line search shortens the step or SNESSolve stops with
     /// SNES_DIVERGED_FUNCTION_DOMAIN. Called with snes == nullptr (from assemble_residual), the
     /// DomainError is kept, and the FALL_N_PETSC_CHECK of the caller raises it.
@@ -869,7 +869,7 @@ private:
     /// vector; the global residual hook; the assembly of R_out; the subtraction of f_ext.
     /// The local vectors go back to the DM also when an element throws.
     ///
-    /// \throws util::DomainError or any other exception of an element or a hook, and
+    /// \throws DomainError or any other exception of an element or a hook, and
     ///         petsc::Error when a PETSc call fails
     static void assemble_residual_(Context* ctx, Vec u_global, Vec R_out)
     {
@@ -945,7 +945,7 @@ private:
 
     /// SNES Jacobian callback: K_T(u) into J_mat (assemble_jacobian_).
     ///
-    /// The body runs inside petsc::guard. A util::DomainError is reported to SNES as a
+    /// The body runs inside petsc::guard. A DomainError is reported to SNES as a
     /// Jacobian domain error, after the matrix is assembled with what was inserted, so
     /// SNESSolve stops with SNES_DIVERGED_JACOBIAN_DOMAIN. Only J_mat is filled: setup()
     /// registers K_ as both the Jacobian and the preconditioning matrix, so P_mat is the same
@@ -976,7 +976,7 @@ private:
     /// Jacobian hook adds its terms; the matrix is assembled (MAT_FINAL_ASSEMBLY). Elements
     /// with the local kernel are evaluated in parallel and inserted one after the other.
     ///
-    /// \throws util::DomainError or any other exception of an element or a hook, and
+    /// \throws DomainError or any other exception of an element or a hook, and
     ///         petsc::Error when a PETSc call fails
     static void assemble_jacobian_(Context* ctx, Vec u_global, Mat J_mat)
     {
@@ -1374,7 +1374,7 @@ public:
     ///
     /// \param u_global      unknown with the layout of u; not owned
     /// \param residual_out  residual, same layout; not owned
-    /// \throws util::DomainError for a trial state outside a material's domain, which the
+    /// \throws DomainError for a trial state outside a material's domain, which the
     ///         continuation kernels treat as a failed step; petsc::Error when PETSc fails
     void assemble_residual(Vec u_global, Vec residual_out)
     {
@@ -1387,7 +1387,7 @@ public:
     ///
     /// \param u_global     unknown with the layout of u; not owned
     /// \param tangent_out  matrix with the layout of K_T (make_K_T); not owned
-    /// \throws util::DomainError as assemble_residual does; petsc::Error when PETSc fails
+    /// \throws DomainError as assemble_residual does; petsc::Error when PETSc fails
     void assemble_K_T(Vec u_global, Mat tangent_out)
     {
         setup();

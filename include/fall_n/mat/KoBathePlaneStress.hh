@@ -19,7 +19,7 @@
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/Law.hh>
-#include <fall_n/util/DomainError.hh>
+#include <fall_n/Error.hh>
 
 /// History variables of the plane-stress Ko–Bathe law, mat::KoBathePlaneStress.
 ///
@@ -97,7 +97,7 @@ private:
     /// \param eps   Strain (ε_xx, ε_yy, γ_xy) [-].
     /// \param state History at the start of the step.
     /// \return ε_zz [-].
-    /// \throws fall_n::util::DomainError when no ε_zz with σ_zz = 0 was found, or when the 3D law
+    /// \throws fall_n::DomainError when no ε_zz with σ_zz = 0 was found, or when the 3D law
     ///         refuses a trial state.
     [[nodiscard]] double normal_strain(const Eigen::Vector3d& eps, const KoBatheState& state) const
     {
@@ -132,8 +132,8 @@ private:
             }
             x = next;
         }
-        throw fall_n::util::DomainError(
-            "KoBathePlaneStress: no normal strain makes the out-of-plane stress vanish");
+        throw DomainError{
+            "KoBathePlaneStress: no normal strain makes the out-of-plane stress vanish"};
     }
 
 public:
@@ -143,7 +143,7 @@ public:
     /// \param strain Total strain ε [-].
     /// \param alpha  History at the start of the step.
     /// \return σ [F/L²] in MPa.
-    /// \throws fall_n::util::DomainError when the plastic return or the condensation did not
+    /// \throws fall_n::DomainError when the plastic return or the condensation did not
     ///         converge.
     [[nodiscard]] stress_type stress(const strain_type& strain, const state_type& alpha) const
     {
@@ -160,7 +160,7 @@ public:
     /// \param strain Total strain ε [-].
     /// \param alpha  History at the start of the step.
     /// \return D_pp − D_pz·D_zp/D_zz [F/L²] in MPa, with D the tangent of the 3D law.
-    /// \throws fall_n::util::DomainError when the plastic return or the condensation did not
+    /// \throws fall_n::DomainError when the plastic return or the condensation did not
     ///         converge.
     [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& alpha) const
     {
@@ -180,7 +180,7 @@ public:
     ///
     /// \param alpha  History, replaced by the history at `strain`.
     /// \param strain Accepted total strain ε [-].
-    /// \throws fall_n::util::DomainError when the condensation did not converge.
+    /// \throws fall_n::DomainError when the condensation did not converge.
     void commit(state_type& alpha, const strain_type& strain) const
     {
         const Eigen::Vector3d eps = strain.components();
@@ -192,7 +192,7 @@ public:
     ///
     /// \param strain Total strain ε [-].
     /// \return σ [F/L²] in MPa.
-    /// \throws fall_n::util::DomainError as stress(strain, alpha).
+    /// \throws fall_n::DomainError as stress(strain, alpha).
     [[nodiscard]] stress_type stress(const strain_type& strain) const
     {
         return stress(strain, state_);
@@ -202,7 +202,7 @@ public:
     ///
     /// \param strain Total strain ε [-].
     /// \return D [F/L²] in MPa.
-    /// \throws fall_n::util::DomainError as tangent(strain, alpha).
+    /// \throws fall_n::DomainError as tangent(strain, alpha).
     [[nodiscard]] tangent_type tangent(const strain_type& strain) const
     {
         return tangent(strain, state_);
@@ -211,7 +211,7 @@ public:
     /// Advances the owned state to an accepted strain.
     ///
     /// \param strain Accepted total strain ε [-].
-    /// \throws fall_n::util::DomainError when the condensation did not converge.
+    /// \throws fall_n::DomainError when the condensation did not converge.
     void commit(const strain_type& strain) { commit(state_, strain); }
 
     /// Owned state, as the last commit(strain) left it.

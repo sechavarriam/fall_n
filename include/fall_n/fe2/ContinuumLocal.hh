@@ -973,7 +973,7 @@ class ContinuumLocal {
     /// SNES residual callback: R(u) = f_int(u) + f_tie(u) − f_ext, with u the free part plus the
     /// imposed values.
     ///
-    /// A trial state outside a material's domain (util::DomainError) is reported to SNES as a
+    /// A trial state outside a material's domain (DomainError) is reported to SNES as a
     /// domain error through petsc::guard, and the local vectors go back to the DM.
     ///
     /// \param snes     solver that calls back

@@ -23,7 +23,7 @@
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
-#include <fall_n/util/DomainError.hh>
+#include <fall_n/Error.hh>
 
 namespace fall_n::solve {
 
@@ -379,7 +379,7 @@ public:
         ContinuationReport result{};
         try {
             result = solve_step_(p);
-        } catch (const util::DomainError&) {
+        } catch (const DomainError&) {
             result.converged = false;
             result.residual = std::numeric_limits<double>::infinity();
             result.domain_error = true;

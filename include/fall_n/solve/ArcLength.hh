@@ -20,7 +20,7 @@
 
 #include <fall_n/Model.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
-#include <fall_n/util/DomainError.hh>
+#include <fall_n/Error.hh>
 #include <fall_n/util/Log.hh>
 #include <fall_n/solve/Control.hh>
 
@@ -420,7 +420,7 @@ public:
         bool converged = false;
         try {
             converged = correct_(result);
-        } catch (const util::DomainError&) {
+        } catch (const DomainError&) {
             // A trial state left a material's domain: the step fails and is
             // rolled back below. The tangent may be half assembled.
             MatAssemblyBegin(K_, MAT_FINAL_ASSEMBLY);

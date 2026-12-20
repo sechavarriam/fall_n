@@ -34,7 +34,7 @@
 #include <fall_n/mat/PointProblem.hh>
 #include <fall_n/mat/Newton.hh>
 #include <fall_n/mat/ConsistencyProblem.hh>
-#include <fall_n/util/DomainError.hh>
+#include <fall_n/Error.hh>
 
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -1000,7 +1000,7 @@ TEST_CASE("a local Newton stopped at its cap is reported instead of accepted") {
 
     // The return map of a trial state reports the capped solve...
     using CappedReturn = fall_n::mat::ProblemReturn<CubicLocalProblem, fall_n::mat::Newton<2>>;
-    CHECK_THROWS_AS((void)CappedReturn{}.integrate(relation, 3.0, 0.0), fall_n::util::DomainError);
+    CHECK_THROWS_AS((void)CappedReturn{}.integrate(relation, 3.0, 0.0), fall_n::DomainError);
 
     // ...and the return map of an accepted state (commit) keeps the iterate.
     ScalarReturnRelation::response_type committed{};

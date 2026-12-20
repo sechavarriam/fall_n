@@ -19,7 +19,7 @@
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/check.hh>
-#include <fall_n/util/DomainError.hh>
+#include <fall_n/Error.hh>
 
 namespace fall_n::solve {
 
@@ -147,7 +147,7 @@ public:
         ContinuationReport result{};
         try {
             result = minimise_(p);
-        } catch (const util::DomainError&) {
+        } catch (const DomainError&) {
             // An error inside TaoSolve may leave u_ locked for reading, so
             //  the starting guess goes back in a fresh vector and uref_ takes
             //  the rejected iterate for last_iterate().

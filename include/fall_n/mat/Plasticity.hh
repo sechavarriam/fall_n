@@ -583,7 +583,7 @@ private:
 
     /// Return map of a trial state through ReturnAlg::integrate.
     ///
-    /// \throws fall_n::util::DomainError  when ReturnAlg reports an unacceptable local solve
+    /// \throws fall_n::DomainError  when ReturnAlg reports an unacceptable local solve
     ///         (ProblemReturn and NewtonReturn do)
     [[nodiscard]] response_type integrate(
         const vector_type& total_strain,
@@ -618,7 +618,7 @@ public:
     ///
     /// \param strain  total strain ε, engineering Voigt [-]
     /// \param alpha   committed state (not modified)
-    /// \throws fall_n::util::DomainError  when ReturnAlg rejects the local solve
+    /// \throws fall_n::DomainError  when ReturnAlg rejects the local solve
     [[nodiscard]] stress_type stress(
         const strain_type& strain,
         const state_type& alpha) const
@@ -632,7 +632,7 @@ public:
     ///
     /// \param strain  total strain ε, engineering Voigt [-]
     /// \param alpha   committed state (not modified)
-    /// \throws fall_n::util::DomainError  when ReturnAlg rejects the local solve
+    /// \throws fall_n::DomainError  when ReturnAlg rejects the local solve
     [[nodiscard]] tangent_type tangent(
         const strain_type& strain,
         const state_type& alpha) const
@@ -653,7 +653,7 @@ public:
 
     /// Stress σ of the return map at strain ε from the state the law owns [F/L²].
     ///
-    /// \throws fall_n::util::DomainError  when ReturnAlg rejects the local solve
+    /// \throws fall_n::DomainError  when ReturnAlg rejects the local solve
     [[nodiscard]] stress_type stress(const strain_type& strain) const {
         const auto strain_vec = kinematic_components(strain);
         auto result = integrate(strain_vec, alpha_);
@@ -664,7 +664,7 @@ public:
 
     /// Consistent tangent D at strain ε from the state the law owns [F/L²].
     ///
-    /// \throws fall_n::util::DomainError  when ReturnAlg rejects the local solve
+    /// \throws fall_n::DomainError  when ReturnAlg rejects the local solve
     [[nodiscard]] tangent_type tangent(const strain_type& strain) const {
         const auto strain_vec = kinematic_components(strain);
         return integrate(strain_vec, alpha_).tangent;

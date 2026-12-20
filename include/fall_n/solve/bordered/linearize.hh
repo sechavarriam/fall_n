@@ -180,7 +180,7 @@ template <typename AnalysisT>
 /// \pre begin_incremental has run on the analysis (checked: apply_control throws
 ///      std::logic_error otherwise)
 /// \post the analysis holds the control at state.lambda and no trial material state (not checked)
-/// \throws std::invalid_argument from choose_h; fall_n::util::DomainError from the assembly
+/// \throws std::invalid_argument from choose_h; fall_n::DomainError from the assembly
 ///         for a state outside a material's domain, which newton treats as a failed evaluation
 template <typename AnalysisT>
 [[nodiscard]] System
@@ -246,7 +246,7 @@ linearize(
 /// \pre begin_incremental has run on the analysis (checked: apply_control throws
 ///      std::logic_error otherwise)
 /// \post the analysis holds the control at state.lambda and no trial material state (not checked)
-/// \throws std::invalid_argument from choose_h; fall_n::util::DomainError from the assembly
+/// \throws std::invalid_argument from choose_h; fall_n::DomainError from the assembly
 ///         for a state outside a material's domain, which newton treats as a failed evaluation
 template <typename AnalysisT>
 [[nodiscard]] System

@@ -254,7 +254,7 @@ private:
 
     /// TS residual callback: F(t, u, u̇, ü), see assemble_residual_.
     ///
-    /// A trial state outside a material's domain (util::DomainError) is reported to the SNES of
+    /// A trial state outside a material's domain (DomainError) is reported to the SNES of
     /// the stage as a function domain error; any other exception is kept and raised again by
     /// the FALL_N_PETSC_CHECK around the TS call (petsc::guard).
     static PetscErrorCode I2Function(
@@ -364,7 +364,7 @@ private:
 
     /// TS Jacobian callback: J = K_T(u) + v C + a M, see assemble_jacobian_.
     ///
-    /// A util::DomainError is reported to the SNES of the stage as a Jacobian domain error,
+    /// A DomainError is reported to the SNES of the stage as a Jacobian domain error,
     /// after J and P are assembled; any other exception is kept and raised again (petsc::guard).
     static PetscErrorCode I2Jacobian(
         TS ts, PetscReal t,

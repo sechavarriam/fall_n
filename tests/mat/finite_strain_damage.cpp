@@ -541,5 +541,5 @@ TEST_CASE("a strain object reaches the driver with F, det F and e of that strain
     DamageState untouched{};
     CHECK_THROWS_AS(
         by_volume.commit(untouched, strain_of(voigt(-0.6, 0, 0, 0, 0, 0))),
-        fall_n::util::DomainError);
+        fall_n::DomainError);
 }
