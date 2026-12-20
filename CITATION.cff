@@ -6,14 +6,17 @@ message: "If you use fall_n in your work, please cite it using the metadata in t
 type: software
 title: "fall_n: a C++23 finite-element research library for nonlinear structural analysis and beam-to-continuum multiscale (FE2) coupling"
 abstract: >-
-  fall_n is a C++23 finite-element research library for nonlinear structural
-  analysis, with a focus on reinforced-concrete structures and beam-to-continuum
-  multiscale (FE2) coupling. It provides Timoshenko beams, MITC shells, trusses,
-  fibre sections and 3D continuum elements, a Ko-Bathe concrete model with
-  crack-band regularization, Menegotto-Pinto steel, PETSc-backed nonlinear
-  statics and implicit dynamics, one-way and two-way FE2 coupling with embedded
-  reinforcement and XFEM-like local enrichment, and a compile-time audit layer
-  that rejects unsupported element, formulation and route combinations.
+  fall_n is a header-only C++23 finite-element library for the nonlinear analysis of
+  structures, with a focus on reinforced concrete. It provides continuum, truss,
+  Timoshenko and corotational beam, and MITC shell elements; fiber sections;
+  constitutive laws for concrete (Ko–Bathe, Kent–Park and crack-band damage), for steel
+  (Menegotto–Pinto and J2 plasticity) and hyperelastic laws; static, implicit dynamic
+  and continuation solvers on PETSc; and VTK and CSV output. Its two-scale (FE²)
+  analysis couples a frame model with continuum or XFEM models of its critical regions,
+  one way or two ways, with embedded reinforcement and the transfer of material history
+  between the scales. Concepts state which element accepts which kinematic formulation
+  and constitutive space, so an unsupported combination fails to compile. The library
+  also includes a cultural algorithm and CMA-ES for parameter searches.
 authors:
   - family-names: "Echavarría-Montaña"
     given-names: "Sebastián"
