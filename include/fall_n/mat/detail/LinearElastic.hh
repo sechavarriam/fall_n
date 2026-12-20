@@ -52,8 +52,6 @@ public:
     using StrainT        = strain_type;
     /// Alias of stress_type.
     using StressT        = stress_type;
-    /// Alias of tangent_type.
-    using MatrixT        = tangent_type;
     /// Storage of the last committed strain at one site, CommittedConstitutiveState<strain_type>.
     using storage_type = CommittedConstitutiveState<strain_type>;
     /// Alias of storage_type.
@@ -136,8 +134,6 @@ public:
     using StrainT        = strain_type;
     /// Alias of stress_type.
     using StressT        = stress_type;
-    /// Alias of tangent_type.
-    using MatrixT        = tangent_type;
     /// Storage of the last committed strain at one site, CommittedConstitutiveState<strain_type>.
     using storage_type = CommittedConstitutiveState<strain_type>;
     /// Alias of storage_type.
