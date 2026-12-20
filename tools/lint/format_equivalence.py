@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 # SPDX-License-Identifier: MPL-2.0
-"""Prove that a format commit changes only whitespace.
+"""Prove that a format commit changes only whitespace, or a documentation commit only comments.
 
 Compares every C++ source (*.hh, *.h, *.cpp) of two revisions, read from git and never from
 the working tree. A file passes when its text with all whitespace removed is the same in
@@ -11,11 +11,17 @@ both revisions, after setting aside the comment lines that a format commit may a
   identifier at the top of the file, when only the newer revision has them;
 - the markers `// clang-format off` (with its reason) and `// clang-format on`.
 
+With --comments every comment is removed as well before the comparison: line comments
+(with the lines that a backslash at their end continues), block comments and documentation
+comments. String, character and raw string literals are read as literals and kept as they
+are, so a `//` inside a string is not a comment. A digit separator (`1'000`) does not open a
+character literal.
+
 A C++ file that only one of the revisions has also counts as differing. The other files that
 changed are listed for information and do not count.
 
 Usage
-  py -3.12 tools/lint/format_equivalence.py <base> <tip>
+  py -3.12 tools/lint/format_equivalence.py [--comments] <base> <tip>
 
 Prints each differing file with the first point where the texts part, then the number of
 differing files. Exit code 1 when that number is not 0.
@@ -33,6 +39,14 @@ WHITESPACE = re.compile(rb"\s+")
 SPDX_HEADER = re.compile(
     rb"\A//[ \t]*SPDX-FileCopyrightText[:][^\n]*\n//[ \t]*SPDX-License-Identifier[:][^\n]*\n")
 MARKER = re.compile(rb"^[ \t]*//[ \t]*clang-format[ \t]+(?:off|on)\b[^\n]*$", re.M)
+# Literals first, so that comment openers inside them stay put. A quote after a digit is a
+# digit separator. A line comment runs on over each backslash-newline, as in translation
+# phase 2.
+TOKEN = re.compile(
+    rb'R"(?P<d>[^()\\\s]{0,16})\((?:.|\n)*?\)(?P=d)"'
+    rb'|"(?:\\.|[^"\\\n])*"'
+    rb"|(?<![0-9])'(?:\\.|[^'\\\n])+'"
+    rb"|(?P<comment>//(?:\\\n|[^\n])*|/\*(?:.|\n)*?\*/)")
 
 
 def git(*args: str) -> bytes:
@@ -71,6 +85,11 @@ def squeeze(text: bytes) -> bytes:
     return WHITESPACE.sub(b"", MARKER.sub(b"", text))
 
 
+def strip_comments(text: bytes) -> bytes:
+    """text with every comment replaced by one space and every literal kept."""
+    return TOKEN.sub(lambda m: b" " if m.group("comment") else m.group(0), text)
+
+
 def first_difference(a: bytes, b: bytes) -> str:
     a, b = a.decode("utf-8", "replace"), b.decode("utf-8", "replace")
     i = next((k for k, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
@@ -80,6 +99,8 @@ def first_difference(a: bytes, b: bytes) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    ap.add_argument("--comments", action="store_true",
+                    help="remove comments too, to prove that a commit changes only comments")
     ap.add_argument("base")
     ap.add_argument("tip")
     args = ap.parse_args()
@@ -99,7 +120,9 @@ def main() -> int:
             differing.append(f"{p}: only in {args.tip}")
     for p in common:
         old, new = blobs[base[p]], blobs[tip[p]]
-        if SPDX_HEADER.match(new) and not SPDX_HEADER.match(old):
+        if args.comments:
+            old, new = strip_comments(old), strip_comments(new)
+        elif SPDX_HEADER.match(new) and not SPDX_HEADER.match(old):
             new = SPDX_HEADER.sub(b"", new, count=1)
             headers += 1
         markers += len(MARKER.findall(new)) - len(MARKER.findall(old))
@@ -111,8 +134,11 @@ def main() -> int:
                     if not is_cpp(p) and base.get(p) != tip.get(p))
     for line in differing:
         print(line)
-    print(f"C++ files: {len(paths)}, changed: {len(common)}, SPDX headers added: {headers}, "
-          f"clang-format markers added: {markers}")
+    if args.comments:
+        print(f"C++ files: {len(paths)}, changed: {len(common)}, compared without comments")
+    else:
+        print(f"C++ files: {len(paths)}, changed: {len(common)}, SPDX headers added: "
+              f"{headers}, clang-format markers added: {markers}")
     if others:
         print(f"other files changed (not compared): {', '.join(others)}")
     print(f"differing files: {len(differing)}")
