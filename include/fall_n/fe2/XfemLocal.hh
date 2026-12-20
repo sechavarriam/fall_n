@@ -1095,7 +1095,7 @@ private:
         }
         adapter_.emplace(options_);
         adapter_->set_plane_activation(PlaneActivation::on_demand);
-        initialized_ = adapter_->initialize_managed_local_model(patch_);
+        initialized_ = adapter_->initialize(patch_);
         return initialized_;
     }
 
@@ -1172,11 +1172,11 @@ private:
 
     /// Boundary sample of a control vector at the pseudo-time `time`.
     ///
-    /// Builds a ReducedRCStructuralReplaySample with the site, the times, the station
+    /// Builds a MacroSample with the site, the times, the station
     /// z = crack_z_over_l, the curvatures q₁, q₂, the macro moments and shear magnitude when a
     /// macro state is set, and the damage proxy min(1, max(|κ_y|, |κ_z|) / 0.010), a curvature
     /// ratio that saturates at a fixed reference curvature of 0.010 [1/L]. It converts it with
-    /// make_reduced_rc_managed_local_boundary_sample (axial strain q₀, sample index = step count)
+    /// make_site_sample (axial strain q₀, sample index = step count)
     /// and then replaces tip_drift and top_translation by the relative translation of the end
     /// faces (relative_translation_). The axial component of top_translation is
     /// therefore u_B − u_A along the patch axis, not ε₀ L, and the shear and twist components of
@@ -1190,7 +1190,7 @@ private:
                               const Eigen::Vector<double, 6>& control) const
     {
         const double z = std::clamp(patch_.crack_z_over_l, 0.0, 1.0);
-        ReducedRCStructuralReplaySample sample{};
+        MacroSample sample{};
         sample.site_index = patch_.site;
         sample.pseudo_time = time;
         sample.physical_time = time;
@@ -1199,8 +1199,8 @@ private:
         sample.curvature_y = control[1];
         sample.curvature_z = control[2];
         if (has_macro_state_) {
-            sample.moment_y_mn_m = macro_state_.forces[1];
-            sample.moment_z_mn_m = macro_state_.forces[2];
+            sample.moment_y = macro_state_.forces[1];
+            sample.moment_z = macro_state_.forces[2];
             sample.base_shear_mn =
                 std::hypot(macro_state_.forces[3], macro_state_.forces[4]);
         }
@@ -1212,7 +1212,7 @@ private:
         if (translation.allFinite()) {
             sample.drift_mm = 1000.0 * translation.x();
         }
-        auto boundary = make_reduced_rc_managed_local_boundary_sample(
+        auto boundary = make_site_sample(
             sample, patch_, static_cast<std::size_t>(step_count_),
             axial_strain);
         detail::set_top_translation(boundary,

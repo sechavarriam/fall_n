@@ -3,8 +3,8 @@
 /// \file
 /// Site types of the patch local models of FE² [FeyelChaboche2000_FE2]: the patch geometry and
 /// crack-plane options (PatchSpec, PlaneSpec, PlaneMode), the boundary sample that a macro site
-/// hands to a patch (SiteSample, built by make_reduced_rc_managed_local_boundary_sample from a
-/// ReducedRCStructuralReplaySample), the report of one patch solve and of its crack planes
+/// hands to a patch (SiteSample, built by make_site_sample from a
+/// MacroSample), the report of one patch solve and of its crack planes
 /// (PatchReport, PlaneRecord), the labels of the enumerations and the patch adapter concept.
 
 #include <algorithm>
@@ -22,19 +22,6 @@
 #include <fall_n/fe2/SectionResponse.hh>
 
 namespace fall_n {
-
-/// How the macro section is meant to drive the boundary of a patch local model.
-///
-/// The face z = 0 of the patch is the clamped (fixed) end and the face z = length the loaded end
-/// that receives the macro state. The value names the intended boundary operator and is recorded
-/// with the patch. XfemPatch does not read it: it always clamps the face z = 0 and imposes the
-/// affine section map of affine_section_dirichlet on the face z = length, with the lateral
-/// component chosen by XfemPatchOptions::PatchDownscaling.
-enum class ReducedRCManagedLocalBoundaryMode {
-    /// Every node of the loaded face takes the plane-section displacement of the macro section
-    /// kinematics u_z = L (ε₀ + κ_y x + κ_z y) as Dirichlet values (L the patch length).
-    affine_section_dirichlet
-};
 
 /// End of a patch toward which the longitudinal mesh grading concentrates the elements, or where
 /// the macro demand places the crack band.
@@ -69,6 +56,19 @@ enum class ReducedRCManagedLocalCrackPlaneSource {
 }  // namespace fall_n
 
 namespace fall_n::fe2 {
+
+/// How the macro section is meant to drive the boundary of a patch local model.
+///
+/// The face z = 0 of the patch is the clamped (fixed) end and the face z = length the loaded end
+/// that receives the macro state. The value names the intended boundary operator and is recorded
+/// with the patch. XfemPatch does not read it: it always clamps the face z = 0 and imposes the
+/// affine section map of affine_section_dirichlet on the face z = length, with the lateral
+/// component chosen by XfemPatchOptions::PatchDownscaling.
+enum class BoundaryMode {
+    /// Every node of the loaded face takes the plane-section displacement of the macro section
+    /// kinematics u_z = L (ε₀ + κ_y x + κ_z y) as Dirichlet values (L the patch length).
+    affine_section
+};
 
 /// Policy of the crack planes of an XFEM patch [XFEM_Original_Moes1999] [XFEM_Moes2000].
 ///
@@ -151,20 +151,6 @@ struct PlaneRecord {
 
 namespace fall_n {
 
-/// Label of a boundary mode, as written to output files.
-///
-/// \param mode  boundary mode
-/// \return the enumerator name; a fixed "unknown_…" text for a value outside the enumeration
-[[nodiscard]] constexpr std::string_view to_string(
-    ReducedRCManagedLocalBoundaryMode mode) noexcept
-{
-    switch (mode) {
-        case ReducedRCManagedLocalBoundaryMode::affine_section_dirichlet:
-            return "affine_section_dirichlet";
-    }
-    return "unknown_reduced_rc_managed_local_boundary_mode";
-}
-
 /// Label of a patch end, as written to output files.
 ///
 /// \param location  patch end
@@ -206,6 +192,20 @@ namespace fall_n {
 }  // namespace fall_n
 
 namespace fall_n::fe2 {
+
+/// Label of a boundary mode, as written to output files.
+///
+/// \param mode  boundary mode
+/// \return the enumerator name; a fixed "unknown_…" text for a value outside the enumeration
+[[nodiscard]] constexpr std::string_view to_string(
+    BoundaryMode mode) noexcept
+{
+    switch (mode) {
+        case BoundaryMode::affine_section:
+            return "affine_section_dirichlet";
+    }
+    return "unknown_reduced_rc_managed_local_boundary_mode";
+}
 
 /// Label of a crack-plane policy, as written to output files.
 ///
@@ -296,8 +296,8 @@ struct PatchSpec {
     /// The crack band position was inferred from the macro state, not given by the input.
     bool inferred_crack{false};
     /// Boundary operator intended for the patch; recorded, not read by XfemPatch.
-    ReducedRCManagedLocalBoundaryMode boundary_mode{
-        ReducedRCManagedLocalBoundaryMode::affine_section_dirichlet};
+    BoundaryMode boundary_mode{
+        BoundaryMode::affine_section};
     /// The site is expected to start each solve from the last accepted state; recorded, not
     /// enforced by the patch.
     bool warm_start_required{true};
@@ -402,16 +402,12 @@ struct PatchReport {
     std::string_view label{"converged"};
 };
 
-}  // namespace fall_n::fe2
-
-namespace fall_n {
-
 /// Macro sample of a structural analysis at one site and pseudo-time: the generalized kinematics
 /// and resultants of the macro element that a patch local model receives.
 ///
-/// make_reduced_rc_managed_local_boundary_sample turns it into a SiteSample. Units follow the
+/// make_site_sample turns it into a SiteSample. Units follow the
 /// suffixes of the names (MN, m, MPa, mm).
-struct ReducedRCStructuralReplaySample {
+struct MacroSample {
     /// Index of the site.
     std::size_t site_index{0};
     /// Pseudo-time of the sample [T or -].
@@ -427,9 +423,9 @@ struct ReducedRCStructuralReplaySample {
     /// Curvature κ_z of the macro section [1/L].
     double curvature_z{0.0};
     /// Macro bending moment M_y [F·L].
-    double moment_y_mn_m{0.0};
+    double moment_y{0.0};
     /// Macro bending moment M_z [F·L].
-    double moment_z_mn_m{0.0};
+    double moment_z{0.0};
     /// Magnitude of the macro shear force [F].
     double base_shear_mn{0.0};
     /// Stress of the macro reinforcing steel [F/L²].
@@ -437,12 +433,12 @@ struct ReducedRCStructuralReplaySample {
     /// Macro damage indicator [-] in [0, 1].
     double damage_indicator{0.0};
     /// Increment of macro work in the step [F·L], in MN·mm.
-    double work_increment_mn_mm{0.0};
+    double work_increment{0.0};
 };
 
 /// A patch local model that a site drives one boundary sample at a time.
 ///
-/// - initialize_managed_local_model(patch) builds the mesh, the materials and the solver of the
+/// - initialize(patch) builds the mesh, the materials and the solver of the
 ///   patch and returns false when the patch cannot be built.
 /// - apply_sample(sample) imposes the boundary values of the sample and returns false when the
 ///   model is not ready.
@@ -451,11 +447,11 @@ struct ReducedRCStructuralReplaySample {
 ///
 /// XfemPatch models it.
 template <typename Adapter>
-concept ReducedRCManagedLocalModelAdapter =
+concept PatchModel =
     requires(Adapter adapter,
              const fe2::PatchSpec& patch,
              const fe2::SiteSample& sample) {
-        { adapter.initialize_managed_local_model(patch) } ->
+        { adapter.initialize(patch) } ->
             std::convertible_to<bool>;
         { adapter.apply_sample(sample) } ->
             std::convertible_to<bool>;
@@ -480,8 +476,8 @@ concept ReducedRCManagedLocalModelAdapter =
 /// \param axial_strain  axial strain ε₀ of the section [-]
 /// \return the boundary sample
 [[nodiscard]] inline fe2::SiteSample
-make_reduced_rc_managed_local_boundary_sample(
-    const ReducedRCStructuralReplaySample& sample,
+make_site_sample(
+    const MacroSample& sample,
     const fe2::PatchSpec& patch,
     std::size_t sample_index,
     double axial_strain = 0.0)
@@ -500,12 +496,12 @@ make_reduced_rc_managed_local_boundary_sample(
     out.imposed_rotation_z_rad = sample.curvature_z *
         std::max(patch.length_m, 0.0);
     out.axial_strain = axial_strain;
-    out.macro_moment_y_mn_m = sample.moment_y_mn_m;
-    out.macro_moment_z_mn_m = sample.moment_z_mn_m;
+    out.macro_moment_y_mn_m = sample.moment_y;
+    out.macro_moment_z_mn_m = sample.moment_z;
     out.macro_base_shear_mn = sample.base_shear_mn;
     out.macro_steel_stress_mpa = sample.steel_stress_mpa;
     out.macro_damage_indicator = sample.damage_indicator;
-    out.macro_work_increment_mn_mm = sample.work_increment_mn_mm;
+    out.macro_work_increment_mn_mm = sample.work_increment;
 
     // One lateral direction and a plane loaded face. An adapter may read the same generalized
     // fields as an affine map over every boundary node instead.
@@ -519,4 +515,4 @@ make_reduced_rc_managed_local_boundary_sample(
     return out;
 }
 
-}  // namespace fall_n
+}  // namespace fall_n::fe2

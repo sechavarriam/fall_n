@@ -226,8 +226,8 @@ namespace fall_n::fe2 {
 /// An activation rebuilds the model and carries the displacements and the cohesive histories
 /// over.
 ///
-/// The type models ReducedRCManagedLocalModelAdapter, the protocol of a managed local site:
-/// initialize_managed_local_model builds it, apply_sample sets the boundary of a macro sample,
+/// The type models PatchModel, the protocol of a managed local site:
+/// initialize builds it, apply_sample sets the boundary of a macro sample,
 /// solve_sample solves it, and response() returns the section response. It owns its domain,
 /// mesh and model, and is the local solver behind fe2::XfemLocal [FeyelChaboche2000_FE2].
 class XfemPatch {
@@ -339,7 +339,7 @@ public:
                    (curvature_y * x_prism + curvature_z * y_prism);
     }
 
-    /// Patch with the given options; initialize_managed_local_model builds the model.
+    /// Patch with the given options; initialize builds the model.
     ///
     /// \param options  material, crack, boundary, solver and output options
     explicit XfemPatch(
@@ -410,7 +410,7 @@ public:
             // when it was taken, which this patch does not hold when it has no model. The
             // topology is rebuilt and the boundary written again; the element copies are not
             // used.
-            (void)initialize_managed_local_model(checkpoint.patch);
+            (void)initialize(checkpoint.patch);
             if (model_ && checkpoint.has_accepted_boundary) {
                 (void)apply_sample(
                     checkpoint.accepted_boundary);
@@ -420,7 +420,7 @@ public:
             }
         } else {
             if (checkpoint.initialized) {
-                (void)initialize_managed_local_model(checkpoint.patch);
+                (void)initialize(checkpoint.patch);
             } else {
                 initialized_ = false;
                 model_.reset();
@@ -522,7 +522,7 @@ public:
     /// \return true when the model is built; false when a dimension or a cell count is not
     ///         positive (the patch is then left unchanged) or when the build throws a
     ///         std::exception (the model is then dropped and the reason is logged as a warning)
-    [[nodiscard]] bool initialize_managed_local_model(
+    [[nodiscard]] bool initialize(
         const PatchSpec& patch,
         bool reset_plane_sequence_records = true)
     {
@@ -2396,7 +2396,7 @@ private:
 
     /// Rebuilds the model with the plane list `new_planes` and carries the state over.
     ///
-    /// Captures the state, rebuilds with initialize_managed_local_model while keeping the plane
+    /// Captures the state, rebuilds with initialize while keeping the plane
     /// records, restores the element states and the nodal values, puts back the samples, the
     /// last report and the responses, and writes the pending (else the accepted) boundary
     /// again.
@@ -2418,7 +2418,7 @@ private:
 
         auto next_patch = patch_;
         next_patch.crack_planes = std::move(rebuilt_planes);
-        if (!initialize_managed_local_model(next_patch, false)) {
+        if (!initialize(next_patch, false)) {
             return false;
         }
 
@@ -3001,7 +3001,7 @@ private:
 };
 
 // XfemPatch implements the protocol of a managed local site.
-static_assert(ReducedRCManagedLocalModelAdapter<
+static_assert(PatchModel<
               XfemPatch>);
 
 }  // namespace fall_n::fe2

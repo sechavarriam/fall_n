@@ -5998,3 +5998,20 @@ w13b-ioxfem:215,W13b-ioxfem-1,function,evaluate_shifted_heaviside_cohesive_surfa
 w13b-ioxfem:216,W13b-ioxfem-1,function,crack_band_opening_mm,fall_n::xfem::band_opening,fall_n::xfem,comments,the product is in the unit of h,yes
 w13b-ioxfem:late-1,W13b-ioxfem-1,local,new_plane,target_plane,file:include/fall_n/xfem/Continuum.hh,code,for-init local; new is a forbidden word,yes
 w13b-ioxfem:late-2,W13b-ioxfem-1,local,old_plane,prior_plane,file:include/fall_n/xfem/Continuum.hh,code,for-init local; old is a forbidden word,yes
+w13b-fe2a:158,W13b-fe2-1,enum,SeismicFE2LocalFamily,fall_n::fe2::LocalFamily,fall_n,comments,local is fe2 vocabulary; the labels of to_string do not change,yes
+w13b-fe2a:158+adl,W13b-fe2-1,adl,to_string(SeismicFE2LocalFamily),fall_n::fe2::to_string,fall_n,code,[adl] moves with its enum,yes
+w13b-fe2a:159,W13b-fe2-1,enumerator,continuum_kobathe_hex20,continuum_hex20,enum:SeismicFE2LocalFamily,code,the label continuum-kobathe-hex20 stays,yes
+w13b-fe2a:160,W13b-fe2-1,enumerator,continuum_kobathe_hex27,continuum_hex27,enum:SeismicFE2LocalFamily,code,the label continuum-kobathe-hex27 stays,yes
+w13b-fe2a:161,W13b-fe2-1,enum,SeismicFE2ContinuumKinematics,fall_n::fe2::CellKinematics,fall_n,comments,"the short labels small, tl, ul written to files stay",yes
+w13b-fe2a:161+adl,W13b-fe2-1,adl,to_string(SeismicFE2ContinuumKinematics),fall_n::fe2::to_string,fall_n,code,[adl] moves with its enum,yes
+w13b-fe2a:162,W13b-fe2-1,enumerator,updated_lagrangian,updated,enum:SeismicFE2ContinuumKinematics,code,as kin::FormulationKind::updated,yes
+w13b-fe2a:173,W13b-fe2-1,enum,ReducedRCManagedLocalBoundaryMode,fall_n::fe2::BoundaryMode,fall_n,comments,,yes
+w13b-fe2a:173+adl,W13b-fe2-1,adl,to_string(ReducedRCManagedLocalBoundaryMode),fall_n::fe2::to_string,fall_n,code,[adl] moves with its enum,yes
+w13b-fe2a:175,W13b-fe2-1,enumerator,affine_section_dirichlet,affine_section,enum:ReducedRCManagedLocalBoundaryMode,code,the label affine_section_dirichlet stays,yes
+w13b-fe2a:201,W13b-fe2-1,type,ReducedRCStructuralReplaySample,fall_n::fe2::MacroSample,fall_n,comments,,yes
+w13b-fe2a:202,W13b-fe2-1,member,moment_y_mn_m,moment_y,class:ReducedRCStructuralReplaySample,comments,as SiteSample::moment_y,yes
+w13b-fe2a:203,W13b-fe2-1,member,moment_z_mn_m,moment_z,class:ReducedRCStructuralReplaySample,comments,as SiteSample::moment_z,yes
+w13b-fe2a:204,W13b-fe2-1,member,work_increment_mn_mm,work_increment,class:ReducedRCStructuralReplaySample,comments,the doc keeps MN*mm,yes
+w13b-fe2a:205,W13b-fe2-1,concept,ReducedRCManagedLocalModelAdapter,fall_n::fe2::PatchModel,fall_n,comments,"its requires-expression names initialize, which changes in this batch",yes
+w13b-fe2a:206,W13b-fe2-1,function,make_reduced_rc_managed_local_boundary_sample,fall_n::fe2::make_site_sample,fall_n,comments,,yes
+w13b-fe2b:112,W13b-fe2-1,member,initialize_managed_local_model,initialize,class:XfemPatch,comments,the requires-expression of fe2::PatchModel names it,yes

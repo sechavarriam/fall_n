@@ -51,7 +51,7 @@ TEST_CASE("prism axes preserve the beam-section curvature signs") {
 TEST_CASE("local curvature sign probe") {
     const auto patch = make_patch();
     fall_n::fe2::XfemPatch adapter;
-    const bool initialized = adapter.initialize_managed_local_model(patch);
+    const bool initialized = adapter.initialize(patch);
     fall_n::fe2::SiteSample sample{};
     sample.site = patch.site;
     sample.index = 1;
@@ -89,7 +89,7 @@ TEST_CASE("macro-inferred crack position and both-end bias") {
         fall_n::ReducedRCLocalLongitudinalBiasLocation::both_ends;
 
     fall_n::fe2::XfemPatch adapter;
-    const bool ok = adapter.initialize_managed_local_model(biased_patch);
+    const bool ok = adapter.initialize(biased_patch);
 
     CHECK(ok);
     CHECK(adapter.bias_end() ==
@@ -126,7 +126,7 @@ TEST_CASE("mesh refinement bias independent of the crack site") {
     refined_patch.mesh_refinement_location_explicit = true;
 
     fall_n::fe2::XfemPatch adapter;
-    const bool ok = adapter.initialize_managed_local_model(refined_patch);
+    const bool ok = adapter.initialize(refined_patch);
 
     CHECK(ok);
     // The crack-side label is kept and the explicit mesh refinement is stored.
@@ -168,7 +168,7 @@ TEST_CASE("prescribed arbitrary crack planes") {
 
     fall_n::fe2::XfemPatch adapter;
     const bool ok =
-        adapter.initialize_managed_local_model(prescribed_patch);
+        adapter.initialize(prescribed_patch);
 
     CHECK(ok);
     // The active plane is counted and keeps its id and sequence metadata.
@@ -204,7 +204,7 @@ TEST_CASE("hybrid mode activates an automatic plane after an accepted step") {
 
     fall_n::fe2::XfemPatch adapter;
     const bool initialized =
-        adapter.initialize_managed_local_model(hybrid_patch);
+        adapter.initialize(hybrid_patch);
     fall_n::fe2::SiteSample sample{};
     sample.site = hybrid_patch.site;
     sample.index = 12;
@@ -255,7 +255,7 @@ TEST_CASE("automatic mode stays solvable after the first activation") {
 
     fall_n::fe2::XfemPatch adapter;
     const bool initialized =
-        adapter.initialize_managed_local_model(auto_patch);
+        adapter.initialize(auto_patch);
 
     const auto step_at = [&](int index, double time, double uz) {
         fall_n::fe2::SiteSample sample{};

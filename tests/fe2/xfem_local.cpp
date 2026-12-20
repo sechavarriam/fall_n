@@ -28,7 +28,7 @@ fall_n::fe2::PatchSpec make_patch()
     patch.bias_end =
         fall_n::ReducedRCLocalLongitudinalBiasLocation::fixed_end;
     patch.boundary_mode =
-        fall_n::ReducedRCManagedLocalBoundaryMode::affine_section_dirichlet;
+        fall_n::fe2::BoundaryMode::affine_section;
     return patch;
 }
 

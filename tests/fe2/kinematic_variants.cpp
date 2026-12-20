@@ -62,7 +62,7 @@ namespace {
 
 // The variant keeps the continuum family, records its kinematics and stores a typed checkpoint.
 template <typename EvolverT,
-          SeismicFE2ContinuumKinematics ExpectedKinematics>
+          fe2::CellKinematics ExpectedKinematics>
 void check_variant(std::string_view label)
 {
     static_assert(fe2::LocalModel<EvolverT>);
@@ -76,9 +76,9 @@ void check_variant(std::string_view label)
         fe2::ContinuumLocalOptions{.vtk = {.interval = 9999}}};
     fe2::LocalVariant local{
         std::move(evolver),
-        SeismicFE2LocalFamily::continuum_kobathe_hex27};
+        fe2::LocalFamily::continuum_hex27};
 
-    CHECK(local.family() == SeismicFE2LocalFamily::continuum_kobathe_hex27);
+    CHECK(local.family() == fe2::LocalFamily::continuum_hex27);
     CHECK(local.kinematics() == ExpectedKinematics);
 
     const auto checkpoint = local.checkpoint();
@@ -89,33 +89,33 @@ void check_variant(std::string_view label)
 } // namespace
 
 TEST_CASE("continuum kinematics command-line labels") {
-    CHECK(to_string(SeismicFE2ContinuumKinematics::small_strain) == "small");
-    CHECK(to_string(SeismicFE2ContinuumKinematics::total_lagrangian) == "tl");
-    CHECK(to_string(SeismicFE2ContinuumKinematics::updated_lagrangian) == "ul");
-    CHECK(to_string(SeismicFE2ContinuumKinematics::corotational) ==
+    CHECK(to_string(fe2::CellKinematics::small_strain) == "small");
+    CHECK(to_string(fe2::CellKinematics::total_lagrangian) == "tl");
+    CHECK(to_string(fe2::CellKinematics::updated) == "ul");
+    CHECK(to_string(fe2::CellKinematics::corotational) ==
               "corotational");
 }
 
 TEST_CASE("small-strain variant") {
     check_variant<fe2::NonlinearSubModelEvolver,
-                  SeismicFE2ContinuumKinematics::small_strain>(
+                  fe2::CellKinematics::small_strain>(
         "SmallStrain");
 }
 
 TEST_CASE("total Lagrangian variant") {
     check_variant<fe2::TotalLagrangianNonlinearSubModelEvolver,
-                  SeismicFE2ContinuumKinematics::total_lagrangian>(
+                  fe2::CellKinematics::total_lagrangian>(
         "TotalLagrangian");
 }
 
 TEST_CASE("updated Lagrangian variant") {
     check_variant<fe2::UpdatedLagrangianNonlinearSubModelEvolver,
-                  SeismicFE2ContinuumKinematics::updated_lagrangian>(
+                  fe2::CellKinematics::updated>(
         "UpdatedLagrangian");
 }
 
 TEST_CASE("corotational variant") {
     check_variant<fe2::CorotationalNonlinearSubModelEvolver,
-                  SeismicFE2ContinuumKinematics::corotational>(
+                  fe2::CellKinematics::corotational>(
         "Corotational");
 }

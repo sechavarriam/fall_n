@@ -5,8 +5,8 @@
 /// [FeyelChaboche2000_FE2]: the XFEM patch model XfemLocal and the continuum model ContinuumLocal
 /// with small-strain, total Lagrangian, updated Lagrangian or corotational cells, held in one
 /// std::variant that forwards the local-model protocol (LocalModel) and the optional output
-/// members. Also the labels of the family (SeismicFE2LocalFamily) and of the continuum
-/// kinematics (SeismicFE2ContinuumKinematics) of the held model.
+/// members. Also the labels of the family (LocalFamily) and of the continuum
+/// kinematics (CellKinematics) of the held model.
 
 #include <algorithm>
 #include <cmath>
@@ -20,31 +20,31 @@
 #include <fall_n/fe2/ContinuumLocal.hh>
 #include <fall_n/fe2/XfemLocal.hh>
 
-namespace fall_n {
+namespace fall_n::fe2 {
 
 /// Family of the local model that an FE² site hosts, as a run records it.
 ///
 /// The value is a label given to LocalVariant by its caller; the variant does not check it
 /// against the mesh of the model.
-enum class SeismicFE2LocalFamily {
+enum class LocalFamily {
     /// XFEM patch model (XfemLocal): 8-node hexahedra with cohesive crack planes.
     managed_xfem,
     /// Continuum model (ContinuumLocal) with 20-node hexahedra and Ko–Bathe concrete.
-    continuum_kobathe_hex20,
+    continuum_hex20,
     /// Continuum model (ContinuumLocal) with 27-node hexahedra and Ko–Bathe concrete.
-    continuum_kobathe_hex27
+    continuum_hex27
 };
 
 /// Kinematics of the concrete cells of a continuum local model.
 ///
 /// The XFEM patch model is small-strain and reports small_strain.
-enum class SeismicFE2ContinuumKinematics {
+enum class CellKinematics {
     /// Small strain (kin::SmallStrain).
     small_strain,
     /// Total Lagrangian (kin::TotalLagrangian).
     total_lagrangian,
     /// Updated Lagrangian (kin::UpdatedLagrangian).
-    updated_lagrangian,
+    updated,
     /// Corotational (kin::detail::Corotational).
     corotational
 };
@@ -55,14 +55,14 @@ enum class SeismicFE2ContinuumKinematics {
 /// \return "managed-xfem", "continuum-kobathe-hex20" or "continuum-kobathe-hex27"; "unknown" for
 ///         a value outside the enumeration
 [[nodiscard]] inline std::string_view to_string(
-    SeismicFE2LocalFamily family) noexcept
+    LocalFamily family) noexcept
 {
     switch (family) {
-        case SeismicFE2LocalFamily::managed_xfem:
+        case LocalFamily::managed_xfem:
             return "managed-xfem";
-        case SeismicFE2LocalFamily::continuum_kobathe_hex20:
+        case LocalFamily::continuum_hex20:
             return "continuum-kobathe-hex20";
-        case SeismicFE2LocalFamily::continuum_kobathe_hex27:
+        case LocalFamily::continuum_hex27:
             return "continuum-kobathe-hex27";
     }
     return "unknown";
@@ -73,24 +73,20 @@ enum class SeismicFE2ContinuumKinematics {
 /// \param kinematics  kinematics
 /// \return "small", "tl", "ul" or "corotational"; "unknown" for a value outside the enumeration
 [[nodiscard]] inline std::string_view to_string(
-    SeismicFE2ContinuumKinematics kinematics) noexcept
+    CellKinematics kinematics) noexcept
 {
     switch (kinematics) {
-        case SeismicFE2ContinuumKinematics::small_strain:
+        case CellKinematics::small_strain:
             return "small";
-        case SeismicFE2ContinuumKinematics::total_lagrangian:
+        case CellKinematics::total_lagrangian:
             return "tl";
-        case SeismicFE2ContinuumKinematics::updated_lagrangian:
+        case CellKinematics::updated:
             return "ul";
-        case SeismicFE2ContinuumKinematics::corotational:
+        case CellKinematics::corotational:
             return "corotational";
     }
     return "unknown";
 }
-
-}  // namespace fall_n
-
-namespace fall_n::fe2 {
 
 /// Local model of one FE² site, chosen at run time from a closed set: the XFEM patch model
 /// XfemLocal or the continuum model ContinuumLocal with one of four cell kinematics.
@@ -154,10 +150,10 @@ private:
                  UpdatedLagrangianNonlinearSubModelEvolver,
                  CorotationalNonlinearSubModelEvolver> model_;
     /// Family label given at construction.
-    SeismicFE2LocalFamily family_{SeismicFE2LocalFamily::managed_xfem};
+    LocalFamily family_{LocalFamily::managed_xfem};
     /// Cell kinematics of the held model, set by the constructor overload.
-    SeismicFE2ContinuumKinematics kinematics_{
-        SeismicFE2ContinuumKinematics::small_strain};
+    CellKinematics kinematics_{
+        CellKinematics::small_strain};
     /// Last response returned by response().
     SectionResponse last_response_{};
     /// last_response_ holds a response.
@@ -184,8 +180,8 @@ public:
     /// \param model  local model, moved in
     explicit LocalVariant(XfemLocal model)
         : model_{std::move(model)}
-        , family_{SeismicFE2LocalFamily::managed_xfem}
-        , kinematics_{SeismicFE2ContinuumKinematics::small_strain}
+        , family_{LocalFamily::managed_xfem}
+        , kinematics_{CellKinematics::small_strain}
     {}
 
     /// Holds a small-strain continuum local model.
@@ -194,10 +190,10 @@ public:
     /// \param family  family label, continuum_kobathe_hex20 or continuum_kobathe_hex27 after the
     ///                cells of the model (not checked)
     LocalVariant(NonlinearSubModelEvolver model,
-                         SeismicFE2LocalFamily family)
+                         LocalFamily family)
         : model_{std::move(model)}
         , family_{family}
-        , kinematics_{SeismicFE2ContinuumKinematics::small_strain}
+        , kinematics_{CellKinematics::small_strain}
     {}
 
     /// Holds a total Lagrangian continuum local model.
@@ -205,11 +201,11 @@ public:
     /// \param model   local model, moved in
     /// \param family  family label after the cells of the model (not checked)
     LocalVariant(TotalLagrangianNonlinearSubModelEvolver model,
-                         SeismicFE2LocalFamily family)
+                         LocalFamily family)
         : model_{std::move(model)}
         , family_{family}
         , kinematics_{
-              SeismicFE2ContinuumKinematics::total_lagrangian}
+              CellKinematics::total_lagrangian}
     {}
 
     /// Holds an updated Lagrangian continuum local model.
@@ -217,11 +213,11 @@ public:
     /// \param model   local model, moved in
     /// \param family  family label after the cells of the model (not checked)
     LocalVariant(UpdatedLagrangianNonlinearSubModelEvolver model,
-                         SeismicFE2LocalFamily family)
+                         LocalFamily family)
         : model_{std::move(model)}
         , family_{family}
         , kinematics_{
-              SeismicFE2ContinuumKinematics::updated_lagrangian}
+              CellKinematics::updated}
     {}
 
     /// Holds a corotational continuum local model.
@@ -229,11 +225,11 @@ public:
     /// \param model   local model, moved in
     /// \param family  family label after the cells of the model (not checked)
     LocalVariant(CorotationalNonlinearSubModelEvolver model,
-                         SeismicFE2LocalFamily family)
+                         LocalFamily family)
         : model_{std::move(model)}
         , family_{family}
         , kinematics_{
-              SeismicFE2ContinuumKinematics::corotational}
+              CellKinematics::corotational}
     {}
 
     /// Moves the held model and the recorded state.
@@ -247,13 +243,13 @@ public:
     LocalVariant& operator=(const LocalVariant&) = delete;
 
     /// Family label given at construction.
-    [[nodiscard]] SeismicFE2LocalFamily family() const noexcept
+    [[nodiscard]] LocalFamily family() const noexcept
     {
         return family_;
     }
 
     /// Cell kinematics of the held model.
-    [[nodiscard]] SeismicFE2ContinuumKinematics
+    [[nodiscard]] CellKinematics
     kinematics() const noexcept
     {
         return kinematics_;
