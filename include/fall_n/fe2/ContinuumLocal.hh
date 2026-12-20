@@ -941,20 +941,6 @@ class ContinuumLocal {
         return stats;
     }
 
-    /// Band length l_b of the concrete tension softening, l_b = 10³·max(dx, dy, dz) [mm].
-    ///
-    /// The crack band takes the largest nominal side of a cell, not the cube root of its volume
-    /// [BazantOh1983_CrackBandConcrete] [Ko-Bathe2026_NewConcreteMaterialModel]. The factor 10³
-    /// assumes the grid in m; the Ko–Bathe concrete takes l_b in mm.
-    ///
-    /// \param sub  local domain whose grid gives the nominal cell sides dx, dy, dz [L]
-    /// \return l_b [mm]
-    [[nodiscard]] static double default_local_length_scale_mm_(
-        const LocalDomain& sub) noexcept
-    {
-        return 1.0e3 * std::max({sub.grid.dx, sub.grid.dy, sub.grid.dz});
-    }
-
     /// Discards the model, the solver, the ties and the crack data; the next solve_step rebuilds
     /// the model from zero.
     void reset_transient_model_()
@@ -1104,14 +1090,18 @@ public:
     /// Options type of the constructor and of options().
     using options_type = ContinuumLocalOptions;
 
-    /// Band length l_b = 10³·max(dx, dy, dz) [mm] of the default concrete.
+    /// Band length l_b = 10³·max(dx, dy, dz) [mm] of the default concrete tension softening.
     ///
-    /// \param sub  local domain, with its grid in m
+    /// The crack band takes the largest nominal side of a cell, not the cube root of its volume
+    /// [BazantOh1983_CrackBandConcrete] [Ko-Bathe2026_NewConcreteMaterialModel]. The factor 10³
+    /// assumes the grid in m; the Ko–Bathe concrete takes l_b in mm.
+    ///
+    /// \param sub  local domain whose grid gives the nominal cell sides dx, dy, dz [L], in m
     /// \return l_b [mm]
     [[nodiscard]] static double band_length_mm(
         const LocalDomain& sub) noexcept
     {
-        return default_local_length_scale_mm_(sub);
+        return 1.0e3 * std::max({sub.grid.dx, sub.grid.dy, sub.grid.dz});
     }
 
     /// Local model with the default materials: Ko–Bathe concrete and Menegotto–Pinto bars.
@@ -1133,7 +1123,7 @@ public:
                                   const ContinuumLocalOptions& options = {})
         : sub_{&sub}
         , materials_{.concrete = rc::detail::make_concrete(
-              {.fc_MPa = fc_MPa, .lb_mm = default_local_length_scale_mm_(sub)})}
+              {.fc_MPa = fc_MPa, .lb_mm = band_length_mm(sub)})}
         , output_writer_{std::move(output_dir),
                          sub.element_id,
                          sub.output_id()}
@@ -1752,7 +1742,8 @@ public:
                                 double h_pert = 1.0e-6)
     {
         return make_local_homogenizer_(width, height)
-            .compute_homogenized_tangent(h_pert);
+            .compute_tangent(h_pert)
+            .tangent;
     }
 
 
@@ -1772,7 +1763,7 @@ public:
                                [[maybe_unused]] double height) {
         if (!model_ready_) return Eigen::Vector<double, 6>::Zero();
         return make_local_homogenizer_(width, height)
-            .compute_homogenized_forces();
+            .resultants();
     }
 
     /// Volume-average estimate of s, a comparison operator that is not consistent with D.

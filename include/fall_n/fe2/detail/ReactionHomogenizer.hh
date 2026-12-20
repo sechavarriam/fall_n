@@ -1332,22 +1332,6 @@ public:
         return report;
     }
 
-    /// Section tangent D_B of compute_tangent() without its diagnostics.
-    ///
-    /// \param h_pert  base step of the finite-difference route [-]
-    /// \return D_B ([F], [F·L], [F·L²])
-    [[nodiscard]] Eigen::Matrix<double, 6, 6>
-    compute_homogenized_tangent(double h_pert = 1.0e-6) const
-    {
-        return compute_tangent(h_pert).tangent;
-    }
-
-    /// Section resultants s_B; the same as resultants().
-    [[nodiscard]] Eigen::Vector<double, 6> compute_homogenized_forces() const
-    {
-        return resultants();
-    }
-
     /// Section response of the block: s_B, D_B and the diagnostics of the tangent.
     ///
     /// Reads the resultants before the tangent. consistent is true when every column is valid,
@@ -1372,7 +1356,7 @@ public:
             return response;
         }
 
-        response.forces = compute_homogenized_forces();
+        response.forces = resultants();
         const auto report = compute_tangent(h_pert);
         response.tangent = report.tangent;
         response.asymmetry =

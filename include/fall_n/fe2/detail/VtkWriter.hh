@@ -87,27 +87,16 @@ class VtkWriter {
                profile_ != io::vtk::OutputLevel::minimal;
     }
 
-    /// Bond-slip state of the tie of one bar node, per Cartesian component.
+    /// Bond-slip state per Cartesian component: of the tie of one bar node, or of a bar segment
+    /// as the mean of the valid samples of its two end nodes.
     struct BondSample {
-        /// True when the node has a tie.
+        /// True when the node has a tie (for a segment: when at least one end node has one).
         bool valid{false};
         /// Gap g = u_b − Σ_a N_a u_a of the tie, global components [L].
         Eigen::Vector3d slip{Eigen::Vector3d::Zero()};
         /// Tie force f(g) of the bond law, per component [F].
         Eigen::Vector3d force{Eigen::Vector3d::Zero()};
         /// Tie stiffness df/dg of the bond law, per component [F/L].
-        Eigen::Vector3d tangent{Eigen::Vector3d::Zero()};
-    };
-
-    /// Bond-slip state of a bar segment, the mean of the valid samples of its two end nodes.
-    struct RebarBondSlipSegment {
-        /// True when at least one end node has a tie.
-        bool valid{false};
-        /// Mean gap [L].
-        Eigen::Vector3d slip{Eigen::Vector3d::Zero()};
-        /// Mean tie force per component [F].
-        Eigen::Vector3d force{Eigen::Vector3d::Zero()};
-        /// Mean tie stiffness per component [F/L].
         Eigen::Vector3d tangent{Eigen::Vector3d::Zero()};
     };
 
@@ -504,7 +493,7 @@ class VtkWriter {
     /// are skipped, so bars without a diameter do not appear. The bond state of a node is the
     /// tie whose bar_id is the node's DMPlex point: the gap g, and per component the force and
     /// stiffness of penalty_law at g with penalty stiffness α; a segment takes the mean of its
-    /// valid end samples (RebarBondSlipSegment). With e the unit axis of the segment, s the
+    /// valid end samples (a BondSample). With e the unit axis of the segment, s the
     /// mean gap, f the mean force and k the mean stiffness per component, the cell data are,
     /// besides those of write_rebar_vtu_: "bond_slip" |s| [L], "bond_slip_axial" s·e [L],
     /// "bond_slip_transverse" √(|s|² − (s·e)²) [L], "bond_slip_vector" s [L], "bond_force" |f|
@@ -586,8 +575,8 @@ class VtkWriter {
         // Mean of the valid samples of the two end nodes of a segment.
         const auto segment_bond_slip =
             [](const BondSample& a,
-               const BondSample& b) -> RebarBondSlipSegment {
-            RebarBondSlipSegment segment;
+               const BondSample& b) -> BondSample {
+            BondSample segment;
             double weight = 0.0;
             if (a.valid) {
                 segment.slip += a.slip;
@@ -711,7 +700,7 @@ class VtkWriter {
                 double axial_eps,
                 double area,
                 double bar_id,
-                const RebarBondSlipSegment& bond_slip)
+                const BondSample& bond_slip)
         {
             const Eigen::Vector3d axis = p1 - p0;
             const double length = axis.norm();
