@@ -187,8 +187,8 @@ correction solves K_T δu_R = −R and K_T δu_f = f_ref with one factorization 
 δu = δu_R + δλ δu_f. From the two roots of the spherical constraint it takes the one with the
 smaller |δλ|, a deviation from Crisfield.
 
-The solver is experimental. It has a single smoke test, does not check the PETSc return codes,
-runs its linear solver on one rank, and does not include the constraint in its convergence test.
+The solver is experimental. It has a single smoke test, runs its linear solver on one rank, and
+does not include the constraint in its convergence test.
 The bordered Newton kernel below is the checked alternative.
 
 ### Bordered Newton

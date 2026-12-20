@@ -34,7 +34,7 @@ public:
     ~DMLocalVector()
     {
         if (v_)
-            DMRestoreLocalVector(dm_, &v_);
+            static_cast<void>(DMRestoreLocalVector(dm_, &v_));
     }
 
     /// Not copyable, so the vector is returned once.

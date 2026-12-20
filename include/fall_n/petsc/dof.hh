@@ -17,18 +17,22 @@ namespace fall_n::petsc {
 /// \param local_section Local section of the DM.
 /// \param sieve_point   Point of the DMPlex.
 /// \param component     Component of the point, from 0 to its number of DOFs − 1.
-/// \return Offset of the point plus the component, or −1 when the component is out of range or
-///         the point has no local storage.
+/// \return Offset of the point plus the component, or −1 when the component is out of range,
+///         the point has no local storage or the section cannot be read (a PETSc call fails).
 inline PetscInt local_dof(PetscSection local_section, PetscInt sieve_point, int component) noexcept
 {
     PetscInt num_dofs = 0;
-    PetscSectionGetDof(local_section, sieve_point, &num_dofs);
+    if (PetscSectionGetDof(local_section, sieve_point, &num_dofs) != PETSC_SUCCESS) {
+        return -1;
+    }
     if (component < 0 || component >= num_dofs) {
         return -1;
     }
 
     PetscInt local_offset = 0;
-    PetscSectionGetOffset(local_section, sieve_point, &local_offset);
+    if (PetscSectionGetOffset(local_section, sieve_point, &local_offset) != PETSC_SUCCESS) {
+        return -1;
+    }
     if (local_offset < 0) {
         return -1;
     }
@@ -46,8 +50,8 @@ inline PetscInt local_dof(PetscSection local_section, PetscInt sieve_point, int 
 /// \param local_to_global Local-to-global map of the DM.
 /// \param sieve_point     Point of the DMPlex.
 /// \param component       Component of the point.
-/// \return The global index; −1 when local_dof gives −1, and a negative value when the component
-///         is constrained.
+/// \return The global index; −1 when local_dof gives −1 or the map cannot be applied (a PETSc
+///         call fails), and a negative value when the component is constrained.
 inline PetscInt global_dof(PetscSection local_section,
                            ISLocalToGlobalMapping local_to_global,
                            PetscInt sieve_point,
@@ -59,7 +63,10 @@ inline PetscInt global_dof(PetscSection local_section,
     }
 
     PetscInt global_index = -1;
-    ISLocalToGlobalMappingApply(local_to_global, 1, &local_index, &global_index);
+    if (ISLocalToGlobalMappingApply(local_to_global, 1, &local_index, &global_index) !=
+        PETSC_SUCCESS) {
+        return -1;
+    }
     return global_index;
 }
 

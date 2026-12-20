@@ -217,12 +217,14 @@ scope that ends before it, as every example does:
 ```
 
 A session constructed while PETSc is already running owns nothing and finalizes nothing.
-`FALL_N_PETSC_CHECK` turns a nonzero PETSc error code into a `petsc::Error`. PETSc calls the
-library back from C frames (residuals, Jacobians, monitors), and an exception must not cross
-them. Each callback therefore runs its body inside `petsc::guard`, which keeps the exception
-and raises it again at the next check on the same thread. A `fall_n::DomainError` thrown by a
-material inside a residual reaches SNES as a domain error, so the line search shortens the
-step or the solve stops.
+`FALL_N_PETSC_CHECK` turns a nonzero PETSc error code into a `petsc::Error`. Every PETSc call
+of the library and of the examples passes its code to the macro, returns it to PETSc from a
+callback, or, in a destructor, discards it explicitly. `tools/lint/petsc_checks.py` checks this
+in the continuous integration. PETSc calls the library back from C frames (residuals,
+Jacobians, monitors), and an exception must not cross them. Each callback therefore runs its
+body inside `petsc::guard`, which keeps the exception and raises it again at the next check on
+the same thread. A `fall_n::DomainError` thrown by a material inside a residual reaches SNES as
+a domain error, so the line search shortens the step or the solve stops.
 
 ## Solver settings as values
 

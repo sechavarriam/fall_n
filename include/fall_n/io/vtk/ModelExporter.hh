@@ -25,6 +25,7 @@
 #include <petsc.h>
 #include <Eigen/Dense>
 
+#include <fall_n/petsc/check.hh>
 #include <fall_n/io/vtk/cells.hh>
 
 #include <vtkNew.h>
@@ -1730,10 +1731,10 @@ public:
     void set_displacement(Vec u_local)
     {
         PetscInt local_size = 0;
-        VecGetLocalSize(u_local, &local_size);
+        FALL_N_PETSC_CHECK(VecGetLocalSize(u_local, &local_size));
 
         const PetscScalar* u = nullptr;
-        VecGetArrayRead(u_local, &u);
+        FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u));
 
         FieldBuffer fb;
         fb.name = "displacement";
@@ -1755,7 +1756,7 @@ public:
             }
         }
 
-        VecRestoreArrayRead(u_local, &u);
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u));
 
         if (has_transform_) {
             const auto n = model_->domain().num_nodes();

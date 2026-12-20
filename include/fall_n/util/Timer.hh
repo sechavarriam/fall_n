@@ -21,8 +21,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <format>
 
 #include <petsc.h>
+
+#include <fall_n/Error.hh>
 
 namespace fall_n::util {
 
@@ -450,6 +453,25 @@ public:
     }
 };
 
+namespace detail {
+
+/// Throws when a PETSc call of the log-stage helpers returned a nonzero code.
+///
+/// util is the layer below petsc, so these helpers cannot use FALL_N_PETSC_CHECK.
+///
+/// \param code  error code that the call returned
+/// \param where qualified name of the helper, first in the message
+/// \throws fall_n::Error of kind petsc when code is nonzero
+inline void check_stage(PetscErrorCode code, const char* where)
+{
+    if (code != PETSC_SUCCESS) {
+        throw Error{ErrorKind::petsc, std::format("{}: PETSc returned the error code {}", where,
+                                                  static_cast<int>(code))};
+    }
+}
+
+} // namespace detail
+
 /// PETSc log stages of the four parts of an analysis, which group the `-log_view` report.
 struct AnalysisStages {
     PetscLogStage setup;    ///< Stage "FN_Setup".
@@ -463,27 +485,30 @@ struct AnalysisStages {
 /// The first call registers "FN_Setup", "FN_Assembly", "FN_Solve" and "FN_PostProcess"
 /// with `PetscLogStageRegister`. Later calls return the same stages without registering
 /// again. A function-local static flag records the registration and is not synchronized,
-/// so the first call must not race with another. The PETSc error codes are not checked.
-/// Running the program with `-log_view` then prints time, flops, memory and messages per
-/// stage.
+/// so the first call must not race with another. Running the program with `-log_view` then
+/// prints time, flops, memory and messages per stage.
 /// \code
 /// const auto& stages = register_analysis_stages();
-/// PetscLogStagePush(stages.assembly);
-/// // ... work recorded under "FN_Assembly" ...
-/// PetscLogStagePop();
+/// {
+///     ScopedStage stage(stages.assembly);
+///     // ... work recorded under "FN_Assembly" ...
+/// }
 /// \endcode
 ///
 /// \return The registered stages, valid until the program ends.
 /// \pre PETSc is initialized. Assumed, not checked.
+/// \throws fall_n::Error of kind petsc when PetscLogStageRegister fails; the next call then
+///         registers the stages again
 inline const AnalysisStages& register_analysis_stages()
 {
     static AnalysisStages s{};
     static bool registered = false;
     if (!registered) {
-        PetscLogStageRegister("FN_Setup", &s.setup);
-        PetscLogStageRegister("FN_Assembly", &s.assembly);
-        PetscLogStageRegister("FN_Solve", &s.solve);
-        PetscLogStageRegister("FN_PostProcess", &s.post);
+        constexpr const char* where = "fall_n::util::register_analysis_stages";
+        detail::check_stage(PetscLogStageRegister("FN_Setup", &s.setup), where);
+        detail::check_stage(PetscLogStageRegister("FN_Assembly", &s.assembly), where);
+        detail::check_stage(PetscLogStageRegister("FN_Solve", &s.solve), where);
+        detail::check_stage(PetscLogStageRegister("FN_PostProcess", &s.post), where);
         registered = true;
     }
     return s;
@@ -491,20 +516,24 @@ inline const AnalysisStages& register_analysis_stages()
 
 /// RAII guard that makes a PETSc log stage current for the lifetime of a scope.
 ///
-/// The constructor calls `PetscLogStagePush` and the destructor `PetscLogStagePop`. The
-/// PETSc error codes are not checked.
+/// The constructor calls `PetscLogStagePush` and the destructor `PetscLogStagePop`. The code
+/// of `PetscLogStagePop` is discarded, because a destructor cannot throw.
 class ScopedStage {
     bool active_{true}; ///< Whether the destructor pops the stage. No member clears it.
 public:
     /// Pushes a log stage.
     ///
     /// \param stage Stage to make current, for example one of `register_analysis_stages()`.
-    explicit ScopedStage(PetscLogStage stage) { PetscLogStagePush(stage); }
+    /// \throws fall_n::Error of kind petsc when PetscLogStagePush fails
+    explicit ScopedStage(PetscLogStage stage)
+    {
+        detail::check_stage(PetscLogStagePush(stage), "fall_n::util::ScopedStage");
+    }
     /// Pops the stage that the constructor pushed.
     ~ScopedStage()
     {
         if (active_)
-            PetscLogStagePop();
+            static_cast<void>(PetscLogStagePop());
     }
     /// Not copyable, so each push has one pop.
     ScopedStage(const ScopedStage&) = delete;

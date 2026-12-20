@@ -340,21 +340,21 @@ class ContinuumLocal {
         }
 
         PetscSection sec;
-        DMGetLocalSection(dm, &sec);
+        FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &sec));
 
         const PetscScalar* u_arr;
-        VecGetArrayRead(u_local, &u_arr);
+        FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_arr));
         PetscScalar* f_arr;
-        VecGetArray(f_int_local, &f_arr);
+        FALL_N_PETSC_CHECK(VecGetArray(f_int_local, &f_arr));
 
         for (const auto& pc : couplings) {
             PetscInt r_off;
-            PetscSectionGetOffset(sec, pc.bar_id, &r_off);
+            FALL_N_PETSC_CHECK(PetscSectionGetOffset(sec, pc.bar_id, &r_off));
 
             double u_interp[3] = {0.0, 0.0, 0.0};
             for (const auto& [sp, Ni] : pc.weights) {
                 PetscInt h_off;
-                PetscSectionGetOffset(sec, sp, &h_off);
+                FALL_N_PETSC_CHECK(PetscSectionGetOffset(sec, sp, &h_off));
                 for (int d = 0; d < 3; ++d)
                     u_interp[d] += Ni * u_arr[h_off + d];
             }
@@ -365,14 +365,14 @@ class ContinuumLocal {
                 f_arr[r_off + d] += response.force;
                 for (const auto& [sp, Ni] : pc.weights) {
                     PetscInt h_off;
-                    PetscSectionGetOffset(sec, sp, &h_off);
+                    FALL_N_PETSC_CHECK(PetscSectionGetOffset(sec, sp, &h_off));
                     f_arr[h_off + d] -= Ni * response.force;
                 }
             }
         }
 
-        VecRestoreArrayRead(u_local, &u_arr);
-        VecRestoreArray(f_int_local, &f_arr);
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_arr));
+        FALL_N_PETSC_CHECK(VecRestoreArray(f_int_local, &f_arr));
     }
 
     /// Options of the regularized driver, with the iteration cap and tolerances of the SNES one.
@@ -417,9 +417,10 @@ class ContinuumLocal {
         });
         //  This class writes the imposed vector itself; the control law of the inner analysis
         //  only zeroes the external forces.
-        engine_nl_->begin_incremental(
-            {.count = 1, .max_bisections = 0},
-            solve::make_control([](double, Vec, Vec f_ext, MixedModel*) { VecSet(f_ext, 0.0); }));
+        engine_nl_->begin_incremental({.count = 1, .max_bisections = 0},
+                                      solve::make_control([](double, Vec, Vec f_ext, MixedModel*) {
+                                          FALL_N_PETSC_CHECK(VecSet(f_ext, 0.0));
+                                      }));
 
         engine_lm_ = std::make_unique<LocalEnergyEngine>(solve::EnergyAdapter<LocalNL>{*engine_nl_},
                                                          make_engine_options_());
@@ -466,7 +467,7 @@ class ContinuumLocal {
             }
             const auto step = engine_lm_->advance(t_sub);
             // U_ takes the iterate the solve ended at, as SNESSolve leaves it.
-            VecCopy(engine_lm_->last_iterate(), U_);
+            FALL_N_PETSC_CHECK(VecCopy(engine_lm_->last_iterate(), U_));
 
             EngineResult solve_result;
             solve_result.reason = step.converged      ? SNES_CONVERGED_FNORM_ABS
@@ -641,9 +642,9 @@ class ContinuumLocal {
         stats.smallest_step = global_span_fraction * min_frac_local;
 
         auto restore_imposed_at_progress = [&](double progress_fraction) {
-            VecCopy(imp_prev, model_->prescribed());
-            VecScale(model_->prescribed(), 1.0 - progress_fraction);
-            VecAXPY(model_->prescribed(), progress_fraction, imp_target);
+            FALL_N_PETSC_CHECK(VecCopy(imp_prev, model_->prescribed()));
+            FALL_N_PETSC_CHECK(VecScale(model_->prescribed(), 1.0 - progress_fraction));
+            FALL_N_PETSC_CHECK(VecAXPY(model_->prescribed(), progress_fraction, imp_target));
         };
 
         double progress = 0.0;
@@ -652,9 +653,9 @@ class ContinuumLocal {
         // Rollback point of the ramp, in the member vectors allocated by setup_solver().
         Vec U_saved = U_saved_;
         Vec imp_checkpoint = imp_checkpoint_;
-        VecCopy(U_, U_saved);
+        FALL_N_PETSC_CHECK(VecCopy(U_, U_saved));
         restore_imposed_at_progress(progress);
-        VecCopy(model_->prescribed(), imp_checkpoint);
+        FALL_N_PETSC_CHECK(VecCopy(model_->prescribed(), imp_checkpoint));
 
         while (progress < 1.0 - 1.0e-12) {
             const double target_p = std::min(progress + step_frac, 1.0);
@@ -676,8 +677,8 @@ class ContinuumLocal {
 
             if (reason > 0) {
                 commit();
-                VecCopy(U_, U_saved);
-                VecCopy(model_->prescribed(), imp_checkpoint);
+                FALL_N_PETSC_CHECK(VecCopy(U_, U_saved));
+                FALL_N_PETSC_CHECK(VecCopy(model_->prescribed(), imp_checkpoint));
                 progress = target_p;
                 stats.achieved_fraction = global_base_fraction + global_span_fraction * progress;
                 ++stats.total_substeps;
@@ -712,8 +713,8 @@ class ContinuumLocal {
                 continue;
             }
 
-            VecCopy(U_saved, U_);
-            VecCopy(imp_checkpoint, model_->prescribed());
+            FALL_N_PETSC_CHECK(VecCopy(U_saved, U_));
+            FALL_N_PETSC_CHECK(VecCopy(imp_checkpoint, model_->prescribed()));
             revert();
             reseed_engine_ = true; // U_ rolled back: restart the regularized driver
             ++stats.total_bisections;
@@ -802,8 +803,8 @@ class ContinuumLocal {
             const int accepted_before = stats.total_substeps;
 
             Vec rescue_prev{nullptr};
-            VecDuplicate(model_->prescribed(), &rescue_prev);
-            VecCopy(model_->prescribed(), rescue_prev);
+            FALL_N_PETSC_CHECK(VecDuplicate(model_->prescribed(), &rescue_prev));
+            FALL_N_PETSC_CHECK(VecCopy(model_->prescribed(), rescue_prev));
 
             util::info("fe2::ContinuumLocal",
                        "[SubModel {}] Tail rescue {}/{} from {:.1f}% "
@@ -814,7 +815,7 @@ class ContinuumLocal {
             auto rescue_stats = solve_ramp_adaptive_(
                 rescue_prev, imp_target, options_.rescue.first_fraction, rescue_cuts,
                 rescue_substeps, track_last_good_fraction, rescue_base, rescue_span);
-            VecDestroy(&rescue_prev);
+            FALL_N_PETSC_CHECK(VecDestroy(&rescue_prev));
 
             stats.last_reason = rescue_stats.last_reason;
             stats.last_snes_iterations = rescue_stats.last_snes_iterations;
@@ -1664,39 +1665,39 @@ private:
     void destroy_handles()
     {
         if (U_) {
-            VecDestroy(&U_);
+            FALL_N_PETSC_CHECK(VecDestroy(&U_));
             U_ = nullptr;
         }
         if (R_) {
-            VecDestroy(&R_);
+            FALL_N_PETSC_CHECK(VecDestroy(&R_));
             R_ = nullptr;
         }
         if (f_ext_) {
-            VecDestroy(&f_ext_);
+            FALL_N_PETSC_CHECK(VecDestroy(&f_ext_));
             f_ext_ = nullptr;
         }
         if (U_work_) {
-            VecDestroy(&U_work_);
+            FALL_N_PETSC_CHECK(VecDestroy(&U_work_));
             U_work_ = nullptr;
         }
         if (imp_work_) {
-            VecDestroy(&imp_work_);
+            FALL_N_PETSC_CHECK(VecDestroy(&imp_work_));
             imp_work_ = nullptr;
         }
         if (U_saved_) {
-            VecDestroy(&U_saved_);
+            FALL_N_PETSC_CHECK(VecDestroy(&U_saved_));
             U_saved_ = nullptr;
         }
         if (imp_checkpoint_) {
-            VecDestroy(&imp_checkpoint_);
+            FALL_N_PETSC_CHECK(VecDestroy(&imp_checkpoint_));
             imp_checkpoint_ = nullptr;
         }
         if (J_) {
-            MatDestroy(&J_);
+            FALL_N_PETSC_CHECK(MatDestroy(&J_));
             J_ = nullptr;
         }
         if (snes_) {
-            SNESDestroy(&snes_);
+            FALL_N_PETSC_CHECK(SNESDestroy(&snes_));
             snes_ = nullptr;
         }
     }
@@ -1839,18 +1840,18 @@ private:
     {
         DM dm = model_->dm();
 
-        DMCreateGlobalVector(dm, &U_);
-        VecDuplicate(U_, &R_);
-        VecDuplicate(U_, &f_ext_);
-        VecDuplicate(U_, &U_work_);
-        VecDuplicate(U_, &U_saved_);
-        VecDuplicate(model_->prescribed(), &imp_work_);
-        VecDuplicate(model_->prescribed(), &imp_checkpoint_);
-        DMCreateMatrix(dm, &J_);
-        MatSetOption(J_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
+        FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, &U_));
+        FALL_N_PETSC_CHECK(VecDuplicate(U_, &R_));
+        FALL_N_PETSC_CHECK(VecDuplicate(U_, &f_ext_));
+        FALL_N_PETSC_CHECK(VecDuplicate(U_, &U_work_));
+        FALL_N_PETSC_CHECK(VecDuplicate(U_, &U_saved_));
+        FALL_N_PETSC_CHECK(VecDuplicate(model_->prescribed(), &imp_work_));
+        FALL_N_PETSC_CHECK(VecDuplicate(model_->prescribed(), &imp_checkpoint_));
+        FALL_N_PETSC_CHECK(DMCreateMatrix(dm, &J_));
+        FALL_N_PETSC_CHECK(MatSetOption(J_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
 
-        VecSet(U_, 0.0);
-        VecSet(f_ext_, 0.0);
+        FALL_N_PETSC_CHECK(VecSet(U_, 0.0));
+        FALL_N_PETSC_CHECK(VecSet(f_ext_, 0.0));
 
         if (!ctx_) {
             ctx_ = std::make_unique<Context>();
@@ -1858,10 +1859,11 @@ private:
         *ctx_ = Context{model_.get(), f_ext_, &penalty_couplings_, options_.bond.penalty,
                         options_.bond.law};
 
-        SNESCreate(PETSC_COMM_SELF, &snes_);
-        SNESSetOptionsPrefix(snes_, std::string{solve::local_options_prefix}.c_str());
-        SNESSetFunction(snes_, R_, FormResidual, ctx_.get());
-        SNESSetJacobian(snes_, J_, J_, FormJacobian, ctx_.get());
+        FALL_N_PETSC_CHECK(SNESCreate(PETSC_COMM_SELF, &snes_));
+        FALL_N_PETSC_CHECK(
+            SNESSetOptionsPrefix(snes_, std::string{solve::local_options_prefix}.c_str()));
+        FALL_N_PETSC_CHECK(SNESSetFunction(snes_, R_, FormResidual, ctx_.get()));
+        FALL_N_PETSC_CHECK(SNESSetJacobian(snes_, J_, J_, FormJacobian, ctx_.get()));
 
         // Settings of this solver, written before SNESSetFromOptions so that the options with
         // the prefix of the local models win over them.
@@ -1873,24 +1875,25 @@ private:
         // function-evaluation cap keep the PETSc defaults.
         {
             SNESSetType(snes_, SNESNEWTONLS);
-            SNESSetTolerances(snes_, options_.newton.atol, options_.newton.rtol, PETSC_DEFAULT,
-                              options_.newton.max_iter, PETSC_DEFAULT);
+            FALL_N_PETSC_CHECK(SNESSetTolerances(snes_, options_.newton.atol, options_.newton.rtol,
+                                                 PETSC_DEFAULT, options_.newton.max_iter,
+                                                 PETSC_DEFAULT));
             SNESLineSearch linesearch;
-            SNESGetLineSearch(snes_, &linesearch);
+            FALL_N_PETSC_CHECK(SNESGetLineSearch(snes_, &linesearch));
             SNESLineSearchSetType(linesearch, SNESLINESEARCHL2);
 
             //  Direct LU on the local system, with the fill-reducing ordering of PETSc's PCLU
             //  default (nested dissection). PCFactorSetReuseOrdering keeps the ordering across
             //  factorizations, since the sparsity pattern does not change between steps.
             KSP ksp;
-            SNESGetKSP(snes_, &ksp);
+            FALL_N_PETSC_CHECK(SNESGetKSP(snes_, &ksp));
             KSPSetType(ksp, KSPPREONLY);
             PC pc;
-            KSPGetPC(ksp, &pc);
+            FALL_N_PETSC_CHECK(KSPGetPC(ksp, &pc));
             PCSetType(pc, PCLU);
-            PCFactorSetReuseOrdering(pc, PETSC_TRUE);
+            FALL_N_PETSC_CHECK(PCFactorSetReuseOrdering(pc, PETSC_TRUE));
         }
-        SNESSetFromOptions(snes_);
+        FALL_N_PETSC_CHECK(SNESSetFromOptions(snes_));
     }
 
     /// Builds the model and loads it from zero to the imposed values: the first solve_step.
@@ -1986,15 +1989,15 @@ private:
 
         // 6. Keep the target imposed vector and ramp to it from zero.
         Vec target;
-        VecDuplicate(model_->prescribed(), &target);
-        VecCopy(model_->prescribed(), target);
+        FALL_N_PETSC_CHECK(VecDuplicate(model_->prescribed(), &target));
+        FALL_N_PETSC_CHECK(VecCopy(model_->prescribed(), target));
         const int N = options_.first.count;
         const int first_bisections = options_.first.max_bisections;
 
         // Size of the target and ramp settings, logged once at debug level.
         {
             PetscReal tnorm;
-            VecNorm(target, NORM_INFINITY, &tnorm);
+            FALL_N_PETSC_CHECK(VecNorm(target, NORM_INFINITY, &tnorm));
             util::debug("fe2::ContinuumLocal", "[first_solve] target ||imposed||_inf = {:.6e}",
                         tnorm);
             util::debug("fe2::ContinuumLocal",
@@ -2003,9 +2006,9 @@ private:
         }
 
         Vec imp_zero;
-        VecDuplicate(model_->prescribed(), &imp_zero);
-        VecSet(imp_zero, 0.0);
-        VecCopy(imp_zero, model_->prescribed());
+        FALL_N_PETSC_CHECK(VecDuplicate(model_->prescribed(), &imp_zero));
+        FALL_N_PETSC_CHECK(VecSet(imp_zero, 0.0));
+        FALL_N_PETSC_CHECK(VecCopy(imp_zero, model_->prescribed()));
 
         const bool use_adaptive = substep_ == Substep::always || first_bisections > 0;
         RampResult adaptive_stats{};
@@ -2042,8 +2045,8 @@ private:
             for (int k = 1; k <= N; ++k) {
                 const double p = static_cast<double>(k) / static_cast<double>(N);
 
-                VecCopy(target, model_->prescribed());
-                VecScale(model_->prescribed(), p);
+                FALL_N_PETSC_CHECK(VecCopy(target, model_->prescribed()));
+                FALL_N_PETSC_CHECK(VecScale(model_->prescribed(), p));
 
                 const auto engine_result = solve_imposed_state_(p);
                 const SNESConvergedReason reason = engine_result.reason;
@@ -2073,8 +2076,8 @@ private:
             }
         }
 
-        VecDestroy(&target);
-        VecDestroy(&imp_zero);
+        FALL_N_PETSC_CHECK(VecDestroy(&target));
+        FALL_N_PETSC_CHECK(VecDestroy(&imp_zero));
         model_ready_ = true;
 
         const auto crack_counts = count_cracks_();
@@ -2132,12 +2135,12 @@ private:
         reseed_engine_ = true;
 
         // Keep the imposed vector of the start of the step, then write the target one.
-        VecCopy(model_->prescribed(), imp_work_);
+        FALL_N_PETSC_CHECK(VecCopy(model_->prescribed(), imp_work_));
 
         write_imposed_values();
 
         // Keep U_ of the start of the step for the rollback.
-        VecCopy(U_, U_work_);
+        FALL_N_PETSC_CHECK(VecCopy(U_, U_work_));
 
         // The solve starts from the current U_, not from zero.
         const auto engine_result = solve_imposed_state_(1.0);
@@ -2160,8 +2163,9 @@ private:
                 sync();
             failure_streak_ = 0;
         } else {
-            VecCopy(U_work_, U_);                     // solution of the start of the step
-            VecCopy(imp_work_, model_->prescribed()); // imposed vector of the start of the step
+            FALL_N_PETSC_CHECK(VecCopy(U_work_, U_)); // solution of the start of the step
+            FALL_N_PETSC_CHECK(VecCopy(
+                imp_work_, model_->prescribed())); // imposed vector of the start of the step
             revert();
             reseed_engine_ = true; // U_ rolled back: restart the regularized driver
 
@@ -2219,15 +2223,15 @@ private:
 
         // 1. Imposed values of the start of the step.
         Vec imp_prev;
-        VecDuplicate(model_->prescribed(), &imp_prev);
-        VecCopy(model_->prescribed(), imp_prev);
+        FALL_N_PETSC_CHECK(VecDuplicate(model_->prescribed(), &imp_prev));
+        FALL_N_PETSC_CHECK(VecCopy(model_->prescribed(), imp_prev));
 
         // 2. Imposed values of the target.
         write_imposed_values();
 
         Vec imp_target;
-        VecDuplicate(model_->prescribed(), &imp_target);
-        VecCopy(model_->prescribed(), imp_target);
+        FALL_N_PETSC_CHECK(VecDuplicate(model_->prescribed(), &imp_target));
+        FALL_N_PETSC_CHECK(VecCopy(model_->prescribed(), imp_target));
         const auto stats =
             solve_rescued_ramp_(imp_prev, imp_target, std::clamp(last_good_frac_, 1.0e-12, 1.0),
                                 options_.substep.max_cuts, options_.substep.max_steps, true);
@@ -2244,8 +2248,8 @@ private:
             }
         }
 
-        VecDestroy(&imp_prev);
-        VecDestroy(&imp_target);
+        FALL_N_PETSC_CHECK(VecDestroy(&imp_prev));
+        FALL_N_PETSC_CHECK(VecDestroy(&imp_target));
 
         const auto crack_counts = count_cracks_();
         auto result = extract_results(stats.converged);
@@ -2286,11 +2290,11 @@ private:
         // Largest |u| of the model's displacement vector.
         const PetscScalar* arr;
         PetscInt n;
-        VecGetLocalSize(model_->displacement(), &n);
-        VecGetArrayRead(model_->displacement(), &arr);
+        FALL_N_PETSC_CHECK(VecGetLocalSize(model_->displacement(), &n));
+        FALL_N_PETSC_CHECK(VecGetArrayRead(model_->displacement(), &arr));
         for (PetscInt i = 0; i < n; ++i)
             result.max_displacement = std::max(result.max_displacement, std::abs(arr[i]));
-        VecRestoreArrayRead(model_->displacement(), &arr);
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(model_->displacement(), &arr));
 
         // Unweighted point means of stress and strain, and the largest von Mises stress.
         Eigen::Vector<double, 6> sum_stress = Eigen::Vector<double, 6>::Zero();
@@ -2300,10 +2304,10 @@ private:
         {
             DM dm = model_->dm();
             Vec u_local;
-            DMGetLocalVector(dm, &u_local);
-            VecSet(u_local, 0.0);
-            DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local);
-            VecAXPY(u_local, 1.0, model_->prescribed());
+            FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+            FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+            FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local));
+            FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
             for (auto& elem : model_->elements()) {
                 for (const auto& snap : elem.point_snapshots(u_local)) {
@@ -2320,7 +2324,7 @@ private:
                 }
             }
 
-            DMRestoreLocalVector(dm, &u_local);
+            FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
         }
 
         if (result.num_points > 0) {
@@ -2387,10 +2391,10 @@ public:
 
         DM dm = model_->dm();
         Vec u_local;
-        DMGetLocalVector(dm, &u_local);
-        VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model_->prescribed());
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
         const int nz = sub_->grid.num_cells_z;
         const std::size_t num_bars = sub_->rebar_diameters.size();
@@ -2407,7 +2411,7 @@ public:
             }
         }
 
-        DMRestoreLocalVector(dm, &u_local);
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
         return bar_strains;
     }
 };

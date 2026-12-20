@@ -22,6 +22,7 @@
 #include <petscmat.h>
 #include <petscvec.h>
 
+#include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/dof.hh>
 #include <fall_n/util/log.hh>
 
@@ -368,11 +369,11 @@ inline void add_force(const std::vector<Tie>& couplings,
 
     PetscSection local_section = nullptr;
     ISLocalToGlobalMapping ltog = nullptr;
-    DMGetLocalSection(dm, &local_section);
-    DMGetLocalToGlobalMapping(dm, &ltog);
+    FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &local_section));
+    FALL_N_PETSC_CHECK(DMGetLocalToGlobalMapping(dm, &ltog));
 
     const PetscScalar* u_arr = nullptr;
-    VecGetArrayRead(u_local, &u_arr);
+    FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_arr));
 
     for (const auto& pc : couplings) {
         const auto gap = penalty_coupling_gap(pc, local_section, u_arr);
@@ -382,7 +383,7 @@ inline void add_force(const std::vector<Tie>& couplings,
             const PetscInt r_global = petsc::global_dof(local_section, ltog, pc.bar_id, d);
             if (r_global >= 0) {
                 const PetscScalar value = response.force;
-                VecSetValues(residual_global, 1, &r_global, &value, ADD_VALUES);
+                FALL_N_PETSC_CHECK(VecSetValues(residual_global, 1, &r_global, &value, ADD_VALUES));
             }
 
             for (const auto& [sp, Ni] : pc.weights) {
@@ -391,12 +392,12 @@ inline void add_force(const std::vector<Tie>& couplings,
                     continue;
                 }
                 const PetscScalar value = -Ni * response.force;
-                VecSetValues(residual_global, 1, &h_global, &value, ADD_VALUES);
+                FALL_N_PETSC_CHECK(VecSetValues(residual_global, 1, &h_global, &value, ADD_VALUES));
             }
         }
     }
 
-    VecRestoreArrayRead(u_local, &u_arr);
+    FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_arr));
 }
 
 /// Adds the forces of bar-to-host ties with the linear penalty f = α g to a global residual.
@@ -435,11 +436,11 @@ inline void add_stiffness(const std::vector<Tie>& couplings,
 
     PetscSection local_section = nullptr;
     ISLocalToGlobalMapping ltog = nullptr;
-    DMGetLocalSection(dm, &local_section);
-    DMGetLocalToGlobalMapping(dm, &ltog);
+    FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &local_section));
+    FALL_N_PETSC_CHECK(DMGetLocalToGlobalMapping(dm, &ltog));
 
     const PetscScalar* u_arr = nullptr;
-    VecGetArrayRead(u_local, &u_arr);
+    FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_arr));
 
     for (const auto& pc : couplings) {
         const auto gap = penalty_coupling_gap(pc, local_section, u_arr);
@@ -448,7 +449,8 @@ inline void add_stiffness(const std::vector<Tie>& couplings,
             const PetscInt r_global = petsc::global_dof(local_section, ltog, pc.bar_id, d);
             if (r_global >= 0) {
                 const PetscScalar value = response.tangent;
-                MatSetValues(jacobian, 1, &r_global, 1, &r_global, &value, ADD_VALUES);
+                FALL_N_PETSC_CHECK(
+                    MatSetValues(jacobian, 1, &r_global, 1, &r_global, &value, ADD_VALUES));
             }
         }
 
@@ -461,8 +463,10 @@ inline void add_stiffness(const std::vector<Tie>& couplings,
                 }
                 const auto response = law.evaluate(gap[static_cast<std::size_t>(d)], alpha);
                 const PetscScalar value = -response.tangent * Ni;
-                MatSetValues(jacobian, 1, &r_global, 1, &h_global, &value, ADD_VALUES);
-                MatSetValues(jacobian, 1, &h_global, 1, &r_global, &value, ADD_VALUES);
+                FALL_N_PETSC_CHECK(
+                    MatSetValues(jacobian, 1, &r_global, 1, &h_global, &value, ADD_VALUES));
+                FALL_N_PETSC_CHECK(
+                    MatSetValues(jacobian, 1, &h_global, 1, &r_global, &value, ADD_VALUES));
             }
         }
 
@@ -476,13 +480,14 @@ inline void add_stiffness(const std::vector<Tie>& couplings,
                         continue;
                     }
                     const PetscScalar value = response.tangent * Ni * Nj;
-                    MatSetValues(jacobian, 1, &row, 1, &col, &value, ADD_VALUES);
+                    FALL_N_PETSC_CHECK(
+                        MatSetValues(jacobian, 1, &row, 1, &col, &value, ADD_VALUES));
                 }
             }
         }
     }
 
-    VecRestoreArrayRead(u_local, &u_arr);
+    FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_arr));
 }
 
 /// Adds the tangent of bar-to-host ties with the linear penalty to a global Jacobian.
@@ -497,15 +502,16 @@ inline void add_stiffness(const std::vector<Tie>& couplings, double alpha, Mat j
 
     PetscSection local_section = nullptr;
     ISLocalToGlobalMapping ltog = nullptr;
-    DMGetLocalSection(dm, &local_section);
-    DMGetLocalToGlobalMapping(dm, &ltog);
+    FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &local_section));
+    FALL_N_PETSC_CHECK(DMGetLocalToGlobalMapping(dm, &ltog));
 
     for (const auto& pc : couplings) {
         for (int d = 0; d < 3; ++d) {
             const PetscInt r_global = petsc::global_dof(local_section, ltog, pc.bar_id, d);
             if (r_global >= 0) {
                 const PetscScalar value = alpha;
-                MatSetValues(jacobian, 1, &r_global, 1, &r_global, &value, ADD_VALUES);
+                FALL_N_PETSC_CHECK(
+                    MatSetValues(jacobian, 1, &r_global, 1, &r_global, &value, ADD_VALUES));
             }
         }
 
@@ -517,8 +523,10 @@ inline void add_stiffness(const std::vector<Tie>& couplings, double alpha, Mat j
                     continue;
                 }
                 const PetscScalar value = -alpha * Ni;
-                MatSetValues(jacobian, 1, &r_global, 1, &h_global, &value, ADD_VALUES);
-                MatSetValues(jacobian, 1, &h_global, 1, &r_global, &value, ADD_VALUES);
+                FALL_N_PETSC_CHECK(
+                    MatSetValues(jacobian, 1, &r_global, 1, &h_global, &value, ADD_VALUES));
+                FALL_N_PETSC_CHECK(
+                    MatSetValues(jacobian, 1, &h_global, 1, &r_global, &value, ADD_VALUES));
             }
         }
 
@@ -531,7 +539,8 @@ inline void add_stiffness(const std::vector<Tie>& couplings, double alpha, Mat j
                         continue;
                     }
                     const PetscScalar value = alpha * Ni * Nj;
-                    MatSetValues(jacobian, 1, &row, 1, &col, &value, ADD_VALUES);
+                    FALL_N_PETSC_CHECK(
+                        MatSetValues(jacobian, 1, &row, 1, &col, &value, ADD_VALUES));
                 }
             }
         }
@@ -699,20 +708,20 @@ public:
 
         Vec residual_global = nullptr;
         Vec coupling_local = nullptr;
-        DMGetGlobalVector(dm, &residual_global);
-        DMGetLocalVector(dm, &coupling_local);
-        VecSet(residual_global, 0.0);
-        VecSet(coupling_local, 0.0);
+        FALL_N_PETSC_CHECK(DMGetGlobalVector(dm, &residual_global));
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &coupling_local));
+        FALL_N_PETSC_CHECK(VecSet(residual_global, 0.0));
+        FALL_N_PETSC_CHECK(VecSet(coupling_local, 0.0));
 
         add_internal_force(u_local, residual_global, dm);
 
-        VecAssemblyBegin(residual_global);
-        VecAssemblyEnd(residual_global);
-        DMGlobalToLocal(dm, residual_global, INSERT_VALUES, coupling_local);
-        VecAXPY(residual_local, 1.0, coupling_local);
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(residual_global));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(residual_global));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, residual_global, INSERT_VALUES, coupling_local));
+        FALL_N_PETSC_CHECK(VecAXPY(residual_local, 1.0, coupling_local));
 
-        DMRestoreGlobalVector(dm, &residual_global);
-        DMRestoreLocalVector(dm, &coupling_local);
+        FALL_N_PETSC_CHECK(DMRestoreGlobalVector(dm, &residual_global));
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &coupling_local));
     }
 
     /// Adds the tie tangent at the displacement u_local to a global Jacobian matrix.
@@ -792,11 +801,11 @@ add_force(const std::vector<DofPair>& ties, double alpha, Vec u_local, Vec resid
 
     PetscSection local_section = nullptr;
     ISLocalToGlobalMapping ltog = nullptr;
-    DMGetLocalSection(dm, &local_section);
-    DMGetLocalToGlobalMapping(dm, &ltog);
+    FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &local_section));
+    FALL_N_PETSC_CHECK(DMGetLocalToGlobalMapping(dm, &ltog));
 
     const PetscScalar* u_arr = nullptr;
-    VecGetArrayRead(u_local, &u_arr);
+    FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_arr));
 
     for (const auto& tie : ties) {
         const double gap = tie_gap(tie, local_section, u_arr);
@@ -807,15 +816,16 @@ add_force(const std::vector<DofPair>& ties, double alpha, Vec u_local, Vec resid
 
         if (slave_global >= 0) {
             const PetscScalar value = alpha * gap;
-            VecSetValues(residual_global, 1, &slave_global, &value, ADD_VALUES);
+            FALL_N_PETSC_CHECK(VecSetValues(residual_global, 1, &slave_global, &value, ADD_VALUES));
         }
         if (anchor_global >= 0) {
             const PetscScalar value = -alpha * gap;
-            VecSetValues(residual_global, 1, &anchor_global, &value, ADD_VALUES);
+            FALL_N_PETSC_CHECK(
+                VecSetValues(residual_global, 1, &anchor_global, &value, ADD_VALUES));
         }
     }
 
-    VecRestoreArrayRead(u_local, &u_arr);
+    FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_arr));
 }
 
 /// Adds the tangent of DOF ties to a global Jacobian: α at (slave, slave) and (anchor, anchor),
@@ -837,8 +847,8 @@ inline void add_stiffness(const std::vector<DofPair>& ties, double alpha, Mat ja
 
     PetscSection local_section = nullptr;
     ISLocalToGlobalMapping ltog = nullptr;
-    DMGetLocalSection(dm, &local_section);
-    DMGetLocalToGlobalMapping(dm, &ltog);
+    FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &local_section));
+    FALL_N_PETSC_CHECK(DMGetLocalToGlobalMapping(dm, &ltog));
 
     for (const auto& tie : ties) {
         const PetscInt anchor_global =
@@ -851,10 +861,14 @@ inline void add_stiffness(const std::vector<DofPair>& ties, double alpha, Mat ja
 
         const PetscScalar diag = alpha;
         const PetscScalar offdiag = -alpha;
-        MatSetValues(jacobian, 1, &slave_global, 1, &slave_global, &diag, ADD_VALUES);
-        MatSetValues(jacobian, 1, &anchor_global, 1, &anchor_global, &diag, ADD_VALUES);
-        MatSetValues(jacobian, 1, &slave_global, 1, &anchor_global, &offdiag, ADD_VALUES);
-        MatSetValues(jacobian, 1, &anchor_global, 1, &slave_global, &offdiag, ADD_VALUES);
+        FALL_N_PETSC_CHECK(
+            MatSetValues(jacobian, 1, &slave_global, 1, &slave_global, &diag, ADD_VALUES));
+        FALL_N_PETSC_CHECK(
+            MatSetValues(jacobian, 1, &anchor_global, 1, &anchor_global, &diag, ADD_VALUES));
+        FALL_N_PETSC_CHECK(
+            MatSetValues(jacobian, 1, &slave_global, 1, &anchor_global, &offdiag, ADD_VALUES));
+        FALL_N_PETSC_CHECK(
+            MatSetValues(jacobian, 1, &anchor_global, 1, &slave_global, &offdiag, ADD_VALUES));
     }
 }
 

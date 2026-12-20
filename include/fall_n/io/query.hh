@@ -17,6 +17,8 @@
 #include <petsc.h>
 #include <Eigen/Dense>
 
+#include <fall_n/petsc/check.hh>
+
 namespace fall_n::io {
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -42,13 +44,13 @@ Eigen::Vector3d translation(const ModelType& model, std::size_t node_id)
     const auto dofs = node.dofs();
 
     const PetscScalar* values = nullptr;
-    VecGetArrayRead(model.displacement(), &values);
+    FALL_N_PETSC_CHECK(VecGetArrayRead(model.displacement(), &values));
 
     Eigen::Vector3d u = Eigen::Vector3d::Zero();
     for (std::size_t d = 0; d < 3 && d < dofs.size(); ++d)
         u[static_cast<Eigen::Index>(d)] = values[dofs[d]];
 
-    VecRestoreArrayRead(model.displacement(), &values);
+    FALL_N_PETSC_CHECK(VecRestoreArrayRead(model.displacement(), &values));
     return u;
 }
 
@@ -77,7 +79,7 @@ double nodal_dof_value(const ModelType& model, Vec vec, std::size_t node_id, std
 
     PetscScalar val;
     PetscInt idx = dofs[dof];
-    VecGetValues(vec, 1, &idx, &val);
+    FALL_N_PETSC_CHECK(VecGetValues(vec, 1, &idx, &val));
     return static_cast<double>(val);
 }
 

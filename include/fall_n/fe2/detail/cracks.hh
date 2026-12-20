@@ -15,6 +15,7 @@
 
 #include <petsc.h>
 
+#include <fall_n/petsc/check.hh>
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/mat/CrackRecord.hh>
 
@@ -48,8 +49,7 @@ public:
     /// below the threshold too, is kept in CrackSnapshot::cracks with the position and the
     /// interpolated displacement of its integration point. Positions are matched by a running
     /// index over the continuum cells, which come before the reinforcement cells
-    /// (sub.rebar_range); points of reinforcement cells receive no position. Known limitation:
-    /// the PETSc return codes are not checked.
+    /// (sub.rebar_range); points of reinforcement cells receive no position.
     ///
     /// \param model              local model; its elements are queried, not changed
     /// \param sub                block of the model, for the range of the reinforcement cells
@@ -69,10 +69,10 @@ public:
 
         DM dm = model.dm();
         Vec u_local;
-        DMGetLocalVector(dm, &u_local);
-        VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, displacement, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model.prescribed());
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, displacement, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model.prescribed()));
 
         auto& domain = model.domain();
         const std::size_t rebar_first =
@@ -81,7 +81,7 @@ public:
         std::vector<GaussInfo> gp_info;
         if (retain_detail) {
             const PetscScalar* u_arr;
-            VecGetArrayRead(u_local, &u_arr);
+            FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_arr));
 
             for (std::size_t ei = 0; ei < rebar_first; ++ei) {
                 auto& geom = domain.cells()[ei];
@@ -104,7 +104,7 @@ public:
                     gp_info.push_back({pos, disp});
                 }
             }
-            VecRestoreArrayRead(u_local, &u_arr);
+            FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_arr));
         }
 
         std::size_t flat_gp = 0;
@@ -158,7 +158,7 @@ public:
             }
         }
 
-        DMRestoreLocalVector(dm, &u_local);
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
         return state;
     }
 };

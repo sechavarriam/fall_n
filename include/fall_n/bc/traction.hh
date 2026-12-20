@@ -18,6 +18,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include <fall_n/petsc/check.hh>
 #include <fall_n/Error.hh>
 #include <fall_n/mesh/Cell.hh>
 
@@ -128,12 +129,13 @@ void apply_traction(std::span<fall_n::mesh::Cell<dim>> surface_elements,
             }
         }
 
-        VecSetValuesLocal(nodal_forces_local, static_cast<PetscInt>(dof_indices.size()),
-                          dof_indices.data(), f_e.data(), ADD_VALUES);
+        FALL_N_PETSC_CHECK(VecSetValuesLocal(nodal_forces_local,
+                                             static_cast<PetscInt>(dof_indices.size()),
+                                             dof_indices.data(), f_e.data(), ADD_VALUES));
     }
 
-    VecAssemblyBegin(nodal_forces_local);
-    VecAssemblyEnd(nodal_forces_local);
+    FALL_N_PETSC_CHECK(VecAssemblyBegin(nodal_forces_local));
+    FALL_N_PETSC_CHECK(VecAssemblyEnd(nodal_forces_local));
 }
 
 } // namespace fall_n::bc

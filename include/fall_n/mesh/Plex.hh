@@ -172,12 +172,13 @@ public:
     Plex(Plex&& other) noexcept : dm(other.dm) { other.dm = nullptr; }
 
     /// Destroys the DM of this object, then takes over the DM of other and leaves other
-    /// without a DM. Self-assignment does nothing.
+    /// without a DM. Self-assignment does nothing. The code of DMDestroy is discarded, because
+    /// the assignment cannot throw.
     Plex& operator=(Plex&& other) noexcept
     {
         if (this != &other) {
             if (dm != nullptr)
-                DMDestroy(&dm);
+                static_cast<void>(DMDestroy(&dm));
             dm = other.dm;
             other.dm = nullptr;
         }
@@ -189,13 +190,14 @@ public:
     /// Not copyable: two owners of one DM handle would destroy it twice.
     Plex& operator=(const Plex&) = delete;
 
-    /// Destroys the DM if this object holds one.
+    /// Destroys the DM if this object holds one. The code of DMDestroy is discarded, because a
+    /// destructor cannot throw.
     ///
     /// \pre PetscFinalize has not run while a DM is held (not checked)
     ~Plex()
     {
         if (dm != nullptr)
-            DMDestroy(&dm);
+            static_cast<void>(DMDestroy(&dm));
     }
 };
 

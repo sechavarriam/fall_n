@@ -15,6 +15,8 @@
 #include <optional>
 #include <petsc.h>
 
+#include <fall_n/petsc/check.hh>
+
 namespace fall_n::solve {
 
 /// Callable that fills the damping matrix: damping(M, K, C) writes C from M and K.
@@ -106,10 +108,10 @@ struct Rayleigh {
     void operator()(Mat M, Mat K, Mat C) const
     {
         // C = a₁ K
-        MatCopy(K, C, DIFFERENT_NONZERO_PATTERN);
-        MatScale(C, beta_K);
+        FALL_N_PETSC_CHECK(MatCopy(K, C, DIFFERENT_NONZERO_PATTERN));
+        FALL_N_PETSC_CHECK(MatScale(C, beta_K));
         // C += a₀ M
-        MatAXPY(C, alpha_M, M, SAME_NONZERO_PATTERN);
+        FALL_N_PETSC_CHECK(MatAXPY(C, alpha_M, M, SAME_NONZERO_PATTERN));
     }
 
     /// Memberwise equality.
@@ -123,8 +125,8 @@ struct Rayleigh {
 inline Damping mass_proportional(double alpha_M)
 {
     return [=](Mat M, Mat /*K*/, Mat C) {
-        MatCopy(M, C, DIFFERENT_NONZERO_PATTERN);
-        MatScale(C, alpha_M);
+        FALL_N_PETSC_CHECK(MatCopy(M, C, DIFFERENT_NONZERO_PATTERN));
+        FALL_N_PETSC_CHECK(MatScale(C, alpha_M));
     };
 }
 
@@ -135,8 +137,8 @@ inline Damping mass_proportional(double alpha_M)
 inline Damping stiffness_proportional(double beta_K)
 {
     return [=](Mat /*M*/, Mat K, Mat C) {
-        MatCopy(K, C, DIFFERENT_NONZERO_PATTERN);
-        MatScale(C, beta_K);
+        FALL_N_PETSC_CHECK(MatCopy(K, C, DIFFERENT_NONZERO_PATTERN));
+        FALL_N_PETSC_CHECK(MatScale(C, beta_K));
     };
 }
 

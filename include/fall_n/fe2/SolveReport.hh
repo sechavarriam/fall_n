@@ -20,6 +20,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include <fall_n/petsc/check.hh>
 #include <fall_n/fe2/Coordinator.hh> // LocalDomain
 #include <fall_n/rc/BondSlip.hh>
 
@@ -314,23 +315,24 @@ public:
 
         // Snapshot of the full prescribed displacement vector.
         Vec u_full;
-        VecDuplicate(M.prescribed(), &u_full);
-        VecCopy(M.prescribed(), u_full);
+        FALL_N_PETSC_CHECK(VecDuplicate(M.prescribed(), &u_full));
+        FALL_N_PETSC_CHECK(VecCopy(M.prescribed(), u_full));
 
         constexpr int NUM_STEPS = 20;
         constexpr int MAX_BISECT = 8;
 
         auto displacement_scheme =
             solve::make_control([&u_full](double p, Vec /*f_full*/, Vec f_ext, auto* model) {
-                VecSet(f_ext, 0.0);                   // no body forces
-                VecCopy(u_full, model->prescribed()); // restore the full prescribed values
-                VecScale(model->prescribed(), p);     // scale them to p · u_bc
+                FALL_N_PETSC_CHECK(VecSet(f_ext, 0.0)); // no body forces
+                FALL_N_PETSC_CHECK(
+                    VecCopy(u_full, model->prescribed())); // restore the full prescribed values
+                FALL_N_PETSC_CHECK(VecScale(model->prescribed(), p)); // scale them to p · u_bc
             });
 
         bool ok = nl.solve_incremental({.count = NUM_STEPS, .max_bisections = MAX_BISECT},
                                        displacement_scheme);
 
-        VecDestroy(&u_full);
+        FALL_N_PETSC_CHECK(VecDestroy(&u_full));
 
         // 5. Results.
         SolveReport result;
@@ -339,11 +341,11 @@ public:
         // Largest absolute displacement component.
         const PetscScalar* arr;
         PetscInt n;
-        VecGetLocalSize(M.displacement(), &n);
-        VecGetArrayRead(M.displacement(), &arr);
+        FALL_N_PETSC_CHECK(VecGetLocalSize(M.displacement(), &n));
+        FALL_N_PETSC_CHECK(VecGetArrayRead(M.displacement(), &arr));
         for (PetscInt i = 0; i < n; ++i)
             result.max_displacement = std::max(result.max_displacement, std::abs(arr[i]));
-        VecRestoreArrayRead(M.displacement(), &arr);
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(M.displacement(), &arr));
 
         // 6. Mean stress and strain over the material points. On a regular hex8 mesh (equal
         //    element sizes, equal quadrature weights) the unweighted mean is the volume average.
@@ -497,23 +499,23 @@ public:
         }
 
         Vec u_full;
-        VecDuplicate(M.prescribed(), &u_full);
-        VecCopy(M.prescribed(), u_full);
+        FALL_N_PETSC_CHECK(VecDuplicate(M.prescribed(), &u_full));
+        FALL_N_PETSC_CHECK(VecCopy(M.prescribed(), u_full));
 
         constexpr int NUM_STEPS = 20;
         constexpr int MAX_BISECT = 8;
 
         auto displacement_scheme =
             solve::make_control([&u_full](double p, Vec /*f_full*/, Vec f_ext, auto* model) {
-                VecSet(f_ext, 0.0);
-                VecCopy(u_full, model->prescribed());
-                VecScale(model->prescribed(), p);
+                FALL_N_PETSC_CHECK(VecSet(f_ext, 0.0));
+                FALL_N_PETSC_CHECK(VecCopy(u_full, model->prescribed()));
+                FALL_N_PETSC_CHECK(VecScale(model->prescribed(), p));
             });
 
         bool ok = nl.solve_incremental({.count = NUM_STEPS, .max_bisections = MAX_BISECT},
                                        displacement_scheme);
 
-        VecDestroy(&u_full);
+        FALL_N_PETSC_CHECK(VecDestroy(&u_full));
 
         // 6. Results from face reactions: the elements are type-erased Element objects
         //    that do not expose material_points().
@@ -524,20 +526,20 @@ public:
         // Largest absolute displacement component.
         const PetscScalar* arr;
         PetscInt n;
-        VecGetLocalSize(M.displacement(), &n);
-        VecGetArrayRead(M.displacement(), &arr);
+        FALL_N_PETSC_CHECK(VecGetLocalSize(M.displacement(), &n));
+        FALL_N_PETSC_CHECK(VecGetArrayRead(M.displacement(), &arr));
         for (PetscInt i = 0; i < n; ++i)
             result.max_displacement = std::max(result.max_displacement, std::abs(arr[i]));
-        VecRestoreArrayRead(M.displacement(), &arr);
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(M.displacement(), &arr));
 
         // Internal forces of the elements at the final state.
         Vec f_int;
-        VecDuplicate(M.displacement(), &f_int);
-        VecSet(f_int, 0.0);
+        FALL_N_PETSC_CHECK(VecDuplicate(M.displacement(), &f_int));
+        FALL_N_PETSC_CHECK(VecSet(f_int, 0.0));
         for (auto& elem : M.elements())
             elem.add_internal_force(M.displacement(), f_int);
-        VecAssemblyBegin(f_int);
-        VecAssemblyEnd(f_int);
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(f_int));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(f_int));
 
         // Reaction: sum of the internal forces over the nodes of face B (z = length).
         Eigen::Vector3d reaction = Eigen::Vector3d::Zero();
@@ -547,11 +549,11 @@ public:
             PetscScalar vals[3];
             PetscInt idx[3] = {static_cast<PetscInt>(dofs[0]), static_cast<PetscInt>(dofs[1]),
                                static_cast<PetscInt>(dofs[2])};
-            VecGetValues(f_int, 3, idx, vals);
+            FALL_N_PETSC_CHECK(VecGetValues(f_int, 3, idx, vals));
             reaction += Eigen::Vector3d{vals[0], vals[1], vals[2]};
         }
 
-        VecDestroy(&f_int);
+        FALL_N_PETSC_CHECK(VecDestroy(&f_int));
 
         // Secant ratios from the reaction: mean stress ≈ R / A and mean strain ≈ ū / L, with ū
         // the mean prescribed displacement of the face-B nodes (bc_b), A = width · height and

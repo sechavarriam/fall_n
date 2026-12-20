@@ -191,7 +191,8 @@ private:
     {
         ensure_dof_cache();
         vector_type u_e = vector_type::Zero();
-        VecGetValues(u_local, static_cast<PetscInt>(num_dofs), dof_indices_.data(), u_e.data());
+        FALL_N_PETSC_CHECK(VecGetValues(u_local, static_cast<PetscInt>(num_dofs),
+                                        dof_indices_.data(), u_e.data()));
         return u_e;
     }
 
@@ -406,8 +407,8 @@ public:
         }
 
         ensure_dof_cache();
-        VecSetValues(f_local, static_cast<PetscInt>(num_dofs), dof_indices_.data(), f_e.data(),
-                     ADD_VALUES);
+        FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(num_dofs),
+                                        dof_indices_.data(), f_e.data(), ADD_VALUES));
     }
 
     /// Internal force f = Σ_g A σ_g dV_g Bᵀ for the element displacements u_e_dyn [F].

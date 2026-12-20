@@ -21,6 +21,7 @@
 
 #include <petscvec.h>
 
+#include <fall_n/petsc/check.hh>
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/FailureCriterion.hh>
@@ -80,7 +81,7 @@ auto pause_on_displacement(double u_max)
             return StepVerdict::proceed; // fires once
 
         PetscReal norm_inf;
-        VecNorm(ev.displacement, NORM_INFINITY, &norm_inf);
+        FALL_N_PETSC_CHECK(VecNorm(ev.displacement, NORM_INFINITY, &norm_inf));
 
         if (norm_inf > u_max) {
             report->fired = true;
@@ -202,18 +203,18 @@ Exceedance find_exceedance(const DomainType& domain, Vec u_global, double u_thre
 
     // Scatter global → local so that the node DOF indices (local) apply.
     DM dm;
-    VecGetDM(u_global, &dm);
+    FALL_N_PETSC_CHECK(VecGetDM(u_global, &dm));
 
     Vec u_local;
-    DMGetLocalVector(dm, &u_local);
-    VecSet(u_local, 0.0);
-    DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local);
+    FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+    FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+    FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
 
     const PetscScalar* u_array;
-    VecGetArrayRead(u_local, &u_array);
+    FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_array));
 
     PetscInt vec_size;
-    VecGetLocalSize(u_local, &vec_size);
+    FALL_N_PETSC_CHECK(VecGetLocalSize(u_local, &vec_size));
 
     for (const auto& node : domain.nodes()) {
         double norm_sq = 0.0;
@@ -229,8 +230,8 @@ Exceedance find_exceedance(const DomainType& domain, Vec u_global, double u_thre
         }
     }
 
-    VecRestoreArrayRead(u_local, &u_array);
-    DMRestoreLocalVector(dm, &u_local);
+    FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_array));
+    FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
 
     // By decreasing norm
     std::sort(report.nodes.begin(), report.nodes.end(),
@@ -276,7 +277,7 @@ void inject_dynamic_state(Analysis& target, Vec u_global, Vec v_global, double t
     // Move the TS clock so that time functions (loads, ground motion) are evaluated at the
     // time of the restart.
     if (t != 0.0) {
-        TSSetTime(target.ts(), static_cast<PetscReal>(t));
+        FALL_N_PETSC_CHECK(TSSetTime(target.ts(), static_cast<PetscReal>(t)));
     }
 }
 

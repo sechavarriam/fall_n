@@ -72,20 +72,23 @@ public:
     ~Session()
     {
         if (owner_) {
-            PetscFinalize();
+            static_cast<void>(PetscFinalize());
         }
     }
 
     /// True when this session started PETSc and finalizes it on destruction.
     [[nodiscard]] bool owns_petsc() const noexcept { return owner_; }
 
-    /// True while PETSc is initialized and not yet finalized, whoever started it.
+    /// True while PETSc is initialized and not yet finalized, whoever started it; false also
+    /// when PetscInitialized or PetscFinalized fails.
     [[nodiscard]] static bool running() noexcept
     {
         PetscBool initialized = PETSC_FALSE;
         PetscBool finalized = PETSC_FALSE;
-        PetscInitialized(&initialized);
-        PetscFinalized(&finalized);
+        if (PetscInitialized(&initialized) != PETSC_SUCCESS ||
+            PetscFinalized(&finalized) != PETSC_SUCCESS) {
+            return false;
+        }
         return initialized == PETSC_TRUE && finalized == PETSC_FALSE;
     }
 

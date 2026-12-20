@@ -38,6 +38,7 @@
 #include <fall_n/rc/sections.hh>
 #include <fall_n/solve/Control.hh>
 #include <fall_n/petsc/Session.hh>
+#include <fall_n/petsc/check.hh>
 
 using namespace fall_n;
 
@@ -133,8 +134,8 @@ bool run()
     const int total_steps = preload_steps + static_cast<int>(history.size()) - 1;
     const double p_preload = static_cast<double>(preload_steps) / total_steps;
     auto loading = solve::make_control([&](double p, Vec f_full, Vec f_ext, ColumnModel* column) {
-        VecCopy(f_full, f_ext);
-        VecScale(f_ext, std::min(p / p_preload, 1.0));
+        FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
+        FALL_N_PETSC_CHECK(VecScale(f_ext, std::min(p / p_preload, 1.0)));
         const double q = std::max(p - p_preload, 0.0) / (1.0 - p_preload);
         column->set_prescribed(top, 0, bc::sampled_displacement(q, history));
     });

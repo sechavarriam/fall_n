@@ -12,14 +12,16 @@
 
 #include <petsc.h>
 
+#include <fall_n/petsc/check.hh>
+
 namespace fall_n::fe2::detail {
 
 /// Synchronize, commit and revert operations on the state of a local model.
 ///
 /// The total displacement of the model is the solver vector of the free DOFs scattered to a
 /// local (ghosted) vector plus the vector of imposed values, u = u_free + u_imposed. The class
-/// holds two non-owning handles and is cheap to build for each call. Known limitation: the
-/// PETSc return codes are not checked.
+/// holds two non-owning handles and is cheap to build for each call. A failed PETSc call throws
+/// petsc::Error.
 ///
 /// \tparam ModelType  model with dm() (a DM), prescribed() and displacement() (Vec of the DM's
 ///                 local layout), commit(Vec) and revert(), as fall_n::Model
@@ -46,14 +48,14 @@ class StateOps {
         DM dm = model_->dm();
 
         Vec u_local;
-        DMGetLocalVector(dm, &u_local);
-        VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, displacement_, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model_->prescribed());
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, displacement_, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
         std::forward<Fn>(fn)(u_local);
 
-        DMRestoreLocalVector(dm, &u_local);
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
     }
 
 public:
@@ -74,7 +76,8 @@ public:
     /// The material histories do not change. Does nothing without a model or solver vector.
     void sync() const
     {
-        with_total_u_([&](Vec u_local) { VecCopy(u_local, model_->displacement()); });
+        with_total_u_(
+            [&](Vec u_local) { FALL_N_PETSC_CHECK(VecCopy(u_local, model_->displacement())); });
     }
 
     /// Commits every element at the total displacement (Model::commit) and then synchronizes as
@@ -86,7 +89,7 @@ public:
     {
         with_total_u_([&](Vec u_local) {
             model_->commit(u_local);
-            VecCopy(u_local, model_->displacement());
+            FALL_N_PETSC_CHECK(VecCopy(u_local, model_->displacement()));
         });
     }
 

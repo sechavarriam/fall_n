@@ -30,6 +30,7 @@
 
 #include <Eigen/Dense>
 
+#include <fall_n/petsc/check.hh>
 #include <fall_n/Error.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/solve/Profile.hh>
@@ -743,8 +744,8 @@ public:
                 // interpolated between start and target at the load parameter p ∈ [0, 1].
                 auto scheme = solve::make_control(
                     [this, start, target](double p, Vec f_full, Vec f_ext, model_type* model) {
-                        VecCopy(f_full, f_ext);
-                        VecScale(f_ext, 0.0);
+                        FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
+                        FALL_N_PETSC_CHECK(VecScale(f_ext, 0.0));
                         (void)model;
                         const auto boundary = interpolate_boundary_(start, target, p);
                         if (!this->write_boundary(boundary)) {
@@ -1390,9 +1391,9 @@ private:
         };
 
         PetscInt local_size = 0;
-        VecGetLocalSize(model_->displacement(), &local_size);
+        FALL_N_PETSC_CHECK(VecGetLocalSize(model_->displacement(), &local_size));
         const PetscScalar* u_arr = nullptr;
-        VecGetArrayRead(model_->displacement(), &u_arr);
+        FALL_N_PETSC_CHECK(VecGetArrayRead(model_->displacement(), &u_arr));
 
         // Index of the cell along one axis that contains `value`, by a scan of the cell ends
         // with a tolerance of 1e-12 m; clamped to the first and the last cell.
@@ -1596,7 +1597,7 @@ private:
         tube_grid->GetCellData()->AddArray(slip_valid_arr);
         tube_grid->GetCellData()->AddArray(site_arr);
         tube_grid->GetCellData()->AddArray(parent_arr);
-        VecRestoreArrayRead(model_->displacement(), &u_arr);
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(model_->displacement(), &u_arr));
         io::vtk::write_grid(tube_grid, filename);
     }
 
@@ -1956,8 +1957,9 @@ private:
             if (dofs.empty()) {
                 continue;
             }
-            VecGetValues(model_->displacement(), static_cast<PetscInt>(dofs.size()), dofs.data(),
-                         state.values[node_id].data());
+            FALL_N_PETSC_CHECK(VecGetValues(model_->displacement(),
+                                            static_cast<PetscInt>(dofs.size()), dofs.data(),
+                                            state.values[node_id].data()));
         }
         return state;
     }
@@ -2020,10 +2022,11 @@ private:
             }
         }
         if (!indices.empty()) {
-            VecSetValues(model_->displacement(), static_cast<PetscInt>(indices.size()),
-                         indices.data(), values.data(), INSERT_VALUES);
-            VecAssemblyBegin(model_->displacement());
-            VecAssemblyEnd(model_->displacement());
+            FALL_N_PETSC_CHECK(VecSetValues(model_->displacement(),
+                                            static_cast<PetscInt>(indices.size()), indices.data(),
+                                            values.data(), INSERT_VALUES));
+            FALL_N_PETSC_CHECK(VecAssemblyBegin(model_->displacement()));
+            FALL_N_PETSC_CHECK(VecAssemblyEnd(model_->displacement()));
         }
     }
 
@@ -2433,15 +2436,15 @@ private:
         }
 
         Vec f_int = nullptr;
-        VecDuplicate(model_->displacement(), &f_int);
-        VecSet(f_int, 0.0);
+        FALL_N_PETSC_CHECK(VecDuplicate(model_->displacement(), &f_int));
+        FALL_N_PETSC_CHECK(VecSet(f_int, 0.0));
 
         auto& mutable_model = const_cast<model_type&>(*model_);
         for (auto& element : mutable_model.elements()) {
             element.add_internal_force(model_->displacement(), f_int);
         }
-        VecAssemblyBegin(f_int);
-        VecAssemblyEnd(f_int);
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(f_int));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(f_int));
 
         double axial_force_mn = 0.0;
         double M_y = 0.0;
@@ -2456,7 +2459,7 @@ private:
 
             PetscScalar value_z{};
             const PetscInt iz = static_cast<PetscInt>(dofs[2]);
-            VecGetValues(f_int, 1, &iz, &value_z);
+            FALL_N_PETSC_CHECK(VecGetValues(f_int, 1, &iz, &value_z));
 
             const double x = node.coord(0);
             const double y = node.coord(1);
@@ -2467,7 +2470,7 @@ private:
             M_z += y * static_cast<double>(value_z);
         }
 
-        VecDestroy(&f_int);
+        FALL_N_PETSC_CHECK(VecDestroy(&f_int));
 
         out.resultants[0] = axial_force_mn;
         out.resultants[1] = M_y;

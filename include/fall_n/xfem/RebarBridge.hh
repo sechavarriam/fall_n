@@ -10,6 +10,7 @@
 /// kinematic hardening and a force cap) on the slip s, and a fixed or corotated axis. It acts on
 /// plane 0 only.
 
+#include <fall_n/petsc/check.hh>
 #include <fall_n/Error.hh>
 #include <fall_n/xfem/DofLayout.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
@@ -630,8 +631,8 @@ public:
         ensure_dof_cache_();
         Eigen::VectorXd u_e(dof_indices_.size());
         if (!dof_indices_.empty()) {
-            VecGetValues(u_local, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
-                         u_e.data());
+            FALL_N_PETSC_CHECK(VecGetValues(u_local, static_cast<PetscInt>(dof_indices_.size()),
+                                            dof_indices_.data(), u_e.data()));
         }
         return u_e;
     }
@@ -692,8 +693,8 @@ public:
         const auto u_e = gather(u_local);
         const auto f_e = internal_force(u_e);
         if (!dof_indices_.empty()) {
-            VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
-                         f_e.data(), ADD_VALUES);
+            FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()),
+                                            dof_indices_.data(), f_e.data(), ADD_VALUES));
         }
     }
 
@@ -705,9 +706,10 @@ public:
         if (!dof_indices_.empty()) {
             const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> K_row =
                 K_e;
-            MatSetValuesLocal(K, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
-                              static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
-                              K_row.data(), ADD_VALUES);
+            FALL_N_PETSC_CHECK(MatSetValuesLocal(K, static_cast<PetscInt>(dof_indices_.size()),
+                                                 dof_indices_.data(),
+                                                 static_cast<PetscInt>(dof_indices_.size()),
+                                                 dof_indices_.data(), K_row.data(), ADD_VALUES));
         }
     }
 
@@ -718,9 +720,10 @@ public:
         if (!dof_indices_.empty()) {
             const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> K_row =
                 K_e;
-            MatSetValuesLocal(K, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
-                              static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
-                              K_row.data(), ADD_VALUES);
+            FALL_N_PETSC_CHECK(MatSetValuesLocal(K, static_cast<PetscInt>(dof_indices_.size()),
+                                                 dof_indices_.data(),
+                                                 static_cast<PetscInt>(dof_indices_.size()),
+                                                 dof_indices_.data(), K_row.data(), ADD_VALUES));
         }
     }
 

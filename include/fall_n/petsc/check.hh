@@ -24,7 +24,9 @@ namespace fall_n::petsc::detail {
 ///
 /// The message reads "PETSc error in <file>:<line>", then "Expression: <expr>" and
 /// "Error code: <code>" on indented lines, and "Description: <text>" when
-/// `PetscErrorMessage` has a text for the code.
+/// `PetscErrorMessage` has a text for the code. The code that `PetscErrorMessage` returns is
+/// discarded: the message is built while an error is reported, and a failed lookup only leaves
+/// the description out.
 ///
 /// \param code Error code that the call returned.
 /// \param file Source file of the call, as `__FILE__` gives it. Not owned.
@@ -45,7 +47,7 @@ describe(PetscErrorCode code, const char* file, int line, const char* expr)
     msg += std::to_string(static_cast<int>(code));
 
     const char* text = nullptr;
-    PetscErrorMessage(code, &text, nullptr);
+    static_cast<void>(PetscErrorMessage(code, &text, nullptr));
     if (text) {
         msg += "\n  Description: ";
         msg += text;
@@ -256,8 +258,8 @@ guard(SNES snes, Mat jacobian, Mat preconditioner, Body&& body) noexcept
 /// \endcode
 ///
 /// \param expr Expression that returns a PetscErrorCode.
-/// \throws petsc::Error, of kind petsc, when `expr` returns a nonzero code and no exception is
-///         pending.
+/// \throws petsc::Error when `expr` returns a nonzero code and no exception is pending; its
+///         kind is ErrorKind::petsc.
 /// \note An exception kept by `petsc::guard` on this thread is raised with its own
 ///       type before the code is examined.
 

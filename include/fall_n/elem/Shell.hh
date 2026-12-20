@@ -365,7 +365,7 @@ public:
         ensure_dof_cache();
         const auto n = static_cast<PetscInt>(dof_indices_.size());
         Eigen::VectorXd u_e(n);
-        VecGetValues(u_local, n, dof_indices_.data(), u_e.data());
+        FALL_N_PETSC_CHECK(VecGetValues(u_local, n, dof_indices_.data(), u_e.data()));
         return u_e;
     }
 
@@ -459,7 +459,7 @@ public:
         ensure_dof_cache();
         const auto n = static_cast<PetscInt>(dof_indices_.size());
         Eigen::VectorXd u_e(n);
-        VecGetValues(u_petsc_local, n, dof_indices_.data(), u_e.data());
+        FALL_N_PETSC_CHECK(VecGetValues(u_petsc_local, n, dof_indices_.data(), u_e.data()));
 
         Eigen::Vector3d u_glob = Eigen::Vector3d::Zero();
         for (std::size_t i = 0; i < n_nodes; ++i) {
@@ -643,8 +643,8 @@ public:
         Eigen::VectorXd f_glob = internal_force(u_e);
 
         ensure_dof_cache();
-        VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
-                     f_glob.data(), ADD_VALUES);
+        FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()),
+                                        dof_indices_.data(), f_glob.data(), ADD_VALUES));
     }
 
     /// Adds K_T(u_e) into J_mat at the DOFs of the element.

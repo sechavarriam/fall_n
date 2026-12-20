@@ -388,11 +388,11 @@ private:
         PetscSection local_section;
         PetscInt num_dofs, offset;
 
-        DMGetLocalSection(domain_->plex.dm, &local_section);
+        FALL_N_PETSC_CHECK(DMGetLocalSection(domain_->plex.dm, &local_section));
         for (auto& node : domain_->nodes()) {
 
-            PetscSectionGetDof(local_section, node.plex_id.value(), &num_dofs);
-            PetscSectionGetOffset(local_section, node.plex_id.value(), &offset);
+            FALL_N_PETSC_CHECK(PetscSectionGetDof(local_section, node.plex_id.value(), &num_dofs));
+            FALL_N_PETSC_CHECK(PetscSectionGetOffset(local_section, node.plex_id.value(), &offset));
 
             node.set_dof_index(std::ranges::iota_view{offset, offset + num_dofs});
         }
@@ -520,16 +520,16 @@ private:
 
             for (std::size_t i = 0; i < dof_indices.size(); ++i) {
                 if (values[i] != 0.0) {
-                    VecSetValueLocal(prescribed_.get(), all_dofs[dof_indices[i]], values[i],
-                                     INSERT_VALUES);
+                    FALL_N_PETSC_CHECK(VecSetValueLocal(prescribed_.get(), all_dofs[dof_indices[i]],
+                                                        values[i], INSERT_VALUES));
                     has_nonzero = true;
                 }
             }
         }
 
         if (has_nonzero) {
-            VecAssemblyBegin(prescribed_.get());
-            VecAssemblyEnd(prescribed_.get());
+            FALL_N_PETSC_CHECK(VecAssemblyBegin(prescribed_.get()));
+            FALL_N_PETSC_CHECK(VecAssemblyEnd(prescribed_.get()));
         }
     }
 
@@ -547,24 +547,25 @@ private:
         PetscInt offset = 0;
         const auto plex_id = domain_->node(node_idx).plex_id.value();
 
-        DMGetLocalSection(domain_->plex.dm, &local_section);
-        PetscSectionGetDof(local_section, plex_id, &num_dofs);
+        FALL_N_PETSC_CHECK(DMGetLocalSection(domain_->plex.dm, &local_section));
+        FALL_N_PETSC_CHECK(PetscSectionGetDof(local_section, plex_id, &num_dofs));
 
         if (force.size() != static_cast<std::size_t>(num_dofs))
             throw Error{ErrorKind::usage,
                         "fall_n::Model::add_load: Force components size mismatch."};
 
-        PetscSectionGetOffset(local_section, plex_id, &offset);
+        FALL_N_PETSC_CHECK(PetscSectionGetOffset(local_section, plex_id, &offset));
 
         std::vector<PetscInt> dofs(force.size());
         for (PetscInt i = 0; i < num_dofs; ++i) {
             dofs[static_cast<std::size_t>(i)] = offset + i;
         }
 
-        VecSetValuesLocal(loads_.get(), num_dofs, dofs.data(), force.data(), ADD_VALUES);
+        FALL_N_PETSC_CHECK(
+            VecSetValuesLocal(loads_.get(), num_dofs, dofs.data(), force.data(), ADD_VALUES));
 
-        VecAssemblyBegin(loads_.get());
-        VecAssemblyEnd(loads_.get());
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(loads_.get()));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(loads_.get()));
     }
 
     /// Throws fall_n::Error of kind usage naming call when setup() has run and the degree of
@@ -650,8 +651,8 @@ private:
         store_constraint(node.plex_id.value(), static_cast<PetscInt>(local_dof), value);
 
         auto all_dofs = node.dofs();
-        VecSetValueLocal(prescribed_.get(), all_dofs[local_dof], static_cast<PetscScalar>(value),
-                         INSERT_VALUES);
+        FALL_N_PETSC_CHECK(VecSetValueLocal(prescribed_.get(), all_dofs[local_dof],
+                                            static_cast<PetscScalar>(value), INSERT_VALUES));
     }
 
     /// The domain, after a check that Domain::build has run on it.
@@ -776,13 +777,15 @@ public:
 
     /// Assembles prescribed() after queued edits, so that the residual and Jacobian callbacks
     /// read a finished vector; no effect before setup().
-    void flush_prescribed() noexcept
+    ///
+    /// \throws petsc::Error when the assembly fails
+    void flush_prescribed()
     {
         if (!prescribed_) {
             return;
         }
-        VecAssemblyBegin(prescribed_.get());
-        VecAssemblyEnd(prescribed_.get());
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(prescribed_.get()));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(prescribed_.get()));
     }
 
     /// Fixes every degree of freedom of a node, replacing any earlier constraint on it.
@@ -975,7 +978,7 @@ public:
 
         // Nodal displacements.
         const PetscScalar* u_arr;
-        VecGetArrayRead(state_.get(), &u_arr);
+        FALL_N_PETSC_CHECK(VecGetArrayRead(state_.get(), &u_arr));
 
         state.nodes.reserve(domain_->nodes().size());
         for (const auto& node : domain_->nodes()) {
@@ -987,7 +990,7 @@ public:
             state.nodes.push_back(nd);
         }
 
-        VecRestoreArrayRead(state_.get(), &u_arr);
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(state_.get(), &u_arr));
 
         // Stress and strain at the material points.
         if constexpr (elem::MaterialPointed<const element_type>) {
@@ -1211,8 +1214,9 @@ public:
         // DM set-up; the adjacency (useCone = false, useClosure = true) is the one of finite
         // elements.
         DMSetVecType(domain_->plex.dm, VECSTANDARD);
-        DMSetDimension(domain_->plex.dm, static_cast<PetscInt>(domain_->plex_dim()));
-        DMSetBasicAdjacency(domain_->plex.dm, PETSC_FALSE, PETSC_TRUE);
+        FALL_N_PETSC_CHECK(
+            DMSetDimension(domain_->plex.dm, static_cast<PetscInt>(domain_->plex_dim())));
+        FALL_N_PETSC_CHECK(DMSetBasicAdjacency(domain_->plex.dm, PETSC_FALSE, PETSC_TRUE));
 
         declare_dofs();
         run_hook(dof_layout_hook);
@@ -1255,8 +1259,9 @@ public:
         : domain_(require_built(domain)), elements_(std::move(pre_built))
     {
         DMSetVecType(domain_->plex.dm, VECSTANDARD);
-        DMSetDimension(domain_->plex.dm, static_cast<PetscInt>(domain_->plex_dim()));
-        DMSetBasicAdjacency(domain_->plex.dm, PETSC_FALSE, PETSC_TRUE);
+        FALL_N_PETSC_CHECK(
+            DMSetDimension(domain_->plex.dm, static_cast<PetscInt>(domain_->plex_dim())));
+        FALL_N_PETSC_CHECK(DMSetBasicAdjacency(domain_->plex.dm, PETSC_FALSE, PETSC_TRUE));
 
         declare_dofs();
         run_hook(dof_layout_hook);
@@ -1303,8 +1308,9 @@ public:
         }
 
         DMSetVecType(domain_->plex.dm, VECSTANDARD);
-        DMSetDimension(domain_->plex.dm, static_cast<PetscInt>(domain_->plex_dim()));
-        DMSetBasicAdjacency(domain_->plex.dm, PETSC_FALSE, PETSC_TRUE);
+        FALL_N_PETSC_CHECK(
+            DMSetDimension(domain_->plex.dm, static_cast<PetscInt>(domain_->plex_dim())));
+        FALL_N_PETSC_CHECK(DMSetBasicAdjacency(domain_->plex.dm, PETSC_FALSE, PETSC_TRUE));
 
         declare_dofs();
         run_hook(dof_layout_hook);

@@ -16,6 +16,8 @@
 #include <vector>
 #include <petscvec.h>
 
+#include <fall_n/petsc/check.hh>
+
 namespace fall_n::solve {
 
 /// An incremental control law: scheme.apply(p, f_full, f_ext, model) sets the loads and the
@@ -47,8 +49,8 @@ struct LoadControl {
     template <typename ModelType>
     void apply(double p, Vec f_full, Vec f_ext, [[maybe_unused]] ModelType*) const
     {
-        VecCopy(f_full, f_ext);
-        VecScale(f_ext, p);
+        FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
+        FALL_N_PETSC_CHECK(VecScale(f_ext, p));
     }
 };
 
@@ -117,8 +119,8 @@ struct DisplacementControl {
     void apply(double p, Vec f_full, Vec f_ext, ModelType* model)
     {
         // Scale the external force; it is zero when load_scale is 0.
-        VecCopy(f_full, f_ext);
-        VecScale(f_ext, p * load_scale);
+        FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
+        FALL_N_PETSC_CHECK(VecScale(f_ext, p * load_scale));
 
         // Move each controlled degree of freedom to p times its target.
         for (const auto& [node, dof, target] : targets) {
@@ -233,11 +235,11 @@ struct ArcLengthControl {
     {
         if (first_call) {
             // Store ||f||^2 and allocate the accumulated increment.
-            VecDot(f_full, f_full, &f_ref_sq);
+            FALL_N_PETSC_CHECK(VecDot(f_full, f_full, &f_ref_sq));
 
             if (!delta_u) {
-                VecDuplicate(f_full, &delta_u);
-                VecSet(delta_u, 0.0);
+                FALL_N_PETSC_CHECK(VecDuplicate(f_full, &delta_u));
+                FALL_N_PETSC_CHECK(VecSet(delta_u, 0.0));
             }
 
             lambda = p;
@@ -248,8 +250,8 @@ struct ArcLengthControl {
         }
 
         // f_ext = lambda f_full
-        VecCopy(f_full, f_ext);
-        VecScale(f_ext, lambda);
+        FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
+        FALL_N_PETSC_CHECK(VecScale(f_ext, lambda));
     }
 
     /// Load correction δλ of one arc-length iteration; the caller forms δu = δu_r + δλ δu_f.
@@ -276,7 +278,7 @@ struct ArcLengthControl {
                                 double delta_lambda_accum) const
     {
         double du_f_sq;
-        VecDot(delta_u_f, delta_u_f, &du_f_sq);
+        FALL_N_PETSC_CHECK(VecDot(delta_u_f, delta_u_f, &du_f_sq));
 
         double dlambda_corr = 0.0;
 
@@ -285,8 +287,8 @@ struct ArcLengthControl {
             //   dl = -du^T du_R / (du^T du_f + psi^2 Dl ||f||^2).
 
             double dU_dot_duR, dU_dot_duf;
-            VecDot(delta_u_accum, delta_u_R, &dU_dot_duR);
-            VecDot(delta_u_accum, delta_u_f, &dU_dot_duf);
+            FALL_N_PETSC_CHECK(VecDot(delta_u_accum, delta_u_R, &dU_dot_duR));
+            FALL_N_PETSC_CHECK(VecDot(delta_u_accum, delta_u_f, &dU_dot_duf));
 
             double denom = dU_dot_duf + psi * psi * delta_lambda_accum * f_ref_sq;
             if (std::abs(denom) > 1e-30)
@@ -300,15 +302,15 @@ struct ArcLengthControl {
 
             // v = Du + du_R
             Vec v;
-            VecDuplicate(delta_u_R, &v);
-            VecCopy(delta_u_accum, v);
-            VecAXPY(v, 1.0, delta_u_R);
+            FALL_N_PETSC_CHECK(VecDuplicate(delta_u_R, &v));
+            FALL_N_PETSC_CHECK(VecCopy(delta_u_accum, v));
+            FALL_N_PETSC_CHECK(VecAXPY(v, 1.0, delta_u_R));
 
             double v_dot_v, v_dot_duf;
-            VecDot(v, v, &v_dot_v);
-            VecDot(v, delta_u_f, &v_dot_duf);
+            FALL_N_PETSC_CHECK(VecDot(v, v, &v_dot_v));
+            FALL_N_PETSC_CHECK(VecDot(v, delta_u_f, &v_dot_duf));
 
-            VecDestroy(&v);
+            FALL_N_PETSC_CHECK(VecDestroy(&v));
 
             double a = du_f_sq + psi * psi * f_ref_sq;
             double b = 2.0 * v_dot_duf + 2.0 * psi * psi * delta_lambda_accum * f_ref_sq;
@@ -343,7 +345,7 @@ struct ArcLengthControl {
     double predictor_delta_lambda(Vec delta_u_f) const
     {
         double duf_dot_duf;
-        VecDot(delta_u_f, delta_u_f, &duf_dot_duf);
+        FALL_N_PETSC_CHECK(VecDot(delta_u_f, delta_u_f, &duf_dot_duf));
 
         // |Dl| from the constraint with Du = Dl du_f:
         //   Dl^2 (||du_f||^2 + psi^2 ||f||^2) = Dell^2
@@ -355,7 +357,7 @@ struct ArcLengthControl {
         if (delta_lambda_prev != 0.0) {
             if (delta_u) {
                 double dot;
-                VecDot(delta_u, delta_u_f, &dot);
+                FALL_N_PETSC_CHECK(VecDot(delta_u, delta_u_f, &dot));
                 sign = (dot >= 0.0) ? 1.0 : -1.0;
             } else {
                 sign = (delta_lambda_prev > 0.0) ? 1.0 : -1.0;
@@ -369,7 +371,7 @@ struct ArcLengthControl {
     void destroy()
     {
         if (delta_u) {
-            VecDestroy(&delta_u);
+            FALL_N_PETSC_CHECK(VecDestroy(&delta_u));
             delta_u = nullptr;
         }
     }

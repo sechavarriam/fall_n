@@ -201,13 +201,15 @@ public:
     /// prescribed values.
     ///
     /// It commits no material state and does not update the strains; solve() does the
-    /// latter. The PETSc calls other than the scatter are not checked.
+    /// latter.
+    ///
+    /// \throws petsc::Error when a PETSc call fails
     void sync_model()
     {
-        VecSet(model_->displacement(), 0.0);
+        FALL_N_PETSC_CHECK(VecSet(model_->displacement(), 0.0));
         FALL_N_PETSC_CHECK(
             DMGlobalToLocal(model_->dm(), u_.get(), INSERT_VALUES, model_->displacement()));
-        VecAXPY(model_->displacement(), 1.0, model_->prescribed());
+        FALL_N_PETSC_CHECK(VecAXPY(model_->displacement(), 1.0, model_->prescribed()));
     }
 
     /// Assembles and solves K u = f on the free degrees of freedom.
@@ -234,7 +236,7 @@ public:
         model_->add_K(K_.get());
         timer_.stop("assembly");
 
-        MatViewFromOptions(K_.get(), nullptr, "-mat_view");
+        FALL_N_PETSC_CHECK(MatViewFromOptions(K_.get(), nullptr, "-mat_view"));
 
         timer_.start("solve");
         FALL_N_PETSC_CHECK(KSPSetOperators(solver_.get(), K_.get(), K_.get()));

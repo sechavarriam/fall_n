@@ -315,8 +315,8 @@ private:
         }
 
         state_ops_.revert();
-        VecCopy(displacement_work_, displacement_);
-        VecCopy(imposed_work_, model_->prescribed());
+        FALL_N_PETSC_CHECK(VecCopy(displacement_work_, displacement_));
+        FALL_N_PETSC_CHECK(VecCopy(imposed_work_, model_->prescribed()));
         state_ops_.sync();
     }
 
@@ -344,7 +344,7 @@ private:
         }
 
         PetscInt n_local = 0;
-        VecGetLocalSize(model_->displacement(), &n_local);
+        FALL_N_PETSC_CHECK(VecGetLocalSize(model_->displacement(), &n_local));
         if (n_local <= 0) {
             return partition;
         }
@@ -496,13 +496,13 @@ private:
             }
 
             PetscInt r_dof = 0;
-            PetscSectionGetDof(section, pc.bar_id, &r_dof);
+            FALL_N_PETSC_CHECK(PetscSectionGetDof(section, pc.bar_id, &r_dof));
             if (r_dof <= 0) {
                 continue;
             }
 
             PetscInt r_off = 0;
-            PetscSectionGetOffset(section, pc.bar_id, &r_off);
+            FALL_N_PETSC_CHECK(PetscSectionGetOffset(section, pc.bar_id, &r_off));
             if (!valid_local_range_(r_off, 3, local_size)) {
                 continue;
             }
@@ -513,13 +513,13 @@ private:
 
             for (const auto& [sp, Ni] : pc.weights) {
                 PetscInt h_dof = 0;
-                PetscSectionGetDof(section, sp, &h_dof);
+                FALL_N_PETSC_CHECK(PetscSectionGetDof(section, sp, &h_dof));
                 if (h_dof <= 0) {
                     continue;
                 }
 
                 PetscInt h_off = 0;
-                PetscSectionGetOffset(section, sp, &h_off);
+                FALL_N_PETSC_CHECK(PetscSectionGetOffset(section, sp, &h_off));
                 if (!valid_local_range_(h_off, 3, local_size)) {
                     continue;
                 }
@@ -533,26 +533,26 @@ private:
 
             for (const auto& [si, Ni] : pc.weights) {
                 PetscInt gi_dof = 0;
-                PetscSectionGetDof(section, si, &gi_dof);
+                FALL_N_PETSC_CHECK(PetscSectionGetDof(section, si, &gi_dof));
                 if (gi_dof <= 0) {
                     continue;
                 }
 
                 PetscInt gi_off = 0;
-                PetscSectionGetOffset(section, si, &gi_off);
+                FALL_N_PETSC_CHECK(PetscSectionGetOffset(section, si, &gi_off));
                 if (!valid_local_range_(gi_off, 3, local_size)) {
                     continue;
                 }
 
                 for (const auto& [sj, Nj] : pc.weights) {
                     PetscInt gj_dof = 0;
-                    PetscSectionGetDof(section, sj, &gj_dof);
+                    FALL_N_PETSC_CHECK(PetscSectionGetDof(section, sj, &gj_dof));
                     if (gj_dof <= 0) {
                         continue;
                     }
 
                     PetscInt gj_off = 0;
-                    PetscSectionGetOffset(section, sj, &gj_off);
+                    FALL_N_PETSC_CHECK(PetscSectionGetOffset(section, sj, &gj_off));
                     if (!valid_local_range_(gj_off, 3, local_size)) {
                         continue;
                     }
@@ -585,7 +585,7 @@ private:
         state_ops_.sync();
 
         PetscInt n_local = 0;
-        VecGetLocalSize(model_->displacement(), &n_local);
+        FALL_N_PETSC_CHECK(VecGetLocalSize(model_->displacement(), &n_local));
         if (n_local <= 0) {
             result.status = CondensationStatus::assembly_failed;
             return result;
@@ -861,8 +861,8 @@ private:
 
         const Eigen::Vector<double, 6> s0_vec = resultants();
 
-        VecCopy(displacement_, displacement_work_);
-        VecCopy(model_->prescribed(), imposed_work_);
+        FALL_N_PETSC_CHECK(VecCopy(displacement_, displacement_work_));
+        FALL_N_PETSC_CHECK(VecCopy(model_->prescribed(), imposed_work_));
 
         const SectionKinematics kin_A_orig = sub_->face_a;
         const SectionKinematics kin_B_orig = sub_->face_b;
@@ -920,7 +920,7 @@ private:
         }
 
         bc_applicator_.update_kinematics(kin_A_orig, kin_B_orig);
-        VecCopy(displacement_work_, displacement_);
+        FALL_N_PETSC_CHECK(VecCopy(displacement_work_, displacement_));
         bc_applicator_.write_values();
         state_ops_.sync();
 
@@ -1077,7 +1077,7 @@ public:
     /// with X_n the reference coordinates and c_B the reference centroid of face B (small-
     /// displacement lever arms). With F' = R F and M' = R M in the face frame,
     /// s_B = [F'_x, M'_y, M'_z, F'_y, F'_z, M'_x]. The forces of the rebar–host ties are not
-    /// added. Return codes of the PETSc calls are not checked here.
+    /// added.
     ///
     /// \return s_B = [N, M_y, M_z, V_y, V_z, M_x] ([F], [F·L]); zero when the model, the domain or
     ///         the solution vector is missing
@@ -1090,22 +1090,22 @@ public:
         DM dm = model_->dm();
 
         Vec u_loc;
-        DMGetLocalVector(dm, &u_loc);
-        VecSet(u_loc, 0.0);
-        DMGlobalToLocal(dm, displacement_, INSERT_VALUES, u_loc);
-        VecAXPY(u_loc, 1.0, model_->prescribed());
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_loc));
+        FALL_N_PETSC_CHECK(VecSet(u_loc, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, displacement_, INSERT_VALUES, u_loc));
+        FALL_N_PETSC_CHECK(VecAXPY(u_loc, 1.0, model_->prescribed()));
 
         Vec f_loc;
-        DMGetLocalVector(dm, &f_loc);
-        VecSet(f_loc, 0.0);
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &f_loc));
+        FALL_N_PETSC_CHECK(VecSet(f_loc, 0.0));
         for (auto& elem : model_->elements()) {
             elem.add_internal_force(u_loc, f_loc);
         }
 
-        DMRestoreLocalVector(dm, &u_loc);
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_loc));
 
         PetscSection sec;
-        DMGetLocalSection(dm, &sec);
+        FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &sec));
 
         const Eigen::Matrix3d& rotation = sub_->face_b.R;
         const Eigen::Vector3d& centroid = sub_->face_b.centroid;
@@ -1114,13 +1114,13 @@ public:
         Eigen::Vector3d M_sum = Eigen::Vector3d::Zero();
 
         const PetscScalar* f_arr;
-        VecGetArrayRead(f_loc, &f_arr);
+        FALL_N_PETSC_CHECK(VecGetArrayRead(f_loc, &f_arr));
 
         for (const auto& [nid, ignored_u] : sub_->bc_b) {
             (void)ignored_u;
             const PetscInt plex_pt = sub_->domain.node(nid).plex_id.value();
             PetscInt off;
-            PetscSectionGetOffset(sec, plex_pt, &off);
+            FALL_N_PETSC_CHECK(PetscSectionGetOffset(sec, plex_pt, &off));
 
             const Eigen::Vector3d f_g{f_arr[off], f_arr[off + 1], f_arr[off + 2]};
 
@@ -1132,8 +1132,8 @@ public:
             M_sum += r.cross(f_g);
         }
 
-        VecRestoreArrayRead(f_loc, &f_arr);
-        DMRestoreLocalVector(dm, &f_loc);
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(f_loc, &f_arr));
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &f_loc));
 
         const Eigen::Vector3d F_local = rotation * F_sum;
         const Eigen::Vector3d M_local = rotation * M_sum;

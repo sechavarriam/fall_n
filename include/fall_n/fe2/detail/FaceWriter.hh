@@ -11,6 +11,7 @@
 
 #include <petsc.h>
 
+#include <fall_n/petsc/check.hh>
 #include <fall_n/Error.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
 
@@ -22,7 +23,7 @@ namespace fall_n::fe2::detail {
 /// z_max, at ξ = +1. Each face node X receives the displacement of the rigid section of its face,
 /// u(X) = Rᵀ [u_c + θ × (0, y, z)] with (y, z) the transverse local components of X − x_c
 /// (see fe2::displacement_at). The object holds non-owning pointers and is cheap to build for
-/// each call. Known limitation: the PETSc return codes are not checked.
+/// each call. A failed PETSc call throws petsc::Error.
 ///
 /// \tparam ModelType     model with prescribed() (local Vec of imposed values) and dm()
 /// \tparam DomainType  block description with the fields of fe2::LocalDomain: domain, face_a,
@@ -129,18 +130,18 @@ public:
         DM dm = model_->dm();
 
         PetscSection section;
-        DMGetLocalSection(dm, &section);
+        FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &section));
 
-        VecSet(imposed, 0.0);
+        FALL_N_PETSC_CHECK(VecSet(imposed, 0.0));
 
         PetscScalar* arr;
-        VecGetArray(imposed, &arr);
+        FALL_N_PETSC_CHECK(VecGetArray(imposed, &arr));
 
         auto write_bc = [&](const auto& bc_list) {
             for (const auto& [nid, u] : bc_list) {
                 const PetscInt plex_pt = sub_->domain.node(nid).plex_id.value();
                 PetscInt offset;
-                PetscSectionGetOffset(section, plex_pt, &offset);
+                FALL_N_PETSC_CHECK(PetscSectionGetOffset(section, plex_pt, &offset));
                 arr[offset] = u[0];
                 arr[offset + 1] = u[1];
                 arr[offset + 2] = u[2];
@@ -156,7 +157,7 @@ public:
             }
         }
 
-        VecRestoreArray(imposed, &arr);
+        FALL_N_PETSC_CHECK(VecRestoreArray(imposed, &arr));
     }
 };
 

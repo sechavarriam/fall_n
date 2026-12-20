@@ -8,6 +8,7 @@
 /// shifted-Heaviside field of their host solid, g = u_r − Σ N_I u_I − Σ N_I (H(x_r) − H(x_I)) a_I,
 /// assembled in the global PETSc space. It acts on plane 0 only.
 
+#include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/dof.hh>
 #include <fall_n/xfem/DofLayout.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
@@ -193,11 +194,11 @@ public:
 
         PetscSection section = nullptr;
         ISLocalToGlobalMapping ltog = nullptr;
-        DMGetLocalSection(dm, &section);
-        DMGetLocalToGlobalMapping(dm, &ltog);
+        FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &section));
+        FALL_N_PETSC_CHECK(DMGetLocalToGlobalMapping(dm, &ltog));
 
         const PetscScalar* u = nullptr;
-        VecGetArrayRead(u_local, &u);
+        FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u));
 
         for (const auto& entry : entries_) {
             const auto gap = gap_(entry, section, u);
@@ -205,14 +206,16 @@ public:
                 const PetscScalar r_value = alpha_ * gap[static_cast<std::size_t>(d)];
                 const PetscInt r_global = petsc::global_dof(section, ltog, entry.bar_id, d);
                 if (r_global >= 0) {
-                    VecSetValues(residual_global, 1, &r_global, &r_value, ADD_VALUES);
+                    FALL_N_PETSC_CHECK(
+                        VecSetValues(residual_global, 1, &r_global, &r_value, ADD_VALUES));
                 }
 
                 for (const auto& host : entry.hosts) {
                     const PetscScalar h_value = -host.standard * r_value;
                     const PetscInt h_global = petsc::global_dof(section, ltog, host.plex_id, d);
                     if (h_global >= 0) {
-                        VecSetValues(residual_global, 1, &h_global, &h_value, ADD_VALUES);
+                        FALL_N_PETSC_CHECK(
+                            VecSetValues(residual_global, 1, &h_global, &h_value, ADD_VALUES));
                     }
 
                     const PetscScalar a_value = -host.enriched * r_value;
@@ -220,13 +223,14 @@ public:
                         section, ltog, host.plex_id,
                         static_cast<int>(enriched_component<3>(static_cast<std::size_t>(d))));
                     if (a_global >= 0) {
-                        VecSetValues(residual_global, 1, &a_global, &a_value, ADD_VALUES);
+                        FALL_N_PETSC_CHECK(
+                            VecSetValues(residual_global, 1, &a_global, &a_value, ADD_VALUES));
                     }
                 }
             }
         }
 
-        VecRestoreArrayRead(u_local, &u);
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u));
     }
 
     /// Adds α ∂g/∂q ⊗ ∂g/∂q of every tie and component to the global Jacobian (MatSetValues,
@@ -245,8 +249,8 @@ public:
 
         PetscSection section = nullptr;
         ISLocalToGlobalMapping ltog = nullptr;
-        DMGetLocalSection(dm, &section);
-        DMGetLocalToGlobalMapping(dm, &ltog);
+        FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &section));
+        FALL_N_PETSC_CHECK(DMGetLocalToGlobalMapping(dm, &ltog));
 
         for (const auto& entry : entries_) {
             for (int d = 0; d < 3; ++d) {
@@ -275,7 +279,8 @@ public:
                 for (const auto& [row, row_coeff] : participants) {
                     for (const auto& [col, col_coeff] : participants) {
                         const PetscScalar value = alpha_ * row_coeff * col_coeff;
-                        MatSetValues(jacobian, 1, &row, 1, &col, &value, ADD_VALUES);
+                        FALL_N_PETSC_CHECK(
+                            MatSetValues(jacobian, 1, &row, 1, &col, &value, ADD_VALUES));
                     }
                 }
             }

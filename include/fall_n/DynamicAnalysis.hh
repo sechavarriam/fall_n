@@ -465,14 +465,14 @@ private:
         DM dm = model_->dm();
 
         Vec scratch;
-        DMGetLocalVector(dm, &scratch);
-        VecSet(scratch, 0.0);
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &scratch));
+        FALL_N_PETSC_CHECK(VecSet(scratch, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U, INSERT_VALUES, scratch));
         FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U, INSERT_VALUES, scratch));
 
-        VecAXPY(scratch, 1.0, model_->prescribed());
-        VecCopy(scratch, model_->displacement());
-        DMRestoreLocalVector(dm, &scratch);
+        FALL_N_PETSC_CHECK(VecAXPY(scratch, 1.0, model_->prescribed()));
+        FALL_N_PETSC_CHECK(VecCopy(scratch, model_->displacement()));
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &scratch));
     }
 
     /// Writes U into the model (sync_model) and commits the material state of every element at
@@ -556,7 +556,7 @@ private:
 
             // ĝ_dir in local space
             Vec g_local;
-            DMGetLocalVector(dm, &g_local);
+            FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &g_local));
             FALL_N_PETSC_CHECK(VecSet(g_local, 0.0));
 
             for (const auto& node : model_->domain().nodes()) {
@@ -570,7 +570,7 @@ private:
             FALL_N_PETSC_CHECK(VecAssemblyEnd(g_local));
 
             FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, g_local, INSERT_VALUES, g_dir));
-            DMRestoreLocalVector(dm, &g_local);
+            FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &g_local));
 
             // influence = M ĝ_dir
             gm.influence.reset();
@@ -716,10 +716,10 @@ public:
             force_evaluator_ = [this, &bcs](double t, Vec f_ext_global) {
                 DM dm = model_->dm();
                 Vec f_local;
-                DMGetLocalVector(dm, &f_local);
+                FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &f_local));
                 bcs.evaluate_forces(t, f_local, *model_);
-                DMLocalToGlobal(dm, f_local, ADD_VALUES, f_ext_global);
-                DMRestoreLocalVector(dm, &f_local);
+                FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_local, ADD_VALUES, f_ext_global));
+                FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &f_local));
             };
         }
 
@@ -892,18 +892,18 @@ public:
 
         // Write the initial conditions in local space, then scatter to global
         Vec u_local, v_local;
-        DMGetLocalVector(dm, &u_local);
-        DMGetLocalVector(dm, &v_local);
-        VecSet(u_local, 0.0);
-        VecSet(v_local, 0.0);
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &v_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(VecSet(v_local, 0.0));
 
         bcs.fill_initial(u_local, v_local, *model_);
 
-        DMLocalToGlobal(dm, u_local, INSERT_VALUES, u_);
-        DMLocalToGlobal(dm, v_local, INSERT_VALUES, v_);
+        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, u_local, INSERT_VALUES, u_));
+        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, v_local, INSERT_VALUES, v_));
 
-        DMRestoreLocalVector(dm, &u_local);
-        DMRestoreLocalVector(dm, &v_local);
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &v_local));
     }
 
     /// Advances one time step with TSStep and runs the post-step pipeline.
@@ -1037,7 +1037,7 @@ public:
     double time_step() const
     {
         PetscReal dt;
-        TSGetTimeStep(ts_, &dt);
+        FALL_N_PETSC_CHECK(TSGetTimeStep(ts_, &dt));
         return dt;
     }
 
@@ -1193,10 +1193,10 @@ public:
         timer_.start("post");
         {
             DM dm = model_->dm();
-            VecSet(model_->displacement(), 0.0);
+            FALL_N_PETSC_CHECK(VecSet(model_->displacement(), 0.0));
             FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, u_, INSERT_VALUES, model_->displacement()));
             FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, u_, INSERT_VALUES, model_->displacement()));
-            VecAXPY(model_->displacement(), 1.0, model_->prescribed());
+            FALL_N_PETSC_CHECK(VecAXPY(model_->displacement(), 1.0, model_->prescribed()));
         }
         timer_.stop("post");
 
@@ -1285,7 +1285,7 @@ public:
     double time() const
     {
         PetscReal t;
-        TSGetTime(ts_, &t);
+        FALL_N_PETSC_CHECK(TSGetTime(ts_, &t));
         return t;
     }
 
@@ -1293,7 +1293,7 @@ public:
     PetscInt num_steps() const
     {
         PetscInt s;
-        TSGetStepNumber(ts_, &s);
+        FALL_N_PETSC_CHECK(TSGetStepNumber(ts_, &s));
         return s;
     }
 
@@ -1306,19 +1306,20 @@ public:
     {
         DM dm = model_->dm();
         Vec u_local;
-        DMGetLocalVector(dm, &u_local);
-        VecSet(u_local, 0.0);
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, u_, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, u_, INSERT_VALUES, u_local));
-        VecAXPY(u_local, 1.0, model_->prescribed());
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
         const auto& node = model_->domain().node(node_id);
         auto num_dofs = node.num_dofs();
         std::vector<double> u(num_dofs);
         std::vector<PetscInt> idx(node.dofs().begin(), node.dofs().end());
-        VecGetValues(u_local, static_cast<PetscInt>(num_dofs), idx.data(), u.data());
+        FALL_N_PETSC_CHECK(
+            VecGetValues(u_local, static_cast<PetscInt>(num_dofs), idx.data(), u.data()));
 
-        DMRestoreLocalVector(dm, &u_local);
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
         return u;
     }
 

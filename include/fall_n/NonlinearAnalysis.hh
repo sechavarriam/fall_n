@@ -923,15 +923,15 @@ private:
         DM dm = model_->dm();
 
         Vec u_local;
-        DMGetLocalVector(dm, &u_local);
-        VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model_->prescribed());
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
-        VecSet(model_->displacement(), 0.0);
-        VecCopy(u_local, model_->displacement());
+        FALL_N_PETSC_CHECK(VecSet(model_->displacement(), 0.0));
+        FALL_N_PETSC_CHECK(VecCopy(u_local, model_->displacement()));
 
-        DMRestoreLocalVector(dm, &u_local);
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
     }
 
     /// Commits the material state of every element at u and copies u into the model.
@@ -944,16 +944,16 @@ private:
         DM dm = model_->dm();
 
         Vec u_local;
-        DMGetLocalVector(dm, &u_local);
-        VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model_->prescribed());
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
         model_->commit(u_local);
 
-        VecSet(model_->displacement(), 0.0);
-        VecCopy(u_local, model_->displacement());
-        DMRestoreLocalVector(dm, &u_local);
+        FALL_N_PETSC_CHECK(VecSet(model_->displacement(), 0.0));
+        FALL_N_PETSC_CHECK(VecCopy(u_local, model_->displacement()));
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
     }
 
 public:
@@ -1109,7 +1109,7 @@ public:
     SNESConvergedReason converged_reason() const
     {
         SNESConvergedReason reason;
-        SNESGetConvergedReason(snes_, &reason);
+        FALL_N_PETSC_CHECK(SNESGetConvergedReason(snes_, &reason));
         return reason;
     }
 
@@ -1120,7 +1120,7 @@ public:
     PetscInt num_iter() const
     {
         PetscInt its;
-        SNESGetIterationNumber(snes_, &its);
+        FALL_N_PETSC_CHECK(SNESGetIterationNumber(snes_, &its));
         return its;
     }
 
@@ -1134,12 +1134,12 @@ public:
         }
         PetscReal norm = 0.0;
         Vec residual = nullptr;
-        SNESGetFunction(snes_, &residual, nullptr, nullptr);
+        FALL_N_PETSC_CHECK(SNESGetFunction(snes_, &residual, nullptr, nullptr));
         if (!residual) {
             residual = r_.get();
         }
         if (residual) {
-            VecNorm(residual, NORM_2, &norm);
+            FALL_N_PETSC_CHECK(VecNorm(residual, NORM_2, &norm));
         }
         return static_cast<double>(norm);
     }
@@ -1331,17 +1331,17 @@ public:
         FALL_N_PETSC_CHECK(DMCreateMatrix(dm, K_.ptr()));
         FALL_N_PETSC_CHECK(MatSetOption(K_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
 
-        VecSet(u_, 0.0);
-        VecSet(r_, 0.0);
+        FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
+        FALL_N_PETSC_CHECK(VecSet(r_, 0.0));
 
         // Assemble global external forces
-        VecSet(f_ext_, 0.0);
-        DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_ext_);
+        FALL_N_PETSC_CHECK(VecSet(f_ext_, 0.0));
+        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_ext_));
 
         ctx_ = {model_, f_ext_, &residual_hook_, &global_hook_, &jacobian_hook_};
 
-        SNESSetFunction(snes_, r_, FormResidual, &ctx_);
-        SNESSetJacobian(snes_, K_, K_, FormJacobian, &ctx_);
+        FALL_N_PETSC_CHECK(SNESSetFunction(snes_, r_, FormResidual, &ctx_));
+        FALL_N_PETSC_CHECK(SNESSetJacobian(snes_, K_, K_, FormJacobian, &ctx_));
 
         is_setup_ = true;
     }
@@ -1394,7 +1394,7 @@ public:
         timer_.stop("setup");
 
         report_ = StepReport{};
-        VecSet(u_, 0.0);
+        FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
 
         timer_.start("solve");
         SNESConvergedReason reason{SNES_CONVERGED_ITERATING};
@@ -1540,8 +1540,8 @@ private:
         report_.last.p_target = p_target;
 
         petsc::OwnedVec U_snap{};
-        VecDuplicate(u_, U_snap.ptr());
-        VecCopy(u_, U_snap);
+        FALL_N_PETSC_CHECK(VecDuplicate(u_, U_snap.ptr()));
+        FALL_N_PETSC_CHECK(VecCopy(u_, U_snap));
 
         SNESConvergedReason reason{SNES_CONVERGED_ITERATING};
         PetscInt its{0};
@@ -1594,7 +1594,7 @@ private:
             failure_callback_(*model_, report_);
         }
 
-        VecCopy(U_snap, u_);
+        FALL_N_PETSC_CHECK(VecCopy(U_snap, u_));
         model_->revert();
 
         apply_fn_(p_current, f_ref_, f_ext_, model_);
@@ -1745,12 +1745,12 @@ public:
         const int max_bisections = steps.max_bisections;
 
         setup();
-        VecSet(u_, 0.0);
+        FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
 
         // Capture reference force at p = 1.0
         f_ref_ = petsc::OwnedVec{};
-        VecDuplicate(f_ext_, f_ref_.ptr());
-        VecCopy(f_ext_, f_ref_);
+        FALL_N_PETSC_CHECK(VecDuplicate(f_ext_, f_ref_.ptr()));
+        FALL_N_PETSC_CHECK(VecCopy(f_ext_, f_ref_));
 
         dt_ = 1.0 / num_steps;
         dt0_ = dt_;

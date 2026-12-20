@@ -21,6 +21,7 @@
 #include <petscmat.h>
 #include <petscvec.h>
 
+#include <fall_n/petsc/check.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/Error.hh>
@@ -53,9 +54,9 @@ struct ArcReport {
 
 /// Experimental arc-length solver for a Model under a load-proportional external force.
 ///
-/// \warning Experimental. It has no driver and a single smoke test, it ignores the PETSc return
-/// codes, its linear solver lives on PETSC_COMM_SELF (one rank only) and solve_n_steps() does
-/// not compile when instantiated (see there).
+/// \warning Experimental. It has no driver and a single smoke test, its linear solver lives on
+/// PETSC_COMM_SELF (one rank only) and solve_n_steps() does not compile when instantiated (see
+/// there).
 ///
 /// The external force is f_ext = λ f_ref with f_ref the nodal loads of the model (or the vector
 /// given to set_reference_force()); prescribed displacements enter at their full value and are
@@ -168,13 +169,13 @@ private:
 
         petsc::DMLocalVector u_local_lease{dm};
         Vec u_local = u_local_lease;
-        VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model_->prescribed());
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
         petsc::DMLocalVector f_int_lease{dm};
         Vec f_int_local = f_int_lease;
-        VecSet(f_int_local, 0.0);
+        FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
         for (auto& elem : model_->elements())
             elem.add_internal_force(u_local, f_int_local);
@@ -182,13 +183,13 @@ private:
         if (residual_hook_)
             residual_hook_(u_local, f_int_local, dm);
 
-        VecSet(R_, 0.0);
-        DMLocalToGlobal(dm, f_int_local, ADD_VALUES, R_);
+        FALL_N_PETSC_CHECK(VecSet(R_, 0.0));
+        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, R_));
         if (global_hook_)
             global_hook_(u_local, R_, dm);
-        VecAssemblyBegin(R_);
-        VecAssemblyEnd(R_);
-        VecAXPY(R_, -1.0, f_ext_); // R = f_int − λ·f_ref
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(R_));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(R_));
+        FALL_N_PETSC_CHECK(VecAXPY(R_, -1.0, f_ext_)); // R = f_int − λ·f_ref
     }
 
     /// Assembles the tangent stiffness K_T(u) into K_ at the current u_.
@@ -198,13 +199,13 @@ private:
     void assemble_tangent()
     {
         DM dm = model_->dm();
-        MatZeroEntries(K_);
+        FALL_N_PETSC_CHECK(MatZeroEntries(K_));
 
         petsc::DMLocalVector u_local_lease{dm};
         Vec u_local = u_local_lease;
-        VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model_->prescribed());
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
         for (auto& elem : model_->elements())
             elem.add_K_T(u_local, K_);
@@ -212,8 +213,8 @@ private:
         if (jacobian_hook_)
             jacobian_hook_(u_local, K_, dm);
 
-        MatAssemblyBegin(K_, MAT_FINAL_ASSEMBLY);
-        MatAssemblyEnd(K_, MAT_FINAL_ASSEMBLY);
+        FALL_N_PETSC_CHECK(MatAssemblyBegin(K_, MAT_FINAL_ASSEMBLY));
+        FALL_N_PETSC_CHECK(MatAssemblyEnd(K_, MAT_FINAL_ASSEMBLY));
     }
 
     /// Commits the material state of every element at the current u_ (Model::commit) and copies
@@ -223,15 +224,15 @@ private:
         DM dm = model_->dm();
 
         Vec u_local;
-        DMGetLocalVector(dm, &u_local);
-        VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model_->prescribed());
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
         model_->commit(u_local);
 
-        VecCopy(u_local, model_->displacement());
-        DMRestoreLocalVector(dm, &u_local);
+        FALL_N_PETSC_CHECK(VecCopy(u_local, model_->displacement()));
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
     }
 
     /// Destroys the owned PETSc objects and sets their handles to null.
@@ -321,32 +322,32 @@ public:
         model_->setup();
         DM dm = model_->dm();
 
-        DMCreateGlobalVector(dm, &u_);
-        VecDuplicate(u_, &R_);
-        VecDuplicate(u_, &f_ref_);
-        VecDuplicate(u_, &f_ext_);
-        VecDuplicate(u_, &du_R_);
-        VecDuplicate(u_, &delta_u_f_);
-        VecDuplicate(u_, &delta_u_step_);
-        VecDuplicate(u_, &u_trial_);
+        FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, &u_));
+        FALL_N_PETSC_CHECK(VecDuplicate(u_, &R_));
+        FALL_N_PETSC_CHECK(VecDuplicate(u_, &f_ref_));
+        FALL_N_PETSC_CHECK(VecDuplicate(u_, &f_ext_));
+        FALL_N_PETSC_CHECK(VecDuplicate(u_, &du_R_));
+        FALL_N_PETSC_CHECK(VecDuplicate(u_, &delta_u_f_));
+        FALL_N_PETSC_CHECK(VecDuplicate(u_, &delta_u_step_));
+        FALL_N_PETSC_CHECK(VecDuplicate(u_, &u_trial_));
 
-        DMCreateMatrix(dm, &K_);
-        MatSetOption(K_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
+        FALL_N_PETSC_CHECK(DMCreateMatrix(dm, &K_));
+        FALL_N_PETSC_CHECK(MatSetOption(K_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
 
-        VecSet(u_, 0.0);
+        FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
 
         // The reference force is the model's local load vector summed into the global layout.
-        VecSet(f_ref_, 0.0);
-        DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_ref_);
-        VecDot(f_ref_, f_ref_, &f_ref_sq_);
+        FALL_N_PETSC_CHECK(VecSet(f_ref_, 0.0));
+        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_ref_));
+        FALL_N_PETSC_CHECK(VecDot(f_ref_, f_ref_, &f_ref_sq_));
 
         // Direct solve: preonly with LU.
-        KSPCreate(PETSC_COMM_SELF, &ksp_);
+        FALL_N_PETSC_CHECK(KSPCreate(PETSC_COMM_SELF, &ksp_));
         KSPSetType(ksp_, KSPPREONLY);
         PC pc;
-        KSPGetPC(ksp_, &pc);
+        FALL_N_PETSC_CHECK(KSPGetPC(ksp_, &pc));
         PCSetType(pc, PCLU);
-        KSPSetFromOptions(ksp_);
+        FALL_N_PETSC_CHECK(KSPSetFromOptions(ksp_));
 
         is_setup_ = true;
     }
@@ -359,8 +360,8 @@ public:
     void set_reference_force(Vec f_ref)
     {
         if (f_ref_)
-            VecCopy(f_ref, f_ref_);
-        VecDot(f_ref_, f_ref_, &f_ref_sq_);
+            FALL_N_PETSC_CHECK(VecCopy(f_ref, f_ref_));
+        FALL_N_PETSC_CHECK(VecDot(f_ref_, f_ref_, &f_ref_sq_));
     }
 
     /// Advances the path by one arc-length step: predictor, then the corrector of the class
@@ -381,17 +382,17 @@ public:
         ArcReport result;
 
         // 1. Tangent at the last converged state.
-        VecCopy(f_ref_, f_ext_);
-        VecScale(f_ext_, lambda_);
+        FALL_N_PETSC_CHECK(VecCopy(f_ref_, f_ext_));
+        FALL_N_PETSC_CHECK(VecScale(f_ext_, lambda_));
         assemble_tangent();
-        KSPSetOperators(ksp_, K_, K_);
+        FALL_N_PETSC_CHECK(KSPSetOperators(ksp_, K_, K_));
 
         // 2. Load sensitivity K_T δu_f = f_ref.
-        KSPSolve(ksp_, f_ref_, delta_u_f_);
+        FALL_N_PETSC_CHECK(KSPSolve(ksp_, f_ref_, delta_u_f_));
 
         // 3. Predictor on the sphere of radius Δℓ.
         double duf_dot_duf;
-        VecDot(delta_u_f_, delta_u_f_, &duf_dot_duf);
+        FALL_N_PETSC_CHECK(VecDot(delta_u_f_, delta_u_f_, &duf_dot_duf));
 
         double denom = duf_dot_duf + psi_ * psi_ * f_ref_sq_;
         double abs_dlam = (denom > 1e-30) ? delta_ell_ / std::sqrt(denom) : delta_ell_;
@@ -403,7 +404,7 @@ public:
         if (delta_lambda_prev_ != 0.0) {
             if (delta_u_step_) {
                 double dot;
-                VecDot(delta_u_step_, delta_u_f_, &dot);
+                FALL_N_PETSC_CHECK(VecDot(delta_u_step_, delta_u_f_, &dot));
                 sign = (dot >= 0.0) ? 1.0 : -1.0;
             } else {
                 sign = (delta_lambda_prev_ > 0.0) ? 1.0 : -1.0;
@@ -413,19 +414,19 @@ public:
         double dlambda_pred = sign * abs_dlam;
 
         // Start of the step, restored on failure.
-        VecCopy(u_, u_trial_);
+        FALL_N_PETSC_CHECK(VecCopy(u_, u_trial_));
         double lambda_snapshot = lambda_;
 
         // Predicted increment Δu₀ = Δλ₀ δu_f.
-        VecSet(delta_u_step_, 0.0);
-        VecAXPY(delta_u_step_, dlambda_pred, delta_u_f_);
-        VecAXPY(u_, 1.0, delta_u_step_);
+        FALL_N_PETSC_CHECK(VecSet(delta_u_step_, 0.0));
+        FALL_N_PETSC_CHECK(VecAXPY(delta_u_step_, dlambda_pred, delta_u_f_));
+        FALL_N_PETSC_CHECK(VecAXPY(u_, 1.0, delta_u_step_));
         delta_lambda_step_ = dlambda_pred;
         lambda_ += dlambda_pred;
 
         // External force at the predicted λ.
-        VecCopy(f_ref_, f_ext_);
-        VecScale(f_ext_, lambda_);
+        FALL_N_PETSC_CHECK(VecCopy(f_ref_, f_ext_));
+        FALL_N_PETSC_CHECK(VecScale(f_ext_, lambda_));
 
         // 4. Corrector.
         bool converged = false;
@@ -434,8 +435,8 @@ public:
         } catch (const DomainError&) {
             // A trial state left a material's domain: the step fails and is
             // rolled back below. The tangent may be half assembled.
-            MatAssemblyBegin(K_, MAT_FINAL_ASSEMBLY);
-            MatAssemblyEnd(K_, MAT_FINAL_ASSEMBLY);
+            FALL_N_PETSC_CHECK(MatAssemblyBegin(K_, MAT_FINAL_ASSEMBLY));
+            FALL_N_PETSC_CHECK(MatAssemblyEnd(K_, MAT_FINAL_ASSEMBLY));
         }
 
         // 5. Commit or roll back.
@@ -443,7 +444,7 @@ public:
             commit_materials();
             delta_lambda_prev_ = delta_lambda_step_;
         } else {
-            VecCopy(u_trial_, u_);
+            FALL_N_PETSC_CHECK(VecCopy(u_trial_, u_));
             lambda_ = lambda_snapshot;
             delta_lambda_step_ = 0.0;
             model_->revert();
@@ -455,7 +456,7 @@ public:
 
         // Length of the increment in the scaled norm (see ArcReport::arc_length).
         double du_norm;
-        VecNorm(delta_u_step_, NORM_2, &du_norm);
+        FALL_N_PETSC_CHECK(VecNorm(delta_u_step_, NORM_2, &du_norm));
         result.arc_length = std::sqrt(du_norm * du_norm + psi_ * psi_ * delta_lambda_step_ *
                                                               delta_lambda_step_ * f_ref_sq_);
 
@@ -478,11 +479,11 @@ private:
             // Residual and tangent at the current iterate.
             assemble_residual();
             assemble_tangent();
-            KSPSetOperators(ksp_, K_, K_);
+            FALL_N_PETSC_CHECK(KSPSetOperators(ksp_, K_, K_));
 
             // Convergence test, relative to the residual of the predicted state.
             double R_norm;
-            VecNorm(R_, NORM_2, &R_norm);
+            FALL_N_PETSC_CHECK(VecNorm(R_, NORM_2, &R_norm));
             if (iter == 0)
                 R_norm0 = R_norm;
 
@@ -496,9 +497,9 @@ private:
 
             // Two solves with the same factorization:
             //   K_T δu_R = −R,   K_T δu_f = f_ref.
-            VecScale(R_, -1.0);
-            KSPSolve(ksp_, R_, du_R_);
-            KSPSolve(ksp_, f_ref_, delta_u_f_);
+            FALL_N_PETSC_CHECK(VecScale(R_, -1.0));
+            FALL_N_PETSC_CHECK(KSPSolve(ksp_, R_, du_R_));
+            FALL_N_PETSC_CHECK(KSPSolve(ksp_, f_ref_, delta_u_f_));
 
             // δλ from the constraint.
             double dlambda_corr = 0.0;
@@ -507,26 +508,26 @@ private:
                 // Δu·(δu_R + δλ δu_f) + ψ²Δλ δλ ‖f_ref‖² = 0; δλ stays 0 when the
                 // denominator vanishes.
                 double dU_dot_duR, dU_dot_duf;
-                VecDot(delta_u_step_, du_R_, &dU_dot_duR);
-                VecDot(delta_u_step_, delta_u_f_, &dU_dot_duf);
+                FALL_N_PETSC_CHECK(VecDot(delta_u_step_, du_R_, &dU_dot_duR));
+                FALL_N_PETSC_CHECK(VecDot(delta_u_step_, delta_u_f_, &dU_dot_duf));
 
                 double den = dU_dot_duf + psi_ * psi_ * delta_lambda_step_ * f_ref_sq_;
                 if (std::abs(den) > 1e-30)
                     dlambda_corr = -dU_dot_duR / den;
             } else {
                 // Spherical: a δλ² + b δλ + c = 0 (see the class description).
-                VecDot(delta_u_f_, delta_u_f_, &duf_dot_duf);
+                FALL_N_PETSC_CHECK(VecDot(delta_u_f_, delta_u_f_, &duf_dot_duf));
 
                 // v = Δu + δu_R, in a vector created and destroyed in each iteration.
                 Vec v;
-                VecDuplicate(du_R_, &v);
-                VecCopy(delta_u_step_, v);
-                VecAXPY(v, 1.0, du_R_);
+                FALL_N_PETSC_CHECK(VecDuplicate(du_R_, &v));
+                FALL_N_PETSC_CHECK(VecCopy(delta_u_step_, v));
+                FALL_N_PETSC_CHECK(VecAXPY(v, 1.0, du_R_));
 
                 double v_dot_v, v_dot_duf;
-                VecDot(v, v, &v_dot_v);
-                VecDot(v, delta_u_f_, &v_dot_duf);
-                VecDestroy(&v);
+                FALL_N_PETSC_CHECK(VecDot(v, v, &v_dot_v));
+                FALL_N_PETSC_CHECK(VecDot(v, delta_u_f_, &v_dot_duf));
+                FALL_N_PETSC_CHECK(VecDestroy(&v));
 
                 double a = duf_dot_duf + psi_ * psi_ * f_ref_sq_;
                 double b = 2.0 * v_dot_duf + 2.0 * psi_ * psi_ * delta_lambda_step_ * f_ref_sq_;
@@ -546,18 +547,18 @@ private:
             }
 
             // u += δu_R + δλ δu_f, and the same for the step increment.
-            VecAXPY(u_, 1.0, du_R_);
-            VecAXPY(u_, dlambda_corr, delta_u_f_);
+            FALL_N_PETSC_CHECK(VecAXPY(u_, 1.0, du_R_));
+            FALL_N_PETSC_CHECK(VecAXPY(u_, dlambda_corr, delta_u_f_));
 
-            VecAXPY(delta_u_step_, 1.0, du_R_);
-            VecAXPY(delta_u_step_, dlambda_corr, delta_u_f_);
+            FALL_N_PETSC_CHECK(VecAXPY(delta_u_step_, 1.0, du_R_));
+            FALL_N_PETSC_CHECK(VecAXPY(delta_u_step_, dlambda_corr, delta_u_f_));
 
             delta_lambda_step_ += dlambda_corr;
             lambda_ += dlambda_corr;
 
             // External force at the corrected λ.
-            VecCopy(f_ref_, f_ext_);
-            VecScale(f_ext_, lambda_);
+            FALL_N_PETSC_CHECK(VecCopy(f_ref_, f_ext_));
+            FALL_N_PETSC_CHECK(VecScale(f_ext_, lambda_));
         }
 
         return converged;

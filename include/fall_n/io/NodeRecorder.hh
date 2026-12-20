@@ -26,6 +26,7 @@
 #include <petsc.h>
 #include <Eigen/Dense>
 
+#include <fall_n/petsc/check.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/io/query.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
@@ -148,7 +149,7 @@ public:
         // Read the model's localized state vector so node-local DOF indices
         // map to the correct entries regardless of PETSc global layout.
         const PetscScalar* u_arr = nullptr;
-        VecGetArrayRead(model.displacement(), &u_arr);
+        FALL_N_PETSC_CHECK(VecGetArrayRead(model.displacement(), &u_arr));
 
         for (std::size_t i = 0; i < channels_.size(); ++i) {
             const auto& ch = channels_[i];
@@ -163,7 +164,7 @@ public:
             data_[i].push_back(val);
         }
 
-        VecRestoreArrayRead(model.displacement(), &u_arr);
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(model.displacement(), &u_arr));
     }
 
     /// Logs the number of samples and channels at util::Level::info. The batch entry points of

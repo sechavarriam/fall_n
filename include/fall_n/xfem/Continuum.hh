@@ -9,6 +9,7 @@
 /// [Wells2001_StrongDiscontinuityCohesive], with its options, its cut-cell report and the crack
 /// plane proposed by the largest principal strain. Experimental with nonlinear kinematics.
 
+#include <fall_n/petsc/check.hh>
 #include <fall_n/Error.hh>
 #include <fall_n/xfem/cohesive_law.hh>
 #include <fall_n/xfem/surface.hh>
@@ -1690,8 +1691,8 @@ public:
     {
         ensure_dof_cache_();
         Eigen::VectorXd u_e(dof_indices_.size());
-        VecGetValues(u_local, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
-                     u_e.data());
+        FALL_N_PETSC_CHECK(VecGetValues(u_local, static_cast<PetscInt>(dof_indices_.size()),
+                                        dof_indices_.data(), u_e.data()));
         return u_e;
     }
 
@@ -1784,8 +1785,8 @@ public:
     {
         auto u_e = gather(u_local);
         auto f_e = internal_force(u_e);
-        VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
-                     f_e.data(), ADD_VALUES);
+        FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()),
+                                        dof_indices_.data(), f_e.data(), ADD_VALUES));
     }
 
     /// Adds K_T(u_e) to J_mat with local indices (MatSetValuesLocal, ADD_VALUES).
@@ -1798,9 +1799,10 @@ public:
         auto K_e = K_T(u_e);
         const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> K_row_major =
             K_e;
-        MatSetValuesLocal(J_mat, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
-                          static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
-                          K_row_major.data(), ADD_VALUES);
+        FALL_N_PETSC_CHECK(MatSetValuesLocal(J_mat, static_cast<PetscInt>(dof_indices_.size()),
+                                             dof_indices_.data(),
+                                             static_cast<PetscInt>(dof_indices_.size()),
+                                             dof_indices_.data(), K_row_major.data(), ADD_VALUES));
     }
 
     /// Adds the initial stiffness to K with local indices (MatSetValuesLocal, ADD_VALUES).
@@ -1809,9 +1811,10 @@ public:
         auto K_e = initial_stiffness_matrix();
         const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> K_row_major =
             K_e;
-        MatSetValuesLocal(K, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
-                          static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
-                          K_row_major.data(), ADD_VALUES);
+        FALL_N_PETSC_CHECK(MatSetValuesLocal(K, static_cast<PetscInt>(dof_indices_.size()),
+                                             dof_indices_.data(),
+                                             static_cast<PetscInt>(dof_indices_.size()),
+                                             dof_indices_.data(), K_row_major.data(), ADD_VALUES));
     }
 
     // ── Consistent mass, for dynamics ───────────────────────────────────
@@ -1880,9 +1883,10 @@ public:
         }
         const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> M_row_major =
             M_e;
-        MatSetValuesLocal(M, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
-                          static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
-                          M_row_major.data(), ADD_VALUES);
+        FALL_N_PETSC_CHECK(MatSetValuesLocal(M, static_cast<PetscInt>(dof_indices_.size()),
+                                             dof_indices_.data(),
+                                             static_cast<PetscInt>(dof_indices_.size()),
+                                             dof_indices_.data(), M_row_major.data(), ADD_VALUES));
     }
 
     /// Commits the bulk material points at the strains of u_local and advances the cohesive

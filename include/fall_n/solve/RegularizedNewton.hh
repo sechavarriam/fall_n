@@ -729,7 +729,7 @@ private:
     [[nodiscard]] double norm_(Vec v) const
     {
         PetscReal n = 0.0;
-        VecNorm(v, NORM_2, &n);
+        FALL_N_PETSC_CHECK(VecNorm(v, NORM_2, &n));
         return static_cast<double>(n);
     }
 

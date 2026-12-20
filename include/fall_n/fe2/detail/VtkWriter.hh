@@ -24,6 +24,7 @@
 
 #include <petsc.h>
 
+#include <fall_n/petsc/check.hh>
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/rc/BondSlip.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
@@ -51,7 +52,6 @@ namespace fall_n::fe2::detail {
 /// Collections `<output_dir>/nlsub_<site_id>_{mesh,gauss,cracks,rebar}.pvd` list the snapshots;
 /// finalize() writes them. The bar collection registers two files at each time, and so does
 /// the crack collection with CrackFilter::both.
-/// Known limitation: the PETSc return codes are not checked.
 class VtkWriter {
     /// Collection of the mesh files; empty in a default-constructed writer.
     std::optional<io::vtk::PvdWriter> pvd_mesh_{};
@@ -319,13 +319,13 @@ class VtkWriter {
 
         DM dm = model.dm();
         Vec u_local;
-        DMGetLocalVector(dm, &u_local);
-        VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, displacement, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model.prescribed());
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, displacement, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model.prescribed()));
 
         const PetscScalar* u_arr;
-        VecGetArrayRead(u_local, &u_arr);
+        FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_arr));
 
         auto& domain = model.domain();
 
@@ -416,8 +416,8 @@ class VtkWriter {
                 static_cast<double>(bar_idx / static_cast<std::size_t>(nz)));
         }
 
-        VecRestoreArrayRead(u_local, &u_arr);
-        DMRestoreLocalVector(dm, &u_local);
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_arr));
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
 
         grid->SetPoints(pts);
         if (disp_arr->GetNumberOfTuples() > 0) {
@@ -479,18 +479,18 @@ class VtkWriter {
 
         DM dm = model.dm();
         Vec u_local;
-        DMGetLocalVector(dm, &u_local);
-        VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, displacement, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model.prescribed());
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, displacement, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model.prescribed()));
 
         const PetscScalar* u_arr;
-        VecGetArrayRead(u_local, &u_arr);
+        FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_arr));
 
         auto& domain = model.domain();
 
         PetscSection local_section = nullptr;
-        DMGetLocalSection(dm, &local_section);
+        FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &local_section));
         std::map<PetscInt, BondSample> bond_samples;
         if (penalty_couplings && local_section) {
             for (const auto& pc : *penalty_couplings) {
@@ -751,8 +751,8 @@ class VtkWriter {
             }
         }
 
-        VecRestoreArrayRead(u_local, &u_arr);
-        DMRestoreLocalVector(dm, &u_local);
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_arr));
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
 
         grid->SetPoints(pts);
         if (disp_arr->GetNumberOfTuples() > 0) {

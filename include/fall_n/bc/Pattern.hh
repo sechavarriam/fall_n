@@ -400,18 +400,18 @@ public:
     template <typename ModelType>
     void evaluate_prescribed(double t, Vec u_imposed, ModelType& model) const
     {
-        VecSet(u_imposed, 0.0);
+        FALL_N_PETSC_CHECK(VecSet(u_imposed, 0.0));
 
         for (const auto& bc : prescribed_) {
             const auto& node = model.domain().node(bc.node_id);
             PetscInt dof_idx = node.dofs()[bc.dof];
             PetscScalar val = bc.value ? bc.value(t) : 0.0;
 
-            VecSetValueLocal(u_imposed, dof_idx, val, INSERT_VALUES);
+            FALL_N_PETSC_CHECK(VecSetValueLocal(u_imposed, dof_idx, val, INSERT_VALUES));
         }
 
-        VecAssemblyBegin(u_imposed);
-        VecAssemblyEnd(u_imposed);
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(u_imposed));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(u_imposed));
     }
 
     /// Writes the initial displacements u_0 and velocities u̇_0 of the listed nodes into two

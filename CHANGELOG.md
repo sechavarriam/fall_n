@@ -307,7 +307,11 @@ snapshot are reproduced by building that tag, not this release.
 - The MSH reader rejects missing mandatory sections, unsupported cell types and malformed
   numbers.
 - An exception thrown inside a PETSc callback is reported to PETSc as an error instead of
-  crossing C code, and every PETSc return code is checked in every build type.
+  crossing C code. Every PETSc return code of the library is checked in every build type,
+  except in destructors and move assignments, which discard it, and in `petsc::local_dof`,
+  `petsc::global_dof` and `petsc::Session::running`, which return −1 or false when a call
+  fails. The snapshot dropped the codes of many calls, in `solve::ArcLength`,
+  `NonlinearAnalysis` and the continuum local model of `fe2` among others.
 - `fe2::Analysis` accepts `OpenMPExecutor` only for local models declared thread safe
   (`fe2::thread_safe_local`). Local models that build PETSc objects raced on PETSc.
 - The crack report fills `max_current_opening`, the largest current opening, which was 0, and

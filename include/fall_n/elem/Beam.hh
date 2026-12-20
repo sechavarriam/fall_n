@@ -317,7 +317,7 @@ public:
         ensure_dof_cache();
         const auto n = static_cast<PetscInt>(dof_indices_.size());
         Eigen::VectorXd u_e(n);
-        VecGetValues(u_local, n, dof_indices_.data(), u_e.data());
+        FALL_N_PETSC_CHECK(VecGetValues(u_local, n, dof_indices_.data(), u_e.data()));
         return u_e;
     }
 
