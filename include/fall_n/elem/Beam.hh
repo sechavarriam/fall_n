@@ -13,11 +13,14 @@
 #include <array>
 #include <cstddef>
 #include <cmath>
+#include <format>
+#include <string_view>
 #include <vector>
 
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
@@ -308,6 +311,21 @@ private:
         return B;
     }
 
+    /// Throws unless gp is an integration point of the element.
+    ///
+    /// \param where  member that received gp, named in the message
+    /// \param gp     index of the integration point
+    /// \throws fall_n::Error of kind usage when gp ≥ num_points()
+    void check_point(std::string_view where, std::size_t gp) const
+    {
+        if (gp >= sections_.size()) {
+            throw Error{ErrorKind::usage,
+                        std::format("fall_n::elem::Beam::{}: integration point {} does not exist; "
+                                    "the element has {}",
+                                    where, gp, sections_.size())};
+        }
+    }
+
 public:
     /// Global element DOFs u_e [L, rad] read from a local PETSc vector, in node order.
     ///
@@ -363,38 +381,43 @@ public:
     /// Sets the homogenized tangent D_hom of the section at integration point gp, see
     /// MaterialSection::override_tangent.
     ///
-    /// \throws std::out_of_range  when gp ≥ num_points()
+    /// \throws fall_n::Error of kind usage when gp ≥ num_points()
     void override_tangent(std::size_t gp,
                           const Eigen::Matrix<double, num_components, num_components>& D_hom)
     {
-        sections_.at(gp).override_tangent(D_hom);
+        check_point("override_tangent", gp);
+        sections_[gp].override_tangent(D_hom);
     }
 
     /// Sets the homogenized resultants f_hom of the section at integration point gp and the
     /// generalized strain strain_ref at which they were computed, see
     /// MaterialSection::override_forces.
     ///
-    /// \throws std::out_of_range  when gp ≥ num_points()
+    /// \throws fall_n::Error of kind usage when gp ≥ num_points()
     void override_forces(std::size_t gp,
                          const Eigen::Vector<double, num_components>& f_hom,
                          const Eigen::Vector<double, num_components>& strain_ref)
     {
-        sections_.at(gp).override_forces(f_hom, strain_ref);
+        check_point("override_forces", gp);
+        sections_[gp].override_forces(f_hom, strain_ref);
     }
 
     /// Removes the homogenized overrides of the section at integration point gp.
     ///
-    /// \pre gp < num_points() (checked by at(); a failure terminates, since the function is
-    ///      noexcept)
-    void clear_overrides(std::size_t gp) noexcept { sections_.at(gp).clear_overrides(); }
+    /// \throws fall_n::Error of kind usage when gp ≥ num_points()
+    void clear_overrides(std::size_t gp)
+    {
+        check_point("clear_overrides", gp);
+        sections_[gp].clear_overrides();
+    }
 
     /// True when the section at integration point gp has a homogenized tangent override.
     ///
-    /// \pre gp < num_points() (checked by at(); a failure terminates, since the function is
-    ///      noexcept)
-    [[nodiscard]] bool has_override(std::size_t gp) const noexcept
+    /// \throws fall_n::Error of kind usage when gp ≥ num_points()
+    [[nodiscard]] bool has_override(std::size_t gp) const
     {
-        return sections_.at(gp).has_override();
+        check_point("has_override", gp);
+        return sections_[gp].has_override();
     }
 
     /// Natural coordinate ξ_g ∈ [−1, 1] of integration point gp [-].

@@ -614,3 +614,38 @@ TEST_CASE("curved N=3 rotation matrix is orthogonal")
         for (int j = 0; j < 3; ++j)
             CHECK_WITHIN(product(i, j), (i == j) ? 1.0 : 0.0, 1e-12);
 }
+
+// ============================================================================
+//  Homogenized section overrides
+// ============================================================================
+
+TEST_CASE("the section overrides reject a station outside the element")
+{
+    // The two-node Timoshenko beam has one station and the reference beam one integration
+    // point, so index 1 is past the end of both. Every override member throws a usage error,
+    // clear_overrides and has_override included, instead of std::out_of_range or terminate.
+    BeamN2Fixture fn(0.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+    RefBeamFixture fr(0.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+    auto beam_n = fn.make_beam();
+    auto beam_ref = fr.make_beam();
+    const Eigen::Matrix<double, 6, 6> D = Eigen::Matrix<double, 6, 6>::Identity();
+    const Eigen::Vector<double, 6> s = Eigen::Vector<double, 6>::Zero();
+
+    CHECK_THROWS_KIND(beam_n.override_tangent(1, D), fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(beam_n.override_forces(1, s, s), fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(beam_n.clear_overrides(1), fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(beam_n.has_override(1), fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(beam_ref.override_tangent(1, D), fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(beam_ref.override_forces(1, s, s), fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(beam_ref.clear_overrides(1), fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(beam_ref.has_override(1), fall_n::ErrorKind::usage);
+
+    beam_n.override_tangent(0, D);
+    beam_ref.override_tangent(0, D);
+    CHECK(beam_n.has_override(0));
+    CHECK(beam_ref.has_override(0));
+    beam_n.clear_overrides(0);
+    beam_ref.clear_overrides(0);
+    CHECK_FALSE(beam_n.has_override(0));
+    CHECK_FALSE(beam_ref.has_override(0));
+}

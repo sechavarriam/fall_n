@@ -310,6 +310,10 @@ snapshot are reproduced by building that tag, not this release.
   integration point, throw instead of reading out of bounds.
 - The MSH reader rejects missing mandatory sections, unsupported cell types and malformed
   numbers.
+- `override_tangent`, `override_forces`, `clear_overrides` and `has_override` of `elem::Beam`
+  and `elem::TimoshenkoBeam` throw a `fall_n::Error` of kind `usage` for a section index past
+  the end of the element. They threw `std::out_of_range`, and the `noexcept` members
+  `clear_overrides` of both elements and `has_override` of `elem::Beam` ended the program.
 - An exception thrown inside a PETSc callback is reported to PETSc as an error instead of
   crossing C code. Every PETSc return code of the library is checked in every build type,
   except in destructors and move assignments, which discard it, and in `petsc::local_dof`,
