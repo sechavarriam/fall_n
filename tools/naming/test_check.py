@@ -19,6 +19,16 @@ are accepted; tests/fe2/, tests/api and an example that name fe2 may use `local`
 backend word; notation symbols such as R0, E, G and K_T are names, while DIM and kDim
 are still constants in the wrong case. An explicit instantiation and a specialization of
 a std template declare no name.
+
+Placement and the rules of W15d: a header under include/fall_n/<ns>/ declares in
+fall_n::<ns>, its detail or a closed subnamespace [PLACE], and a qualified definition
+declares nothing new; the first declaration after an access label is read, and a public
+data member with a trailing underscore is a finding (N12); a block-scope alias is
+UpperCamel or ends in _type, and no type name ends in a T suffix (N3); a camelCase value
+template parameter or function parameter is a finding (CASE), and so is a parameter named
+like its unqualified type or concept (N17, N14); the retired vocabulary of plan B2 is
+found inside identifiers (SubModel*, *Relation, ConstitutiveSite, ConstitutiveHandle,
+upscal*, subscale) and the retired prefix nlsub_ inside string literals [VOCAB].
 """
 import contextlib
 import csv
@@ -197,6 +207,83 @@ def main():
     d = decls(spec)
     expect(("type", "formatter") not in d, "a specialization of a std template declares no type")
     expect(("function", "format") in d, "the members of a std specialization are read")
+
+    # W15d: placement, access, local type names, parameters and the vocabulary of plan B2
+    labels = "namespace fall_n::mesh {\nclass A {\n    int hidden_;\npublic:\n    void declared();\n" \
+             "    int shown_;\nprivate:\n    int kept_;\n};\n}\n"
+    d = decls(labels)
+    expect(("function", "declared") in d, "the first declaration after an access label is read")
+    expect(("field", "shown_") in d, "a public member with a trailing underscore is a field")
+    expect(("private_field", "kept_") in d, "the first member after private: is read as private")
+    expect(("private_field", "hidden_") in d, "a class member before any label is private")
+    w15d = {
+        "include/fall_n/mat/CrackRecord.hh":
+            "#pragma once\nnamespace fall_n::mat { struct CrackRecord {}; }\n"
+            "namespace fall_n::mat::detail { struct Kept {}; }\n"
+            "namespace fall_n::fe2 { struct CrackSnapshot {}; }\n",
+        "include/fall_n/solve/Profile.hh":
+            "#pragma once\nnamespace fall_n::solve { struct Profile { void write() const; }; }\n"
+            "namespace fall_n {\ninline int make_newton_basic() { return 0; }\n"
+            "inline void solve::Profile::write() const {}\n}\n",
+        "include/fall_n/io/vtk/Writer.hh": "#pragma once\nnamespace fall_n::io::vtk { struct Writer {}; }\n",
+        "include/fall_n/mesh/Lagrange.hh":
+            "#pragma once\nnamespace fall_n::mesh {\nclass Lagrange {\n    int order_{0};\n"
+            "public:\n    int id_{0};\n    int points_{0};\nprivate:\n    int ordering_{0};\n};\n"
+            "struct Spec { int num_nodes_; };\n}\n",
+        "include/fall_n/geom/LagrangeBasis.hh":
+            "#pragma once\nnamespace fall_n::geom {\ntemplate <std::size_t nPoints>\nclass Basis {\n"
+            "public:\n    explicit Basis(double xCoordinates, double nodes);\n};\n"
+            "template <std::size_t n> struct Fine {};\n}\n",
+        "include/fall_n/optim/cma_es.hh":
+            "#pragma once\nnamespace fall_n::optim {\n"
+            "template <SearchSpace Space, Objective Objective>\nvoid cma_es(Space space, Objective o);\n"
+            "inline void read(const std::filesystem::path& path, Objective Objective);\n}\n",
+        "include/fall_n/kin/Corotational.hh":
+            "#pragma once\nnamespace fall_n::kin {\nusing FrameModelT = int;\ninline void f() {\n"
+            "    using MatrixT = int;\n    using Matrix6 = int;\n    using strain_type = int;\n"
+            "    using bad_alias = int;\n}\n}\n",
+        "include/fall_n/fe2/SolveReport.hh":
+            "#pragma once\nnamespace fall_n::fe2 {\nclass SubModelSolver {\n    int sub_models_;\n};\n"
+            "inline double upscaled_force();\nstruct RelationalComparator {};\n"
+            "inline const char* file() { return \"/nlsub_step\"; }\n}\n",
+        "include/fall_n/mat/HyperelasticRelation.hh":
+            "#pragma once\nnamespace fall_n::mat {\ntemplate <typename Relation> struct Problem {};\n"
+            "template <class M> class HyperelasticRelation {};\nusing ConstitutiveSite = int;\n}\n"
+            "namespace fall_n { using ConstitutiveHandle = int; }\n",
+    }
+    found = tree_findings(w15d, ["include"])
+    cr, pr = "include/fall_n/mat/CrackRecord.hh", "include/fall_n/solve/Profile.hh"
+    expect((cr, "CrackSnapshot", "PLACE") in found, "a mat header that declares in fe2 [PLACE]")
+    expect((pr, "make_newton_basic", "PLACE") in found, "a solve header that declares in fall_n [PLACE]")
+    expect(not {f for f in found if f[2] == "PLACE" and f[1] in ("CrackRecord", "Kept", "Writer",
+                                                                    "Profile", "write")},
+           "the home namespace, its detail and its subnamespaces; a qualified definition")
+    lg = "include/fall_n/mesh/Lagrange.hh"
+    expect({(lg, "id_", "N12"), (lg, "points_", "N12"), (lg, "num_nodes_", "N12")} <= found,
+           "a public data member with a trailing underscore (N12)")
+    expect(not {f for f in found if f[1] in ("order_", "ordering_")}, "private members keep it")
+    lb, cma = "include/fall_n/geom/LagrangeBasis.hh", "include/fall_n/optim/cma_es.hh"
+    expect((lb, "nPoints", "CASE") in found, "a camelCase value template parameter")
+    expect((lb, "xCoordinates", "CASE") in found, "a camelCase function parameter")
+    expect(not {f for f in found if f[1] in ("n", "nodes", "Space", "space", "o")},
+           "snake_case and constrained parameters pass")
+    expect((cma, "Objective", "N17") in found, "a template parameter named like its concept")
+    expect((cma, "Objective", "N14") in found, "a parameter named like its unqualified type")
+    expect((cma, "path", "N14") not in found, "a parameter of a qualified type of the same name")
+    cr2 = "include/fall_n/kin/Corotational.hh"
+    expect((cr2, "FrameModelT", "N3") in found, "a T suffix on an alias (N3)")
+    expect((cr2, "MatrixT", "N3") in found, "a T suffix on a block-scope alias (N3)")
+    expect((cr2, "bad_alias", "CASE") in found, "a block-scope alias in snake_case without _type")
+    expect(not {f for f in found if f[1] in ("Matrix6", "strain_type")},
+           "a block-scope alias in UpperCamel or ending in _type")
+    sr, hr = "include/fall_n/fe2/SolveReport.hh", "include/fall_n/mat/HyperelasticRelation.hh"
+    expect({(sr, "SubModelSolver", "VOCAB"), (sr, "sub_models_", "VOCAB"),
+            (sr, "upscaled_force", "VOCAB"), (sr, "nlsub_", "VOCAB")} <= found,
+           "SubModel, sub_models, upscal and the nlsub_ prefix [VOCAB]")
+    expect({(hr, "Relation", "VOCAB"), (hr, "HyperelasticRelation", "VOCAB"),
+            (hr, "ConstitutiveSite", "VOCAB"), (hr, "ConstitutiveHandle", "VOCAB")} <= found,
+           "Relation, ConstitutiveSite and ConstitutiveHandle in type names [VOCAB]")
+    expect((sr, "RelationalComparator", "VOCAB") not in found, "Relational is another word")
 
     if failures:
         print("test_check: FAIL")
