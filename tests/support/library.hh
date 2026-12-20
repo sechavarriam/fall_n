@@ -156,8 +156,6 @@
 #include <fall_n/io/Progress.hh>
 #include <fall_n/io/vtk/Recorder.hh>
 #include <fall_n/io/NodeRecorder.hh>
-#include <fall_n/io/ElementRecorder.hh>
-#include <fall_n/io/EnergyRecorder.hh>
 #include <fall_n/io/PeakTracker.hh>
 #include <fall_n/io/FiberRecorder.hh>
 

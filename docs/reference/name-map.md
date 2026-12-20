@@ -47,8 +47,8 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `src/analysis/DamageCriterion.hh` | `<fall_n/solve/FailureCriterion.hh>` |
 | `src/analysis/Damping.hh` | `<fall_n/solve/Damping.hh>` |
 | `src/analysis/DynamicAnalysis.hh` | `<fall_n/DynamicAnalysis.hh>` |
-| `src/analysis/ElementRecorder.hh` | `<fall_n/io/ElementRecorder.hh>` |
-| `src/analysis/EnergyRecorder.hh` | `<fall_n/io/EnergyRecorder.hh>` |
+| `src/analysis/ElementRecorder.hh` | removed |
+| `src/analysis/EnergyRecorder.hh` | removed |
 | `src/analysis/FiberHysteresisRecorder.hh` | `<fall_n/io/FiberRecorder.hh>` |
 | `src/analysis/FirstInelasticFiberCriterion.hh` | removed |
 | `src/analysis/HomogenizedTangentFiniteDifference.hh` | `<fall_n/fe2/TangentOptions.hh>` |
@@ -407,14 +407,12 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `ElementDamageInfo` | `fall_n::solve::ElementDemand` |
 | `ElementGeometry` | `fall_n::mesh::Cell` |
 | `ElementKinematics` | `fall_n::fe2::BeamEnds` |
-| `ElementRecorder` | `fall_n::io::ElementRecorder` |
 | `ElementTimer` | `fall_n::util::ElementTimer` |
 | `EmbeddedRebarElementMetadata` | `fall_n::rc::PathSegment` |
 | `EmbeddedRebarPolyline` | `fall_n::rc::BarPath` |
 | `EmbeddedRebarSpec` | `fall_n::rc::TransverseSpec` |
 | `EmbeddedRelationIntegrator` | `fall_n::mat::InelasticUpdate` |
 | `Endpoint` | `fall_n::gauss::Endpoint` |
-| `EnergyRecorder` | `fall_n::io::EnergyRecorder` |
 | `EnrichmentActivationProbe` | `fall_n::fe2::SiteIndicators` |
 | `EnrichmentActivationThresholds` | `fall_n::fe2::EnrichmentOptions` |
 | `EvolutionaryProgrammingModel` | `fall_n::optim::EvolutionaryProgramming` |
@@ -3112,8 +3110,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `observer_notifications_enabled_` | `notify_` | `fall_n::DynamicAnalysis` |
 | `octahedral_shear_stress` | `octahedral_shear` | `fall_n::io::vtk::detail::StressScalars` |
 | `on_analysis_end` | `on_end` | `fall_n::io::DamageTracker` |
-| `on_analysis_end` | `on_end` | `fall_n::io::ElementRecorder` |
-| `on_analysis_end` | `on_end` | `fall_n::io::EnergyRecorder` |
 | `on_analysis_end` | `on_end` | `fall_n::io::FiberRecorder` |
 | `on_analysis_end` | `on_end` | `fall_n::io::NodeRecorder` |
 | `on_analysis_end` | `on_end` | `fall_n::io::PeakTracker` |
@@ -3123,8 +3119,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `on_analysis_end` | `on_end` | `fall_n::solve::ObserverList` |
 | `on_analysis_end` | `on_end` | `fall_n::solve::Observers` |
 | `on_analysis_start` | `on_start` | `fall_n::io::DamageTracker` |
-| `on_analysis_start` | `on_start` | `fall_n::io::ElementRecorder` |
-| `on_analysis_start` | `on_start` | `fall_n::io::EnergyRecorder` |
 | `on_analysis_start` | `on_start` | `fall_n::io::FiberRecorder` |
 | `on_analysis_start` | `on_start` | `fall_n::io::NodeRecorder` |
 | `on_analysis_start` | `on_start` | `fall_n::io::Progress` |
@@ -3910,7 +3904,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `tension_transition_end_strain` | `transition_strain` | `fall_n::mat::KentPark` |
 | `termination_reason` | `stop_reason` | `fall_n::fe2::CouplingReport` |
 | `thickness_offset` | `offset` | `fall_n::io::vtk::ShellPoint` |
-| `time_axis` | `times` | `fall_n::io::ElementRecorder` |
 | `time_axis` | `times` | `fall_n::io::NodeRecorder` |
 | `time_of_pga` | `pga_time` | `fall_n::bc::Accelerogram` |
 | `tip_drift_m` | `tip_drift` | `fall_n::fe2::SiteSample` |

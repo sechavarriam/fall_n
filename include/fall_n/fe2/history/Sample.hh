@@ -41,7 +41,7 @@ namespace fall_n::fe2::history {
 enum class Direction {
     down, ///< macro to local; label "macro_to_local"
     up,   ///< local to macro; label "local_to_macro"
-    both  ///< both directions, for comparing the two scales; label "bidirectional_audit"
+    both  ///< both directions, for comparing the two scales; label "bidirectional"
 };
 
 /// Role of a material point in its model.
@@ -77,7 +77,7 @@ enum class Seeding {
 [[nodiscard]] constexpr std::array<fall_n::util::Label<Direction>, 3> labels(Direction) noexcept
 {
     using enum Direction;
-    return {{{down, "macro_to_local"}, {up, "local_to_macro"}, {both, "bidirectional_audit"}}};
+    return {{{down, "macro_to_local"}, {up, "local_to_macro"}, {both, "bidirectional"}}};
 }
 static_assert(fall_n::util::is_complete(labels(Direction{})));
 

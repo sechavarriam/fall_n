@@ -76,8 +76,6 @@ asked.
 |---|---|---|
 | `io::NodeRecorder(channels, interval)` | the value of chosen degrees of freedom, each channel a pair `{node, dof}` | `write_csv(path)` |
 | `io::FiberRecorder(criterion, classifier, targets, top_n, interval)` | the axial strain ε and stress σ of every fiber of the target elements, classified by a `FiberClassifier` callable | `write_hysteresis_csv(basename)` |
-| `io::ElementRecorder(indices, interval)` | E, G, A, I_y, I_z and J of the first section station of chosen elements | `write_csv(path)` |
-| `io::EnergyRecorder(interval)` | the kinetic energy ½ u̇ᵀ M u̇, once `set_mass_matrix(M)` gives the mass matrix | `write_csv(path)` |
 | `io::PeakTracker(interval)` | the largest ‖u‖, \|u_x\|, \|u_y\| and \|u_z\| over nodes and steps, with the time of the x and z peaks | `peaks()` |
 | `io::Progress(interval, os)` | nothing, it prints the step, the time and the largest \|u_x\| and \|u_z\| | a line on `os`, `std::cout` by default |
 
@@ -93,10 +91,6 @@ The comments of the headers state these limitations.
 
 - `write_csv` and `write_hysteresis_csv` return without writing and without an error when the
   file cannot be opened.
-- `io::ElementRecorder` records section properties, which do not follow the state of the
-  section, and not the section resultants. Its history is flat.
-- The external work that `io::EnergyRecorder` writes is always 0, and it records no strain
-  energy.
 - The peak of `io::FiberRecorder` is the ratio at the final state, not the envelope over the
   run. The recorder keeps every fiber of every target element in memory.
 - `io::PeakTracker` does nothing at `on_start`, so a tracker reused for a second run keeps the
@@ -113,8 +107,6 @@ Every recorder writes a header row and one row per sample, with the values in th
 |---|---|
 | `NodeRecorder::write_csv` | `time`, then `node_<n>_<c>` per channel, with `<n>` the node id and `<c>` the label of the degree of freedom (`node_42_ux`), or `node_<n>_dof_<d>` for an index of 6 or more |
 | `FiberRecorder::write_hysteresis_csv` | `<basename>_concrete.csv` and `<basename>_steel.csv`, one row per recorded step and fiber, with `time`, `element`, `point`, `fiber`, `role`, `y`, `z`, `area`, `strain_xx`, `stress_xx` |
-| `ElementRecorder::write_csv` | `time`, then `elem<i>_E`, `elem<i>_A`, `elem<i>_Iy`, `elem<i>_Iz` per element, with `<i>` its position in `model.elements()` |
-| `EnergyRecorder::write_csv` | `time`, `kinetic_energy`, `external_work` |
 
 The values are in the units of the model, which the library does not convert
 ({doc}`../reference/units`). A fiber file lists the fibers in ranking order within each step,

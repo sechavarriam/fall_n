@@ -12,6 +12,7 @@
 /// kinematics (CellKinematics) of the held model.
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <string>
@@ -22,6 +23,7 @@
 
 #include <fall_n/fe2/ContinuumLocal.hh>
 #include <fall_n/fe2/XfemLocal.hh>
+#include <fall_n/util/Label.hh>
 
 namespace fall_n::fe2 {
 
@@ -52,41 +54,45 @@ enum class CellKinematics {
     corotational
 };
 
-/// Label of a local-model family, as written to output files.
+/// Label table of LocalFamily, found by argument-dependent lookup; an output schema.
+[[nodiscard]] constexpr std::array<util::Label<LocalFamily>, 3> labels(LocalFamily) noexcept
+{
+    using enum LocalFamily;
+    return {{{managed_xfem, "managed_xfem"},
+             {continuum_hex20, "continuum_kobathe_hex20"},
+             {continuum_hex27, "continuum_kobathe_hex27"}}};
+}
+static_assert(util::is_complete(labels(LocalFamily{})));
+
+/// Label of a local-model family from labels(LocalFamily), as written to output files.
 ///
 /// \param family  family
-/// \return "managed-xfem", "continuum-kobathe-hex20" or "continuum-kobathe-hex27"; "unknown" for
+/// \return "managed_xfem", "continuum_kobathe_hex20" or "continuum_kobathe_hex27"; "unknown" for
 ///         a value outside the enumeration
-[[nodiscard]] inline std::string_view to_string(LocalFamily family) noexcept
+[[nodiscard]] constexpr std::string_view to_string(LocalFamily family) noexcept
 {
-    switch (family) {
-    case LocalFamily::managed_xfem:
-        return "managed-xfem";
-    case LocalFamily::continuum_hex20:
-        return "continuum-kobathe-hex20";
-    case LocalFamily::continuum_hex27:
-        return "continuum-kobathe-hex27";
-    }
-    return "unknown";
+    return util::to_string(family);
 }
 
-/// Short label of a continuum kinematics, as written to output files and command lines.
+/// Label table of CellKinematics, found by argument-dependent lookup; an output schema.
+[[nodiscard]] constexpr std::array<util::Label<CellKinematics>, 4> labels(CellKinematics) noexcept
+{
+    using enum CellKinematics;
+    return {{{small_strain, "small"},
+             {total_lagrangian, "tl"},
+             {updated, "ul"},
+             {corotational, "corotational"}}};
+}
+static_assert(util::is_complete(labels(CellKinematics{})));
+
+/// Short label of a continuum kinematics from labels(CellKinematics), as written to output files
+/// and command lines.
 ///
 /// \param kinematics  kinematics
 /// \return "small", "tl", "ul" or "corotational"; "unknown" for a value outside the enumeration
-[[nodiscard]] inline std::string_view to_string(CellKinematics kinematics) noexcept
+[[nodiscard]] constexpr std::string_view to_string(CellKinematics kinematics) noexcept
 {
-    switch (kinematics) {
-    case CellKinematics::small_strain:
-        return "small";
-    case CellKinematics::total_lagrangian:
-        return "tl";
-    case CellKinematics::updated:
-        return "ul";
-    case CellKinematics::corotational:
-        return "corotational";
-    }
-    return "unknown";
+    return util::to_string(kinematics);
 }
 
 /// Local model of one FE² site, chosen at run time from a closed set: the XFEM patch model

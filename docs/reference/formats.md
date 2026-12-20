@@ -145,14 +145,12 @@ tests that read them carry the CTest label `data` and look for them in the direc
 | recorder | `io::NodeRecorder::write_csv` | `fall_n.csv.recorder/1` | `time`, then `node_<n>_<c>` per channel |
 | fiber | `io::FiberRecorder::write_hysteresis_csv` | `fall_n.csv.fiber/1` | `time`, `element`, `point`, `fiber`, `role`, `y`, `z`, `area`, `strain_xx`, `stress_xx` |
 | curve | `io::vtk::CurveWriter` | `fall_n.csv.curve/1` | `<x_name>`, `<y_name>`, `step`, `path_parameter` for a series, and `name`, `file`, `abscissa`, `ordinate`, `num_samples` for the index of a bundle |
-| | `io::ElementRecorder::write_csv` | none | `time`, then `elem<i>_E`, `elem<i>_A`, `elem<i>_Iy`, `elem<i>_Iz` per element |
-| | `io::EnergyRecorder::write_csv` | none | `time`, `kinetic_energy`, `external_work` |
-| | `fe2::XfemPatch::write_cell_volumes` | none | `site_id`, `element_id`, `plane_id`, `sequence_id`, `status`, `total_volume`, `gauss_positive_volume`, `gauss_negative_volume`, `reference_positive_volume`, `reference_negative_volume`, `positive_volume_relative_error`, `interface_area`, `positive_gauss_points`, `negative_gauss_points`, `interface_gauss_points` |
-| | `fe2::XfemPatch::write_plane_records` | none | `site_id`, `plane_id`, `sequence_id`, `source`, `activation_step`, `activation_time`, `point_x`, `point_y`, `point_z`, `normal_x`, `normal_y`, `normal_z`, `criterion_value`, `status` |
+| xfem cells | `fe2::XfemPatch::write_cell_volumes` | `fall_n.csv.xfem_cells/1` | `site_id`, `element_id`, `plane_id`, `sequence_id`, `status`, `total_volume`, `gauss_positive_volume`, `gauss_negative_volume`, `sampled_positive_volume`, `sampled_negative_volume`, `positive_volume_error`, `interface_area`, `positive_gauss_points`, `negative_gauss_points`, `interface_gauss_points` |
+| xfem planes | `fe2::XfemPatch::write_plane_records` | `fall_n.csv.xfem_planes/1` | `site_id`, `plane_id`, `sequence_id`, `source`, `activation_step`, `activation_time`, `point_x`, `point_y`, `point_z`, `normal_x`, `normal_y`, `normal_z`, `criterion_value`, `status` |
 
 A CSV file does not carry its schema id. The id names the layout in `tests/data/schema.txt`,
-which lists the columns of the recorder and fiber families. The node columns appear there for
-node 0, with `node_0_dof_6` as the name of a degree of freedom past the six named ones.
+which lists the columns of the recorder, fiber and XFEM families. The node columns appear there
+for node 0, with `node_0_dof_6` as the name of a degree of freedom past the six named ones.
 
 ```{literalinclude} ../../tests/data/schema.txt
 :language: text
@@ -243,7 +241,7 @@ reports.
 | `rc` | `Zone`, `BarDegree` |
 | `xfem` | `PlaneSource`, `SurfaceMeasure`, `TractionMeasure`, `ContinuumOptions::SurfaceTangent` |
 | `solve` | `Method`, `LineSearch`, `AdaptiveStatus`, `bordered::NewtonStatus` |
-| `fe2` | `Coupling`, `Regime`, `Feedback`, `StopReason`, `Homogenization`, `Correction`, `Regularizer`, `ResponseStatus`, `TangentMode`, `TangentScheme`, `Norm`, `CheckStatus`, `CondensationStatus`, `LocalKind`, `FailureCause`, `SolveRoute` |
+| `fe2` | `Coupling`, `Regime`, `Feedback`, `StopReason`, `Homogenization`, `Correction`, `Regularizer`, `ResponseStatus`, `TangentMode`, `TangentScheme`, `Norm`, `CheckStatus`, `CondensationStatus`, `LocalKind`, `FailureCause`, `SolveRoute`, `Downscaling`, `Station`, `DualForm`, `DualAnchor`, `LocalFamily`, `CellKinematics` |
 | `fe2::history` | `Measure`, `Seeding`, `Role`, `Direction` |
 
 ## The listing `tests/data/schema.txt`
@@ -253,15 +251,15 @@ holds three tab-separated columns, the family, the owner and the value.
 
 | Family | Owner | Value |
 |---|---|---|
-| `csv_column` | `csv.fiber` or `csv.recorder.node` | a column name |
-| `enum` | the key of a label table | a label |
+| `csv_column` | `csv.fiber`, `csv.recorder.node`, `csv.xfem_cells` or `csv.xfem_planes` | a column name |
+| `enum` | the qualified name of the enumeration below `fall_n`, such as `fe2::Coupling` | a label |
 | `legend` | `vtk.frame:<array>` or `vtk.local:<array>` | a label of the legend of that code array |
 | `option_prefix` | the solver that uses the prefix | a PETSc options prefix |
 | `schema` | `csv.<family>` or `vtk.<family>` | a schema id |
 
 Lines are sorted by family, then by owner. The labels of one owner keep their table order, so
-line k of an owner is the code k that integer arrays store. `tests/io/schema.cpp` pairs the key
-of each `enum` owner with its C++ table. The test `io.schema` prints the listing from the
+line k of an owner is the code k that integer arrays store. `tests/io/schema.cpp` pairs the
+name of each `enum` owner with its C++ table. The test `io.schema` prints the listing from the
 tables and compares it with the file line by line. On a mismatch it writes the printed listing
 to `test_output/io.schema/output_schema.actual.txt` under its working directory. A change of an
 output string changes this file in the same commit.

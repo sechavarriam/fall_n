@@ -128,11 +128,26 @@ snapshot are reproduced by building that tag, not this release.
   the heading of `mat::Plasticity::print_parameters`. So do the `static_assert` texts of
   `elem::Truss`, `io::vtk::FrameExporter` and the other classes that check their template
   arguments.
+- The labels of `fe2::Station`, `fe2::DualForm` and `fe2::LocalFamily` are `snake_case`:
+  `face_b`, `total_secant`, `managed_xfem`, `continuum_kobathe_hex20` and
+  `continuum_kobathe_hex27` instead of `face-b`, `total-secant`, `managed-xfem`,
+  `continuum-kobathe-hex20` and `continuum-kobathe-hex27`. They and the labels of
+  `fe2::Downscaling`, `fe2::DualAnchor` and `fe2::CellKinematics` come from label tables that
+  `tests/data/schema.txt` lists. `fe2::history::Direction::both` is written `bidirectional`
+  instead of `bidirectional_audit`.
+- The CSV files that `fe2::XfemPatch` writes have the layouts `fall_n.csv.xfem_cells/1` and
+  `fall_n.csv.xfem_planes/1`, whose columns `tests/data/schema.txt` lists. Three columns of
+  the cell volumes are renamed: `sampled_positive_volume`, `sampled_negative_volume` and
+  `positive_volume_error` instead of `reference_positive_volume`,
+  `reference_negative_volume` and `positive_volume_relative_error`.
 
 ### Removed
 
 - `kin::shell::Corotational` as a formulation of the public surface: a shell element that names
   it fails to compile (see Known limitations).
+- The observers `io::ElementRecorder` and `io::EnergyRecorder`. The first recorded the elastic
+  properties of a section, which do not follow its state, and the second wrote an external work
+  that was always zero.
 - The support tables, route records and taxonomy of formulations and analyses, their maturity
   and evidence enumerations, the element family tags and the assembly policies
   (`DirectAssembly`, `CondensedAssembly`).

@@ -1,6 +1,6 @@
 # fall_n::io
 
-`fall_n::io` writes results: observers that record nodal, fiber and energy histories as CSV,
+`fall_n::io` writes results: observers that record nodal and fiber histories as CSV,
 queries of nodal values, and the VTK export of continuum, beam and shell models for ParaView in
 the subnamespace `io::vtk`, with the schema ids and code legends of the files. It is layer 15 of
 the layer table of {doc}`../../dev/style`. The umbrella header is `<fall_n/io.hh>`. The guides
@@ -17,9 +17,6 @@ writes them as CSV. `FiberRecorder` records the axial strain and stress of the f
 fiber-section elements and writes, per material class, the histories of the fibers with the
 largest demand ratio {cite:p}`Spacone1996_FibreBeamColumnModel`. `PeakTracker` keeps the
 envelope of the nodal translations, and `Progress` prints one line per sample to a stream.
-`EnergyRecorder` records the kinetic energy ½ u̇ᵀ M u̇ of a dynamic analysis. The external work it
-writes is always zero, and it records no strain energy. `ElementRecorder` samples the elastic
-properties of the first section station of chosen beam elements, not their resultants.
 `DamageTracker`, declared in `<fall_n/solve/FailureCriterion.hh>`, evaluates a
 `solve::FailureCriterion` on every element and ranks the elements by their demand ratio.
 
@@ -43,12 +40,6 @@ properties of the first section station of chosen beam elements, not their resul
 
 ```{doxygenclass} fall_n::io::Progress
 :members:
-```
-
-```{doxygenclass} fall_n::io::EnergyRecorder
-```
-
-```{doxygenclass} fall_n::io::ElementRecorder
 ```
 
 ```{doxygenclass} fall_n::io::DamageTracker

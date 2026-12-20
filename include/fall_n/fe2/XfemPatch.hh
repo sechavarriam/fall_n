@@ -11,6 +11,7 @@
 /// [FriesBelytschko2010_XFEMreview], [Wells2001_StrongDiscontinuityCohesive].
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -192,6 +193,52 @@ namespace fall_n::fe2 {
     }
     return "unknown";
 }
+
+/// Version id of the layout of the CSV that XfemPatch::write_cell_volumes writes, with the
+/// columns cell_volume_columns. The number after the slash grows when a column name or meaning
+/// changes. The file does not carry the id; tests/data/schema.txt lists it with the columns.
+inline constexpr std::string_view cell_volume_schema{"fall_n.csv.xfem_cells/1"};
+
+/// Columns of the CSV of XfemPatch::write_cell_volumes, in order: site_id, the site of the
+/// patch; element_id, the DMPlex id of the cell; plane_id, sequence_id and status, from
+/// xfem::CutCellReport; total_volume, the uncorrected Gauss volume of the cell [L³];
+/// gauss_positive_volume and gauss_negative_volume, the side volumes with the corrected Gauss
+/// weights [L³]; sampled_positive_volume and sampled_negative_volume, the side volumes by
+/// midpoint sampling [L³]; positive_volume_error, the relative error of the positive Gauss
+/// volume [-]; interface_area, the crack area in the cell [L²]; and the Gauss-point counts
+/// positive_gauss_points, negative_gauss_points and interface_gauss_points [-].
+inline constexpr std::array<std::string_view, 15> cell_volume_columns{
+    "site_id",
+    "element_id",
+    "plane_id",
+    "sequence_id",
+    "status",
+    "total_volume",
+    "gauss_positive_volume",
+    "gauss_negative_volume",
+    "sampled_positive_volume",
+    "sampled_negative_volume",
+    "positive_volume_error",
+    "interface_area",
+    "positive_gauss_points",
+    "negative_gauss_points",
+    "interface_gauss_points",
+};
+
+/// Version id of the layout of the CSV that XfemPatch::write_plane_records writes, with the
+/// columns plane_record_columns. The number after the slash grows when a column name or meaning
+/// changes. The file does not carry the id; tests/data/schema.txt lists it with the columns.
+inline constexpr std::string_view plane_record_schema{"fall_n.csv.xfem_planes/1"};
+
+/// Columns of the CSV of XfemPatch::write_plane_records, in order: site_id, plane_id and
+/// sequence_id; source, the label of xfem::PlaneSource; activation_step and activation_time;
+/// point_x, point_y and point_z, a point of the plane [L]; normal_x, normal_y and normal_z,
+/// its unit normal [-]; criterion_value, the largest principal strain at an automatic
+/// activation, 0 for a prescribed plane [-]; and status.
+inline constexpr std::array<std::string_view, 14> plane_record_columns{
+    "site_id",         "plane_id", "sequence_id",     "source",  "activation_step",
+    "activation_time", "point_x",  "point_y",         "point_z", "normal_x",
+    "normal_y",        "normal_z", "criterion_value", "status"};
 
 /// XFEM local model of one FE² site: a hexahedral concrete patch with planar cohesive cracks.
 ///
@@ -839,11 +886,11 @@ public:
 
     /// Writes the cut-cell integration report of every element and plane as CSV.
     ///
-    /// One row per element and plane: the site id, the DMPlex id of the cell and the fields of
-    /// xfem::CutCellReport (plane id, sequence, status, cell volume, Gauss and reference side
-    /// volumes [L³], relative volume error [-], crack area [L²] and the Gauss-point counts).
-    /// Only the header is written before a build. The parent directory is created when
-    /// missing.
+    /// The header is cell_volume_columns. One row per element and plane: the site id, the
+    /// DMPlex id of the cell and the fields of xfem::CutCellReport (plane id, sequence, status,
+    /// cell volume, Gauss and sampled side volumes [L³], relative volume error [-], crack area
+    /// [L²] and the Gauss-point counts). Only the header is written before a build. The parent
+    /// directory is created when missing.
     ///
     /// \param path  output file
     /// \throws std::filesystem::filesystem_error when the parent directory cannot be created
@@ -853,12 +900,7 @@ public:
             std::filesystem::create_directories(path.parent_path());
         }
         std::ofstream out(path);
-        out << "site_id,element_id,plane_id,sequence_id,status,"
-               "total_volume,gauss_positive_volume,gauss_negative_volume,"
-               "reference_positive_volume,reference_negative_volume,"
-               "positive_volume_relative_error,interface_area,"
-               "positive_gauss_points,negative_gauss_points,"
-               "interface_gauss_points\n";
+        write_header(out, cell_volume_columns);
         if (!model_) {
             return;
         }
@@ -879,10 +921,10 @@ public:
 
     /// Writes plane_records() as CSV.
     ///
-    /// One row per record: site, plane id, sequence, source label, activation step and time,
-    /// point [L], normal [-], criterion (the largest principal strain at an automatic
-    /// activation [-], 0 for a prescribed plane) and status. The parent directory is created
-    /// when missing.
+    /// The header is plane_record_columns. One row per record: site, plane id, sequence,
+    /// source label, activation step and time, point [L], normal [-], criterion (the largest
+    /// principal strain at an automatic activation [-], 0 for a prescribed plane) and status.
+    /// The parent directory is created when missing.
     ///
     /// \param path  output file
     /// \throws std::filesystem::filesystem_error when the parent directory cannot be created
@@ -892,9 +934,7 @@ public:
             std::filesystem::create_directories(path.parent_path());
         }
         std::ofstream out(path);
-        out << "site_id,plane_id,sequence_id,source,activation_step,"
-               "activation_time,point_x,point_y,point_z,normal_x,normal_y,"
-               "normal_z,criterion_value,status\n";
+        write_header(out, plane_record_columns);
         for (const auto& record : plane_records_) {
             out << record.site << "," << record.plane << "," << record.sequence << ","
                 << to_string(record.source) << "," << record.activation_step << ","
@@ -1097,6 +1137,19 @@ public:
     }
 
 private:
+    /// Writes the column names of a CSV header, separated by commas, and a newline.
+    ///
+    /// \param out      stream of the file
+    /// \param columns  column names
+    template <std::size_t n>
+    static void write_header(std::ostream& out, const std::array<std::string_view, n>& columns)
+    {
+        for (std::size_t c = 0; c < n; ++c) {
+            out << (c == 0 ? "" : ",") << columns[c];
+        }
+        out << '\n';
+    }
+
     /// True when some element has crack-surface quadrature points of the plane at position
     /// `plane_index`, that is, when the plane cuts the mesh.
     [[nodiscard]] bool plane_has_surface_(std::size_t plane_index) const

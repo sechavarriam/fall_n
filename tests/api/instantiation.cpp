@@ -22,8 +22,6 @@
 
 #include <fall_n/mat/KoBathePlaneStress.hh>
 #include <fall_n/solve/ArcLength.hh>
-#include <fall_n/io/ElementRecorder.hh>
-#include <fall_n/io/EnergyRecorder.hh>
 #include <fall_n/io/FiberRecorder.hh>
 #include <fall_n/io/NodeRecorder.hh>
 #include <fall_n/io/PeakTracker.hh>
@@ -77,9 +75,9 @@ template class fall_n::mat::detail::Holder<fall_n::mat::Instance<fall_n::mat::Me
                                            fall_n::mat::InelasticUpdate>;
 
 // Analyses, solvers and observers. Several of their members have no caller in the library or
-// its tests (the three-argument DynamicAnalysis::solve, ArcLength::solve_n_steps, the element
-// and energy recorders, the beam recovery that the frame exporter does not use), so a name a
-// rename leaves stale in them fails here and not at the first user.
+// its tests (the three-argument DynamicAnalysis::solve, ArcLength::solve_n_steps, the beam
+// recovery that the frame exporter does not use), so a name a rename leaves stale in them fails
+// here and not at the first user.
 using FrameModelT = fall_n::FrameModel;
 using SolidModelT = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
 using TotalSolidModel =
@@ -90,8 +88,6 @@ template class fall_n::DynamicAnalysis<SolidModelT>;
 template class fall_n::solve::ArcLength<TotalSolidModel>;
 template class fall_n::io::Progress<FrameModelT>;
 template class fall_n::io::NodeRecorder<FrameModelT>;
-template class fall_n::io::ElementRecorder<FrameModelT>;
-template class fall_n::io::EnergyRecorder<FrameModelT>;
 template class fall_n::io::PeakTracker<FrameModelT>;
 template class fall_n::io::FiberRecorder<FrameModelT>;
 template class fall_n::io::DamageTracker<FrameModelT>;

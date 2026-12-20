@@ -12,6 +12,7 @@
 /// [FeyelChaboche2000_FE2] [Timoshenko1921].
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <concepts>
 #include <cstddef>
@@ -28,6 +29,7 @@
 #include <fall_n/fe2/LocalModel.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/mat/Newton.hh>
+#include <fall_n/util/Label.hh>
 
 namespace fall_n::fe2 {
 
@@ -41,19 +43,21 @@ enum class Downscaling {
     dual
 };
 
-/// Label of a Downscaling value.
+/// Label table of Downscaling, found by argument-dependent lookup; an output schema.
+[[nodiscard]] constexpr std::array<util::Label<Downscaling>, 2> labels(Downscaling) noexcept
+{
+    using enum Downscaling;
+    return {{{kinematic, "kinematic"}, {dual, "dual"}}};
+}
+static_assert(util::is_complete(labels(Downscaling{})));
+
+/// Label of a Downscaling value from labels(Downscaling).
 ///
 /// \param op  operator
 /// \return "kinematic" or "dual"; "unknown" for a value outside the enumeration
 [[nodiscard]] constexpr std::string_view to_string(Downscaling op) noexcept
 {
-    switch (op) {
-    case Downscaling::kinematic:
-        return "kinematic";
-    case Downscaling::dual:
-        return "dual";
-    }
-    return "unknown";
+    return util::to_string(op);
 }
 
 /// Section at which ConjugateLocal hands the resultants and the tangent up to the macro scale.
@@ -71,19 +75,21 @@ enum class Station {
     midspan
 };
 
-/// Label of a Station value.
+/// Label table of Station, found by argument-dependent lookup; an output schema.
+[[nodiscard]] constexpr std::array<util::Label<Station>, 2> labels(Station) noexcept
+{
+    using enum Station;
+    return {{{face_b, "face_b"}, {midspan, "midspan"}}};
+}
+static_assert(util::is_complete(labels(Station{})));
+
+/// Label of a Station value from labels(Station).
 ///
 /// \param station  station
-/// \return "face-b" or "midspan"; "unknown" for a value outside the enumeration
+/// \return "face_b" or "midspan"; "unknown" for a value outside the enumeration
 [[nodiscard]] constexpr std::string_view to_string(Station station) noexcept
 {
-    switch (station) {
-    case Station::face_b:
-        return "face-b";
-    case Station::midspan:
-        return "midspan";
-    }
-    return "unknown";
+    return util::to_string(station);
 }
 
 /// Map from the macro moment M to the curvature κ imposed on the wrapped model in
@@ -108,19 +114,21 @@ enum class DualForm {
     incremental
 };
 
-/// Label of a DualForm value.
+/// Label table of DualForm, found by argument-dependent lookup; an output schema.
+[[nodiscard]] constexpr std::array<util::Label<DualForm>, 2> labels(DualForm) noexcept
+{
+    using enum DualForm;
+    return {{{total_secant, "total_secant"}, {incremental, "incremental"}}};
+}
+static_assert(util::is_complete(labels(DualForm{})));
+
+/// Label of a DualForm value from labels(DualForm).
 ///
 /// \param form  dual form
-/// \return "total-secant" or "incremental"; "unknown" for a value outside the enumeration
+/// \return "total_secant" or "incremental"; "unknown" for a value outside the enumeration
 [[nodiscard]] constexpr std::string_view to_string(DualForm form) noexcept
 {
-    switch (form) {
-    case DualForm::total_secant:
-        return "total-secant";
-    case DualForm::incremental:
-        return "incremental";
-    }
-    return "unknown";
+    return util::to_string(form);
 }
 
 /// Strain at which the affine law handed up in Downscaling::dual is anchored.
@@ -146,19 +154,21 @@ enum class DualAnchor {
     applied_strain
 };
 
-/// Label of a DualAnchor value.
+/// Label table of DualAnchor, found by argument-dependent lookup; an output schema.
+[[nodiscard]] constexpr std::array<util::Label<DualAnchor>, 2> labels(DualAnchor) noexcept
+{
+    using enum DualAnchor;
+    return {{{macro_strain, "macro"}, {applied_strain, "applied"}}};
+}
+static_assert(util::is_complete(labels(DualAnchor{})));
+
+/// Label of a DualAnchor value from labels(DualAnchor).
 ///
 /// \param anchor  anchor
 /// \return "macro" or "applied"; "unknown" for a value outside the enumeration
 [[nodiscard]] constexpr std::string_view to_string(DualAnchor anchor) noexcept
 {
-    switch (anchor) {
-    case DualAnchor::macro_strain:
-        return "macro";
-    case DualAnchor::applied_strain:
-        return "applied";
-    }
-    return "unknown";
+    return util::to_string(anchor);
 }
 
 /// Options of ConjugateLocal: transfer operator, anchor, station, dual form and secant bounds.

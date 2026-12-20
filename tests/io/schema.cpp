@@ -50,6 +50,9 @@
 #include <fall_n/io/vtk/legend.hh>
 #include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/fe2/LocalKind.hh>
+#include <fall_n/fe2/ConjugateLocal.hh>
+#include <fall_n/fe2/LocalVariant.hh>
+#include <fall_n/fe2/XfemPatch.hh>
 #include <fall_n/io/vtk/output_options.hh>
 #include <fall_n/fe2/SolveReport.hh>
 #include <fall_n/xfem/surface.hh>
@@ -104,6 +107,12 @@ void for_each_table(Visit&& visit)
     visit.template operator()<fall_n::io::vtk::Placement>("io::vtk::Placement");
     visit.template operator()<fall_n::fe2::FailureCause>("fe2::FailureCause");
     visit.template operator()<fall_n::fe2::SolveRoute>("fe2::SolveRoute");
+    visit.template operator()<fall_n::fe2::Downscaling>("fe2::Downscaling");
+    visit.template operator()<fall_n::fe2::Station>("fe2::Station");
+    visit.template operator()<fall_n::fe2::DualForm>("fe2::DualForm");
+    visit.template operator()<fall_n::fe2::DualAnchor>("fe2::DualAnchor");
+    visit.template operator()<fall_n::fe2::LocalFamily>("fe2::LocalFamily");
+    visit.template operator()<fall_n::fe2::CellKinematics>("fe2::CellKinematics");
 
     // model, sections and materials
     visit.template operator()<fall_n::mesh::BiasEnd>("mesh::BiasEnd");
@@ -165,6 +174,8 @@ std::vector<Line> schema_lines()
     add_labels<fall_n::xfem::PlaneSource>(out, "legend", "vtk.local:crack_source");
 
     add_columns(out, "csv.fiber", fall_n::io::fiber_csv_columns);
+    add_columns(out, "csv.xfem_cells", fall_n::fe2::cell_volume_columns);
+    add_columns(out, "csv.xfem_planes", fall_n::fe2::plane_record_columns);
     out.push_back({"csv_column", "csv.recorder.node", "time"});
     for (std::size_t dof = 0; dof <= util::label_count<fall_n::io::NodalComponent>; ++dof) {
         out.push_back(
@@ -184,6 +195,8 @@ std::vector<Line> schema_lines()
     out.push_back({"schema", "vtk.frame", std::string(fall_n::io::vtk::frame_schema_id)});
     out.push_back({"schema", "vtk.local", std::string(fall_n::io::vtk::local_schema_id)});
     out.push_back({"schema", "vtk.model", std::string(fall_n::io::vtk::model_schema_id)});
+    out.push_back({"schema", "csv.xfem_cells", std::string(fall_n::fe2::cell_volume_schema)});
+    out.push_back({"schema", "csv.xfem_planes", std::string(fall_n::fe2::plane_record_schema)});
 
     std::stable_sort(out.begin(), out.end(), [](const Line& a, const Line& b) {
         if (a.family != b.family) {
