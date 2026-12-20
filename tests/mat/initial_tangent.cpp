@@ -139,14 +139,14 @@ TEST_CASE("fiber section: the tangent without a strain is the sum of the initial
 namespace {
 
 // Commits the strain and requires the tangent without a strain of the untouched copy.
-template <typename Space, typename StrainT>
-void check_law(std::string_view name, const Material<Space>& virgin, const StrainT& strain)
+template <typename Space, typename StrainType>
+void check_law(std::string_view name, const Material<Space>& virgin, const StrainType& strain)
 {
     Material<Space> loaded = virgin;
     loaded.commit(strain);
     INFO(name << ": |D₀| " << virgin.tangent().norm() << ", after the commit "
               << loaded.tangent().norm());
-    CHECK((virgin.tangent() - virgin.tangent(StrainT{})).norm() == 0.0);
+    CHECK((virgin.tangent() - virgin.tangent(StrainType{})).norm() == 0.0);
     CHECK((loaded.tangent() - virgin.tangent()).norm() == 0.0);
 }
 
@@ -204,8 +204,8 @@ TEST_CASE("the tangent without a strain does not change with the history of the 
 namespace {
 
 // Numbers the DOFs that the element declares in its nodes, 0, 1, 2, ... in node order.
-template <typename ElementT>
-PetscInt number_dofs(Domain<3>& domain, ElementT& element)
+template <typename ElementType>
+PetscInt number_dofs(Domain<3>& domain, ElementType& element)
 {
     element.declare_dofs();
     PetscInt next = 0;
@@ -218,8 +218,8 @@ PetscInt number_dofs(Domain<3>& domain, ElementT& element)
 }
 
 // Stiffness that the element adds to a linear analysis, over the n nodal DOFs.
-template <typename ElementT>
-Eigen::MatrixXd linear_stiffness(ElementT& element, PetscInt n)
+template <typename ElementType>
+Eigen::MatrixXd linear_stiffness(ElementType& element, PetscInt n)
 {
     Mat K = nullptr;
     MatCreateSeqDense(PETSC_COMM_SELF, n, n, nullptr, &K);
@@ -240,8 +240,8 @@ Eigen::MatrixXd linear_stiffness(ElementT& element, PetscInt n)
 }
 
 // Evaluates and commits the element at the nodal DOF values u.
-template <typename ElementT>
-void commit_at(ElementT& element, const Eigen::VectorXd& u)
+template <typename ElementType>
+void commit_at(ElementType& element, const Eigen::VectorXd& u)
 {
     Vec v = nullptr;
     VecCreateSeq(PETSC_COMM_SELF, static_cast<PetscInt>(u.size()), &v);
@@ -255,8 +255,8 @@ void commit_at(ElementT& element, const Eigen::VectorXd& u)
     VecDestroy(&v);
 }
 
-template <typename ElementT>
-void check_element(std::string_view name, Domain<3>& domain, ElementT& element,
+template <typename ElementType>
+void check_element(std::string_view name, Domain<3>& domain, ElementType& element,
                    const std::vector<Eigen::VectorXd>& history)
 {
     const PetscInt n = number_dofs(domain, element);

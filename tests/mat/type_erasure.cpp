@@ -40,35 +40,35 @@ bool approx_equal(const Eigen::MatrixBase<D1>& a,
     return (a - b).norm() < tol;
 }
 
-struct KinematicOnlyCommitIntegrator {
-    template <typename ConstitutiveSiteT>
+struct KinematicUpdate {
+    template <typename Site>
     [[nodiscard]] auto stress(
-        const ConstitutiveSiteT& site,
-        const typename ConstitutiveSiteT::strain_type& k) const
-        -> typename ConstitutiveSiteT::stress_type
+        const Site& site,
+        const typename Site::strain_type& k) const
+        -> typename Site::stress_type
     {
         return site.stress(k);
     }
 
-    template <typename ConstitutiveSiteT>
+    template <typename Site>
     [[nodiscard]] auto tangent(
-        const ConstitutiveSiteT& site,
-        const typename ConstitutiveSiteT::strain_type& k) const
-        -> typename ConstitutiveSiteT::tangent_type
+        const Site& site,
+        const typename Site::strain_type& k) const
+        -> typename Site::tangent_type
     {
         return site.tangent(k);
     }
 
-    template <typename ConstitutiveSiteT>
+    template <typename Site>
     void commit(
-        ConstitutiveSiteT& site,
-        const typename ConstitutiveSiteT::strain_type& k) const
+        Site& site,
+        const typename Site::strain_type& k) const
     {
         fall_n::mat::detail::commit_storage(site, k);
     }
 
-    template <typename ConstitutiveSiteT>
-    void revert(ConstitutiveSiteT& site) const
+    template <typename Site>
+    void revert(Site& site) const
     {
         fall_n::mat::detail::revert_storage(site);
     }
@@ -83,40 +83,40 @@ static_assert(std::is_nothrow_copy_assignable_v<fall_n::MaterialConstRef<fall_n:
 // Same update without revert. The holders call revert, so the concept must reject it and the
 // handles must not accept it.
 struct UpdateWithoutRevert {
-    template <typename ConstitutiveSiteT>
+    template <typename Site>
     [[nodiscard]] auto stress(
-        const ConstitutiveSiteT& site,
-        const typename ConstitutiveSiteT::strain_type& k) const
-        -> typename ConstitutiveSiteT::stress_type
+        const Site& site,
+        const typename Site::strain_type& k) const
+        -> typename Site::stress_type
     {
         return site.stress(k);
     }
 
-    template <typename ConstitutiveSiteT>
+    template <typename Site>
     [[nodiscard]] auto tangent(
-        const ConstitutiveSiteT& site,
-        const typename ConstitutiveSiteT::strain_type& k) const
-        -> typename ConstitutiveSiteT::tangent_type
+        const Site& site,
+        const typename Site::strain_type& k) const
+        -> typename Site::tangent_type
     {
         return site.tangent(k);
     }
 
-    template <typename ConstitutiveSiteT>
+    template <typename Site>
     void commit(
-        ConstitutiveSiteT& site,
-        const typename ConstitutiveSiteT::strain_type& k) const
+        Site& site,
+        const typename Site::strain_type& k) const
     {
         fall_n::mat::detail::commit_storage(site, k);
     }
 };
 
-static_assert(fall_n::mat::StressUpdate<KinematicOnlyCommitIntegrator,
+static_assert(fall_n::mat::StressUpdate<KinematicUpdate,
                                         fall_n::mat::J2Material3D>);
 static_assert(!fall_n::mat::StressUpdate<UpdateWithoutRevert,
                                          fall_n::mat::J2Material3D>);
 static_assert(std::constructible_from<fall_n::Material<fall_n::mat::Solid3D>,
                                       fall_n::mat::J2Material3D,
-                                      KinematicOnlyCommitIntegrator>);
+                                      KinematicUpdate>);
 static_assert(!std::constructible_from<fall_n::Material<fall_n::mat::Solid3D>,
                                        fall_n::mat::J2Material3D,
                                        UpdateWithoutRevert>);
@@ -208,11 +208,11 @@ TEST_CASE("J2 plasticity through InelasticUpdate") {
     auto sigma_small = mat.stress(eps_small);
     (void)sigma_small; // verified implicitly through tangent check
     auto C_t_small   = mat.tangent(eps_small);
-    auto C_elastic   = mat.tangent(); // At zero state → elastic tangent
+    auto elastic_tangent   = mat.tangent(); // At zero state → elastic tangent
 
     // In elastic regime, tangent should equal elastic tangent
     // tangent must equal elastic tangent below yield
-    CHECK(approx_equal(C_t_small, C_elastic, 1e-6));
+    CHECK(approx_equal(C_t_small, elastic_tangent, 1e-6));
 
 
     // ── 2b: Plastic regime (large strain, above yield) ─────────
@@ -227,7 +227,7 @@ TEST_CASE("J2 plasticity through InelasticUpdate") {
     auto C_t_large   = mat.tangent(eps_large);
 
     // In plastic regime, consistent tangent must differ from elastic tangent
-    double tangent_diff = (C_t_large - C_elastic).norm();
+    double tangent_diff = (C_t_large - elastic_tangent).norm();
     // consistent tangent must differ from elastic in plastic regime
     CHECK(tangent_diff > 1e-6);
 
@@ -236,7 +236,7 @@ TEST_CASE("J2 plasticity through InelasticUpdate") {
 
 
     // Capture response BEFORE commit
-    auto sigma_pre_commit = mat.stress(eps_large);
+    auto sigma_before = mat.stress(eps_large);
 
     // Commit — this calls Strategy.commit → material.update(ε)
     // which runs the return-mapping and updates α = {ε^p, ε̄^p}
@@ -245,10 +245,10 @@ TEST_CASE("J2 plasticity through InelasticUpdate") {
     // After commit, re-evaluating at the SAME total strain must give the
     // SAME stress — the return-mapping is self-consistent (idempotent) for
     // purely normal strains where Ce·n̂ = 2G·n̂ exactly.
-    auto sigma_post_commit = mat.stress(eps_large);
+    auto sigma_after = mat.stress(eps_large);
 
-    double stress_diff = (sigma_post_commit.components()
-                        - sigma_pre_commit.components()).norm();
+    double stress_diff = (sigma_after.components()
+                        - sigma_before.components()).norm();
     // committed state must be self-consistent at same strain
     CHECK(stress_diff < 1e-10);
 
@@ -393,18 +393,18 @@ TEST_CASE("non-owning MaterialRef and MaterialConstRef views") {
         (Eigen::Vector<double, 6>() << 0.005, 0.005, -0.010, 0.0, 0.0, 0.0)
             .finished());
 
-    auto sigma_after_ref_commit = owner.stress(eps_np);
+    auto sigma_owner = owner.stress(eps_np);
     fall_n::Material<fall_n::mat::Solid3D> fresh{
         fall_n::mat::J2Material3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
         fall_n::mat::InelasticUpdate{}};
     auto sigma_fresh = fresh.stress(eps_np);
     // MaterialRef must mutate the borrowed owner state
-    CHECK((sigma_after_ref_commit.components() - sigma_fresh.components()).norm() > 1e-10);
+    CHECK((sigma_owner.components() - sigma_fresh.components()).norm() > 1e-10);
 
-    fall_n::Material<fall_n::mat::Solid3D> clone_from_view{cref};
-    clone_from_view.set_strain(eps_np);
+    fall_n::Material<fall_n::mat::Solid3D> view_clone{cref};
+    view_clone.set_strain(eps_np);
     // Cloning from MaterialConstRef must produce independent owning state
-    CHECK((clone_from_view.strain().components() - owner.strain().components()).norm() > 1e-10);
+    CHECK((view_clone.strain().components() - owner.strain().components()).norm() > 1e-10);
 
     // Direct borrowed view over a concrete material + strategy without
     // first materializing a heap-owning Material<> wrapper.
@@ -726,13 +726,13 @@ TEST_CASE("custom constitutive integrator injection") {
 
     fall_n::Material<fall_n::mat::Solid3D> kinematic_only{
         fall_n::mat::J2Material3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
-        KinematicOnlyCommitIntegrator{}};
+        KinematicUpdate{}};
 
     embedded.commit(eps);
     kinematic_only.commit(eps);
 
     auto sigma_embedded = embedded.stress(eps_np);
-    auto sigma_kinematic_only = kinematic_only.stress(eps_np);
+    auto sigma_kinematic = kinematic_only.stress(eps_np);
 
     fall_n::Material<fall_n::mat::Solid3D> fresh{
         fall_n::mat::J2Material3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
@@ -742,7 +742,7 @@ TEST_CASE("custom constitutive integrator injection") {
     // Embedded integrator must evolve the relation internal state
     CHECK((sigma_embedded.components() - sigma_fresh.components()).norm() > 1e-10);
     // A custom integrator can suppress constitutive-law evolution while preserving the same site type
-    CHECK(approx_equal(sigma_kinematic_only.components(), sigma_fresh.components()));
+    CHECK(approx_equal(sigma_kinematic.components(), sigma_fresh.components()));
     // The custom integrator must still be able to update the constitutive-site kinematic state
     CHECK(approx_equal(kinematic_only.strain().components(), eps.components()));
 }

@@ -44,9 +44,9 @@ struct CurveSample {
     double stress;
 };
 
-template <typename SiteT>
+template <typename Site>
 static std::vector<CurveSample> sample_curve(
-    SiteT& site,
+    Site& site,
     const std::vector<fall_n::mat::Strain<1>>& protocol)
 {
     std::vector<CurveSample> curve;
@@ -127,16 +127,16 @@ TEST_CASE("Menegotto-Pinto steel under increasing-amplitude cycles") {
 
     // Bauschinger effect: on the compression branches at ε ≈ -εy the stress has
     // not reached full yield, |σ| < fy.
-    bool found_bauschinger = false;
+    bool has_bauschinger = false;
     for (const auto& [eps, sig] : curve) {
         if (eps < -0.9 * ey && eps > -1.1 * ey && sig < 0.0) {
             if (std::abs(sig) < fy) {
-                found_bauschinger = true;
+                has_bauschinger = true;
                 break;
             }
         }
     }
-    CHECK(found_bauschinger);
+    CHECK(has_bauschinger);
 
     // Closed loops dissipate energy
     double loop_area = compute_loop_area(curve);
@@ -191,7 +191,7 @@ TEST_CASE("Menegotto-Pinto steel under three constant-amplitude cycles") {
     // checked through the absolute work per cycle instead.
     CHECK(cum_energy.size() == 3);
 
-    std::vector<double> abs_work_per_cycle;
+    std::vector<double> cycle_work;
     for (int c = 0; c < 3; ++c) {
         int start = 1 + c * points_per_cycle;
         int end   = std::min(start + points_per_cycle, static_cast<int>(curve.size()));
@@ -201,12 +201,12 @@ TEST_CASE("Menegotto-Pinto steel under three constant-amplitude cycles") {
             double avg_sig = 0.5 * (curve[i].stress + curve[i-1].stress);
             aw += std::abs(avg_sig * de);
         }
-        abs_work_per_cycle.push_back(aw);
+        cycle_work.push_back(aw);
     }
 
     for (int c = 0; c < 3; ++c) {
         INFO("cycle " << c + 1);
-        CHECK(abs_work_per_cycle[c] > 0.0);
+        CHECK(cycle_work[c] > 0.0);
     }
 
     write_csv("steel_menegotto_pinto_3cycles.csv", curve);
@@ -243,7 +243,7 @@ TEST_CASE("Kent-Park concrete under cyclic compression and tension") {
 
     // After the first unloading from compression the stress at ε ≈ 0 is near zero
     // (origin-pointing rule).
-    bool found_near_zero_unload = false;
+    bool saw_zero_unload = false;
     bool in_first_unload = false;
     for (std::size_t i = 1; i < curve.size(); ++i) {
         // Transition from compression to increasing strain (unloading start)
@@ -251,12 +251,12 @@ TEST_CASE("Kent-Park concrete under cyclic compression and tension") {
             in_first_unload = true;
         if (in_first_unload && std::abs(curve[i].strain) < 1e-5) {
             if (std::abs(curve[i].stress) < 5.0) {  // < 5 MPa at ε=0
-                found_near_zero_unload = true;
+                saw_zero_unload = true;
                 break;
             }
         }
     }
-    CHECK(found_near_zero_unload);
+    CHECK(saw_zero_unload);
 
     // Tension cutoff: the stress never exceeds ft by more than 1 MPa
     double sig_max = 0.0;
@@ -401,16 +401,16 @@ TEST_CASE("uncommitted trials leave the cyclic state unchanged") {
     }
 
     // Response at a probe strain from the committed state
-    fall_n::mat::Strain<1> probe;
-    probe.set_components(ey);
-    auto sig_before = stress_scalar(steel.stress(probe));
+    fall_n::mat::Strain<1> trial_strain;
+    trial_strain.set_components(ey);
+    auto sig_before = stress_scalar(steel.stress(trial_strain));
 
     // A trial step without commit leaves the probe response unchanged
     // (compute_response is read-only on the committed state).
     fall_n::mat::Strain<1> trial;
     trial.set_components(5.0 * ey);
     [[maybe_unused]] auto _ = steel.stress(trial);
-    auto sig_after = stress_scalar(steel.stress(probe));
+    auto sig_after = stress_scalar(steel.stress(trial_strain));
 
     INFO("sig_before = " << sig_before << ", sig_after = " << sig_after);
     CHECK(std::abs(sig_before - sig_after) < 1.0e-10);
@@ -418,7 +418,7 @@ TEST_CASE("uncommitted trials leave the cyclic state unchanged") {
     // Committing the large tensile trial changes the response at ε = εy
     // (path dependence).
     fall_n::mat::commit_protocol_step(steel, trial);
-    auto sig_post_commit = stress_scalar(steel.stress(probe));
+    auto sig_post_commit = stress_scalar(steel.stress(trial_strain));
     INFO("sig_post_commit = " << sig_post_commit);
     CHECK(std::abs(sig_post_commit - sig_before) > 1.0);
 }

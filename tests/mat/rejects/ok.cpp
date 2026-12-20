@@ -18,7 +18,7 @@
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/sample_curve.hh>
 
-namespace fall_n_test::mat_rejects {
+namespace fall_n_test {
 
 namespace mat = fall_n::mat;
 using Measures3 = fall_n::kin::Measures<3>;
@@ -115,4 +115,4 @@ DrivenReadsMeasures::stress_type evaluate(const mat::InelasticMaterial<DrivenRea
     return mat::InelasticUpdate{}.stress(site, measures);
 }
 
-}  // namespace fall_n_test::mat_rejects
+}  // namespace fall_n_test

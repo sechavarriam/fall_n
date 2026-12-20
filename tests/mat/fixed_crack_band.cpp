@@ -59,7 +59,7 @@ TEST_CASE("tension cracks, degrades shear, closes and stores a second normal") {
     const auto concrete = make_concrete();
     auto alpha = fall_n::mat::FixedCrackBandState{};
     const double eps_crack = concrete.cracking_strain();
-    const double intact_shear_modulus = 30000.0 / (2.0 * (1.0 + 0.20));
+    const double G_intact = 30000.0 / (2.0 * (1.0 + 0.20));
 
     {
         const auto below_onset = make_strain(0.5 * eps_crack, 0.0, 0.0);
@@ -87,7 +87,7 @@ TEST_CASE("tension cracks, degrades shear, closes and stores a second normal") {
         // an open fixed crack degrades local shear transfer
         const auto sheared = make_strain(1.0e-3, 0.0, 0.0, 0.0, 0.0, 1.0e-4);
         const auto tangent = concrete.tangent(sheared, alpha);
-        CHECK(tangent(5, 5) < 0.25 * intact_shear_modulus);
+        CHECK(tangent(5, 5) < 0.25 * G_intact);
 
         // a closed fixed crack recovers the compression envelope
         const auto closed = make_strain(-2.0e-3, 0.0, 0.0);

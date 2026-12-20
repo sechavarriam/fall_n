@@ -7,7 +7,7 @@
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Plasticity.hh>
 
-namespace fall_n_test::mat_rejects {
+namespace fall_n_test {
 
 // sigma_y = s_inf - (s_inf - s_0) exp(-b eps_bar_p), with s_0 = 1, s_inf = 2 and b = 10.
 struct SaturatingHardening {
@@ -36,4 +36,4 @@ Law::stress_type evaluate(const Law& law, const Law::strain_type& strain,
     return law.stress(strain, alpha);
 }
 
-}  // namespace fall_n_test::mat_rejects
+}  // namespace fall_n_test

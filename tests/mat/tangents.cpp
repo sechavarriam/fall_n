@@ -55,13 +55,13 @@ template <int N>
 using MatN = Eigen::Matrix<double, N, N>;
 
 // Central-difference step relative to the strain scale of each law.
-constexpr double kRelativeStep = 1.0e-7;
+constexpr double relative_step = 1.0e-7;
 
 // Relative Frobenius gap accepted from an exact (consistent) tangent.
-constexpr double kExactTolerance = 1.0e-6;
+constexpr double exact_tolerance = 1.0e-6;
 
 // Relative asymmetry accepted from a tangent built to be symmetric.
-constexpr double kSymmetryTolerance = 1.0e-10;
+constexpr double symmetry_tolerance = 1.0e-10;
 
 [[nodiscard]] VecN<6> voigt6(
     double a, double b, double c, double d, double e, double f)
@@ -148,7 +148,7 @@ template <typename D>
 //  Uniaxial laws
 // ---------------------------------------------------------------------------
 
-struct UniaxialProbe {
+struct UniaxialPath {
     const char* name;
     std::vector<double> history;  // strains committed in order
     double trial;                 // evaluation strain, never committed
@@ -182,7 +182,7 @@ template <typename Law>
 template <typename Law>
 void check_uniaxial_exact(
     const Law& law,
-    const std::vector<UniaxialProbe>& probes,
+    const std::vector<UniaxialPath>& probes,
     double h,
     double floor)
 {
@@ -193,7 +193,7 @@ void check_uniaxial_exact(
         const double gap = relative_gap(C, fd, floor);
         INFO(probe.name << ": tangent " << C << ", difference " << fd
                         << ", relative gap " << gap);
-        CHECK(gap <= kExactTolerance);
+        CHECK(gap <= exact_tolerance);
     }
 }
 
@@ -226,7 +226,7 @@ void check_stateless_exact(
             point.strain, h);
         const double gap = relative_gap(C, C_fd, floor);
         INFO(point.name << ": relative gap " << gap);
-        CHECK(gap <= kExactTolerance);
+        CHECK(gap <= exact_tolerance);
     }
 }
 
@@ -235,7 +235,7 @@ void check_stateless_exact(
 // ---------------------------------------------------------------------------
 
 template <typename Law>
-struct Probe {
+struct StrainPath {
     const char* name;
     std::vector<VecN<dof<Law>>> history;  // strains committed in order
     VecN<dof<Law>> trial;                 // evaluation strain, never committed
@@ -273,10 +273,10 @@ template <typename Law>
 template <typename Law>
 void check_exact(
     const Law& law,
-    const std::vector<Probe<Law>>& probes,
+    const std::vector<StrainPath<Law>>& probes,
     double h,
     double floor,
-    double tolerance = kExactTolerance)
+    double tolerance = exact_tolerance)
 {
     for (const auto& probe : probes) {
         const auto alpha = replay(law, probe.history);
@@ -292,7 +292,7 @@ void check_exact(
 // A secant operator maps the evaluation strain onto the stress; the laws
 // that return one build it symmetric and positive definite.
 template <typename Law>
-void check_secant(const Law& law, const std::vector<Probe<Law>>& probes)
+void check_secant(const Law& law, const std::vector<StrainPath<Law>>& probes)
 {
     using K = typename Law::strain_type;
     for (const auto& probe : probes) {
@@ -302,7 +302,7 @@ void check_secant(const Law& law, const std::vector<Probe<Law>>& probes)
         const auto s = law.stress(k, alpha);
         const VecN<dof<Law>> sigma = s.components();
         INFO(probe.name);
-        CHECK(asymmetry(C) <= kSymmetryTolerance);
+        CHECK(asymmetry(C) <= symmetry_tolerance);
         CHECK(positive_definite(C));
         CHECK(relative_gap(C * probe.trial, sigma, 1.0e-12) <= 1.0e-10);
     }
@@ -310,7 +310,7 @@ void check_secant(const Law& law, const std::vector<Probe<Law>>& probes)
 
 // The same states serve the radial return and the Newton return.
 template <typename Law>
-[[nodiscard]] std::vector<Probe<Law>> j2_probes()
+[[nodiscard]] std::vector<StrainPath<Law>> j2_probes()
 {
     // Equivalent trial stress 823 MPa against a 250 MPa yield stress.
     const VecN<6> P = voigt6(4.0e-3, -1.5e-3, -1.0e-3, 1.0e-3, 0.0, 5.0e-4);
@@ -324,7 +324,7 @@ template <typename Law>
 }
 
 // Uniaxial-stress states for the radial return and the Newton return.
-[[nodiscard]] std::vector<UniaxialProbe> j2_uniaxial_probes(double eps_y)
+[[nodiscard]] std::vector<UniaxialPath> j2_uniaxial_probes(double eps_y)
 {
     return {
         {"elastic", {}, 0.5 * eps_y},
@@ -340,7 +340,7 @@ template <typename Law>
 
 // 0.30 m x 0.50 m section: 4 x 6 Kent-Park fibers and four 20 mm bars.
 // Units MN and m, so stresses are in MPa.
-[[nodiscard]] fall_n::mat::FiberSection3D reinforced_concrete_section()
+[[nodiscard]] fall_n::mat::FiberSection3D rc_section()
 {
     constexpr double width = 0.30;
     constexpr double depth = 0.50;
@@ -390,7 +390,7 @@ TEST_CASE("uniaxial linear elastic tangent is exact")
 {
     constexpr double E = 200000.0;
     const fall_n::mat::detail::LinearElastic<fall_n::mat::Uniaxial> law{E};
-    const double h = kRelativeStep * 2.0e-3;
+    const double h = relative_step * 2.0e-3;
     for (const double eps : {-1.5e-3, 0.0, 2.5e-3}) {
         const double C = law.tangent(strain1(eps))(0, 0);
         const double fd =
@@ -398,7 +398,7 @@ TEST_CASE("uniaxial linear elastic tangent is exact")
              - law.stress(strain1(eps - h)).components())
             / (2.0 * h);
         INFO("strain " << eps);
-        CHECK(relative_gap(C, fd, 1.0e-3 * E) <= kExactTolerance);
+        CHECK(relative_gap(C, fd, 1.0e-3 * E) <= exact_tolerance);
     }
 }
 
@@ -410,7 +410,7 @@ TEST_CASE("isotropic linear elastic tangent is exact")
         {"triaxial with shear",
          voigt6(1.0e-4, -2.0e-4, 3.0e-4, 1.0e-4, -5.0e-5, 2.0e-4)},
         {"pure shear", voigt6(0.0, 0.0, 0.0, 4.0e-4, 0.0, 0.0)}};
-    check_stateless_exact(law, points, kRelativeStep * 1.0e-3, 30.0);
+    check_stateless_exact(law, points, relative_step * 1.0e-3, 30.0);
 }
 
 TEST_CASE("Timoshenko 3D beam section tangent is exact")
@@ -421,7 +421,7 @@ TEST_CASE("Timoshenko 3D beam section tangent is exact")
     const std::vector<StrainPoint<Law>> points{
         {"axial, bending, shear and twist",
          voigt6(-2.0e-4, 3.0e-3, -1.0e-3, 1.0e-4, -5.0e-5, 2.0e-4)}};
-    check_stateless_exact(law, points, kRelativeStep * 1.0e-3, 1.0);
+    check_stateless_exact(law, points, relative_step * 1.0e-3, 1.0);
 }
 
 TEST_CASE("Timoshenko 2D beam section tangent is exact")
@@ -430,7 +430,7 @@ TEST_CASE("Timoshenko 2D beam section tangent is exact")
     const Law law{{.E = 30000.0, .G = 12500.0, .A = 0.15, .I = 3.125e-3}};
     const std::vector<StrainPoint<Law>> points{
         {"axial, bending and shear", voigt3(-2.0e-4, 3.0e-3, 1.0e-4)}};
-    check_stateless_exact(law, points, kRelativeStep * 1.0e-3, 1.0);
+    check_stateless_exact(law, points, relative_step * 1.0e-3, 1.0);
 }
 
 TEST_CASE("Mindlin shell section tangent is exact")
@@ -441,7 +441,7 @@ TEST_CASE("Mindlin shell section tangent is exact")
     strain << 2.0e-4, -1.0e-4, 5.0e-5, 1.0e-3, -2.0e-3, 5.0e-4, 1.0e-4, -2.0e-4;
     const std::vector<StrainPoint<Law>> points{
         {"membrane, bending and transverse shear", strain}};
-    check_stateless_exact(law, points, kRelativeStep * 1.0e-3, 1.0);
+    check_stateless_exact(law, points, relative_step * 1.0e-3, 1.0);
 }
 
 
@@ -457,7 +457,7 @@ TEST_CASE("Saint Venant-Kirchhoff tangent is exact")
         {"moderate stretch and shear",
          voigt6(0.05, -0.02, 0.01, 0.03, -0.01, 0.02)},
         {"large stretch", voigt6(0.2, 0.1, -0.05, 0.08, 0.04, -0.06)}};
-    check_stateless_exact(law, points, kRelativeStep * 0.1, 0.1);
+    check_stateless_exact(law, points, relative_step * 0.1, 0.1);
 }
 
 TEST_CASE("compressible neo-Hookean tangent is exact")
@@ -473,7 +473,7 @@ TEST_CASE("compressible neo-Hookean tangent is exact")
          voigt6(0.05, -0.02, 0.01, 0.03, -0.01, 0.02)},
         {"large stretch", voigt6(0.2, 0.1, -0.05, 0.08, 0.04, -0.06)},
         {"compression", voigt6(-0.1, -0.05, -0.08, 0.02, 0.01, 0.0)}};
-    check_stateless_exact(law, points, kRelativeStep * 0.1, 0.1);
+    check_stateless_exact(law, points, relative_step * 0.1, 0.1);
 }
 
 // ===========================================================================
@@ -488,7 +488,7 @@ TEST_CASE("Menegotto-Pinto tangent is exact on every branch")
     constexpr double fy = 420.0;
     const fall_n::mat::MenegottoPinto steel{{.E = E0, .fy = fy, .b = 0.01}};
     const double ey = fy / E0;
-    const std::vector<UniaxialProbe> probes{
+    const std::vector<UniaxialPath> probes{
         {"virgin branch below yield", {}, 0.5 * ey},
         {"virgin branch past yield", {}, 3.0 * ey},
         {"virgin branch in compression", {}, -1.5 * ey},
@@ -496,7 +496,7 @@ TEST_CASE("Menegotto-Pinto tangent is exact on every branch")
         {"unloading after yield", {3.0 * ey}, 2.0 * ey},
         {"reversal into compressive yield", {3.0 * ey}, -2.0 * ey},
         {"reloading after a reversal", {3.0 * ey, -2.0 * ey}, 0.5 * ey}};
-    check_uniaxial_exact(steel, probes, kRelativeStep * ey, 1.0e-3 * E0);
+    check_uniaxial_exact(steel, probes, relative_step * ey, 1.0e-3 * E0);
 }
 
 TEST_CASE("Kent-Park tangent is exact on its smooth branches")
@@ -507,12 +507,12 @@ TEST_CASE("Kent-Park tangent is exact on its smooth branches")
         .softening = 10.0,
         .transition = 0.25}};
     const double Ec = concrete.initial_modulus();
-    const double h = kRelativeStep * 2.0e-3;
+    const double h = relative_step * 2.0e-3;
 
     // Ec = 30000 MPa; crack onset 1e-4, rounded peak on [8.9e-5, 1.14e-4],
     // zero tensile stress at 1.1e-3. After a committed -2.5e-3 the plastic
     // strain is -1.67e-3.
-    const std::vector<UniaxialProbe> smooth{
+    const std::vector<UniaxialPath> smooth{
         {"compression ascending branch", {}, -1.0e-3},
         {"compression descending branch", {}, -2.5e-3},
         {"tension before cracking", {}, 5.0e-5},
@@ -526,7 +526,7 @@ TEST_CASE("Kent-Park tangent is exact on its smooth branches")
 
     // The constant-stress branches report 1e-6 Ec instead of zero so the
     // global matrix stays regular.
-    const std::vector<UniaxialProbe> regularized{
+    const std::vector<UniaxialPath> regularized{
         {"closed gap after compression", {-2.5e-3}, -1.0e-3},
         {"open gap after compression and tension", {-2.5e-3, 6.0e-4}, -5.0e-4},
         {"fully open crack", {2.0e-3}, 5.0e-4},
@@ -549,7 +549,7 @@ TEST_CASE("J2 radial return tangent is consistent")
 {
     using Law = fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>;
     const Law law{{.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 1000.0}};
-    check_exact(law, j2_probes<Law>(), kRelativeStep * 1.25e-3, 200.0);
+    check_exact(law, j2_probes<Law>(), relative_step * 1.25e-3, 200.0);
 }
 
 TEST_CASE("J2 Newton consistency return keeps the consistent tangent")
@@ -562,7 +562,7 @@ TEST_CASE("J2 Newton consistency return keeps the consistent tangent")
         fall_n::mat::EquivalentYield,
         fall_n::mat::NewtonReturn<>>;
     const Law law{{.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 1000.0}};
-    check_exact(law, j2_probes<Law>(), kRelativeStep * 1.25e-3, 200.0);
+    check_exact(law, j2_probes<Law>(), relative_step * 1.25e-3, 200.0);
 }
 
 // Uniaxial stress. The plastic slope E H / (E + H) is E / 11, large enough
@@ -574,7 +574,7 @@ TEST_CASE("J2 uniaxial-stress radial return tangent is consistent")
     constexpr double E = 200000.0;
     const Law law{{.E = E, .nu = 0.3, .sigma_y = 250.0, .H = 20000.0}};
     check_uniaxial_exact(law, j2_uniaxial_probes(250.0 / E),
-                         kRelativeStep * 1.25e-3, 1.0e-3 * E);
+                         relative_step * 1.25e-3, 1.0e-3 * E);
 }
 
 TEST_CASE("J2 uniaxial-stress Newton consistency return keeps the consistent tangent")
@@ -589,7 +589,7 @@ TEST_CASE("J2 uniaxial-stress Newton consistency return keeps the consistent tan
     constexpr double E = 200000.0;
     const Law law{{.E = E, .nu = 0.3, .sigma_y = 250.0, .H = 20000.0}};
     check_uniaxial_exact(law, j2_uniaxial_probes(250.0 / E),
-                         kRelativeStep * 1.25e-3, 1.0e-3 * E);
+                         relative_step * 1.25e-3, 1.0e-3 * E);
 }
 
 // ===========================================================================
@@ -603,12 +603,12 @@ TEST_CASE("cyclic crack-band concrete returns a secant tangent by default")
     const fall_n::mat::CrackBandParameters concrete{
         .fc = 30.0, .E = 30000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1, .band_width = 100.0};
     const Law law{concrete};
-    const double h = kRelativeStep * 1.0e-3;
+    const double h = relative_step * 1.0e-3;
 
     // Crack onset 1e-4, softening scale 3.3e-4, crack closure strain
     // 3.06e-4 after the opening below.
     const VecN<6> opened = voigt6(4.0e-4, 5.0e-5, 5.0e-5, 0.0, 0.0, 2.0e-5);
-    const std::vector<Probe<Law>> frozen{
+    const std::vector<StrainPath<Law>> frozen{
         {"tension below the damage threshold", {},
          voigt6(5.0e-5, 3.0e-5, 4.0e-5, 1.0e-5, 0.0, 2.0e-5)},
         {"compression on the ascending branch", {},
@@ -618,7 +618,7 @@ TEST_CASE("cyclic crack-band concrete returns a secant tangent by default")
          voigt6(-1.0e-4, -5.0e-5, -5.0e-5, 0.0, 0.0, 1.0e-5)}};
     check_exact(law, frozen, h, 30.0);
 
-    const std::vector<Probe<Law>> loading{
+    const std::vector<StrainPath<Law>> loading{
         {"tension softening from the virgin state", {}, opened},
         {"tension softening after a committed step", {0.5 * opened}, opened}};
     check_secant(law, loading);
@@ -636,19 +636,19 @@ TEST_CASE("fixed crack-band concrete returns a secant tangent")
 {
     using Law = fall_n::mat::FixedCrackBand3D;
     const Law law{{.fc = 30.0, .E = 30000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1, .band_width = 100.0}};
-    const double h = kRelativeStep * 1.0e-3;
+    const double h = relative_step * 1.0e-3;
 
     // The opening forms one crack close to x; on unloading every local
     // normal strain stays positive and the damage stays frozen.
     const VecN<6> opened =
         voigt6(4.0e-4, 5.0e-5, 4.0e-5, 1.0e-5, 2.0e-5, 3.0e-5);
-    const std::vector<Probe<Law>> frozen{
+    const std::vector<StrainPath<Law>> frozen{
         {"uncracked tension", {},
          voigt6(5.0e-5, 3.0e-5, 4.0e-5, 1.0e-5, 0.0, 2.0e-5)},
         {"tension unloading after cracking", {opened}, 0.5 * opened}};
     check_exact(law, frozen, h, 30.0);
 
-    const std::vector<Probe<Law>> secant{
+    const std::vector<StrainPath<Law>> secant{
         {"cracked tension loading", {opened}, 1.5 * opened},
         {"uncracked compression", {},
          voigt6(-1.0e-3, -4.0e-4, -6.0e-4, 1.0e-4, 0.0, -5.0e-5)}};
@@ -658,7 +658,7 @@ TEST_CASE("fixed crack-band concrete returns a secant tangent")
 TEST_CASE("Ko-Bathe tangents: consistent without cracks, secant with them")
 {
     fall_n::mat::KoBathe3D model{30.0};
-    const double h = kRelativeStep * 1.0e-3;
+    const double h = relative_step * 1.0e-3;
     const double floor = 1.0e-3 * model.young_modulus();
 
     // The crushed point flows on the three surfaces; the stretched one opens one crack normal to x
@@ -667,7 +667,7 @@ TEST_CASE("Ko-Bathe tangents: consistent without cracks, secant with them")
         voigt6(-6.0e-4, -1.5e-4, -1.5e-4, 0.0, 0.0, 5.0e-5);
     const VecN<6> stretched = voigt6(3.0e-4, 2.0e-5, 2.0e-5, 0.0, 0.0, 0.0);
 
-    const std::vector<Probe<fall_n::mat::KoBathe3D>> uncracked{
+    const std::vector<StrainPath<fall_n::mat::KoBathe3D>> uncracked{
         {"uncracked tension from the virgin state", {},
          voigt6(4.0e-5, 1.0e-5, 1.0e-5, 1.0e-5, 0.0, 2.0e-5)},
         {"compression from the virgin state", {}, crushed},
@@ -685,7 +685,7 @@ TEST_CASE("Ko-Bathe tangents: consistent without cracks, secant with them")
     check_exact(model, {uncracked[4], uncracked[5]}, h, floor);
     const fall_n::mat::KoBatheState3D virgin{};
     const auto C_flow = model.tangent(kinematic<fall_n::mat::Strain<6>>(crushed), virgin);
-    CHECK(asymmetry(C_flow) <= kSymmetryTolerance);
+    CHECK(asymmetry(C_flow) <= symmetry_tolerance);
     CHECK(positive_definite(C_flow));
 
     // Cracked point: the tangent is the secant of the elastic strain, stress = C (strain - plastic
@@ -701,7 +701,7 @@ TEST_CASE("Ko-Bathe tangents: consistent without cracks, secant with them")
     const auto s = model.stress(k, cracked);
     const VecN<6> sigma = s.components();
     const VecN<6> elastic_strain = trial - stepped.eps_plastic;
-    CHECK(asymmetry(C) <= kSymmetryTolerance);
+    CHECK(asymmetry(C) <= symmetry_tolerance);
     CHECK(relative_gap(C * elastic_strain, sigma, 1.0e-12) <= 1.0e-10);
 }
 
@@ -709,7 +709,7 @@ TEST_CASE("Ko-Bathe plane-stress tangent condenses the one of the 3D law")
 {
     fall_n::mat::KoBathePlaneStress model{21.0};
     const double h = 1.0e-8;
-    const std::vector<Probe<fall_n::mat::KoBathePlaneStress>> probes{
+    const std::vector<StrainPath<fall_n::mat::KoBathePlaneStress>> probes{
         {"tension before the crack", {}, voigt3(5.0e-5, 1.5e-5, 1.0e-5)},
         {"biaxial compression", {}, voigt3(-3.0e-4, -0.9e-4, 2.0e-5)},
         {"biaxial compression past the peak", {}, voigt3(-4.0e-3, -1.2e-3, 2.0e-4)},
@@ -730,7 +730,7 @@ TEST_CASE("finite-strain damage tangent is consistent with its local update")
     using State = Law::state_type;
     const Law law{
         fall_n::mat::NeoHookean<3>::from_E_nu(30000.0, 0.2)};
-    const double h = kRelativeStep * 2.0e-3;
+    const double h = relative_step * 2.0e-3;
 
     // The const response degrades with the damage it is given. The stepped
     // response first applies the local update to a copy of the committed
@@ -750,7 +750,7 @@ TEST_CASE("finite-strain damage tangent is consistent with its local update")
     // norm of the positive principal Green-Lagrange strains.
     const VecN<6> loaded =
         voigt6(2.0e-3, -8.0e-4, -6.0e-4, 2.0e-4, 1.0e-4, 4.0e-4);
-    const std::vector<Probe<Law>> probes{
+    const std::vector<StrainPath<Law>> probes{
         {"below the damage threshold", {},
          voigt6(5.0e-5, -2.0e-5, -1.0e-5, 2.0e-5, 0.0, 1.0e-5)},
         {"damage loading from the virgin state", {}, loaded},
@@ -773,7 +773,7 @@ TEST_CASE("finite-strain damage tangent is consistent with its local update")
             probe.trial, h);
         const double gap = relative_gap(C, C_fd, 30.0);
         INFO(probe.name << ": relative gap " << gap);
-        CHECK(gap <= kExactTolerance);
+        CHECK(gap <= exact_tolerance);
     }
 }
 
@@ -784,7 +784,7 @@ TEST_CASE("finite-strain damage tangent is consistent with its local update")
 TEST_CASE("fiber section tangent is exact")
 {
     using SectionStrain = fall_n::mat::BeamStrain<6, 3>;
-    const double h = kRelativeStep * 1.0e-3;
+    const double h = relative_step * 1.0e-3;
 
     // Generalized strain: axial strain, curvatures about y and z, shear
     // strains, twist; fiber strain = e0 - z ky + y kz. Under `bent` the
@@ -792,7 +792,7 @@ TEST_CASE("fiber section tangent is exact")
     // -1.75e-3 and the bars below yield, clear of every Kent-Park kink; no
     // fiber reaches the closed gap or the residual plateau.
     const VecN<6> bent = voigt6(-5.0e-4, 6.0e-3, 0.0, 1.0e-4, -5.0e-5, 2.0e-4);
-    const std::vector<Probe<fall_n::mat::FiberSection3D>> probes{
+    const std::vector<StrainPath<fall_n::mat::FiberSection3D>> probes{
         {"elastic from the virgin state", {},
          voigt6(-1.0e-4, 2.0e-4, 1.0e-4, 1.0e-4, 0.0, 1.0e-4)},
         {"loading past cracking", {0.6 * bent}, bent},
@@ -801,7 +801,7 @@ TEST_CASE("fiber section tangent is exact")
         {"reversed bending", {bent}, -0.5 * bent}};
 
     for (const auto& probe : probes) {
-        fall_n::mat::FiberSection3D section = reinforced_concrete_section();
+        fall_n::mat::FiberSection3D section = rc_section();
         for (const auto& e : probe.history) {
             section.commit(kinematic<SectionStrain>(e));
         }
@@ -816,6 +816,6 @@ TEST_CASE("fiber section tangent is exact")
             probe.trial, h);
         const double gap = relative_gap(D, D_fd, 1.0);
         INFO(probe.name << ": relative gap " << gap);
-        CHECK(gap <= kExactTolerance);
+        CHECK(gap <= exact_tolerance);
     }
 }

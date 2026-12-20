@@ -15,7 +15,7 @@
 
 namespace {
 
-constexpr double E0 = 200000.0;
+constexpr double Es = 200000.0;
 constexpr double fy = 420.0;
 constexpr double b = 0.01;
 
@@ -85,7 +85,7 @@ constexpr Reference reference[] = {
 }  // namespace
 
 TEST_CASE("Menegotto-Pinto steel matches the reference law along a cyclic path") {
-    const auto sigma = stresses(E0, fy);
+    const auto sigma = stresses(Es, fy);
     REQUIRE(sigma.size() == 256);
 
     for (const auto& [step, expected] : reference) {
@@ -98,8 +98,8 @@ TEST_CASE("Menegotto-Pinto stress scales with the yield stress at a fixed path i
     // ξ is a strain ratio, so halving fy at the same E0 halves every stress
     // when the path is given in multiples of εy.  An excursion measured in
     // strain units would change R and break this.
-    const auto full = stresses(E0, fy);
-    const auto half = stresses(E0, 0.5 * fy);
+    const auto full = stresses(Es, fy);
+    const auto half = stresses(Es, 0.5 * fy);
     REQUIRE(full.size() == half.size());
 
     for (std::size_t k = 0; k < full.size(); ++k) {

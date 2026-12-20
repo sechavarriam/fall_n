@@ -7,7 +7,7 @@
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/StressUpdate.hh>
 
-namespace fall_n_test::mat_rejects {
+namespace fall_n_test {
 
 struct StressOnly : fall_n::mat::LinearElastic3D {
     using LinearElastic3D::LinearElastic3D;
@@ -21,4 +21,4 @@ StressOnly::stress_type evaluate(const fall_n::mat::ElasticMaterial<StressOnly>&
     return fall_n::mat::ElasticUpdate{}.stress(site, measures);
 }
 
-}  // namespace fall_n_test::mat_rejects
+}  // namespace fall_n_test

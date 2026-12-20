@@ -6,7 +6,7 @@
 #include <fall_n/kin/Measures.hh>
 #include <fall_n/mat/DeformationLaw.hh>
 
-namespace fall_n_test::mat_rejects {
+namespace fall_n_test {
 
 // Models mat::KinematicMeasure, read only.
 struct ReadOnlyStrain {
@@ -23,4 +23,4 @@ double axial_strain(const fall_n::kin::Measures<1>& measures)
     return fall_n::mat::make_strain<ReadOnlyStrain>(measures)[0];
 }
 
-}  // namespace fall_n_test::mat_rejects
+}  // namespace fall_n_test

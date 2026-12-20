@@ -433,16 +433,16 @@ TEST_CASE("concrete reloads a crack along the chord to the origin") {
 
     const auto& state = concrete.state();
     REQUIRE(state.eps_pl < 0.0);
-    const double probe = 0.4 * state.eps_t_max;
+    const double eps_trial = 0.4 * state.eps_t_max;
 
-    strain.set_components(probe);
+    strain.set_components(eps_trial);
     const double sig = concrete.stress(strain).components();
     const double Et = concrete.tangent(strain)(0, 0);
 
     const double h = 1.0e-8;
     fall_n::mat::Strain<1> plus, minus;
-    plus.set_components(probe + h);
-    minus.set_components(probe - h);
+    plus.set_components(eps_trial + h);
+    minus.set_components(eps_trial - h);
     const double sig_plus = concrete.stress(plus).components();
     const double sig_minus = concrete.stress(minus).components();
     const double Et_fd = (sig_plus - sig_minus) / (2.0 * h);
@@ -469,19 +469,19 @@ TEST_CASE("concrete crack transition tangent matches finite differences") {
     fall_n::mat::KentPark concrete{tension};
 
     const double eps_crack = concrete.cracking_strain();
-    const double eps_transition_end = concrete.transition_strain();
-    const double probe = eps_crack + 0.4 * (eps_transition_end - eps_crack);
+    const double eps_transition = concrete.transition_strain();
+    const double eps_trial = eps_crack + 0.4 * (eps_transition - eps_crack);
 
     fall_n::mat::Strain<1> strain;
-    strain.set_components(probe);
+    strain.set_components(eps_trial);
 
     const double sig = concrete.stress(strain).components();
     const double Et = concrete.tangent(strain)(0, 0);
 
     const double h = 1.0e-9;
     fall_n::mat::Strain<1> plus, minus;
-    plus.set_components(probe + h);
-    minus.set_components(probe - h);
+    plus.set_components(eps_trial + h);
+    minus.set_components(eps_trial - h);
     const double sig_plus = concrete.stress(plus).components();
     const double sig_minus = concrete.stress(minus).components();
     const double Et_fd = (sig_plus - sig_minus) / (2.0 * h);
@@ -791,15 +791,15 @@ TEST_CASE("3D fiber section under pure elastic bending") {
     auto forces = section.stress(strain);
 
     // M_y should be ≈ EI_y · κ_y
-    double My_expected = E * Iy * kappa_y;
+    double My_ref = E * Iy * kappa_y;
     double My_actual   = forces[1];  // M_y
 
     // Pure bending M_y ≈ EI_y·κ_y
-    CHECK(approx(My_actual, My_expected, 0.02));
+    CHECK(approx(My_actual, My_ref, 0.02));
 
     // N should be ≈ 0 (no axial strain)
     // Pure bending N ≈ 0
-    CHECK(std::abs(forces[0]) < 1e-6 * std::abs(My_expected));
+    CHECK(std::abs(forces[0]) < 1e-6 * std::abs(My_ref));
 }
 
 
@@ -870,9 +870,9 @@ TEST_CASE("3D fiber section reaches the plastic moment") {
 
     // The moment should definitely exceed the elastic moment
     double Iy = B * H * H * H / 12.0;
-    double My_elastic = fy * Iy / (H / 2.0);  // = f_y · S
+    double My_limit = fy * Iy / (H / 2.0);  // = f_y · S
     // M > My_elastic (plastic redistribution)
-    CHECK(std::abs(My) > My_elastic * 0.9);
+    CHECK(std::abs(My) > My_limit * 0.9);
 }
 
 

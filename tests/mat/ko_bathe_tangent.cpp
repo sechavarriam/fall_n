@@ -30,7 +30,7 @@ constexpr double consistent_tol = 1.0e-7;
 constexpr double central_fd_tol = 1.0e-6;
 
 [[nodiscard]] Eigen::Matrix3d
-finite_difference_tangent(fall_n::mat::KoBathePlaneStress model,
+numerical_tangent(fall_n::mat::KoBathePlaneStress model,
                           const Eigen::Vector3d& eps0,
                           double h)
 {
@@ -95,7 +95,7 @@ TEST_CASE("the consistent tangent is the derivative of the stress over the grid"
         fall_n::mat::KoBathePlaneStress model{p.fc};
         model.set_tangent_mode(fall_n::mat::Tangent::consistent);
         const Eigen::Matrix3d C = model.tangent(plane_strain(p.eps));
-        const Eigen::Matrix3d C_fd = finite_difference_tangent(model, p.eps, 1.0e-8);
+        const Eigen::Matrix3d C_fd = numerical_tangent(model, p.eps, 1.0e-8);
         const double error = relative_frobenius_error(C, C_fd);
         worst = std::max(worst, error);
         INFO("fc = " << p.fc << " MPa, strain " << p.eps.transpose() << ", relative error "
@@ -200,7 +200,7 @@ TEST_CASE("tangent is the secant slope on unloading and reloading below the peak
         const Eigen::Vector3d eps = fraction * peak * direction;
         const Eigen::Matrix3d C = model.tangent(strain_at(fraction * peak));
         const Eigen::Matrix3d C_fd =
-            finite_difference_tangent(model, eps, 1.0e-8);
+            numerical_tangent(model, eps, 1.0e-8);
         const double err = relative_frobenius_error(C, C_fd);
         INFO("strain " << fraction << " of the peak, relative error " << err);
         CHECK(err < 1.0e-6);

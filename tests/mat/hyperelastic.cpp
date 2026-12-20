@@ -40,7 +40,7 @@ double rand_small() { return dist(rng); }
 
 /// Build a random SymmetricTensor2 for testing (small magnitude).
 template <std::size_t dim>
-fall_n::math::SymmetricTensor2<dim> random_E() {
+fall_n::math::SymmetricTensor2<dim> random_strain() {
     fall_n::math::SymmetricTensor2<dim> E;
     constexpr std::size_t N = fall_n::math::voigt_size<dim>();
     for (std::size_t k = 0; k < N; ++k)
@@ -133,7 +133,7 @@ TEST_CASE("SVK stress") {
 TEST_CASE("SVK tangent equals the isotropic Lamé tensor") {
     fall_n::mat::SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
 
-    auto E = random_E<3>();
+    auto E = random_strain<3>();
     auto C1 = svk.material_tangent(E);
     auto C2 = svk.material_tangent();  // constant: should be identical
 
@@ -161,8 +161,8 @@ TEST_CASE("SVK in one and two dimensions") {
         fall_n::math::SymmetricTensor2<2> E2{0.03, 0.02, 0.01};  // {E11, E22, E12}
         auto S = svk2.second_piola_kirchhoff(E2);
         // S11 = λ(0.03+0.02) + 2μ·0.03
-        double S11_exp = lam_ref * 0.05 + 2.0 * mu_ref * 0.03;
-        CHECK(approx(S[0], S11_exp, 1e-12));
+        double S_11_ref = lam_ref * 0.05 + 2.0 * mu_ref * 0.03;
+        CHECK(approx(S[0], S_11_ref, 1e-12));
     }
 }
 
@@ -185,18 +185,18 @@ TEST_CASE("SVK matches linear elasticity") {
     CHECK(max_diff < 1e-14);
 
     // Verify stress = C_mixed * engineering_strain for arbitrary E
-    auto E = random_E<3>();
+    auto E = random_strain<3>();
     auto S = svk.second_piola_kirchhoff(E);
 
     // The mixed tangent maps engineering Voigt ε_eng to tensor Voigt S.
     // For SVK: S = λtr(E)I + 2μE, and the mixed tangent is C_ref.
     // So S_voigt = C_ref.voigt_matrix() * ε_eng, where ε_eng = E.voigt_engineering().
     Eigen::Vector<double, 6> eps_eng = E.voigt_engineering();
-    Eigen::Vector<double, 6> S_expected = C_ref.matrix() * eps_eng;
+    Eigen::Vector<double, 6> S_ref = C_ref.matrix() * eps_eng;
 
     double stress_err = 0.0;
     for (std::size_t k = 0; k < 6; ++k)
-        stress_err = std::max(stress_err, std::abs(S[k] - S_expected(static_cast<Eigen::Index>(k))));
+        stress_err = std::max(stress_err, std::abs(S[k] - S_ref(static_cast<Eigen::Index>(k))));
     CHECK(stress_err < 1e-12);
 }
 
@@ -254,9 +254,9 @@ TEST_CASE("Neo-Hookean tangent at zero strain equals the isotropic Lamé tensor"
 // =============================================================================
 
 template <std::size_t dim>
-void check_nh_stress_numerical() {
+void check_nh_stress() {
     NeoHookean<dim> nh{lam_ref, mu_ref};
-    auto E = random_E<dim>();
+    auto E = random_strain<dim>();
     auto S = nh.second_piola_kirchhoff(E);
 
     // Numerical derivative: S_k = ∂W/∂E_k
@@ -284,18 +284,18 @@ void check_nh_stress_numerical() {
         // by a factor of 2 because E_ij = E_ji.
         // Specifically: dW/d(voigt_k) = S[k] for diagonal,
         //               dW/d(voigt_k) = 2·S[k] for off-diagonal.
-        double S_expected = (k >= dim) ? dW_num / 2.0 : dW_num;
+        double S_ref = (k >= dim) ? dW_num / 2.0 : dW_num;
 
-        max_err = std::max(max_err, std::abs(S[k] - S_expected));
+        max_err = std::max(max_err, std::abs(S[k] - S_ref));
     }
     INFO("dim = " << dim);
     CHECK(max_err < 1e-6);
 }
 
 TEST_CASE("Neo-Hookean stress equals the energy derivative") {
-    check_nh_stress_numerical<1>();
-    check_nh_stress_numerical<2>();
-    check_nh_stress_numerical<3>();
+    check_nh_stress<1>();
+    check_nh_stress<2>();
+    check_nh_stress<3>();
 }
 
 
@@ -304,9 +304,9 @@ TEST_CASE("Neo-Hookean stress equals the energy derivative") {
 // =============================================================================
 
 template <std::size_t dim>
-void check_nh_tangent_numerical() {
+void check_nh_tangent() {
     NeoHookean<dim> nh{lam_ref, mu_ref};
-    auto E = random_E<dim>();
+    auto E = random_strain<dim>();
     auto CC = nh.material_tangent(E);
 
     // The material_tangent returns the mixed Voigt tangent:
@@ -342,10 +342,10 @@ void check_nh_tangent_numerical() {
             //   For B shear:  ∂S_A/∂(voigt_B) = 2·ℂ_{..}  (because the tensor
             //     perturbation hits both E_kl and E_lk in E:E and tr(E),
             //     but voigt_B stores E_kl only once).
-            double CC_analytical = CC(A, B);
-            double CC_expected = (B >= dim) ? dS_num * 0.5 : dS_num;
+            double CC_exact = CC(A, B);
+            double CC_fd = (B >= dim) ? dS_num * 0.5 : dS_num;
 
-            max_err = std::max(max_err, std::abs(CC_analytical - CC_expected));
+            max_err = std::max(max_err, std::abs(CC_exact - CC_fd));
         }
     }
     INFO("dim = " << dim);
@@ -353,9 +353,9 @@ void check_nh_tangent_numerical() {
 }
 
 TEST_CASE("Neo-Hookean tangent equals the stress derivative") {
-    check_nh_tangent_numerical<1>();
-    check_nh_tangent_numerical<2>();
-    check_nh_tangent_numerical<3>();
+    check_nh_tangent<1>();
+    check_nh_tangent<2>();
+    check_nh_tangent<3>();
 }
 
 
@@ -366,17 +366,17 @@ TEST_CASE("Neo-Hookean tangent equals the stress derivative") {
 TEST_CASE("Neo-Hookean tangent has major symmetry") {
     NeoHookean<3> nh{lam_ref, mu_ref};
 
-    auto E = random_E<3>();
+    auto E = random_strain<3>();
     auto CC = nh.material_tangent(E);
     CHECK(CC.has_major_symmetry(1e-12));
 
     NeoHookean<2> nh2{lam_ref, mu_ref};
-    auto E2 = random_E<2>();
+    auto E2 = random_strain<2>();
     auto CC2 = nh2.material_tangent(E2);
     CHECK(CC2.has_major_symmetry(1e-12));
 
     NeoHookean<1> nh1{lam_ref, mu_ref};
-    auto E1 = random_E<1>();
+    auto E1 = random_strain<1>();
     auto CC1 = nh1.material_tangent(E1);
     CHECK(CC1.has_major_symmetry(1e-12));
 }
@@ -433,26 +433,26 @@ TEST_CASE("Neo-Hookean uniaxial extension") {
     // Uniaxial extension: F = diag(λ, 1, 1), λ = 1.1
     // C = diag(λ², 1, 1), E = diag((λ²-1)/2, 0, 0)
     const double stretch = 1.1;
-    const double E11 = 0.5 * (stretch * stretch - 1.0);
+    const double E_11 = 0.5 * (stretch * stretch - 1.0);
 
     NeoHookean<3> nh{lam_ref, mu_ref};
-    fall_n::math::SymmetricTensor2<3> E{E11, 0.0, 0.0, 0.0, 0.0, 0.0};
+    fall_n::math::SymmetricTensor2<3> E{E_11, 0.0, 0.0, 0.0, 0.0, 0.0};
 
     auto S = nh.second_piola_kirchhoff(E);
 
     // Analytical: C = diag(1.21, 1, 1), C⁻¹ = diag(1/1.21, 1, 1)
     // J = 1.1, lnJ = ln(1.1)
-    double C11 = stretch * stretch;
-    double C11_inv = 1.0 / C11;
+    double C_11 = stretch * stretch;
+    double C_11_inv = 1.0 / C_11;
     double J = stretch;
     double lnJ = std::log(J);
 
-    double S11_exp = mu_ref * (1.0 - C11_inv) + lam_ref * lnJ * C11_inv;
-    double S22_exp = mu_ref * (1.0 - 1.0) + lam_ref * lnJ * 1.0;  // = λ·lnJ
+    double S_11_ref = mu_ref * (1.0 - C_11_inv) + lam_ref * lnJ * C_11_inv;
+    double S_22_ref = mu_ref * (1.0 - 1.0) + lam_ref * lnJ * 1.0;  // = λ·lnJ
 
-    CHECK(approx(S[0], S11_exp, 1e-10));
-    CHECK(approx(S[1], S22_exp, 1e-10));
-    CHECK(approx(S[2], S22_exp, 1e-10));
+    CHECK(approx(S[0], S_11_ref, 1e-10));
+    CHECK(approx(S[1], S_22_ref, 1e-10));
+    CHECK(approx(S[2], S_22_ref, 1e-10));
     CHECK((approx(S[3], 0.0, 1e-12) && approx(S[4], 0.0, 1e-12) && approx(S[5], 0.0, 1e-12)));
 }
 
@@ -504,11 +504,11 @@ TEST_CASE("Neo-Hookean simple shear") {
     auto C = E * 2.0 + fall_n::math::SymmetricTensor2<3>::identity();
     auto C_inv = C.inverse();
     auto I = fall_n::math::SymmetricTensor2<3>::identity();
-    auto S_expected = (I - C_inv) * mu_ref;
+    auto S_ref = (I - C_inv) * mu_ref;
 
     double max_err = 0.0;
     for (std::size_t k = 0; k < 6; ++k)
-        max_err = std::max(max_err, std::abs(S[k] - S_expected[k]));
+        max_err = std::max(max_err, std::abs(S[k] - S_ref[k]));
     CHECK(max_err < 1e-10);
 }
 
@@ -518,7 +518,7 @@ TEST_CASE("Neo-Hookean simple shear") {
 // =============================================================================
 
 template <std::size_t dim>
-void check_small_strain_limit() {
+void check_linear_limit() {
     fall_n::mat::SaintVenantKirchhoff<dim> svk{lam_ref, mu_ref};
     NeoHookean<dim> nh{lam_ref, mu_ref};
 
@@ -541,9 +541,9 @@ void check_small_strain_limit() {
 }
 
 TEST_CASE("Neo-Hookean reduces to SVK in the small strain limit") {
-    check_small_strain_limit<1>();
-    check_small_strain_limit<2>();
-    check_small_strain_limit<3>();
+    check_linear_limit<1>();
+    check_linear_limit<2>();
+    check_linear_limit<3>();
 }
 
 
@@ -585,8 +585,8 @@ TEST_CASE("Neo-Hookean model-level stress, tangent and energy") {
 
         for (std::size_t A = 0; A < N; ++A) {
             double dS_num = (S_p[A] - S_m[A]) / (2.0 * h);
-            double CC_expected = (B >= 3) ? dS_num * 0.5 : dS_num;
-            max_err = std::max(max_err, std::abs(C(A, B) - CC_expected));
+            double CC_fd = (B >= 3) ? dS_num * 0.5 : dS_num;
+            max_err = std::max(max_err, std::abs(C(A, B) - CC_fd));
         }
     }
     CHECK(max_err < 1e-5);
@@ -671,7 +671,7 @@ namespace {
 /// Whether `Model m;`, with no initializer, has λ = μ = 0. An indeterminate parameter is not a
 /// constant expression, so the static_assert below also rejects a read of one.
 template <typename Model>
-constexpr bool default_initialization_zeroes_the_parameters() {
+constexpr bool defaults_are_zero() {
     Model model;
     return model.lam() == 0.0 && model.mu() == 0.0;
 }
@@ -679,8 +679,8 @@ constexpr bool default_initialization_zeroes_the_parameters() {
 } // anonymous namespace
 
 TEST_CASE("a model declared without initializer has zero parameters") {
-    static_assert(default_initialization_zeroes_the_parameters<SaintVenantKirchhoff<3>>());
-    static_assert(default_initialization_zeroes_the_parameters<NeoHookean<3>>());
+    static_assert(defaults_are_zero<SaintVenantKirchhoff<3>>());
+    static_assert(defaults_are_zero<NeoHookean<3>>());
 
     const HyperelasticRelation<NeoHookean<3>> relation;
     CHECK(relation.potential().lam() == 0.0);

@@ -316,22 +316,22 @@ std::vector<double> values(Vec v) {
 
 // Final displacement, residuals at four probe displacements and the tangent at the
 // solution. The probes reload, unload, reverse and overshoot the committed state.
-struct Outcome {
+struct Observation {
     std::vector<double> displacement;
     std::vector<double> residuals;
     std::vector<double> tangent;
 };
 
-Outcome observe(TrussSolver& solver) {
-    Outcome out;
+Observation observe(TrussSolver& solver) {
+    Observation out;
     Vec u = solver.solution();
     out.displacement = values(u);
-    auto probe = solver.make_vector();
+    auto trial_u = solver.make_vector();
     auto residual = solver.make_vector();
     for (const double factor : {1.0, 0.5, -1.0, 1.5}) {
-        VecCopy(u, probe.get());
-        VecScale(probe.get(), factor);
-        solver.assemble_residual(probe.get(), residual.get());
+        VecCopy(u, trial_u.get());
+        VecScale(trial_u.get(), factor);
+        solver.assemble_residual(trial_u.get(), residual.get());
         const auto r = values(residual.get());
         out.residuals.insert(out.residuals.end(), r.begin(), r.end());
     }
@@ -350,7 +350,7 @@ Outcome observe(TrussSolver& solver) {
     return out;
 }
 
-void check_same_path(const char* how, const Outcome& run, const Outcome& direct) {
+void check_same_path(const char* how, const Observation& run, const Observation& direct) {
     check_identical(cutback_test, std::string{how} + ": displacement against the direct path",
                     compare(run.displacement, direct.displacement));
     check_identical(cutback_test,
@@ -504,7 +504,7 @@ TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
     BarPair direct;
     REQUIRE(direct.solver->solve_incremental({.count = 2, .max_bisections = 0}));
     CHECK(direct.solver->report().num_failures == 0);
-    const Outcome reference = observe(*direct.solver);
+    const Observation reference = observe(*direct.solver);
     REQUIRE(reference.displacement.size() == 1);
     MESSAGE("displacement " << reference.displacement[0] << ", closed form "
             << exact_displacement);
@@ -525,16 +525,16 @@ TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
         BarPair bisected;
         const bool solved = bisected.solver->solve_incremental({.count = 1, .max_bisections = 1});
         CHECK(solved);
-        const auto& diagnostics = bisected.solver->report();
-        CHECK(diagnostics.num_failures == 1);
-        CHECK(diagnostics.num_substeps == 2);
-        CHECK(diagnostics.bisection_depth == 1);
+        const auto& report = bisected.solver->report();
+        CHECK(report.num_failures == 1);
+        CHECK(report.num_substeps == 2);
+        CHECK(report.bisection_depth == 1);
         if (solved) check_same_path("bisection", observe(*bisected.solver), reference);
     }
 
     // Requested-step cutback after the failed step: the increment is halved and the
     // two halves are taken in turn.
-    Outcome adaptive;
+    Observation adaptive;
     {
         BarPair cut;
         // the analysis starts without an adaptive increment
@@ -542,9 +542,9 @@ TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
         cut.solver->set_step_options(fall_n::solve::AdaptiveSteps{});
         const bool solved = cut.solver->solve_incremental({.count = 1, .max_bisections = 0});
         CHECK(solved);
-        const auto& diagnostics = cut.solver->report();
-        CHECK(diagnostics.num_failures == 1);
-        CHECK(diagnostics.num_substeps == 2);
+        const auto& report = cut.solver->report();
+        CHECK(report.num_failures == 1);
+        CHECK(report.num_substeps == 2);
         adaptive = observe(*cut.solver);
         if (solved) check_same_path("cutback", adaptive, reference);
     }
@@ -561,7 +561,7 @@ TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
         CHECK(solved);
         CHECK(bounded.solver->report().num_failures == 1);
         CHECK(bounded.solver->report().num_substeps == 2);
-        const Outcome written = observe(*bounded.solver);
+        const Observation written = observe(*bounded.solver);
         CHECK(compare(written.displacement, adaptive.displacement).identical);
         CHECK(compare(written.residuals, adaptive.residuals).identical);
         CHECK(compare(written.tangent, adaptive.tangent).identical);

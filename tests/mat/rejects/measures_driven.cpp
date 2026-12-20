@@ -8,7 +8,7 @@
 #include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/StressUpdate.hh>
 
-namespace fall_n_test::mat_rejects {
+namespace fall_n_test {
 
 struct StressOnly : fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> {
     using Plasticity::stress;
@@ -24,4 +24,4 @@ StressOnly::stress_type evaluate(const fall_n::mat::InelasticMaterial<StressOnly
     return fall_n::mat::InelasticUpdate{}.stress(site, measures);
 }
 
-}  // namespace fall_n_test::mat_rejects
+}  // namespace fall_n_test

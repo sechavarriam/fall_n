@@ -45,12 +45,12 @@ TEST_CASE("parameters derive from the compressive strength") {
     // Ke = 11000 + 3.2*30 = 11096
     CHECK(approx_eq(p.Ke, 11096.0, 1e-4));
 
-    double Ge_expected = 9224.0 + 136.0 * 30.0 + 3296e-15 * std::pow(30.0, 8.273);
-    CHECK(approx_eq(p.Ge, Ge_expected, 1e-4));
+    double Ge_ref = 9224.0 + 136.0 * 30.0 + 3296e-15 * std::pow(30.0, 8.273);
+    CHECK(approx_eq(p.Ge, Ge_ref, 1e-4));
 
     // E = 9*Ke*Ge / (3*Ke + Ge)
-    double Ee_expected = 9.0 * p.Ke * p.Ge / (3.0 * p.Ke + p.Ge);
-    CHECK(approx_eq(p.E, Ee_expected, 1e-4));
+    double Ee_ref = 9.0 * p.Ke * p.Ge / (3.0 * p.Ke + p.Ge);
+    CHECK(approx_eq(p.E, Ee_ref, 1e-4));
 
     // ν = (3K − 2G) / (2(3K + G))
     double nue_expected = (3.0 * p.Ke - 2.0 * p.Ge) / (2.0 * (3.0 * p.Ke + p.Ge));
@@ -87,10 +87,10 @@ TEST_CASE("small-strain response and tangent") {
     // Plane stress: σxx = E/(1-ν²) · εxx. The model lets plasticity act from
     // the origin, so the stress may be smaller in magnitude; check the ballpark.
     double factor = p.E / (1.0 - p.nu * p.nu);
-    double sigma_xx_expected = factor * (-1e-5);
+    double sigma_xx_ref = factor * (-1e-5);
 
     CHECK(sigma[0] < 0.0);
-    CHECK(std::abs(sigma[0]) > 0.3 * std::abs(sigma_xx_expected));
+    CHECK(std::abs(sigma[0]) > 0.3 * std::abs(sigma_xx_ref));
 
     // The tangent is symmetric.
     CHECK(approx_eq(C(0, 1), C(1, 0), 1e-10));
@@ -442,7 +442,7 @@ using KoBatheMat6 = Eigen::Matrix<double, 6, 6>;
 // compression, then a rotated tension that drives a second crack.  The path
 // visits every branch that reads one of the former macros or environment
 // variables: formation anchor, closure stiffness, ratchet, second crack.
-std::vector<KoBatheVec6> ko_bathe_options_path()
+std::vector<KoBatheVec6> options_path()
 {
     std::vector<KoBatheVec6> path;
     const auto push = [&](double exx, double eyy, double gxy) {
@@ -465,16 +465,16 @@ std::vector<KoBatheVec6> ko_bathe_options_path()
     return path;
 }
 
-struct KoBathePathResponse {
+struct PathResponse {
     std::vector<KoBatheVec6> stress{};
     std::vector<KoBatheMat6> tangent{};
     fall_n::mat::KoBatheState3D final_state{};
 };
 
-KoBathePathResponse run_ko_bathe_path(fall_n::mat::KoBathe3D model)
+PathResponse run_path(fall_n::mat::KoBathe3D model)
 {
-    KoBathePathResponse response;
-    for (const auto& v : ko_bathe_options_path()) {
+    PathResponse response;
+    for (const auto& v : options_path()) {
         fall_n::mat::Strain<6> strain;
         strain.set_components(v);
         model.commit(strain);
@@ -487,7 +487,7 @@ KoBathePathResponse run_ko_bathe_path(fall_n::mat::KoBathe3D model)
 }
 
 // Bitwise equality of every stress and tangent along the path.
-bool same_response(const KoBathePathResponse& a, const KoBathePathResponse& b)
+bool same_response(const PathResponse& a, const PathResponse& b)
 {
     if (a.stress.size() != b.stress.size()) {
         return false;
@@ -514,32 +514,32 @@ TEST_CASE("KoBathe3DOptions defaults reproduce the default constructor bit for b
     // the spelled-out values are the defaults
     CHECK(spelled_out == fall_n::mat::KoBathe3DOptions{});
 
-    const auto reference = run_ko_bathe_path(fall_n::mat::KoBathe3D{fc});
+    const auto reference = run_path(fall_n::mat::KoBathe3D{fc});
     // the path cracks the material, so the former switches are reached
     REQUIRE(reference.final_state.num_cracks >= 1);
 
     // explicit default options through the strength constructor
     CHECK(same_response(
         reference,
-        run_ko_bathe_path(fall_n::mat::KoBathe3D{fc, stabilization, fall_n::mat::KoBathe3DOptions{}})));
+        run_path(fall_n::mat::KoBathe3D{fc, stabilization, fall_n::mat::KoBathe3DOptions{}})));
     // spelled-out defaults through the parameters constructor
     CHECK(same_response(
         reference,
-        run_ko_bathe_path(fall_n::mat::KoBathe3D{
+        run_path(fall_n::mat::KoBathe3D{
             fall_n::mat::KoBatheParameters({.fc_MPa = fc}), stabilization, spelled_out})));
     // an unused threshold changes nothing while multi-crack stays off
     CHECK(same_response(
         reference,
-        run_ko_bathe_path(fall_n::mat::KoBathe3D{
+        run_path(fall_n::mat::KoBathe3D{
             fc, stabilization, {.crack_angle_deg = 45.0}})));
 }
 
 TEST_CASE("each KoBathe3DOptions field reaches the 3D law") {
     constexpr double fc = 30.0;
     const auto stabilization = fall_n::mat::CrackStabilization::stabilized_default();
-    const auto reference = run_ko_bathe_path(fall_n::mat::KoBathe3D{fc});
+    const auto reference = run_path(fall_n::mat::KoBathe3D{fc});
     const auto with = [&](fall_n::mat::KoBathe3DOptions options) {
-        return run_ko_bathe_path(fall_n::mat::KoBathe3D{fc, stabilization, options});
+        return run_path(fall_n::mat::KoBathe3D{fc, stabilization, options});
     };
 
     // a softer closed crack changes the unloading branch

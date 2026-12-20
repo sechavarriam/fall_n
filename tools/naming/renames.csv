@@ -6230,3 +6230,102 @@ w13b-tests:126,W13b-tests-1,local,u_global_expected,u_expected,file:tests/fe2/co
 w13b-tests:127,W13b-tests-1,local,explicit_alpha_cfg,alpha_options,file:tests/fe2/sub_model_rebar.cpp,code,LEN,yes
 w13b-tests:128,W13b-tests-1,local,rc_result_explicit_alpha,alpha_result,file:tests/fe2/sub_model_rebar.cpp,code,"LEN, WORDS",yes
 w13b-tests:129,W13b-tests-1,local,summary,report,file:tests/fe2/runtime.cpp,code,VOCAB; holds runtime.report(),yes
+w13b-tests:130,W13b-tests-2,alias,DamageExactIntegrator,ExactUpdate,,code,LEN?; a ProblemUpdate,yes
+w13b-tests:131,W13b-tests-2,alias,DamageNewtonIntegrator,NewtonUpdate,,code,LEN?; a ProblemUpdate,yes
+w13b-tests:132,W13b-tests-2,concept,DirectContinuumSolverPolicy,SingleStepSolvable,,code,"LEN, N6, WORDS",yes
+w13b-tests:133,W13b-tests-2,constant,DIM,dim,,code,N15,yes
+w13b-tests:134,W13b-tests-2,constant,E0,Es,,code,"N15; steel modulus E_s, as in examples/fiber_section",yes
+w13b-tests:135,W13b-tests-2,constant,kExactTolerance,exact_tolerance,,code,N15,yes
+w13b-tests:136,W13b-tests-2,constant,kRelativeStep,relative_step,,code,N15,yes
+w13b-tests:137,W13b-tests-2,constant,kSymmetryTolerance,symmetry_tolerance,,code,N15,yes
+w13b-tests:138,W13b-tests-2,function,check_nh_stress_numerical,check_nh_stress,,code,"LEN, WORDS",yes
+w13b-tests:139,W13b-tests-2,function,check_nh_tangent_numerical,check_nh_tangent,,code,"LEN, WORDS",yes
+w13b-tests:140,W13b-tests-2,function,check_small_strain_limit,check_linear_limit,,code,WORDS,yes
+w13b-tests:141,W13b-tests-2,function,default_initialization_zeroes_the_parameters,defaults_are_zero,,code,"LEN, WORDS",yes
+w13b-tests:142,W13b-tests-2,function,finite_difference_tangent,numerical_tangent,,code,LEN,yes
+w13b-tests:143,W13b-tests-2,function,ko_bathe_options_path,options_path,,code,WORDS,yes
+w13b-tests:144,W13b-tests-2,function,make_finite_strain_kinematics,finite_kinematics,,code,"LEN, WORDS",yes
+w13b-tests:145,W13b-tests-2,function,make_green_lagrange_reference_kinematics,green_measures,,code,"LEN, WORDS",yes
+w13b-tests:146,W13b-tests-2,function,make_total_lagrangian_kinematics,total_measures,,code,"LEN, WORDS",yes
+w13b-tests:147,W13b-tests-2,function,make_updated_lagrangian_kinematics,updated_measures,,code,"LEN, WORDS",yes
+w13b-tests:148,W13b-tests-2,function,max_abs_diff_m,max_matrix_diff,,code,WORDS,yes
+w13b-tests:149,W13b-tests-2,function,random_E,random_strain,,code,CASE,yes
+w13b-tests:150,W13b-tests-2,function,reinforced_concrete_section,rc_section,,code,LEN,yes
+w13b-tests:151,W13b-tests-2,function,run_ko_bathe_path,run_path,,code,WORDS,yes
+w13b-tests:152,W13b-tests-2,member,response_from_continuum,finite_strain_stress,class:FiniteStrainToyRelation,code,PHRASE,yes
+w13b-tests:153,W13b-tests-2,member,response_from_small_strain,small_strain_stress,class:FiniteStrainToyRelation,code,"LEN, PHRASE, WORDS",yes
+w13b-tests:154,W13b-tests-2,local,C11,C_11,file:tests/mat/hyperelastic.cpp,code,CASE,yes
+w13b-tests:155,W13b-tests-2,local,C11_inv,C_11_inv,file:tests/mat/hyperelastic.cpp,code,CASE,yes
+w13b-tests:156,W13b-tests-2,local,CC_analytical,CC_exact,file:tests/mat/hyperelastic.cpp,code,CASE,yes
+w13b-tests:157,W13b-tests-2,local,CC_expected,CC_fd,file:tests/mat/hyperelastic.cpp,code,CASE; finite-difference value,yes
+w13b-tests:158,W13b-tests-2,local,E11,E_11,file:tests/mat/hyperelastic.cpp,code,CASE,yes
+w13b-tests:159,W13b-tests-2,local,S11_exp,S_11_ref,file:tests/mat/hyperelastic.cpp,code,CASE,yes
+w13b-tests:160,W13b-tests-2,local,S22_exp,S_22_ref,file:tests/mat/hyperelastic.cpp,code,CASE,yes
+w13b-tests:161,W13b-tests-2,local,S_expected,S_ref,file:tests/mat/hyperelastic.cpp,code,CASE,yes
+w13b-tests:162,W13b-tests-2,local,C_composed,composed_tangent,file:tests/mat/plasticity.cpp,code,CASE,yes
+w13b-tests:163,W13b-tests-2,local,C_generic_local,C_local,file:tests/mat/plasticity.cpp,code,CASE,yes
+w13b-tests:164,W13b-tests-2,local,C_shifted,C_shift,file:tests/mat/plasticity.cpp,code,CASE,yes
+w13b-tests:165,W13b-tests-2,local,C_standard,C_base,file:tests/mat/plasticity.cpp,code,CASE,yes
+w13b-tests:166,W13b-tests-2,local,expected_eps_bar_p,alpha_ref,file:tests/mat/plasticity.cpp,code,"LEN, WORDS; equivalent plastic strain (notation alpha)",yes
+w13b-tests:167,W13b-tests-2,local,far,far_start,file:tests/mat/plasticity.cpp,code,N24,yes
+w13b-tests:168,W13b-tests-2,local,sigma_generic_local,sigma_local,file:tests/mat/plasticity.cpp,code,LEN,yes
+w13b-tests:169,W13b-tests-2,local,sigma_via_instance,instance_stress,file:tests/mat/plasticity.cpp,code,LEN,yes
+w13b-tests:170,W13b-tests-2,local,stress_generic_err,stress_local_err,file:tests/mat/plasticity.cpp,code,LEN,yes
+w13b-tests:171,W13b-tests-2,local,tangent_generic_err,C_local_err,file:tests/mat/plasticity.cpp,code,LEN,yes
+w13b-tests:172,W13b-tests-2,local,three_G,three_mu,file:tests/mat/plasticity.cpp,code,CASE,yes
+w13b-tests:173,W13b-tests-2,local,C_elastic,elastic_tangent,file:tests/mat/type_erasure.cpp,code,CASE,yes
+w13b-tests:174,W13b-tests-2,local,clone_from_view,view_clone,file:tests/mat/type_erasure.cpp,code,PHRASE,yes
+w13b-tests:175,W13b-tests-2,local,sigma_after_ref_commit,sigma_owner,file:tests/mat/type_erasure.cpp,code,"LEN, WORDS",yes
+w13b-tests:176,W13b-tests-2,local,sigma_kinematic_only,sigma_kinematic,file:tests/mat/type_erasure.cpp,code,LEN,yes
+w13b-tests:177,W13b-tests-2,local,sigma_post_commit,sigma_after,file:tests/mat/type_erasure.cpp,code,LEN,yes
+w13b-tests:178,W13b-tests-2,local,sigma_pre_commit,sigma_before,file:tests/mat/type_erasure.cpp,code,pairs with sigma_after,yes
+w13b-tests:179,W13b-tests-2,local,Ee_expected,Ee_ref,file:tests/mat/ko_bathe.cpp,code,CASE,yes
+w13b-tests:180,W13b-tests-2,local,Ge_expected,Ge_ref,file:tests/mat/ko_bathe.cpp,code,CASE,yes
+w13b-tests:181,W13b-tests-2,local,sigma_xx_expected,sigma_xx_ref,file:tests/mat/ko_bathe.cpp,code,LEN,yes
+w13b-tests:182,W13b-tests-2,local,My_elastic,My_limit,file:tests/mat/fiber_section.cpp,code,CASE; elastic limit moment f_y S,yes
+w13b-tests:183,W13b-tests-2,local,My_expected,My_ref,file:tests/mat/fiber_section.cpp,code,CASE,yes
+w13b-tests:184,W13b-tests-2,local,eps_transition_end,eps_transition,file:tests/mat/fiber_section.cpp,code,LEN,yes
+w13b-tests:185,W13b-tests-2,local,probe,eps_trial,file:tests/mat/fiber_section.cpp,code,FORBIDDEN,yes
+w13b-tests:186,W13b-tests-2,local,abs_work_per_cycle,cycle_work,file:tests/mat/uniaxial_cycles.cpp,code,"LEN, WORDS",yes
+w13b-tests:187,W13b-tests-2,local,found_bauschinger,has_bauschinger,file:tests/mat/uniaxial_cycles.cpp,code,LEN,yes
+w13b-tests:188,W13b-tests-2,local,found_near_zero_unload,saw_zero_unload,file:tests/mat/uniaxial_cycles.cpp,code,"LEN, WORDS",yes
+w13b-tests:189,W13b-tests-2,local,probe,trial_strain,file:tests/mat/uniaxial_cycles.cpp,code,FORBIDDEN,yes
+w13b-tests:190,W13b-tests-2,local,alpha_new,alpha_next,file:tests/mat/continuum_problem.cpp,code,FORBIDDEN,yes
+w13b-tests:191,W13b-tests-2,local,state_after_prediction,predicted_state,file:tests/mat/continuum_problem.cpp,code,LEN,yes
+w13b-tests:192,W13b-tests-2,local,state_after_prediction,predicted_state,file:tests/mat/finite_strain_damage.cpp,code,LEN,yes
+w13b-tests:193,W13b-tests-2,local,barely_closed_stress,open_stress,file:tests/mat/cyclic_crack_band.cpp,code,LEN,yes
+w13b-tests:194,W13b-tests-2,local,confinement_factor,confinement,file:tests/mat/cyclic_crack_band.cpp,code,LEN,yes
+w13b-tests:195,W13b-tests-2,local,softening_tangent,soft_tangent,file:tests/mat/cyclic_crack_band.cpp,code,LEN,yes
+w13b-tests:196,W13b-tests-2,local,damage_after_loading,loaded_damage,file:tests/mat/finite_strain_damage.cpp,code,LEN,yes
+w13b-tests:197,W13b-tests-2,local,kappa_after_loading,loaded_kappa,file:tests/mat/finite_strain_damage.cpp,code,LEN,yes
+w13b-tests:198,W13b-tests-2,local,sigma_expected_voigt,sigma_ref_voigt,file:tests/mat/finite_strain_damage.cpp,code,LEN,yes
+w13b-tests:199,W13b-tests-2,local,diagnostics,report,file:tests/mat/state.cpp,code,VOCAB,yes
+w13b-tests:200,W13b-tests-2,local,probe,trial_u,file:tests/mat/state.cpp,code,FORBIDDEN,yes
+w13b-tests:201,W13b-tests-2,local,intact_shear_modulus,G_intact,file:tests/mat/fixed_crack_band.cpp,code,LEN,yes
+w13b-tests:202,W13b-tests-2,tparam,ConstitutiveSiteT,Site,file:tests/mat/type_erasure.cpp,code,N17,yes
+w13b-tests:203,W13b-tests-2,tparam,ContextT,Context,file:tests/mat/continuum_problem.cpp,code,N17,yes
+w13b-tests:204,W13b-tests-2,tparam,ContextT,Context,file:tests/mat/finite_strain_damage.cpp,code,N17,yes
+w13b-tests:205,W13b-tests-2,tparam,ContextT,Context,file:tests/mat/plasticity.cpp,code,N17,yes
+w13b-tests:206,W13b-tests-2,tparam,ElementT,ElementType,file:tests/mat/initial_tangent.cpp,code,N17; root noun Element,yes
+w13b-tests:207,W13b-tests-2,tparam,StrainT,StrainType,file:tests/mat/initial_tangent.cpp,code,N17; mat::Strain is a type of the namespace,yes
+w13b-tests:208,W13b-tests-2,tparam,HardeningT,Hardening,file:tests/mat/plasticity.cpp,code,N17; as in mat::Plasticity,yes
+w13b-tests:209,W13b-tests-2,tparam,YieldCriterionT,Criterion,file:tests/mat/plasticity.cpp,code,N17,yes
+w13b-tests:210,W13b-tests-2,tparam,SiteT,Site,file:tests/mat/uniaxial_cycles.cpp,code,N17,yes
+w13b-tests:211,W13b-tests-2,type,AffineTwoEquationProblem,AffineProblem,,code,"LEN?, WORDS",yes
+w13b-tests:212,W13b-tests-2,type,AscentDirectionProblem,AscentProblem,,code,LEN?,yes
+w13b-tests:213,W13b-tests-2,type,CubicLocalProblem,CubicProblem,,code,VOCAB,yes
+w13b-tests:214,W13b-tests-2,type,DirectSingleStepLocalSolver,SingleStepSolver,,code,"LEN, VOCAB, WORDS",yes
+w13b-tests:215,W13b-tests-2,type,DummyLocalRelation,DummyLaw,,code,VOCAB,yes
+w13b-tests:216,W13b-tests-2,type,ExactDamageLocalSolver,ExactDamageSolver,,code,"LEN?, VOCAB, WORDS",yes
+w13b-tests:217,W13b-tests-2,type,FiniteStrainToyLocalProblem,ToyProblem,,code,"LEN, VOCAB, WORDS",yes
+w13b-tests:218,W13b-tests-2,type,FiniteStrainToyRelation,ToyLaw,,code,"LEN?, WORDS",yes
+w13b-tests:219,W13b-tests-2,type,FiniteStrainToyState,ToyState,,code,WORDS,yes
+w13b-tests:220,W13b-tests-2,type,HalfStepReturnAlgorithm,HalfStepReturn,,code,"LEN?, WORDS",yes
+w13b-tests:221,W13b-tests-2,type,KinematicOnlyCommitIntegrator,KinematicUpdate,,code,"LEN, WORDS; a stress update",yes
+w13b-tests:222,W13b-tests-2,type,KoBathePathResponse,PathResponse,,code,WORDS,yes
+w13b-tests:223,W13b-tests-2,type,OffsetConsistencyResidual,OffsetResidual,,code,LEN,yes
+w13b-tests:224,W13b-tests-2,type,Outcome,Observation,,code,VOCAB; returned by observe(),yes
+w13b-tests:225,W13b-tests-2,type,Probe,StrainPath,,code,FORBIDDEN; committed strains and a trial strain,yes
+w13b-tests:226,W13b-tests-2,type,UniaxialProbe,UniaxialPath,,code,FORBIDDEN,yes
+w13b-tests:227,W13b-tests-2,type,RoundOffFloorProblem,RoundoffProblem,,code,WORDS,yes
+w13b-tests:228,W13b-tests-2,type,ShiftedCenterHardening,ShiftedHardening,,code,LEN?,yes

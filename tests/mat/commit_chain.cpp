@@ -14,7 +14,7 @@
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-static constexpr std::size_t DIM  = 3;
+static constexpr std::size_t dim  = 3;
 
 // =============================================================================
 //  TrialCommittedState storage semantics
@@ -167,7 +167,7 @@ TEST_CASE("type-erased material with plasticity commit") {
 //  Helper: create unit cube domain
 // =============================================================================
 
-static void create_unit_cube(fall_n::Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -191,7 +191,7 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 TEST_CASE("SNES single-step solve with commit") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
@@ -233,7 +233,7 @@ TEST_CASE("SNES single-step solve with commit") {
 TEST_CASE("incremental solve commit chain over three steps") {
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::Domain<DIM> D;
+    fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};

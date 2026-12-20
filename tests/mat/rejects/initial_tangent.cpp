@@ -5,7 +5,7 @@
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 
-namespace fall_n_test::mat_rejects {
+namespace fall_n_test {
 
 struct SelfCommitting : fall_n::mat::LinearElastic3D {
     using LinearElastic3D::LinearElastic3D;
@@ -17,4 +17,4 @@ SelfCommitting::tangent_type virgin_tangent(const SelfCommitting& law)
     return fall_n::mat::initial_tangent(law);
 }
 
-}  // namespace fall_n_test::mat_rejects
+}  // namespace fall_n_test

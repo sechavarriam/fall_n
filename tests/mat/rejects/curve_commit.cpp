@@ -3,7 +3,7 @@
 
 #include <fall_n/mat/sample_curve.hh>
 
-namespace fall_n_test::mat_rejects {
+namespace fall_n_test {
 
 struct ReadOnlySite {};
 
@@ -12,4 +12,4 @@ void advance(ReadOnlySite& site)
     fall_n::mat::commit_protocol_step(site, 1.0e-3);
 }
 
-}  // namespace fall_n_test::mat_rejects
+}  // namespace fall_n_test

@@ -36,11 +36,11 @@ double max_abs_diff(const VecA& a, const VecB& b) {
 }
 
 template <typename MatA, typename MatB>
-double max_abs_diff_m(const MatA& a, const MatB& b) {
+double max_matrix_diff(const MatA& a, const MatB& b) {
     return (a - b).cwiseAbs().maxCoeff();
 }
 
-[[nodiscard]] fall_n::kin::Measures<3> make_total_lagrangian_kinematics(double lambda_x) {
+[[nodiscard]] fall_n::kin::Measures<3> total_measures(double lambda_x) {
     fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0, 0) = lambda_x;
 
@@ -51,7 +51,7 @@ double max_abs_diff_m(const MatA& a, const MatB& b) {
     return fall_n::kin::make_measures<fall_n::kin::TotalLagrangian>(gp);
 }
 
-[[nodiscard]] fall_n::kin::Measures<3> make_updated_lagrangian_kinematics(double lambda_x) {
+[[nodiscard]] fall_n::kin::Measures<3> updated_measures(double lambda_x) {
     fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0, 0) = lambda_x;
 
@@ -62,7 +62,7 @@ double max_abs_diff_m(const MatA& a, const MatB& b) {
     return fall_n::kin::make_measures<fall_n::kin::UpdatedLagrangian>(gp);
 }
 
-[[nodiscard]] fall_n::kin::Measures<3> make_green_lagrange_reference_kinematics(
+[[nodiscard]] fall_n::kin::Measures<3> green_measures(
     double E11) {
     fall_n::kin::Measures<3> kin;
     kin.strain_measure = fall_n::kin::StrainMeasure::green_lagrange;
@@ -76,12 +76,12 @@ double max_abs_diff_m(const MatA& a, const MatB& b) {
     return kin;
 }
 
-struct ExactDamageLocalSolver {
-    template <typename Problem, typename Relation, typename ContextT>
+struct ExactDamageSolver {
+    template <typename Problem, typename Relation, typename Context>
     [[nodiscard]] auto solve(
         const Problem&,
         const Relation&,
-        const ContextT& context) const
+        const Context& context) const
         -> PointReport<typename Problem::unknown_type>
     {
         using UnknownT = typename Problem::unknown_type;
@@ -93,25 +93,24 @@ struct ExactDamageLocalSolver {
 };
 
 using DamageRelation = NeoHookeanDamage<3>;
-using DamageLocalProblem = DamageProblem;
-using DamageNewtonIntegrator = ProblemUpdate<
-    DamageLocalProblem,
+using NewtonUpdate = ProblemUpdate<
+    DamageProblem,
     Newton<8>>;
-using DamageExactIntegrator = ProblemUpdate<
-    DamageLocalProblem,
-    ExactDamageLocalSolver>;
+using ExactUpdate = ProblemUpdate<
+    DamageProblem,
+    ExactDamageSolver>;
 
 static_assert(Law<DamageRelation>);
 static_assert(InelasticLaw<DamageRelation>);
 static_assert(DrivenLaw<DamageRelation>);
 static_assert(DeformationLaw<DamageRelation>);
 static_assert(DrivenDeformationLaw<DamageRelation>);
-static_assert(ContinuumProblem<DamageLocalProblem, DamageRelation>);
+static_assert(ContinuumProblem<DamageProblem, DamageRelation>);
 static_assert(ProblemSolver<
-    ExactDamageLocalSolver,
-    DamageLocalProblem,
+    ExactDamageSolver,
+    DamageProblem,
     DamageRelation,
-    DamageLocalProblem::context_type<DamageRelation>>);
+    DamageProblem::context_type<DamageRelation>>);
 
 [[nodiscard]] DamageRelation make_relation() {
     const auto model = NeoHookean<3>::from_E_nu(30000.0, 0.20);
@@ -126,7 +125,7 @@ static_assert(ProblemSolver<
 TEST_CASE("damage remains inactive below the threshold") {
     auto relation = make_relation();
     auto alpha = DamageRelation::state_type{};
-    const auto kin = make_total_lagrangian_kinematics(1.01);
+    const auto kin = total_measures(1.01);
     const auto undamaged = fall_n::mat::HyperelasticRelation{relation.potential()};
 
     relation.commit(alpha, kin);
@@ -138,47 +137,47 @@ TEST_CASE("damage remains inactive below the threshold") {
     CHECK(std::abs(alpha.damage) < 1.0e-14);
     CHECK(alpha.kappa > 0.0);
     CHECK(max_abs_diff(stress.components(), undamaged_stress.components()) < 1.0e-12);
-    CHECK(max_abs_diff_m(tangent, undamaged.tangent(kin)) < 1.0e-12);
+    CHECK(max_matrix_diff(tangent, undamaged.tangent(kin)) < 1.0e-12);
 }
 
 TEST_CASE("damage grows under tension and unloading does not heal it") {
     auto relation = make_relation();
     auto alpha = DamageRelation::state_type{};
 
-    const auto kin_high = make_total_lagrangian_kinematics(1.08);
+    const auto kin_high = total_measures(1.08);
     relation.commit(alpha, kin_high);
-    const double damage_after_loading = alpha.damage;
-    const double kappa_after_loading = alpha.kappa;
+    const double loaded_damage = alpha.damage;
+    const double loaded_kappa = alpha.kappa;
 
     const auto damaged_stress = relation.stress(kin_high, alpha);
     const auto undamaged_stress =
         fall_n::mat::HyperelasticRelation{relation.potential()}.stress(kin_high);
 
-    const auto kin_unload = make_total_lagrangian_kinematics(1.02);
+    const auto kin_unload = total_measures(1.02);
     relation.commit(alpha, kin_unload);
 
-    CHECK(damage_after_loading > 1.0e-10);
+    CHECK(loaded_damage > 1.0e-10);
     // Damage reduces the stress.
     CHECK(std::abs(damaged_stress.components()(0)) <
           std::abs(undamaged_stress.components()(0)));
     // Unloading keeps damage and history.
-    CHECK(std::abs(alpha.damage - damage_after_loading) < 1.0e-14);
-    CHECK(std::abs(alpha.kappa - kappa_after_loading) < 1.0e-14);
+    CHECK(std::abs(alpha.damage - loaded_damage) < 1.0e-14);
+    CHECK(std::abs(alpha.kappa - loaded_kappa) < 1.0e-14);
 }
 
 TEST_CASE("spatial path returns the degraded Cauchy stress and tangent") {
     auto relation = make_relation();
     auto alpha = DamageRelation::state_type{};
-    const auto kin_peak = make_total_lagrangian_kinematics(1.08);
+    const auto kin_peak = total_measures(1.08);
     relation.commit(alpha, kin_peak);
 
-    const auto kin_ul = make_updated_lagrangian_kinematics(1.04);
+    const auto kin_ul = updated_measures(1.04);
 
     const double g = relation.evolution().degradation(alpha.damage);
     const auto S0 = relation.potential().second_piola_kirchhoff(kin_ul.green_lagrange);
     const auto sigma_expected = fall_n::math::cauchy_stress(S0 * g, kin_ul.F);
     const auto sigma_actual = relation.stress(kin_ul, alpha);
-    const auto sigma_expected_voigt = to_stress<3>(sigma_expected);
+    const auto sigma_ref_voigt = to_stress<3>(sigma_expected);
 
     // Evaluate into a concrete matrix: .voigt_matrix() returns a temporary,
     // so an `auto` scaled expression would dangle past this statement.
@@ -189,27 +188,27 @@ TEST_CASE("spatial path returns the degraded Cauchy stress and tangent") {
     const auto c_actual = relation.tangent(kin_ul, alpha);
 
     CHECK(max_abs_diff(sigma_actual.components(),
-                       sigma_expected_voigt.components()) < 1.0e-12);
-    CHECK(max_abs_diff_m(c_actual, c_expected) < 1.0e-12);
+                       sigma_ref_voigt.components()) < 1.0e-12);
+    CHECK(max_matrix_diff(c_actual, c_expected) < 1.0e-12);
 }
 
 TEST_CASE("active-loading tangent matches a finite difference of the integrated stress") {
     auto relation = make_relation();
     const auto alpha0 = DamageRelation::state_type{};
-    const auto kin = make_green_lagrange_reference_kinematics(0.060);
+    const auto kin = green_measures(0.060);
 
     const auto result =
-        ProblemIntegrator<DamageLocalProblem, Newton<8>>{}
+        ProblemIntegrator<DamageProblem, Newton<8>>{}
             .integrate(relation, kin, alpha0);
 
     const double h = 1.0e-7;
-    auto kin_p = make_green_lagrange_reference_kinematics(0.060 + h);
-    auto kin_m = make_green_lagrange_reference_kinematics(0.060 - h);
+    auto kin_p = green_measures(0.060 + h);
+    auto kin_m = green_measures(0.060 - h);
     const auto result_p =
-        ProblemIntegrator<DamageLocalProblem, Newton<8>>{}
+        ProblemIntegrator<DamageProblem, Newton<8>>{}
             .integrate(relation, kin_p, alpha0);
     const auto result_m =
-        ProblemIntegrator<DamageLocalProblem, Newton<8>>{}
+        ProblemIntegrator<DamageProblem, Newton<8>>{}
             .integrate(relation, kin_m, alpha0);
 
     // Evaluate into a concrete vector: .components() returns an Eigen::Ref view
@@ -225,14 +224,14 @@ TEST_CASE("unloading tangent reduces to the secant") {
     auto relation = make_relation();
     const auto alpha0 = DamageRelation::state_type{};
 
-    const auto kin_peak = make_green_lagrange_reference_kinematics(0.080);
+    const auto kin_peak = green_measures(0.080);
     const auto peak_result =
-        ProblemIntegrator<DamageLocalProblem, Newton<8>>{}
+        ProblemIntegrator<DamageProblem, Newton<8>>{}
             .integrate(relation, kin_peak, alpha0);
 
-    const auto kin_unload = make_green_lagrange_reference_kinematics(0.030);
+    const auto kin_unload = green_measures(0.030);
     const auto unload_result =
-        ProblemIntegrator<DamageLocalProblem, Newton<8>>{}
+        ProblemIntegrator<DamageProblem, Newton<8>>{}
             .integrate(relation, kin_unload, peak_result.state);
 
     const double g =
@@ -240,22 +239,22 @@ TEST_CASE("unloading tangent reduces to the secant") {
     const Eigen::Matrix<double, 6, 6> C_secant =
         g * relation.potential().material_tangent(kin_unload.green_lagrange).matrix();
 
-    CHECK(max_abs_diff_m(unload_result.tangent, C_secant) < 1.0e-12);
+    CHECK(max_matrix_diff(unload_result.tangent, C_secant) < 1.0e-12);
     // Unloading does not reactivate damage.
     CHECK(!unload_result.inelastic);
 }
 
 TEST_CASE("Newton local solve matches an exact injected solver") {
     auto relation = make_relation();
-    const auto kin = make_total_lagrangian_kinematics(1.07);
+    const auto kin = total_measures(1.07);
     const auto alpha0 = DamageRelation::state_type{};
 
     using NewtonAlgorithm = ProblemIntegrator<
-        DamageLocalProblem,
+        DamageProblem,
         Newton<8>>;
     using ExactAlgorithm = ProblemIntegrator<
-        DamageLocalProblem,
-        ExactDamageLocalSolver>;
+        DamageProblem,
+        ExactDamageSolver>;
 
     const auto result_newton = NewtonAlgorithm{}.integrate(relation, kin, alpha0);
     const auto result_exact = ExactAlgorithm{}.integrate(relation, kin, alpha0);
@@ -267,23 +266,23 @@ TEST_CASE("Newton local solve matches an exact injected solver") {
                     result_exact.state.kappa) < 1.0e-12));
     CHECK(max_abs_diff(result_newton.stress.components(),
                        result_exact.stress.components()) < 1.0e-12);
-    CHECK(max_abs_diff_m(result_newton.tangent, result_exact.tangent) < 1.0e-12);
+    CHECK(max_matrix_diff(result_newton.tangent, result_exact.tangent) < 1.0e-12);
 }
 
 TEST_CASE("damage integrates through the material handle and its snapshot") {
     fall_n::mat::InelasticMaterial<fall_n::mat::NeoHookeanDamage<3>> site{make_relation()};
-    fall_n::Material<Solid3D> material{site, DamageNewtonIntegrator{}};
-    const auto kin = make_total_lagrangian_kinematics(1.075);
+    fall_n::Material<Solid3D> material{site, NewtonUpdate{}};
+    const auto kin = total_measures(1.075);
 
     const auto state_before = material.strain().components();
     const auto stress_before = material.stress(kin);
-    const auto state_after_prediction = material.strain().components();
+    const auto predicted_state = material.strain().components();
     material.commit(kin);
     const auto stress_after = material.stress(kin);
     const auto snap = material.field_snapshot();
 
     // Prediction has no side effects; commit updates the current state.
-    CHECK(max_abs_diff(state_before, state_after_prediction) < 1.0e-14);
+    CHECK(max_abs_diff(state_before, predicted_state) < 1.0e-14);
     CHECK(max_abs_diff(material.strain().components(),
                        kin.active_strain_voigt()) < 1.0e-12);
     CHECK((snap.has_damage() && snap.damage.value() > 1.0e-10));
@@ -293,7 +292,7 @@ TEST_CASE("damage integrates through the material handle and its snapshot") {
 
 TEST_CASE("damage integrates through a material point") {
     fall_n::mat::InelasticMaterial<fall_n::mat::NeoHookeanDamage<3>> site{make_relation()};
-    fall_n::Material<Solid3D> material{site, DamageExactIntegrator{}};
+    fall_n::Material<Solid3D> material{site, ExactUpdate{}};
     fall_n::elem::MaterialPoint<Solid3D> point{material};
 
     fall_n::geom::IntegrationPoint<3> gp;
@@ -301,7 +300,7 @@ TEST_CASE("damage integrates through a material point") {
     gp.set_reference_weight(1.5);
     point.bind(gp);
 
-    const auto kin = make_total_lagrangian_kinematics(1.09);
+    const auto kin = total_measures(1.09);
     point.commit(kin);
     const auto snap = point.snapshot();
     const auto stress = point.stress(kin);
@@ -387,20 +386,20 @@ TEST_CASE("a direct update returns the stress it commits, as the local problem d
     fall_n::Material<Solid3D> direct{
         fall_n::mat::InelasticMaterial<fall_n::mat::NeoHookeanDamage<3>>{make_relation()}, InelasticUpdate{}};
     fall_n::Material<Solid3D> solved{
-        fall_n::mat::InelasticMaterial<fall_n::mat::NeoHookeanDamage<3>>{make_relation()}, DamageNewtonIntegrator{}};
+        fall_n::mat::InelasticMaterial<fall_n::mat::NeoHookeanDamage<3>>{make_relation()}, NewtonUpdate{}};
 
     for (const double stretch : {1.01, 1.04, 1.08, 1.05, 1.10}) {
         for (const bool spatial : {false, true}) {
-            const auto kin = spatial ? make_updated_lagrangian_kinematics(stretch)
-                                     : make_total_lagrangian_kinematics(stretch);
+            const auto kin = spatial ? updated_measures(stretch)
+                                     : total_measures(stretch);
             const auto predicted = direct.stress(kin);
             const auto reference = solved.stress(kin);
             INFO("stretch " << stretch << ", spatial " << spatial << ": "
                             << predicted[0] << " against " << reference[0]);
             CHECK(max_abs_diff(predicted.components(), reference.components()) < 1.0e-10);
-            CHECK(max_abs_diff_m(direct.tangent(kin), solved.tangent(kin)) < 1.0e-8);
+            CHECK(max_matrix_diff(direct.tangent(kin), solved.tangent(kin)) < 1.0e-8);
         }
-        const auto kin = make_total_lagrangian_kinematics(stretch);
+        const auto kin = total_measures(stretch);
         const auto predicted = direct.stress(kin);
         direct.commit(kin);
         solved.commit(kin);
@@ -469,12 +468,12 @@ TEST_CASE("the local problem records the history of a step whose damage does not
         NeoHookean<3>::from_E_nu(30000.0, 0.20),
         PositiveStrainNorm<3>{},
         ExponentialDamage{{.kappa0 = 0.020, .kappa_f = 1.0e-4, .residual = 1.0e-6}}};
-    using Algorithm = ProblemIntegrator<DamageLocalProblem, Newton<8>>;
+    using Algorithm = ProblemIntegrator<DamageProblem, Newton<8>>;
 
     const auto check_history = [&](const DamageRelation& law,
                                    const DamageRelation::state_type& committed,
                                    double E11) {
-        const auto kin = make_green_lagrange_reference_kinematics(E11);
+        const auto kin = green_measures(E11);
         auto expected = committed;
         law.commit(expected, kin);
         const auto result = Algorithm{}.integrate(law, kin, committed);
@@ -488,7 +487,7 @@ TEST_CASE("the local problem records the history of a step whose damage does not
     // Below the threshold 0.020, and beyond saturation.
     check_history(make_relation(), DamageRelation::state_type{}, 0.010);
     DamageRelation::state_type saturated{};
-    brittle.commit(saturated, make_green_lagrange_reference_kinematics(0.060));
+    brittle.commit(saturated, green_measures(0.060));
     REQUIRE(saturated.damage == 1.0);
     check_history(brittle, saturated, 0.080);
 }

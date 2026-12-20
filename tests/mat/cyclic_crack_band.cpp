@@ -26,7 +26,7 @@ fall_n::mat::Strain<6> make_strain(double exx,
     return strain;
 }
 
-fall_n::mat::CyclicCrackBand3D::tangent_type finite_difference_tangent(
+fall_n::mat::CyclicCrackBand3D::tangent_type numerical_tangent(
     const fall_n::mat::CyclicCrackBand3D& concrete,
     const fall_n::mat::Strain<6>& strain,
     const fall_n::mat::CyclicCrackBandState& alpha,
@@ -123,10 +123,10 @@ TEST_CASE("tension cracks, unloads with degraded stiffness and closes in compres
 
     // A large crack stays mostly open near zero compression.
     const auto barely_closed = make_strain(-1.0e-4, 0.0, 0.0);
-    const auto barely_closed_stress =
+    const auto open_stress =
         concrete.stress(barely_closed, alpha);
 
-    CHECK(std::abs(barely_closed_stress[0]) < 0.5);
+    CHECK(std::abs(open_stress[0]) < 0.5);
 
     // The closed crack recovers the compression envelope and is marked closed.
     const auto closed = make_strain(-2.0e-3, 0.0, 0.0);
@@ -154,9 +154,9 @@ TEST_CASE("larger crack-band length softens faster at fixed strain") {
 }
 
 TEST_CASE("confined concrete follows the confined Kent-Park envelope") {
-    const double confinement_factor = 1.21;
-    const double confined_fpc = confinement_factor * 30.0;
-    const double confined_eps0 = -0.002 * confinement_factor;
+    const double confinement = 1.21;
+    const double confined_fpc = confinement * 30.0;
+    const double confined_eps0 = -0.002 * confinement;
     const double eps50u =
         (3.0 + 0.29 * 30.0) / (145.0 * 30.0 - 1000.0);
     const double eps50h = 0.75 * 0.015 * std::sqrt(0.19 / 0.08);
@@ -240,7 +240,7 @@ TEST_CASE("adaptive central-difference tangent in a cracked state") {
 
     const auto consistent = tangent_checked.tangent(trial, state);
     const auto reference =
-        finite_difference_tangent(tangent_checked, trial, state, 5.0e-8);
+        numerical_tangent(tangent_checked, trial, state, 5.0e-8);
     const double relative_error =
         (consistent - reference).norm() /
         std::max(reference.norm(), 1.0);
@@ -253,10 +253,10 @@ TEST_CASE("adaptive central-difference tangent in a cracked state") {
     auto loading_state = fall_n::mat::CyclicCrackBandState{};
     const auto active_softening =
         make_strain(3.5e-4, 0.0, 0.0, 0.0, 0.0, 0.0);
-    const auto softening_tangent =
+    const auto soft_tangent =
         tangent_checked.tangent(active_softening, loading_state);
 
-    CHECK(softening_tangent(0, 0) < 0.0);
+    CHECK(soft_tangent(0, 0) < 0.0);
 
     // The variant with a secant fallback stays finite as well.
     const fall_n::mat::CyclicCrackBand3D with_fallback{
