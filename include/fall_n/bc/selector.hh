@@ -229,7 +229,7 @@ constexpr auto select_or(A a, B b)
 /// Selector of the nodes that s does not select.
 ///
 /// \param s  the selector; moved into the result
-/// \return SelectorNot<S>{s}
+/// \return `SelectorNot<S>{s}`
 template <typename S>
 constexpr auto select_not(S s)
 {

@@ -250,9 +250,9 @@ struct InitialCondition {
 /// and the evaluators write in that order. Loads on one node add (ADD_VALUES). For prescribed
 /// values and initial conditions the last entry of a degree of freedom wins (INSERT_VALUES).
 ///
-/// DynamicAnalysis::set_boundary_conditions keeps a reference to the pattern in its load and
-/// prescribed-value evaluators, so the pattern must outlive the analysis; it copies the
-/// excitations. DynamicAnalysis::set_initial_conditions applies the initial conditions once.
+/// DynamicAnalysis::set_pattern keeps a reference to the pattern in its load and prescribed-value
+/// evaluators, so the pattern must outlive the analysis; it copies the excitations.
+/// DynamicAnalysis::set_initial_conditions applies the initial conditions once.
 ///
 /// \code
 /// fall_n::bc::Pattern<3> pattern;
@@ -260,7 +260,7 @@ struct InitialCondition {
 /// // record: an Accelerogram in g; the factor 9.81 gives m/s²
 /// pattern.add_excitation({.axis = 0, .acceleration = record.as_time_function()}, 9.81);
 /// pattern.add_initial_condition({.node_id = 7, .displacement = {0.01, 0.0, 0.0}});
-/// analysis.set_boundary_conditions(pattern);  // analysis: a DynamicAnalysis
+/// analysis.set_pattern(pattern);  // analysis: a DynamicAnalysis
 /// analysis.set_initial_conditions(pattern);
 /// \endcode
 ///
@@ -387,8 +387,8 @@ public:
     /// Sets every entry of u_imposed to zero, inserts u_D(t) of each prescribed value at the
     /// index of its degree of freedom (INSERT_VALUES) and assembles the vector. The analysis
     /// then adds u_imposed to the free solution to form the full displacement field. Because of
-    /// the reset, an imposed value set by other means, such as Model::constrain_dof with a
-    /// nonzero value, is lost: every nonzero imposed value must come from this pattern.
+    /// the reset, an imposed value set by other means, such as Model::prescribe with a nonzero
+    /// value, is lost: every nonzero imposed value must come from this pattern.
     ///
     /// \tparam ModelType    model type whose domain().node(id) returns a Node, such as Model
     /// \param t          time [T]

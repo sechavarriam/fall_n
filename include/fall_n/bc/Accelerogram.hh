@@ -31,6 +31,25 @@
 
 namespace fall_n::bc {
 
+/// How from_knet removes the constant offset that K-NET and KiK-net counts carry.
+enum class KnetBaseline {
+    none,      ///< keep the counts as they are (default)
+    pre_event, ///< subtract the mean of the first KnetOptions::pre_event seconds
+    record,    ///< subtract the mean of the whole record, the convention of the NIED header
+               ///< value "Max. Acc."
+};
+
+/// Options of Accelerogram::from_knet.
+struct KnetOptions {
+    /// Factor from gal to the acceleration unit of the model [-]; 0.01 gives m/s².
+    double scale = 0.01;
+    /// Offset removal; none by default.
+    KnetBaseline baseline = KnetBaseline::none;
+    /// Length of the leading window whose mean is the offset, for KnetBaseline::pre_event [T].
+    /// The first seconds of a K-NET file precede the arrival of the P wave.
+    double pre_event = 5.0;
+};
+
 /// Sampled ground acceleration history: the times t_i, the accelerations a_i = a_g(t_i) and a
 /// name.
 ///
@@ -54,25 +73,6 @@ namespace fall_n::bc {
 /// auto window = record.trim(2.0, 8.0);  // the 6 s from t = 2 s, shifted to start at 0
 /// pattern.add_excitation({.axis = 0, .acceleration = window.as_time_function()});
 /// \endcode
-/// How from_knet removes the constant offset that K-NET and KiK-net counts carry.
-enum class KnetBaseline {
-    none,      ///< keep the counts as they are (default)
-    pre_event, ///< subtract the mean of the first KnetOptions::pre_event seconds
-    record,    ///< subtract the mean of the whole record, the convention of the NIED header
-               ///< value "Max. Acc."
-};
-
-/// Options of Accelerogram::from_knet.
-struct KnetOptions {
-    /// Factor from gal to the acceleration unit of the model [-]; 0.01 gives m/s².
-    double scale = 0.01;
-    /// Offset removal; none by default.
-    KnetBaseline baseline = KnetBaseline::none;
-    /// Length of the leading window whose mean is the offset, for KnetBaseline::pre_event [T].
-    /// The first seconds of a K-NET file precede the arrival of the P wave.
-    double pre_event = 5.0;
-};
-
 class Accelerogram {
 public:
     /// Sample times t_i [T], in the order of the source. The view is valid while the record
