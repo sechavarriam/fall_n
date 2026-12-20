@@ -42,6 +42,7 @@
 #include <vtkSmartPointer.h>
 #include <vtkXMLPolyDataWriter.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/io/vtk/Outline.hh>
 #include <fall_n/io/vtk/Recovery.hh>
 #include <fall_n/Element.hh>
@@ -281,7 +282,7 @@ inline std::string escape_xml(std::string_view value) {
 /// \param filename  path of the .vtm index
 /// \param blocks    (name, polydata) pairs in index order; the pointers are not owned
 /// \pre every pointer in blocks is non-null (not checked)
-/// \throws std::runtime_error  when the index file cannot be opened
+/// \throws fall_n::Error of kind io when the index file cannot be opened
 /// \throws std::filesystem::filesystem_error  when the directory cannot be created
 inline void write_index(
     const std::string& filename,
@@ -319,8 +320,8 @@ inline void write_index(
 
     std::ofstream vtm(filename);
     if (!vtm) {
-        throw std::runtime_error(
-            "StructuralVTMExporter: failed to open '" + filename + "' for writing.");
+        throw Error{ErrorKind::io,
+            "fall_n::io::vtk::FrameExporter: failed to open '" + filename + "' for writing."};
     }
 
     vtm << "<?xml version=\"1.0\"?>\n";
@@ -508,7 +509,7 @@ public:
     /// \param filename  path of the .vtm index
     /// \pre the selected displacement vector is not null, which holds after the model is set
     ///      up (not checked)
-    /// \throws std::runtime_error  when the index file cannot be opened
+    /// \throws fall_n::Error of kind io when the index file cannot be opened
     void write(const std::string& filename) const {
         const auto accessor = [&](const auto& element) {
             return ReductionPolicy::local_state(element, displacement_);
@@ -526,7 +527,7 @@ public:
     /// \tparam StateAccessor  callable const ElementT& → Reduction<ElementT>::dofs_type
     /// \param filename  path of the .vtm index
     /// \param accessor  local DOFs u_loc of each element [L, rad]
-    /// \throws std::runtime_error  when the index file cannot be opened
+    /// \throws fall_n::Error of kind io when the index file cannot be opened
     template <typename StateAccessor>
     void write(const std::string& filename,
                                  StateAccessor&& accessor) const {
@@ -1350,7 +1351,7 @@ protected:
 /// and elem::MITC4, MITC9 and MITC16 with the small-rotation and the corotational policy.
 ///
 /// \tparam F  callable with a const reference to each accepted type
-/// \throws std::runtime_error  when element has any other type
+/// \throws fall_n::Error of kind unsupported when element has any other type
 template <typename F>
 void dispatch(const elem::StructuralElement& element, F&& visitor) {
     if (const auto* beam = element.template as<elem::Beam<mat::Timoshenko3D, 3>>()) {
@@ -1380,9 +1381,9 @@ void dispatch(const elem::StructuralElement& element, F&& visitor) {
     if (const auto* s = element.template as<elem::MITC4<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
     if (const auto* s = element.template as<elem::MITC9<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
     if (const auto* s = element.template as<elem::MITC16<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
-    throw std::runtime_error(
-        std::string("StructuralVTMExporter: unsupported structural element type '")
-        + element.concrete_type().name() + "'.");
+    throw Error{ErrorKind::unsupported,
+        std::string("fall_n::io::vtk::FrameExporter: unsupported structural element type '")
+        + element.concrete_type().name() + "'."};
 }
 
 } // namespace detail
@@ -1497,7 +1498,7 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
     /// Checks that every numeric point array of poly has one tuple per point.
     ///
     /// \param name  block name, quoted in the message
-    /// \throws std::runtime_error  naming the block and the array when a size differs
+    /// \throws fall_n::Error of kind usage naming the block and the array when a size differs
     static void validate_poly_block(vtkPolyData* poly, std::string_view name) {
         const auto npts = poly->GetNumberOfPoints();
         auto* pdata = poly->GetPointData();
@@ -1505,11 +1506,11 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
             auto* arr = pdata->GetArray(i);
             if (arr == nullptr) continue;
             if (arr->GetNumberOfTuples() != npts) {
-                throw std::runtime_error(
-                    "StructuralVTMExporter: block '" + std::string(name)
+                throw Error{ErrorKind::usage,
+                    "fall_n::io::vtk::FrameExporter::write: block '" + std::string(name)
                     + "' has " + std::to_string(npts) + " points but array '"
                     + arr->GetName() + "' has "
-                    + std::to_string(arr->GetNumberOfTuples()) + " tuples.");
+                    + std::to_string(arr->GetNumberOfTuples()) + " tuples."};
             }
         }
     }
@@ -2297,9 +2298,9 @@ public:
     /// \param filename  path of the .vtm index
     /// \pre the selected displacement vector is not null, which holds after the model is set
     ///      up (not checked)
-    /// \throws std::runtime_error  for an element type outside detail::dispatch, a block with
-    ///                             inconsistent array sizes, or an index file that cannot be
-    ///                             opened
+    /// \throws fall_n::Error of kind unsupported for an element type outside detail::dispatch,
+    ///         of kind usage for a block with inconsistent array sizes, and of kind io for an
+    ///         index file that cannot be opened
     void write(const std::string& filename) const {
         const auto accessor = [&](const auto& concrete_element) {
             using ConcreteElementT = std::remove_cvref_t<decltype(concrete_element)>;
@@ -2321,9 +2322,9 @@ public:
     ///                        detail::dispatch, returning Reduction<E>::dofs_type
     /// \param filename  path of the .vtm index
     /// \param accessor  local DOFs u_loc of each element [L, rad]
-    /// \throws std::runtime_error  for an element type outside detail::dispatch, a block with
-    ///                             inconsistent array sizes, or an index file that cannot be
-    ///                             opened
+    /// \throws fall_n::Error of kind unsupported for an element type outside detail::dispatch,
+    ///         of kind usage for a block with inconsistent array sizes, and of kind io for an
+    ///         index file that cannot be opened
     template <typename StateAccessor>
     void write(const std::string& filename,
                                  StateAccessor&& accessor) const {

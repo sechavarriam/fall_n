@@ -28,6 +28,7 @@
 #include <vtkXMLPolyDataWriter.h>
 #include <vtkXMLTableWriter.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/mat/sample_curve.hh>
 #include <fall_n/io/vtk/Legend.hh>
 
@@ -188,7 +189,7 @@ inline vtkSmartPointer<vtkTable> curve_table(
 ///
 /// \param filename  path of the .vtm index
 /// \param blocks    (name, polyline) pairs, in block order
-/// \throws std::runtime_error when the index cannot be opened
+/// \throws fall_n::Error of kind io when the index cannot be opened
 inline void write_curve_multiblock_index(
     const std::string& filename,
     std::span<const std::pair<std::string, vtkSmartPointer<vtkPolyData>>> blocks)
@@ -214,8 +215,8 @@ inline void write_curve_multiblock_index(
 
     std::ofstream vtm(filename);
     if (!vtm) {
-        throw std::runtime_error(
-            "VTKConstitutiveCurveWriter: failed to open '" + filename + "' for writing.");
+        throw Error{ErrorKind::io,
+            "fall_n::io::vtk::CurveWriter: failed to open '" + filename + "' for writing."};
     }
 
     vtm << "<?xml version=\"1.0\"?>\n";
@@ -238,7 +239,7 @@ inline void write_curve_multiblock_index(
 ///
 /// \param series    the series to write
 /// \param filename  path of the CSV file
-/// \throws std::runtime_error when the file cannot be opened
+/// \throws fall_n::Error of kind io when the file cannot be opened
 inline void write_table(
     const Curve& series,
     const std::filesystem::path& filename)
@@ -249,8 +250,9 @@ inline void write_table(
 
     std::ofstream out(filename);
     if (!out) {
-        throw std::runtime_error(
-            "VTKConstitutiveCurveWriter: failed to open '" + filename.string() + "' for writing.");
+        throw Error{ErrorKind::io,
+            "fall_n::io::vtk::CurveWriter: failed to open '" + filename.string() +
+            "' for writing."};
     }
 
     out << series.x_name << ","
@@ -270,7 +272,7 @@ inline void write_table(
 /// \param series    the series of the bundle, in row order
 /// \param filename  path of the index
 /// \param stem      stem of the bundle file names
-/// \throws std::runtime_error when the file cannot be opened
+/// \throws fall_n::Error of kind io when the file cannot be opened
 inline void write_curve_index(
     std::span<const Curve> series,
     const std::filesystem::path& filename,
@@ -282,8 +284,9 @@ inline void write_curve_index(
 
     std::ofstream out(filename);
     if (!out) {
-        throw std::runtime_error(
-            "VTKConstitutiveCurveWriter: failed to open '" + filename.string() + "' for writing.");
+        throw Error{ErrorKind::io,
+            "fall_n::io::vtk::CurveWriter: failed to open '" + filename.string() +
+            "' for writing."};
     }
 
     out << "name,file,abscissa,ordinate,num_samples\n";
@@ -306,7 +309,7 @@ inline void write_curve_index(
 /// \param series    the series of the bundle
 /// \param filename  path of the script
 /// \param stem      stem of the bundle file names
-/// \throws std::runtime_error when the file cannot be opened
+/// \throws fall_n::Error of kind io when the file cannot be opened
 inline void write_chart(
     std::span<const Curve> series,
     const std::filesystem::path& filename,
@@ -318,8 +321,9 @@ inline void write_chart(
 
     std::ofstream out(filename);
     if (!out) {
-        throw std::runtime_error(
-            "VTKConstitutiveCurveWriter: failed to open '" + filename.string() + "' for writing.");
+        throw Error{ErrorKind::io,
+            "fall_n::io::vtk::CurveWriter: failed to open '" + filename.string() +
+            "' for writing."};
     }
 
     out << "# Auto-generated ParaView helper for constitutive curves.\n";
@@ -376,7 +380,8 @@ public:
     ///
     /// \param series    the series to write
     /// \param filename  path of the file, with one of the three extensions
-    /// \throws std::runtime_error for another extension, or when the CSV cannot be opened
+    /// \throws fall_n::Error of kind input for another extension, and of kind io when the CSV
+    ///         cannot be opened
     void write(const Curve& series,
                      const std::string& filename) const
     {
@@ -412,9 +417,9 @@ public:
             return;
         }
 
-        throw std::runtime_error(
-            "VTKConstitutiveCurveWriter: unsupported curve extension '" + ext +
-            "'. Use .vtt, .vtp or .csv.");
+        throw Error{ErrorKind::input,
+            "fall_n::io::vtk::CurveWriter::write: unsupported curve extension '" + ext +
+            "'. Use .vtt, .vtp or .csv."};
     }
 
     /// Writes every series as a polyline sidecar `<stem>_<name>.vtp` and the multiblock index
@@ -425,7 +430,7 @@ public:
     ///
     /// \param series    the series to write
     /// \param filename  path of the .vtm index
-    /// \throws std::runtime_error when the index cannot be opened
+    /// \throws fall_n::Error of kind io when the index cannot be opened
     void write_multiblock(
         const std::vector<Curve>& series,
         const std::string& filename) const
@@ -449,7 +454,7 @@ public:
     ///
     /// \param series           the series to write
     /// \param filename_prefix  directory and stem of the bundle, such as "out/steel_protocol"
-    /// \throws std::runtime_error when the index or the script cannot be opened
+    /// \throws fall_n::Error of kind io when the index or the script cannot be opened
     void write_all(
         const std::vector<Curve>& series,
         const std::string& filename_prefix) const

@@ -19,11 +19,11 @@
 #include <fstream>
 #include <optional>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "check.hh"
 #include "doctest.h"
 #include "paths.hh"
 
@@ -257,8 +257,8 @@ TEST_CASE("every label table converts both ways without aliases")
     // Parsers accept the labels and nothing else.
     CHECK(fall_n::io::vtk::parse_local_vtk_output_profile("padded") ==
           fall_n::io::vtk::OutputLevel::padded);
-    CHECK_THROWS_AS(static_cast<void>(fall_n::io::vtk::parse_local_vtk_output_profile("publication")),
-                    std::invalid_argument);
+    CHECK_THROWS_KIND(static_cast<void>(fall_n::io::vtk::parse_local_vtk_output_profile("publication")),
+                      fall_n::ErrorKind::input);
 }
 
 TEST_CASE("the printed schema equals tests/data/schema.txt")

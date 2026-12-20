@@ -9,10 +9,10 @@
 #include <array>
 #include <cctype>
 #include <cstddef>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 
+#include <fall_n/Error.hh>
 #include <fall_n/util/Label.hh>
 
 namespace fall_n::io::vtk {
@@ -139,11 +139,12 @@ namespace detail {
 /// \tparam E       enum that models util::Labelled
 /// \param raw      value of the option
 /// \param option   name of the option, for the error message; not null
+/// \param who      qualified name of the caller, first in the error message
 /// \return the enumerator whose label matches
-/// \throws std::invalid_argument naming the option and listing the labels of E when no label
-///         matches
+/// \throws fall_n::Error of kind input naming the option and listing the labels of E when no
+///         label matches
 template <class E>
-[[nodiscard]] E parse_label(std::string_view raw, const char* option)
+[[nodiscard]] E parse_label(std::string_view raw, const char* option, std::string_view who)
 {
     std::string value{raw};
     std::ranges::transform(value, value.begin(), [](unsigned char c) {
@@ -154,14 +155,14 @@ template <class E>
     if (const auto parsed = util::from_string<E>(value)) {
         return *parsed;
     }
-    std::string message = std::string{"Unknown "} + option + ". Use";
+    std::string message = std::string{who} + ": Unknown " + option + ". Use";
     const auto texts = util::label_texts<E>();
     for (std::size_t i = 0; i < texts.size(); ++i) {
         message += (i == 0) ? " " : (i + 1 == texts.size() ? " or " : ", ");
         message += texts[i];
     }
     message += ".";
-    throw std::invalid_argument(message);
+    throw Error{ErrorKind::input, message};
 }
 
 } // namespace detail
@@ -171,12 +172,12 @@ template <class E>
 ///
 /// \param raw  value of the option, read without regard to case and with '-' as '_'
 /// \return the OutputLevel whose label matches
-/// \throws std::invalid_argument when the value is not a label of OutputLevel
+/// \throws fall_n::Error of kind input when the value is not a label of OutputLevel
 [[nodiscard]] inline OutputLevel
 parse_local_vtk_output_profile(std::string_view raw)
 {
     return detail::parse_label<OutputLevel>(
-        raw, "--local-vtk-profile");
+        raw, "--local-vtk-profile", "fall_n::io::vtk::parse_local_vtk_output_profile");
 }
 
 /// Reads the value of the option --local-vtk-crack-filter-mode as a CrackFilter (see
@@ -184,12 +185,13 @@ parse_local_vtk_output_profile(std::string_view raw)
 ///
 /// \param raw  value of the option, read without regard to case and with '-' as '_'
 /// \return the CrackFilter whose label matches
-/// \throws std::invalid_argument when the value is not a label of CrackFilter
+/// \throws fall_n::Error of kind input when the value is not a label of CrackFilter
 [[nodiscard]] inline CrackFilter
 parse_local_vtk_crack_filter_mode(std::string_view raw)
 {
     return detail::parse_label<CrackFilter>(
-        raw, "--local-vtk-crack-filter-mode");
+        raw, "--local-vtk-crack-filter-mode",
+        "fall_n::io::vtk::parse_local_vtk_crack_filter_mode");
 }
 
 /// Reads the value of the option --local-vtk-gauss-fields as a FieldSet (see
@@ -197,12 +199,12 @@ parse_local_vtk_crack_filter_mode(std::string_view raw)
 ///
 /// \param raw  value of the option, read without regard to case and with '-' as '_'
 /// \return the FieldSet whose label matches
-/// \throws std::invalid_argument when the value is not a label of FieldSet
+/// \throws fall_n::Error of kind input when the value is not a label of FieldSet
 [[nodiscard]] inline FieldSet
 parse_local_vtk_gauss_field_profile(std::string_view raw)
 {
     return detail::parse_label<FieldSet>(
-        raw, "--local-vtk-gauss-fields");
+        raw, "--local-vtk-gauss-fields", "fall_n::io::vtk::parse_local_vtk_gauss_field_profile");
 }
 
 /// Reads the value of the option --local-vtk-placement-frame as a Placement (see
@@ -210,12 +212,12 @@ parse_local_vtk_gauss_field_profile(std::string_view raw)
 ///
 /// \param raw  value of the option, read without regard to case and with '-' as '_'
 /// \return the Placement whose label matches
-/// \throws std::invalid_argument when the value is not a label of Placement
+/// \throws fall_n::Error of kind input when the value is not a label of Placement
 [[nodiscard]] inline Placement
 parse_local_vtk_placement_frame(std::string_view raw)
 {
     return detail::parse_label<Placement>(
-        raw, "--local-vtk-placement-frame");
+        raw, "--local-vtk-placement-frame", "fall_n::io::vtk::parse_local_vtk_placement_frame");
 }
 
 }  // namespace fall_n::io::vtk

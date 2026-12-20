@@ -1945,7 +1945,7 @@ public:
     /// nodal_* arrays, and the nodal tensors receive their own component and scalar views.
     ///
     /// \param requested_strategy  projection to use, or empty for the automatic choice
-    /// \throws std::invalid_argument  from reported_stress_input, when an updated Lagrangian
+    /// \throws fall_n::Error of kind usage from reported_stress_input, when an updated Lagrangian
     ///         element needs the displacement and the model has none
     /// \throws std::bad_optional_access  when a point reports a fracture history without its
     ///         second invariant
