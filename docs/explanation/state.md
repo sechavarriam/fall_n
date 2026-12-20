@@ -1,0 +1,246 @@
+# State and lifecycle
+
+A nonlinear analysis takes steps that fail. A load increment diverges, a softening material
+reaches a limit point, a local model of a two-scale site stops without a solution. The
+recovery retries the step, shorter or with another solver, and it is safe only when the last
+accepted state is intact. fall_n therefore separates the trial state of a step from the
+committed state at every level: the material instance, the element, the model, the analysis
+and the local models of {doc}`two-scales`. Decision record
+{doc}`../adr/0003-state-discipline` states the decision.
+
+## Trial and committed state of a material
+
+A material instance, `fall_n::mat::Instance`, holds one law, the strain stored at its point
+and, for a law whose internal variables the instance keeps (`mat::DrivenLaw`), the committed
+internal variables α. Its evaluations are `const`. `stress(k)` and `tangent(k)` compute σ and
+D at the trial strain k from the committed α and write nothing, as the return-mapping
+discipline of {cite:t}`SimoHughes1998_ComputationalInelasticity` requires. The trial state of
+a step is therefore not stored. It is computed again from the committed state at every
+evaluation, so a rejected trial leaves no trace.
+
+Two members change the state.
+
+- `commit(k)` accepts a converged strain. A driven law advances α through `law.commit(α, k)`,
+  any other inelastic law takes `law.commit(k)`, and the storage keeps k as the committed
+  strain.
+- `revert()` discards what was not committed. The stress updates `mat::InelasticUpdate` and
+  `mat::ProblemUpdate` call `law.revert(α)` when the law has it and drop a pending trial strain
+  of the storage `mat::TrialStrain`. `mat::ElasticUpdate` does nothing.
+
+`revert()` does not undo a commit. A committed step is rolled back with a copy of the
+material, which is what the checkpoints below hold. The type-erased `fall_n::Material` keeps
+the same two members, so one meaning of commit and revert holds across laws, instances,
+elements and models. `Material::tangent()` without a strain returns the tangent D₀ of the
+virgin point, which no commit changes. The elements build their initial stiffness K_0 from
+it.
+
+The test `mat.state` drives every inelastic law of the library through the type-erased
+`Material` after a committed history: Menegotto–Pinto steel, Kent–Park concrete, J2
+plasticity with radial and Newton returns and in uniaxial stress, the cyclic and fixed crack
+bands, the Ko–Bathe laws, finite-strain damage and a fiber section. It evaluates the response
+at a trial strain A, then at an unrelated strain B, then at A again, and checks that stress and
+tangent are bitwise the same. It also checks that `revert()` and the restore of a copy return
+the response at A bitwise. The test `mat.commit_chain` follows the commit through J2
+plasticity, the type-erased material and incremental SNES solves.
+
+An element models `fall_n::FiniteElement`, whose `commit(u)` commits every material point at
+the strain of the local field u and whose `revert()` reverts every material point. The test
+`elem.state_revert` checks the chain through the element handles and after a converged SNES
+solve.
+
+## The model
+
+`fall_n::Model` passes the two members to its elements.
+
+- `Model::commit(u_local)` commits every element at the local field `u_local`, the
+  displacement with the prescribed values included. The vectors of the model do not change.
+  An analysis that accepts a step copies the solution into `displacement()` itself.
+- `Model::revert()` returns every element to its last commit. The vectors do not change.
+
+`Model::checkpoint()` returns a `Model::checkpoint_type` with owned copies of the
+displacement, the prescribed values, the nodal loads and the elements with their material
+state. `Model::restore(checkpoint)` puts them back and recomputes the strains of the material
+points from the restored displacement. A vector that did not exist when the copy was taken
+(before `setup()`) stays empty, and then `valid()` of the copy is false. `Model::snapshot()`
+gives another kind of copy, a `ModelState` with the nodal displacements and the stress and
+strain of every integration point and no PETSc handle. No member of `Model` reads it back.
+
+### Setup and the order of calls
+
+A `Model` is built on a domain that `Domain::build()` has completed, and it throws an
+`Error` of kind `usage` otherwise. The constructor makes the elements, has them declare the
+degrees of freedom of their nodes and lays out the PETSc section on the DMPlex. The caller
+then fixes and prescribes degrees of freedom.
+
+`Model::setup()` adds the constraints to the section, creates the vectors and the matrix and
+writes the prescribed values. It runs once, and a later call does nothing. `LinearAnalysis`,
+`NonlinearAnalysis`, `DynamicAnalysis` and `solve::ArcLength` call it before they first use
+the model, so a model that its caller did not set up is set up there. After it the
+constrained degrees of freedom are final. `fix` and `prescribe` change values only, and a
+call that would constrain another degree of freedom throws an `Error` of kind `usage`.
+`set_prescribed` and `queue_prescribed` throw before `setup()` and on a degree of freedom
+without a constraint.
+
+A load added with `add_load` before `setup()` waits in a queue, and `setup()` adds the queued
+loads in the order of the calls. `loads()` then holds the same sum as the same calls made after
+`setup()`. When an element uses the experimental corotational continuum formulation, the first
+call of `setup()` logs one warning.
+
+## The commit rule of the analyses
+
+`solve::CommitRule` says who commits the material state of an accepted step.
+
+| Rule | An accepted step |
+|---|---|
+| `automatic` (the default) | commits the material state of every element and calls the step callbacks and the observers |
+| `manual` | copies its solution into the model and leaves the material state as a trial state; the caller commits with `commit()` |
+
+`NonlinearAnalysis::set_commit_rule` and `DynamicAnalysis::set_commit_rule` choose it. With
+`manual`, `NonlinearAnalysis` calls no step callback and no `on_step` of the observer. Every
+attempt of its incremental path starts by reverting the trial state, so the sub-increments
+of a requested step are not committed between one another and the material update spans the
+whole requested step from the last committed state. The two-scale analysis uses the manual
+rule for the macro solver and the local models while a coupled step is still a trial.
+
+## What a failed step does
+
+The incremental path of `NonlinearAnalysis` (`begin_incremental`, then `step`, `step_until`,
+`step_n`, or `solve_incremental`) recovers from a failed step in nested levels.
+
+1. Before a requested step the analysis takes its own `checkpoint()`.
+2. For every solver profile of its list, in order, it reverts the trial state of the
+   materials, applies the control law at the target, predicts the start, writes the profile
+   and runs SNES. The first accepted attempt commits (or only copies the solution, with the
+   manual rule) and ends the sub-increment.
+3. When every profile fails, the failure callback sees the failed iterate. Then the unknowns,
+   the trial state and the control law return to the start of the sub-increment. With
+   bisection levels left (`solve::Steps::max_bisections`), the interval is split at its
+   midpoint and each half is advanced with one level less.
+4. With a `solve::AdaptiveSteps`, a sub-increment that still fails is retried with its size
+   times `cut_factor`, at most `max_cuts` times per requested step and never below the
+   smallest increment.
+5. A requested step that still fails is undone as a whole by `restore()` of the checkpoint
+   of step 1, its report says `converged = false`, and `solve_incremental` stops.
+
+Halves that a bisection accepted stay committed until step 5 undoes them. A material that has
+no response for a trial strain, for instance a local Newton iteration that reaches its
+iteration cap with a large correction, throws `fall_n::DomainError`. Inside a residual of SNES
+it becomes a domain error of SNES, so the line search shortens the step or the attempt fails,
+and steps 2 to 5 take over. Nothing has been committed at that point.
+
+```{mermaid}
+sequenceDiagram
+    participant A as NonlinearAnalysis
+    participant M as Model
+    participant S as SNES
+    participant E as elements and materials
+    A->>A: checkpoint()
+    loop each profile, each bisection half
+        A->>M: revert()
+        A->>M: apply the control law at the target
+        A->>S: SNESSolve
+        S->>E: residual and K_T at trial states
+        E-->>S: σ and D from the committed state
+        alt attempt accepted
+            A->>M: commit(u)
+            M->>E: commit
+        else every profile failed
+            A->>M: revert()
+            A->>A: back to the start of the interval, bisect
+        end
+    end
+    opt requested step still failed
+        A->>A: restore(checkpoint)
+    end
+```
+
+`NonlinearAnalysis::solve()` takes the whole load in one step and tries the profiles one after
+the other without reverting in between. When every profile fails it reverts the trial state
+and leaves the displacement of the model as it was.
+
+A step of `DynamicAnalysis` that fails stops the PETSc TS, and the analysis throws
+`petsc::Error` while `TSSetErrorIfStepFails` is on, as it is by default in PETSc. With that
+option off, `step()` returns false. The continuation engines `solve::ArcLength`,
+`solve::RegularizedNewton`, `solve::EnergyMinimizer` and the bordered Newton kernel commit
+converged steps only and roll the others back ({doc}`solvers`).
+
+The second case of the test `mat.state` shows that a failed attempt leaves no trace. Two
+bilinear J2 bars in parallel take one load step with a profile limited to two Newton
+iterations. The full step needs three, so it fails, and the step is run again with bisection
+and with the requested-step cutback. Displacements, residuals at four probe displacements and
+the tangent must equal bitwise those of the run in two half steps:
+
+```{literalinclude} ../../tests/mat/state.cpp
+:language: cpp
+:start-at: // The full step does fail within the iteration limit, so the runs below retry it.
+:end-before: // Requested-step cutback after the failed step
+:dedent: 4
+```
+
+## Checkpoints of the analyses
+
+The analyses that advance one step at a time model `solve::Checkpointable`: a nested
+`checkpoint_type`, `checkpoint()` and `restore(checkpoint)`. `solve::adapt_steps` and
+`fe2::Analysis` require it to undo a step.
+
+- `NonlinearAnalysis::Checkpoint` holds the model checkpoint, the unknowns, the external
+  force, the secant history of the predictor, the control parameter p reached, the step count,
+  the increment Δp, the bisection levels and the report of the previous step. It leaves out
+  the configuration (profiles, predictor, step options, commit rule, callbacks, hooks,
+  director), the control law and its reference force, which `restore()` keeps as they are.
+  `restore()` sets the analysis up if needed, reverts the trial state, copies the vectors and
+  counters back and restores the model.
+- `DynamicAnalysis::Checkpoint` holds the model checkpoint, u, u̇, the time, the step number
+  and Δt. `restore()` reverts the trial state, restores the model, hands u and u̇ to the TS,
+  sets its time, step and Δt and restarts the integrator from that state.
+
+A checkpoint copies every element with its material state. `NonlinearAnalysis` takes one
+per requested step, and a program takes others where it wants to come back.
+
+## State injection between instances
+
+Two instances of the same law can share history. `mat::StateRef::from(state)` refers to an
+object of internal variables without owning or copying it, and remembers its type.
+`Material::set_state(ref)` replaces the internal variables of the instance with that object,
+and `can_set_state()` tells whether the instance has a route for it. An instance with its own
+`set_state(state_type)` receives the object directly, an instance of a driven law keeps it as
+its α, and an instance whose law models `mat::InjectableLaw` passes it to the law. A reference
+to another type throws an `Error` of kind `usage`, and an instance without a route throws one
+of kind `unsupported`. `elem::Continuum::set_state` injects into one or every integration
+point. The test `mat.state_injection` round-trips the states of Menegotto–Pinto steel and
+Ko–Bathe 3D concrete, also through the type-erased `Material`.
+
+Across the scales of a two-scale analysis the state travels serialized. `fe2::history::pack`
+writes the internal variables of a law with a type tag (`mat::serialize`), and
+`fe2::history::restore` reads them back into a state of the same tag. The test
+`fe2.history_transfer` restores the committed state of a macro steel fiber into a local bar
+and checks that the seeded bar continues the hysteretic branch of the macro fiber, while a
+virgin bar does not.
+
+## Local models of a two-scale analysis
+
+The local models of {doc}`two-scales` follow the same discipline through the concept
+`fe2::Transactional`, part of `fe2::LocalModel`.
+
+- `commit()` makes the current trial state the committed one, and `revert()` drops the trial
+  state and the applied driving data.
+- `finish_step(time)` closes the step after the commit.
+- `set_commit_rule(rule)` chooses whether `solve_step` commits its own trial state
+  (`automatic`) or leaves it to the coupling (`manual`).
+- `checkpoint()` and `restore(checkpoint)` copy and put back the whole state.
+
+A two-way step stores a checkpoint of the macro solver and of every local model and sets the
+manual rule. Every staggered iteration restores each local model to that checkpoint before it
+solves it, so the iterates never accumulate history. An accepted step lets the macro solver
+commit and the local models close their step, and a rejected one restores both scales. A
+`fe2::ContinuumLocal` checkpoint holds the face kinematics, the state of its sub-step path
+and, once the local model exists, its material state and copies of its solution and imposed
+vectors.
+
+`fe2::Analysis::checkpoint()` copies both scales: the macro checkpoint, every local
+checkpoint, the responses of the last local solve and the responses held as accepted
+feedback. It leaves out the report, the counters of the fallback regime, the relaxation
+history and the tangent scales of the sites, and the state of the local runtime. The runtime
+(`fe2::RuntimeOptions`) keeps its own checkpoint of the last accepted state of each site, a
+seed that a single local pass restores before it solves the site, so that Newton starts from
+the last accepted state.

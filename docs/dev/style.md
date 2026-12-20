@@ -45,8 +45,8 @@ The subnamespaces are `beam`, `shell`, `msh`, `vtk`, `bordered`, `history` and `
 
 `check_layers.py` reads the layer of each header from its directory under `include/fall_n/`
 (the root headers have the layer that the table gives in parentheses, `version.hh` and
-`Error.hh` are in `util`, and `fall_n.hh` includes every layer). It reports upward includes
-and cycles between namespaces, and with `--strict` it fails on either.
+`Error.hh` are in `util`, and `fall_n.hh` stands above every layer, so it may include any). It
+reports upward includes and cycles between namespaces, and with `--strict` it fails on either.
 
 ## Rules
 

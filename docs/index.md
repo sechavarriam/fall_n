@@ -1,105 +1,71 @@
 # fall_n
 
-`fall_n` is a C++23 finite-element research library for nonlinear structural
-analysis, focused on reinforced-concrete structures and beam-to-continuum
-multiscale (FE²) coupling. It is developed as part of a doctoral research
-project at the Universidad Nacional de Colombia.
+fall_n is a C++23 finite-element library for the nonlinear analysis of structures, with a
+focus on reinforced concrete. It provides continuum, truss, beam and shell elements, fiber
+sections, constitutive laws for concrete and steel, static, dynamic and continuation solvers
+on PETSc, VTK output, and two-scale (FE²) analysis that couples a frame model with continuum
+models of its critical regions.
 
-:::{admonition} Status
-:class: warning
+:::{admonition} Version 0.1.0
+:class: note
 
-Research code under active development, pre-1.0. The public surface is
-stabilising module by module; expect breaking changes until a tagged release.
+The API is unstable: any 0.y release may change it. The {doc}`reference/changelog` lists the
+changes, the experimental parts and the known limitations of each release.
 :::
 
-## What this site is
-
-This is the **user and developer documentation**: how to build the library,
-how to assemble a model, how the abstractions fit together, and how to extend
-them. The LaTeX development log that accompanied the doctoral research is not
-part of this site and is kept in the author's archive. {doc}`history` explains
-how the public history was rewritten before the first release.
-
-## Where to start
+The site has four parts.
 
 ::::{grid} 1 1 2 2
 :gutter: 2
 
-:::{grid-item-card} Installation
-:link: installation
+:::{grid-item-card} Tutorials
+:link: tutorials/index
 :link-type: doc
 
-Dependencies and per-platform build instructions (MSYS2/UCRT64, Linux).
+Six complete programs from `examples/`, from an elastic block to a two-scale cantilever,
+each checked against a reference.
 :::
 
-:::{grid-item-card} Getting started
-:link: getting-started
+:::{grid-item-card} Guides
+:link: guides/index
 :link-type: doc
 
-Your first model and first analysis, from a working build.
+Installation, use from CMake, results and VTK output, solver options, new materials and
+elements, citation, and porting from the snapshot names.
 :::
 
-:::{grid-item-card} Concepts
-:link: concepts
+:::{grid-item-card} Reference
+:link: reference/index
 :link-type: doc
 
-The architecture: concepts over inheritance, formulation × element family,
-and the commit/rollback state discipline.
+The API by namespace, notation, units, glossary, file formats, CMake options, the tests, the
+name map, the bibliography and the changelog.
 :::
 
-:::{grid-item-card} API reference
-:link: api
+:::{grid-item-card} Explanation
+:link: explanation/index
 :link-type: doc
 
-Declarations extracted from the source by Doxygen.
+Architecture, state, verification, the two scales, material theory, elements, solvers,
+limitations, versions and the decision records.
 :::
 
 ::::
 
 ```{toctree}
+:hidden:
 :maxdepth: 2
-:caption: Using fall_n
 
-installation
-getting-started
 tutorials/index
-concepts
-architecture
-configuration
-```
-
-```{toctree}
-:maxdepth: 2
-:caption: Modules
-
-elements
-materials
-solvers
-multiscale
-mesh
-postprocessing
-```
-
-```{toctree}
-:maxdepth: 2
-:caption: Extending fall_n
-
 guides/index
+reference/index
+explanation/index
 ```
 
 ```{toctree}
-:maxdepth: 2
-:caption: Testing
+:hidden:
+:caption: Project
 
-testing/index
-```
-
-```{toctree}
-:maxdepth: 2
-:caption: Reference
-
-api
-bibliography
-contributing
+dev/style
 history
 ```

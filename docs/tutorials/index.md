@@ -1,30 +1,31 @@
 # Tutorials
 
-Hands-on, progressive tutorials. Each one builds a complete, runnable program
-and is **derived from a compiled, passing test in the suite** — the ground
-truth is cited at the top of every tutorial, so you can always read the
-in-tree test alongside.
+Each tutorial walks through one program of `examples/`. The listings come from the source
+files, which CI compiles and runs (`ctest -L example`), so the code on these pages is the code
+that runs. Every program checks its result against a reference and returns a nonzero exit code
+when the check fails.
 
-The series is designed around the library's modularity: what you learn in one
-tutorial (a quadrature, a material, a control scheme) slots unchanged into the
-models of the others.
-
-| Tutorial | You will build | Key seams exercised |
+| Tutorial | Program | What it adds |
 |---|---|---|
-| {doc}`tutorial-first-structure` | a 3D hex cantilever from scratch, no mesh file | `Domain` · `ElementGeometry` · `Model` · `LinearAnalysis` |
-| {doc}`tutorial-materials` | elastic and nonlinear materials, assigned per element | `ConstitutiveRelation` · integrator · `Material<Policy>` |
-| {doc}`tutorial-fiber-sections` | a reinforced-concrete fiber section in a beam | `FiberSection` · `RCSectionBuilder` · `TimoshenkoBeamN` |
-| {doc}`tutorial-modularity` | one model, four independent axes of variation | quadrature · kinematic policy · solver profile · control |
+| {doc}`first-model` | `examples/cube_linear` | a mesh, a material, a model, constraints, a load and a linear solve |
+| {doc}`frame` | `examples/cantilever_beam` | a mesh built node by node, beam elements and a section law |
+| {doc}`material-point` | `examples/material_point` | material points driven through strain histories, without elements |
+| {doc}`fiber-section` | `examples/fiber_section` | a reinforced-concrete fiber section and its moment–curvature response |
+| {doc}`rc-column` | `examples/rc_column_cyclic` | fiber-section beams, a control law and a nonlinear analysis stepped one step at a time |
+| {doc}`two-scales` | `examples/fe2_cantilever` | a two-scale analysis, one-way and two-way |
 
-Before starting, make sure the library builds on your machine
-({doc}`../installation`) and skim {doc}`../concepts` for the vocabulary.
+{doc}`../guides/install` gives the toolchain. The examples build with
+`-DFALL_N_BUILD_EXAMPLES=ON`; each one has the target `fall_n_example_<name>` and the CTest
+name `example.<name>`.
 
 ```{toctree}
 :maxdepth: 1
 :hidden:
 
-tutorial-first-structure
-tutorial-materials
-tutorial-fiber-sections
-tutorial-modularity
+first-model
+frame
+material-point
+fiber-section
+rc-column
+two-scales
 ```

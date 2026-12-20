@@ -1,7 +1,8 @@
 # Contributing to fall_n
 
 Thank you for considering a contribution. This file is the short version;
-the developer guide in [docs/contributing.md](docs/contributing.md) and the
+the documentation site under [docs/](docs/index.md), in particular the guides
+to add a material or an element and the explanation of the architecture, and the
 architecture decision records in [docs/adr](docs/adr/index.md) carry the
 reasoning behind each rule.
 

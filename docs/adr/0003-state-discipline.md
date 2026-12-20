@@ -30,7 +30,7 @@ and to run arc-length / energy continuation.
 - **Easier:** solver robustness features compose freely — none of them can
   corrupt material history; a diverged solve is always recoverable.
 - **Harder:** every stateful component must implement the chain (a real
-  requirement on contributors, called out in {doc}`../contributing`); a
+  requirement on contributors, called out in {doc}`../explanation/state`); a
   checkpoint is an `O(model)` deep copy, so its placement on the hot path
   matters (a catalogued optimization target).
 

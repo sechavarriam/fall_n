@@ -1,0 +1,197 @@
+# fall_n::elem
+
+`fall_n::elem` holds the element kernels: the isoparametric continuum element, the bar, the
+two-node and N-node Timoshenko beams and the flat MITC shell, the constitutive sites that bind
+a material to an integration point, the type-erased handle of frame and shell elements, the
+frame builder, the mass forms and the optional capabilities that an element may provide beyond
+`fall_n::FiniteElement`. It is layer 11 of the layer table of {doc}`../../dev/style`, the layer
+that also holds `fall_n::Element` and the concept `fall_n::FiniteElement` ({doc}`fall_n`). The
+umbrella header is `<fall_n/elem.hh>`. The elements are explained in
+{doc}`../../explanation/elements`, and {doc}`../../guides/add-element` shows how to write one.
+
+## Continuum and bar elements
+
+`Continuum<Space, KinematicPolicy>` is the isoparametric continuum element. It holds one
+`MaterialPoint` per integration point and takes a kinematic policy of {doc}`kin` (small strain
+by default, total or updated Lagrangian, corotational) that supplies the strain–displacement
+matrix, the stress measure and the geometric stiffness
+{cite:p}`bathe2014_FiniteElementProcedures,BonetWood2008`. It assembles consistent and row-sum
+masses and exports a `PointRecord` per integration point. `Truss<Dim, NNodes>` is the 2- or
+3-node bar with one uniaxial law per integration point and axial small strain.
+
+```{doxygenclass} fall_n::elem::Continuum
+:members:
+```
+
+```{doxygenclass} fall_n::elem::Truss
+:members:
+```
+
+## Beam and shell elements
+
+`Beam<Space, Dim, KinematicPolicy>` is the two-node Timoshenko beam in 2D and 3D, linear on a
+local frame, with one `MaterialSection` per integration point and a kinematic policy of
+`kin::beam` {cite:p}`Timoshenko1921,Crisfield1991_NLFEA_Vol1`. `TimoshenkoBeam<N, Space>` is the
+N-node isoparametric beam in 3D with small rotations: a full Lagrange basis for the axial
+strain, curvatures and twist, and transverse shear tied at the N − 1 integration stations.
+`Shell<NNodes, ...>` is the flat Mindlin–Reissner shell with 4, 9 or 16 nodes, MITC transverse
+shear, a drilling penalty and one `MaterialSection` per integration point
+{cite:p}`bathe2014_FiniteElementProcedures`. `MITC4`, `MITC9` and `MITC16` name its three
+variants.
+
+```{doxygenclass} fall_n::elem::Beam
+:members:
+```
+
+```{doxygenclass} fall_n::elem::TimoshenkoBeam
+:members:
+```
+
+```{doxygenclass} fall_n::elem::Shell
+:members:
+```
+
+```{doxygentypedef} fall_n::elem::MITC4
+```
+
+```{doxygentypedef} fall_n::elem::MITC9
+```
+
+```{doxygentypedef} fall_n::elem::MITC16
+```
+
+## Constitutive sites
+
+A constitutive site owns one type-erased `fall_n::Material` bound to one integration point of
+the cell of its element. `MaterialPoint` is the site of a continuum element. `MaterialSection`
+is the site of a beam or shell element, a section law of a `mat::BeamSpace` or
+`mat::ShellSpace` that maps generalized strains to stress resultants, with the homogenized
+overrides of the two-scale coupling of {doc}`fe2`.
+
+```{doxygenclass} fall_n::elem::MaterialPoint
+:members:
+```
+
+```{doxygenclass} fall_n::elem::MaterialSection
+:members:
+```
+
+## Frame models
+
+`StructuralElement` is the value-semantic handle of the frame and shell elements of a
+`fall_n::FrameModel`. It has the layout and value semantics of `fall_n::Element` and adds the
+section snapshots of the element, its dynamic type and a downcast to it. A model that mixes
+continuum and frame elements stores `fall_n::Element` instead. `FrameBuilder` makes the
+elements of a structural model from the physical groups of a `fall_n::Domain`: each group name
+is registered with a frame or a shell material, and `build_elements` makes one element per cell
+of the group. By default the frame element is `Beam` with corotational kinematics and the shell
+element is `MITC4`. `PointSnapshot` copies the state of one integration point, and
+`experimental` tells whether an element uses a formulation that fall_n 0.1 ships as
+experimental.
+
+```{doxygenclass} fall_n::elem::StructuralElement
+:members:
+```
+
+```{doxygenclass} fall_n::elem::FrameBuilder
+:members:
+```
+
+```{doxygenstruct} fall_n::elem::PointSnapshot
+:members:
+```
+
+```{doxygenfunction} fall_n::elem::experimental(const Element &handle) noexcept
+```
+
+```{doxygenfunction} fall_n::elem::experimental(const E&) noexcept
+```
+
+## Mass and output records
+
+`Lumping` chooses the form of the mass matrix that an element assembles in `add_mass`:
+consistent, row-sum lumped or nodal lumped {cite:p}`Hughes2000_FEMlinearStaticDynamic`.
+`PointRecord` is the owned copy of the state of one integration point (stress, strain, plastic
+strain and the `mat::FieldSnapshot` of its internal fields) that an element returns from
+`fields(u)` for output.
+
+```{doxygenenum} fall_n::elem::Lumping
+```
+
+```{doxygenfunction} fall_n::elem::is_lumped
+```
+
+```{doxygenstruct} fall_n::elem::PointRecord
+:members:
+```
+
+## Capabilities
+
+Beyond the protocol of `fall_n::FiniteElement`, an element type may model optional
+capabilities, each named by a concept. `fall_n::Element` and `StructuralElement` forward a member
+when the held element models the concept that names it, `fall_n::Model` calls it on the elements
+that have it, and the exporters and step triggers read it. Each concept tests a mutable lvalue
+of the element type, so a caller that holds a const element passes the const-qualified type.
+
+```{doxygenconcept} fall_n::elem::KernelEvaluating
+```
+
+```{doxygenconcept} fall_n::elem::Gathering
+```
+
+```{doxygenconcept} fall_n::elem::ForceEvaluating
+```
+
+```{doxygenconcept} fall_n::elem::TangentEvaluating
+```
+
+```{doxygenconcept} fall_n::elem::DofIndexed
+```
+
+```{doxygenconcept} fall_n::elem::MassAssembling
+```
+
+```{doxygenconcept} fall_n::elem::Inertial
+```
+
+```{doxygenconcept} fall_n::elem::DensitySettable
+```
+
+```{doxygenconcept} fall_n::elem::LumpingReadable
+```
+
+```{doxygenconcept} fall_n::elem::LumpingSettable
+```
+
+```{doxygenconcept} fall_n::elem::FieldReporting
+```
+
+```{doxygenconcept} fall_n::elem::StressReporting
+```
+
+```{doxygenconcept} fall_n::elem::StrainUpdating
+```
+
+```{doxygenconcept} fall_n::elem::MaterialPointed
+```
+
+```{doxygenconcept} fall_n::elem::Sectioned
+```
+
+```{doxygenconcept} fall_n::elem::SectionReporting
+```
+
+```{doxygenconcept} fall_n::elem::DisplacementSource
+```
+
+```{doxygenconcept} fall_n::elem::CellBound
+```
+
+```{doxygenconcept} fall_n::elem::Grouped
+```
+
+```{doxygenconcept} fall_n::elem::Dimensional
+```
+
+```{doxygenconcept} fall_n::elem::Experimental
+```

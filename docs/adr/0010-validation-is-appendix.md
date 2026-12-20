@@ -19,7 +19,7 @@ library but is not part of the public API. Concretely:
 - the API reference excludes `validation/` (→ {doc}`0013-curated-api-reference`);
 - the core (`analysis/`, `reconstruction/`, …) never depends on `validation/`;
 - its many `KOBATHE_*` knobs are documented as validation instruments
-  ({doc}`../configuration`), not as core configuration.
+  (on a configuration page of the site), not as core configuration.
 
 ## Consequences
 

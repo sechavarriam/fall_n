@@ -1,0 +1,263 @@
+# Solvers
+
+fall_n solves a model with one of three analyses and, for problems that plain Newton cannot
+cross, with continuation kernels that reuse the assembly of the nonlinear analysis. All of them
+run on PETSc {cite:p}`PETScUsersManual2026` and follow the state discipline of {doc}`state`: no
+trial state reaches the committed history until a step is accepted.
+
+| Engine | Solves | PETSc object |
+|---|---|---|
+| `fall_n::LinearAnalysis` | K u = f once | KSP, direct LU by default |
+| `fall_n::NonlinearAnalysis` | R(u) = f_int(u) − f_ext = 0 | SNES |
+| `fall_n::DynamicAnalysis` | M ü + C u̇ + f_int(u) = f_ext(t) − Σ M ĝ a_g(t) | TS with the second-order interface |
+| `fall_n::solve::ArcLength` (experimental) | (u, λ) on the equilibrium path under an arc-length constraint | KSP |
+| `fall_n::solve::bordered::newton` | r(u, λ) = 0 together with a constraint c(u, λ) = 0 | AIJ matrix and KSP |
+| `fall_n::solve::RegularizedNewton` | (K_T + μI) δu = −R at each control value | KSP, direct LU |
+| `fall_n::solve::EnergyMinimizer` | argmin Π at each control value | TAO |
+
+The settings of each solver are values, and the options of the user apply on top of the first
+of them. {doc}`../guides/solver-options` lists the PETSc options, the prefixes and the rules.
+
+## Linear analysis
+
+`LinearAnalysis` assembles the stiffness K and the load vector once and solves on the free
+degrees of freedom. The PETSc section removes the constrained degrees of freedom from the
+global vectors, so with u_c the prescribed values the system is
+
+$$
+K_{ff}\,u_f = f_f - K_{fc}\,u_c ,
+$$
+
+and the term K_fc u_c is the internal force of the elements at the field that holds only the
+prescribed values {cite:p}`bathe2014_FiniteElementProcedures`. Nonzero prescribed displacements
+are therefore imposed. The KSP starts with the linear part of the default profile, one direct
+LU factorization (KSPPREONLY with PCLU), and then reads the PETSc options. A converged solve
+copies the solution and the prescribed values into the displacement of the model and
+recomputes the strains of the material points. It commits nothing. The example `cube_linear`
+compares the solution of a block in uniaxial tension with the exact one.
+
+## Nonlinear static analysis
+
+`NonlinearAnalysis` solves
+
+$$
+R(u) = f_\text{int}(u) - f_\text{ext} = 0 ,
+\qquad K_T(u) = \frac{\partial R}{\partial u} ,
+$$
+
+both assembled element by element {cite:p}`Crisfield1991_NLFEA_Vol1`. Each element computes its
+internal force from the stress σ of its material points and its tangent from the material
+tangent D, which an inelastic law gives as its algorithmic consistent tangent
+{cite:p}`SimoTaylor1985_ConsistentTangent`. Hooks add coupling terms to R and K_T, such as the
+penalty ties of embedded bars.
+
+### Solver profiles
+
+A `solve::Profile` is a named bundle of the settings of one attempt: the method (a
+`solve::Method`, from Newton with a line search to trust-region, dogleg, quasi-Newton,
+nonlinear GMRES, nonlinear conjugate gradient, Anderson and Richardson), the line search (a
+`solve::LineSearch`), the tolerances, the KSP and PC and their tuning, and a rule that may
+accept a diverged attempt with a small residual. The analysis keeps a list of profiles and
+writes them into its SNES one after the other, one per attempt, until an attempt is accepted.
+
+- The default list holds one profile, Newton with a backtracking line search
+  {cite:p}`Armijo1966_Minimization,NocedalWright2006_NumericalOptimization` and one direct LU
+  solve per iteration, with rtol = 10⁻⁸, atol = 10⁻¹⁰, a step tolerance of 10⁻¹² and at most 100
+  iterations. `fall_n::make_newton_backtracking()` builds it, `make_newton_basic()`,
+  `make_newton_l2()` and `make_newton_asm()` build three variants, and any other profile is
+  written as a `solve::Profile` aggregate.
+- The first profile of the list is the primary. The PETSc options of the user apply on top of
+  it, and the later profiles, the fallbacks, are written without them.
+- An attempt is accepted when SNES converges, or when the `solve::ResidualAcceptance` of its
+  profile admits it. That rule is off by default. A step that it accepts is committed like a
+  converged one and reported with `StepReport::by_residual`.
+
+`NonlinearAnalysis::solve()` takes the whole load in one step from u = 0.
+
+### Incremental stepping
+
+The incremental path advances a control parameter p from 0 to 1 in requested steps,
+`solve::Steps{.count, .max_bisections}`. A control law sets the external force and the
+prescribed values for each p, and SNES solves R(u) = 0 from the previous accepted u. A
+sub-increment whose profiles all fail is undone and split at its midpoint, recursively, up to
+`max_bisections` levels (4 by default). With a `solve::AdaptiveSteps` set by
+`set_step_options`, a requested step is split into sub-increments of a size Δp that grows by
+`grow_factor` after easy steps and shrinks by `cut_factor` after a failure, at most `max_cuts`
+times per requested step. A requested step that still fails is undone as a whole, and the run
+stops. {doc}`state` describes the rollback.
+
+`solve_incremental(steps, control)` runs the whole path. `begin_incremental(steps, control)`
+followed by `step()`, `step_until(p)` or `step_n(n)` advances it one step at a time, and a
+`solve::StepDirector` may pause or stop the run after any converged step. An optional
+predictor (`solve::PredictorOptions`) starts each attempt from a secant extrapolation of the
+last accepted states or from one linearized solve at the target load
+{cite:p}`Crisfield1991_NLFEA_Vol1`.
+
+After each requested step `report()` returns a `NonlinearAnalysis::StepReport`: the interval,
+the accepted sub-increments, the deepest bisection, the SNES iterations, the failures, the
+attempts and the settings of the last attempt. The SNES, line search, KSP and PC types and the
+SNES tolerances of that attempt are read back from PETSc, so the report shows what ran, with
+the options of the user included.
+
+### Controls
+
+A control law models `solve::Control`. Its `apply(p, f_full, f_ext, model)` sets the loads and
+the prescribed values of pseudo-time p. The law must be absolute in p, with a state that
+depends on p alone, so that a step can be retried from a checkpoint by calling it again.
+
+| Control | At pseudo-time p |
+|---|---|
+| `solve::LoadControl` (the default) | f_ext = p f_full |
+| `solve::DisplacementControl` | prescribed value i = p · value_i of each target degree of freedom, and f_ext = p · load_scale · f_full |
+| `solve::make_control(callable)` | whatever the callable sets, through `solve::CustomControl` |
+| `solve::ArcLengthControl` (experimental) | λ = p and f_ext = λ f_full |
+
+A degree of freedom that `DisplacementControl` or a custom law moves must be fixed or prescribed
+before `Model::setup()`, since the law changes values and not the section of the DMPlex.
+`ArcLengthControl` holds the data and the corrector formulas of an arc-length step. It never
+updates its accumulated increment, so as a `Control` it acts as load control. The
+example `rc_column_cyclic` drives a column with a custom law that raises the axial load and then
+follows a lateral displacement protocol:
+
+```{literalinclude} ../../examples/rc_column_cyclic/main.cpp
+:language: cpp
+:start-at: // Control law, absolute in the pseudo-time p
+:end-before: std::ofstream csv{"rc_column_cyclic.csv"};
+:dedent: 4
+```
+
+## Dynamic analysis
+
+`DynamicAnalysis` integrates the semi-discrete equation of motion for the displacement u
+relative to a moving base,
+
+$$
+M\ddot u + C\dot u + f_\text{int}(u) = f_\text{ext}(t) - \sum_\text{dir} M\,\hat g_\text{dir}\,a_{g,\text{dir}}(t) ,
+$$
+
+through the second-order interface of PETSc TS, whose Jacobian is J = K_T(u) + v C + a M with
+the shifts v = ∂u̇/∂u and a = ∂ü/∂u that the integrator supplies
+{cite:p}`PETScUsersManual2026`. f_int and K_T come from the elements, so their material and
+kinematic nonlinearity enter unchanged. The external force comes from a force function or a
+`bc::Pattern`, not from the nodal loads of the model.
+
+The integrator is TSALPHA2, the generalized-α method of Chung and Hulbert for second-order
+systems. With the spectral radius ρ∞ = 1 of the PETSc default, α_m = α_f = γ = 1/2 and β = 1/4,
+which is the trapezoidal rule (the average-acceleration Newmark method), second order and
+without numerical dissipation {cite:p}`Hughes2000_FEMlinearStaticDynamic`. `set_integrator` or
+`-ts_type` select another TS type, and only second-order types work. The test `solve.time_order`
+checks the discrete solution of a linear oscillator against the closed form of the trapezoidal
+rule: second order in Δt, a period that grows by (ω Δt)²/12 and an energy conserved step by step.
+
+M is assembled once in `setup()`. A `solve::Damping` builds C once from M and the initial
+stiffness K_0. Rayleigh damping, `solve::Rayleigh{.alpha_M, .beta_K}` or
+`solve::Rayleigh::modal({.omega1, .omega2, .ratio})` from two frequencies and a ratio, gives
+C = a₀ M + a₁ K_0 {cite:p}`bathe2014_FiniteElementProcedures`. The factories
+`mass_proportional`, `stiffness_proportional` and `none` build the other cases. K_0 is the
+stiffness of the virgin material at u = 0, so a gravity preload committed before `setup()`
+changes neither K_0 nor C.
+
+Ground motion enters as uniform base excitations of a `bc::Pattern`, one acceleration record
+`a_g(t)` per direction, with the influence vector M ĝ_dir built in `setup()`. The readers of
+accelerogram files are in {doc}`../reference/formats`. One profile of the list is active at a
+time and is written into the SNES of the TS. `solve(span)` runs a whole `solve::TimeSpan`, and
+`step()`, `step_until(t)` and `step_n(n)` advance one step at a time. A step that fails throws
+`petsc::Error` while `TSSetErrorIfStepFails` is on, the PETSc default. The test
+`solve.dynamic_response` checks free vibration, Rayleigh decay, ground-motion pulses in one and
+two directions, forced vibration and plasticity under dynamic loading.
+
+`solve::AnalysisDirector` chains analyses on one model, for instance a static gravity preload
+followed by a dynamic run, and passes the state of each analysis to the next through a
+`solve::Handoff`.
+
+## Continuation
+
+A softening reinforced-concrete response has limit points where the tangent is singular and
+plain Newton under load control stalls. Four kernels address it. The arc-length solver, the
+regularized Newton kernel and the energy minimizer commit converged steps only and roll the
+others back. The bordered Newton kernel returns its report and leaves the commit to its caller.
+
+### Arc-length solver
+
+`solve::ArcLength` traces the path of R(u, λ) = f_int(u) − λ f_ref = 0 through limit points.
+Each step adds an increment (Δu, Δλ) measured in ‖Δu‖² + ψ² Δλ² ‖f_ref‖², with the normal-plane
+constraint of {cite:t}`Riks1979_IncrementalSnappingBuckling`, updated after each correction, or
+the spherical constraint of {cite:t}`Crisfield1991_NLFEA_Vol1` (`solve::ArcConstraint`). Each
+correction solves K_T δu_R = −R and K_T δu_f = f_ref with one factorization and sets
+δu = δu_R + δλ δu_f. From the two roots of the spherical constraint it takes the one with the
+smaller |δλ|, a deviation from Crisfield.
+
+The solver is experimental. It has a single smoke test, does not check the PETSc return codes,
+runs its linear solver on one rank, and does not include the constraint in its convergence test.
+The bordered Newton kernel below is the checked alternative.
+
+### Bordered Newton
+
+`solve::bordered::newton` solves r(u, λ) = 0 and a scalar constraint c(u, λ) = 0 by Newton
+iteration on the bordered system
+
+$$
+\begin{bmatrix} K_T & \partial r/\partial\lambda \\ (\partial c/\partial u)^\mathsf{T} & \partial c/\partial\lambda \end{bmatrix}
+\begin{bmatrix} \Delta u \\ \Delta\lambda \end{bmatrix}
+= - \begin{bmatrix} r \\ c \end{bmatrix} ,
+$$
+
+assembled as one AIJ matrix and solved with one KSP
+{cite:p}`Keller1977_NumericalBifurcationEigenvalue,Govaerts2000_NumericalBifurcations`. The
+bordered matrix stays regular at a limit point where K_T is singular. A line search accepts the
+first step fraction α that satisfies the Armijo condition on the merit ‖r‖² + c²
+{cite:p}`Armijo1966_Minimization`, and an optional diagonal shift of K_T in the manner of
+Levenberg and Marquardt keeps the system solvable
+{cite:p}`Levenberg1944_LeastSquares,Marquardt1963_Algorithm`.
+
+`solve::bordered::linearize` builds the blocks from a `NonlinearAnalysis`: r and K_T from the
+assembly that the analysis hands to SNES, and the column ∂r/∂λ from finite differences of the
+residual in the control parameter, of order 1, 2 (the default) or 4. Each residual is evaluated
+from the committed material state. With the fixed-control constraint c = λ − λ_target the
+iteration is the plain Newton iteration of the control law. With the spherical constraint it is
+an arc-length method, experimental. The test `solve.bordered_newton` traces an arc-length path
+through a limit point and checks the sufficient-decrease line search.
+
+### Regularized Newton
+
+`solve::RegularizedNewton` is a natural-parameter continuation that solves each step with
+(K_T + μI) δu = −R. An iteration is accepted when ‖R‖₂ decreases, and then μ relaxes, otherwise
+μ grows up to μ_max = `shift_cap` ‖diag K_T‖₂. The schedule `solve::LevenbergMarquardt` scales μ
+by constant factors {cite:p}`Levenberg1944_LeastSquares,Marquardt1963_Algorithm,More1978_LevenbergMarquardt`,
+and `solve::NoShift` gives plain Newton. A positive μ makes a near-singular K_T solvable, and
+μ → 0 on well-conditioned branches recovers the Newton step. The shifted step is a linearized
+backward Euler step of the gradient flow u′ = −R with pseudo-time step 1/μ, the pseudo-transient
+continuation of {cite:t}`KelleyKeyes1998_PseudoTransient`.
+
+Options add a secant predictor, an energy line search over a backend that reports the
+incremental potential, and a proximal pass that selects the branch by continuity. A deflation
+(`solve::PowerDeflation`) repels the iterate from registered roots with a rank-one
+Sherman–Morrison update {cite:p}`GolubVanLoan2013_MatrixComputations`. The kernel works on a
+`solve::Backend`, and `solve::AnalysisAdapter` adapts a `NonlinearAnalysis` to it. A step that
+stalls is still committed when its residual ends below `accept_atol` (10⁻⁵ by default, against
+`atol` = 10⁻⁶), and its report does not tell it apart from a converged step.
+
+### Energy minimization
+
+`solve::EnergyMinimizer` solves each step as the minimization of the incremental potential Π,
+with R = ∇Π and K_T = ∇²Π, through PETSc TAO. The default method is the bounded Newton
+trust-region method `bntr`, run without bounds, with the gradient tolerances
+gatol = grtol = 10⁻⁸ {cite:p}`ConnGouldToint2000_TrustRegion,PETScUsersManual2026`. At a load
+reversal a softening law gives R(u) = 0 several solutions. A trust-region minimizer descends Π
+to a local minimizer and so selects a stable branch, where a Newton step can land on a saddle.
+`solve::EnergyAdapter` integrates Π from the residual with a three-point Gauss rule along the
+segment between two states, which is the potential difference for variational constitutive
+updates {cite:p}`OrtizStainier1999_VariationalUpdates,Miehe2002_IncrementalVariational`. A step
+is committed when ‖R‖₂ ≤ `accept_atol` (10⁻⁶ by default) after TAO returns, whatever the stop
+reason of TAO. The test `solve.energy_minimizer` checks that the minimizer reaches a minimum
+of a double well and not its maximum. The test `solve.regularized_energy` checks that the energy
+line search of the regularized Newton kernel refuses the maximum on which plain
+Levenberg–Marquardt lands.
+
+### Adaptive steps along a prescribed path
+
+Besides `solve::AdaptiveSteps` of `NonlinearAnalysis`, `solve::adapt_steps` redoes a step with a
+shorter increment of p when a weighted, scaled norm of the increments of three observables
+that the caller samples (a control quantity, a reaction and an internal quantity) exceeds its
+target. It works on any engine that models `solve::Checkpointable`. It is not an arc-length
+method: the path stays prescribed.

@@ -1,0 +1,260 @@
+# Add an element
+
+An element in fall_n is a plain class that models the concept `fall_n::FiniteElement` of
+`include/fall_n/FiniteElement.hh`. `fall_n::Model` stores elements by value, and the analyses
+call the members of the concept. Optional members, such as mass or output records, are the
+capability concepts of `include/fall_n/elem/capabilities.hh`. This guide covers the protocol,
+how a model holds its elements, the cells and quadrature rules an element integrates on, the
+kinematic formulations, the tests an element passes and the files a contribution touches.
+{doc}`../explanation/elements` describes the elements of the library, and
+{doc}`../reference/api/elem` and {doc}`../reference/api/kin` document their members.
+
+## The element protocol
+
+`fall_n::FiniteElement` requires these members, with `u` and `f` local PETSc vectors of the DM
+of the model and `K` a PETSc matrix {cite:p}`PETScUsersManual2026`.
+
+| Member | Caller | Effect |
+|---|---|---|
+| `num_nodes()`, `num_points()`, `plex_id()`, const | the handles, the exporters | number of nodes, number of integration points, DMPlex point of the cell |
+| `declare_dofs()` | the constructors of `Model` | sets the number of degrees of freedom of each node, before the model lays out its PETSc section |
+| `add_K(K)` | linear assembly | adds the element stiffness K_e |
+| `add_internal_force(u, f)` | residual callback of the nonlinear solver | adds the internal force f_int at u |
+| `add_K_T(u, K)` | Jacobian callback of the nonlinear solver | adds the tangent stiffness K_T at u |
+| `commit(u)` | the analyses, after a converged step | commits the material state at u |
+| `revert()` | the analyses, after a rejected step | returns to the last committed state |
+
+The local vector `u` includes the prescribed values. The element adds its contribution with
+`ADD_VALUES` and does not assemble `f` or `K`. The kinematic operators B and N, the material
+points and the output stay out of the protocol, so each element type defines its own. The
+smallest model of the concept is the mock of the test `api.element_concept`.
+
+```{literalinclude} ../../tests/api/element_concept.cpp
+:language: cpp
+:start-at: struct MockContinuum {
+:end-before: struct MockBeam {
+```
+
+```{literalinclude} ../../tests/api/element_concept.cpp
+:language: cpp
+:start-at: // 1. Mocks satisfy FiniteElement
+:end-before: // 2. Element (type-erased wrapper) satisfies FiniteElement
+```
+
+Assert the concept in the header of the element, as `include/fall_n/elem/Truss.hh` does for its
+instantiations, so that a missing member fails there.
+
+Besides the concept, a model reads static members of the element type. `space_type` names the
+constitutive space of its material and `ndof` the degrees of freedom per node. They are the
+defaults of the parameters of `Model<ElementType, Space, Ndof>`. An element whose space does not
+give the spatial dimension declares `dim` (concept `elem::Dimensional`). `elem::Truss` does so,
+because its law works in `mat::Uniaxial`. The test `api.element_concept` checks what each
+element of the library declares.
+
+```{literalinclude} ../../tests/api/element_concept.cpp
+:language: cpp
+:start-at: // 4. Every element declares
+:end-before: // 5. Model takes its space
+```
+
+## How a model holds its elements
+
+`Model<E>` stores a `std::vector<E>` and keeps a pointer to its `fall_n::Domain`. Its
+constructors take a built domain and fill the vector in one of three ways.
+
+- `Model(domain, material)` makes one element per cell from a `mesh::Cell<dim>*` and a copy of
+  the `fall_n::Material`. `Model(domain, law)` wraps the law in a material first, and
+  `Model(domain, materials, default_material)` chooses the material by the physical group of each
+  cell. These constructors exist when `E` is constructible from `(mesh::Cell<dim>*,
+  Material<Space>)`.
+- `Model(domain, elements)` takes elements built by the caller, for an element that needs more
+  than a cell and a material (a truss with its area) or the elements that `elem::FrameBuilder`
+  makes.
+- Class template argument deduction gives `Model{domain, material}` the element type
+  `elem::Continuum<S, kin::SmallStrain>` for a continuum space S, and `Model{domain, elements}`
+  the type of the elements when it declares `space_type` and `ndof`.
+
+Each constructor then calls `declare_dofs()` on every element, runs the optional degree-of-freedom
+hook and lays out the PETSc section on the DMPlex {cite:p}`KnepleyKarpeev2009_DMPlex`.
+
+A model that mixes element types stores a type-erased handle {cite:p}`Cleeland1997_ExternalPolymorphism`.
+`fall_n::Element` accepts any `FiniteElement` and forwards an optional member when the held
+element models the capability that names it. Without the capability it returns a default (an
+empty vector, zero density, consistent mass). `elem::StructuralElement` holds the frame and shell
+elements of a `FrameModel` the same way, without the output records, and adds section snapshots
+and `as<T>()`. The handles declare no space and no
+degree-of-freedom count, so the model names them, as in `Model<fall_n::Element, mat::Solid3D, 3>`
+or `fall_n::FrameModel`. {doc}`../adr/0005-type-erasure-boundaries` explains why the type erasure
+stops at these containers.
+
+An element must be copyable, and a copy must carry its material state. `Model::checkpoint`
+copies the elements, and the analyses restore that copy when a step fails. An element that holds
+its points as `fall_n::Material` objects gets this for free, because copying a `Material` copies
+its instance and its law.
+
+## Cells and quadrature
+
+An element integrates on a `mesh::Cell<dim>`, a type-erased pair of a bound cell
+(`mesh::Lagrange`, `mesh::Serendipity` or `mesh::Simplex`) and a quadrature rule. The cell maps
+its reference cell isoparametrically {cite:p}`Hughes2000_FEMlinearStaticDynamic`. Its members
+use these names.
+
+| Member | Value |
+|---|---|
+| `node(a)`, `node_id(a)`, `node_point(a)` | analysis node of local node a with its degrees of freedom, its id, its position |
+| `num_points()`, `xi(g)`, `weight(g)` | number of integration points, natural coordinates ξ_g and weight w_g of point g |
+| `shape(i, ξ)`, `shape_derivative(i, j, ξ)` | N_i(ξ) and ∂N_i/∂ξ_j, a derivative with respect to the natural coordinate |
+| `jacobian(ξ)`, `measure_density(ξ)` | J = ∂x/∂ξ (dim × tdim) and the density J_e with dV = J_e dV̂ |
+| `tdim()`, `plex_id()`, `group()` | topological dimension, DMPlex point, physical group |
+
+The measure density is |det J| for a cell of full dimension, ‖J₁‖ for a line, ‖J₁ × J₂‖ for a
+surface in 3D and √det(JᵀJ) otherwise. The element forms ∂N/∂x from ∂N/∂ξ and J itself.
+
+A rule models `gauss::Rule`, with a static `num_points`, `xi(i)` and `weight(i)`. Its weights
+exclude the Jacobian of the element map and sum to the measure of the reference cell, 2^d on
+[−1, 1]^d and 1/D! on the unit D-simplex ({doc}`../adr/0008-reference-cell-quadrature`). The
+families are `gauss::Legendre`, `gauss::Lobatto`, `gauss::Radau`, `gauss::SimplexRule` and
+`gauss::ConicalProduct`. A cell receives its rule when the domain adds it, as in
+`domain.add_cell<mesh::Lagrange<3, 2>>(gauss::Legendre<2>{}, id, nodes)`.
+
+The truss element shows a point evaluation on a line cell. It reads ξ_g, w_g and J_e, takes the
+unit tangent from J and builds the row of B from ∂N/∂ξ.
+
+```{literalinclude} ../../include/fall_n/elem/Truss.hh
+:language: cpp
+:start-at: /// Kinematic state of integration point gp for the element displacements u_e
+:end-before: /// Commits every law at the axial strain of u_e and stores that strain.
+:dedent: 4
+```
+
+The members of the protocol then sum over the points. `petsc::add_matrix` adds K_e in row order
+through `MatSetValuesLocal`, whatever the storage order of the Eigen matrix.
+
+```{literalinclude} ../../include/fall_n/elem/Truss.hh
+:language: cpp
+:start-at: /// Declares Dim DOFs at every node of the cell, before the model numbers the DOFs.
+:end-before: /// Internal force f = Σ_g A σ_g dV_g Bᵀ for the element displacements u_e_dyn [F].
+:dedent: 4
+```
+
+```{literalinclude} ../../include/fall_n/elem/Truss.hh
+:language: cpp
+:start-at: /// Adds the tangent K_T = Σ_g A E_t,g dV_g BᵀB of the displacements in u_local into
+:end-before: /// Tangent K_T = Σ_g A E_t,g dV_g BᵀB for the element displacements u_e_dyn.
+:dedent: 4
+```
+
+The commit evaluates the converged strain of each point, commits the material there and stores
+the strain. `revert()` calls `revert()` on each material.
+
+```{literalinclude} ../../include/fall_n/elem/Truss.hh
+:language: cpp
+:start-at: /// Commits every law at the axial strain of u_e and stores that strain.
+:end-before: /// One PointRecord per integration point for u_e
+:dedent: 4
+```
+
+The stress comes from `Material::stress` and the tangent from `Material::tangent` with the
+committed internal variables, and `add_K` uses `Material::tangent()`, the tangent of the virgin
+point. {doc}`add-material` describes these calls.
+
+## Kinematic formulations
+
+An element that supports several kinematic formulations takes the formulation as a template
+parameter and constrains it with a concept that lists the members the element calls. A
+formulation that lacks one, or belongs to another element family, fails to compile.
+
+| Element | Concept of its formulation | Formulations |
+|---|---|---|
+| `elem::Continuum<Space, KinematicPolicy>` | `kin::Formulation<P, dim>`: `is_spatial`, `has_geometric_stiffness`, `b_matrix`, `evaluate` returning a `kin::Evaluation`, `geometric_stiffness` when K_σ is added, and a `kin::FormulationTraits<P>` specialization | `kin::SmallStrain`, `kin::TotalLagrangian`, `kin::UpdatedLagrangian`, `kin::Corotational` |
+| `elem::Beam<Space, Dim, KinematicPolicy>` | `kin::beam::Formulation<P, Dim>`: `is_linear`, `State`, `Kinematics`, `make_axes`, `evaluate`, `global_force`, `global_tangent`, `commit` | `kin::beam::SmallRotation`, `kin::beam::Corotational` |
+| `elem::Shell<NNodes, ...>` | `kin::shell::Formulation<P, 6 NNodes>`: `is_linear`, `make_axes`, `extract_local_dofs`, and for a nonlinear formulation `update_frame` and `tension_stiffness` | `kin::shell::SmallRotation` |
+
+The compile checks under `tests/kin/rejects/` give each family a formulation of another family
+or a type that is no formulation (`fall_n_compile_fail`), and the accepted formulations as a
+positive control (`fall_n_compile_pass`). A shell
+element that names `kin::shell::Corotational` and the experimental `kin::Corotational`
+continuum are known limitations listed in `CHANGELOG.md`. A continuum element with
+`kin::Corotational` models `elem::Experimental`, and `Model::setup` logs a warning for a model
+that holds one.
+
+## Optional capabilities
+
+An element adds a member of `include/fall_n/elem/capabilities.hh` when a caller needs it. The
+callers test the concept, so an element without the member compiles and the caller skips it or
+uses a default.
+
+| Concept | Member | Caller |
+|---|---|---|
+| `elem::KernelEvaluating` | `gather(u_local)`, `internal_force(u_e)`, `K_T(u_e)`, `dofs()` | `NonlinearAnalysis` evaluates such elements in parallel and adds their contributions afterward |
+| `elem::Inertial`, `elem::DensitySettable` | `density()`, `set_density(ρ)` | `Model::set_density`, the handles |
+| `elem::MassAssembling` | `add_mass(M)` | `Model::assemble_mass` |
+| `elem::LumpingSettable`, `elem::LumpingReadable` | `set_lumping(policy)`, `lumping()` | `Model::set_lumping`, the handles |
+| `elem::FieldReporting` | `fields(u_local)`, one record per integration point | `fall_n::Element`, the VTK model exporter |
+| `elem::MaterialPointed` | `material_points()` | `Model::snapshot`, `fall_n::Element`, the VTK model exporter |
+| `elem::CellBound` | `cell()` | `fall_n::Element`, the VTK model exporter |
+| `elem::StressReporting` | `reported_stress(gp, u_e)` | `Model`, `fall_n::Element`, the VTK model exporter |
+| `elem::Sectioned`, `elem::SectionReporting` | `sections()`, `section_snapshots()` | `elem::StructuralElement`, the damage triggers of `solve` |
+| `elem::DisplacementSource` | `global_displacement(ξ, u_local)` | the VTK frame exporter |
+| `elem::Grouped` | `group()` | `Model::set_density` |
+| `elem::StrainUpdating` | `update_strains(model)` | `Model::update_strains` |
+
+## The patch test
+
+An element that is consistent reproduces a field that lies in its discrete space exactly. The test
+`elem.patch` (`tests/elem/patch.cpp`) builds small meshes with distorted interior nodes,
+prescribes a linear displacement field on the boundary nodes and solves the linear elastic
+problem with `NonlinearAnalysis`. The interior nodal values must match the field to 1e-10 of
+its scale, and every integration point must carry the constant strain and stress of the field to
+1e-9 of their scale. The case of the truss shows the whole pattern.
+
+```{literalinclude} ../../tests/elem/patch.cpp
+:language: cpp
+:start-at: // Straight chain of NN-node bars along the axis
+:end-before: // Small-rotation beam field along the axis t
+```
+
+```{literalinclude} ../../tests/elem/patch.cpp
+:language: cpp
+:start-at: TEST_CASE("two-node trusses reproduce a linear field along an oblique chain")
+:end-before: //  Timoshenko beams
+```
+
+An element that you add gets a case in this file. Other tests of the library show further checks
+worth repeating. `tests/elem/state_revert.cpp` runs commit and revert through the handles and a
+solve, and `tests/elem/beam.cpp` compares the tangent of the corotational beam with a central
+difference of its internal force. {doc}`../explanation/verification` lists what each test
+establishes.
+
+## Steps
+
+1. **Header.** Write `include/fall_n/elem/<Name>.hh`, named after its main type. It starts with
+   the two SPDX lines, `#pragma once` and a `/// \file` paragraph of at most six lines that
+   names the types and the bibliography keys it implements. The element lives in `fall_n::elem`,
+   declares `space_type` and `ndof`, documents every public member and asserts
+   `FiniteElement` for its instantiations. Doxygen fails the documentation job on an
+   undocumented public entity.
+2. **Umbrella.** `tools/umbrellas.py --write` adds the header to `include/fall_n/elem.hh`, and the
+   CI runs `tools/umbrellas.py --check`.
+3. **Tests.** Add a case to `tests/elem/patch.cpp`. Tests of the element itself go in
+   `tests/elem/<topic>.cpp`, registered in `tests/CMakeLists.txt` with
+   `fall_n_test(elem <topic>)`, which gives the CTest name `elem.<topic>`, the label `unit` and
+   the target `test_elem_<topic>`. Template arguments that the element rejects get a source under
+   `tests/elem/rejects/` registered with `fall_n_compile_fail`, next to the positive control
+   `elem.rejects_ok`. {doc}`../reference/tests` lists the suite.
+4. **Names and comments.** Follow {doc}`../dev/style` and run its checkers, which the CI runs
+   with `--strict`. The stiffness operators keep their symbols in member names (`add_K`,
+   `add_K_T`).
+5. **Changelog.** Add an entry under "Added" in `CHANGELOG.md`.
+
+The commands below, run from the root of the repository, cover steps 2 to 4 with the `release`
+preset of {doc}`install`.
+
+```powershell
+py -3.12 tools/umbrellas.py --write
+py -3.12 tools/naming/check.py --paths include tests examples --strict
+py -3.12 tools/lint/comments.py --paths include tests examples --strict
+py -3.12 tools/naming/check_layers.py --strict
+cmake --build build-release --target test_elem_patch test_api_element_concept
+ctest --test-dir build-release -R '^(elem\.patch|api\.element_concept)$' --output-on-failure
+```

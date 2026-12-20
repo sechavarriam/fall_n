@@ -1,0 +1,432 @@
+# fall_n::mat
+
+`fall_n::mat` holds the constitutive side of the library: the constitutive spaces and their
+strain and stress measures, the concepts of a law, the laws of concrete and steel, plasticity,
+hyperelasticity and finite-strain damage, the elastic and fiber sections of beams and shells,
+and the instance and stress update that the type-erased `fall_n::Material` holds at a material
+point. It is layer 9 of the layer table of {doc}`../../dev/style`, the layer that also holds
+`fall_n::Material` ({doc}`fall_n`). The umbrella header is `<fall_n/mat.hh>`. The laws are
+explained in {doc}`../../explanation/materials` and the handling of their state in
+{doc}`../../explanation/state`.
+
+## Constitutive spaces and measures
+
+A constitutive space is a tag type that pairs a strain measure with its work conjugate.
+`ContinuumSpace` uses the Voigt vectors `Strain<N>` (with engineering shear γ_ij = 2ε_ij) and
+`Stress<N>` {cite:p}`Belytschko2014_NonlinearFEM`. `BeamSpace` uses the generalized strains
+`BeamStrain` and the resultants `BeamResultants` of a cross-section {cite:p}`Timoshenko1921`, and
+`ShellSpace` uses `ShellStrain` and `ShellResultants` of a Mindlin–Reissner shell
+{cite:p}`zienkiewicz2`. Laws, material points and elements are written against the named
+spaces below.
+
+```{doxygenclass} fall_n::mat::ContinuumSpace
+:members:
+```
+
+```{doxygenclass} fall_n::mat::BeamSpace
+:members:
+```
+
+```{doxygenclass} fall_n::mat::ShellSpace
+:members:
+```
+
+```{doxygentypedef} fall_n::mat::Uniaxial
+```
+
+```{doxygentypedef} fall_n::mat::Plane2D
+```
+
+```{doxygentypedef} fall_n::mat::Solid3D
+```
+
+```{doxygentypedef} fall_n::mat::Timoshenko2D
+```
+
+```{doxygentypedef} fall_n::mat::Timoshenko3D
+```
+
+```{doxygentypedef} fall_n::mat::EulerBernoulli2D
+```
+
+```{doxygentypedef} fall_n::mat::Shell3D
+```
+
+```{doxygenclass} fall_n::mat::Strain
+```
+
+```{doxygenclass} fall_n::mat::Stress
+```
+
+## Law concepts
+
+A law declares a strain type, a stress type that forms a `ConjugatePair` with it, and a
+tangent type. On a const law, `stress(k)` returns σ(k) and `tangent(k)` returns D(k) = ∂σ/∂ε.
+The tiers refine this: `LinearLaw` has a constant D, `InelasticLaw` has internal variables α
+that advance only through `commit` {cite:p}`SimoHughes1998_ComputationalInelasticity`,
+`DrivenLaw` evaluates and commits against an external α so that one law object serves many
+points, and `InjectableLaw` lets α be replaced, which the state transfer of {doc}`fe2` uses.
+`ShareableLaw` tells whether one law object can serve several instances, and `initial_tangent`
+returns the tangent D₀ of the virgin point.
+
+```{doxygenconcept} fall_n::mat::Law
+```
+
+```{doxygenconcept} fall_n::mat::LinearLaw
+```
+
+```{doxygenconcept} fall_n::mat::InelasticLaw
+```
+
+```{doxygenconcept} fall_n::mat::DrivenLaw
+```
+
+```{doxygenconcept} fall_n::mat::InjectableLaw
+```
+
+```{doxygenconcept} fall_n::mat::ShareableLaw
+```
+
+```{doxygenconcept} fall_n::mat::KinematicMeasure
+```
+
+```{doxygenconcept} fall_n::mat::ConjugateStress
+```
+
+```{doxygenconcept} fall_n::mat::ConjugatePair
+```
+
+```{doxygenfunction} fall_n::mat::initial_tangent
+```
+
+## Elastic laws and sections
+
+`LinearElastic3D` fills the 6 × 6 tangent D of an isotropic solid from E and ν, and
+`LinearElastic1D` is the uniaxial law σ = E ε. `ElasticSection3D` and `ElasticSection2D` are
+the uncoupled elastic sections of a Timoshenko beam, with six and three generalized strains,
+built from E, G, A, I_y, I_z, J and the shear correction factors. `ElasticShellSection` fills the
+8 × 8 block-diagonal tangent of a homogeneous isotropic shell from E, ν, the thickness and the
+shear correction factor {cite:p}`Oñate2013_StructuralFEM2`. `shear_modulus` returns
+G = E / (2 (1 + ν)).
+
+```{doxygenclass} fall_n::mat::LinearElastic3D
+:members:
+```
+
+```{doxygentypedef} fall_n::mat::LinearElastic1D
+```
+
+```{doxygenclass} fall_n::mat::ElasticSection3D
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::Section3DParameters
+:members:
+```
+
+```{doxygenclass} fall_n::mat::ElasticSection2D
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::Section2DParameters
+:members:
+```
+
+```{doxygenclass} fall_n::mat::ElasticShellSection
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::ShellParameters
+:members:
+```
+
+```{doxygenfunction} fall_n::mat::shear_modulus
+```
+
+## Plasticity
+
+`Plasticity` is a rate-independent small-strain plasticity law composed from a yield
+criterion, a hardening law, a flow rule, a yield function and a return algorithm, for the
+three-dimensional space and for uniaxial stress. It implements the elastic predictor, the
+plastic corrector and the consistent tangent of J₂ flow theory
+{cite:p}`SimoHughes1998_ComputationalInelasticity,SimoTaylor1985_ConsistentTangent`.
+`J2Plasticity` names the composition of `VonMises`, `LinearIsotropicHardening` and
+`AssociatedFlow`, and `J2State` its state. The return algorithms are `RadialReturn` (closed-form
+multiplier), `NewtonReturn` (Newton on the scalar consistency equation) and `ProblemReturn`
+(any local problem). `EquivalentYield` is the default yield function f = q − σ_y, and
+`ElasticTrial` and `PlasticState` carry the trial state and the internal variables.
+
+```{doxygenclass} fall_n::mat::Plasticity
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::PlasticityParameters
+:members:
+```
+
+```{doxygentypedef} fall_n::mat::J2Plasticity
+```
+
+```{doxygentypedef} fall_n::mat::J2State
+```
+
+```{doxygenstruct} fall_n::mat::VonMises
+:members:
+```
+
+```{doxygenclass} fall_n::mat::LinearIsotropicHardening
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::AssociatedFlow
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::RadialReturn
+:members:
+```
+
+```{doxygenconcept} fall_n::mat::YieldCriterion
+```
+
+```{doxygenconcept} fall_n::mat::HardeningLaw
+```
+
+```{doxygenconcept} fall_n::mat::FlowRule
+```
+
+```{doxygenconcept} fall_n::mat::ReturnMapping
+```
+
+## Local problems at a material point
+
+A law whose update needs an iterative solve states it as a `PointProblem` r(x) = 0 at one
+material point. The plastic consistency equation (`ConsistencyProblem`) and the finite-strain
+damage update (`DamageProblem`) model it. `Newton` solves such a problem with
+a linear-solve policy (`DirectSolver` by default) and a step-control policy (`FullStep` or
+`Backtracking` with the Armijo test) {cite:p}`Deuflhard2011_NewtonMethods`, and returns a
+`PointReport`. `local_solve_acceptable` tells whether the result may be used and
+`throw_failure` reports one that may not.
+
+```{doxygenconcept} fall_n::mat::PointProblem
+```
+
+```{doxygenstruct} fall_n::mat::Newton
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::PointReport
+:members:
+```
+
+## Laws of concrete
+
+`KentPark` is a uniaxial cyclic concrete law: the Kent and Park compression
+envelope with confinement, linear unloading and reloading, and a linearly softening tension
+branch {cite:p}`KentPark1971_FlexuralMembersConfinedConcrete,ParkPaulay1975_RCStructures`.
+`KoBathe3D` is the three-dimensional plastic-fracturing law of Ko and Bathe: secant fracturing
+moduli driven by the octahedral stress history, plastic flow on three surfaces and up to three
+smeared cracks {cite:p}`Ko-Bathe2026_NewConcreteMaterialModel`. Its coefficients come from
+`KoBatheSpec` through `KoBatheParameters`, in MPa, and `KoBathePlaneStress` condenses out the
+strain normal to the plane. `CyclicCrackBand3D` (rotating crack) and `FixedCrackBand3D` (up to
+three fixed crack normals) are smeared crack-band laws regularized by a band width
+{cite:p}`BazantOh1983_CrackBandConcrete,RotsBlaauwendraad1989_CrackModels`, with constants
+`CrackBandParameters`. `ShearRetention` and `retention` give the fraction β of the shear
+stiffness that a crack keeps {cite:p}`Walraven1981_AggregateInterlock`.
+
+```{doxygenclass} fall_n::mat::KentPark
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::KentParkParameters
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::KentParkState
+:members:
+```
+
+```{doxygenclass} fall_n::mat::KoBathe3D
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::KoBathe3DOptions
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::KoBatheState3D
+```
+
+```{doxygenstruct} fall_n::mat::KoBatheSpec
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::KoBatheParameters
+```
+
+```{doxygenenum} fall_n::mat::Tangent
+```
+
+```{doxygenclass} fall_n::mat::KoBathePlaneStress
+```
+
+```{doxygenclass} fall_n::mat::CyclicCrackBand3D
+```
+
+```{doxygenclass} fall_n::mat::FixedCrackBand3D
+```
+
+```{doxygenstruct} fall_n::mat::CrackBandParameters
+```
+
+```{doxygenstruct} fall_n::mat::ShearRetention
+:members:
+```
+
+```{doxygenfunction} fall_n::mat::retention
+```
+
+## Laws of steel
+
+`MenegottoPinto` is the uniaxial cyclic steel law of Menegotto and Pinto: a transition curve
+between an elastic and a hardening asymptote {cite:p}`MenegottoPinto1973_SteelHysteresis`, with
+the curvature degradation of Filippou, Popov and Bertero
+{cite:p}`hystereticDeteriorarionRC_filippou1983`, an optional isotropic hardening and the branch
+rules of OpenSees Steel02 {cite:p}`Mazzoni2006_OpenSeesManual`.
+
+```{doxygenclass} fall_n::mat::MenegottoPinto
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::MenegottoPintoParameters
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::MenegottoPintoState
+:members:
+```
+
+## Hyperelasticity and finite-strain damage
+
+A `StoredEnergy` model gives W(E), S = ∂W/∂E and ℂ = ∂²W/∂E² in the Green–Lagrange strain E:
+`SaintVenantKirchhoff` and the compressible `NeoHookean` {cite:p}`BonetWood2008,Holzapfel2000`.
+`HyperelasticRelation` puts such a model behind the law interface, with the aliases
+`SVKRelation` and `NeoHookeanRelation`. `FiniteStrainDamage` degrades S by g(d), with d driven
+by the history of a strain-based driving force {cite:p}`JirasekBazant2002_InelasticAnalysis`,
+with the aliases `NeoHookeanDamage` and `SVKDamageRelation`. The concepts `DeformationLaw` and
+`DrivenDeformationLaw` describe laws that read a `kin::Measures` directly, and `make_strain`
+builds a law's strain object from one.
+
+```{doxygenconcept} fall_n::mat::StoredEnergy
+```
+
+```{doxygenclass} fall_n::mat::SaintVenantKirchhoff
+```
+
+```{doxygenclass} fall_n::mat::NeoHookean
+```
+
+```{doxygenclass} fall_n::mat::HyperelasticRelation
+```
+
+```{doxygenclass} fall_n::mat::FiniteStrainDamage
+```
+
+```{doxygenconcept} fall_n::mat::DeformationLaw
+```
+
+```{doxygenfunction} fall_n::mat::make_strain
+```
+
+## Fiber sections
+
+`FiberSection<Space>` integrates uniaxial laws over the fibers of a cross-section under the
+plane-sections hypothesis, which gives the axial force, the bending moments and their tangent,
+and closes shear and torsion with elastic rigidities
+{cite:p}`Spacone1996_FibreBeamColumnModel,Li2013_FiberSectionTimoshenkoElementOpenSees`.
+`FiberSection3D` and `FiberSection2D` are the Timoshenko instantiations, `Fiber` is one fiber
+and `SectionReport` the summary of the last evaluation. `SectionSnapshot` is a read-only copy
+of a section for post-processing: the elastic properties of a beam or shell section and the
+state of each fiber, tagged by `FiberRole`. The builders of reinforced-concrete sections are in
+{doc}`rc`.
+
+```{doxygenclass} fall_n::mat::FiberSection
+:members:
+```
+
+```{doxygentypedef} fall_n::mat::FiberSection3D
+```
+
+```{doxygentypedef} fall_n::mat::FiberSection2D
+```
+
+```{doxygenstruct} fall_n::mat::Fiber
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::SectionSnapshot
+:members:
+```
+
+```{doxygenenum} fall_n::mat::FiberRole
+```
+
+## Instances, stress updates and state
+
+`Instance` pairs one law with the strain stored at a material point and, for a driven law, the
+committed internal variables α. Its strain storage is a policy: `LastStrain` (the default),
+`StrainHistory`, `StrainRing` or `TrialStrain`, each modeling `StrainStorage`. A stress update
+evaluates the stress, the tangent, the commit and the revert of an instance: `ElasticUpdate`
+and `InelasticUpdate` call the law directly, and `ProblemUpdate` solves a local problem.
+`fall_n::Material` holds one instance and one update. `Instance.hh` also names instances of the
+library's laws (`ElasticMaterial3D`, `J2Material3D`, `TimoshenkoMaterial3D`,
+`MindlinShellMaterial` and others).
+
+```{doxygenclass} fall_n::mat::Instance
+:members:
+```
+
+```{doxygenconcept} fall_n::mat::StressUpdate
+```
+
+```{doxygenstruct} fall_n::mat::ElasticUpdate
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::InelasticUpdate
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::ProblemUpdate
+```
+
+```{doxygenconcept} fall_n::mat::StrainStorage
+```
+
+`FieldSnapshot` is a copy of the internal fields of a material point (plastic strain, damage,
+smeared cracks, fracturing history, uniaxial concrete history), returned by value through
+`fall_n::Material` for export. `StateRef` carries a reference to the internal variables of a
+point for state injection, and `serialize` and `deserialize` write and read a trivially
+copyable state with a checked header for checkpoints. `CrackRecord` and `CrackReport` collect
+the cracks of a local model. `sample_curve` drives an instance along a prescribed strain path
+and records one `CurveSample` per strain.
+
+```{doxygenstruct} fall_n::mat::FieldSnapshot
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::StateRef
+:members:
+```
+
+```{doxygenfunction} fall_n::mat::serialize
+```
+
+```{doxygenfunction} fall_n::mat::deserialize
+```
+
+```{doxygenstruct} fall_n::mat::CrackRecord
+```
+
+```{doxygenfunction} fall_n::mat::sample_curve
+```

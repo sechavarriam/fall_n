@@ -1,0 +1,55 @@
+# Known limitations
+
+The limitations of fall_n 0.1.0, from the section "Known limitations" of the
+{doc}`../reference/changelog`, which is their authoritative list. Each entry says what does not
+work or is not verified, and what to use instead where there is an alternative.
+
+## Experimental parts
+
+These parts compile and run, and the release does not claim them as verified
+({doc}`verification`).
+
+- **Corotational continuum.** `kin::Corotational` is experimental and unverified. Each use
+  warns at compile time through `[[deprecated]]`, and `Model::setup` logs a warning for a
+  model that holds such an element. `util::set_level(util::Level::error)` silences the log
+  message.
+- **Arc length.** `solve::ArcLength` is experimental and has a minimal test.
+- **XFEM beyond small strain.** `xfem::Continuum` with a finite-strain formulation is
+  experimental.
+
+## Parts the release rejects
+
+- **Corotational shell.** The geometric stiffness of `kin::shell::Corotational` is a
+  tension-only heuristic whose units do not match the element tangent. A shell element that
+  names it fails to compile. Use `kin::shell::SmallRotation`. A consistent linearization is
+  planned for 0.2.
+- **Continuum elements in one dimension.** `elem::Continuum` with the uniaxial space
+  `mat::Uniaxial` does not compile its internal force. Its interpolation and mass work. A
+  one-dimensional model uses the truss element `elem::Truss`.
+
+## Parallel execution and storage
+
+- **One MPI rank.** A model lives on one MPI rank: the DMPlex is not distributed, and
+  `Domain::build()` throws when `PETSC_COMM_WORLD` has more than one rank. The test
+  `mesh.rank_guard_two_ranks` checks the message. Distribution is planned for 0.2. Threads
+  work inside one rank, for example the local models of a two-scale analysis with
+  `fe2::OpenMPExecutor` ({doc}`two-scales`).
+- **Coordinates.** `Domain` stores each coordinate twice.
+- **Degree-of-freedom section.** The section of the degrees of freedom spans the whole DMPlex
+  chart, cells included. This works around a defect of `PetscSectionSetConstraintIndices` in
+  PETSc up to 3.24, which indexes its storage with the point instead of its offset from the
+  start of the chart.
+
+## Two-scale analysis
+
+- **Section tangent.** The section tangent that a continuum local model returns to the macro
+  scale is the condensed stiffness in chord coordinates (face B relative to face A, over the
+  span length). It is not the derivative of the section forces with respect to the
+  Timoshenko section strains. It changes the iteration path of two-way FE², and in the
+  elastic case not the converged solution ({doc}`two-scales`).
+
+## Output
+
+- **Yield ratio of the bars.** The yield ratio of the reinforcement in the VTK output of the
+  continuum local models divides |σ| by a fixed 420. It is a yield ratio only for
+  f_y = 420 MPa with stresses in MPa ({doc}`../reference/units`).

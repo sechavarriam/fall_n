@@ -18,7 +18,7 @@ material and its formulation are fixed when a `Model<...>` is instantiated.
 
 Express contracts as **C++20/23 concepts** and resolve polymorphism at compile
 time. An element models `FiniteElement`, a law models `ConstitutiveRelation`, a
-rule models `QuadratureStrategy`, and so on (see {doc}`../api`). Templates are
+rule models `QuadratureStrategy`, and so on (see {doc}`../reference/api/index`). Templates are
 constrained by these concepts, so a mismatch is a readable compile error at the
 point of use, not a link error or a runtime abort.
 
