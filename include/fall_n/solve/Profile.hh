@@ -974,7 +974,7 @@ inline PetscErrorCode restore_asm_options(PC pc) noexcept
 /// \param profile      profile whose linear part is written
 /// \param prefix_head  options prefix in front of the prefix of the profile; empty for none
 /// \throws petsc::Error when a PETSc call fails
-inline void write_linear_solver_profile(KSP ksp,
+inline void write_linear_profile(KSP ksp,
                                         const Profile& profile,
                                         std::string_view prefix_head)
 {
@@ -1074,7 +1074,7 @@ inline void write_linear_solver_profile(KSP ksp,
 ///
 /// \param ksp  linear solver that received a profile; not owned
 /// \throws petsc::Error when a PETSc call fails
-inline void apply_user_options_to_subdomains(KSP ksp)
+inline void allow_subdomain_options(KSP ksp)
 {
     PC pc{nullptr};
     FALL_N_PETSC_CHECK(KSPGetPC(ksp, &pc));
@@ -1093,7 +1093,7 @@ inline void apply_user_options_to_subdomains(KSP ksp)
 /// \throws petsc::Error when a PETSc call fails
 inline void apply_user_options(KSP ksp)
 {
-    apply_user_options_to_subdomains(ksp);
+    allow_subdomain_options(ksp);
     FALL_N_PETSC_CHECK(KSPSetFromOptions(ksp));
 }
 
@@ -1109,7 +1109,7 @@ inline void apply_user_options(SNES snes)
 {
     KSP ksp{nullptr};
     FALL_N_PETSC_CHECK(SNESGetKSP(snes, &ksp));
-    apply_user_options_to_subdomains(ksp);
+    allow_subdomain_options(ksp);
     FALL_N_PETSC_CHECK(SNESSetFromOptions(snes));
 }
 
@@ -1120,7 +1120,7 @@ namespace fall_n {
 /// Writes the linear part of a profile into a KSP and its PC.
 ///
 /// The options prefix of the KSP becomes the prefix of the profile (cleared when empty); the
-/// rest is solve::detail::write_linear_solver_profile, which lists the order and writes the
+/// rest is solve::detail::write_linear_profile, which lists the order and writes the
 /// ASM subdomain settings into the subdomain solvers. It does not set the operators and does
 /// not read the options database; KSPSetFromOptions after it lets the options of the user win
 /// over the profile.
@@ -1131,7 +1131,7 @@ namespace fall_n {
 inline void write_profile(KSP ksp,
                                         const solve::Profile& profile)
 {
-    solve::detail::write_linear_solver_profile(ksp, profile, {});
+    solve::detail::write_linear_profile(ksp, profile, {});
 }
 
 /// Writes a whole profile into a SNES: method, tolerances, lags, linear solver, line search.
@@ -1139,7 +1139,7 @@ inline void write_profile(KSP ksp,
 /// In order: SNESSetType with resolved_method(); SNESSetTolerances with atol, rtol,
 /// step_rtol, max_iter and max_evals; SNESSetDivergenceTolerance with dtol; the
 /// preconditioner and Jacobian lags when not zero; the linear part on the KSP of the SNES
-/// (solve::detail::write_linear_solver_profile), whose options prefix becomes the prefix of
+/// (solve::detail::write_linear_profile), whose options prefix becomes the prefix of
 /// the SNES followed by the prefix of the profile; and the line-search type when
 /// resolved_line_search() is not empty. It does not read the options database: the values
 /// written replace those that the options database gave the SNES before, and
@@ -1180,7 +1180,7 @@ inline void write_profile(SNES snes,
     FALL_N_PETSC_CHECK(SNESGetOptionsPrefix(snes, &snes_prefix));
     KSP ksp{nullptr};
     FALL_N_PETSC_CHECK(SNESGetKSP(snes, &ksp));
-    solve::detail::write_linear_solver_profile(
+    solve::detail::write_linear_profile(
         ksp, profile, snes_prefix != nullptr ? std::string_view{snes_prefix}
                                              : std::string_view{});
 

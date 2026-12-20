@@ -466,7 +466,7 @@ private:
         const std::string predictor_prefix =
             std::string{snes_prefix != nullptr ? snes_prefix : ""} +
             std::string{solve::predictor_options_prefix};
-        solve::detail::write_linear_solver_profile(
+        solve::detail::write_linear_profile(
             ksp_pred_.get(), profile, predictor_prefix);
         if (primary) {
             solve::detail::apply_user_options(ksp_pred_.get());
