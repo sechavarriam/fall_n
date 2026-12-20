@@ -14,6 +14,20 @@ Modes
   --csv FILE   write every finding as CSV
   --write-debt write tools/naming/debt.csv (findings on private members and locals)
 
+Scope by path
+  - The vendored third-party files (VENDORED) are not read.
+  - GLOBAL and N22 hold under include/ only: tests and examples are user code, with their
+    helpers at global scope, in anonymous namespaces or in the test namespaces.
+  - Under tests/, the doctest-style assertion macros (CHECK_*, REQUIRE_*) keep their names,
+    and the test namespaces fall_n::test and fall_n_test are accepted (N1).
+  - A file under tests/<ns>/, and an example or a test outside the namespace directories
+    (tests/api) that names <ns>, may use the vocabulary bound to namespace <ns>: `local` in
+    tests/fe2/, a backend word in tests/petsc/.
+  - An explicit instantiation (`template class X<A>;`) and a specialization of a std
+    template (`struct std::formatter<T>`) declare no name.
+  - Notation symbols (NOTATION_SYMBOLS, rule N13) are names, not constants or variables in
+    the wrong case.
+
 Usage
   py -3.12 tools/naming/check.py [--root DIR] [--paths src tests ...] [--csv out.csv]
 """
@@ -52,6 +66,27 @@ STIFFNESS = re.compile(r"(?:(?<=_)|^)K(?:_(?:T|0|e|sig))?(?=_|$)")
 STIFFNESS_WORDS = {("K", "T"), ("K", "0"), ("K", "e"), ("K", "sig")}
 # D24: a parameter that only selects a constitutive space is Space, not a policy
 SPACE_PARAMS = {"MaterialPolicy", "BeamPolicy", "ShellPolicy"}
+# N13: symbols of the notation page (docs/reference/notation.md) and of the laws, which code
+# writes as the literature does; the stiffness symbols of N33 are read by STIFFNESS
+NOTATION_SYMBOLS = frozenset({
+    "xi", "eta", "zeta", "N", "dN", "dNdX", "J", "detJ", "w", "dV", "u", "u_e", "du",
+    "F", "detF", "C", "E_gl", "eps", "B", "B_nl", "sigma", "S", "P", "tau", "D",
+    "E", "nu", "G", "lam", "mu", "rho", "fc", "fy", "Ec", "Es", "sigma_o", "tau_o",
+    "alpha", "dgamma", "d", "delta_n", "delta_t", "M", "f_int", "f_ext", "r", "R",
+    "t", "dt", "beta", "gamma", "alpha_m", "alpha_f", "omega", "gp", "n_gp",
+    "R0",                                   # Menegotto-Pinto curvature parameter R_0
+})
+
+# Third-party files kept in the tree as they were released; no tool checks or rewrites them.
+VENDORED = frozenset({
+    "tests/support/doctest.h",
+})
+LIBRARY_ROOT = "include/"
+TESTS_ROOT = "tests/"
+# the doctest-style assertion macros of tests/support/check.hh keep the doctest spelling
+TEST_ASSERTION_MACRO = re.compile(r"^(CHECK|REQUIRE)_")
+# namespaces of the test helpers: fall_n::test (tests/support) and fall_n_test (compile checks)
+TEST_NAMESPACES = {"test", "fall_n_test"}
 
 CPP_KEYWORDS = set("""alignas alignof and and_eq asm auto bitand bitor bool break case catch char
 char8_t char16_t char32_t class compl concept const consteval constexpr constinit const_cast
@@ -192,6 +227,12 @@ class Scanner:
                 i = j
                 continue
             if tok in ("class", "struct", "union"):
+                if i > 0 and t[i - 1][0] == "template":
+                    i += 1                              # `template class X<A>;` instantiates
+                    continue
+                # a specialization of a std template (`struct std::formatter<T>`) opens a
+                # class and declares no name of fall_n
+                std_specialization = nxt == "std" and i + 2 < n and t[i + 2][0] == "::"
                 name, j = self.type_name(i + 1)
                 if name and t[i - 1][0] != "enum":
                     # definition or forward declaration; parentheses inside the template
@@ -199,7 +240,7 @@ class Scanner:
                     # skipped, elsewhere they end the search
                     k = self.class_head_end(j)
                     if k < n and t[k][0] in "{;":
-                        if t[i - 1][0] != "friend":
+                        if t[i - 1][0] != "friend" and not std_specialization:
                             self.decls.append(("type", name, line, self.scope_name(frames)))
                         if t[k][0] == "{":
                             pending = ("class", name)
@@ -488,26 +529,55 @@ def snake(name: str) -> bool:
     return bool(SNAKE.match(STIFFNESS.sub("k", name)))
 
 
-def check(kind: str, name: str, scope: str):
-    """Yield (rule, detail) for one declaration."""
+def symbol(name: str) -> bool:
+    """True for a notation symbol (N13) or a stiffness symbol (N33)."""
+    return name in NOTATION_SYMBOLS or bool(STIFFNESS.fullmatch(name))
+
+
+def path_namespaces(rel: str, text: str) -> frozenset[str]:
+    """Namespaces whose bound vocabulary a file may use without being inside them: a file
+    under tests/<ns>/ reads as namespace <ns>; an example, and a test outside the namespace
+    directories (tests/api), read as every namespace of the closed list that they name
+    (`fe2::`, `fall_n::fe2`, `<fall_n/fe2/...>`)."""
+    parts = rel.split("/")
+    if parts[0] == "tests" and len(parts) > 2 and parts[1] in NAMESPACES:
+        return frozenset({parts[1]})
+    if parts[0] in ("tests", "examples"):
+        named = set(re.findall(r"(?<![\w:])([a-z][a-z0-9]*)::", text))
+        named |= set(re.findall(r"\bfall_n(?:::|/)([a-z][a-z0-9]*)", text))
+        return frozenset(named & NAMESPACES)
+    return frozenset()
+
+
+def check(kind: str, name: str, scope: str, path: str, context=frozenset()):
+    """Yield (rule, detail) for one declaration of the file `path` (relative to the root);
+    `context` holds the namespaces whose vocabulary the file may use (path_namespaces)."""
     words = split_words(name)
     lower = [w.lower() for w in words]
     hard, soft = LIMITS.get(kind, (24, 24))
     numeric = kind in ("local", "field", "function", "private_field") and \
         NUMERIC_SYMBOL.match(name.rstrip("_")) and not snake(name)
+    library = path.startswith(LIBRARY_ROOT)
+    in_tests = path.startswith(TESTS_ROOT)
 
     if kind == "namespace":
-        if name not in NAMESPACES | SUBNAMESPACES | {"fall_n"}:
+        allowed = NAMESPACES | SUBNAMESPACES | {"fall_n"}
+        if in_tests:
+            allowed = allowed | TEST_NAMESPACES
+        if name not in allowed:
             yield "N1", "namespace outside the closed list"
         return
     if kind == "macro":
+        if in_tests and TEST_ASSERTION_MACRO.match(name):
+            return                                   # doctest-style assertion of the tests
         if re.search(r"_(HH|H|HPP)_?$", name):
             yield "N21", "include guard; use #pragma once"
-        elif not name.startswith("FALL_N_"):
+        elif library and not name.startswith("FALL_N_"):
             yield "N22", "macro without FALL_N_ prefix"
         return
 
-    if scope == "(global)" and kind in ("type", "enum", "concept", "alias", "global"):
+    if library and scope == "(global)" and \
+            kind in ("type", "enum", "concept", "alias", "global"):
         yield "GLOBAL", "declared outside namespace fall_n"
     if len(name) > hard:
         yield "LEN", f"{len(name)} > {hard}"
@@ -530,7 +600,8 @@ def check(kind: str, name: str, scope: str):
         yield "VOCAB", "use " + ",".join(retired)
     if name in RESERVED:
         yield "N24", "reserved name"
-    if kind in ("type", "enum", "concept", "alias") and "local" in lower and "fe2" not in scope:
+    if kind in ("type", "enum", "concept", "alias") and "local" in lower and \
+            "fe2" not in scope and "fe2" not in context:
         yield "VOCAB", "local names the fine-scale model, only inside fe2"
 
     if kind in ("type", "enum", "concept", "alias"):
@@ -560,19 +631,21 @@ def check(kind: str, name: str, scope: str):
             yield "CASE", "functions are snake_case"
         if name.startswith("get_"):
             yield "N9", "accessor with get_"
-        parts = set(scope.split("::"))
+        parts = set(scope.split("::")) | set(context)
         if "petsc" not in parts and (set(lower) & BACKEND_WORDS) - parts:
             yield "N7", "backend name in a function name"
     elif kind in ("field", "enumerator", "global"):
-        if not snake(name) and not (numeric and kind == "field"):
+        if not snake(name) and not (numeric and kind == "field") and \
+                not (symbol(name) and kind != "enumerator"):
             yield "CASE", f"{kind}s are snake_case"
     elif kind == "private_field":
         if not snake(name) and not numeric:
             yield "CASE", "private fields are snake_case with a trailing underscore"
     elif kind == "constant":
-        if re.match(r"^k[A-Z]", name) or re.match(r"^[A-Z][A-Z0-9_]+$", name):
+        if not symbol(name) and \
+                (re.match(r"^k[A-Z]", name) or re.match(r"^[A-Z][A-Z0-9_]+$", name)):
             yield "N15", "constants are snake_case without k or CAPS"
-    elif kind == "local" and not numeric:
+    elif kind == "local" and not numeric and not symbol(name):
         if not snake(name):
             yield "CASE", "locals are snake_case or a notation symbol"
 
@@ -615,7 +688,8 @@ def main(argv=None) -> int:
             if (root / d).is_dir():
                 files += sorted((root / d).rglob("*"))
     files = [f for f in files if f.suffix in (".hh", ".h", ".hpp", ".cpp", ".cc")
-             and not any(x in f.as_posix() for x in ["/build", "/_deps/"] + args.exclude)]
+             and not any(x in f.as_posix() for x in ["/build", "/_deps/"] + args.exclude)
+             and f.relative_to(root).as_posix() not in VENDORED]
 
     exc_path = root / "tools/naming/exceptions.toml"
     exceptions = []
@@ -649,13 +723,14 @@ def main(argv=None) -> int:
         tokens, macros = lex(text)
         sc = Scanner(rel, tokens, macros)
         sc.scan()
+        context = path_namespaces(rel, text)
         for kind, name, line, scope in sc.decls:
             key = (rel, kind, name, scope)
             if key in seen:
                 continue
             seen.add(key)
             decl_count[kind] += 1
-            for rule, detail in check(kind, name, scope):
+            for rule, detail in check(kind, name, scope, rel, context):
                 if excused(kind, name, scope, rule, rel):
                     continue
                 findings.append(Finding(rel, line, kind, name, scope, rule, detail))

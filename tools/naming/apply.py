@@ -60,7 +60,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from check import CPP_KEYWORDS, NAMESPACES, SUBNAMESPACES  # noqa: E402
+from check import CPP_KEYWORDS, NAMESPACES, SUBNAMESPACES, VENDORED  # noqa: E402
 # namespaces a member name can coincide with: `mesh::Cell` names the namespace
 QUALIFIER_NAMESPACES = frozenset(NAMESPACES) | frozenset(SUBNAMESPACES)
 
@@ -1381,10 +1381,6 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
 
 DEFAULT_PATHS = ["src", "include", "tests", "examples", "bench", "perf", "tools"]
 SOURCE_SUFFIXES = (".hh", ".h", ".hpp", ".cpp", ".cc")
-
-
-# Third-party files kept in the tree as they were released; no tool rewrites them.
-VENDORED = frozenset({"tests/support/doctest.h"})
 
 
 def source_files(root: pathlib.Path, paths=None) -> list[pathlib.Path]:

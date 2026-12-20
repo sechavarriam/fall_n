@@ -49,7 +49,7 @@ jobs:
         run: python tools/lint/no_direct_print.py
 
       - name: Naming rules (report)
-        run: python tools/naming/check.py
+        run: python tools/naming/check.py --paths include tests examples
 
       - name: Comment rules (report)
         run: python tools/lint/comments.py
