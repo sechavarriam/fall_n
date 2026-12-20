@@ -1,6 +1,6 @@
 # ADR 0012 — Warnings are errors by default, with an escape hatch
 
-**Status:** accepted
+**Status:** superseded by {doc}`0015-conventions-of-v0-1-0`
 
 ## Context
 

@@ -1,6 +1,6 @@
 # ADR 0013 — A curated Breathe API reference, not a flat symbol dump
 
-**Status:** accepted
+**Status:** superseded by {doc}`0015-conventions-of-v0-1-0`
 
 ## Context
 

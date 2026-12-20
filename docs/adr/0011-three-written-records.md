@@ -1,9 +1,9 @@
 # ADR 0011 — Keep three separate written records
 
-**Status:** accepted; amended 2026-12-11. The development log (`doc/`) and
-`CHANGELOG.md` were removed from the public history before the first release
-and are kept in the author's archive (see `docs/history.md`). Only the third
-record, this site, remains in the repository.
+**Status:** superseded by {doc}`0015-conventions-of-v0-1-0`. Before that, an
+amendment of 2026-12-11 recorded that the development log (`doc/`) and the
+former `CHANGELOG.md` were removed from the public history before the first
+release and are kept in the author's archive (see `docs/history.md`).
 
 ## Context
 

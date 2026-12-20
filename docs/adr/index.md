@@ -41,4 +41,5 @@ to the toctree below.
 0012-warnings-as-errors
 0013-curated-api-reference
 0014-admissibility-as-interface-concepts
+0015-conventions-of-v0-1-0
 ```

@@ -1,6 +1,7 @@
 # ADR 0001 — Concepts over inheritance for polymorphism
 
-**Status:** accepted
+**Status:** accepted; amended by {doc}`0015-conventions-of-v0-1-0`, which allows CRTP for
+static mixins that inject operations into strong types
 
 ## Context
 
