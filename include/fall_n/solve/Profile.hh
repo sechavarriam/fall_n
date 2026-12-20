@@ -814,12 +814,28 @@ inline constexpr const char* asm_settings_name = "fall_n_asm_subdomain_settings"
 inline constexpr const char* asm_configured_name = "fall_n_asm_subdomain_configured";
 
 #if PETSC_VERSION_GE(3, 23, 0)
+/// Parameter type of a function of type F.
+template <class F>
+struct FirstParameter;
+
+template <class R, class A>
+struct FirstParameter<R(A)> {
+    using type = A;
+};
+
+/// Parameter of PetscCtxDestroyFn, the address of the context pointer. PETSc 3.23 and 3.24
+/// declare it `void**`. From 3.25 on it is `PetscCtxRt`, a `void*` that holds the same address.
+using DestroyArgument = typename FirstParameter<PetscCtxDestroyFn>::type;
+
 /// Deletes the AsmSubdomainSettings that a container holds, when its PC is destroyed or the
 /// settings are removed.
-inline PetscErrorCode destroy_asm_settings(void** context) noexcept
+///
+/// \param context  address of the pointer to the settings, which is set to null
+inline PetscErrorCode destroy_asm_settings(DestroyArgument context) noexcept
 {
-    delete static_cast<AsmSubdomainSettings*>(*context);
-    *context = nullptr;
+    void** slot = static_cast<void**>(context);
+    delete static_cast<AsmSubdomainSettings*>(*slot);
+    *slot = nullptr;
     return PETSC_SUCCESS;
 }
 #else
@@ -839,10 +855,12 @@ inline PetscErrorCode destroy_asm_settings(void* context) noexcept
 /// \throws petsc::Error when a PETSc call fails
 [[nodiscard]] inline AsmSubdomainSettings* asm_settings(PC pc)
 {
-    AsmSubdomainSettings* settings{nullptr};
+    // A void* to query into: PETSc 3.22 takes a void**, which a pointer to a typed pointer
+    // does not convert to.
+    void* settings{nullptr};
     FALL_N_PETSC_CHECK(PetscObjectContainerQuery(
         reinterpret_cast<PetscObject>(pc), asm_settings_name, &settings));
-    return settings;
+    return static_cast<AsmSubdomainSettings*>(settings);
 }
 
 /// Writes the AsmSubdomainSettings of a PCASM preconditioner into the subdomain solvers that it
@@ -861,9 +879,10 @@ inline PetscErrorCode destroy_asm_settings(void* context) noexcept
 inline PetscErrorCode write_asm_subdomains(PC pc, bool options_read_after) noexcept
 {
     PetscFunctionBeginUser;
-    AsmSubdomainSettings* settings{nullptr};
+    void* held{nullptr};
     PetscCall(PetscObjectContainerQuery(
-        reinterpret_cast<PetscObject>(pc), asm_settings_name, &settings));
+        reinterpret_cast<PetscObject>(pc), asm_settings_name, &held));
+    auto* settings = static_cast<AsmSubdomainSettings*>(held);
     PetscBool is_asm{PETSC_FALSE};
     PetscCall(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc), PCASM, &is_asm));
     if (settings == nullptr || !is_asm) {
