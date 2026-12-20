@@ -178,7 +178,8 @@ namespace fall_n::rc {
 /// \param make_confined       called once per core fiber
 /// \param make_steel          called once per bar
 /// \return the fibers, in the order of place_fibers(s)
-/// \throws std::invalid_argument from make_patches or place_bars
+/// \throws fall_n::Error of kind input from make_patches, and of kind unsupported from
+///         place_bars
 template <typename UnconfinedFactory,
           typename ConfinedFactory,
           typename SteelFactory>
@@ -227,8 +228,8 @@ make_fibers(const ColumnSpec& s,
 ///
 /// \param s  column section, stresses in MPa
 /// \return the section law with the inelastic update, with virgin fiber histories
-/// \throws std::invalid_argument if a count of s.grid is not positive or s.num_bars is neither
-///         8 nor 12
+/// \throws fall_n::Error of kind input if a count of s.grid is not positive, and of kind
+///         unsupported if s.num_bars is neither 8 nor 12
 inline Material<mat::Timoshenko3D>
 make_section(const ColumnSpec& s) {
     const double Ec = kent_park_modulus(s.fpc);
@@ -277,8 +278,8 @@ make_section(const ColumnSpec& s) {
 ///
 /// \param s  column section, stresses in MPa
 /// \return the section law
-/// \throws std::invalid_argument if a count of s.grid is not positive or s.num_bars is neither
-///         8 nor 12
+/// \throws fall_n::Error of kind input if a count of s.grid is not positive, and of kind
+///         unsupported if s.num_bars is neither 8 nor 12
 inline Material<mat::Timoshenko3D>
 make_elastic_section(const ColumnSpec& s) {
     const double Ec = kent_park_modulus(s.fpc);

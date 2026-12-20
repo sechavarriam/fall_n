@@ -4,9 +4,9 @@
 // f'c = 25 MPa gives √f'c = 5, and w_c = 2304 kg/m³ = 48² gives w_c^1.5 = 110 592, so every
 // expected value below is a product of exact numbers.
 
+#include "check.hh"
 #include "doctest.h"
 
-#include <stdexcept>
 
 #include <fall_n/rc/modulus.hh>
 
@@ -58,19 +58,21 @@ TEST_CASE("bar_modulus_MPa is the 200 000 MPa of ACI 318-19 and NSR-10 C.8.5.2")
 
 TEST_CASE("arguments outside their range throw")
 {
-    CHECK_THROWS_AS((void)aci_modulus(0.0), std::invalid_argument);
-    CHECK_THROWS_AS((void)aci_modulus(-28.0), std::invalid_argument);
-    CHECK_THROWS_AS((void)nsr10_modulus(0.0, Aggregate::igneous), std::invalid_argument);
+    CHECK_THROWS_KIND((void)aci_modulus(0.0), fall_n::ErrorKind::input);
+    CHECK_THROWS_KIND((void)aci_modulus(-28.0), fall_n::ErrorKind::input);
+    CHECK_THROWS_KIND((void)nsr10_modulus(0.0, Aggregate::igneous), fall_n::ErrorKind::input);
 
     // the code expression holds up to 2560 kg/m³, the NSR-10 correlation up to 2460
     CHECK_NOTHROW((void)aci_modulus(fc, 2500.0));
-    CHECK_THROWS_AS((void)nsr10_modulus(fc, 2500.0, Aggregate::metamorphic), std::invalid_argument);
-    CHECK_THROWS_AS((void)aci_modulus(fc, 1400.0), std::invalid_argument);
-    CHECK_THROWS_AS((void)aci_modulus(fc, 2600.0), std::invalid_argument);
+    CHECK_THROWS_KIND((void)nsr10_modulus(fc, 2500.0, Aggregate::metamorphic),
+                      fall_n::ErrorKind::input);
+    CHECK_THROWS_KIND((void)aci_modulus(fc, 1400.0), fall_n::ErrorKind::input);
+    CHECK_THROWS_KIND((void)aci_modulus(fc, 2600.0), fall_n::ErrorKind::input);
 
     // a strength and a unit mass passed in the wrong order are caught by the ranges
-    CHECK_THROWS_AS((void)aci_modulus(2400.0, 28.0), std::invalid_argument);
-    CHECK_THROWS_AS((void)nsr10_modulus(2400.0, 28.0, Aggregate::unspecified), std::invalid_argument);
+    CHECK_THROWS_KIND((void)aci_modulus(2400.0, 28.0), fall_n::ErrorKind::input);
+    CHECK_THROWS_KIND((void)nsr10_modulus(2400.0, 28.0, Aggregate::unspecified),
+                      fall_n::ErrorKind::input);
 }
 
 TEST_CASE("Aggregate has a label for every enumerator")

@@ -8,12 +8,12 @@
 /// [KentPark1971_FlexuralMembersConfinedConcrete], steel after
 /// [MenegottoPinto1973_SteelHysteresis].
 
+#include <fall_n/Error.hh>
 #include <fall_n/rc/SectionProperties.hh>
 #include <fall_n/util/Label.hh>
 
 #include <array>
 #include <cstddef>
-#include <stdexcept>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -235,13 +235,14 @@ struct FiberRecord {
 ///
 /// \param s  column section
 /// \return the patches in the order bottom, top, left and right cover, then the core
-/// \throws std::invalid_argument if a subdivision count of s.grid is not positive
+/// \throws fall_n::Error of kind input if a subdivision count of s.grid is not positive
 [[nodiscard]] inline auto
 make_patches(const ColumnSpec& s)
 {
     if (!is_valid_rc_column_section_mesh(s.grid)) {
-        throw std::invalid_argument(
-            "RC column section mesh requires strictly positive subdivisions.");
+        throw Error{ErrorKind::input,
+            "fall_n::rc::make_patches: RC column section mesh requires strictly positive "
+            "subdivisions."};
     }
 
     const double y_edge = 0.5 * s.b;
@@ -342,7 +343,7 @@ bar_area(const ColumnSpec& s) noexcept
 ///
 /// \param s  column section
 /// \return the positions [L]
-/// \throws std::invalid_argument if s.num_bars is neither 8 nor 12
+/// \throws fall_n::Error of kind unsupported if s.num_bars is neither 8 nor 12
 [[nodiscard]] inline std::vector<std::pair<double, double>>
 place_bars(const ColumnSpec& s)
 {
@@ -365,8 +366,8 @@ place_bars(const ColumnSpec& s)
             { y_bar, -z_mid}, { y_bar,  z_mid},
         };
     }
-    throw std::invalid_argument(
-        "RC column longitudinal bar layout supports 8 or 12 bars.");
+    throw Error{ErrorKind::unsupported,
+        "fall_n::rc::place_bars: RC column longitudinal bar layout supports 8 or 12 bars."};
 }
 
 /// Number of fibers of the default section, 84 concrete fibers of FiberGrid{} and 8 bars [-].
@@ -409,7 +410,8 @@ num_fibers(const ColumnSpec& s) noexcept
 ///
 /// \param s  column section
 /// \return the records, with id equal to the position in the vector
-/// \throws std::invalid_argument from make_patches or place_bars
+/// \throws fall_n::Error of kind input from make_patches, and of kind unsupported from
+///         place_bars
 [[nodiscard]] inline std::vector<FiberRecord>
 place_fibers(const ColumnSpec& s)
 {
@@ -552,7 +554,7 @@ to_rc_column_section_spec(const ReducedRCColumnReferenceSpec& spec) noexcept
 ///
 /// \param spec  reference column, reference_column by default
 /// \return bar count, bar areas, gross area b h and steel ratio
-/// \throws std::invalid_argument if spec.num_bars is neither 8 nor 12
+/// \throws fall_n::Error of kind unsupported if spec.num_bars is neither 8 nor 12
 [[nodiscard]] inline SteelArea
 steel_area(
     const ReducedRCColumnReferenceSpec& spec =

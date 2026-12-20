@@ -11,10 +11,10 @@
 
 #include <array>
 #include <cmath>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 
+#include <fall_n/Error.hh>
 #include <fall_n/util/Label.hh>
 
 namespace fall_n::rc {
@@ -53,21 +53,24 @@ inline constexpr double bar_modulus_MPa = 200'000.0;
 
 namespace detail {
 
-/// Throws unless f'c is positive and finite. `who` names the caller in the message.
+/// Throws a fall_n::Error of kind input unless f'c is positive and finite. `who` names the
+/// caller in the message.
 inline void check_strength(double fc_MPa, std::string_view who)
 {
     if (!(fc_MPa > 0.0) || !std::isfinite(fc_MPa))
-        throw std::invalid_argument(std::string{who} + ": f'c must be positive and finite, "
-                                    "in MPa; got " + std::to_string(fc_MPa));
+        throw Error{ErrorKind::input,
+            std::string{who} + ": f'c must be positive and finite, in MPa; got "
+            + std::to_string(fc_MPa)};
 }
 
-/// Throws unless the unit mass w_c lies in [lo, hi] kg/m³, the range of the expression.
+/// Throws a fall_n::Error of kind input unless the unit mass w_c lies in [lo, hi] kg/m³, the
+/// range of the expression.
 inline void check_unit_mass(double wc_kg_m3, double lo, double hi, std::string_view who)
 {
     if (!(wc_kg_m3 >= lo && wc_kg_m3 <= hi))
-        throw std::invalid_argument(std::string{who} + ": unit mass w_c must lie in ["
-                                    + std::to_string(lo) + ", " + std::to_string(hi)
-                                    + "] kg/m^3; got " + std::to_string(wc_kg_m3));
+        throw Error{ErrorKind::input,
+            std::string{who} + ": unit mass w_c must lie in [" + std::to_string(lo) + ", "
+            + std::to_string(hi) + "] kg/m^3; got " + std::to_string(wc_kg_m3)};
 }
 
 /// Coefficients of the NSR-10 commentary CR8.5.1 for one aggregate origin: `k` multiplies
@@ -100,10 +103,10 @@ struct NsrCoefficients {
 ///
 /// \param fc_MPa  specified compressive strength f'c [MPa], positive
 /// \return E_c [MPa]
-/// \throws std::invalid_argument if fc_MPa is not positive and finite
+/// \throws fall_n::Error of kind input if fc_MPa is not positive and finite
 [[nodiscard]] inline double aci_modulus(double fc_MPa)
 {
-    detail::check_strength(fc_MPa, "rc::aci_modulus");
+    detail::check_strength(fc_MPa, "fall_n::rc::aci_modulus");
     return 4700.0 * std::sqrt(fc_MPa);
 }
 
@@ -115,11 +118,11 @@ struct NsrCoefficients {
 /// \param fc_MPa    specified compressive strength f'c [MPa], positive
 /// \param wc_kg_m3  unit mass of the concrete w_c [kg/m³], in [1440, 2560]
 /// \return E_c [MPa]
-/// \throws std::invalid_argument if an argument is outside its range
+/// \throws fall_n::Error of kind input if an argument is outside its range
 [[nodiscard]] inline double aci_modulus(double fc_MPa, double wc_kg_m3)
 {
-    detail::check_strength(fc_MPa, "rc::aci_modulus");
-    detail::check_unit_mass(wc_kg_m3, 1440.0, 2560.0, "rc::aci_modulus");
+    detail::check_strength(fc_MPa, "fall_n::rc::aci_modulus");
+    detail::check_unit_mass(wc_kg_m3, 1440.0, 2560.0, "fall_n::rc::aci_modulus");
     return wc_kg_m3 * std::sqrt(wc_kg_m3) * 0.043 * std::sqrt(fc_MPa);
 }
 
@@ -133,10 +136,10 @@ struct NsrCoefficients {
 /// \param fc_MPa     specified compressive strength f'c [MPa], positive
 /// \param aggregate  geological origin of the coarse aggregate
 /// \return E_c [MPa]
-/// \throws std::invalid_argument if fc_MPa is not positive and finite
+/// \throws fall_n::Error of kind input if fc_MPa is not positive and finite
 [[nodiscard]] inline double nsr10_modulus(double fc_MPa, Aggregate aggregate)
 {
-    detail::check_strength(fc_MPa, "rc::nsr10_modulus");
+    detail::check_strength(fc_MPa, "fall_n::rc::nsr10_modulus");
     return detail::nsr10_coefficients(aggregate).k * std::sqrt(fc_MPa);
 }
 
@@ -152,11 +155,11 @@ struct NsrCoefficients {
 /// \param wc_kg_m3   unit mass of the concrete w_c [kg/m³], in [1440, 2460]
 /// \param aggregate  geological origin of the coarse aggregate
 /// \return E_c [MPa]
-/// \throws std::invalid_argument if an argument is outside its range
+/// \throws fall_n::Error of kind input if an argument is outside its range
 [[nodiscard]] inline double nsr10_modulus(double fc_MPa, double wc_kg_m3, Aggregate aggregate)
 {
-    detail::check_strength(fc_MPa, "rc::nsr10_modulus");
-    detail::check_unit_mass(wc_kg_m3, 1440.0, 2460.0, "rc::nsr10_modulus");
+    detail::check_strength(fc_MPa, "fall_n::rc::nsr10_modulus");
+    detail::check_unit_mass(wc_kg_m3, 1440.0, 2460.0, "fall_n::rc::nsr10_modulus");
     return wc_kg_m3 * std::sqrt(wc_kg_m3) * detail::nsr10_coefficients(aggregate).k_w
          * std::sqrt(fc_MPa);
 }

@@ -11,7 +11,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -19,6 +18,7 @@
 
 #include <petsc.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/mesh/box.hh>
 
 namespace fall_n::rc {
@@ -122,8 +122,8 @@ namespace fall_n::rc::detail {
 /// \param hex_order      kind of hexahedral host cell
 /// \param interpolation  requested degree
 /// \return 2 or 3 [-]
-/// \throws std::invalid_argument if quadratic is requested on a hex8 host, or for a value
-///         outside the enumerators
+/// \throws fall_n::Error of kind unsupported if quadratic is requested on a hex8 host, and of
+///         kind input for a value outside the enumerators
 [[nodiscard]] inline std::size_t num_bar_nodes(
     mesh::Hex hex_order,
     BarDegree interpolation)
@@ -137,13 +137,14 @@ namespace fall_n::rc::detail {
             return 2u;
         case BarDegree::quadratic:
             if (hex_order == mesh::Hex::hex8) {
-                throw std::invalid_argument(
-                    "Three-node embedded rebar interpolation requires a "
-                    "quadratic host mesh.");
+                throw Error{ErrorKind::unsupported,
+                    "fall_n::rc::make_reinforced_box: Three-node embedded rebar interpolation "
+                    "requires a quadratic host mesh."};
             }
             return 3u;
     }
-    throw std::invalid_argument("Unsupported rebar line interpolation.");
+    throw Error{ErrorKind::input,
+        "fall_n::rc::make_reinforced_box: Unsupported rebar line interpolation."};
 }
 
 }  // namespace fall_n::rc::detail
@@ -213,7 +214,7 @@ inline std::array<double, 3> prismatic_local_to_global(
 /// \param node_id          node id stored in the result
 /// \param local            local coordinates (x, y, z) of the node [L]
 /// \return the embedding of the node
-/// \throws std::invalid_argument if a level vector has fewer than two values
+/// \throws fall_n::Error of kind input if a level vector has fewer than two values
 inline Embedding embed_point(
     const std::vector<double>& x_corner_levels,
     const std::vector<double>& y_corner_levels,
@@ -253,9 +254,9 @@ inline Embedding embed_point(
 /// \param rebar_line_interpolation  degree of the bar cells
 /// \param embedded_rebar            embedded paths, none by default
 /// \return the built domain with the data of its bars and paths
-/// \throws std::invalid_argument if quadratic bar cells are requested on a hex8 host, if a
-///         path has fewer than two points or an area that is not positive, or if the levels
-///         of spec are invalid (mesh::check_axis)
+/// \throws fall_n::Error of kind unsupported if quadratic bar cells are requested on a hex8
+///         host, and of kind input if a path has fewer than two points or an area that is
+///         not positive, or if the levels of spec are invalid (mesh::check_axis)
 inline ReinforcedBox
 make_reinforced_box(const mesh::BoxSpec& spec,
                                  const LongitudinalBars& rebar,
@@ -503,9 +504,9 @@ make_reinforced_box(const mesh::BoxSpec& spec,
             }
 
             if (step != 2) {
-                throw std::invalid_argument(
-                    "Three-node embedded rebar interpolation requires "
-                    "quadratic z-level subdivision.");
+                throw Error{ErrorKind::unsupported,
+                    "fall_n::rc::make_reinforced_box: Three-node embedded rebar interpolation "
+                    "requires quadratic z-level subdivision."};
             }
 
             PetscInt conn[3] = {
@@ -531,12 +532,14 @@ make_reinforced_box(const mesh::BoxSpec& spec,
         const auto& polyline = embedded_rebar.polylines[p];
         const auto point_count = polyline.points.size();
         if (point_count < 2) {
-            throw std::invalid_argument(
-                "Embedded rebar polylines require at least two local points.");
+            throw Error{ErrorKind::input,
+                "fall_n::rc::make_reinforced_box: Embedded rebar polylines require at least two "
+                "local points."};
         }
         if (!(polyline.area > 0.0)) {
-            throw std::invalid_argument(
-                "Embedded rebar polylines require a positive cross-section area.");
+            throw Error{ErrorKind::input,
+                "fall_n::rc::make_reinforced_box: Embedded rebar polylines require a positive "
+                "cross-section area."};
         }
 
         std::vector<PetscInt> polyline_node_ids;
