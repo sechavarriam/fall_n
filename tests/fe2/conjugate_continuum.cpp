@@ -219,8 +219,8 @@ void test_dual_on_real_evolver()
 int main(int argc, char** argv)
 {
     PetscInitialize(&argc, &argv, nullptr, nullptr);
-    PetscOptionsSetValue(nullptr, "-snes_monitor_cancel", "");
-    PetscOptionsSetValue(nullptr, "-ksp_monitor_cancel", "");
+    PetscOptionsSetValue(nullptr, "-local_snes_monitor_cancel", "");
+    PetscOptionsSetValue(nullptr, "-local_ksp_monitor_cancel", "");
 
     test_dual_on_real_evolver();
 

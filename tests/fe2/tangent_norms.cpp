@@ -228,8 +228,8 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
 
 TEST_CASE("state-weighted and dual-energy norms do not degrade on plain Frobenius")
 {
-    PetscOptionsSetValue(nullptr, "-snes_monitor_cancel", "");
-    PetscOptionsSetValue(nullptr, "-ksp_monitor_cancel", "");
+    PetscOptionsSetValue(nullptr, "-local_snes_monitor_cancel", "");
+    PetscOptionsSetValue(nullptr, "-local_ksp_monitor_cancel", "");
 
     const double W = 0.20;
     const double H = 0.20;

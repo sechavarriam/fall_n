@@ -94,8 +94,8 @@ struct TangentPair {
 } // namespace
 
 TEST_CASE("condensed tangent matches finite differences for every span length") {
-    PetscOptionsSetValue(nullptr, "-snes_monitor_cancel", "");
-    PetscOptionsSetValue(nullptr, "-ksp_monitor_cancel", "");
+    PetscOptionsSetValue(nullptr, "-local_snes_monitor_cancel", "");
+    PetscOptionsSetValue(nullptr, "-local_ksp_monitor_cancel", "");
 
     // Components: 0 axial, 1 bending about y, 2 bending about z.
     const std::array<const char*, 3> names{"axial", "bending y", "bending z"};

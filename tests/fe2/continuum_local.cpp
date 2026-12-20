@@ -20,12 +20,13 @@ using namespace fall_n;
 
 namespace {
 
-// Silences solver monitors for every test case; PETSc options are global.
+// Silences the monitors of the local solvers, which read the options with the prefix local_,
+// for every test case; PETSc options are global.
 struct QuietSolvers {
     QuietSolvers()
     {
-        PetscOptionsSetValue(nullptr, "-snes_monitor_cancel", "");
-        PetscOptionsSetValue(nullptr, "-ksp_monitor_cancel", "");
+        PetscOptionsSetValue(nullptr, "-local_snes_monitor_cancel", "");
+        PetscOptionsSetValue(nullptr, "-local_ksp_monitor_cancel", "");
     }
 };
 

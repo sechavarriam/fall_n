@@ -193,8 +193,8 @@ reference_generalized_state(const BenchmarkCase& load_case)
 
 TEST_CASE("coupling residual norms do not reduce acceptance or raise projected cost")
 {
-    PetscOptionsSetValue(nullptr, "-snes_monitor_cancel", "");
-    PetscOptionsSetValue(nullptr, "-ksp_monitor_cancel", "");
+    PetscOptionsSetValue(nullptr, "-local_snes_monitor_cancel", "");
+    PetscOptionsSetValue(nullptr, "-local_ksp_monitor_cancel", "");
 
     const double W = 0.20;
     const double H = 0.20;
