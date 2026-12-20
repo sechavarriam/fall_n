@@ -409,7 +409,7 @@ TEST_CASE("non-owning MaterialRef and MaterialConstRef views") {
     // first materializing a heap-owning Material<> wrapper.
     fall_n::mat::ElasticConstitutiveSite<fall_n::mat::LinearElastic3D> typed_material{200.0, 0.3};
     fall_n::mat::ElasticUpdate typed_strategy{};
-    fall_n::ConstitutiveConstHandleRef<fall_n::mat::ThreeDimensionalConstitutiveSpace> typed_cref{typed_material, typed_strategy};
+    fall_n::MaterialConstRef<fall_n::mat::ThreeDimensionalConstitutiveSpace> typed_cref{typed_material, typed_strategy};
     auto typed_sigma = typed_cref.stress(eps);
     auto typed_expected = typed_material.stress(eps);
     // Borrowed view over concrete material + strategy must be valid

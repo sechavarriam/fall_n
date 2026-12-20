@@ -22,8 +22,8 @@ TEST_CASE("Newton L2 GMRES ASM profile declares the general AIJ scaling path") {
     CHECK(profile.linear_tuning.use_asm_type);
     CHECK(profile.linear_tuning.asm_type == PC_ASM_BASIC);
     CHECK(profile.linear_tuning.prefix == "fall_n_asm_");
-    CHECK(profile.linear_tuning.pc_sub_ksp_type == KSPPREONLY);
-    CHECK(profile.linear_tuning.pc_sub_pc_type == PCLU);
+    CHECK(profile.linear_tuning.subdomain.ksp_type == KSPPREONLY);
+    CHECK(profile.linear_tuning.subdomain.pc_type == PCLU);
 }
 
 TEST_CASE("ASM profile does not use a factor preconditioner") {

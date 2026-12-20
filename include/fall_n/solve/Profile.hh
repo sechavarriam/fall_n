@@ -87,40 +87,6 @@ enum class LineSearch {
     error_oriented
 };
 
-}  // namespace fall_n::solve
-
-namespace fall_n::solve::detail {
-
-/// Label of a PETSc ASM type: "basic", "restrict", "interpolate" or "none".
-///
-/// It is not an overload of to_string: PCASMType lives in the global namespace, so
-/// argument-dependent lookup cannot find it. NonlinearAnalysis writes it into
-/// StepReport::last_solver_pc_asm_type.
-///
-/// \param type  ASM variant
-/// \return its label, or "unknown" for a type this function does not list
-[[nodiscard]] constexpr std::string_view asm_type_label(PCASMType type) noexcept
-{
-    switch (type) {
-        case PC_ASM_BASIC:
-            return "basic";
-        case PC_ASM_RESTRICT:
-            return "restrict";
-        case PC_ASM_INTERPOLATE:
-            return "interpolate";
-        case PC_ASM_NONE:
-            return "none";
-        default:
-            // Types added by later PETSc releases (PC_ASM_WEIGHTED, for one).
-            break;
-    }
-    return "unknown";
-}
-
-}  // namespace fall_n::solve::detail
-
-namespace fall_n::solve {
-
 /// Labels of the nonlinear methods, one per enumerator, for util::to_string.
 ///
 /// The labels spell the method out ("newton_line_search", "nonlinear_gmres", ...) and differ
@@ -302,12 +268,15 @@ struct ResidualAcceptance {
     double atol{0.0};
     /// Multiplier of Profile::atol in the limit [-]; 0 removes this part of the limit.
     double atol_factor{0.0};
-    bool accept_diverged_line_search{false}; ///< admit SNES_DIVERGED_LINE_SEARCH
-    /// Admit SNES_DIVERGED_TR_DELTA, a trust-region radius below its minimum.
-    bool accept_diverged_tr_delta{false};
-    /// Admit SNES_DIVERGED_DTOL, ‖R‖ grown above Profile::dtol times its initial value.
-    bool accept_diverged_dtol{false};
-    bool accept_diverged_max_it{false};      ///< admit SNES_DIVERGED_MAX_IT, the iteration cap
+    /// Divergence reasons that the rule admits; each flag admits one SNESConvergedReason.
+    struct Reasons {
+        bool line_search{false};  ///< admit SNES_DIVERGED_LINE_SEARCH
+        /// Admit SNES_DIVERGED_TR_DELTA, a trust-region radius below its minimum.
+        bool tr_delta{false};
+        /// Admit SNES_DIVERGED_DTOL, ‖R‖ grown above Profile::dtol times its initial value.
+        bool dtol{false};
+        bool max_iter{false};     ///< admit SNES_DIVERGED_MAX_IT, the iteration cap
+    } admitted{};
 
     /// True when the rule can accept anything: atol > 0 or atol_factor > 0.
     [[nodiscard]] bool is_enabled() const noexcept
@@ -316,7 +285,7 @@ struct ResidualAcceptance {
                atol_factor > 0.0;
     }
 
-    /// True when reason is one of the four divergence reasons that the flags admit.
+    /// True when reason is one of the four divergence reasons that admitted admits.
     ///
     /// Every other reason, among them a domain error, a failed linear solve or a residual
     /// that is not a number, is never admitted.
@@ -324,13 +293,13 @@ struct ResidualAcceptance {
     {
         switch (reason) {
             case SNES_DIVERGED_LINE_SEARCH:
-                return accept_diverged_line_search;
+                return admitted.line_search;
             case SNES_DIVERGED_TR_DELTA:
-                return accept_diverged_tr_delta;
+                return admitted.tr_delta;
             case SNES_DIVERGED_DTOL:
-                return accept_diverged_dtol;
+                return admitted.dtol;
             case SNES_DIVERGED_MAX_IT:
-                return accept_diverged_max_it;
+                return admitted.max_iter;
             default:
                 return false;
         }
@@ -395,7 +364,7 @@ inline constexpr std::string_view local_options_prefix{"local_"};
 /// SNES convergence, as PETSc tests it: ‖R‖₂ ≤ atol, or ‖R‖₂ ≤ rtol ‖R_0‖₂, or
 /// ‖Δu‖₂ ≤ step_rtol ‖u‖₂.
 struct Profile {
-    /// Name of the profile in the trace and in StepReport::last_solver_profile_label.
+    /// Name of the profile in the trace and in the last attempt of StepReport (Attempt::profile).
     std::string label{"newton_backtracking"};
     /// Nonlinear method; snes_type replaces it when not empty.
     Method method{
@@ -461,16 +430,17 @@ struct Profile {
         /// solver, for the tangent predictor); empty for none. The user's options with this
         /// prefix reach the KSP and its PC.
         std::string prefix{};
-        /// KSP type of the ASM subdomains; empty leaves it. Written into each subdomain solver
-        /// when PCSetUp creates it; -<KSP prefix>sub_ksp_type wins over it with the primary.
-        std::string pc_sub_ksp_type{};
-        /// PC type of the ASM subdomains; empty leaves it. Written into each subdomain solver
-        /// when PCSetUp creates it; -<KSP prefix>sub_pc_type wins over it with the primary.
-        std::string pc_sub_pc_type{};
-        /// Factorization package of the ASM subdomains; empty leaves it. Written into each
-        /// subdomain solver when PCSetUp creates it; -<KSP prefix>sub_pc_factor_mat_solver_type
-        /// wins over it with the primary.
-        std::string pc_sub_factor_solver_type{};
+        /// Solvers of the ASM subdomains. Each field is written into each subdomain solver when
+        /// PCSetUp creates it; an empty field leaves its setting.
+        struct Subdomain {
+            /// KSP type; -<KSP prefix>sub_ksp_type wins over it with the primary.
+            std::string ksp_type{};
+            /// PC type; -<KSP prefix>sub_pc_type wins over it with the primary.
+            std::string pc_type{};
+            /// Factorization package; -<KSP prefix>sub_pc_factor_mat_solver_type wins over it
+            /// with the primary.
+            std::string solver_type{};
+        } subdomain{};
         /// Keep the preconditioner when the operator changes (KSPSetReusePreconditioner). With
         /// LU the first factorization serves every following solve, a modified Newton iteration.
         bool reuse_pc{false};
@@ -664,8 +634,8 @@ assess_attempt(
     profile.linear_tuning.use_asm_type = true;
     profile.linear_tuning.asm_type = PC_ASM_BASIC;
     profile.linear_tuning.prefix = "fall_n_asm_";
-    profile.linear_tuning.pc_sub_ksp_type = KSPPREONLY;
-    profile.linear_tuning.pc_sub_pc_type = PCLU;
+    profile.linear_tuning.subdomain.ksp_type = KSPPREONLY;
+    profile.linear_tuning.subdomain.pc_type = PCLU;
     return profile;
 }
 
@@ -808,9 +778,9 @@ struct AsmSubdomainOptions {
         std::optional<std::string> prior{};  ///< value before staging; empty if unset
     };
 
-    std::string ksp_type{};            ///< Profile::LinearTuning::pc_sub_ksp_type
-    std::string pc_type{};             ///< Profile::LinearTuning::pc_sub_pc_type
-    /// Profile::LinearTuning::pc_sub_factor_solver_type.
+    std::string ksp_type{};            ///< Profile::LinearTuning::Subdomain::ksp_type
+    std::string pc_type{};             ///< Profile::LinearTuning::Subdomain::pc_type
+    /// Profile::LinearTuning::Subdomain::solver_type.
     std::string factor_solver_type{};
     /// The PETSc options of the subdomain solvers apply on top of the settings (the profile is
     /// the primary, see apply_user_options). Before PETSc 3.24 PCASM reads them on top of the
@@ -1065,7 +1035,7 @@ inline PetscErrorCode restore_asm_options(PC pc) noexcept
 /// subdomain settings; and the reuse of the preconditioner when set. It does not set the
 /// operators and does not read the options database.
 ///
-/// The ASM subdomain settings (pc_sub_ksp_type, pc_sub_pc_type, pc_sub_factor_solver_type)
+/// The ASM subdomain settings (linear_tuning.subdomain)
 /// reach the subdomain solvers that the next PCSetUp creates, those of the first setup after
 /// the PC becomes PCASM: the PC holds them (AsmSubdomainOptions) and hooks of the PC pass
 /// them on. From PETSc 3.24 on the submatrix hook stages them in the global options database
@@ -1139,9 +1109,9 @@ inline void write_linear_solver_profile(KSP ksp,
 
     const bool has_subdomain =
         profile.pc_type == PCASM &&
-        (!tuning.pc_sub_ksp_type.empty() ||
-         !tuning.pc_sub_pc_type.empty() ||
-         !tuning.pc_sub_factor_solver_type.empty());
+        (!tuning.subdomain.ksp_type.empty() ||
+         !tuning.subdomain.pc_type.empty() ||
+         !tuning.subdomain.solver_type.empty());
     if (has_subdomain) {
         AsmSubdomainOptions* options = asm_options(pc);
         if (options != nullptr) {
@@ -1155,9 +1125,9 @@ inline void write_linear_solver_profile(KSP ksp,
             options = owned.release();
         }
         *options = AsmSubdomainOptions{
-            .ksp_type = tuning.pc_sub_ksp_type,
-            .pc_type = tuning.pc_sub_pc_type,
-            .factor_solver_type = tuning.pc_sub_factor_solver_type,
+            .ksp_type = tuning.subdomain.ksp_type,
+            .pc_type = tuning.subdomain.pc_type,
+            .factor_solver_type = tuning.subdomain.solver_type,
             .user_options = false};
 #if PETSC_VERSION_GE(3, 24, 0)
         FALL_N_PETSC_CHECK(PCSetModifySubMatrices(pc, stage_asm_options, nullptr));

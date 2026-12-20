@@ -2,8 +2,7 @@
 
 /// \file
 /// elem::MaterialPoint, the constitutive site of a continuum element: one owned type-erased
-/// fall_n::Material attached to one integration point of the cell of the element, with its
-/// alias ContinuumConstitutiveSite.
+/// fall_n::Material attached to one integration point of the cell of the element.
 
 #include <optional>
 #include <memory>
@@ -193,9 +192,5 @@ class MaterialPoint{
         ~MaterialPoint() = default;
 
 };
-
-/// Alias of MaterialPoint<ConstitutiveSpace>, the constitutive site of a continuum element.
-template<class ConstitutiveSpace>
-using ContinuumConstitutiveSite = MaterialPoint<ConstitutiveSpace>;
 
 }  // namespace fall_n::elem

@@ -111,9 +111,8 @@ struct AdaptiveRecord {
     double time_reached{0.0};                    ///< pseudo-time the solver reached [-]
     double dt{0.0};                              ///< time_target − time_start [-]
     double norm{0.0};                            ///< observable increment norm ‖Δq‖ [-]
-    double normalized_control_increment{0.0};    ///< √w_c Δcontrol / c₀ [-]
-    double normalized_reaction_increment{0.0};   ///< √w_r Δreaction / r₀ [-]
-    double normalized_internal_increment{0.0};   ///< √w_i Δinternal / i₀ [-]
+    /// Scaled increments √w_c Δcontrol / c₀, √w_r Δreaction / r₀ and √w_i Δinternal / i₀ [-].
+    Observables scaled{};
     int num_cuts{0};                             ///< cuts within this step before this attempt
     bool accepted{false};                        ///< true when the step was kept
     /// True when ‖Δq‖ exceeded target_norm·reject_ratio and the step was redone shorter.
@@ -185,26 +184,23 @@ make_record(
     const AdaptiveOptions& settings)
 {
     AdaptiveRecord record{};
-    record.normalized_control_increment =
+    record.scaled.control =
         scaled_delta(
             after.control - before.control,
             {.scale = settings.scales.control, .weight = settings.weights.control});
-    record.normalized_reaction_increment =
+    record.scaled.reaction =
         scaled_delta(
             after.reaction - before.reaction,
             {.scale = settings.scales.reaction, .weight = settings.weights.reaction});
-    record.normalized_internal_increment =
+    record.scaled.internal =
         scaled_delta(
             after.internal - before.internal,
             {.scale = settings.scales.internal, .weight = settings.weights.internal});
 
     record.norm = std::sqrt(
-        record.normalized_control_increment *
-            record.normalized_control_increment +
-        record.normalized_reaction_increment *
-            record.normalized_reaction_increment +
-        record.normalized_internal_increment *
-            record.normalized_internal_increment);
+        record.scaled.control * record.scaled.control +
+        record.scaled.reaction * record.scaled.reaction +
+        record.scaled.internal * record.scaled.internal);
     return record;
 }
 

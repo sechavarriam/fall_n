@@ -3,8 +3,7 @@
 /// \file
 /// Compile-time interface of a continuum kinematic formulation: the primary template
 /// kin::FormulationTraits that records a formulation's measure pair and
-/// configurations, the concept kin::Formulation of the members that elem::Continuum calls, and
-/// kin::CompatibleFormulation.
+/// configurations, the concept kin::Formulation of the members that elem::Continuum calls.
 
 #include <array>
 #include <concepts>
@@ -77,13 +76,5 @@ concept Formulation =
          { P::template geometric_stiffness<dim>(cell, count, count, xi, S) }
              -> std::convertible_to<Eigen::MatrixXd>;
      });
-
-/// Formulation that the continuum element accepts, kin::Formulation<KinPolicy> in three
-/// dimensions; the material policy is not checked.
-///
-/// \tparam KinPolicy  candidate formulation type
-/// \tparam MatPolicy  material policy, unused
-template <typename KinPolicy, typename MatPolicy>
-concept CompatibleFormulation = Formulation<KinPolicy>;
 
 }  // namespace fall_n::kin

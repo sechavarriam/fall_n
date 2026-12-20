@@ -37,7 +37,7 @@ TEST_CASE("material point forwards the coordinate view") {
     using Policy = fall_n::mat::ThreeDimensionalConstitutiveSpace;
 
     fall_n::ConstitutiveHandle<Policy> material{fall_n::mat::ContinuumIsotropicElasticMaterial{200.0e9, 0.3}, fall_n::mat::ElasticUpdate{}};
-    fall_n::elem::ContinuumConstitutiveSite<Policy> mp(material);
+    fall_n::elem::MaterialPoint<Policy> mp(material);
 
     fall_n::geom::IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{0.25, 0.5, 0.75});
@@ -56,7 +56,7 @@ TEST_CASE("material section forwards the integration point view") {
     fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{{.E = 200e9, .G = 80e9, .A = 0.01,
                                                         .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
     fall_n::ConstitutiveHandle<fall_n::mat::TimoshenkoBeamConstitutiveSpace3D> material{mat_instance, fall_n::mat::ElasticUpdate{}};
-    fall_n::elem::SectionConstitutiveSite<fall_n::mat::TimoshenkoBeamConstitutiveSpace3D> ms(std::move(material));
+    fall_n::elem::MaterialSection<fall_n::mat::TimoshenkoBeamConstitutiveSpace3D> ms(std::move(material));
 
     fall_n::geom::IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{0.75, 0.0, 0.0});

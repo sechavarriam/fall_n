@@ -637,9 +637,9 @@ TEST_CASE("GPKinematics sizes and determinant") {
 TEST_CASE("formulation concepts check the members each element calls") {
     // Continuum: the four formulations in three dimensions and in fewer; the corotational one
     // is experimental and accepted. Beam and shell formulations lack the continuum members.
-    static_assert(fall_n::kin::CompatibleFormulation<fall_n::kin::SmallStrain, fall_n::kin::SmallStrain>);
-    static_assert(fall_n::kin::CompatibleFormulation<fall_n::kin::TotalLagrangian, fall_n::kin::TotalLagrangian>);
-    static_assert(fall_n::kin::CompatibleFormulation<fall_n::kin::detail::Corotational, fall_n::kin::detail::Corotational>);
+    static_assert(fall_n::kin::Formulation<fall_n::kin::SmallStrain>);
+    static_assert(fall_n::kin::Formulation<fall_n::kin::TotalLagrangian>);
+    static_assert(fall_n::kin::Formulation<fall_n::kin::detail::Corotational>);
     static_assert(fall_n::kin::Formulation<fall_n::kin::UpdatedLagrangian, 2>);
     static_assert(fall_n::kin::Formulation<fall_n::kin::SmallStrain, 1>);
     static_assert(!fall_n::kin::Formulation<fall_n::kin::beam::SmallRotation>);

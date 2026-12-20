@@ -151,8 +151,8 @@ TEST_CASE("a user option wins over the primary profile")
 
     // the default profile asks for Newton with a line search; the user option replaces it
     CHECK(snes_type(nl.snes()) == SNESNEWTONTR);
-    CHECK(nl.report().last_solver_snes_type == SNESNEWTONTR);
-    CHECK(nl.report().last_solver_profile_label == "newton_backtracking");
+    CHECK(nl.report().last.snes_type == SNESNEWTONTR);
+    CHECK(nl.report().last.profile.label == "newton_backtracking");
     CHECK(nl.report().num_attempts == 1);
 }
 
@@ -165,10 +165,10 @@ TEST_CASE("the step report reads the solver settings back from PETSc")
     REQUIRE(nl.solve());
 
     const auto& report = nl.report();
-    CHECK(report.last_solver_snes_type == SNESNEWTONLS);
-    CHECK(report.last_solver_linesearch_type == SNESLINESEARCHBT);
-    CHECK(report.last_solver_ksp_type == KSPGMRES);
-    CHECK(report.last_solver_pc_type == PCJACOBI);
+    CHECK(report.last.snes_type == SNESNEWTONLS);
+    CHECK(report.last.line_search_type == SNESLINESEARCHBT);
+    CHECK(report.last.ksp_type == KSPGMRES);
+    CHECK(report.last.pc_type == PCJACOBI);
     CHECK(report.last_solver_snes_rtol == 1.0e-9);
     CHECK(report.last_solver_snes_max_iterations == 25);
     // the options the user did not give keep the values of the profile
@@ -190,7 +190,7 @@ TEST_CASE("a fallback profile runs with its own type and tolerances, not the use
         nl.set_profiles({primary, fallback});
         REQUIRE(nl.solve());
         CHECK(nl.report().num_attempts == 1);
-        CHECK(nl.report().last_solver_profile_label == "primary");
+        CHECK(nl.report().last.profile.label == "primary");
     }
 
     // one trust-region iteration cannot reach a relative residual of 1e-14
@@ -203,8 +203,8 @@ TEST_CASE("a fallback profile runs with its own type and tolerances, not the use
 
     const auto& report = nl.report();
     CHECK(report.num_attempts == 2);
-    CHECK(report.last_solver_profile_label == "fallback");
-    CHECK(report.last_solver_snes_type == SNESNEWTONLS);
+    CHECK(report.last.profile.label == "fallback");
+    CHECK(report.last.snes_type == SNESNEWTONLS);
     CHECK(report.last_solver_snes_rtol == 1.0e-9);
     CHECK(report.last_solver_snes_max_iterations == 30);
     CHECK(snes_type(nl.snes()) == SNESNEWTONLS);
@@ -220,7 +220,7 @@ TEST_CASE("an analysis with an options prefix reads only the options with that p
     fall_n::NonlinearAnalysis nl{*cube.model, fall_n::solve::local_options_prefix};
     REQUIRE(nl.solve());
     CHECK(snes_type(nl.snes()) == SNESNEWTONTR);
-    CHECK(nl.report().last_solver_snes_type == SNESNEWTONTR);
+    CHECK(nl.report().last.snes_type == SNESNEWTONTR);
     CHECK(!option_used("-snes_type"));
 }
 

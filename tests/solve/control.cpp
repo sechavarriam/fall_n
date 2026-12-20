@@ -301,9 +301,7 @@ TEST_CASE("small-residual acceptance policy") {
     profile.acceptance = {
         .atol = 0.0,
         .atol_factor = 100.0,
-        .accept_diverged_line_search = true,
-        .accept_diverged_tr_delta = false,
-        .accept_diverged_dtol = false};
+        .admitted = {.line_search = true, .tr_delta = false, .dtol = false}};
 
     // A line-search divergence with a tiny ||F|| is accepted as an override,
     // with the threshold resolved from the profile atol.

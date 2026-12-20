@@ -4,7 +4,7 @@
 /// elem::MaterialSection, the constitutive site of a beam or shell element: one owned section
 /// law (fall_n::Material of a mat::BeamSpace or mat::ShellSpace) bound to one integration point,
 /// mapping generalized strains to stress resultants, with the homogenized overrides of the FE²
-/// coupling and the alias SectionConstitutiveSite.
+/// coupling.
 
 #include <cstddef>
 #include <optional>
@@ -252,10 +252,5 @@ public:
     /// Destroys the owned law; the integration point is not touched.
     ~MaterialSection() = default;
 };
-
-/// Alias of MaterialSection<ConstitutiveSpace, PointDim>, the constitutive site of a structural
-/// element.
-template <class ConstitutiveSpace, std::size_t PointDim = ConstitutiveSpace::dim>
-using SectionConstitutiveSite = MaterialSection<ConstitutiveSpace, PointDim>;
 
 }  // namespace fall_n::elem

@@ -102,8 +102,8 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
         result.lambda,
         decltype(analysis)::StepReport{
                 .num_iter = result.num_iter,
-                .last_function_norm = result.residual_norm,
-                .last_solver_profile_label = "bordered-fixed-control-test"});
+                .last = {.residual_norm = result.residual_norm,
+                         .profile = {.label = "bordered-fixed-control-test"}}});
     PetscReal model_state_norm = 0.0;
     VecNorm(model.displacement(), NORM_2, &model_state_norm);
     CHECK(model_state_norm > 1.0e-12);

@@ -152,37 +152,46 @@ private:
 
 public:
 
+    /// Settings and outcome of one attempt of a profile on an interval.
+    ///
+    /// profile is the profile of the attempt as it was given. The SNES, line-search, KSP and PC
+    /// types and the KSP reason and iteration count are read back from PETSc after the
+    /// attempt, so they show what ran, the PETSc options included.
+    struct Attempt {
+        double p_start{0.0};        ///< start of the interval [-]
+        double p_target{0.0};       ///< end of the interval [-]
+        int reason{0};              ///< SNESConvergedReason
+        double residual_norm{0.0};  ///< ‖R‖₂ at the end, in the units of R
+        solve::Profile profile{};   ///< profile of the attempt, as given
+        std::string snes_type{};    ///< SNES type that ran (SNESGetType)
+        /// Line-search type that the SNES held (SNESLineSearchGetType).
+        ///
+        /// A method without a line search, such as the trust region, holds one that it does
+        /// not use; empty when PETSc gives no type.
+        std::string line_search_type{};
+        std::string ksp_type{};     ///< KSP type that ran (KSPGetType)
+        std::string pc_type{};      ///< PC type that ran (PCGetType)
+        int ksp_reason{0};          ///< KSPConvergedReason of the last linear solve
+        int ksp_num_iter{0};        ///< iterations of the last linear solve
+    };
+
     /// Record of one requested step, of solve() or of accept().
     ///
     /// It holds the interval, the work the step took, and the settings and outcome of its
-    /// last attempt.
+    /// last attempt (last).
     ///
-    /// step(), step_until() and solve_incremental() reset it at the start of every requested step,
-    /// solve() at its start, and accept() replaces it. After each attempt the SNES, line-search,
-    /// KSP and PC types, the SNES tolerances and the KSP reason and iteration count are read
-    /// back from PETSc, so they show what ran, the PETSc options included; the other
-    /// last_solver_* fields copy the profile of the last attempt.
+    /// step(), step_until() and solve_incremental() reset it at the start of every requested
+    /// step, solve() at its start, and accept() replaces it. After each attempt the SNES
+    /// tolerances are read back from PETSc like the types of last.
     struct StepReport {
         double time_start{0.0};            ///< p at the start of the requested step [-]
         double time_target{0.0};           ///< p requested for the step [-]
-        double last_attempt_p_start{0.0};  ///< start of the interval of the last attempt [-]
-        double last_attempt_p_target{0.0}; ///< end of the interval of the last attempt [-]
         int num_substeps{0};      ///< accepted sub-increments (bisection halves, cut pieces)
         int bisection_depth{0};   ///< deepest bisection level of any attempt; 0 without bisection
         int num_iter{0};          ///< SNES iterations summed over the accepted sub-increments
         int num_failures{0};      ///< sub-increments on which every profile failed
         int num_attempts{0};      ///< profile attempts, accepted or not
-        int last_snes_reason{0};  ///< SNESConvergedReason of the last attempt
-        double last_function_norm{0.0}; ///< ‖R‖₂ at the end of the last attempt, units of R
-        std::string last_solver_profile_label{};   ///< Profile::label of the last attempt
-        std::string last_solver_snes_type{};       ///< SNES type of the last attempt (SNESGetType)
-        /// Line-search type that the SNES of the last attempt holds (SNESLineSearchGetType).
-        ///
-        /// A method without a line search, such as the trust region, holds one that it does
-        /// not use; empty when PETSc gives no type.
-        std::string last_solver_linesearch_type{};
-        std::string last_solver_ksp_type{};        ///< KSP type of the last attempt (KSPGetType)
-        std::string last_solver_pc_type{};         ///< PC type of the last attempt (PCGetType)
+        Attempt last{};           ///< the last attempt
         /// SNES absolute residual tolerance of the last attempt, in the units of R
         /// (SNESGetTolerances).
         double last_solver_snes_atol{0.0};
@@ -193,32 +202,6 @@ public:
         int last_solver_snes_max_iterations{0};  ///< SNES iteration cap of the last attempt
         /// SNES cap on residual evaluations of the last attempt.
         int last_solver_snes_max_function_evaluations{0};
-        /// KSP relative tolerance of the profile [-]; PETSC_DETERMINE: the PETSc default.
-        double last_solver_ksp_rtol{PETSC_DETERMINE};
-        /// KSP absolute tolerance of the profile; PETSC_DETERMINE: the PETSc default.
-        double last_solver_ksp_atol{PETSC_DETERMINE};
-        /// KSP divergence tolerance of the profile [-]; PETSC_DETERMINE: the PETSc default.
-        double last_solver_ksp_dtol{PETSC_DETERMINE};
-        /// KSP iteration cap of the profile; PETSC_DETERMINE: the PETSc default.
-        int last_solver_ksp_max_iterations{PETSC_DETERMINE};
-        /// KSPConvergedReason of the last linear solve of the last attempt.
-        int last_solver_ksp_reason{0};
-        /// Iterations of the last linear solve of the last attempt.
-        int last_solver_ksp_iterations{0};
-        /// Factorization ordering of the profile; empty: the PETSc choice.
-        std::string last_solver_factor_mat_ordering_type{};
-        int last_solver_factor_levels{-1};          ///< ILU/ICC fill levels; -1: the PETSc choice
-        bool last_solver_factor_reuse_ordering{false}; ///< profile reuses the ordering
-        bool last_solver_factor_reuse_fill{false};     ///< profile reuses the fill ratio
-        int last_solver_pc_asm_overlap{-1};          ///< ASM overlap; -1: the PETSc choice
-        /// Label of the ASM variant when the profile writes one; empty otherwise.
-        std::string last_solver_pc_asm_type{};
-        std::string last_solver_petsc_options_prefix{}; ///< options prefix of the KSP
-        std::string last_solver_pc_sub_ksp_type{};   ///< KSP type of the ASM subdomains
-        std::string last_solver_pc_sub_pc_type{};    ///< PC type of the ASM subdomains
-        bool last_solver_ksp_reuse_preconditioner{false}; ///< profile reuses the preconditioner
-        int last_solver_snes_lag_preconditioner{0};  ///< preconditioner lag; 0: the PETSc setting
-        int last_solver_snes_lag_jacobian{0};        ///< Jacobian lag; 0: the PETSc setting
         /// The step reached its target, also by small-residual acceptance or by accept().
         bool converged{false};
         /// The last attempt was accepted by the small-residual rule (earlier ones not recorded).
@@ -742,16 +725,16 @@ private:
         };
         auto& diag = report_;
         diag.num_attempts += 1;
-        diag.last_solver_profile_label = profile.label;
+        diag.last.profile = profile;
 
         SNESType snes_type{nullptr};
         FALL_N_PETSC_CHECK(SNESGetType(snes_.get(), &snes_type));
-        diag.last_solver_snes_type = name(snes_type);
+        diag.last.snes_type = name(snes_type);
         SNESLineSearch line_search{nullptr};
         FALL_N_PETSC_CHECK(SNESGetLineSearch(snes_.get(), &line_search));
         SNESLineSearchType line_search_type{nullptr};
         FALL_N_PETSC_CHECK(SNESLineSearchGetType(line_search, &line_search_type));
-        diag.last_solver_linesearch_type = name(line_search_type);
+        diag.last.line_search_type = name(line_search_type);
         PetscReal snes_atol{0.0};
         PetscReal snes_rtol{0.0};
         PetscReal snes_stol{0.0};
@@ -770,51 +753,20 @@ private:
         FALL_N_PETSC_CHECK(SNESGetKSP(snes_.get(), &ksp));
         KSPType ksp_type{nullptr};
         FALL_N_PETSC_CHECK(KSPGetType(ksp, &ksp_type));
-        diag.last_solver_ksp_type = name(ksp_type);
+        diag.last.ksp_type = name(ksp_type);
         PC pc{nullptr};
         FALL_N_PETSC_CHECK(KSPGetPC(ksp, &pc));
         PCType pc_type{nullptr};
         FALL_N_PETSC_CHECK(PCGetType(pc, &pc_type));
-        diag.last_solver_pc_type = name(pc_type);
-        diag.last_solver_ksp_rtol = profile.linear_tuning.rtol;
-        diag.last_solver_ksp_atol = profile.linear_tuning.atol;
-        diag.last_solver_ksp_dtol = profile.linear_tuning.dtol;
-        diag.last_solver_ksp_max_iterations =
-            profile.linear_tuning.max_iter;
+        diag.last.pc_type = name(pc_type);
         KSPConvergedReason ksp_reason{KSP_CONVERGED_ITERATING};
         PetscInt ksp_iterations{0};
         FALL_N_PETSC_CHECK(KSPGetConvergedReason(ksp, &ksp_reason));
         FALL_N_PETSC_CHECK(KSPGetIterationNumber(ksp, &ksp_iterations));
-        diag.last_solver_ksp_reason = static_cast<int>(ksp_reason);
-        diag.last_solver_ksp_iterations = static_cast<int>(ksp_iterations);
-        diag.last_solver_factor_mat_ordering_type =
-            profile.linear_tuning.ordering;
-        diag.last_solver_factor_levels = profile.linear_tuning.levels;
-        diag.last_solver_factor_reuse_ordering =
-            profile.linear_tuning.reuse_ordering;
-        diag.last_solver_factor_reuse_fill =
-            profile.linear_tuning.reuse_fill;
-        diag.last_solver_pc_asm_overlap =
-            profile.linear_tuning.overlap;
-        diag.last_solver_pc_asm_type =
-            profile.linear_tuning.use_asm_type
-                ? std::string{
-                      solve::detail::asm_type_label(profile.linear_tuning.asm_type)}
-                : std::string{};
-        diag.last_solver_petsc_options_prefix =
-            profile.linear_tuning.prefix;
-        diag.last_solver_pc_sub_ksp_type =
-            profile.linear_tuning.pc_sub_ksp_type;
-        diag.last_solver_pc_sub_pc_type =
-            profile.linear_tuning.pc_sub_pc_type;
-        diag.last_solver_ksp_reuse_preconditioner =
-            profile.linear_tuning.reuse_pc;
-        diag.last_solver_snes_lag_preconditioner =
-            profile.linear_tuning.lag_pc;
-        diag.last_solver_snes_lag_jacobian =
-            profile.linear_tuning.lag_jacobian;
-        diag.last_snes_reason = static_cast<int>(reason);
-        diag.last_function_norm = norm;
+        diag.last.ksp_reason = static_cast<int>(ksp_reason);
+        diag.last.ksp_num_iter = static_cast<int>(ksp_iterations);
+        diag.last.reason = static_cast<int>(reason);
+        diag.last.residual_norm = norm;
         diag.by_residual =
             acceptance.by_residual;
         diag.residual_limit =
@@ -1422,7 +1374,7 @@ public:
     ///
     /// \param accepted_solution  global vector with the layout of u; not owned
     /// \param accepted_p         control parameter of the solution [-]
-    /// \param diagnostics        report of the kernel; time_target, last_attempt_p_target,
+    /// \param diagnostics        report of the kernel; time_target, last.p_target,
     ///                           num_substeps (at least 1) and converged are overwritten
     /// \pre the control law was applied at accepted_p (apply_control), so f_ext and the
     ///      prescribed values match the solution (not checked)
@@ -1440,7 +1392,7 @@ public:
         time_ = accepted_p;
         ++step_;
         diagnostics.time_target = accepted_p;
-        diagnostics.last_attempt_p_target = accepted_p;
+        diagnostics.last.p_target = accepted_p;
         diagnostics.num_substeps =
             std::max(diagnostics.num_substeps, 1);
         diagnostics.converged = true;
@@ -1700,8 +1652,8 @@ private:
                             int bisections_left,
                             int bisection_level = 0)
     {
-        report_.last_attempt_p_start = p_current;
-        report_.last_attempt_p_target = p_target;
+        report_.last.p_start = p_current;
+        report_.last.p_target = p_target;
 
         petsc::OwnedVec U_snap{};
         VecDuplicate(u_, U_snap.ptr());
@@ -1782,7 +1734,7 @@ private:
         trace(util::Level::info,
             "p={:.6f}  DIVERGED   (profile={}, reason={}, {} iterations)",
             p_target,
-            report_.last_solver_profile_label,
+            report_.last.profile.label,
             static_cast<int>(reason),
             static_cast<int>(its));
         report_.num_failures += 1;

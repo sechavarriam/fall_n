@@ -1257,10 +1257,6 @@ MaterialRef<Space>::MaterialRef(Material<Space>& other) {
 template<class ConstitutiveSpace>
 using ConstitutiveHandle = Material<ConstitutiveSpace>;
 
-/// Alias of MaterialConstRef<ConstitutiveSpace>.
-template<class ConstitutiveSpace>
-using ConstitutiveConstHandleRef = MaterialConstRef<ConstitutiveSpace>;
-
 /// Alias of MaterialRef<ConstitutiveSpace>.
 template<class ConstitutiveSpace>
 using ConstitutiveHandleRef = MaterialRef<ConstitutiveSpace>;
