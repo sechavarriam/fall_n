@@ -1,190 +1,149 @@
 # fall_n
 
-`fall_n` is a C++23 finite-element research library for nonlinear structural
-analysis, with a focus on reinforced-concrete structures and beam-to-continuum
-multiscale (FE²) coupling. It is developed as part of a doctoral research
-project at the Universidad Nacional de Colombia.
+fall_n is a C++23 finite-element library for the nonlinear analysis of structures, with a
+focus on reinforced concrete. It provides continuum, truss, beam and shell elements, fiber
+sections, constitutive laws for concrete and steel, static, dynamic and continuation
+solvers on PETSc, VTK output, and two-scale (FE²) analysis that couples a frame model with
+continuum models of its critical regions.
 
-> **Status.** Research code under active development, pre-1.0. The public
-> surface is stabilising module by module; expect breaking changes until a
-> tagged release. See [Roadmap](#roadmap).
->
-> **History.** The public history was rewritten on 11 December 2026, before
-> the first release. [docs/history.md](docs/history.md) lists what changed and
-> maps the old commit identifiers to the new ones.
+## Statement of need
 
-## Highlights
+Frame models of reinforced-concrete structures describe each member by a beam with fiber
+sections. They cannot follow cracking, bond and confinement inside a joint or a plastic
+hinge, and continuum models that can are too costly for a whole structure. fall_n holds both
+scales in one program: the section response at chosen points of a frame comes from a
+continuum model of the local region, with the same element, material and solver abstractions
+at both scales. Concepts state at compile time which element accepts which kinematic
+formulation and constitutive space, so an unsupported combination does not compile.
 
-- **Elements**: Timoshenko beams with configurable axis quadrature
-  (Gauss–Legendre, Gauss–Lobatto, Gauss–Radau), MITC shells, trusses,
-  fiber sections, and 3D Lagrangian/serendipity continuum elements
-  (hex8/hex20/hex27), with small-strain, total-Lagrangian,
-  updated-Lagrangian, and corotational kinematic policies.
-- **Constitutive models**: a Ko–Bathe 3D concrete model with octahedral
-  invariants, crack-band regularization and cyclic crack closure;
-  Menegotto–Pinto steel; Kent–Park concrete; damage and plasticity
-  compositions with explicit commit/rollback state chains.
-- **Solvers**: PETSc-backed nonlinear statics (SNES), implicit dynamics
-  (Newmark), arc-length continuation, Levenberg–Marquardt and regularized
-  Newton continuation, and TAO-based energy continuation, with a
-  Newton↔LM state machine for hard cyclic problems.
-- **Multiscale (FE²)**: one-way downscaling, lagged feedback coupling, and
-  iterated two-way FE² between structural beam models and 3D continuum
-  submodels, including embedded rebar coupling and XFEM-like local
-  enrichment for cracks.
-- **Metaheuristics**: a cultural algorithm for tuning solver/continuation
-  parameter sets over benchmark campaigns.
-- **Compile-time audit layer**: the supported combinations of element
-  family × kinematic formulation × analysis route are encoded as concepts
-  and `constexpr` catalogs, so unsupported combinations are rejected at
-  compile time instead of failing silently at runtime.
+## Status
 
-### Design principles
+Version 0.1.0. The API is unstable: any 0.y release may change it, and
+[CHANGELOG.md](CHANGELOG.md) lists the changes, the experimental parts and the known
+limitations of each release.
 
-- **Concepts over inheritance.** Polymorphism is expressed with C++20/23
-  concepts; runtime type-erasure is used only where heterogeneous containers
-  genuinely need it. The tree contains no CRTP: static reuse such as
-  `Strain<N>` deriving from `VoigtVector<N>` is plain inheritance from a
-  base parameterized by the component count.
-- **Semantics in the type system.** Kinematic formulation and work-conjugate
-  stress/strain pairing are encoded as compile-time metadata rather than
-  runtime flags, and each element accepts a formulation through a concept that
-  checks the members the element calls.
-- **State discipline.** Constitutive and model state advance through explicit
-  commit / rollback / checkpoint chains, so a diverged solve never corrupts
-  the next step.
+The history of this repository was rewritten on 2026-12-11; [docs/history.md](docs/history.md)
+says what changed and maps the old commit identifiers to the new ones.
 
-## Requirements
+The branch `master` is frozen. It keeps the research code as it was before this release, as
+does the tag `campaigns-2026-09`. Development happens on `main`.
 
-- CMake ≥ 3.25 and Ninja (or another generator)
-- A C++23 compiler (GCC 14+ is the reference toolchain)
-- MPI
-- [PETSc](https://petsc.org) (with TAO)
-- [Eigen3](https://eigen.tuxfamily.org)
-- [VTK](https://vtk.org) (IO/XML and filter modules)
-- OpenMP (optional, used when available)
+## Installation
 
-Warnings are treated as errors by default; pass `-DFALL_N_WERROR=OFF` to
-`cmake` when building with a third-party compiler that emits its own
-diagnostics.
+fall_n is header-only. It needs CMake 3.25 or newer, Ninja, GCC 14 or newer, an MPI
+implementation, PETSc 3.22 or newer, Eigen 3.4 and VTK 9. OpenMP is used when found.
 
-## Build
-
-### Windows (MSYS2 / UCRT64)
-
-Install the toolchain and dependencies from an MSYS2 shell:
+**Windows (MSYS2 UCRT64).** Install the packages from an MSYS2 UCRT64 shell, and the
+Microsoft MPI runtime (`msmpi.dll`), for example with `winget install Microsoft.msmpi`:
 
 ```bash
-pacman -S mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,eigen3,vtk,petsc,msmpi}
+pacman -S --needed mingw-w64-ucrt-x86_64-{toolchain,cmake,ninja,pkgconf,msmpi,eigen3,fast_float,nlohmann-json,vtk,tbb,petsc}
 ```
 
-Configure and build from PowerShell (or any shell with
-`C:\msys64\ucrt64\bin` on `PATH`):
+Then build and run the unit tests from PowerShell:
 
 ```powershell
-$env:PATH = "C:\msys64\ucrt64\bin;" + $env:PATH
-cmake -S . -B build -G Ninja
-cmake --build build
+$env:Path = "C:\msys64\ucrt64\bin;" + $env:Path
+cmake --preset release
+cmake --build --preset release --target fall_n_unit_tests
+ctest --test-dir build-release -L unit --output-on-failure
 ```
 
-The CI workflow in `.github/workflows/multiscale-stability.yml` documents
-the exact dependency set and the runtime-DLL staging needed on Windows
-runners.
-
-### Linux
-
-With PETSc discoverable through `pkg-config` (set `PETSC_DIR` /
-`PETSC_ARCH` if using a custom build):
+**Linux.** A distribution with GCC 14 and PETSc 3.22 or newer, such as Debian 13:
 
 ```bash
-cmake -S . -B build -G Ninja
-cmake --build build
+sudo apt-get install g++-14 cmake ninja-build pkg-config libopenmpi-dev openmpi-bin \
+  libeigen3-dev libvtk9-dev petsc-dev
+export PETSC_DIR=/usr/lib/petsc
+cmake --preset release -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14
+cmake --build --preset release --target fall_n_unit_tests
+ctest --test-dir build-release -L unit --output-on-failure
 ```
 
-## Tests
+**Use from CMake.** Install with `cmake --install build-release --prefix <dir>`, put `<dir>`
+in `CMAKE_PREFIX_PATH` and link `fall_n::fall_n`:
 
-The test suite registers 145 CTest cases labeled by cost:
-
-```bash
-ctest --test-dir build -L unit                 # fast feedback (seconds)
-ctest --test-dir build -L 'unit|integration'   # adds solver-level tests
-ctest --test-dir build                         # full suite
+```cmake
+find_package(fall_n 0.1 REQUIRED)
+target_link_libraries(app PRIVATE fall_n::fall_n)
+vtk_module_autoinit(TARGETS app MODULES ${VTK_LIBRARIES})
 ```
 
-The heaviest cases (`sensitivity_study`, FE² frontier probes) benefit from
-an otherwise idle machine or an increased `--timeout`.
+## Example
 
-## Getting started
+Uniaxial tension of an elastic block of Hex8 cells, from
+[examples/cube_linear/main.cpp](examples/cube_linear/main.cpp). The file also holds the
+headers, the constants `W`, `H`, `L`, `E`, `nu` and `sigma`, the comparison with the exact
+solution and the CSV output.
 
-The library is header-only: link the CMake target `fall_n::fall_n`, which carries
-`include/` and the MPI, PETSc, Eigen and VTK dependencies, and include the headers of the
-namespaces you use, for example `<fall_n/Model.hh>` and `<fall_n/NonlinearAnalysis.hh>`.
+<!-- readme-example: examples/cube_linear/main.cpp -->
+```cpp
+// Hex8 mesh of the block, 4 x 4 x 4 cells. make_box centers the section on its origin,
+// so the origin (W/2, H/2, 0) puts the corner of the block at (0, 0, 0).
+auto [domain, grid] = fall_n::mesh::make_box({.width = W,
+                                              .height = H,
+                                              .length = L,
+                                              .num_cells_x = 4,
+                                              .num_cells_y = 4,
+                                              .num_cells_z = 4,
+                                              .origin = {W / 2, H / 2, 0.0}});
 
-The programs in `examples/` show complete workflows, from small to large. Each one builds
-its model in code, checks its result against a reference and writes a CSV file:
+// Isotropic linear elastic material. Its space, mat::Solid3D, comes from the law, and so
+// does its stress update: the law has no internal variables, so it is the elastic one.
+fall_n::Material material{fall_n::mat::LinearElastic3D{E, nu}};
 
-- `cube_linear`: uniaxial tension of an elastic Hex8 block against the exact solution.
-- `cantilever_beam`: Timoshenko cantilever under a tip load against the closed-form
-  deflection.
-- `material_point`: Menegotto–Pinto, Kent–Park and Ko–Bathe 3D driven point by point,
-  with a seeded steel history.
-- `fiber_section`: moment–curvature of a reinforced-concrete fiber section under axial
-  load against hand calculations.
-- `rc_column_cyclic`: fiber-section column under axial load and cyclic drift.
-- `fe2_cantilever`: elastic two-scale cantilever, one-way and two-way, against the
-  section stiffnesses and the one-scale deflection.
+// One small-strain continuum element per cell, all with the same material; the element
+// type, elem::Continuum<mat::Solid3D>, comes from the material.
+fall_n::Model model{domain, material};
 
-A top-level build compiles them (`FALL_N_BUILD_EXAMPLES`), and `ctest -L example` runs
-them.
+// Symmetry planes: each one holds only the displacement normal to it.
+model.prescribe(fall_n::bc::OnPlane{0, 0.0}, 0); // u_x = 0 on x = 0
+model.prescribe(fall_n::bc::OnPlane{1, 0.0}, 1); // u_y = 0 on y = 0
+model.prescribe(fall_n::bc::OnPlane{2, 0.0}, 2); // u_z = 0 on z = 0
+model.setup();
 
-## Repository layout
+// Uniform traction σ e_z on the face z = L, integrated into consistent nodal forces.
+domain.add_plane_faces("loaded", 2, L);
+model.apply_surface_traction("loaded", 0.0, 0.0, sigma);
 
-| Directory | Content |
-|---|---|
-| `include/fall_n/` | the core headers (`Domain`, `Node`, `Material`, `Element`, `Model` and the three analyses) and one directory per namespace |
-| `include/fall_n/util`, `petsc`, `optim` | utilities and timers, RAII wrappers over PETSc objects, metaheuristics (cultural algorithm, CMA-ES) |
-| `include/fall_n/math`, `gauss`, `geom`, `mesh` | tensors and bases, quadrature rules, reference cells, the PETSc DMPlex mesh and the Gmsh reader |
-| `include/fall_n/bc`, `kin`, `mat`, `rc` | loads and constraints, kinematic formulations, constitutive laws, reinforced-concrete sections |
-| `include/fall_n/elem`, `xfem` | element formulations (continuum, truss, beam, shell) and the cracked continuum |
-| `include/fall_n/solve`, `io`, `fe2` | solution controls and continuation, VTK and CSV output, two-scale analysis |
-| `examples/` | complete programs, each checked against a reference |
-| `tests/` | CTest suite |
-| `perf/` | timing and allocation probes of the element assembly |
-| `tools/` | naming, lint, golden-run and metadata tools |
-| `doc/figures/validation_reboot/` | evidence files cited by the doctoral thesis |
+// Assembles K u = f on the free degrees of freedom and solves it (direct LU).
+fall_n::LinearAnalysis analysis{model};
+if (!analysis.solve()) {
+    std::cerr << "cube_linear: the linear solve did not converge\n";
+    return 1;
+}
+```
+
+Each program in [examples/](examples/) builds its model in code, checks its result against a
+reference and writes a CSV file. A top-level build compiles them (`FALL_N_BUILD_EXAMPLES`),
+and `ctest -L example` runs them.
 
 ## Documentation
 
-User and developer documentation lives in `docs/` and builds with Sphinx. It
-covers how to use and extend the library. The LaTeX development log that
-accompanied the doctoral research is kept in the author's archive.
-[docs/history.md](docs/history.md) explains how the public history was
-rewritten before the first release.
+[docs/](docs/) holds the tutorials, the guides and the decision records and builds with
+Sphinx; the API reference comes from the comments of `include/` through Doxygen. See also
+[CONTRIBUTING.md](CONTRIBUTING.md), the naming and comment norm
+[docs/dev/style.md](docs/dev/style.md), [SUPPORT.md](SUPPORT.md), [SECURITY.md](SECURITY.md)
+and the [code of conduct](CODE_OF_CONDUCT.md).
 
-## Roadmap
+## Citation
 
-- **Scriptable public API.** A stable, language-agnostic C API surface so the
-  library can be driven from an interpreter, in the spirit of OpenSees /
-  OpenSeesPy. The binding layer is intended to be generic enough to host
-  multiple front-ends — a Python package first, and a Julia interface
-  (a promising scripting language for numerical work) as a second target —
-  over one shared core.
-- **User-documentation site.** A modern documentation system with class
-  diagrams, rendered equations, and a bibliography, extensible by future
-  contributors.
-- **Continued module hardening.** Encapsulation of the remaining public raw
-  state, and splitting the large validation-campaign translation units into
-  reusable library seams.
+If you use fall_n in your work, please cite it with the metadata in
+[CITATION.cff](CITATION.cff). GitHub shows it under "Cite this repository".
 
 ## License
 
 Copyright (C) 2022–2026 Sebastián Echavarría Montaña.
 
-`fall_n` is distributed under the Mozilla Public License, version 2.0
-(MPL-2.0) — see [LICENSE](LICENSE). It is distributed WITHOUT ANY WARRANTY.
-The validation evidence under `doc/figures/validation_reboot/` (JSON and CSV
-tables) is licensed under CC-BY-4.0 ([LICENSES/CC-BY-4.0.txt](LICENSES/CC-BY-4.0.txt)),
-and everything else under MPL-2.0. The versions published before this license
-change (the `master` branch and the tag `campaigns-2026-09`) remain available
-under the GNU General Public License, version 3 or later. PETSc (BSD-2-Clause),
-Eigen (MPL-2.0) and VTK (BSD-3-Clause) are used under their own licenses.
+- The code is distributed under the Mozilla Public License 2.0 ([LICENSE](LICENSE)),
+  WITHOUT ANY WARRANTY.
+- The evidence data under `doc/figures/validation_reboot/`, JSON and CSV tables written by
+  programs of this repository, is licensed under CC-BY-4.0.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) is adapted from the Contributor Covenant 2.1,
+  CC-BY-4.0, and the vendored `tests/support/doctest.h` is MIT.
+- Every file states its license in SPDX lines or in [REUSE.toml](REUSE.toml), with the
+  texts in [LICENSES/](LICENSES/).
+- The versions before this release (the branch `master` and the tag `campaigns-2026-09`)
+  remain under the GNU General Public License, version 3 or later.
+- fall_n uses PETSc (BSD-2-Clause), Eigen (MPL-2.0) and VTK (BSD-3-Clause) under their own
+  licenses. They are not distributed with it.

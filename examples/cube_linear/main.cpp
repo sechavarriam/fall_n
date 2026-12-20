@@ -53,8 +53,8 @@ Eigen::Vector3d exact_displacement(double x, double y, double z)
 
 int run()
 {
-    // [core]
-    // Hex8 mesh of the block, 4 x 4 x 4 cells. make_box centres the section on its origin,
+    // [readme-begin]
+    // Hex8 mesh of the block, 4 x 4 x 4 cells. make_box centers the section on its origin,
     // so the origin (W/2, H/2, 0) puts the corner of the block at (0, 0, 0).
     auto [domain, grid] = fall_n::mesh::make_box({.width = W,
                                                   .height = H,
@@ -88,7 +88,7 @@ int run()
         std::cerr << "cube_linear: the linear solve did not converge\n";
         return 1;
     }
-    // [core]
+    // [readme-end]
 
     // Largest difference from the exact field over every node and component [m].
     double max_error = 0.0;
