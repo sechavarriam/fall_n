@@ -193,19 +193,13 @@ make_fibers(const ColumnSpec& s,
     fibers.reserve(num_fibers(s));
 
     for (const auto& patch : make_patches(s)) {
-        const auto fiber_role =
-            patch.role == RCSectionMaterialRole::confined_concrete
-                ? mat::FiberRole::confined
-                : mat::FiberRole::unconfined;
         add_patch(
             fibers,
             {.y = {patch.y_min, patch.y_max}, .z = {patch.z_min, patch.z_max}, .num_y = patch.ny,
-             .num_z = patch.nz, .role = fiber_role},
+             .num_z = patch.nz, .role = patch.role},
             [&]() {
-                return patch.role ==
-                               RCSectionMaterialRole::confined_concrete
-                           ? make_confined()
-                           : make_unconfined();
+                return patch.role == mat::FiberRole::confined ? make_confined()
+                                                               : make_unconfined();
             });
     }
 
@@ -220,7 +214,7 @@ make_fibers(const ColumnSpec& s,
 ///
 /// The fibers are those of make_fibers: four cover patches of unconfined Kent–Park concrete, a
 /// core of confined Kent–Park concrete, and s.num_bars Menegotto–Pinto bars. Both concretes take
-/// the tension branch of s, with f_t = s.concrete_ft_ratio · f'c. The core takes ρ_s = s.rho_s,
+/// the tension branch s.tension, with f_t = s.tension.ft_ratio · f'c. The core takes ρ_s = s.rho_s,
 /// f_yh = s.tie_fy, s_h = s.tie_spacing and h' = 2 min(b/2 − cover, h/2 − cover), the shorter
 /// core side measured between bar centers. Shear and torsion are elastic, with
 /// G = E_c/(2 (1 + ν)), E_c = kent_park_modulus(f'c), the shear factors s.ky and s.kz, and
@@ -237,13 +231,13 @@ make_section(const ColumnSpec& s) {
     const double J  = torsion_constant(s.b, s.h);
     const double y_core = 0.5 * s.b - s.cover;
     const double z_core = 0.5 * s.h - s.cover;
-    const double ft = s.concrete_ft_ratio * s.fpc;
+    const double ft = s.tension.ft_ratio * s.fpc;
     const mat::KentParkParameters cover{
         .fc = s.fpc,
         .ft = ft > 0.0 ? std::optional<double>{ft} : std::nullopt,
-        .softening = s.concrete_tension_softening_multiplier,
-        .residual_tangent = s.concrete_tension_residual_tangent_ratio,
-        .transition = s.concrete_tension_transition_multiplier,
+        .softening = s.tension.softening,
+        .residual_tangent = s.tension.residual_tangent,
+        .transition = s.tension.transition,
     };
     mat::KentParkParameters core = cover;
     core.rho_s = s.rho_s;
@@ -255,12 +249,7 @@ make_section(const ColumnSpec& s) {
         s,
         [&] { return make_concrete(cover); },
         [&] { return make_concrete(core); },
-        [&] {
-            return make_steel({
-                .E = s.steel_E,
-                .fy = s.steel_fy,
-                .b = s.steel_b});
-        });
+        [&] { return make_steel(s.steel); });
 
     mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
     return Material<mat::Timoshenko3D>{
@@ -272,7 +261,7 @@ make_section(const ColumnSpec& s) {
 /// Elastic Timoshenko fiber section with the fiber layout of make_section(const ColumnSpec&).
 ///
 /// Every concrete fiber is linear elastic with E_c = kent_park_modulus(f'c) and every bar with
-/// E_s = s.steel_E. Shear and torsion are those of make_section. The geometry of the section is
+/// E_s = s.steel.E. Shear and torsion are those of make_section. The geometry of the section is
 /// the one of the nonlinear section, so elastic frame models of the same member compare with
 /// it directly.
 ///
@@ -290,7 +279,7 @@ make_elastic_section(const ColumnSpec& s) {
         s,
         [&] { return make_elastic(Ec); },
         [&] { return make_elastic(Ec); },
-        [&] { return make_elastic(s.steel_E); });
+        [&] { return make_elastic(s.steel.E); });
 
     mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
     return Material<mat::Timoshenko3D>{
@@ -319,10 +308,8 @@ struct BeamSpec {
     double fpc;             ///< compressive strength f'c of the concrete [F/L²], in MPa
     double nu;              ///< Poisson's ratio ν of the concrete [-], for the shear modulus
 
-    // Steel
-    double steel_E;         ///< Young's modulus E_s of the bars [F/L²]
-    double steel_fy;        ///< yield stress f_y of the bars [F/L²]
-    double steel_b;         ///< strain-hardening ratio b of the Menegotto–Pinto steel [-]
+    /// Menegotto–Pinto law of the bars [F/L²]; the caller sets E, fy and b.
+    mat::MenegottoPintoParameters steel{};
 
     // Shear correction
     double ky = 5.0/6.0;    ///< shear correction factor k_y [-]
@@ -393,8 +380,7 @@ make_section(const BeamSpec& s) {
         {.positions = place_bars(s),
          .area = bar_area(s.bar_diameter),
          .role = mat::FiberRole::steel},
-        [&] { return make_steel(
-            {.E = s.steel_E, .fy = s.steel_fy, .b = s.steel_b}); });
+        [&] { return make_steel(s.steel); });
 
     mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
     return Material<mat::Timoshenko3D>{
@@ -406,7 +392,7 @@ make_section(const BeamSpec& s) {
 /// Elastic Timoshenko fiber section with the fiber layout of make_section(const BeamSpec&).
 ///
 /// Every concrete fiber is linear elastic with E_c = kent_park_modulus(f'c) and every bar with
-/// E_s = s.steel_E. Shear and torsion are those of make_section. The geometry of the section is
+/// E_s = s.steel.E. Shear and torsion are those of make_section. The geometry of the section is
 /// the one of the nonlinear section, so elastic frame models of the same member compare with
 /// it directly.
 ///
@@ -444,7 +430,7 @@ make_elastic_section(const BeamSpec& s) {
         {.positions = place_bars(s),
          .area = bar_area(s.bar_diameter),
          .role = mat::FiberRole::steel},
-        [&] { return make_elastic(s.steel_E); });
+        [&] { return make_elastic(s.steel.E); });
 
     mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
     return Material<mat::Timoshenko3D>{

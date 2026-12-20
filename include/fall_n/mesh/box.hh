@@ -318,6 +318,19 @@ struct BoxSpec {
     /// Physical group name given to every cell (mesh::Cell::set_group).
     std::string group = "solid";
 
+    /// Global position origin + x e_x + y e_y + z e_z of a point given in the local frame.
+    ///
+    /// \param local  local coordinates (x, y, z) [L]
+    /// \return global coordinates [L]
+    [[nodiscard]] std::array<double, 3> to_global(const std::array<double, 3>& local) const noexcept
+    {
+        return {
+            origin[0] + local[0] * e_x[0] + local[1] * e_y[0] + local[2] * e_z[0],
+            origin[1] + local[0] * e_x[1] + local[1] * e_y[1] + local[2] * e_z[1],
+            origin[2] + local[0] * e_x[2] + local[1] * e_y[2] + local[2] * e_z[2],
+        };
+    }
+
     /// The box `cross` laid along the segment from `a` to `b`, the axis of a beam element.
     ///
     /// The result keeps every field of `cross` (width along e_x, height along e_y,

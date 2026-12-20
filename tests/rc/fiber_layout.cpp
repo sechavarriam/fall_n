@@ -33,9 +33,7 @@ namespace {
         .tie_spacing = 0.08,
         .fpc = 30.0,
         .nu = 0.20,
-        .steel_E = 200000.0,
-        .steel_fy = 420.0,
-        .steel_b = 0.01,
+        .steel = {.E = 200000.0, .fy = 420.0, .b = 0.01},
         .tie_fy = 420.0,
         .rho_s = 0.015,
         .ky = 5.0 / 6.0,
@@ -50,14 +48,14 @@ TEST_CASE("layout count and area partition")
     const auto spec = make_spec();
     const auto layout = fall_n::rc::place_fibers(spec);
 
-    CHECK(layout.size() == fall_n::rc::canonical_rc_column_fiber_count());
+    CHECK(layout.size() == 92);
 
     double concrete_area = 0.0;
     double steel_area = 0.0;
     std::size_t steel_count = 0;
     for (const auto& fiber : layout) {
         if (fiber.role ==
-            fall_n::rc::RCSectionMaterialRole::reinforcing_steel) {
+            fall_n::mat::FiberRole::steel) {
             steel_area += fiber.area;
             ++steel_count;
         } else {
@@ -85,9 +83,7 @@ TEST_CASE("reference steel area summary matches the layout")
                 .tie_spacing_m = spec.tie_spacing,
                 .concrete_fpc_mpa = spec.fpc,
                 .concrete_nu = spec.nu,
-                .steel_E_mpa = spec.steel_E,
-                .steel_fy_mpa = spec.steel_fy,
-                .steel_b = spec.steel_b,
+                .steel = spec.steel,
                 .tie_fy_mpa = spec.tie_fy,
                 .rho_s = spec.rho_s,
                 .ky = spec.ky,
@@ -210,15 +206,15 @@ TEST_CASE("section mesh profiles preserve area and rebar layout")
 {
     const auto reference_spec = make_spec();
     const auto reference_bars =
-        fall_n::rc::rc_column_longitudinal_bar_positions(reference_spec);
+        fall_n::rc::place_bars(reference_spec);
     const auto reference_bar_area =
         fall_n::rc::bar_area(reference_spec);
 
     const auto meshes = std::array{
-        fall_n::rc::coarse_rc_column_section_mesh(),
-        fall_n::rc::canonical_rc_column_section_mesh(),
-        fall_n::rc::fine_rc_column_section_mesh(),
-        fall_n::rc::ultra_fine_rc_column_section_mesh(),
+        fall_n::rc::FiberGrid::coarse(),
+        fall_n::rc::FiberGrid{},
+        fall_n::rc::FiberGrid::fine(),
+        fall_n::rc::FiberGrid::ultra_fine(),
     };
 
     for (const auto& mesh : meshes) {
@@ -237,7 +233,7 @@ TEST_CASE("section mesh profiles preserve area and rebar layout")
             first_moment_y += fiber.area * fiber.y;
             first_moment_z += fiber.area * fiber.z;
             if (fiber.role ==
-                fall_n::rc::RCSectionMaterialRole::reinforcing_steel) {
+                fall_n::mat::FiberRole::steel) {
                 steel_area += fiber.area;
                 bars.emplace_back(fiber.y, fiber.z, fiber.area);
             } else {

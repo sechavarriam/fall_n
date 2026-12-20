@@ -184,25 +184,6 @@ struct ReinforcedBox {
     std::vector<PathSegment> segments;
 };
 
-/// Global position origin + x e_x + y e_y + z e_z of a point given in the local frame of a box.
-///
-/// \param spec   box, whose origin and axes are used
-/// \param local  local coordinates (x, y, z) [L]
-/// \return global coordinates [L]
-inline std::array<double, 3> prismatic_local_to_global(
-    const mesh::BoxSpec& spec,
-    const std::array<double, 3>& local) noexcept
-{
-    return {
-        spec.origin[0] + local[0] * spec.e_x[0] +
-            local[1] * spec.e_y[0] + local[2] * spec.e_z[0],
-        spec.origin[1] + local[0] * spec.e_x[1] +
-            local[1] * spec.e_y[1] + local[2] * spec.e_z[1],
-        spec.origin[2] + local[0] * spec.e_x[2] +
-            local[1] * spec.e_y[2] + local[2] * spec.e_z[2],
-    };
-}
-
 /// Host cell and natural coordinates of a node at a point of the local frame of a box.
 ///
 /// Each local coordinate is located among the corner levels of its axis with
@@ -546,7 +527,7 @@ make_reinforced_box(const mesh::BoxSpec& spec,
         path_node_ids.reserve(point_count);
         for (const auto& local : polyline.points) {
             const PetscInt nid = path_base_id++;
-            const auto global = prismatic_local_to_global(spec, local);
+            const auto global = spec.to_global(local);
             domain.add_node(nid, global[0], global[1], global[2]);
             path_node_ids.push_back(nid);
             path_hosts.push_back(

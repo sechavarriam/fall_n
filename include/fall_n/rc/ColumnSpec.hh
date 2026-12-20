@@ -2,13 +2,16 @@
 
 /// \file
 /// Input and fiber layout of a rectangular reinforced-concrete column section: the subdivision
-/// rc::FiberGrid, the section rc::ColumnSpec, the zones rc::Zone and material roles, the patches
+/// rc::FiberGrid, the tension branch rc::ConcreteTension, the section rc::ColumnSpec, the zones
+/// rc::Zone, the patches
 /// rc::Patch and fiber records rc::FiberRecord with the functions that place them, and the
 /// reference column rc::reference_column with its steel summary rc::steel_area. Concrete after
 /// [KentPark1971_FlexuralMembersConfinedConcrete], steel after
 /// [MenegottoPinto1973_SteelHysteresis].
 
 #include <fall_n/Error.hh>
+#include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/rc/SectionProperties.hh>
 #include <fall_n/util/Label.hh>
 
@@ -26,77 +29,64 @@ namespace fall_n::rc {
 /// span the height of the core, and the core patch spans the core. Each patch is divided into
 /// ny × nz equal cells with one fiber per cell. The default grid gives 84 concrete fibers.
 struct FiberGrid {
-    int cover_top_bottom_ny{8};  ///< fibers along y in the top and bottom cover patches [-]
-    int cover_top_bottom_nz{2};  ///< fibers along z in the top and bottom cover patches [-]
-    int cover_side_ny{2};        ///< fibers along y in the left and right cover patches [-]
-    int cover_side_nz{4};        ///< fibers along z in the left and right cover patches [-]
-    int core_ny{6};              ///< fibers along y in the core [-]
-    int core_nz{6};              ///< fibers along z in the core [-]
+    /// Number of fibers of a patch along y and along z.
+    struct Subdivision {
+        int ny;  ///< fibers along y [-]
+        int nz;  ///< fibers along z [-]
+    };
+
+    Subdivision top_cover{8, 2};   ///< top and bottom cover patches
+    Subdivision side_cover{2, 4};  ///< left and right cover patches
+    Subdivision core{6, 6};        ///< confined core
+
+    /// Coarse grid, half the default subdivision in each direction: 21 concrete fibers.
+    [[nodiscard]] static constexpr FiberGrid coarse() noexcept
+    {
+        return {.top_cover = {4, 1}, .side_cover = {1, 2}, .core = {3, 3}};
+    }
+
+    /// Fine grid, twice the default subdivision in each direction: 336 concrete fibers.
+    [[nodiscard]] static constexpr FiberGrid fine() noexcept
+    {
+        return {.top_cover = {16, 4}, .side_cover = {4, 8}, .core = {12, 12}};
+    }
+
+    /// Very fine grid, three times the default subdivision in each direction: 756 concrete
+    /// fibers.
+    [[nodiscard]] static constexpr FiberGrid ultra_fine() noexcept
+    {
+        return {.top_cover = {24, 6}, .side_cover = {6, 12}, .core = {18, 18}};
+    }
+
+    /// True when every subdivision count of the grid is positive.
+    [[nodiscard]] constexpr bool is_valid() const noexcept
+    {
+        return top_cover.ny > 0 && top_cover.nz > 0 &&
+               side_cover.ny > 0 && side_cover.nz > 0 &&
+               core.ny > 0 && core.nz > 0;
+    }
+
+    /// Number of concrete fibers of the grid [-]: 2 n_y n_z of the top and bottom covers,
+    /// plus 2 n_y n_z of the side covers, plus n_y n_z of the core.
+    [[nodiscard]] constexpr std::size_t num_cells() const noexcept
+    {
+        return 2u * static_cast<std::size_t>(top_cover.ny * top_cover.nz) +
+               2u * static_cast<std::size_t>(side_cover.ny * side_cover.nz) +
+               static_cast<std::size_t>(core.ny * core.nz);
+    }
 };
 
-/// Coarse fiber grid, half the default subdivision in each direction: 21 concrete fibers.
-[[nodiscard]] constexpr FiberGrid
-coarse_rc_column_section_mesh() noexcept
-{
-    return {
-        .cover_top_bottom_ny = 4,
-        .cover_top_bottom_nz = 1,
-        .cover_side_ny = 1,
-        .cover_side_nz = 2,
-        .core_ny = 3,
-        .core_nz = 3,
-    };
-}
-
-/// Default fiber grid, FiberGrid{}: 84 concrete fibers.
-[[nodiscard]] constexpr FiberGrid
-canonical_rc_column_section_mesh() noexcept
-{
-    return {};
-}
-
-/// Fine fiber grid, twice the default subdivision in each direction: 336 concrete fibers.
-[[nodiscard]] constexpr FiberGrid
-fine_rc_column_section_mesh() noexcept
-{
-    return {
-        .cover_top_bottom_ny = 16,
-        .cover_top_bottom_nz = 4,
-        .cover_side_ny = 4,
-        .cover_side_nz = 8,
-        .core_ny = 12,
-        .core_nz = 12,
-    };
-}
-
-/// Very fine fiber grid, three times the default subdivision in each direction: 756 concrete
-/// fibers.
-[[nodiscard]] constexpr FiberGrid
-ultra_fine_rc_column_section_mesh() noexcept
-{
-    return {
-        .cover_top_bottom_ny = 24,
-        .cover_top_bottom_nz = 6,
-        .cover_side_ny = 6,
-        .cover_side_nz = 12,
-        .core_ny = 18,
-        .core_nz = 18,
-    };
-}
-
-/// True when every subdivision count of the grid is positive.
-///
-/// \param mesh  the fiber grid
-[[nodiscard]] constexpr bool
-is_valid_rc_column_section_mesh(const FiberGrid& mesh) noexcept
-{
-    return mesh.cover_top_bottom_ny > 0 &&
-           mesh.cover_top_bottom_nz > 0 &&
-           mesh.cover_side_ny > 0 &&
-           mesh.cover_side_nz > 0 &&
-           mesh.core_ny > 0 &&
-           mesh.core_nz > 0;
-}
+/// Tension branch of the concrete of a column section, with the names of
+/// mat::KentParkParameters.
+struct ConcreteTension {
+    /// Tensile strength over compressive strength f_t/f'c [-]. A product f_t ≤ 0 selects
+    /// f_t = 0.10 f'c in make_section.
+    double ft_ratio = 0.10;
+    double softening = 0.0;  ///< tension softening span in cracking strains [-]
+    /// Zero-stress tension tangent over E_c [-].
+    double residual_tangent = 1.0e-6;
+    double transition = 0.0;  ///< rounding of the tension peak in [0, 1] [-]
+};
 
 /// Geometry, materials and fiber subdivision of a rectangular reinforced-concrete column section.
 ///
@@ -117,19 +107,9 @@ struct ColumnSpec {
 
     double fpc;  ///< compressive strength f'c of the unconfined concrete [F/L²], in MPa
     double nu;   ///< Poisson's ratio ν of the concrete [-], for G = E_c / (2 (1 + ν))
-    /// Tensile strength over compressive strength f_t/f'c [-]. A product f_t ≤ 0 selects
-    /// f_t = 0.10 f'c in make_section.
-    double concrete_ft_ratio = 0.10;
-    /// Tension softening span in cracking strains [-], KentParkParameters::softening.
-    double concrete_tension_softening_multiplier = 0.0;
-    /// Zero-stress tension tangent over E_c [-], KentParkParameters::residual_tangent.
-    double concrete_tension_residual_tangent_ratio = 1.0e-6;
-    /// Rounding of the tension peak in [0, 1] [-], KentParkParameters::transition.
-    double concrete_tension_transition_multiplier = 0.0;
-
-    double steel_E;   ///< Young's modulus E_s of the longitudinal steel [F/L²]
-    double steel_fy;  ///< yield stress f_y of the longitudinal steel [F/L²]
-    double steel_b;   ///< strain-hardening ratio b of the Menegotto–Pinto steel [-]
+    ConcreteTension tension{};  ///< tension branch of both concretes
+    /// Menegotto–Pinto law of the longitudinal steel [F/L²]; the caller sets E, fy and b.
+    mat::MenegottoPintoParameters steel{};
 
     double tie_fy;        ///< yield stress f_yh of the transverse ties [F/L²]
     double rho_s = 0.015; ///< volume of transverse steel over volume of the confined core ρ_s [-]
@@ -175,33 +155,6 @@ static_assert(fall_n::util::is_complete(labels(Zone{})));
     return fall_n::util::to_string(zone);
 }
 
-/// Material role of a patch or fiber of the column layout.
-///
-/// make_fibers maps it to mat::FiberRole and chooses the material factory from it.
-enum class RCSectionMaterialRole {
-    unconfined_concrete,  ///< cover concrete, with the unconfined Kent–Park law
-    confined_concrete,    ///< core concrete, with the confined Kent–Park law
-    reinforcing_steel,    ///< longitudinal bar, with the Menegotto–Pinto law
-};
-
-/// Label table of RCSectionMaterialRole, found by argument-dependent lookup (see util::Label).
-///
-/// The texts are the enumerator names and are written to output files.
-[[nodiscard]] constexpr std::array<fall_n::util::Label<RCSectionMaterialRole>, 3> labels(RCSectionMaterialRole) noexcept
-{
-    using enum RCSectionMaterialRole;
-    return {{{unconfined_concrete, "unconfined_concrete"},
-             {confined_concrete, "confined_concrete"},
-             {reinforcing_steel, "reinforcing_steel"}}};
-}
-static_assert(fall_n::util::is_complete(labels(RCSectionMaterialRole{})));
-
-/// Text of a material role, its row in labels(RCSectionMaterialRole).
-[[nodiscard]] constexpr std::string_view to_string(RCSectionMaterialRole role) noexcept
-{
-    return fall_n::util::to_string(role);
-}
-
 /// Rectangular concrete patch of the column layout, divided into ny × nz equal fibers.
 struct Patch {
     double y_min;  ///< lower bound of the patch along y [L]
@@ -211,7 +164,7 @@ struct Patch {
     double z_max;  ///< upper bound of the patch along z [L]
     int nz;        ///< number of fibers along z [-]
     Zone zone;     ///< zone of the patch
-    RCSectionMaterialRole role;  ///< material role of every fiber of the patch
+    mat::FiberRole role;  ///< material role of every fiber of the patch
 };
 
 /// One fiber of the column layout: index, centroid, area, zone and material role.
@@ -224,7 +177,7 @@ struct FiberRecord {
     double z;        ///< centroid coordinate z [L]
     double area;     ///< tributary area [L²]
     Zone zone;       ///< zone of the fiber
-    RCSectionMaterialRole role;  ///< material role of the fiber
+    mat::FiberRole role;  ///< material role of the fiber
 };
 
 /// Concrete patches of the column section: the four cover patches and the confined core.
@@ -239,7 +192,7 @@ struct FiberRecord {
 [[nodiscard]] inline auto
 make_patches(const ColumnSpec& s)
 {
-    if (!is_valid_rc_column_section_mesh(s.grid)) {
+    if (!s.grid.is_valid()) {
         throw Error{ErrorKind::input,
             "fall_n::rc::make_patches: RC column section mesh requires strictly positive "
             "subdivisions."};
@@ -254,75 +207,53 @@ make_patches(const ColumnSpec& s)
         {
             .y_min = -y_edge,
             .y_max = y_edge,
-            .ny = s.grid.cover_top_bottom_ny,
+            .ny = s.grid.top_cover.ny,
             .z_min = -z_edge,
             .z_max = -z_core,
-            .nz = s.grid.cover_top_bottom_nz,
+            .nz = s.grid.top_cover.nz,
             .zone = Zone::cover_bottom,
-            .role = RCSectionMaterialRole::unconfined_concrete,
+            .role = mat::FiberRole::unconfined,
         },
         {
             .y_min = -y_edge,
             .y_max = y_edge,
-            .ny = s.grid.cover_top_bottom_ny,
+            .ny = s.grid.top_cover.ny,
             .z_min = z_core,
             .z_max = z_edge,
-            .nz = s.grid.cover_top_bottom_nz,
+            .nz = s.grid.top_cover.nz,
             .zone = Zone::cover_top,
-            .role = RCSectionMaterialRole::unconfined_concrete,
+            .role = mat::FiberRole::unconfined,
         },
         {
             .y_min = -y_edge,
             .y_max = -y_core,
-            .ny = s.grid.cover_side_ny,
+            .ny = s.grid.side_cover.ny,
             .z_min = -z_core,
             .z_max = z_core,
-            .nz = s.grid.cover_side_nz,
+            .nz = s.grid.side_cover.nz,
             .zone = Zone::cover_left,
-            .role = RCSectionMaterialRole::unconfined_concrete,
+            .role = mat::FiberRole::unconfined,
         },
         {
             .y_min = y_core,
             .y_max = y_edge,
-            .ny = s.grid.cover_side_ny,
+            .ny = s.grid.side_cover.ny,
             .z_min = -z_core,
             .z_max = z_core,
-            .nz = s.grid.cover_side_nz,
+            .nz = s.grid.side_cover.nz,
             .zone = Zone::cover_right,
-            .role = RCSectionMaterialRole::unconfined_concrete,
+            .role = mat::FiberRole::unconfined,
         },
         {
             .y_min = -y_core,
             .y_max = y_core,
-            .ny = s.grid.core_ny,
+            .ny = s.grid.core.ny,
             .z_min = -z_core,
             .z_max = z_core,
-            .nz = s.grid.core_nz,
+            .nz = s.grid.core.nz,
             .zone = Zone::core,
-            .role = RCSectionMaterialRole::confined_concrete,
+            .role = mat::FiberRole::confined,
         },
-    }};
-}
-
-/// Positions (y, z) of the eight-bar layout: four corners, then the mid-sides of the faces
-/// normal to z and of the faces normal to y.
-///
-/// The bars lie at y = 0, ±(b/2 − cover) and z = 0, ±(h/2 − cover). The function ignores
-/// s.num_bars; place_bars uses it for eight bars.
-///
-/// \param s  column section
-/// \return the eight positions [L]
-[[nodiscard]] constexpr auto
-rc_column_longitudinal_bar_positions(const ColumnSpec& s) noexcept
-{
-    const double y_bar = 0.5 * s.b - s.cover;
-    const double z_bar = 0.5 * s.h - s.cover;
-
-    return std::array<std::pair<double, double>, 8>{{
-        {-y_bar, -z_bar}, { y_bar, -z_bar},
-        {-y_bar,  z_bar}, { y_bar,  z_bar},
-        { 0.0,   -z_bar}, { 0.0,    z_bar},
-        {-y_bar,  0.0  }, { y_bar,   0.0  },
     }};
 }
 
@@ -335,7 +266,8 @@ bar_area(const ColumnSpec& s) noexcept
 
 /// Positions (y, z) of the longitudinal bars of the column, for s.num_bars = 8 or 12.
 ///
-/// Eight bars give the layout of rc_column_longitudinal_bar_positions. Twelve bars give four
+/// Eight bars lie at the four corners, then at the mid-sides of the faces normal to z and of
+/// the faces normal to y: y = 0, ±(b/2 − cover) and z = 0, ±(h/2 − cover). Twelve bars give four
 /// bars per face: the corners, then y = ±y_b/3 on the faces normal to z and z = ±z_b/3 on the
 /// faces normal to y, with y_b = b/2 − cover and z_b = h/2 − cover, so the bars of a face are
 /// evenly spaced. This is the arrangement of the column specimens of Tanaka and Park in the
@@ -351,8 +283,12 @@ place_bars(const ColumnSpec& s)
     const double z_bar = 0.5 * s.h - s.cover;
 
     if (s.num_bars == 8) {
-        const auto eight_bars = rc_column_longitudinal_bar_positions(s);
-        return {eight_bars.begin(), eight_bars.end()};
+        return {
+            {-y_bar, -z_bar}, { y_bar, -z_bar},
+            {-y_bar,  z_bar}, { y_bar,  z_bar},
+            { 0.0,   -z_bar}, { 0.0,    z_bar},
+            {-y_bar,  0.0  }, { y_bar,   0.0  },
+        };
     }
     if (s.num_bars == 12) {
         const double y_mid = y_bar / 3.0;
@@ -370,34 +306,11 @@ place_bars(const ColumnSpec& s)
         "fall_n::rc::place_bars: RC column longitudinal bar layout supports 8 or 12 bars."};
 }
 
-/// Number of fibers of the default section, 84 concrete fibers of FiberGrid{} and 8 bars [-].
-[[nodiscard]] constexpr std::size_t
-canonical_rc_column_fiber_count() noexcept
-{
-    return 92;
-}
-
-/// Number of concrete fibers of a grid [-].
-///
-/// It is 2 n_y n_z of the top and bottom covers, plus 2 n_y n_z of the side covers, plus
-/// n_y n_z of the core.
-///
-/// \param mesh  the fiber grid
-[[nodiscard]] constexpr std::size_t
-rc_column_concrete_fiber_count(const FiberGrid& mesh) noexcept
-{
-    return 2u * static_cast<std::size_t>(
-                    mesh.cover_top_bottom_ny * mesh.cover_top_bottom_nz) +
-           2u * static_cast<std::size_t>(
-                    mesh.cover_side_ny * mesh.cover_side_nz) +
-           static_cast<std::size_t>(mesh.core_ny * mesh.core_nz);
-}
-
 /// Number of fibers of the column section, the concrete fibers of s.grid plus s.num_bars [-].
 [[nodiscard]] constexpr std::size_t
 num_fibers(const ColumnSpec& s) noexcept
 {
-    return rc_column_concrete_fiber_count(s.grid) +
+    return s.grid.num_cells() +
            static_cast<std::size_t>(s.num_bars);
 }
 
@@ -454,7 +367,7 @@ place_fibers(const ColumnSpec& s)
             .z = z,
             .area = area_bar,
             .zone = Zone::bars,
-            .role = RCSectionMaterialRole::reinforcing_steel,
+            .role = mat::FiberRole::steel,
         });
     }
 
@@ -482,17 +395,13 @@ struct ReferenceColumn {
 
     double concrete_fpc_mpa{30.0};  ///< compressive strength f'c [F/L²], in MPa
     double concrete_nu{0.20};       ///< Poisson's ratio ν of the concrete [-]
-    double concrete_ft_ratio{0.02}; ///< tensile over compressive strength f_t/f'c [-]
-    /// Tension softening span in cracking strains [-], KentParkParameters::softening.
-    double concrete_tension_softening_multiplier{0.50};
-    /// Zero-stress tension tangent over E_c [-], KentParkParameters::residual_tangent.
-    double concrete_tension_residual_tangent_ratio{1.0e-6};
-    /// Rounding of the tension peak in [0, 1] [-], KentParkParameters::transition.
-    double concrete_tension_transition_multiplier{0.50};
-
-    double steel_E_mpa{200000.0};  ///< Young's modulus E_s of the bars [F/L²], in MPa
-    double steel_fy_mpa{420.0};    ///< yield stress f_y of the bars [F/L²], in MPa
-    double steel_b{0.01};          ///< strain-hardening ratio b of the Menegotto–Pinto steel [-]
+    /// Tension branch of the concrete.
+    ConcreteTension tension{.ft_ratio = 0.02,
+                            .softening = 0.50,
+                            .residual_tangent = 1.0e-6,
+                            .transition = 0.50};
+    /// Menegotto–Pinto law of the bars [F/L²], in MPa.
+    mat::MenegottoPintoParameters steel{.E = 200000.0, .fy = 420.0, .b = 0.01};
 
     double tie_fy_mpa{420.0};  ///< yield stress f_yh of the ties [F/L²], in MPa
     double rho_s{0.015};       ///< volume of transverse steel over volume of the core ρ_s [-]
@@ -532,16 +441,8 @@ column_spec(const ReferenceColumn& spec) noexcept
         .tie_spacing = spec.tie_spacing_m,
         .fpc = spec.concrete_fpc_mpa,
         .nu = spec.concrete_nu,
-        .concrete_ft_ratio = spec.concrete_ft_ratio,
-        .concrete_tension_softening_multiplier =
-            spec.concrete_tension_softening_multiplier,
-        .concrete_tension_residual_tangent_ratio =
-            spec.concrete_tension_residual_tangent_ratio,
-        .concrete_tension_transition_multiplier =
-            spec.concrete_tension_transition_multiplier,
-        .steel_E = spec.steel_E_mpa,
-        .steel_fy = spec.steel_fy_mpa,
-        .steel_b = spec.steel_b,
+        .tension = spec.tension,
+        .steel = spec.steel,
         .tie_fy = spec.tie_fy_mpa,
         .rho_s = spec.rho_s,
         .ky = spec.ky,

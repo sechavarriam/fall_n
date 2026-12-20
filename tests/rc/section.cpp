@@ -126,9 +126,7 @@ fall_n::rc::ColumnSpec column_spec(const fall_n::rc::FiberGrid& mesh)
             .tie_spacing = 0.10,
             .fpc = fpc,
             .nu = 0.20,
-            .steel_E = steel_modulus,
-            .steel_fy = yield_stress,
-            .steel_b = 0.01,
+            .steel = {.E = steel_modulus, .fy = yield_stress, .b = 0.01},
             .tie_fy = 420.0,
             .rho_s = 0.015,
             .grid = mesh};
@@ -137,12 +135,11 @@ fall_n::rc::ColumnSpec column_spec(const fall_n::rc::FiberGrid& mesh)
 // True when every patch count of `mesh` is m times that of the coarse preset.
 bool proportional(const fall_n::rc::FiberGrid& mesh, int m)
 {
-    const auto c = fall_n::rc::coarse_rc_column_section_mesh();
-    return mesh.cover_top_bottom_ny == m * c.cover_top_bottom_ny &&
-           mesh.cover_top_bottom_nz == m * c.cover_top_bottom_nz &&
-           mesh.cover_side_ny == m * c.cover_side_ny &&
-           mesh.cover_side_nz == m * c.cover_side_nz && mesh.core_ny == m * c.core_ny &&
-           mesh.core_nz == m * c.core_nz;
+    const auto c = fall_n::rc::FiberGrid::coarse();
+    return mesh.top_cover.ny == m * c.top_cover.ny && mesh.top_cover.nz == m * c.top_cover.nz &&
+           mesh.side_cover.ny == m * c.side_cover.ny &&
+           mesh.side_cover.nz == m * c.side_cover.nz && mesh.core.ny == m * c.core.ny &&
+           mesh.core.nz == m * c.core.nz;
 }
 
 // ── Hand values (formulas and numbers in the header comment) ────────────────────────
@@ -271,10 +268,10 @@ TEST_CASE("RC column section: elastic EA and EI converge to the transformed-sect
         int m;  // refinement of the coarse preset
     };
     const std::array<Preset, 4> presets{{
-        {"coarse", fall_n::rc::coarse_rc_column_section_mesh(), 1},
-        {"canonical", fall_n::rc::canonical_rc_column_section_mesh(), 2},
-        {"fine", fall_n::rc::fine_rc_column_section_mesh(), 4},
-        {"ultra-fine", fall_n::rc::ultra_fine_rc_column_section_mesh(), 6},
+        {"coarse", fall_n::rc::FiberGrid::coarse(), 1},
+        {"canonical", fall_n::rc::FiberGrid{}, 2},
+        {"fine", fall_n::rc::FiberGrid::fine(), 4},
+        {"ultra-fine", fall_n::rc::FiberGrid::ultra_fine(), 6},
     }};
 
     const auto zero = section_strain(0.0, 0.0, 0.0);
@@ -327,7 +324,7 @@ TEST_CASE("RC column section: elastic EA and EI converge to the transformed-sect
 
     // The elasticized builder replaces every law by its initial modulus over the same
     // layout, so its tangent must equal the zero-strain tangent of the nonlinear section.
-    const auto spec = column_spec(fall_n::rc::ultra_fine_rc_column_section_mesh());
+    const auto spec = column_spec(fall_n::rc::FiberGrid::ultra_fine());
     const Eigen::Matrix<double, 6, 6> elastic =
         fall_n::rc::make_elastic_section(spec).tangent(zero);
     verify("elasticized section tangent against the zero-strain tangent, largest relative gap",
@@ -341,7 +338,7 @@ TEST_CASE("RC column section: moment at first yield of the extreme bars")
     // profile with a kink at the neutral axis, so the error stops falling as a clean power of
     // the fiber size; on this mesh it is 0.05 % for the moment and 0.3 % for the
     // neutral-axis depth (NOTES.md lists the values on every preset).
-    const auto spec = column_spec(fall_n::rc::ultra_fine_rc_column_section_mesh());
+    const auto spec = column_spec(fall_n::rc::FiberGrid::ultra_fine());
 
     SUBCASE("uncracked section, every fiber linear elastic") {
         const auto section = fall_n::rc::make_elastic_section(spec);

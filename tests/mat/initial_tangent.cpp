@@ -71,9 +71,7 @@ Material<mat::Timoshenko3D> rc_column()
                                    .tie_spacing = 0.10,
                                    .fpc = 35.0,
                                    .nu = 0.20,
-                                   .steel_E = steel_modulus,
-                                   .steel_fy = 420.0,
-                                   .steel_b = 0.01,
+                                   .steel = {.E = steel_modulus, .fy = 420.0, .b = 0.01},
                                    .tie_fy = 420.0});
 }
 

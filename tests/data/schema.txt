@@ -155,9 +155,6 @@ enum	fall_n::NonlinearSolveMethodKind	nonlinear_gmres
 enum	fall_n::NonlinearSolveMethodKind	nonlinear_conjugate_gradient
 enum	fall_n::NonlinearSolveMethodKind	anderson_acceleration
 enum	fall_n::NonlinearSolveMethodKind	nonlinear_richardson
-enum	fall_n::RCSectionMaterialRole	unconfined_concrete
-enum	fall_n::RCSectionMaterialRole	confined_concrete
-enum	fall_n::RCSectionMaterialRole	reinforcing_steel
 enum	fall_n::RCSectionZoneKind	cover_top
 enum	fall_n::RCSectionZoneKind	cover_bottom
 enum	fall_n::RCSectionZoneKind	cover_left

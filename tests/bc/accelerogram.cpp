@@ -96,7 +96,7 @@ TEST_CASE("section_snapshots of a fiber beam carry fibers") {
         .b = 0.30, .h = 0.30, .cover = 0.03, .bar_diameter = 0.016,
         .tie_spacing = 0.10,
         .fpc = 25.0, .nu = 0.2,
-        .steel_E = 200000.0, .steel_fy = 420.0, .steel_b = 0.01,
+        .steel = {.E = 200000.0, .fy = 420.0, .b = 0.01},
         .tie_fy = 420.0,
     });
 
@@ -145,7 +145,7 @@ TEST_CASE("MaxStrainDamageCriterion reports no damage at zero displacement") {
         .b = 0.30, .h = 0.30, .cover = 0.03, .bar_diameter = 0.016,
         .tie_spacing = 0.10,
         .fpc = 25.0, .nu = 0.2,
-        .steel_E = 200000.0, .steel_fy = 420.0, .steel_b = 0.01,
+        .steel = {.E = 200000.0, .fy = 420.0, .b = 0.01},
         .tie_fy = 420.0,
     });
 

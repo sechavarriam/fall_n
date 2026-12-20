@@ -104,7 +104,6 @@ void for_each_table(Visit&& visit)
 
     // model, sections and materials
     visit.template operator()<fall_n::mesh::BiasEnd>("fall_n::LongitudinalBiasLocation");
-    visit.template operator()<fall_n::rc::RCSectionMaterialRole>("fall_n::RCSectionMaterialRole");
     visit.template operator()<fall_n::rc::Zone>("fall_n::RCSectionZoneKind");
     visit.template operator()<fall_n::rc::BarDegree>("fall_n::RebarLineInterpolation");
     visit.template operator()<fall_n::mat::RetentionKind>("fall_n::fracture::CrackShearTransferLawKind");
