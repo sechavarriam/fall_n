@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 # SPDX-License-Identifier: MPL-2.0
 
-# Documentation build helper for fall_n (POSIX).
+# Documentation build helper for fall_n (POSIX), with the commands of the docs job of CI.
 #
-#   make -C docs html     # Doxygen XML + Sphinx HTML
+#   make -C docs html     # Doxygen, then Sphinx with warnings as errors
 #   make -C docs clean
 
 SPHINXBUILD ?= sphinx-build
@@ -13,19 +13,15 @@ BUILDDIR     = _build
 .PHONY: html doxygen clean help
 
 help:
-	@echo "html    - build the HTML site (runs doxygen first when available)"
-	@echo "doxygen - regenerate only the Doxygen XML consumed by Breathe"
+	@echo "html    - build the HTML site (Doxygen first)"
+	@echo "doxygen - regenerate only the Doxygen XML and HTML"
 	@echo "clean   - remove generated output"
 
 doxygen:
-	@if command -v doxygen >/dev/null 2>&1; then \
-		doxygen Doxyfile; \
-	else \
-		echo "[fall_n docs] doxygen not found; API reference pages will be empty."; \
-	fi
+	doxygen Doxyfile
 
 html: doxygen
-	$(SPHINXBUILD) -b html $(SOURCEDIR) $(BUILDDIR)/html $(SPHINXOPTS)
+	$(SPHINXBUILD) -W --keep-going -b html $(SOURCEDIR) $(BUILDDIR)/html $(SPHINXOPTS)
 	@echo "Build finished. Open $(BUILDDIR)/html/index.html"
 
 clean:

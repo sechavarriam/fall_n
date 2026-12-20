@@ -1,20 +1,21 @@
 # SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 # SPDX-License-Identifier: MPL-2.0
 
-# Documentation toolchain for fall_n (Sphinx + Breathe + Doxygen).
+# Documentation toolchain of fall_n, at the versions that the docs job of
+# .github/workflows/ci.yml runs:
 #
-#   py -3 -m pip install -r docs/requirements.txt
+#   python -m pip install -r docs/requirements.txt
 #
-# Doxygen itself is a native binary and is NOT installed by pip:
-#   Windows (MSYS2): pacman -S mingw-w64-ucrt-x86_64-doxygen
-#   Debian/Ubuntu:   apt install doxygen graphviz
+# Doxygen is a native program and does not come from pip (Debian and Ubuntu:
+# apt install doxygen; MSYS2 UCRT64: the mingw-w64-ucrt-x86_64-doxygen package).
 
-sphinx>=7.2
-furo>=2024.1.29                 # modern, accessible theme (light/dark)
-myst-parser>=2.0                # Markdown (CommonMark + directives + math)
-linkify-it-py>=2.0              # MyST "linkify": bare URLs become links
-breathe>=4.35                   # bridges Doxygen XML into Sphinx
-sphinxcontrib-bibtex>=2.6       # .bib bibliography, shared with the thesis
-sphinxcontrib-mermaid>=0.9      # text-versionable class/sequence diagrams
-sphinx-copybutton>=0.5          # copy button on code blocks
-sphinx-design>=0.5              # cards, grids, tabs
+sphinx==9.1.1
+furo==2025.12.19                # theme
+myst-parser==5.2.1              # Markdown pages with directives and math
+linkify-it-py==2.2.3            # MyST "linkify": bare URLs become links
+breathe==5.1.0                  # renders the Doxygen XML inside Sphinx
+sphinxcontrib-bibtex==2.7.0     # citations from docs/references.bib
+pybtex==0.26.1                  # BibTeX reader of sphinxcontrib-bibtex
+sphinxcontrib-mermaid==2.1.1    # diagrams written as text
+sphinx-copybutton==0.5.2        # copy button on code blocks
+sphinx-design==0.8.0            # grids and cards

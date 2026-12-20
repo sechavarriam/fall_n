@@ -1,19 +1,17 @@
 # SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 # SPDX-License-Identifier: MPL-2.0
 
-"""Sphinx configuration for the fall_n user & developer documentation.
+"""Sphinx configuration of the fall_n documentation site.
 
-This site documents *how to use and extend* the library.
-
-Build:
-    py -3 -m pip install -r docs/requirements.txt
-    doxygen docs/Doxyfile          # emits XML consumed by Breathe
-    sphinx-build -b html docs docs/_build/html
+Build, from the root of the repository:
+    python -m pip install -r docs/requirements.txt
+    cd docs && doxygen Doxyfile && cd ..    # XML for Breathe, HTML for /api-full/
+    sphinx-build -W --keep-going -b html docs docs/_build/html
 """
 
 from __future__ import annotations
 
-import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -22,6 +20,8 @@ from pathlib import Path
 DOCS_DIR = Path(__file__).parent.resolve()
 REPO_ROOT = DOCS_DIR.parent
 DOXYGEN_XML = DOCS_DIR / "_doxygen" / "xml"
+# The complete Doxygen index, which the built site serves at api-full/.
+DOXYGEN_HTML = DOCS_DIR / "_doxygen" / "html"
 
 # -- Project information -----------------------------------------------------
 
@@ -40,8 +40,6 @@ extensions = [
     "sphinxcontrib.mermaid",
     "sphinx_copybutton",
     "sphinx_design",
-    "sphinx.ext.intersphinx",
-    "sphinx.ext.todo",
 ]
 
 source_suffix = {".md": "markdown", ".rst": "restructuredtext"}
@@ -49,26 +47,27 @@ master_doc = "index"
 exclude_patterns = ["_build", "_doxygen", "Thumbs.db", ".DS_Store"]
 language = "en"
 
-todo_include_todos = True
+# The C++ domain of Sphinx parses the default value of every member that Breathe renders. It
+# does not parse designated initializers ({.E = 200000.0}) or immediately invoked lambdas, so
+# for those it prints the value as text through its fallback parser and warns. The warning
+# type covers only that fallback; missing symbols and unresolved references still fail the
+# build.
+suppress_warnings = ["source_code_parser.cpp"]
 
 # -- MyST (Markdown) ---------------------------------------------------------
 
 myst_enable_extensions = [
     "amsmath",
-    "dollarmath",      # $...$ and $$...$$ for the continuum-mechanics equations
-    "colon_fence",     # ::: fenced directives
+    "dollarmath",
+    "colon_fence",
     "deflist",
     "fieldlist",
     "linkify",
     "substitution",
-    "tasklist",
 ]
 myst_heading_anchors = 3
 
 # -- Bibliography ------------------------------------------------------------
-#
-# One .bib is the single source of truth for citations. Keep it in sync with
-# (or generated from) the thesis bibliography.
 
 bibtex_bibfiles = ["references.bib"]
 bibtex_default_style = "plain"
@@ -78,7 +77,7 @@ bibtex_reference_style = "author_year"
 
 breathe_projects = {"fall_n": str(DOXYGEN_XML)}
 breathe_default_project = "fall_n"
-breathe_default_members = ("members",)
+breathe_default_members = ()
 breathe_show_include = True
 
 # -- HTML output -------------------------------------------------------------
@@ -92,32 +91,26 @@ html_theme_options = {
     "source_directory": "docs/",
 }
 
-# -- Intersphinx -------------------------------------------------------------
-
-intersphinx_mapping = {
-    "python": ("https://docs.python.org/3", None),
-}
-
-# -- Run Doxygen automatically on Read the Docs / CI -------------------------
+# -- Doxygen -----------------------------------------------------------------
 
 
 def _maybe_run_doxygen(_app) -> None:
-    """Generate the Doxygen XML if it is missing.
-
-    Locally you normally run ``doxygen docs/Doxyfile`` yourself; on RTD/CI
-    there is no separate step, so generate it on the fly when absent.
-    """
+    """Run Doxygen when its XML is missing, so that a bare sphinx-build still has the API."""
     if DOXYGEN_XML.exists():
         return
-    doxyfile = DOCS_DIR / "Doxyfile"
-    if not doxyfile.exists():
-        return
     try:
-        subprocess.run(["doxygen", str(doxyfile)], cwd=DOCS_DIR, check=True)
+        subprocess.run(["doxygen", "Doxyfile"], cwd=DOCS_DIR, check=True)
     except (OSError, subprocess.CalledProcessError) as exc:  # pragma: no cover
-        print(f"[fall_n docs] Doxygen unavailable ({exc}); "
-              "API reference pages will be empty.")
+        raise RuntimeError(f"fall_n docs: Doxygen failed ({exc})") from exc
+
+
+def _copy_doxygen_html(app, exception) -> None:
+    """Copy the Doxygen HTML index to api-full/ of an HTML build."""
+    if exception is not None or app.builder.format != "html" or not DOXYGEN_HTML.exists():
+        return
+    shutil.copytree(DOXYGEN_HTML, Path(app.outdir) / "api-full", dirs_exist_ok=True)
 
 
 def setup(app):
     app.connect("builder-inited", _maybe_run_doxygen)
+    app.connect("build-finished", _copy_doxygen_html)

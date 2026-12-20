@@ -3,8 +3,9 @@
 
 # Doxygen configuration for fall_n.
 #
-# Doxygen extracts the public API of include/ as XML; Breathe renders that XML inside
-# Sphinx (see docs/conf.py). No Doxygen HTML is generated. Run from docs/:
+# Doxygen extracts the public API of include/ as XML, which Breathe renders inside the
+# curated reference pages of Sphinx (see docs/conf.py), and as HTML, the complete index that
+# the site serves at /api-full/. Run from docs/:
 #
 #   doxygen Doxyfile
 #
@@ -62,13 +63,16 @@ PREDEFINED             = __cplusplus=202302L \
                          DOXYGEN_SHOULD_SKIP_THIS
 
 # --- Output -----------------------------------------------------------------
-# XML only, in docs/_doxygen/xml where docs/conf.py reads it.
+# XML in docs/_doxygen/xml, where docs/conf.py reads it, and HTML in docs/_doxygen/html, which
+# docs/conf.py copies to api-full/ in the built site.
 
 GENERATE_XML           = YES
 XML_OUTPUT             = xml
 XML_PROGRAMLISTING     = NO
 
-GENERATE_HTML          = NO
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+SEARCHENGINE           = YES
 GENERATE_LATEX         = NO
 GENERATE_MAN           = NO
 GENERATE_RTF           = NO
