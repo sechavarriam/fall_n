@@ -331,41 +331,6 @@ make_crack_band(
     };
 }
 
-/// Fracture energy in MN/m from N/mm (1 N/mm = 10⁻³ MN/m).
-[[nodiscard]] inline double n_per_mm_to_mn_per_m(double value) noexcept
-{
-    return 1.0e-3 * value;
-}
-
-/// make_crack_band for moduli and strength in MPa, G_f in N/mm and h in m.
-///
-/// The solid models of fall_n take lengths and jumps in metres and stresses in MPa = MN/m², so
-/// G_f is turned from the N/mm of the concrete literature into MN/m. The separations δ₀ and
-/// δ_f then come out in metres, and the law avoids a factor 1000 in its ductility.
-[[nodiscard]] inline CohesiveParameters
-make_metre_jump_crack_band_consistent_cohesive_law_from_mpa_n_per_mm(
-    double elastic_modulus_mpa,
-    double shear_modulus_mpa,
-    double tensile_strength_mpa,
-    double fracture_energy_n_per_mm,
-    double characteristic_length_m,
-    double penalty_scale = 1.0,
-    double mode_mixity_weight = 1.0,
-    double compression_stiffness_scale = 1.0,
-    double residual_shear_fraction = 0.0)
-{
-    return make_crack_band(
-        elastic_modulus_mpa,
-        shear_modulus_mpa,
-        tensile_strength_mpa,
-        n_per_mm_to_mn_per_m(fracture_energy_n_per_mm),
-        characteristic_length_m,
-        penalty_scale,
-        mode_mixity_weight,
-        compression_stiffness_scale,
-        residual_shear_fraction);
-}
-
 }  // namespace fall_n::xfem
 
 namespace fall_n::xfem::detail {

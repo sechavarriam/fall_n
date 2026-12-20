@@ -141,27 +141,6 @@ template <std::size_t dim, typename SlotProvider>
     return B;
 }
 
-}  // namespace fall_n::xfem::detail
-
-namespace fall_n::xfem {
-
-/// detail::strain_operator for an explicit list of slots, one column per slot [1/L].
-template <std::size_t dim>
-[[nodiscard]] inline auto compute_shifted_heaviside_B_from_gradients(
-    const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-    std::span<const DofSlot> slots)
-    -> Eigen::Matrix<double,
-                     static_cast<int>(math::voigt_size<dim>()),
-                     Eigen::Dynamic>
-{
-    return detail::strain_operator<dim>(
-        grad,
-        slots.size(),
-        [&](std::size_t i) -> DofSlot {
-            return slots[i];
-        });
-}
-
 /// Total Lagrangian operator B(F), with δE = B(F) δu, of the columns of a slot provider
 /// [BonetWood2008].
 ///
@@ -177,7 +156,7 @@ template <std::size_t dim>
 /// \return B(F), voigt_size(dim) × slot_count [1/L]
 template <std::size_t dim, typename SlotProvider>
 [[nodiscard]] inline auto
-compute_shifted_heaviside_total_lagrangian_B_from_slot_provider(
+lagrangian_operator(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
     std::size_t slot_count,
     SlotProvider&& slot_at,
@@ -229,10 +208,6 @@ compute_shifted_heaviside_total_lagrangian_B_from_slot_provider(
     return B;
 }
 
-}  // namespace fall_n::xfem
-
-namespace fall_n::xfem::detail {
-
 /// Deformation gradient F = I + Σ_j u_j scale_j e_k ⊗ ∂N_I/∂X of the enriched field [-].
 ///
 /// \tparam SlotProvider  callable j ↦ DofSlot for 0 ≤ j < slot_count
@@ -266,31 +241,6 @@ deformation_gradient(
     return math::Tensor2<dim>{F};
 }
 
-}  // namespace fall_n::xfem::detail
-
-namespace fall_n::xfem {
-
-/// detail::deformation_gradient for an explicit list of slots [-].
-template <std::size_t dim>
-[[nodiscard]] inline math::Tensor2<dim>
-compute_shifted_heaviside_deformation_gradient_from_gradients(
-    const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-    std::span<const DofSlot> slots,
-    const Eigen::VectorXd& u_e)
-{
-    return detail::deformation_gradient<
-        dim>(
-        grad,
-        slots.size(),
-        [&](std::size_t i) -> DofSlot {
-            return slots[i];
-        },
-        u_e);
-}
-
-}  // namespace fall_n::xfem
-
-namespace fall_n::xfem::detail {
 
 /// Kinematic state of the enriched field at one point under KinematicPolicy.
 ///
@@ -364,7 +314,7 @@ kinematics(
         gp.detF = gp.F.determinant();
         gp.strain =
             math::green_lagrange(gp.F).voigt_engineering();
-        gp.B = compute_shifted_heaviside_total_lagrangian_B_from_slot_provider<
+        gp.B = lagrangian_operator<
             dim>(
             grad,
             slot_count,

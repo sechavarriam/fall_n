@@ -5,6 +5,7 @@
 /// shifted-Heaviside field of their host solid, g = u_r − Σ N_I u_I − Σ N_I (H(x_r) − H(x_I)) a_I,
 /// assembled in the global PETSc space. It acts on plane 0 only.
 
+#include <fall_n/petsc/dof.hh>
 #include <fall_n/xfem/DofLayout.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 
@@ -68,7 +69,7 @@ private:
         PetscInt sieve_point,
         int component) noexcept
     {
-        const PetscInt local = petsc_local_dof_index(section, sieve_point, component);
+        const PetscInt local = petsc::local_dof(section, sieve_point, component);
         return local >= 0 ? static_cast<double>(u[local]) : 0.0;
     }
 
@@ -230,7 +231,7 @@ public:
             for (int d = 0; d < 3; ++d) {
                 const PetscScalar r_value =
                     alpha_ * gap[static_cast<std::size_t>(d)];
-                const PetscInt r_global = petsc_global_dof_index(
+                const PetscInt r_global = petsc::global_dof(
                     section, ltog, entry.bar_id, d);
                 if (r_global >= 0) {
                     VecSetValues(
@@ -239,7 +240,7 @@ public:
 
                 for (const auto& host : entry.hosts) {
                     const PetscScalar h_value = -host.standard * r_value;
-                    const PetscInt h_global = petsc_global_dof_index(
+                    const PetscInt h_global = petsc::global_dof(
                         section, ltog, host.plex_id, d);
                     if (h_global >= 0) {
                         VecSetValues(
@@ -251,7 +252,7 @@ public:
                     }
 
                     const PetscScalar a_value = -host.enriched * r_value;
-                    const PetscInt a_global = petsc_global_dof_index(
+                    const PetscInt a_global = petsc::global_dof(
                         section,
                         ltog,
                         host.plex_id,
@@ -297,20 +298,20 @@ public:
                 std::vector<std::pair<PetscInt, double>> participants;
                 participants.reserve(1 + 2 * entry.hosts.size());
 
-                const PetscInt r_global = petsc_global_dof_index(
+                const PetscInt r_global = petsc::global_dof(
                     section, ltog, entry.bar_id, d);
                 if (r_global >= 0) {
                     participants.emplace_back(r_global, 1.0);
                 }
 
                 for (const auto& host : entry.hosts) {
-                    const PetscInt h_global = petsc_global_dof_index(
+                    const PetscInt h_global = petsc::global_dof(
                         section, ltog, host.plex_id, d);
                     if (h_global >= 0) {
                         participants.emplace_back(h_global, -host.standard);
                     }
 
-                    const PetscInt a_global = petsc_global_dof_index(
+                    const PetscInt a_global = petsc::global_dof(
                         section,
                         ltog,
                         host.plex_id,

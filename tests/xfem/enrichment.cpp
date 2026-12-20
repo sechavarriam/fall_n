@@ -5,6 +5,7 @@
 #include <fall_n/xfem/jump.hh>
 #include <fall_n/xfem/RebarBridge.hh>
 #include <fall_n/xfem/Continuum.hh>
+#include <fall_n/petsc/dof.hh>
 #include <fall_n/xfem/DofLayout.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 #include <fall_n/Domain.hh>
@@ -67,13 +68,11 @@ using fall_n::xfem::evaluate_cohesive_law;
 using fall_n::xfem::is_cut;
 using fall_n::xfem::band_opening;
 using fall_n::xfem::make_crack_band;
-using fall_n::xfem::
-    make_metre_jump_crack_band_consistent_cohesive_law_from_mpa_n_per_mm;
 using fall_n::xfem::mark_enriched;
 using fall_n::xfem::enrich;
 using fall_n::xfem::is_enriched;
-using fall_n::xfem::petsc_global_dof_index;
-using fall_n::xfem::petsc_local_dof_index;
+using fall_n::petsc::global_dof;
+using fall_n::petsc::local_dof;
 using fall_n::xfem::enriched_component;
 using fall_n::xfem::split_jump;
 using fall_n::xfem::RebarBridge;
@@ -334,11 +333,11 @@ TEST_CASE("bilinear cohesive law") {
               1.0e-14);
 
     const auto metre_jump_cohesive =
-        make_metre_jump_crack_band_consistent_cohesive_law_from_mpa_n_per_mm(
+        make_crack_band(
             30000.0,
             12500.0,
             2.0,
-            0.06,
+            1.0e-3 * 0.06,  // G_f = 0.06 N/mm in MN/m
             0.40,
             1.0,
             1.0,
@@ -528,11 +527,11 @@ TEST_CASE("shifted Heaviside DOF layout in a model") {
 
     const auto enriched_x = static_cast<PetscInt>(
         fall_n::xfem::enriched_component<3>(0));
-    const PetscInt local_index = petsc_local_dof_index(
+    const PetscInt local_index = local_dof(
         section,
         domain.node(0).plex_id.value(),
         enriched_x);
-    const PetscInt global_index = petsc_global_dof_index(
+    const PetscInt global_index = global_dof(
         section,
         local_to_global,
         domain.node(0).plex_id.value(),
@@ -614,8 +613,8 @@ TEST_CASE("XFEM solid element on a horizontally cut cell") {
     // mid-plane => area 1).
     CHECK(std::abs(audit.area - 1.0) < 1.0e-9);
     // XFEM enriched cell audit conserves Gauss cell volume.
-    CHECK(std::abs((audit.gauss_positive_volume +
-                    audit.gauss_negative_volume) -
+    CHECK(std::abs((audit.gauss_volume.positive +
+                    audit.gauss_volume.negative) -
                    audit.volume) < 1.0e-10);
     // XFEM enriched cell audit recovers horizontal split volume.
     CHECK(audit.error < 2.0e-2);
@@ -701,8 +700,8 @@ TEST_CASE("multi-plane XFEM solid element") {
     CHECK(oblique_audit.status == std::string_view{"cut"});
     // Multi-plane XFEM enriched audit preserves a two-sided oblique cut.
     CHECK((oblique_audit.area > 0.0 &&
-               oblique_audit.positive_gauss_points > 0 &&
-               oblique_audit.negative_gauss_points > 0));
+               oblique_audit.gauss_points.positive > 0 &&
+               oblique_audit.gauss_points.negative > 0));
     // Multi-plane XFEM enriched audit controls oblique split volume.
     CHECK(oblique_audit.error < 2.0e-2);
 

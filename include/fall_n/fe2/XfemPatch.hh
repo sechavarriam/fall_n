@@ -1030,15 +1030,15 @@ public:
                 out << patch_.site << "," << element.plex_id() << ","
                     << cut.plane << "," << cut.sequence << ","
                     << cut.status << "," << cut.volume << ","
-                    << cut.gauss_positive_volume << ","
-                    << cut.gauss_negative_volume << ","
-                    << cut.reference_positive_volume << ","
-                    << cut.reference_negative_volume << ","
+                    << cut.gauss_volume.positive << ","
+                    << cut.gauss_volume.negative << ","
+                    << cut.reference_volume.positive << ","
+                    << cut.reference_volume.negative << ","
                     << cut.error << ","
                     << cut.area << ","
-                    << cut.positive_gauss_points << ","
-                    << cut.negative_gauss_points << ","
-                    << cut.interface_gauss_points << "\n";
+                    << cut.gauss_points.positive << ","
+                    << cut.gauss_points.negative << ","
+                    << cut.gauss_points.band << "\n";
             }
         }
     }

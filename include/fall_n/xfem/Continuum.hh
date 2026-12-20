@@ -111,25 +111,28 @@ struct CutCellReport {
     std::string_view status{"unknown"};
     /// Uncorrected Gauss volume of the cell, Σ_g w_g det J_g [L³].
     double volume{0.0};
-    /// Volume of the positive side with the corrected Gauss weights [L³]. A Gauss point in the
+    /// Volumes of the two sides of the plane in the cell [L³].
+    struct SideVolume {
+        double positive{0.0};  ///< volume of the side φ > 0 [L³]
+        double negative{0.0};  ///< volume of the side φ < 0 [L³]
+    };
+    /// Gauss points of the cell by side of the plane [-].
+    struct SideCount {
+        int positive{0};  ///< points with φ > cut_atol [-]
+        int negative{0};  ///< points with φ < −cut_atol [-]
+        int band{0};      ///< points with |φ| ≤ cut_atol [-]
+    };
+    /// Volumes of the two sides with the corrected Gauss weights [L³]. A Gauss point in the
     /// band of the plane counts half to each side.
-    double gauss_positive_volume{0.0};
-    /// Volume of the negative side with the corrected Gauss weights [L³].
-    double gauss_negative_volume{0.0};
-    /// Volume of the positive side by midpoint sampling of the reference cell, 16³ points [L³].
-    double reference_positive_volume{0.0};
-    /// Volume of the negative side by the same sampling [L³].
-    double reference_negative_volume{0.0};
-    /// |gauss_positive_volume − reference_positive_volume| / volume [-].
+    SideVolume gauss_volume{};
+    /// Volumes of the two sides by midpoint sampling of the reference cell, 16³ points [L³].
+    SideVolume reference_volume{};
+    /// |gauss_volume.positive − reference_volume.positive| / volume [-].
     double error{0.0};
     /// Crack surface area inside the cell, the sum of the surface quadrature weights [L²].
     double area{0.0};
-    /// Gauss points with φ > cut_atol [-].
-    int positive_gauss_points{0};
-    /// Gauss points with φ < −cut_atol [-].
-    int negative_gauss_points{0};
-    /// Gauss points with |φ| ≤ cut_atol [-].
-    int interface_gauss_points{0};
+    /// Gauss points of the cell by side.
+    SideCount gauss_points{};
 };
 
 /// Solid element with shifted-Heaviside enrichment for planar cohesive cracks.
@@ -1692,26 +1695,26 @@ public:
             report.volume += raw_weight;
             const double phi = crack.signed_distance(mapped_point_(xi));
             if (phi > options_.cut_atol) {
-                report.gauss_positive_volume += weight;
-                ++report.positive_gauss_points;
+                report.gauss_volume.positive += weight;
+                ++report.gauss_points.positive;
             } else if (phi < -options_.cut_atol) {
-                report.gauss_negative_volume += weight;
-                ++report.negative_gauss_points;
+                report.gauss_volume.negative += weight;
+                ++report.gauss_points.negative;
             } else {
-                report.gauss_positive_volume += 0.5 * weight;
-                report.gauss_negative_volume += 0.5 * weight;
-                ++report.interface_gauss_points;
+                report.gauss_volume.positive += 0.5 * weight;
+                report.gauss_volume.negative += 0.5 * weight;
+                ++report.gauss_points.band;
             }
         }
 
-        report.reference_positive_volume =
+        report.reference_volume.positive =
             sampled_volume_(plane, true);
-        report.reference_negative_volume =
+        report.reference_volume.negative =
             sampled_volume_(plane, false);
         const double denom = std::max(1.0e-14, report.volume);
         report.error =
-            std::abs(report.gauss_positive_volume -
-                     report.reference_positive_volume) /
+            std::abs(report.gauss_volume.positive -
+                     report.reference_volume.positive) /
             denom;
 
         if (!is_cut_(plane)) {
