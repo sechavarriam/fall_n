@@ -302,7 +302,7 @@ TEST_CASE("tri6 basis has the Kronecker delta property") {
 
 TEST_CASE("triangle quadrature integrates a constant") {
     // ∫ 1 dA = 1/2  over reference triangle
-    static constexpr auto rule = fall_n::gauss::detail::make_simplex_rule_2d_3();
+    static constexpr auto rule = fall_n::gauss::detail::make_triangle_3();
 
     double integral = 0.0;
     for (std::size_t i = 0; i < rule.num_points; ++i) {
@@ -313,7 +313,7 @@ TEST_CASE("triangle quadrature integrates a constant") {
 
 TEST_CASE("tetrahedron quadrature integrates a constant") {
     // ∫ 1 dV = 1/6  over reference tetrahedron
-    static constexpr auto rule = fall_n::gauss::detail::make_simplex_rule_3d_4();
+    static constexpr auto rule = fall_n::gauss::detail::make_tetrahedron_4();
 
     double integral = 0.0;
     for (std::size_t i = 0; i < rule.num_points; ++i) {
@@ -327,7 +327,7 @@ TEST_CASE("triangle quadrature integrates a linear field") {
     // = ∫₀¹ [x(1-x) + (1-x)²/2] dx = ∫₀¹ [x - x² + (1-2x+x²)/2] dx
     // = ∫₀¹ [x - x² + 1/2 - x + x²/2] dx = ∫₀¹ [1/2 - x²/2] dx
     // = 1/2 - 1/6 = 1/3
-    static constexpr auto rule = fall_n::gauss::detail::make_simplex_rule_2d_3();
+    static constexpr auto rule = fall_n::gauss::detail::make_triangle_3();
 
     double integral = 0.0;
     for (std::size_t i = 0; i < rule.num_points; ++i) {
@@ -340,7 +340,7 @@ TEST_CASE("triangle quadrature integrates a linear field") {
 TEST_CASE("tetrahedron quadrature integrates a linear field") {
     // ∫ (ξ₁ + ξ₂ + ξ₃) dV over ref tet
     // By symmetry, each ∫ ξ_i dV = 1/24, so total = 3/24 = 1/8
-    static constexpr auto rule = fall_n::gauss::detail::make_simplex_rule_3d_4();
+    static constexpr auto rule = fall_n::gauss::detail::make_tetrahedron_4();
 
     double integral = 0.0;
     for (std::size_t i = 0; i < rule.num_points; ++i) {
@@ -353,7 +353,7 @@ TEST_CASE("tetrahedron quadrature integrates a linear field") {
 TEST_CASE("tetrahedron quadrature integrates a quadratic field") {
     // ∫ ξ₁² dV  over ref tet = 1/60
     // (This tests degree ≥ 2 accuracy)
-    static constexpr auto rule = fall_n::gauss::detail::make_simplex_rule_3d_4();
+    static constexpr auto rule = fall_n::gauss::detail::make_tetrahedron_4();
 
     double integral = 0.0;
     for (std::size_t i = 0; i < rule.num_points; ++i) {
@@ -365,7 +365,7 @@ TEST_CASE("tetrahedron quadrature integrates a quadratic field") {
 
 TEST_CASE("two-point line quadrature integrates a quadratic") {
     // ∫₀¹ x² dx = 1/3  (1-point rule should NOT be exact, 2-point should)
-    static constexpr auto rule2 = fall_n::gauss::detail::make_simplex_rule_1d_2();
+    static constexpr auto rule2 = fall_n::gauss::detail::make_segment_2();
 
     double integral = 0.0;
     for (std::size_t i = 0; i < rule2.num_points; ++i) {
@@ -378,7 +378,7 @@ TEST_CASE("two-point line quadrature integrates a quadratic") {
 TEST_CASE("seven-point triangle quadrature integrates a quartic") {
     // ∫ ξ₁² ξ₂² dA  over ref triangle = 1/180
     // (requires degree ≥ 4 accuracy)
-    static constexpr auto rule = fall_n::gauss::detail::make_simplex_rule_2d_7();
+    static constexpr auto rule = fall_n::gauss::detail::make_triangle_7();
 
     double integral = 0.0;
     for (std::size_t i = 0; i < rule.num_points; ++i) {

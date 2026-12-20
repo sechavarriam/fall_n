@@ -254,10 +254,10 @@ template <class Body>
 
 #define FALL_N_PETSC_CHECK(expr)                                         \
     do {                                                                 \
-        PetscErrorCode fall_n_petsc_ierr_ = (expr);                      \
+        PetscErrorCode fall_n_ierr_ = (expr);                      \
         ::fall_n::petsc::rethrow_pending();                                      \
-        if (fall_n_petsc_ierr_ != 0) {                                   \
+        if (fall_n_ierr_ != 0) {                                   \
             throw ::fall_n::petsc::Error(                                   \
-                fall_n_petsc_ierr_, __FILE__, __LINE__, #expr);          \
+                fall_n_ierr_, __FILE__, __LINE__, #expr);          \
         }                                                                \
     } while (0)

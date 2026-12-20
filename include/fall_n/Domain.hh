@@ -109,7 +109,7 @@ class Domain
     std::map<std::string, PetscInt, std::less<>> physical_group_ids_;
     /// Cached value of num_integration_points(); reset by add_cell and by every change of
     /// the vertices.
-    mutable std::optional<std::size_t>        num_integration_points_;
+    mutable std::optional<std::size_t>        num_gauss_points_;
 
     /// Stratum of a plex entity, the value written in stratum_label.
     ///
@@ -169,14 +169,14 @@ public:
     ///
     /// The value is cached. add_cell, add_node and sort_vertices reset the cache.
     std::size_t num_integration_points() const {
-        if (!num_integration_points_.has_value()){
+        if (!num_gauss_points_.has_value()){
             std::size_t n = 0;
             for (const auto &e : cells_){
                 n += e.num_points();
             }
-            num_integration_points_ = n;
+            num_gauss_points_ = n;
         }
-        return num_integration_points_.value();
+        return num_gauss_points_.value();
     };
 
 private:
@@ -194,7 +194,7 @@ private:
     }
 
     /// Node with the id and coordinates of a vertex and no degrees of freedom.
-    static Node<dim> make_node_from_vertex(const geom::Vertex<dim>& vertex) {
+    static Node<dim> make_node(const geom::Vertex<dim>& vertex) {
         return Node<dim>(vertex.id(), vertex.coord());
     }
 
@@ -212,11 +212,11 @@ private:
         node_by_id_.clear();
         node_cache_valid_ = false;
         node_index_built_ = false;
-        num_integration_points_.reset();
+        num_gauss_points_.reset();
     }
 
     /// Numbers the physical groups of the cells 1, 2, … in order of first appearance.
-    void rebuild_physical_group_ids() {
+    void rebuild_group_ids() {
         physical_group_ids_.clear();
         PetscInt next_id = 1;
         for (const auto& cell : cells_) {
@@ -233,7 +233,7 @@ private:
     ///
     /// \pre every cell and node has its plex id (not checked)
     void label_mesh_points() {
-        rebuild_physical_group_ids();
+        rebuild_group_ids();
 
         for (const auto& cell : cells_) {
             const auto sieve_id = cell.plex_id();
@@ -267,7 +267,7 @@ private:
         nodes_cache_.clear();
         nodes_cache_.reserve(vertices_.size());
         for (const auto& vertex : vertices_) {
-            nodes_cache_.emplace_back(make_node_from_vertex(vertex));
+            nodes_cache_.emplace_back(make_node(vertex));
         }
 
         node_cache_valid_ = true;
@@ -577,12 +577,12 @@ public:
                         std::span<PetscInt>(face_node_ids.data(), fn)));
 
                     // Bind the vertices at once, and the nodes only when they exist.
-                    auto& new_elem = vec.back();
+                    auto& face = vec.back();
                     for (std::size_t i = 0; i < fn; ++i) {
-                        new_elem.bind_point(i, vertex_by_id_[new_elem.node_id(i)]);
+                        face.bind_point(i, vertex_by_id_[face.node_id(i)]);
                         if (node_cache_valid_) {
                             if (!node_index_built_) build_node_index();
-                            new_elem.bind_node(i, node_by_id_[new_elem.node_id(i)]);
+                            face.bind_node(i, node_by_id_[face.node_id(i)]);
                         }
                     }
                 }
@@ -764,7 +764,7 @@ public:
                     tag,
                     std::span<PetscInt>(node_ids, ElementType::num_nodes)),
                 std::forward<IntegrationStrategy>(integrator)));
-        num_integration_points_.reset();
+        num_gauss_points_.reset();
 
         return cells_.back();
     }
@@ -791,7 +791,7 @@ public:
                     std::span<PetscInt>(node_ids      , ElementType::num_nodes),
                     std::span<PetscInt>(local_ordering, ElementType::num_nodes)),
                 std::forward<IntegrationStrategy>(integrator)));
-        num_integration_points_.reset();
+        num_gauss_points_.reset();
         return cells_.back();
     }
     

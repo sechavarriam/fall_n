@@ -90,11 +90,11 @@ private:
     using section_type = MaterialSection<BeamPolicy, dim>;
 
     /// Strain–displacement matrix B, 6 × 6N.
-    using BMatrixT = Eigen::Matrix<double, num_components, num_dofs>;
+    using strain_matrix_type = Eigen::Matrix<double, num_components, num_dofs>;
     /// Element stiffness or mass matrix, 6N × 6N.
-    using KMatrixT = Eigen::Matrix<double, num_dofs,  num_dofs>;
+    using matrix_type = Eigen::Matrix<double, num_dofs,  num_dofs>;
     /// Element transformation matrix T, 6N × 6N.
-    using TMatrixT = Eigen::Matrix<double, num_dofs,  num_dofs>;
+    using transform_type = Eigen::Matrix<double, num_dofs,  num_dofs>;
 
     /// Reduced Lagrange basis of the transverse shear: N − 1 points, order N − 2.
     using ShearBasis = fall_n::math::LagrangeBasis1D<n_gp>;
@@ -172,8 +172,8 @@ private:
 
     /// Transformation T = blkdiag(T_node, ..., T_node) with T_node = blkdiag(R, R) (N blocks of
     /// 6 × 6), so that u_loc = T u for translations and rotations.
-    TMatrixT transformation_matrix() const {
-        TMatrixT T = TMatrixT::Zero();
+    transform_type transformation_matrix() const {
+        transform_type T = transform_type::Zero();
 
         Eigen::Matrix<double, ndof, ndof> T_node =
             Eigen::Matrix<double, ndof, ndof>::Zero();
@@ -201,8 +201,8 @@ private:
     ///
     /// \param xi      natural coordinate ξ [-]
     /// \param ds_dxi  ds/dξ = ‖J(ξ)‖ at xi [L]
-    BMatrixT B_local(double xi, double ds_dxi) const {
-        BMatrixT B = BMatrixT::Zero();
+    strain_matrix_type B_local(double xi, double ds_dxi) const {
+        strain_matrix_type B = strain_matrix_type::Zero();
 
         const std::array<double, 1> xi_arr = {xi};
         const double inv_J = 1.0 / ds_dxi;  // 1 / (ds/dξ)
@@ -245,15 +245,15 @@ private:
 
             for (std::size_t I = 0; I < N; ++I) {
                 const auto c = I * ndof;
-                const double dh_I_ds_j = geometry_->shape_derivative(I, 0, xi_j_arr) * inv_J_j;
+                const double dhds_I_j = geometry_->shape_derivative(I, 0, xi_j_arr) * inv_J_j;
                 const double h_I_j     = geometry_->shape(I, xi_j_arr);
 
                 // [3] γ_y = du_y/ds − θ_z
-                B(3, c + 1) += h_bar_j * dh_I_ds_j;       // u_y contribution
+                B(3, c + 1) += h_bar_j * dhds_I_j;       // u_y contribution
                 B(3, c + 5) += h_bar_j * (-h_I_j);        // −θ_z contribution
 
                 // [4] γ_z = du_z/ds + θ_y
-                B(4, c + 2) += h_bar_j * dh_I_ds_j;       // u_z contribution
+                B(4, c + 2) += h_bar_j * dhds_I_j;       // u_z contribution
                 B(4, c + 4) += h_bar_j * h_I_j;           // +θ_y contribution
             }
         }
@@ -424,8 +424,8 @@ public:
     /// Linear element stiffness K = Tᵀ K_loc T in global components, with
     ///     K_loc = Σ_g w_g ‖J(ξ_g)‖ B(ξ_g)ᵀ D₀ B(ξ_g)
     /// and the tangent D₀ of the virgin sections.
-    KMatrixT K() {
-        KMatrixT K_loc = KMatrixT::Zero();
+    matrix_type K() {
+        matrix_type K_loc = matrix_type::Zero();
 
         for (std::size_t gp = 0; gp < n_gp; ++gp) {
             auto xi_view = geometry_->xi(gp);
@@ -487,7 +487,7 @@ public:
         auto T = transformation_matrix();
         Eigen::Vector<double, num_dofs> u_loc = T * u_e;
 
-        KMatrixT K_loc = KMatrixT::Zero();
+        matrix_type K_loc = matrix_type::Zero();
 
         for (std::size_t gp = 0; gp < n_gp; ++gp) {
             auto xi_view = geometry_->xi(gp);
@@ -595,8 +595,8 @@ public:
     /// ρ ≤ 0, there is no section or the section reports no area. The sum runs over the N − 1
     /// stations, which does not integrate NᵀN exactly: in each direction the N × N block is a
     /// sum of N − 1 rank-one terms, so the matrix is singular for every N.
-    [[nodiscard]] KMatrixT consistent_mass() const {
-        KMatrixT M_loc = KMatrixT::Zero();
+    [[nodiscard]] matrix_type consistent_mass() const {
+        matrix_type M_loc = matrix_type::Zero();
         if (!(density_ > 0.0) || sections_.empty()) {
             return M_loc;
         }
@@ -632,12 +632,12 @@ public:
     ///
     /// Each translational entry is ρ A Σ_g w_g ‖J(ξ_g)‖ h_I(ξ_g), and the rotational entries
     /// are zero.
-    [[nodiscard]] KMatrixT row_sum_mass() const
+    [[nodiscard]] matrix_type row_sum_mass() const
     {
-        const KMatrixT M_consistent = consistent_mass();
-        KMatrixT M_lumped = KMatrixT::Zero();
+        const matrix_type M_c = consistent_mass();
+        matrix_type M_lumped = matrix_type::Zero();
         for (std::size_t i = 0; i < num_dofs; ++i) {
-            M_lumped(i, i) = M_consistent.row(static_cast<Eigen::Index>(i)).sum();
+            M_lumped(i, i) = M_c.row(static_cast<Eigen::Index>(i)).sum();
         }
         return M_lumped;
     }
@@ -650,9 +650,9 @@ public:
     /// others, h = 2/(N − 1), the trapezoidal rule on equally spaced nodes with nodes 0 and
     /// N − 1 at the ends. Every nodal mass is positive. The rotational DOFs carry no inertia,
     /// and the result is zero when ρ ≤ 0 or the section reports no area.
-    [[nodiscard]] KMatrixT nodal_mass() const
+    [[nodiscard]] matrix_type nodal_mass() const
     {
-        KMatrixT M_lumped = KMatrixT::Zero();
+        matrix_type M_lumped = matrix_type::Zero();
         if (!(density_ > 0.0) || sections_.empty()) {
             return M_lumped;
         }
@@ -707,7 +707,7 @@ public:
 
     /// Mass matrix of the selected representation: consistent_mass(), row_sum_mass() or
     /// nodal_mass() for Lumping::consistent, row_sum or nodal.
-    [[nodiscard]] KMatrixT mass_matrix() const
+    [[nodiscard]] matrix_type mass_matrix() const
     {
         switch (lumping_) {
         case Lumping::consistent:

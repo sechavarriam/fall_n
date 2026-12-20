@@ -32,7 +32,7 @@ TEST_CASE("linear displacement control reaches the consistent load") {
     const auto result = solve::bordered::detail::dense_newton(
         std::move(state),
         evaluator,
-        solve::bordered::detail::BorderedMixedControlNewtonSettings{
+        solve::bordered::detail::DenseOptions{
             .line_search_enabled = false});
 
     REQUIRE(result.is_converged());
@@ -68,7 +68,7 @@ TEST_CASE("nonlinear mixed arc constraint is closed") {
     const auto result = solve::bordered::detail::dense_newton(
         std::move(state),
         evaluator,
-        solve::bordered::detail::BorderedMixedControlNewtonSettings{
+        solve::bordered::detail::DenseOptions{
             .atol = 1.0e-12,
             .constraint_atol = 1.0e-12,
             .line_search_enabled = true});
@@ -143,7 +143,7 @@ TEST_CASE("line search requires a sufficient decrease of the merit") {
     const auto result = solve::bordered::detail::dense_newton(
         std::move(state),
         evaluator,
-        solve::bordered::detail::BorderedMixedControlNewtonSettings{
+        solve::bordered::detail::DenseOptions{
             .atol = 1.0e-12,
             .constraint_atol = 1.0e-12,
             .line_search_enabled = true,

@@ -85,11 +85,11 @@ private:
     static constexpr std::size_t num_dofs    = ndof * 2;
 
     /// Strain–displacement matrix B, num_components × num_dofs.
-    using BMatrixT = Eigen::Matrix<double, num_components, num_dofs>;
+    using strain_matrix_type = Eigen::Matrix<double, num_components, num_dofs>;
     /// Element stiffness or mass matrix, num_dofs × num_dofs.
-    using KMatrixT = Eigen::Matrix<double, num_dofs,  num_dofs>;
+    using matrix_type = Eigen::Matrix<double, num_dofs,  num_dofs>;
     /// Element transformation matrix, num_dofs × num_dofs; no member uses it.
-    using TMatrixT = Eigen::Matrix<double, num_dofs,  num_dofs>;
+    using transform_type = Eigen::Matrix<double, num_dofs,  num_dofs>;
 
     // ========================= Data ==========================================
 
@@ -108,9 +108,9 @@ private:
 
     /// Result of KinematicPolicy::evaluate: current frame, local DOFs and the data of the
     /// global force and tangent.
-    using KinematicsT = typename KinematicPolicy::template Kinematics<Dim>;
+    using evaluation_type = typename KinematicPolicy::template Kinematics<Dim>;
     /// Vector of the num_dofs local or global element DOFs.
-    using LocalVectorT = Eigen::Vector<double, num_dofs>;
+    using vector_type = Eigen::Vector<double, num_dofs>;
 
     /// History of the kinematic policy (committed nodal rotations of the 3D
     /// corotational beam); copied with the element by model checkpoints.
@@ -167,14 +167,14 @@ private:
 
     /// Kinematics of the policy for the global element DOFs u_e at the committed kinematic
     /// state: the current frame and the local DOFs of the linear element on L₀.
-    KinematicsT kinematics_of(const Eigen::VectorXd& u_e) const {
+    evaluation_type kinematics_of(const Eigen::VectorXd& u_e) const {
         auto [x0, x1] = node_coords();
-        const LocalVectorT u = u_e.template head<num_dofs>();
+        const vector_type u = u_e.template head<num_dofs>();
         return KinematicPolicy::template evaluate<Dim>(frame0_, kinematic_state_, x0, x1, u);
     }
 
     /// As kinematics_of, and stores the current frame in frame_n_ for rotation() and length().
-    KinematicsT kinematics(const Eigen::VectorXd& u_e) {
+    evaluation_type kinematics(const Eigen::VectorXd& u_e) {
         auto k = kinematics_of(u_e);
         frame_n_ = k.frame;
         return k;
@@ -182,8 +182,8 @@ private:
 
     /// Local internal force f_loc = Σ_g w_g det J_g B_gᵀ s(B_g u_loc) for the local DOFs u_loc,
     /// with the committed internal variables of the sections.
-    LocalVectorT local_force(const LocalVectorT& u_loc) {
-        LocalVectorT f = LocalVectorT::Zero();
+    vector_type local_force(const vector_type& u_loc) {
+        vector_type f = vector_type::Zero();
         const auto ngp = geometry_->num_points();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
             auto xi_view = geometry_->xi(gp);
@@ -201,9 +201,9 @@ private:
     /// Local tangent K_T,loc = Σ_g w_g det J_g B_gᵀ D_g B_g at u_loc and, for a geometrically
     /// nonlinear policy, the local internal force that its global tangent needs for K_σ. Under
     /// a linear policy the returned force is zero.
-    std::pair<KMatrixT, LocalVectorT> local_K_T(const LocalVectorT& u_loc) {
-        KMatrixT K = KMatrixT::Zero();
-        LocalVectorT f = LocalVectorT::Zero();
+    std::pair<matrix_type, vector_type> local_K_T(const vector_type& u_loc) {
+        matrix_type K = matrix_type::Zero();
+        vector_type f = vector_type::Zero();
         const auto ngp = geometry_->num_points();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
             auto xi_view = geometry_->xi(gp);
@@ -255,8 +255,8 @@ private:
     ///   γz:  0    0   dN₁   0    N₁    0       0    0   dN₂   0    N₂    0
     ///   θx':  0    0    0   dN₁    0     0       0    0    0   dN₂    0     0
     /// where dN_I stands for dN_I/ds.
-    BMatrixT B_local(double xi) const {
-        BMatrixT B = BMatrixT::Zero();
+    strain_matrix_type B_local(double xi) const {
+        strain_matrix_type B = strain_matrix_type::Zero();
 
         const double n1  = N1(xi),        n2  = N2(xi);
         const double dn1 = dN1_ds(),      dn2 = dN2_ds();
@@ -400,7 +400,7 @@ public:
     /// Local DOFs u_loc of the configuration in u_local [L, rad]. The frame is computed from
     /// u_local at the committed kinematic state, so the result does not depend on the last
     /// evaluation.
-    LocalVectorT local_dofs(Vec u_local) const {
+    vector_type local_dofs(Vec u_local) const {
         return kinematics_of(gather(u_local)).local;
     }
 
@@ -509,12 +509,12 @@ public:
     /// K_loc = Σ_g w_g det J_g B_gᵀ D₀ B_g uses the tangent D₀ of the virgin sections, and the
     /// policy maps it to global components at the reference configuration (u = 0) with an
     /// empty kinematic state, so the nodal rotations of earlier commits do not enter.
-    KMatrixT K() {
+    matrix_type K() {
         const auto [x0, x1] = node_coords();
         const auto k = KinematicPolicy::template evaluate<Dim>(
             frame0_, typename KinematicPolicy::template State<Dim>{}, x0, x1,
-            LocalVectorT::Zero().eval());
-        KMatrixT K_loc = KMatrixT::Zero();
+            vector_type::Zero().eval());
+        matrix_type K_loc = matrix_type::Zero();
         const auto ngp = geometry_->num_points();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
             auto xi_view = geometry_->xi(gp);
@@ -523,7 +523,7 @@ public:
             const auto B_gp = B_local(xi_view[0]);
             K_loc += w * dm * (B_gp.transpose() * sections_[gp].tangent() * B_gp);
         }
-        return KinematicPolicy::template global_tangent<Dim>(k, K_loc, LocalVectorT::Zero());
+        return KinematicPolicy::template global_tangent<Dim>(k, K_loc, vector_type::Zero());
     }
 
     /// Adds K() into the global matrix model_K at the DOFs of the element.
@@ -570,7 +570,7 @@ public:
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \param f_local  local PETSc vector of the internal forces, not owned
     void add_internal_force(Vec u_local, Vec f_local) {
-        const LocalVectorT f = internal_force(gather(u_local));
+        const vector_type f = internal_force(gather(u_local));
         ensure_dof_cache();
         FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()),
                                         dof_indices_.data(), f.data(), ADD_VALUES));
@@ -581,7 +581,7 @@ public:
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \param J_mat    assembled tangent (Jacobian) matrix, not owned
     void add_K_T(Vec u_local, Mat J_mat) {
-        const KMatrixT K_e = K_T(gather(u_local));
+        const matrix_type K_e = K_T(gather(u_local));
         ensure_dof_cache();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, dof_indices_, K_e));
     }
@@ -599,7 +599,7 @@ public:
             sections_[gp].commit(strain);
             sections_[gp].set_strain(strain);
         }
-        const LocalVectorT u = u_e.template head<num_dofs>();
+        const vector_type u = u_e.template head<num_dofs>();
         KinematicPolicy::template commit<Dim>(kinematic_state_, u);
     }
 
@@ -626,8 +626,8 @@ public:
     /// the section reports no area. The sum uses the rule of the cell, which integrates NᵀN
     /// exactly only with two or more points; a one-point rule gives ρ A L₀/4 for every pair of
     /// nodes in each direction, a singular matrix.
-    KMatrixT consistent_mass() const {
-        KMatrixT M_e = KMatrixT::Zero();
+    matrix_type consistent_mass() const {
+        matrix_type M_e = matrix_type::Zero();
         if (density_ <= 0.0) return M_e;
 
         // Area of the cross section from the first section law.

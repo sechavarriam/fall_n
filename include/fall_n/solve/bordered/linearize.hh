@@ -98,9 +98,9 @@ namespace detail {
 /// \return owned vector ∂r/∂λ [F]
 /// \pre the control law accepts p − 2h (not checked)
 /// \throws fall_n::Error of kind input from choose_h; exceptions of the residual assembly propagate
-template <typename AnalysisT>
+template <typename Analysis>
 [[nodiscard]] petsc::OwnedVec estimate_column(
-    AnalysisT& analysis,
+    Analysis& analysis,
     Vec unknowns,
     Vec residual_at_p,
     double p,

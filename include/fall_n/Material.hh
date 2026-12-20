@@ -90,7 +90,7 @@ struct StateRef {
 
 namespace mat::detail {
 
-template<class MaterialPolicy>
+template<class Space>
 class Interface;
 
 /// Size in bytes of the inline buffer of MaterialRef and MaterialConstRef, three pointers
@@ -108,12 +108,12 @@ inline constexpr std::size_t ref_buffer_size = 3U * sizeof(void*);
 ///
 /// \tparam MaterialPolicy  constitutive space (ContinuumSpace, BeamSpace or ShellSpace). It
 ///                         supplies StateVariableT (the strain type), stress_type and dim
-template<class MaterialPolicy>
+template<class Space>
 class ConstInterface {
    /// Strain type of the space, MaterialPolicy::StateVariableT.
-   using strain_type = typename MaterialPolicy::StateVariableT;
+   using strain_type = typename Space::StateVariableT;
    /// Stress type of the space.
-   using stress_type = typename MaterialPolicy::stress_type;
+   using stress_type = typename Space::stress_type;
    /// Square tangent matrix with one row and one column per strain component.
    using tangent_type = Eigen::Matrix<double, strain_type::num_components, strain_type::num_components>;
 
@@ -124,7 +124,7 @@ public:
    /// Owning deep copy, a Holder with copies of the instance and the stress update.
    ///
    /// \return  the copy, owned by the caller
-   virtual std::unique_ptr<Interface<MaterialPolicy>> clone_owned() const = 0;
+   virtual std::unique_ptr<Interface<Space>> clone_owned() const = 0;
    /// Builds in memory a ConstRefHolder that views the same instance and update.
    ///
    /// It cannot throw, so MaterialConstRef replaces its holder in place.
@@ -149,12 +149,12 @@ public:
    /// The stress update routes the call. A law with a kin::Measures overload reads kin, and any
    /// other law reads make_strain<strain_type>(kin), the active Voigt strain.
    virtual stress_type stress(
-      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const = 0;
+      const fall_n::kin::Measures<Space::dim>& kin) const = 0;
    /// Tangent D = ∂σ/∂ε at strain k with the committed internal variables.
    virtual tangent_type tangent(const strain_type& k) const = 0;
    /// Tangent at the kinematic carrier of a continuum point, routed as stress(kin) is.
     virtual tangent_type tangent(
-      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const = 0;
+      const fall_n::kin::Measures<Space::dim>& kin) const = 0;
    /// Internal fields of the instance for output. Empty unless a holder overrides it.
    virtual FieldSnapshot field_snapshot() const { return {}; }
    /// Section properties and fiber samples for output. Empty unless a holder overrides it.
@@ -165,7 +165,7 @@ public:
 ///
 /// \tparam M  instance or law type
 template <typename M>
-concept HasSetInternalState = requires(M& m, const typename M::state_type& a) {
+concept StateSettable = requires(M& m, const typename M::state_type& a) {
    m.set_state(a);
 };
 
@@ -176,9 +176,9 @@ concept HasSetInternalState = requires(M& m, const typename M::state_type& a) {
 ///
 /// \tparam M  instance type
 template <typename M>
-concept WrapsInjectableRelation = requires(M& m) {
+concept LawStateSettable = requires(M& m) {
    { m.law() };
-} && HasSetInternalState<
+} && StateSettable<
    std::remove_cvref_t<decltype(std::declval<M&>().law())>>;
 
 /// Mutable virtual interface of the erased material.
@@ -189,10 +189,10 @@ concept WrapsInjectableRelation = requires(M& m) {
 /// what was not committed.
 ///
 /// \tparam MaterialPolicy  constitutive space, as in ConstInterface
-template<class MaterialPolicy>
-class Interface : public ConstInterface<MaterialPolicy> {
+template<class Space>
+class Interface : public ConstInterface<Space> {
    /// Strain type of the space, MaterialPolicy::StateVariableT.
-   using strain_type = typename MaterialPolicy::StateVariableT;
+   using strain_type = typename Space::StateVariableT;
 
 public:
    /// Builds in memory a RefHolder that views the same instance and update.
@@ -211,7 +211,7 @@ public:
    virtual void commit(const strain_type& k) = 0;
    /// Accepts the converged carrier kin of a continuum point, routed as stress(kin) is.
    virtual void commit(
-      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) = 0;
+      const fall_n::kin::Measures<Space::dim>& kin) = 0;
    /// Discards what was not committed, as far as the stress update and the storage allow.
    ///
    /// InelasticUpdate and ProblemUpdate call law.revert(α) when the law has it and drop a pending
@@ -330,10 +330,10 @@ SectionSnapshot section_snapshot(const MaterialType& material) {
    return snap;
 }
 
-template <typename MaterialType, typename ConstitutiveIntegratorT>
+template <typename MaterialType, typename UpdatePolicy>
 class ConstRefHolder;
 
-template <typename MaterialType, typename ConstitutiveIntegratorT>
+template <typename MaterialType, typename UpdatePolicy>
 class RefHolder;
 
 /// Stress at the carrier kin through integrator.
@@ -350,18 +350,18 @@ class RefHolder;
 /// \param material  instance to evaluate
 /// \param kin  kinematic carrier of a continuum point
 /// \return  the stress σ
-template <typename StateVariableT, typename IntegratorT, typename MaterialT, std::size_t Dim>
+template <typename StrainType, typename UpdatePolicy, typename MaterialType, std::size_t Dim>
 auto dispatch_stress(
-    const IntegratorT& integrator,
-    const MaterialT& material,
+    const UpdatePolicy& integrator,
+    const MaterialType& material,
     const fall_n::kin::Measures<Dim>& kin)
 {
-    if constexpr (KinematicStress<IntegratorT, MaterialT, Dim>) {
+    if constexpr (KinematicStress<UpdatePolicy, MaterialType, Dim>) {
         return integrator.stress(material, kin);
     } else {
         return integrator.stress(
             material,
-            make_strain<StateVariableT>(kin));
+            make_strain<StrainType>(kin));
     }
 }
 
@@ -375,18 +375,18 @@ auto dispatch_stress(
 /// \param material  instance to evaluate
 /// \param kin  kinematic carrier of a continuum point
 /// \return  the tangent D
-template <typename StateVariableT, typename IntegratorT, typename MaterialT, std::size_t Dim>
+template <typename StrainType, typename UpdatePolicy, typename MaterialType, std::size_t Dim>
 auto dispatch_tangent(
-    const IntegratorT& integrator,
-    const MaterialT& material,
+    const UpdatePolicy& integrator,
+    const MaterialType& material,
     const fall_n::kin::Measures<Dim>& kin)
 {
-    if constexpr (KinematicTangent<IntegratorT, MaterialT, Dim>) {
+    if constexpr (KinematicTangent<UpdatePolicy, MaterialType, Dim>) {
         return integrator.tangent(material, kin);
     } else {
         return integrator.tangent(
             material,
-            make_strain<StateVariableT>(kin));
+            make_strain<StrainType>(kin));
     }
 }
 
@@ -399,18 +399,18 @@ auto dispatch_tangent(
 /// \param integrator  stress update
 /// \param material  instance whose internal variables and stored strain advance
 /// \param kin  converged kinematic carrier of a continuum point
-template <typename StateVariableT, typename IntegratorT, typename MaterialT, std::size_t Dim>
+template <typename StrainType, typename UpdatePolicy, typename MaterialType, std::size_t Dim>
 void dispatch_commit(
-    const IntegratorT& integrator,
-    MaterialT& material,
+    const UpdatePolicy& integrator,
+    MaterialType& material,
     const fall_n::kin::Measures<Dim>& kin)
 {
-    if constexpr (KinematicCommit<IntegratorT, MaterialT, Dim>) {
+    if constexpr (KinematicCommit<UpdatePolicy, MaterialType, Dim>) {
         integrator.commit(material, kin);
     } else {
         integrator.commit(
             material,
-            make_strain<StateVariableT>(kin));
+            make_strain<StrainType>(kin));
     }
 }
 
@@ -422,7 +422,7 @@ void dispatch_commit(
 /// \tparam MaterialType  instance type, normally mat::Instance<Law, Storage>. It provides
 ///                       MaterialPolicy, strain(), set_strain(), initial_tangent() and law()
 /// \tparam ConstitutiveIntegratorT  stress update modeling StressUpdate for MaterialType
-template <typename MaterialType, typename ConstitutiveIntegratorT>
+template <typename MaterialType, typename UpdatePolicy>
 class Holder : public Interface<typename MaterialType::MaterialPolicy> {
    /// Constitutive space of the instance.
    using space_type = typename MaterialType::MaterialPolicy;
@@ -436,11 +436,11 @@ class Holder : public Interface<typename MaterialType::MaterialPolicy> {
    /// The instance, with its law, stored strain and, for a driven law, internal variables.
    MaterialType material_;
    /// Stress update that routes stress, tangent, commit and revert to the law.
-   ConstitutiveIntegratorT integrator_;
+   UpdatePolicy integrator_;
 
 public:
    /// Takes material and integrator by move.
-   explicit Holder(MaterialType material, ConstitutiveIntegratorT integrator)
+   explicit Holder(MaterialType material, UpdatePolicy integrator)
       : material_{std::move(material)}
       , integrator_{std::move(integrator)}
    {}
@@ -513,10 +513,10 @@ public:
    /// \throws fall_n::Error of kind usage when state refers to another type, and of kind
    ///         unsupported when the instance has no injection route
    void set_state(StateRef state) override {
-      if constexpr (HasSetInternalState<MaterialType>) {
+      if constexpr (StateSettable<MaterialType>) {
          material_.set_state(
             state.as<typename MaterialType::state_type>());
-      } else if constexpr (WrapsInjectableRelation<MaterialType>) {
+      } else if constexpr (LawStateSettable<MaterialType>) {
          using RelT = std::remove_cvref_t<decltype(material_.law())>;
          const auto& s = state.as<typename RelT::state_type>();
          if constexpr (DrivenLaw<RelT>) {
@@ -533,7 +533,7 @@ public:
 
    /// True when set_state has an injection route for MaterialType.
    bool can_set_state() const noexcept override {
-      return HasSetInternalState<MaterialType> || WrapsInjectableRelation<MaterialType>;
+      return StateSettable<MaterialType> || LawStateSettable<MaterialType>;
    }
 
    /// Internal fields of the instance, see detail::field_snapshot.
@@ -553,8 +553,8 @@ public:
 
    /// Builds in memory a read-only view of this holder's instance and update.
    void clone_const_ref(void* memory) const noexcept override {
-      using Model = ConstRefHolder<const MaterialType, const ConstitutiveIntegratorT>;
-      std::construct_at(static_cast<Model*>(memory), material_, integrator_);
+      using View = ConstRefHolder<const MaterialType, const UpdatePolicy>;
+      std::construct_at(static_cast<View*>(memory), material_, integrator_);
    }
 
    /// Builds in memory a mutable view of this holder's instance and update.
@@ -562,11 +562,11 @@ public:
    /// The const_cast is sound because the only caller is MaterialRef(Material&), which holds the
    /// owning Material as non-const.
    void clone_ref(void* memory) const noexcept override {
-      using Model = RefHolder<MaterialType, ConstitutiveIntegratorT>;
+      using View = RefHolder<MaterialType, UpdatePolicy>;
       std::construct_at(
-         static_cast<Model*>(memory),
+         static_cast<View*>(memory),
          const_cast<MaterialType&>(material_),
-         const_cast<ConstitutiveIntegratorT&>(integrator_));
+         const_cast<UpdatePolicy&>(integrator_));
    }
 };
 
@@ -577,13 +577,13 @@ public:
 ///
 /// \tparam MaterialType  instance type, const-qualified when built from a const instance
 /// \tparam ConstitutiveIntegratorT  stress update type, const-qualified likewise
-template <typename MaterialType, typename ConstitutiveIntegratorT>
+template <typename MaterialType, typename UpdatePolicy>
 class ConstRefHolder
    : public ConstInterface<typename std::remove_cvref_t<MaterialType>::MaterialPolicy> {
    /// Instance type without cv and reference.
-   using RawMaterialT = std::remove_cvref_t<MaterialType>;
+   using instance_type = std::remove_cvref_t<MaterialType>;
    /// Constitutive space of the instance.
-   using space_type = typename RawMaterialT::MaterialPolicy;
+   using space_type = typename instance_type::MaterialPolicy;
    /// Strain type of the space.
    using strain_type = typename space_type::StateVariableT;
    /// Stress type of the space.
@@ -591,16 +591,16 @@ class ConstRefHolder
    /// Square tangent matrix with one row and one column per strain component.
    using tangent_type = Eigen::Matrix<double, strain_type::num_components, strain_type::num_components>;
    /// Owning holder that clone_owned builds.
-   using OwningModel = Holder<std::remove_cv_t<MaterialType>, std::remove_cv_t<ConstitutiveIntegratorT>>;
+   using OwningModel = Holder<std::remove_cv_t<MaterialType>, std::remove_cv_t<UpdatePolicy>>;
 
    /// Viewed instance, not owned. Never null after construction.
    MaterialType* material_{nullptr};
    /// Viewed stress update, not owned. Never null after construction.
-   ConstitutiveIntegratorT* integrator_{nullptr};
+   UpdatePolicy* integrator_{nullptr};
 
 public:
    /// View of material and integrator. Both must outlive the holder (not checked).
-   ConstRefHolder(MaterialType& material, ConstitutiveIntegratorT& integrator) noexcept
+   ConstRefHolder(MaterialType& material, UpdatePolicy& integrator) noexcept
       : material_{std::addressof(material)}
       , integrator_{std::addressof(integrator)}
    {
@@ -670,13 +670,13 @@ public:
 ///
 /// \tparam MaterialType  instance type
 /// \tparam ConstitutiveIntegratorT  stress update type
-template <typename MaterialType, typename ConstitutiveIntegratorT>
+template <typename MaterialType, typename UpdatePolicy>
 class RefHolder
    : public Interface<typename std::remove_cvref_t<MaterialType>::MaterialPolicy> {
    /// Instance type without cv and reference.
-   using RawMaterialT = std::remove_cvref_t<MaterialType>;
+   using instance_type = std::remove_cvref_t<MaterialType>;
    /// Constitutive space of the instance.
-   using space_type = typename RawMaterialT::MaterialPolicy;
+   using space_type = typename instance_type::MaterialPolicy;
    /// Strain type of the space.
    using strain_type = typename space_type::StateVariableT;
    /// Stress type of the space.
@@ -684,16 +684,16 @@ class RefHolder
    /// Square tangent matrix with one row and one column per strain component.
    using tangent_type = Eigen::Matrix<double, strain_type::num_components, strain_type::num_components>;
    /// Owning holder that clone_owned builds.
-   using OwningModel = Holder<std::remove_cv_t<MaterialType>, std::remove_cv_t<ConstitutiveIntegratorT>>;
+   using OwningModel = Holder<std::remove_cv_t<MaterialType>, std::remove_cv_t<UpdatePolicy>>;
 
    /// Viewed instance, not owned. Never null after construction.
    MaterialType* material_{nullptr};
    /// Viewed stress update, not owned. Never null after construction.
-   ConstitutiveIntegratorT* integrator_{nullptr};
+   UpdatePolicy* integrator_{nullptr};
 
 public:
    /// View of material and integrator. Both must outlive the holder (not checked).
-   RefHolder(MaterialType& material, ConstitutiveIntegratorT& integrator) noexcept
+   RefHolder(MaterialType& material, UpdatePolicy& integrator) noexcept
       : material_{std::addressof(material)}
       , integrator_{std::addressof(integrator)}
    {
@@ -769,10 +769,10 @@ public:
    ///         unsupported when the instance has no injection route
    void set_state(StateRef state) override {
       using MT = std::remove_cvref_t<MaterialType>;
-      if constexpr (HasSetInternalState<MT>) {
+      if constexpr (StateSettable<MT>) {
          material_->set_state(
             state.as<typename MT::state_type>());
-      } else if constexpr (WrapsInjectableRelation<MT>) {
+      } else if constexpr (LawStateSettable<MT>) {
          using RelT = std::remove_cvref_t<decltype(material_->law())>;
          const auto& s = state.as<typename RelT::state_type>();
          if constexpr (DrivenLaw<RelT>) {
@@ -790,7 +790,7 @@ public:
    /// True when set_state has an injection route for the instance type.
    bool can_set_state() const noexcept override {
       using MT = std::remove_cvref_t<MaterialType>;
-      return HasSetInternalState<MT> || WrapsInjectableRelation<MT>;
+      return StateSettable<MT> || LawStateSettable<MT>;
    }
 
    /// Internal fields of the viewed instance, see detail::field_snapshot.
@@ -810,7 +810,7 @@ public:
 
    /// Builds in memory a read-only view of the same instance and update.
    void clone_const_ref(void* memory) const noexcept override {
-      using ConstModel = ConstRefHolder<const MaterialType, const ConstitutiveIntegratorT>;
+      using ConstModel = ConstRefHolder<const MaterialType, const UpdatePolicy>;
       std::construct_at(static_cast<ConstModel*>(memory), *material_, *integrator_);
    }
 
@@ -893,8 +893,8 @@ public:
    /// \pre  material and integrator outlive the handle (not checked)
    template <typename MaterialType, typename ConstitutiveIntegratorT>
    MaterialConstRef(MaterialType& material, ConstitutiveIntegratorT& integrator) {
-      using Model = mat::detail::ConstRefHolder<const MaterialType, const ConstitutiveIntegratorT>;
-      std::construct_at(static_cast<Model*>(storage()), material, integrator);
+      using View = mat::detail::ConstRefHolder<const MaterialType, const ConstitutiveIntegratorT>;
+      std::construct_at(static_cast<View*>(storage()), material, integrator);
    }
 
    /// View of the instance and update that other owns.
@@ -1004,8 +1004,8 @@ public:
    template <typename MaterialType, typename ConstitutiveIntegratorT>
       requires mat::StressUpdate<ConstitutiveIntegratorT, MaterialType>
    MaterialRef(MaterialType& material, ConstitutiveIntegratorT& integrator) {
-      using Model = mat::detail::RefHolder<MaterialType, ConstitutiveIntegratorT>;
-      std::construct_at(static_cast<Model*>(storage()), material, integrator);
+      using View = mat::detail::RefHolder<MaterialType, ConstitutiveIntegratorT>;
+      std::construct_at(static_cast<View*>(storage()), material, integrator);
    }
 
    /// Mutable view of the instance and update that other owns.

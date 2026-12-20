@@ -86,26 +86,26 @@ class PointTable{
     /// \return the weighted sum
     template<std::invocable<decltype(points[0])> F>
     constexpr decltype(auto) operator()(F&& function2eval) const noexcept {
-        using returnType = std::invoke_result_t<F, decltype(points[0])>;
+        using Value = std::invoke_result_t<F, decltype(points[0])>;
 
-        static_assert(!std::is_same_v<returnType, void>,
+        static_assert(!std::is_same_v<Value, void>,
                       "Quadrature requires a callable that returns a value.");
 
-        if constexpr(std::is_same_v<returnType,double>) {
+        if constexpr(std::is_same_v<Value,double>) {
             return std::inner_product(weights.begin(), weights.end(), points.begin(), double(0.0),  std::plus<>(),
                 [&](const auto& w, const auto& x){
                 return w*function2eval(x);});
         }
-        else if constexpr(std::is_base_of_v<Eigen::MatrixBase<returnType>, returnType>) // Eigen
+        else if constexpr(std::is_base_of_v<Eigen::MatrixBase<Value>, Value>) // Eigen
         {
-            using MatrixType = Eigen::Matrix<double, returnType::RowsAtCompileTime, returnType::ColsAtCompileTime>;
+            using MatrixType = Eigen::Matrix<double, Value::RowsAtCompileTime, Value::ColsAtCompileTime>;
             return [&]<std::size_t... I>(std::index_sequence<I...>)->MatrixType{
                 return ((function2eval(points[I])*weights[I]) + ...);
             }(std::make_index_sequence<nPoints>{});
         }
         else //default
         {
-            returnType result = function2eval(points[0])*weights[0];  
+            Value result = function2eval(points[0])*weights[0];  
             for(std::size_t i = 1; i < nPoints; ++i) {
                 result += function2eval(points[i])*weights[i];}
             return result;       

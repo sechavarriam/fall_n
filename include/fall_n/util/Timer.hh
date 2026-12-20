@@ -54,21 +54,21 @@ struct TimingRecord {
 /// std::cout << rec.elapsed_s << " s\n";
 /// \endcode
 class ScopedTimer {
-    using clock = std::chrono::high_resolution_clock;
+    using clock_type = std::chrono::high_resolution_clock;
 
     TimingRecord& record_;     ///< Record that receives the interval.
-    clock::time_point start_;  ///< Clock reading at construction.
+    clock_type::time_point start_;  ///< Clock reading at construction.
 
 public:
     /// Starts timing the enclosing scope.
     ///
     /// \param rec Record that receives the interval. Not owned. It must outlive the timer.
     explicit ScopedTimer(TimingRecord& rec) noexcept
-        : record_{rec}, start_{clock::now()} {}
+        : record_{rec}, start_{clock_type::now()} {}
 
     /// Adds the time since construction to the record and counts one interval.
     ~ScopedTimer() noexcept {
-        auto end = clock::now();
+        auto end = clock_type::now();
         record_.elapsed_s += std::chrono::duration<double>(end - start_).count();
         record_.call_count++;
     }
@@ -90,9 +90,9 @@ public:
 /// \post After `stop()` on a running stopwatch, `elapsed()` includes the interval that
 ///       ended and `num_calls()` counts it.
 class Stopwatch {
-    using clock = std::chrono::high_resolution_clock;
+    using clock_type = std::chrono::high_resolution_clock;
 
-    clock::time_point start_{};    ///< Clock reading when the open interval started.
+    clock_type::time_point start_{};    ///< Clock reading when the open interval started.
     double accumulated_{0.0};      ///< Sum of the closed intervals [s].
     int    count_{0};              ///< Number of closed intervals [-].
     bool   running_{false};        ///< Whether an interval is open.
@@ -102,7 +102,7 @@ public:
     ///
     /// \post `is_running()` is true.
     void start() noexcept {
-        start_ = clock::now();
+        start_ = clock_type::now();
         running_ = true;
     }
 
@@ -112,7 +112,7 @@ public:
     /// \post `is_running()` is false.
     double stop() noexcept {
         if (!running_) return 0.0;
-        auto end = clock::now();
+        auto end = clock_type::now();
         double dt = std::chrono::duration<double>(end - start_).count();
         accumulated_ += dt;
         count_++;
@@ -165,7 +165,7 @@ class Timer {
     Stopwatch                          total_;  ///< Time from the first `start` to `finish`.
 
     /// Position of a section in `phases_`, appending an entry at its first use.
-    std::size_t get_or_create_(const std::string& name) {
+    std::size_t phase_index(const std::string& name) {
         auto it = index_.find(name);
         if (it != index_.end()) return it->second;
         std::size_t idx = phases_.size();
@@ -185,7 +185,7 @@ public:
     /// \post The stopwatch of the section is running.
     void start(const std::string& phase) {
         if (phases_.empty()) total_.start();  // the first section starts the total
-        auto idx = get_or_create_(phase);
+        auto idx = phase_index(phase);
         phases_[idx].sw.start();
     }
 
@@ -305,11 +305,11 @@ public:
 /// et.print_statistics();
 /// \endcode
 class ElementTimer {
-    using clock = std::chrono::high_resolution_clock;
+    using clock_type = std::chrono::high_resolution_clock;
 
     std::vector<double>           elapsed_;       ///< Accumulated time of each element [s].
     std::vector<int>              count_;         ///< Closed intervals of each element [-].
-    std::vector<clock::time_point> starts_;       ///< Start of the open interval of each element.
+    std::vector<clock_type::time_point> starts_;       ///< Start of the open interval of each element.
     std::size_t                   num_elements_;  ///< Number of elements timed [-].
 
 public:
@@ -327,7 +327,7 @@ public:
     /// \param e Element index.
     /// \pre `e < num_elements()`. Assumed, not checked.
     void start(std::size_t e) noexcept {
-        starts_[e] = clock::now();
+        starts_[e] = clock_type::now();
     }
 
     /// Closes the interval of an element, adds it to its time and counts it.
@@ -337,7 +337,7 @@ public:
     /// \pre `start(e)` opened the interval. Assumed. Otherwise the interval runs from the
     ///      last `start(e)` or, when there was none, from the epoch of the clock.
     void stop(std::size_t e) noexcept {
-        auto end = clock::now();
+        auto end = clock_type::now();
         elapsed_[e] += std::chrono::duration<double>(end - starts_[e]).count();
         count_[e]++;
     }

@@ -93,7 +93,7 @@ inline LogState& log_state() noexcept
 ///
 /// \param message Message to write.
 /// \note Not synchronized itself; `log` calls it under the lock of the log.
-inline void write_to_cerr(const Message& message)
+inline void write_cerr(const Message& message)
 {
     std::cerr << std::format("fall_n {} [{}]: {}\n",
                              to_string(message.level), message.source, message.text);
@@ -163,7 +163,7 @@ inline void log(Level severity, std::string_view source, std::string text)
     if (state.sink) {
         state.sink(message);
     } else {
-        detail::write_to_cerr(message);
+        detail::write_cerr(message);
     }
 }
 

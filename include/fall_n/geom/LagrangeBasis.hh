@@ -44,7 +44,7 @@ namespace fall_n::math {
     
   /// Node coordinates x₀ … x_{nPoints−1}, in the units of the evaluation coordinate x. All
   /// zero after default construction.
-  std::array<double, nPoints> xPoints{};
+  std::array<double, nPoints> nodes_{};
 
   public:
 
@@ -53,9 +53,9 @@ namespace fall_n::math {
     /// Coordinate xᵢ of node i.
     ///
     /// \param i  node index, i < nPoints (assumed, not checked)
-    constexpr double node(std::size_t i) const noexcept { return xPoints[i]; };
+    constexpr double node(std::size_t i) const noexcept { return nodes_[i]; };
     /// Coordinates of all nodes, x₀ … x_{nPoints−1}.
-    constexpr const std::array<double, nPoints>& nodes() const noexcept { return xPoints; };
+    constexpr const std::array<double, nPoints>& nodes() const noexcept { return nodes_; };
 
     /// Callable that evaluates the basis function Lᵢ(x) = Π_{j≠i} (x − xⱼ) / (xᵢ − xⱼ).
     ///
@@ -65,7 +65,7 @@ namespace fall_n::math {
       return [this, i](const double&  x){
         double L_i = 1.0;
         for (std::size_t j = 0; j < nPoints; ++j){
-          if (j != i) L_i *= (x - xPoints[j]) / (xPoints[i] - xPoints[j]);
+          if (j != i) L_i *= (x - nodes_[j]) / (nodes_[i] - nodes_[j]);
         }
         return L_i;
       };
@@ -91,9 +91,9 @@ namespace fall_n::math {
           if (j != i){
             for (k = 0; k < nPoints; ++k){
               if (k != i){
-                den *= (xPoints[i] - xPoints[k]);
+                den *= (nodes_[i] - nodes_[k]);
                 if (k != j){
-                  num *= (x - xPoints[k]);
+                  num *= (x - nodes_[k]);
                 }
               }
             }
@@ -109,7 +109,7 @@ namespace fall_n::math {
     /// Basis on the given node coordinates.
     ///
     /// \param xCoordinates  node coordinates x₀ … x_{nPoints−1}, pairwise distinct
-    constexpr LagrangeBasis1D(const std::array<double, nPoints> &xCoordinates) noexcept : xPoints{xCoordinates} {};
+    constexpr LagrangeBasis1D(const std::array<double, nPoints> &xCoordinates) noexcept : nodes_{xCoordinates} {};
     /// Basis with every node at 0, a placeholder that is replaced by assignment before use.
     constexpr LagrangeBasis1D() noexcept = default;
     /// Destructor, usable in constant expressions.
@@ -127,11 +127,11 @@ namespace fall_n::math {
   class LagrangeInterpolator1D
   {
 
-    using Array = std::array<double, nPoints>;
+    using array_type = std::array<double, nPoints>;
     using Basis = fall_n::math::LagrangeBasis1D<nPoints>;
 
     Basis L      {}; ///< Lagrange basis on the interpolation nodes
-    Array fValues{}; ///< nodal values fᵢ, in the order of the nodes
+    array_type values_{}; ///< nodal values fᵢ, in the order of the nodes
 
   public:
     /// Value p(x) = Σᵢ fᵢ Lᵢ(x) of the interpolant.
@@ -141,7 +141,7 @@ namespace fall_n::math {
     {
       double value{0.0};
       for (std::size_t i = 0; i < nPoints; ++i)
-        value += fValues[i] * L[i](x);
+        value += values_[i] * L[i](x);
       return value;
     };
 
@@ -151,7 +151,7 @@ namespace fall_n::math {
     constexpr double derivative(const double x) const noexcept
     {
       double value{0.0};
-      for (std::size_t i = 0; i < nPoints; ++i) value += fValues[i] * std::invoke(L.derivative(i), x);
+      for (std::size_t i = 0; i < nPoints; ++i) value += values_[i] * std::invoke(L.derivative(i), x);
 
       return value;
     };
@@ -160,16 +160,16 @@ namespace fall_n::math {
     ///
     /// \param xPoints_  node coordinates xᵢ, pairwise distinct
     /// \param yValues_  nodal values yᵢ
-    constexpr LagrangeInterpolator1D(const Array &xPoints_, const Array &yValues_) noexcept : 
-      L{std::forward<const Array &>(xPoints_)},fValues{yValues_} 
+    constexpr LagrangeInterpolator1D(const array_type &xPoints_, const array_type &yValues_) noexcept : 
+      L{std::forward<const array_type &>(xPoints_)},values_{yValues_} 
       {};
 
     /// Interpolant of the nodal values yᵢ on a given basis.
     ///
     /// \param basis_    Lagrange basis on the nodes, copied
     /// \param yValues_  nodal values yᵢ
-    constexpr LagrangeInterpolator1D(const Basis &basis_,const Array &yValues_) noexcept : 
-      L{basis_}, fValues{yValues_} 
+    constexpr LagrangeInterpolator1D(const Basis &basis_,const array_type &yValues_) noexcept : 
+      L{basis_}, values_{yValues_} 
       {};
 
     /// Destructor, usable in constant expressions.
@@ -200,22 +200,22 @@ namespace fall_n::geom {
 
     /// First value N0 of the pack Ns, through partial specialization.
     template <std::size_t... Ns>
-    struct first;
+    struct First;
 
     template <std::size_t N0, std::size_t... Ns>
-    struct first<N0, Ns...> : std::integral_constant<std::size_t, N0> {};
+    struct First<N0, Ns...> : std::integral_constant<std::size_t, N0> {};
 
     static constexpr auto dim = sizeof...(Ni);  ///< number of axes d
 
     /// Coordinates of n nodes along one axis.
-    template <std::size_t n> using Array = std::array<double, n>;
+    template <std::size_t n> using array_type = std::array<double, n>;
     /// One-dimensional Lagrange basis on n nodes.
     template <std::size_t n> using Basis = math::LagrangeBasis1D<n>;
 
     /// Type of nodes, one Array for d = 1 and a tuple of one Array per axis otherwise.
-    using CoordinateType = std::conditional_t<dim == 1, Array<first<Ni...>::value>, std::tuple<Array<Ni>...>>;
+    using CoordinateType = std::conditional_t<dim == 1, array_type<First<Ni...>::value>, std::tuple<array_type<Ni>...>>;
     /// Type of axes, one LagrangeBasis1D for d = 1 and a tuple of one per axis otherwise.
-    using BasisType      = std::conditional_t<dim == 1, Basis<first<Ni...>::value>, std::tuple<Basis<Ni>...>>;
+    using BasisType      = std::conditional_t<dim == 1, Basis<First<Ni...>::value>, std::tuple<Basis<Ni>...>>;
 
   public:
 
@@ -286,7 +286,7 @@ namespace fall_n::geom {
     /// \param F  contiguous range of N₀ N₁ ⋯ N_{d−1} nodal values, in flat node order
     /// \param X  point with d coordinates
     /// \return   the interpolated value
-    constexpr inline auto interpolate(const std::ranges::contiguous_range auto& F, const Array<dim> &X) const noexcept{
+    constexpr inline auto interpolate(const std::ranges::contiguous_range auto& F, const array_type<dim> &X) const noexcept{
       
       double value{0.0};
       
@@ -316,7 +316,7 @@ namespace fall_n::geom {
     /// \param X  point with d coordinates
     /// \param j  coordinate direction of the derivative, j < d (assumed, not checked)
     /// \return   the derivative of the interpolant along X_j
-    constexpr inline auto interpolate_derivative(const std::ranges::contiguous_range auto& F, const Array<dim> &X,
+    constexpr inline auto interpolate_derivative(const std::ranges::contiguous_range auto& F, const array_type<dim> &X,
                                                  [[maybe_unused]] std::size_t j) const noexcept{
       double value{0.0};
       if constexpr (dim == 1){
@@ -338,7 +338,7 @@ namespace fall_n::geom {
     /// Basis on the given node coordinates of each axis, built at compile time (consteval).
     ///
     /// \param xCoordinates  one array per axis a with its Nₐ node coordinates, pairwise distinct
-    consteval LagrangeBasis(const Array<Ni> &...xCoordinates) noexcept
+    consteval LagrangeBasis(const array_type<Ni> &...xCoordinates) noexcept
         : nodes{xCoordinates...}, axes{Basis<Ni>{xCoordinates}...} {};
 
     /// Destructor, usable in constant expressions.
@@ -362,7 +362,7 @@ namespace fall_n::geom {
   {
 
     template <std::size_t n>
-    using Array = std::array<double, n>;
+    using array_type = std::array<double, n>;
 
     template <std::size_t... n>
     using Basis = fall_n::geom::LagrangeBasis<n...>;
@@ -371,13 +371,13 @@ namespace fall_n::geom {
 
   public:
     Basis<Ni...> basis{};  ///< tensor-product basis on the grid nodes
-    Array<(Ni * ...)> fValues{}; ///< nodal values fᵢ, in flat node order
+    array_type<(Ni * ...)> fValues{}; ///< nodal values fᵢ, in flat node order
 
     /// Interpolated value Σᵢ fᵢ Nᵢ(X) at the point X.
     ///
     /// \param X  point with d coordinates
     /// \return   the interpolant at X
-    constexpr double operator()(const Array<dim> &X) const noexcept{
+    constexpr double operator()(const array_type<dim> &X) const noexcept{
       return basis.interpolate(fValues, X);
     };
 
@@ -385,7 +385,7 @@ namespace fall_n::geom {
     ///
     /// \param basis_  tensor-product basis on the grid nodes, copied
     /// \param fi_     nodal values, in flat node order
-    consteval LagrangeInterpolator(const Basis<Ni...> &basis_, Array<(Ni * ...)> fi_)
+    consteval LagrangeInterpolator(const Basis<Ni...> &basis_, array_type<(Ni * ...)> fi_)
         : basis{basis_}, fValues{fi_} {};
 
     /// Destructor, usable in constant expressions.

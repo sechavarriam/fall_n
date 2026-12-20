@@ -562,7 +562,7 @@ private:
 
     /// Throws fall_n::Error of kind usage naming call when setup() has run and the degree of
     /// freedom is not constrained.
-    void require_constrained_after_setup(std::string_view call, std::size_t node_idx,
+    void require_constrained(std::string_view call, std::size_t node_idx,
                                          std::size_t local_dof) const
     {
         if (is_set_up_ && !is_constrained(node_idx, local_dof)) {
@@ -576,7 +576,7 @@ private:
 
     /// Throws fall_n::Error of kind usage naming call when setup() has run and the constrained
     /// local indices of the node differ from dofs, so that the call would change the section.
-    void require_same_constraints_after_setup(std::string_view call, std::size_t node_idx,
+    void require_same_constraints(std::string_view call, std::size_t node_idx,
                                               PetscInt plex_id,
                                               const std::vector<PetscInt>& dofs) const
     {
@@ -626,7 +626,7 @@ private:
                 "fall_n::Model::{}: called before setup(), which creates prescribed(); give the "
                 "value with prescribe before Model::setup(), or call setup() first", call)};
         }
-        require_constrained_after_setup(call, node_idx, local_dof);
+        require_constrained(call, node_idx, local_dof);
 
         auto& node = domain_->node(node_idx);
         store_constraint(node.plex_id.value(), static_cast<PetscInt>(local_dof), value);
@@ -720,7 +720,7 @@ public:
     void prescribe(std::size_t node_idx, std::size_t local_dof,
                        double value = 0.0)
     {
-        require_constrained_after_setup("prescribe", node_idx, local_dof);
+        require_constrained("prescribe", node_idx, local_dof);
         store_constraint(domain_->node(node_idx).plex_id.value(),
                          static_cast<PetscInt>(local_dof), value);
     }
@@ -782,7 +782,7 @@ public:
 
         auto dofs_idx = std::vector<PetscInt>(num_dofs);
         std::iota(dofs_idx.begin(), dofs_idx.end(), 0);
-        require_same_constraints_after_setup("fix", node_idx, plex_id, dofs_idx);
+        require_same_constraints("fix", node_idx, plex_id, dofs_idx);
 
         constraints_[plex_id] = {std::move(dofs_idx),
                                  std::vector<PetscScalar>(num_dofs, 0.0)};
@@ -807,7 +807,7 @@ public:
             const auto n = std::min<std::size_t>(ndof, node.num_dofs());
             auto dofs_idx = std::vector<PetscInt>(n);
             std::iota(dofs_idx.begin(), dofs_idx.end(), 0);
-            require_same_constraints_after_setup("prescribe", node_idx, plex_id, dofs_idx);
+            require_same_constraints("prescribe", node_idx, plex_id, dofs_idx);
 
             auto vals = std::vector<PetscScalar>(
                 values.begin(), values.begin() + static_cast<std::ptrdiff_t>(n));

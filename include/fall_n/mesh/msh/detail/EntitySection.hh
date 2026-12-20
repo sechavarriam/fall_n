@@ -162,7 +162,7 @@ namespace fall_n::mesh::msh::detail {
             {
                 int tag{};
                 double X{}, Y{}, Z{};
-                std::size_t  num_physical_tags{};
+                std::size_t  n_physical_tags{};
                 std::vector<int> physical_tags;
 
                 line_limit = text.find_first_of('\n', char_pos);
@@ -171,13 +171,13 @@ namespace fall_n::mesh::msh::detail {
                 get_number(X);
                 get_number(Y);
                 get_number(Z);
-                get_number(num_physical_tags);
-                for (std::size_t j = 0; j < num_physical_tags; ++j)
+                get_number(n_physical_tags);
+                for (std::size_t j = 0; j < n_physical_tags; ++j)
                 {
                     int physical_tag{};
                     physical_tags.push_back(get_number(physical_tag));
                 }
-                points.emplace_back(EntityPoint{tag, X, Y, Z, num_physical_tags, physical_tags});
+                points.emplace_back(EntityPoint{tag, X, Y, Z, n_physical_tags, physical_tags});
                 char_pos = line_limit + 1;
             };
 
@@ -188,11 +188,11 @@ namespace fall_n::mesh::msh::detail {
                 double minX{}, minY{}, minZ{};
                 double maxX{}, maxY{}, maxZ{};
 
-                std::size_t  num_physical_tags{};
+                std::size_t  n_physical_tags{};
                 std::vector<int> physical_tags;
 
-                std::size_t  num_bounding_entities{};
-                std::vector<int> bounding_entities;
+                std::size_t  n_bounding_tags{};
+                std::vector<int> bounding_tags;
 
                 auto line_limit = text.find_first_of('\n', char_pos);
 
@@ -203,21 +203,21 @@ namespace fall_n::mesh::msh::detail {
                 get_number(maxX);
                 get_number(maxY);
                 get_number(maxZ);
-                get_number(num_physical_tags);
+                get_number(n_physical_tags);
 
-                for (std::size_t j = 0; j < num_physical_tags; ++j)
+                for (std::size_t j = 0; j < n_physical_tags; ++j)
                 {
                     int physical_tag{};
                     physical_tags.push_back(get_number(physical_tag));
                 }
 
-                get_number(num_bounding_entities);
-                for (std::size_t j = 0; j < num_bounding_entities; ++j)
+                get_number(n_bounding_tags);
+                for (std::size_t j = 0; j < n_bounding_tags; ++j)
                 {
                     int bounding_entity{};
-                    bounding_entities.push_back(get_number(bounding_entity));
+                    bounding_tags.push_back(get_number(bounding_entity));
                 }
-                container.emplace_back(BoundedEntity{tag, minX, minY, minZ, maxX, maxY, maxZ, num_physical_tags, physical_tags, num_bounding_entities, bounding_entities});
+                container.emplace_back(BoundedEntity{tag, minX, minY, minZ, maxX, maxY, maxZ, n_physical_tags, physical_tags, n_bounding_tags, bounding_tags});
                 char_pos = line_limit + 1;
             };
 

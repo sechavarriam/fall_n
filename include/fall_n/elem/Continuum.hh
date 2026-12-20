@@ -91,9 +91,9 @@ class Continuum
   static constexpr auto num_components = Space::strain_type::num_components;
 
   /// Strain–displacement matrix, num_components × ndof·num_nodes.
-  using StrainMatrixT = Eigen::Matrix<double, num_components, Eigen::Dynamic>;
+  using strain_matrix_type = Eigen::Matrix<double, num_components, Eigen::Dynamic>;
   /// Interpolation matrix N, dim × ndof·num_nodes.
-  using InterpMatrixT = Eigen::Matrix<double, dim        , Eigen::Dynamic>;
+  using interpolation_type = Eigen::Matrix<double, dim        , Eigen::Dynamic>;
 
   // =================================================================================================
 
@@ -310,9 +310,9 @@ public:
 
   /// Interpolation matrix N(ξ), dim × ndof·num_nodes, with N_I(ξ) on the diagonal of the
   /// block of node I, so that u(ξ) = N(ξ) u_e.
-  inline InterpMatrixT shape(const coord_type &X){
+  inline interpolation_type shape(const coord_type &X){
     std::size_t i, k = 0;
-    InterpMatrixT shape = InterpMatrixT::Zero(dim, ndof * num_nodes());
+    interpolation_type shape = interpolation_type::Zero(dim, ndof * num_nodes());
 
     if constexpr (dim == 1){
       for (i = 0; i < num_nodes(); ++i)
@@ -342,7 +342,7 @@ public:
   /// Every continuum policy returns the small-strain operator, the symmetric gradient with
   /// ∂N/∂X in engineering Voigt form. The displacement-dependent matrices of the nonlinear
   /// policies come from KinematicPolicy::evaluate, not from this member.
-  inline StrainMatrixT B(const coord_type &X){
+  inline strain_matrix_type B(const coord_type &X){
     return KinematicPolicy::template b_matrix<dim>(geometry_, num_nodes(), ndof, X);
   }
 
@@ -439,7 +439,7 @@ public:
           auto constitutive_kin =
               fall_n::kin::make_measures<KinematicPolicy>(kin);
           auto C_t = material_points_[gp].tangent(constitutive_kin);
-          auto C_assembly =
+          auto C_frame =
               fall_n::kin::assembly_tangent_matrix<KinematicPolicy, dim>(C_t, kin);
           const double volume_factor =
               KinematicPolicy::is_spatial ? kin.detF : 1.0;
@@ -447,7 +447,7 @@ public:
           // Material part Bᵀ D̂ B. noalias() is valid because K_e does not appear on the
           // right-hand side.
           K_e.noalias() +=
-              w * Jdet * volume_factor * (kin.B.transpose() * C_assembly * kin.B);
+              w * Jdet * volume_factor * (kin.B.transpose() * C_frame * kin.B);
 
           // Initial-stress stiffness K_σ of the nonlinear policies.
           if constexpr (KinematicPolicy::has_geometric_stiffness) {

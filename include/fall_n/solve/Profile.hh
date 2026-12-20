@@ -174,7 +174,7 @@ namespace fall_n::solve::detail {
 ///
 /// \return a string literal; SNESNEWTONLS for a value outside the enumeration
 [[nodiscard]] constexpr const char*
-snes_type(Method kind) noexcept
+method_type(Method kind) noexcept
 {
     switch (kind) {
         case Method::newton:
@@ -490,7 +490,7 @@ struct Profile {
         if (!snes_type.empty()) {
             return snes_type;
         }
-        return std::string{detail::snes_type(method)};
+        return std::string{detail::method_type(method)};
     }
 
     /// SNESLineSearchType name of the profile; empty means that no type is set.

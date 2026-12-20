@@ -73,19 +73,19 @@ private:
     /// DOFs of the element, Dim translations per node.
     static constexpr std::size_t num_dofs = num_nodes_ * Dim;
     /// num_dofs as an int, for the fixed sizes of Eigen.
-    static constexpr int TD = static_cast<int>(num_dofs);
+    static constexpr int num_dofs_int = static_cast<int>(num_dofs);
 
     /// Strain–displacement row B, 1 × num_dofs [1/L].
-    using BMatrixT = Eigen::Matrix<double, 1, TD>;
+    using strain_matrix_type = Eigen::Matrix<double, 1, num_dofs_int>;
     /// Element stiffness or mass matrix, num_dofs × num_dofs.
-    using KMatrixT = Eigen::Matrix<double, TD, TD>;
+    using matrix_type = Eigen::Matrix<double, num_dofs_int, num_dofs_int>;
     /// Element displacement or force vector, num_dofs entries.
-    using FVectorT = Eigen::Matrix<double, TD, 1>;
+    using vector_type = Eigen::Matrix<double, num_dofs_int, 1>;
 
     /// Kinematic state of one integration point for given element displacements.
     struct PointState {
         /// Strain–displacement row B of the selected axial strain [1/L].
-        BMatrixT B = BMatrixT::Zero();
+        strain_matrix_type B = strain_matrix_type::Zero();
         /// Derivatives dN_I/ds of the shape functions along the reference axis [1/L].
         std::array<double, num_nodes_> dN_ds{};
         /// Axial strain ε, small or Green–Lagrange [-].
@@ -109,7 +109,7 @@ private:
     /// Mass density ρ [F·T²/L⁴]; zero means that the element has no mass.
     double density_{0.0};
     /// True for Green–Lagrange strain with K_σ, false for small strain.
-    bool use_green_lagrange_strain_{false};
+    bool green_lagrange_{false};
 
     /// Global indices of the translational DOFs of the element in node order.
     std::vector<PetscInt> dof_indices_{};
@@ -194,10 +194,10 @@ private:
     /// Element displacements u_e [L] read from a local PETSc vector, as a fixed-size vector.
     ///
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
-    [[nodiscard]] FVectorT gather_fixed(Vec u_local)
+    [[nodiscard]] vector_type gather_fixed(Vec u_local)
     {
         ensure_dof_cache();
-        FVectorT u_e = FVectorT::Zero();
+        vector_type u_e = vector_type::Zero();
         VecGetValues(
             u_local,
             static_cast<PetscInt>(num_dofs),
@@ -213,7 +213,7 @@ private:
     ///         when ‖J‖ ≤ 1e-14 [L], an absolute threshold below which the axis is degenerate
     [[nodiscard]] PointState evaluate_point(
         std::size_t gp,
-        const FVectorT& u_e) const
+        const vector_type& u_e) const
     {
         PointState state{};
         const auto xi = geometry_->xi(gp);
@@ -251,7 +251,7 @@ private:
 
         // ∂ε/∂u_I = (dN_I/ds) (t + g) under Green–Lagrange strain and (dN_I/ds) t otherwise.
         const auto strain_gradient =
-            use_green_lagrange_strain_
+            green_lagrange_
                 ? tangent + displacement_gradient
                 : tangent;
 
@@ -265,7 +265,7 @@ private:
         }
 
         state.eps = tangent.dot(displacement_gradient);
-        if (use_green_lagrange_strain_) {
+        if (green_lagrange_) {
             state.eps += 0.5 * displacement_gradient.squaredNorm();
         }
         return state;
@@ -278,11 +278,11 @@ private:
     /// \param state         kinematic state of the point
     /// \param axial_stress  axial stress σ of the law at the point [F/L²]
     void add_geometric(
-        KMatrixT& K_e,
+        matrix_type& K_e,
         const PointState& state,
         double axial_stress) const
     {
-        if (!use_green_lagrange_strain_) {
+        if (!green_lagrange_) {
             return;
         }
 
@@ -301,7 +301,7 @@ private:
     }
 
     /// Commits every law at the axial strain of u_e and stores that strain.
-    void commit_fixed(const FVectorT& u_e)
+    void commit_fixed(const vector_type& u_e)
     {
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_point(gp, u_e);
@@ -318,7 +318,7 @@ private:
     /// variables. The plastic strain is not copied into the record: a span in the fields
     /// keeps viewing the state of the law.
     [[nodiscard]] std::vector<PointRecord> fields_fixed(
-        const FVectorT& u_e) const
+        const vector_type& u_e) const
     {
         std::vector<PointRecord> records;
         records.reserve(materials_.size());
@@ -386,13 +386,13 @@ public:
     /// Selects Green–Lagrange strain with K_σ (true) or small strain (false, the default).
     void set_green_lagrange_strain(bool enabled) noexcept
     {
-        use_green_lagrange_strain_ = enabled;
+        green_lagrange_ = enabled;
     }
 
     /// True when the element uses Green–Lagrange strain with K_σ.
     [[nodiscard]] bool green_lagrange_strain_enabled() const noexcept
     {
-        return use_green_lagrange_strain_;
+        return green_lagrange_;
     }
 
     /// Law of the first integration point.
@@ -458,11 +458,11 @@ public:
     void add_K(Mat K)
     {
         ensure_dof_cache();
-        KMatrixT K_e = KMatrixT::Zero();
+        matrix_type K_e = matrix_type::Zero();
 
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state =
-                evaluate_point(gp, FVectorT::Zero());
+                evaluate_point(gp, vector_type::Zero());
             const double E = materials_[gp].tangent()(0, 0);
             K_e += (area_ * state.dV * E) *
                    (state.B.transpose() * state.B);
@@ -478,8 +478,8 @@ public:
     /// \param f_local  local PETSc vector of the internal forces, not owned
     void add_internal_force(Vec u_local, Vec f_local)
     {
-        const FVectorT u_e = gather_fixed(u_local);
-        FVectorT f_e = FVectorT::Zero();
+        const vector_type u_e = gather_fixed(u_local);
+        vector_type f_e = vector_type::Zero();
 
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_point(gp, u_e);
@@ -504,12 +504,12 @@ public:
     [[nodiscard]] Eigen::VectorXd
     internal_force(const Eigen::VectorXd& u_e_dyn)
     {
-        if (u_e_dyn.size() != TD) {
+        if (u_e_dyn.size() != num_dofs_int) {
             return {};
         }
 
-        const FVectorT u_e = u_e_dyn;
-        FVectorT f_e = FVectorT::Zero();
+        const vector_type u_e = u_e_dyn;
+        vector_type f_e = vector_type::Zero();
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_point(gp, u_e);
             const auto sigma =
@@ -530,8 +530,8 @@ public:
     /// \param K        assembled tangent (Jacobian) matrix, not owned
     void add_K_T(Vec u_local, Mat K)
     {
-        const FVectorT u_e = gather_fixed(u_local);
-        KMatrixT K_e = KMatrixT::Zero();
+        const vector_type u_e = gather_fixed(u_local);
+        matrix_type K_e = matrix_type::Zero();
 
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_point(gp, u_e);
@@ -555,12 +555,12 @@ public:
     [[nodiscard]] Eigen::MatrixXd
     K_T(const Eigen::VectorXd& u_e_dyn)
     {
-        if (u_e_dyn.size() != TD) {
+        if (u_e_dyn.size() != num_dofs_int) {
             return {};
         }
 
-        const FVectorT u_e = u_e_dyn;
-        KMatrixT K_e = KMatrixT::Zero();
+        const vector_type u_e = u_e_dyn;
+        matrix_type K_e = matrix_type::Zero();
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_point(gp, u_e);
             const double Et =
@@ -591,7 +591,7 @@ public:
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     void commit(Vec u_local)
     {
-        const FVectorT u_e = gather_fixed(u_local);
+        const vector_type u_e = gather_fixed(u_local);
         commit_fixed(u_e);
     }
 
@@ -600,12 +600,12 @@ public:
     /// \throws fall_n::Error of kind usage when u_e_dyn does not have num_dofs entries
     void commit(const Eigen::VectorXd& u_e_dyn)
     {
-        if (u_e_dyn.size() != TD) {
+        if (u_e_dyn.size() != num_dofs_int) {
             throw Error{ErrorKind::usage,
                 "fall_n::elem::Truss::commit: requires an element vector with the exact truss DOF "
                 "count."};
         }
-        const FVectorT u_e = u_e_dyn;
+        const vector_type u_e = u_e_dyn;
         commit_fixed(u_e);
     }
 
@@ -649,7 +649,7 @@ public:
     [[nodiscard]] std::vector<PointRecord> fields(Vec u_local) const
     {
         auto& self = const_cast<Truss&>(*this);
-        const FVectorT u_e = self.gather_fixed(u_local);
+        const vector_type u_e = self.gather_fixed(u_local);
         return fields_fixed(u_e);
     }
 
@@ -660,12 +660,12 @@ public:
     [[nodiscard]] std::vector<PointRecord> fields(
         const Eigen::VectorXd& u_e_dyn) const
     {
-        if (u_e_dyn.size() != TD) {
+        if (u_e_dyn.size() != num_dofs_int) {
             throw Error{ErrorKind::usage,
                 "fall_n::elem::Truss::fields: requires an element vector with the exact truss DOF "
                 "count."};
         }
-        const FVectorT u_e = u_e_dyn;
+        const vector_type u_e = u_e_dyn;
         return fields_fixed(u_e);
     }
 
@@ -689,7 +689,7 @@ public:
         }
         ensure_dof_cache();
 
-        KMatrixT M_e = KMatrixT::Zero();
+        matrix_type M_e = matrix_type::Zero();
         for (std::size_t gp = 0; gp < geometry_->num_points(); ++gp) {
             const auto xi = geometry_->xi(gp);
             const double weight_measure =

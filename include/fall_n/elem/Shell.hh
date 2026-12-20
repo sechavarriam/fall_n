@@ -101,15 +101,15 @@ public:
 private:
 
     /// Strain–displacement matrix B, 8 × num_dofs.
-    using BMatrixT = Eigen::Matrix<double, num_components, num_dofs>;
+    using strain_matrix_type = Eigen::Matrix<double, num_components, num_dofs>;
     /// Element stiffness or mass matrix, num_dofs × num_dofs.
-    using KMatrixT = Eigen::Matrix<double, num_dofs,  num_dofs>;
+    using matrix_type = Eigen::Matrix<double, num_dofs,  num_dofs>;
     /// Element transformation matrix T, num_dofs × num_dofs.
-    using TMatrixT = Eigen::Matrix<double, num_dofs,  num_dofs>;
+    using transform_type = Eigen::Matrix<double, num_dofs,  num_dofs>;
     /// Element force vector, num_dofs entries.
-    using FVectorT = Eigen::Vector<double, num_dofs>;
+    using vector_type = Eigen::Vector<double, num_dofs>;
     /// Rows of B for the transverse shear strains γ₁₃ and γ₂₃, 2 × num_dofs.
-    using BShearT  = Eigen::Matrix<double, 2, num_dofs>;
+    using shear_matrix_type  = Eigen::Matrix<double, 2, num_dofs>;
 
     // ========================= Data ==========================================
 
@@ -188,7 +188,7 @@ private:
     /// deformational DOFs with the rigid motion removed (from R_ and R₀) under a nonlinear one.
     Eigen::Vector<double, num_dofs> extract_local(
         const Eigen::Vector<double, num_dofs>& u_e,
-        const TMatrixT& T) const
+        const transform_type& T) const
     {
         if constexpr (!KinematicPolicy::is_linear) {
             return KinematicPolicy::template extract_local_dofs<num_dofs>(
@@ -201,14 +201,14 @@ private:
     // ========================= Transformation matrix =========================
 
     /// Transformation T built from the frame R_ of the last evaluation.
-    TMatrixT transformation_matrix() const {
-        return transformation_matrix_from(R_);
+    transform_type transformation_matrix() const {
+        return transformation(R_);
     }
 
     /// Transformation T = blkdiag(T_node, ..., T_node) with T_node = blkdiag(R, R), so that
     /// u_loc = T u for translations and rotations.
-    TMatrixT transformation_matrix_from(const Eigen::Matrix3d& R) const {
-        TMatrixT T = TMatrixT::Zero();
+    transform_type transformation(const Eigen::Matrix3d& R) const {
+        transform_type T = transform_type::Zero();
 
         Eigen::Matrix<double, ndof, ndof> T_node =
             Eigen::Matrix<double, ndof, ndof>::Zero();
@@ -249,10 +249,10 @@ private:
         // In-plane Jacobian: j₂ₓ₂ = [e₁, e₂]ᵀ · J₃ₓ₂
         auto J = geometry_->jacobian(pt); // 3×2
 
-        Eigen::Matrix<double, 2, 3> Tproj;
-        Tproj.row(0) = R_.row(0);
-        Tproj.row(1) = R_.row(1);
-        Eigen::Matrix2d j = Tproj * J;
+        Eigen::Matrix<double, 2, 3> T_proj;
+        T_proj.row(0) = R_.row(0);
+        T_proj.row(1) = R_.row(1);
+        Eigen::Matrix2d j = T_proj * J;
         Eigen::Matrix2d j_inv = j.inverse();
 
         // ∂N/∂x_local = j⁻ᵀ · ∂N/∂ξ
@@ -271,8 +271,8 @@ private:
 
     /// Local strain–displacement matrix B(ξ, η), 8 × num_dofs: membrane rows 0–2 and bending
     /// rows 3–5 from the displacement interpolation, transverse shear rows 6–7 from MITCPolicy.
-    BMatrixT B_local(double xi, double eta) const {
-        BMatrixT B = BMatrixT::Zero();
+    strain_matrix_type B_local(double xi, double eta) const {
+        strain_matrix_type B = strain_matrix_type::Zero();
         auto sd = compute_shape_derivs(xi, eta);
 
         for (std::size_t I = 0; I < n_nodes; ++I) {
@@ -292,7 +292,7 @@ private:
         }
 
         // --- Transverse shear (rows 6..7): assumed strains of MITCPolicy ---
-        BShearT B_shear;
+        shear_matrix_type B_shear;
         MITCPolicy::template compute_assumed_shear<num_dofs>(
             xi, eta, geometry_, R_, ndof, B_shear);
 
@@ -309,7 +309,7 @@ private:
     /// The maximum runs over translational [F/L] and rotational [F·L] diagonal entries alike,
     /// so k_drill depends on the unit of length.
     void set_drilling_stiffness() {
-        KMatrixT K_loc = KMatrixT::Zero();
+        matrix_type K_loc = matrix_type::Zero();
         const auto ngp = geometry_->num_points();
 
         for (std::size_t gp = 0; gp < ngp; ++gp) {
@@ -331,7 +331,7 @@ private:
     }
 
     /// Adds k_drill to the diagonal entry of the local θ₃ of every node of K_loc.
-    void add_drilling_penalty(KMatrixT& K_loc) const {
+    void add_drilling_penalty(matrix_type& K_loc) const {
         for (std::size_t nd = 0; nd < n_nodes; ++nd) {
             const auto idx = nd * ndof + 5; // θ₃_local
             K_loc(idx, idx) += k_drill_;
@@ -340,7 +340,7 @@ private:
 
     /// Adds the internal force of the drilling spring, f(θ₃,I) = k_drill θ₃,I, with
     /// θ₃ the local drilling rotation that the kinematic policy extracts.
-    void add_drilling_force(FVectorT& f_loc,
+    void add_drilling_force(vector_type& f_loc,
                             const Eigen::Vector<double, num_dofs>& u_loc) const {
         for (std::size_t nd = 0; nd < n_nodes; ++nd) {
             const auto idx = nd * ndof + 5; // θ₃_local
@@ -495,9 +495,9 @@ public:
     ///
     /// Every evaluation of a nonlinear element leaves R_ at its displacements, so K() works
     /// in R₀ and then restores the frame of the last evaluation.
-    KMatrixT K() {
+    matrix_type K() {
         const Eigen::Matrix3d current_frame = std::exchange(R_, R_ref_);
-        KMatrixT K_loc = KMatrixT::Zero();
+        matrix_type K_loc = matrix_type::Zero();
         const auto ngp = geometry_->num_points();
 
         for (std::size_t gp = 0; gp < ngp; ++gp) {
@@ -552,7 +552,7 @@ public:
             extract_local(
                 static_cast<Eigen::Vector<double, num_dofs>>(u_e), T);
 
-        FVectorT f_loc = FVectorT::Zero();
+        vector_type f_loc = vector_type::Zero();
         const auto ngp = geometry_->num_points();
 
         for (std::size_t gp = 0; gp < ngp; ++gp) {
@@ -591,8 +591,8 @@ public:
             extract_local(
                 static_cast<Eigen::Vector<double, num_dofs>>(u_e), T);
 
-        KMatrixT K_loc = KMatrixT::Zero();
-        FVectorT f_loc = FVectorT::Zero();
+        matrix_type K_loc = matrix_type::Zero();
+        vector_type f_loc = vector_type::Zero();
         const auto ngp = geometry_->num_points();
 
         for (std::size_t gp = 0; gp < ngp; ++gp) {
@@ -617,7 +617,7 @@ public:
         }
 
         add_drilling_penalty(K_loc);
-        KMatrixT K_glob = T.transpose() * K_loc * T;
+        matrix_type K_glob = T.transpose() * K_loc * T;
 
         // Stiffness of the nonlinear policy from the local internal force.
         if constexpr (!KinematicPolicy::is_linear) {
@@ -736,8 +736,8 @@ public:
     /// where N_g interpolates the nodal translations and t is the thickness that the first
     /// section reports. The rotational DOFs carry no inertia. The result is zero when ρ ≤ 0
     /// or the section reports no thickness.
-    KMatrixT consistent_mass() const {
-        KMatrixT M_e = KMatrixT::Zero();
+    matrix_type consistent_mass() const {
+        matrix_type M_e = matrix_type::Zero();
         if (density_ <= 0.0) return M_e;
 
         const auto snap = sections_[0].snapshot();

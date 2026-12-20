@@ -384,7 +384,7 @@ public:
                 path.string() + "'"};
 
         rec.dt_ = 1.0 / sampling_hz;
-        const double count_to_gal = scale_num / scale_den; // gal per count
+        const double gal_per_count = scale_num / scale_den; // gal per count
 
         // Parse the integer counts
         std::size_t sample_idx = 0;
@@ -405,7 +405,7 @@ public:
                 auto [ptr, ec] = std::from_chars(
                     token.data(), token.data() + token.size(), count);
                 if (ec == std::errc{}) {
-                    double a_gal = static_cast<double>(count) * count_to_gal;
+                    double a_gal = static_cast<double>(count) * gal_per_count;
                     rec.times_.push_back(rec.dt_ * static_cast<double>(sample_idx));
                     rec.values_.push_back(a_gal * scale);
                     ++sample_idx;
@@ -534,7 +534,7 @@ public:
             // Stop at the line that opens the next block (velocity)
             if (line.find("POINTS OF") != std::string::npos)
                 break;
-            parse_cosmos_data_line(line, rec.values_, scale);
+            parse_data_line(line, rec.values_, scale);
         }
 
         // Keep exactly npts values if the last line held more
@@ -689,7 +689,7 @@ private:
     /// \param line   one data line
     /// \param out    the values read so far; the new ones are appended
     /// \param scale  factor applied to each value [-]
-    static void parse_cosmos_data_line(
+    static void parse_data_line(
         const std::string& line,
         std::vector<double>& out,
         double scale)

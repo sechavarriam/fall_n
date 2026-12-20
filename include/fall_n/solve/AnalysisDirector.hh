@@ -194,14 +194,14 @@ public:
         Handoff current_state{};   // empty until a phase succeeds
 
         for (auto& phase : phases_) {
-            PhaseResult outcome;
-            outcome.name = phase.name;
+            PhaseResult phase_result;
+            phase_result.name = phase.name;
 
             // The gate sees the record of the phase before; the first phase has none.
             if (phase.gate && !report.phases.empty()) {
                 if (!phase.gate(report.phases.back())) {
-                    outcome.status = PhaseStatus::skipped;
-                    report.phases.push_back(std::move(outcome));
+                    phase_result.status = PhaseStatus::skipped;
+                    report.phases.push_back(std::move(phase_result));
                     continue;
                 }
             }
@@ -210,19 +210,19 @@ public:
             Handoff result = phase.callback(current_state);
             auto t1 = std::chrono::steady_clock::now();
 
-            outcome.wall_time =
+            phase_result.wall_time =
                 std::chrono::duration<double>(t1 - t0).count();
 
             if (result.displacement != nullptr) {
-                outcome.status = PhaseStatus::succeeded;
-                outcome.handoff  = result;
+                phase_result.status = PhaseStatus::succeeded;
+                phase_result.handoff  = result;
                 current_state  = result;
             } else {
-                outcome.status = PhaseStatus::failed;
-                outcome.handoff  = result;
+                phase_result.status = PhaseStatus::failed;
+                phase_result.handoff  = result;
             }
 
-            report.phases.push_back(std::move(outcome));
+            report.phases.push_back(std::move(phase_result));
 
             if (report.phases.back().status == PhaseStatus::failed
                 && !continue_on_failure_) {

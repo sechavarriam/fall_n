@@ -222,13 +222,13 @@ namespace fall_n::solve::detail {
 /// object with the protocol.
 ///
 /// \tparam ModelT  model type of the analysis
-template <typename ModelT>
+template <typename ModelType>
 struct Callbacks {
     /// Called before the first step.
-    std::function<void(const ModelT&)>                   on_start;
+    std::function<void(const ModelType&)>                   on_start;
     /// Called after each converged step.
-    std::function<void(const StepEvent&, const ModelT&)> on_step;
-    std::function<void(const ModelT&)>                   on_end;    ///< called after the last step
+    std::function<void(const StepEvent&, const ModelType&)> on_step;
+    std::function<void(const ModelType&)>                   on_end;    ///< called after the last step
 };
 
 
@@ -240,12 +240,12 @@ struct Callbacks {
 /// \param obs      the observer; the callbacks keep a reference to it
 /// \return the three callbacks
 /// \pre obs outlives every use of the returned callbacks (not checked)
-template <typename ModelT, typename Obs>
-Callbacks<ModelT> make_callbacks(Obs& obs) {
-    return Callbacks<ModelT>{
-        .on_start = [&obs](const ModelT& m)                   { obs.on_start(m); },
-        .on_step  = [&obs](const StepEvent& ev, const ModelT& m) { obs.on_step(ev, m); },
-        .on_end   = [&obs](const ModelT& m)                   { obs.on_end(m); },
+template <typename ModelType, typename Obs>
+Callbacks<ModelType> make_callbacks(Obs& obs) {
+    return Callbacks<ModelType>{
+        .on_start = [&obs](const ModelType& m)                   { obs.on_start(m); },
+        .on_step  = [&obs](const StepEvent& ev, const ModelType& m) { obs.on_step(ev, m); },
+        .on_end   = [&obs](const ModelType& m)                   { obs.on_end(m); },
     };
 }
 

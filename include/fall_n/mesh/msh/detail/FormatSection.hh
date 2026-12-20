@@ -32,7 +32,7 @@ namespace fall_n::mesh::msh::detail {
     ///
     /// A default-constructed object holds version = 0.0, file_type = −1 and data_size = −1,
     /// values that no file contains and that mark the section as not read.
-    struct MeshFormatInfo
+    struct FormatSection
     {
         /// Format version, the version field: 4.1 for the files this reader supports.
         double version{0.0};
@@ -43,7 +43,7 @@ namespace fall_n::mesh::msh::detail {
         int data_size{-1};
 
         /// Section not read: version 0.0, file_type −1 and data_size −1.
-        MeshFormatInfo() = default;
+        FormatSection() = default;
 
         /// Parses the text of a $MeshFormat section and checks that the reader can read the file.
         ///
@@ -56,7 +56,7 @@ namespace fall_n::mesh::msh::detail {
         ///         of kind unsupported when the version is not 4.x with x ≥ 1 (the reader reads
         ///         MSH 4.1) or when file_type is not 0, because the reader reads only the ASCII
         ///         form of the format.
-        MeshFormatInfo(std::string_view text)
+        FormatSection(std::string_view text)
         {
             std::size_t char_pos{0};
             detail::read_number(text, char_pos, version, "$MeshFormat");

@@ -197,11 +197,11 @@ class SmallDofs {
     /// \param new_cap  new capacity [-]
     /// \pre new_cap ≥ size() (not checked)
     /// \throws std::bad_alloc if the allocation fails
-    void grow_to(std::size_t new_cap) {
-        auto* new_buf = new PetscInt[new_cap];
-        if (size_ > 0) std::copy_n(data(), size_, new_buf);
+    void reallocate(std::size_t new_cap) {
+        auto* buffer = new PetscInt[new_cap];
+        if (size_ > 0) std::copy_n(data(), size_, buffer);
         if (!is_inline()) delete[] heap_;
-        heap_     = new_buf;
+        heap_     = buffer;
         capacity_ = new_cap;
     }
 
@@ -229,7 +229,7 @@ public:
     ///
     /// \throws std::bad_alloc if the heap allocation fails
     void resize(std::size_t n) {
-        if (n > capacity_) grow_to(n);
+        if (n > capacity_) reallocate(n);
         // New entries start at zero.
         for (std::size_t k = size_; k < n; ++k) data()[k] = PetscInt{};
         size_ = n;
@@ -241,7 +241,7 @@ public:
     /// \throws std::bad_alloc if the heap allocation fails
     void assign(const PetscInt* first, const PetscInt* last) {
         auto n = static_cast<std::size_t>(last - first);
-        if (n > capacity_) grow_to(n);
+        if (n > capacity_) reallocate(n);
         std::copy(first, last, data());
         size_ = n;
     }

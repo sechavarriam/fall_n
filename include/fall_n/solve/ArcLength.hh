@@ -129,7 +129,7 @@ private:
     KSP  ksp_{nullptr};         ///< direct LU solver for K_T x = b
 
     // Work vectors of the corrector.
-    Vec  delta_u_R_{nullptr};   ///< residual correction δu_R = −K_T⁻¹ R [L]
+    Vec  du_R_{nullptr};   ///< residual correction δu_R = −K_T⁻¹ R [L]
     Vec  delta_u_f_{nullptr};   ///< load sensitivity δu_f = K_T⁻¹ f_ref [L]
     Vec  delta_u_step_{nullptr};///< displacement increment Δu accumulated in the step [L]
     Vec  u_trial_{nullptr};     ///< u at the start of the step, restored on failure [L]
@@ -143,7 +143,7 @@ private:
     ArcConstraint variant_{ArcConstraint::normal_plane}; ///< constraint of the corrector
     double delta_ell_{1.0};         ///< arc length Δℓ of a step [L]
     double psi_{1.0};               ///< load scaling ψ of the arc norm [L/F]
-    double f_ref_norm_sq_{0.0};     ///< ‖f_ref‖², cached by setup() and set_reference_force() [F²]
+    double f_ref_sq_{0.0};     ///< ‖f_ref‖², cached by setup() and set_reference_force() [F²]
 
     int    max_iter_{50};           ///< maximum residual evaluations of the corrector per step
     double rtol_{1e-6};             ///< tolerance on ‖R‖₂ / ‖R₀‖₂ [-]
@@ -153,7 +153,7 @@ private:
     // live outside the element loop, such as the penalty tie between embedded rebar and its host
     // in XFEM models. Empty hooks are skipped.
     ResidualHook residual_hook_{};               ///< see ResidualHook
-    GlobalResidualHook global_residual_hook_{};  ///< see GlobalResidualHook
+    GlobalResidualHook global_hook_{};  ///< see GlobalResidualHook
     JacobianHook jacobian_hook_{};               ///< see JacobianHook
 
     bool is_setup_{false};  ///< true once setup() has created the PETSc objects
@@ -171,8 +171,8 @@ private:
         DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local);
         VecAXPY(u_local, 1.0, model_->prescribed());
 
-        petsc::DMLocalVector f_int_local_lease{dm};
-        Vec f_int_local = f_int_local_lease;
+        petsc::DMLocalVector f_int_lease{dm};
+        Vec f_int_local = f_int_lease;
         VecSet(f_int_local, 0.0);
 
         for (auto& elem : model_->elements())
@@ -183,8 +183,8 @@ private:
 
         VecSet(R_, 0.0);
         DMLocalToGlobal(dm, f_int_local, ADD_VALUES, R_);
-        if (global_residual_hook_)
-            global_residual_hook_(u_local, R_, dm);
+        if (global_hook_)
+            global_hook_(u_local, R_, dm);
         VecAssemblyBegin(R_);
         VecAssemblyEnd(R_);
         VecAXPY(R_, -1.0, f_ext_);   // R = f_int − λ·f_ref
@@ -240,7 +240,7 @@ private:
         safe_destroy(R_,            VecDestroy);
         safe_destroy(f_ref_,        VecDestroy);
         safe_destroy(f_ext_,        VecDestroy);
-        safe_destroy(delta_u_R_,    VecDestroy);
+        safe_destroy(du_R_,    VecDestroy);
         safe_destroy(delta_u_f_,    VecDestroy);
         safe_destroy(delta_u_step_, VecDestroy);
         safe_destroy(u_trial_,      VecDestroy);
@@ -289,7 +289,7 @@ public:
     void set_residual_hook(ResidualHook hook) { residual_hook_ = std::move(hook); }
     /// Installs the hook that adds a term to the global residual (see GlobalResidualHook).
     void set_global_hook(GlobalResidualHook hook) {
-        global_residual_hook_ = std::move(hook);
+        global_hook_ = std::move(hook);
     }
     /// Installs the hook that adds a term to the tangent stiffness (see JacobianHook).
     void set_jacobian_hook(JacobianHook hook) { jacobian_hook_ = std::move(hook); }
@@ -315,7 +315,7 @@ public:
         VecDuplicate(u_, &R_);
         VecDuplicate(u_, &f_ref_);
         VecDuplicate(u_, &f_ext_);
-        VecDuplicate(u_, &delta_u_R_);
+        VecDuplicate(u_, &du_R_);
         VecDuplicate(u_, &delta_u_f_);
         VecDuplicate(u_, &delta_u_step_);
         VecDuplicate(u_, &u_trial_);
@@ -328,7 +328,7 @@ public:
         // The reference force is the model's local load vector summed into the global layout.
         VecSet(f_ref_, 0.0);
         DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_ref_);
-        VecDot(f_ref_, f_ref_, &f_ref_norm_sq_);
+        VecDot(f_ref_, f_ref_, &f_ref_sq_);
 
         // Direct solve: preonly with LU.
         KSPCreate(PETSC_COMM_SELF, &ksp_);
@@ -348,7 +348,7 @@ public:
     ///      f_ref from the model's loads.
     void set_reference_force(Vec f_ref) {
         if (f_ref_) VecCopy(f_ref, f_ref_);
-        VecDot(f_ref_, f_ref_, &f_ref_norm_sq_);
+        VecDot(f_ref_, f_ref_, &f_ref_sq_);
     }
 
     /// Advances the path by one arc-length step: predictor, then the corrector of the class
@@ -380,7 +380,7 @@ public:
         double duf_dot_duf;
         VecDot(delta_u_f_, delta_u_f_, &duf_dot_duf);
 
-        double denom = duf_dot_duf + psi_ * psi_ * f_ref_norm_sq_;
+        double denom = duf_dot_duf + psi_ * psi_ * f_ref_sq_;
         double abs_dlam = (denom > 1e-30)
                               ? delta_ell_ / std::sqrt(denom)
                               : delta_ell_;
@@ -399,7 +399,7 @@ public:
             }
         }
 
-        double delta_lambda_pred = sign * abs_dlam;
+        double dlambda_pred = sign * abs_dlam;
 
         // Start of the step, restored on failure.
         VecCopy(u_, u_trial_);
@@ -407,10 +407,10 @@ public:
 
         // Predicted increment Δu₀ = Δλ₀ δu_f.
         VecSet(delta_u_step_, 0.0);
-        VecAXPY(delta_u_step_, delta_lambda_pred, delta_u_f_);
+        VecAXPY(delta_u_step_, dlambda_pred, delta_u_f_);
         VecAXPY(u_, 1.0, delta_u_step_);
-        delta_lambda_step_ = delta_lambda_pred;
-        lambda_ += delta_lambda_pred;
+        delta_lambda_step_ = dlambda_pred;
+        lambda_ += dlambda_pred;
 
         // External force at the predicted λ.
         VecCopy(f_ref_, f_ext_);
@@ -447,7 +447,7 @@ public:
         VecNorm(delta_u_step_, NORM_2, &du_norm);
         result.arc_length = std::sqrt(du_norm * du_norm
                                       + psi_ * psi_ * delta_lambda_step_ * delta_lambda_step_
-                                        * f_ref_norm_sq_);
+                                        * f_ref_sq_);
 
         return result;
     }
@@ -486,42 +486,42 @@ private:
             // Two solves with the same factorization:
             //   K_T δu_R = −R,   K_T δu_f = f_ref.
             VecScale(R_, -1.0);
-            KSPSolve(ksp_, R_, delta_u_R_);
+            KSPSolve(ksp_, R_, du_R_);
             KSPSolve(ksp_, f_ref_, delta_u_f_);
 
             // δλ from the constraint.
-            double delta_lambda_corr = 0.0;
+            double dlambda_corr = 0.0;
 
             if (variant_ == ArcConstraint::normal_plane) {
                 // Δu·(δu_R + δλ δu_f) + ψ²Δλ δλ ‖f_ref‖² = 0; δλ stays 0 when the
                 // denominator vanishes.
                 double dU_dot_duR, dU_dot_duf;
-                VecDot(delta_u_step_, delta_u_R_, &dU_dot_duR);
+                VecDot(delta_u_step_, du_R_, &dU_dot_duR);
                 VecDot(delta_u_step_, delta_u_f_, &dU_dot_duf);
 
-                double den = dU_dot_duf + psi_ * psi_ * delta_lambda_step_ * f_ref_norm_sq_;
+                double den = dU_dot_duf + psi_ * psi_ * delta_lambda_step_ * f_ref_sq_;
                 if (std::abs(den) > 1e-30)
-                    delta_lambda_corr = -dU_dot_duR / den;
+                    dlambda_corr = -dU_dot_duR / den;
             } else {
                 // Spherical: a δλ² + b δλ + c = 0 (see the class description).
                 VecDot(delta_u_f_, delta_u_f_, &duf_dot_duf);
 
                 // v = Δu + δu_R, in a vector created and destroyed in each iteration.
                 Vec v;
-                VecDuplicate(delta_u_R_, &v);
+                VecDuplicate(du_R_, &v);
                 VecCopy(delta_u_step_, v);
-                VecAXPY(v, 1.0, delta_u_R_);
+                VecAXPY(v, 1.0, du_R_);
 
                 double v_dot_v, v_dot_duf;
                 VecDot(v, v, &v_dot_v);
                 VecDot(v, delta_u_f_, &v_dot_duf);
                 VecDestroy(&v);
 
-                double a = duf_dot_duf + psi_ * psi_ * f_ref_norm_sq_;
+                double a = duf_dot_duf + psi_ * psi_ * f_ref_sq_;
                 double b = 2.0 * v_dot_duf
-                         + 2.0 * psi_ * psi_ * delta_lambda_step_ * f_ref_norm_sq_;
+                         + 2.0 * psi_ * psi_ * delta_lambda_step_ * f_ref_sq_;
                 double c = v_dot_v
-                         + psi_ * psi_ * delta_lambda_step_ * delta_lambda_step_ * f_ref_norm_sq_
+                         + psi_ * psi_ * delta_lambda_step_ * delta_lambda_step_ * f_ref_sq_
                          - delta_ell_ * delta_ell_;
 
                 // Deviation from [Crisfield1991_NLFEA_Vol1]: a negative discriminant is set to
@@ -531,18 +531,18 @@ private:
                 double sq = std::sqrt(disc);
                 double s1 = (-b + sq) / (2.0 * a);
                 double s2 = (-b - sq) / (2.0 * a);
-                delta_lambda_corr = (std::abs(s1) < std::abs(s2)) ? s1 : s2;
+                dlambda_corr = (std::abs(s1) < std::abs(s2)) ? s1 : s2;
             }
 
             // u += δu_R + δλ δu_f, and the same for the step increment.
-            VecAXPY(u_, 1.0, delta_u_R_);
-            VecAXPY(u_, delta_lambda_corr, delta_u_f_);
+            VecAXPY(u_, 1.0, du_R_);
+            VecAXPY(u_, dlambda_corr, delta_u_f_);
 
-            VecAXPY(delta_u_step_, 1.0, delta_u_R_);
-            VecAXPY(delta_u_step_, delta_lambda_corr, delta_u_f_);
+            VecAXPY(delta_u_step_, 1.0, du_R_);
+            VecAXPY(delta_u_step_, dlambda_corr, delta_u_f_);
 
-            delta_lambda_step_ += delta_lambda_corr;
-            lambda_ += delta_lambda_corr;
+            delta_lambda_step_ += dlambda_corr;
+            lambda_ += dlambda_corr;
 
             // External force at the corrected λ.
             VecCopy(f_ref_, f_ext_);

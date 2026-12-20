@@ -267,10 +267,10 @@ struct ArcLengthControl {
     double compute_delta_lambda(Vec delta_u_R, Vec delta_u_f,
                                 Vec delta_u_accum, double delta_lambda_accum) const
     {
-        double delta_u_f_dot_delta_u_f;
-        VecDot(delta_u_f, delta_u_f, &delta_u_f_dot_delta_u_f);
+        double du_f_sq;
+        VecDot(delta_u_f, delta_u_f, &du_f_sq);
 
-        double delta_lambda_corr = 0.0;
+        double dlambda_corr = 0.0;
 
         if (variant == ArcConstraint::normal_plane) {
             // Normal plane: 2 du^T (du_R + dl du_f) + 2 psi^2 Dl dl ||f||^2 = 0, so
@@ -282,7 +282,7 @@ struct ArcLengthControl {
 
             double denom = dU_dot_duf + psi * psi * delta_lambda_accum * f_ref_norm_sq;
             if (std::abs(denom) > 1e-30)
-                delta_lambda_corr = -dU_dot_duR / denom;
+                dlambda_corr = -dU_dot_duR / denom;
 
         } else {
             // Sphere: substituting du = du_R + dl du_f gives a dl^2 + b dl + c = 0 with
@@ -302,7 +302,7 @@ struct ArcLengthControl {
 
             VecDestroy(&v);
 
-            double a = delta_u_f_dot_delta_u_f + psi * psi * f_ref_norm_sq;
+            double a = du_f_sq + psi * psi * f_ref_norm_sq;
             double b = 2.0 * v_dot_duf + 2.0 * psi * psi * delta_lambda_accum * f_ref_norm_sq;
             double c = v_dot_v + psi * psi * delta_lambda_accum * delta_lambda_accum * f_ref_norm_sq
                        - delta_ell * delta_ell;
@@ -315,10 +315,10 @@ struct ArcLengthControl {
             double sol2 = (-b - sq) / (2.0 * a);
 
             // Root of smaller magnitude: the corrector is expected to be small.
-            delta_lambda_corr = (std::abs(sol1) < std::abs(sol2)) ? sol1 : sol2;
+            dlambda_corr = (std::abs(sol1) < std::abs(sol2)) ? sol1 : sol2;
         }
 
-        return delta_lambda_corr;
+        return dlambda_corr;
     }
 
 

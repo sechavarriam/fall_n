@@ -66,29 +66,29 @@ SymmetricTensor2<dim> left_cauchy_green(const Tensor2<dim>& F) {
 template <std::size_t dim>
     requires (dim == 2 || dim == 3)
 auto polar_decompose(const Tensor2<dim>& F) {
-    using Mat = Eigen::Matrix<double, dim, dim>;
-    using Vec = Eigen::Matrix<double, dim, 1>;
+    using SquareMatrix = Eigen::Matrix<double, dim, dim>;
+    using ColumnVector = Eigen::Matrix<double, dim, 1>;
 
     // C = FᵀF, symmetric positive definite.
-    Mat C_mat = F.matrix().transpose() * F.matrix();
+    SquareMatrix C_mat = F.matrix().transpose() * F.matrix();
 
     // Spectral decomposition of C.
-    Eigen::SelfAdjointEigenSolver<Mat> solver(C_mat);
+    Eigen::SelfAdjointEigenSolver<SquareMatrix> solver(C_mat);
     auto evals = solver.eigenvalues();   // λᵢ² in ascending order
     auto evecs = solver.eigenvectors();  // columns = Nᵢ
 
     // U = C^{1/2} = Σ sqrt(λᵢ²) Nᵢ⊗Nᵢ ;  U⁻¹ = Σ (1/λᵢ) Nᵢ⊗Nᵢ
-    Mat U_mat = Mat::Zero();
-    Mat U_inv = Mat::Zero();
+    SquareMatrix U_mat = SquareMatrix::Zero();
+    SquareMatrix U_inv = SquareMatrix::Zero();
     for (std::size_t i = 0; i < dim; ++i) {
         double lam = std::sqrt(evals[i]);
-        Vec ni = evecs.col(i);
+        ColumnVector ni = evecs.col(i);
         U_mat += lam * ni * ni.transpose();
         U_inv += (1.0 / lam) * ni * ni.transpose();
     }
 
-    Mat R_mat = F.matrix() * U_inv;              // R = F · U⁻¹
-    Mat V_mat = F.matrix() * R_mat.transpose();  // V = F · Rᵀ = R · U · Rᵀ
+    SquareMatrix R_mat = F.matrix() * U_inv;              // R = F · U⁻¹
+    SquareMatrix V_mat = F.matrix() * R_mat.transpose();  // V = F · Rᵀ = R · U · Rᵀ
 
     struct Result {
         Tensor2<dim>          R;  ///< rotation R = F U⁻¹ [-]

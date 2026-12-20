@@ -135,7 +135,7 @@ private:
     /// Prescribed values: evaluator(t) writes u_D(t) into Model::prescribed().
     using PrescribedEvaluator = std::function<void(double t)>;
     /// Prescribed values; empty keeps the values that Model::prescribed() holds.
-    PrescribedEvaluator prescribed_evaluator_;
+    PrescribedEvaluator prescribed_function_;
 
     solve::Damping damping_;  ///< damping callable; empty means no damping and no C
 
@@ -243,7 +243,7 @@ private:
 
 
     /// SNES of the implicit stage of ts, or nullptr when ts is null or has none.
-    [[nodiscard]] static SNES stage_snes_(TS ts) noexcept
+    [[nodiscard]] static SNES stage_solver_(TS ts) noexcept
     {
         SNES snes = nullptr;
         if (ts == nullptr || TSGetSNES(ts, &snes) != PETSC_SUCCESS) {
@@ -263,7 +263,7 @@ private:
         Vec F, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
-        const PetscErrorCode status = petsc::guard(stage_snes_(ts), [&] {
+        const PetscErrorCode status = petsc::guard(stage_solver_(ts), [&] {
             assemble_residual_(static_cast<Context*>(ctx_ptr), t, U, Udot, Uddot, F);
         });
         PetscFunctionReturn(status);
@@ -292,8 +292,8 @@ private:
         FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U, INSERT_VALUES, u_local));
 
         // Add the prescribed values u_D(t)
-        if (self->prescribed_evaluator_) {
-            self->prescribed_evaluator_(t);
+        if (self->prescribed_function_) {
+            self->prescribed_function_(t);
         }
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
 
@@ -316,8 +316,8 @@ private:
         });
 
         // Scatter into a local vector (sequential)
-        petsc::DMLocalVector f_int_local_lease{dm};
-        Vec f_int_local = f_int_local_lease;
+        petsc::DMLocalVector f_int_lease{dm};
+        Vec f_int_local = f_int_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
         for (std::size_t e = 0; e < num_elems; ++e) {
@@ -373,7 +373,7 @@ private:
         Mat J_mat, Mat P_mat, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
-        const PetscErrorCode status = petsc::guard(stage_snes_(ts), J_mat, P_mat, [&] {
+        const PetscErrorCode status = petsc::guard(stage_solver_(ts), J_mat, P_mat, [&] {
             assemble_jacobian_(static_cast<Context*>(ctx_ptr), t, U, v, a, J_mat);
         });
         PetscFunctionReturn(status);
@@ -403,8 +403,8 @@ private:
         FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U, INSERT_VALUES, u_local));
 
-        if (self->prescribed_evaluator_) {
-            self->prescribed_evaluator_(t);
+        if (self->prescribed_function_) {
+            self->prescribed_function_(t);
         }
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
 
@@ -725,7 +725,7 @@ public:
     /// \param pe  callable pe(t) that writes u_D(t) into Model::prescribed(); the residual and
     ///            the Jacobian call it at every evaluation
     void set_prescribed_function(PrescribedEvaluator pe) {
-        prescribed_evaluator_ = std::move(pe);
+        prescribed_function_ = std::move(pe);
     }
 
     /// Takes the loads, prescribed values and base excitations of a pattern.
@@ -754,7 +754,7 @@ public:
 
         // Prescribed-value evaluator
         if (bcs.has_prescribed()) {
-            prescribed_evaluator_ = [this, &bcs](double t) {
+            prescribed_function_ = [this, &bcs](double t) {
                 bcs.evaluate_prescribed(t, model_->prescribed(), *model_);
             };
         }
@@ -1220,9 +1220,9 @@ public:
         FALL_N_PETSC_CHECK(TSGetStepNumber(ts_, &steps));
         FALL_N_PETSC_CHECK(TSGetTime(ts_, &final_time));
 
-        const auto outcome = (reason >= 0) ? util::Level::info : util::Level::warning;
-        if (util::enabled(outcome)) {
-            util::log(outcome, "DynamicAnalysis",
+        const auto level = (reason >= 0) ? util::Level::info : util::Level::warning;
+        if (util::enabled(level)) {
+            util::log(level, "DynamicAnalysis",
                       std::format("{} at t={:.6f} after {} steps (reason={})",
                                   (reason >= 0) ? "COMPLETED" : "DIVERGED",
                                   static_cast<double>(final_time), static_cast<int>(steps),

@@ -36,10 +36,10 @@ inline Eigen::Matrix2d in_plane_jacobian(
     const std::array<double, 2> pt = {xi, eta};
     auto J = geometry->jacobian(pt); // 3×2
 
-    Eigen::Matrix<double, 2, 3> Tproj;
-    Tproj.row(0) = R.row(0); // e₁
-    Tproj.row(1) = R.row(1); // e₂
-    return Tproj * J;         // 2×2 in-plane Jacobian
+    Eigen::Matrix<double, 2, 3> T_proj;
+    T_proj.row(0) = R.row(0); // e₁
+    T_proj.row(1) = R.row(1); // e₂
+    return T_proj * J;         // 2×2 in-plane Jacobian
 }
 
 }  // namespace fall_n::kin::shell

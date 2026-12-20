@@ -280,7 +280,7 @@ private:
     /// of the profile.
     petsc::OwnedKSP ksp_pred_{};
     double time_prior_{0.0};     ///< p_prior, the control parameter of u_prior [-]
-    bool has_previous_converged_u_{false};  ///< u_prior holds an accepted state
+    bool has_prior_{false};  ///< u_prior holds an accepted state
     /// Report of the previous requested step, read by the adaptive-secant predictor.
     StepReport prior_report_{};
 
@@ -328,7 +328,7 @@ private:
     /// Jacobian hook (u_local, K_T, dm), which adds coupling stiffness before the assembly.
     using JacobianHook = std::function<void(Vec, Mat, DM)>;
     ResidualHook residual_hook_{};              ///< residual hook; empty for none
-    GlobalResidualHook global_residual_hook_{}; ///< global residual hook; empty for none
+    GlobalResidualHook global_hook_{}; ///< global residual hook; empty for none
     JacobianHook jacobian_hook_{};              ///< Jacobian hook; empty for none
     StepReport report_{};                       ///< report of the current or last step
 
@@ -410,7 +410,7 @@ private:
         du_lin_ = petsc::OwnedVec{};
         ksp_pred_ = petsc::OwnedKSP{};
         time_prior_ = 0.0;
-        has_previous_converged_u_ = false;
+        has_prior_ = false;
         prior_report_ = StepReport{};
     }
 
@@ -428,7 +428,7 @@ private:
         }
         FALL_N_PETSC_CHECK(VecCopy(u_previous, u_prior_.get()));
         time_prior_ = p_previous;
-        has_previous_converged_u_ = true;
+        has_prior_ = true;
     }
 
     /// Tangent predictor: u = u_n + Δu with K_T(u_n) Δu = −R(u_n), R at the current f_ext.
@@ -564,7 +564,7 @@ private:
 
         if (predictor_.kind ==
                 IncrementPredictorKind::secant_tangent &&
-            !has_previous_converged_u_) {
+            !has_prior_) {
             if (predictor_.skip_bisection &&
                 bisection_level > 0) {
                 return false;
@@ -572,7 +572,7 @@ private:
             return predict_tangent(current_state, profile, primary);
         }
 
-        if (!has_previous_converged_u_) {
+        if (!has_prior_) {
             return false;
         }
 
@@ -589,30 +589,30 @@ private:
             return false;
         }
 
-        const double previous_increment = p_current - time_prior_;
-        const double requested_increment = p_target - p_current;
-        if (previous_increment <= 1.0e-14 || requested_increment <= 1.0e-14) {
+        const double prior_increment = p_current - time_prior_;
+        const double target_increment = p_target - p_current;
+        if (prior_increment <= 1.0e-14 || target_increment <= 1.0e-14) {
             return false;
         }
 
         if (predictor_.kind ==
             IncrementPredictorKind::adaptive_secant)
         {
-            const auto accepted_substeps = std::max(
+            const auto n_substeps = std::max(
                 prior_report_.num_substeps,
                 1);
-            const auto average_newton_iterations =
+            const auto mean_iter =
                 static_cast<double>(
                     prior_report_.num_iter) /
-                static_cast<double>(accepted_substeps);
-            if (average_newton_iterations >
+                static_cast<double>(n_substeps);
+            if (mean_iter >
                 static_cast<double>(
                     predictor_.hard_iter)) {
                 return false;
             }
         }
 
-        double scale = requested_increment / previous_increment;
+        double scale = target_increment / prior_increment;
         scale = std::clamp(
             scale,
             0.0,
@@ -630,10 +630,10 @@ private:
         FALL_N_PETSC_CHECK(
             VecAXPY(du_pred_.get(), -1.0, u_prior_.get()));
 
-        PetscReal last_increment_norm = 0.0;
+        PetscReal du_norm = 0.0;
         FALL_N_PETSC_CHECK(
-            VecNorm(du_pred_.get(), NORM_2, &last_increment_norm));
-        if (!(last_increment_norm > 0.0)) {
+            VecNorm(du_pred_.get(), NORM_2, &du_norm));
+        if (!(du_norm > 0.0)) {
             return false;
         }
 
@@ -662,17 +662,17 @@ private:
         }
         const solve::AdaptiveSteps& adaptive = *step_options_;
 
-        const auto accepted_substeps = std::max(
+        const auto n_substeps = std::max(
             report_.num_substeps,
             1);
-        const auto average_newton_iterations =
+        const auto mean_iter =
             static_cast<double>(
                 report_.num_iter) /
-            static_cast<double>(accepted_substeps);
+            static_cast<double>(n_substeps);
 
         if (used_cutback ||
             report_.bisection_depth > 0 ||
-            average_newton_iterations >=
+            mean_iter >=
                 static_cast<double>(
                     adaptive.hard_iter)) {
             dt_ = clamp_time_step(final_substep_size);
@@ -680,7 +680,7 @@ private:
             return;
         }
 
-        if (average_newton_iterations <=
+        if (mean_iter <=
             static_cast<double>(
                 adaptive.easy_iter)) {
             ++easy_streak_;
@@ -884,8 +884,8 @@ private:
         FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
 
-        petsc::DMLocalVector f_int_local_lease{dm};
-        Vec f_int_local = f_int_local_lease;
+        petsc::DMLocalVector f_int_lease{dm};
+        Vec f_int_local = f_int_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
         if constexpr (has_local_kernel) {
@@ -1122,7 +1122,7 @@ public:
             FALL_N_PETSC_CHECK(VecCopy(f_ext_.get(),
                                        checkpoint.external_force.get()));
         }
-        if (has_previous_converged_u_ && u_prior_) {
+        if (has_prior_ && u_prior_) {
             FALL_N_PETSC_CHECK(VecDuplicate(
                 u_prior_.get(),
                 checkpoint.prior_displacement.ptr()));
@@ -1139,7 +1139,7 @@ public:
         checkpoint.max_bisections = max_bisections_;
         checkpoint.active = active_;
         checkpoint.has_previous_converged_displacement =
-            has_previous_converged_u_;
+            has_prior_;
         checkpoint.prior_report =
             prior_report_;
         return checkpoint;
@@ -1174,7 +1174,7 @@ public:
         dt_ = checkpoint.time_step;
         max_bisections_ = checkpoint.max_bisections;
         active_ = checkpoint.active;
-        has_previous_converged_u_ =
+        has_prior_ =
             checkpoint.has_previous_converged_displacement;
         prior_report_ =
             checkpoint.prior_report;
@@ -1207,7 +1207,7 @@ public:
     void set_residual_hook(ResidualHook hook) { residual_hook_ = std::move(hook); }
     /// Sets the global residual hook (see GlobalResidualHook); an empty function removes it.
     void set_global_hook(GlobalResidualHook hook) {
-        global_residual_hook_ = std::move(hook);
+        global_hook_ = std::move(hook);
     }
     /// Sets the Jacobian hook (see JacobianHook); an empty function removes it.
     void set_jacobian_hook(JacobianHook hook) { jacobian_hook_ = std::move(hook); }
@@ -1477,7 +1477,7 @@ public:
         VecSet(f_ext_, 0.0);
         DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_ext_);
 
-          ctx_ = {model_, f_ext_, &residual_hook_, &global_residual_hook_, &jacobian_hook_};
+          ctx_ = {model_, f_ext_, &residual_hook_, &global_hook_, &jacobian_hook_};
 
         SNESSetFunction(snes_, r_, FormResidual, &ctx_);
         SNESSetJacobian(snes_, K_, K_, FormJacobian, &ctx_);
@@ -1658,7 +1658,7 @@ public:
                 .time_target = p_target,
             };
 
-            if (!advance_to(p_target)) {
+            if (!advance(p_target)) {
                 all_ok = false;
                 trace(util::Level::warning,
                     "ABORT at step {}/{} (p={:.4f}) — "
@@ -1847,7 +1847,7 @@ private:
     /// \param requested_target  p to reach [-]
     /// \return true when the step was accepted; false when it failed or when the clamped
     ///         target is not more than 1e-14 past time()
-    bool advance_to(double requested_target)
+    bool advance(double requested_target)
     {
         constexpr double tol = 1.0e-14;
 
@@ -1999,7 +1999,7 @@ public:
             .time_target = p_target,
         };
 
-        return advance_to(p_target);
+        return advance(p_target);
     }
 
     /// Advances in steps of Δp until p reaches p_target, under the persistent director.
@@ -2035,7 +2035,7 @@ public:
                 .time_target = step_target,
             };
 
-            if (!advance_to(step_target)) {
+            if (!advance(step_target)) {
                 return solve::StepVerdict::stop;
             }
 

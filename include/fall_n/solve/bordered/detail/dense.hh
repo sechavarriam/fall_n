@@ -83,13 +83,13 @@ struct DenseSystem {
 /// Iteration limits, tolerances and line-search parameters of dense_newton.
 ///
 /// dense_newton clamps every value into the range stated on its member before it uses it.
-struct BorderedMixedControlNewtonSettings {
+struct DenseOptions {
     int max_iter{30};                  ///< Newton iterations allowed, at least 1
     double atol{1.0e-10};              ///< absolute tolerance on ‖r‖₂ [F]
     double constraint_atol{1.0e-10};   ///< absolute tolerance on |c|
     double step_atol{1.0e-12};         ///< tolerance on ‖(Δu, Δλ)‖₂ of the step test
     bool line_search_enabled{true};    ///< false takes every full step, α = 1
-    int max_line_search_cutbacks{10};  ///< cuts of α after the full step, at least 0
+    int max_cuts{10};  ///< cuts of α after the full step, at least 0
     double cut_factor{0.5};            ///< multiplier β of α per cut, clamped to [0.05, 0.95] [-]
     double min_alpha{1.0e-4};          ///< smallest α tried, clamped to [1e-12, 1] [-]
     double armijo{1.0e-4};             ///< sufficient-decrease constant c₁, clamped to [0, 0.5] [-]
@@ -209,18 +209,18 @@ struct DenseReport {
 /// \param settings       limits and tolerances, clamped as stated on their members
 /// \return the report; its state is the last accepted point, and on convergence by the step
 ///         test its norms belong to the iterate before the last update
-template <typename EvaluatorT>
+template <typename Evaluator>
 [[nodiscard]] DenseReport
 dense_newton(
     DenseState initial_state,
-    EvaluatorT&& evaluator,
-    BorderedMixedControlNewtonSettings settings = {})
+    Evaluator&& evaluator,
+    DenseOptions settings = {})
 {
     DenseReport result;
     result.state = std::move(initial_state);
     settings.max_iter = std::max(settings.max_iter, 1);
-    settings.max_line_search_cutbacks =
-        std::max(settings.max_line_search_cutbacks, 0);
+    settings.max_cuts =
+        std::max(settings.max_cuts, 0);
     settings.cut_factor =
         std::clamp(settings.cut_factor, 0.05, 0.95);
     settings.min_alpha =
@@ -287,10 +287,10 @@ dense_newton(
         if (settings.line_search_enabled) {
             // Armijo test on m = ||r||^2 + c^2 with the slope -2 m(0) of the full bordered
             // step; a trial length a is accepted when m(a) <= (1 - 2 armijo a) m(0).
-            const double old_merit = merit(eval);
+            const double merit_0 = merit(eval);
             bool accepted = false;
             for (int cutback = 0;
-                 cutback <= settings.max_line_search_cutbacks;
+                 cutback <= settings.max_cuts;
                  ++cutback)
             {
                 DenseState trial = result.state;
@@ -304,7 +304,7 @@ dense_newton(
                         merit(trial_eval);
                     const double target =
                         (1.0 - 2.0 * settings.armijo * alpha) *
-                        old_merit;
+                        merit_0;
                     if (trial_merit <= target) {
                         accepted = true;
                         break;

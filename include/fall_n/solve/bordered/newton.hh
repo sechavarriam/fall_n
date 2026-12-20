@@ -139,7 +139,7 @@ struct NewtonReport {
 namespace detail {
 
 /// MPI communicator of a PETSc object.
-[[nodiscard]] inline MPI_Comm petsc_object_comm(PetscObject obj)
+[[nodiscard]] inline MPI_Comm object_comm(PetscObject obj)
 {
     MPI_Comm comm = PETSC_COMM_SELF;
     FALL_N_PETSC_CHECK(PetscObjectGetComm(obj, &comm));
@@ -214,9 +214,9 @@ namespace detail {
 ///
 /// \return the evaluation, or std::nullopt when the evaluator throws fall_n::DomainError
 /// \throws any other exception of the evaluator
-template <typename EvaluatorT>
+template <typename Evaluator>
 [[nodiscard]] std::optional<System>
-try_evaluate(EvaluatorT& evaluator, const State& state)
+try_evaluate(Evaluator& evaluator, const State& state)
 {
     try {
         return evaluator(state);
@@ -279,7 +279,7 @@ try_evaluate(EvaluatorT& evaluator, const State& state)
 /// Inserts value at global index n of v from rank 0; the caller assembles v afterwards.
 inline void set_last(Vec v, PetscInt n, PetscScalar value)
 {
-    MPI_Comm comm = petsc_object_comm(reinterpret_cast<PetscObject>(v));
+    MPI_Comm comm = object_comm(reinterpret_cast<PetscObject>(v));
     int rank = 0;
     MPI_Comm_rank(comm, &rank);
     if (rank == 0) {
@@ -363,7 +363,7 @@ inline void assemble_matrix(
     FALL_N_PETSC_CHECK(
         VecRestoreArrayRead(e.dc_du.get(), &gradient));
 
-    MPI_Comm comm = petsc_object_comm(reinterpret_cast<PetscObject>(augmented));
+    MPI_Comm comm = object_comm(reinterpret_cast<PetscObject>(augmented));
     int rank = 0;
     MPI_Comm_rank(comm, &rank);
     if (rank == 0) {
@@ -450,7 +450,7 @@ inline void make_trial(
     PetscInt n)
 {
     MPI_Comm comm =
-        petsc_object_comm(reinterpret_cast<PetscObject>(augmented_step));
+        object_comm(reinterpret_cast<PetscObject>(augmented_step));
     PetscInt r0 = 0;
     PetscInt r1 = 0;
     FALL_N_PETSC_CHECK(VecGetOwnershipRange(augmented_step, &r0, &r1));
@@ -485,7 +485,7 @@ inline void make_trial(
     }
     FALL_N_PETSC_CHECK(VecRestoreArrayRead(augmented_step, &values));
     MPI_Comm comm =
-        petsc_object_comm(reinterpret_cast<PetscObject>(augmented_step));
+        object_comm(reinterpret_cast<PetscObject>(augmented_step));
     double global = 0.0;
     MPI_Allreduce(&local, &global, 1, MPI_DOUBLE, MPI_SUM, comm);
     return std::sqrt(std::max(global, 0.0));
@@ -607,7 +607,7 @@ newton(
         result.status = NewtonStatus::invalid_input;
         return result;
     }
-    MPI_Comm solve_comm = detail::petsc_object_comm(
+    MPI_Comm solve_comm = detail::object_comm(
         reinterpret_cast<PetscObject>(result.u.get()));
     petsc::OwnedKSP ksp;
     FALL_N_PETSC_CHECK(KSPCreate(solve_comm, ksp.ptr()));
@@ -719,7 +719,7 @@ newton(
             // for ||r||^2 + c^2 the slope along the step is -2 m(0). A trial length a is
             // accepted when m(a) <= (1 - 2 armijo a) m(0). Under the diagonal shift, -2 m(0) is
             // the slope of the linear model of the shifted system.
-            const double old_merit = detail::merit(
+            const double merit_0 = detail::merit(
                 eval,
                 settings.merit);
             bool accepted = false;
@@ -766,7 +766,7 @@ newton(
                 }
                 const double target =
                     (1.0 - 2.0 * settings.armijo * trial_alpha) *
-                    old_merit;
+                    merit_0;
                 if (trial_merit <= target) {
                     alpha = trial_alpha;
                     return true;
@@ -803,7 +803,7 @@ newton(
             {
                 const double allowed =
                     (1.0 + settings.best_growth) *
-                    old_merit;
+                    merit_0;
                 if (best_merit <= allowed) {
                     alpha = best_alpha;
                     accepted = true;

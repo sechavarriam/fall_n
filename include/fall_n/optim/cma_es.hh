@@ -385,7 +385,7 @@ template <SearchSpace Space, Objective Objective,
                          });
 
         //  Recombination of the mu best into the next mean.
-        const std::vector<double> m_old = m;
+        const std::vector<double> m_prior = m;
         std::fill(m.begin(), m.end(), 0.0);
         for (std::size_t i = 0; i < mu; ++i) {
             const auto& zi = zs[rank[i]];
@@ -393,7 +393,7 @@ template <SearchSpace Space, Objective Objective,
         }
 
         std::vector<double> yw(n, 0.0);
-        for (std::size_t j = 0; j < n; ++j) { yw[j] = (m[j] - m_old[j]) / sigma; }
+        for (std::size_t j = 0; j < n; ++j) { yw[j] = (m[j] - m_prior[j]) / sigma; }
 
         //  Evolution path of the step size, ps = (1 - cs) ps + sqrt(...) C^{-1/2} yw.
         {
@@ -444,9 +444,9 @@ template <SearchSpace Space, Objective Objective,
             for (std::size_t r = 0; r < mu; ++r) {
                 const auto& zi = zs[rank[r]];
                 for (std::size_t i = 0; i < n; ++i) {
-                    const double yi = (zi[i] - m_old[i]) / sigma;
+                    const double yi = (zi[i] - m_prior[i]) / sigma;
                     for (std::size_t j = 0; j < n; ++j) {
-                        const double yj = (zi[j] - m_old[j]) / sigma;
+                        const double yj = (zi[j] - m_prior[j]) / sigma;
                         C[i * n + j] += cmu * w[r] * yi * yj;
                     }
                 }

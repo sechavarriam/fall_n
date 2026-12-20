@@ -58,7 +58,7 @@ namespace fall_n::mesh::msh::detail {
     class Reader
     {
         /// Parsed $MeshFormat section.
-        using MeshFormat          = MeshFormatInfo;
+        using MeshFormat          = FormatSection;
         /// Parsed $PhysicalNames section, std::nullopt when the file has none.
         using PhysicalNames       = std::optional<NameSection>;
         /// Parsed $Entities section, std::nullopt when the file has none.

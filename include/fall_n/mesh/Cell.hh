@@ -428,11 +428,11 @@ namespace detail { // Implementation details of mesh::Cell.
                 if constexpr (ElementType::tdim > 1) {
                     constexpr std::size_t face_top_dim = ElementType::tdim - 1;
                     constexpr std::size_t face_order   = ElementType::degree;
-                    using FaceElem  = Simplex<dim, face_top_dim, face_order>;
+                    using FaceElement  = Simplex<dim, face_top_dim, face_order>;
                     using FaceInteg = fall_n::gauss::SimplexRule<face_top_dim, face_order>;
-                    using FaceModel = Holder<FaceElem, FaceInteg>;
+                    using FaceModel = Holder<FaceElement, FaceInteg>;
                     return std::make_unique<FaceModel>(
-                        FaceElem(tag, face_node_ids),
+                        FaceElement(tag, face_node_ids),
                         FaceInteg{});
                 } else {
                     // tdim == 1: the faces are points, and no cell is built.
@@ -445,19 +445,19 @@ namespace detail { // Implementation details of mesh::Cell.
                     constexpr std::size_t face_top_dim = ElementType::tdim - 1;
                     constexpr std::size_t face_order   = ElementType::degree;
                     constexpr std::size_t q            = face_order + 1;
-                    using FaceElem = Serendipity<dim, face_top_dim, face_order>;
+                    using FaceElement = Serendipity<dim, face_top_dim, face_order>;
 
                     if constexpr (face_top_dim == 2) {
                         using FaceInteg = fall_n::gauss::Legendre<q, q>;
-                        using FaceModel = Holder<FaceElem, FaceInteg>;
+                        using FaceModel = Holder<FaceElement, FaceInteg>;
                         return std::make_unique<FaceModel>(
-                            FaceElem(tag, face_node_ids),
+                            FaceElement(tag, face_node_ids),
                             FaceInteg{});
                     } else if constexpr (face_top_dim == 1) {
                         using FaceInteg = fall_n::gauss::Legendre<q>;
-                        using FaceModel = Holder<FaceElem, FaceInteg>;
+                        using FaceModel = Holder<FaceElement, FaceInteg>;
                         return std::make_unique<FaceModel>(
-                            FaceElem(tag, face_node_ids),
+                            FaceElement(tag, face_node_ids),
                             FaceInteg{});
                     } else {
                         (void)f; (void)tag; (void)face_node_ids;
@@ -515,20 +515,20 @@ namespace detail { // Implementation details of mesh::Cell.
                 // Face of a volume cell: a surface cell.
                 constexpr auto D0 = sd.free_extents[0];
                 constexpr auto D1 = sd.free_extents[1];
-                using FaceElem  = Lagrange<dim, D0, D1>;
+                using FaceElement  = Lagrange<dim, D0, D1>;
                 using FaceInteg = fall_n::gauss::Legendre<D0, D1>;
-                using FaceModel = Holder<FaceElem, FaceInteg>;
+                using FaceModel = Holder<FaceElement, FaceInteg>;
                 return std::make_unique<FaceModel>(
-                    FaceElem(tag, node_ids),
+                    FaceElement(tag, node_ids),
                     FaceInteg{});
             } else if constexpr (sd.num_free == 1) {
                 // Face of a surface cell: a line cell.
                 constexpr auto D0 = sd.free_extents[0];
-                using FaceElem  = Lagrange<dim, D0>;
+                using FaceElement  = Lagrange<dim, D0>;
                 using FaceInteg = fall_n::gauss::Legendre<D0>;
-                using FaceModel = Holder<FaceElem, FaceInteg>;
+                using FaceModel = Holder<FaceElement, FaceInteg>;
                 return std::make_unique<FaceModel>(
-                    FaceElem(tag, node_ids),
+                    FaceElement(tag, node_ids),
                     FaceInteg{});
             } else {
                 // Face of a line cell: a point, and no cell is built.
@@ -907,8 +907,8 @@ public:
     constexpr Cell(ElementType&& element, IntegrationStrategy&& integrator){
         using ConcreteElement = std::remove_cvref_t<ElementType>;
         using ConcreteStrategy = std::remove_cvref_t<IntegrationStrategy>;
-        using Model = detail::Holder<ConcreteElement, ConcreteStrategy>;
-        pimpl_ = std::make_unique<Model>(
+        using ConcreteHolder = detail::Holder<ConcreteElement, ConcreteStrategy>;
+        pimpl_ = std::make_unique<ConcreteHolder>(
             std::forward<ElementType>(element),
             std::forward<IntegrationStrategy>(integrator));
     }

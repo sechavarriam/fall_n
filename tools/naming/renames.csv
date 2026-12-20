@@ -5080,3 +5080,118 @@ fe2-test:51,B12b,member,homogenized_section_response,response,class:MockManagedL
 q17:1,B12b,function,bounded_incremental_flexural_stiffness,fall_n::fe2::bounded_increment,fall_n::fe2,code,question 17 (2026-12-15): flexural stiffness of a bounded increment of the conjugate local model,yes
 q19:1,B12w,function,select_managed_xfem_transition_control,fall_n::fe2::select_managed_xfem_transition_control,fall_n,code,question 19 (2026-12-15): moves with the XFEM local model it serves,yes
 q19:1,B12b,function,select_managed_xfem_transition_control,fall_n::fe2::transition_control,fall_n::fe2,code,question 19 (2026-12-15): chooses the macro transition control of the XFEM local model,yes
+w13b-core:2,W13b-core-p,member,num_integration_points_,num_gauss_points_,class:Domain,code,cache of Domain::num_integration_points(); num_points_ would read as vertices (bind_point),yes
+w13b-core:3,W13b-core-p,member,make_node_from_vertex,make_node,class:Domain,code,,yes
+w13b-core:4,W13b-core-p,member,rebuild_physical_group_ids,rebuild_group_ids,class:Domain,code,,yes
+w13b-core:6,W13b-core-p,local,new_elem,face,file:include/fall_n/Domain.hh,code,,yes
+w13b-core:8,W13b-core-p,member,prescribed_evaluator_,prescribed_function_,class:DynamicAnalysis,code,matches its setter set_prescribed_function,yes
+w13b-core:9,W13b-core-p,member,stage_snes_,stage_solver_,class:DynamicAnalysis,code,returns the SNES of the TS stage,yes
+w13b-core:11.1,W13b-core-p,local,f_int_local_lease,f_int_lease,file:include/fall_n/DynamicAnalysis.hh,code,also in fe2/ContinuumLocal.hh (fe2 group) and solve/ArcLength.hh,yes
+w13b-core:11.2,W13b-core-p,local,f_int_local_lease,f_int_lease,file:include/fall_n/NonlinearAnalysis.hh,code,also in fe2/ContinuumLocal.hh (fe2 group) and solve/ArcLength.hh,yes
+w13b-core:16,W13b-core-p,local,outcome,level,file:include/fall_n/DynamicAnalysis.hh,code,the value is a util::Level,yes
+w13b-core:21,W13b-core-p,tparam,MaterialPolicy,Space,file:include/fall_n/Material.hh,code,D24 rule 6; same member-alias hazard as the fall_n row,yes
+w13b-core:22,W13b-core-p,concept,HasSetInternalState,fall_n::mat::detail::StateSettable,fall_n::mat::detail,code,M accepts its state through set_state(const state_type&); style of elem::DensitySettable,yes
+w13b-core:23,W13b-core-p,concept,WrapsInjectableRelation,fall_n::mat::detail::LawStateSettable,fall_n::mat::detail,code,M exposes law() and that law is StateSettable; InjectableLaw is taken by mat::InjectableLaw (mat/Law.hh:236),yes
+w13b-core:24,W13b-core-p,tparam,ConstitutiveIntegratorT,UpdatePolicy,file:include/fall_n/Material.hh,code,D24 rule 1: the stress update is a policy constrained by mat::StressUpdate,yes
+w13b-core:25,W13b-core-p,tparam,IntegratorT,UpdatePolicy,file:include/fall_n/Material.hh,code,"D24 rule 1, as ConstitutiveIntegratorT",yes
+w13b-core:26,W13b-core-p,tparam,MaterialT,MaterialType,file:include/fall_n/Material.hh,code,"clash checked: MaterialType is a parameter of other templates of Material.hh, not of dispatch_stress (file-scoped rename)",yes
+w13b-core:27,W13b-core-p,tparam,StateVariableT,StrainType,file:include/fall_n/Material.hh,code,21-24 rule not needed (10 chars); Strain alone would shadow the class template mat::Strain,yes
+w13b-core:28,W13b-core-p,local,Model,View,file:include/fall_n/Material.hh,code,"local alias of ConstRefHolder or RefHolder inside clone_const_ref and clone_ref; the same local alias at 895, 1006 and 1119 (fall_n scope, not findings) shadows fall_n::Model too and should follow",yes
+w13b-core:29.1,W13b-core-p,member,RawMaterialT,instance_type,class:ConstRefHolder,code,instance type without cv and reference,yes
+w13b-core:29.2,W13b-core-p,member,RawMaterialT,instance_type,class:RefHolder,code,instance type without cv and reference,yes
+w13b-core:36,W13b-core-p,member,require_constrained_after_setup,require_constrained,class:Model,code,,yes
+w13b-core:37,W13b-core-p,member,require_same_constraints_after_setup,require_same_constraints,class:Model,code,"24 characters, at the limit",yes
+w13b-core:66,W13b-core-p,member,has_previous_converged_u_,has_prior_,class:NonlinearAnalysis,code,u_prior holds an accepted state (vocabulary prior_x),yes
+w13b-core:68,W13b-core-p,member,global_residual_hook_,global_hook_,class:NonlinearAnalysis,code,"the only global hook, next to residual_hook_ and jacobian_hook_; same row in solve/ArcLength.hh",yes
+w13b-core:69,W13b-core-p,local,previous_increment,prior_increment,file:include/fall_n/NonlinearAnalysis.hh,code,,yes
+w13b-core:70,W13b-core-p,local,requested_increment,target_increment,file:include/fall_n/NonlinearAnalysis.hh,code,p_target - p_current,yes
+w13b-core:71,W13b-core-p,local,accepted_substeps,n_substeps,file:include/fall_n/NonlinearAnalysis.hh,code,,yes
+w13b-core:72,W13b-core-p,local,average_newton_iterations,mean_iter,file:include/fall_n/NonlinearAnalysis.hh,code,,yes
+w13b-core:73,W13b-core-p,local,last_increment_norm,du_norm,file:include/fall_n/NonlinearAnalysis.hh,code,norm of du_pred_ = u_n - u_prior,yes
+w13b-core:75,W13b-core-p,member,advance_to,advance,class:NonlinearAnalysis,code,one requested step to the target with cutbacks and bisection,yes
+w13b-core:76,W13b-core-p,local,count_to_gal,gal_per_count,file:include/fall_n/bc/Accelerogram.hh,code,,yes
+w13b-core:78,W13b-core-p,member,parse_cosmos_data_line,parse_data_line,class:Accelerogram,code,,yes
+w13b-core:84.1,W13b-core-p,member,BMatrixT,strain_matrix_type,class:Beam,code,strain-displacement matrix B; name of Continuum's B,yes
+w13b-core:84.2,W13b-core-p,member,BMatrixT,strain_matrix_type,class:Shell,code,strain-displacement matrix B; name of Continuum's B,yes
+w13b-core:84.3,W13b-core-p,member,BMatrixT,strain_matrix_type,class:TimoshenkoBeam,code,strain-displacement matrix B; name of Continuum's B,yes
+w13b-core:84.4,W13b-core-p,member,BMatrixT,strain_matrix_type,class:Truss,code,strain-displacement matrix B; name of Continuum's B,yes
+w13b-core:85.1,W13b-core-p,member,KMatrixT,matrix_type,class:Beam,code,"square element matrix (stiffness or mass), num_dofs x num_dofs",yes
+w13b-core:85.2,W13b-core-p,member,KMatrixT,matrix_type,class:Shell,code,"square element matrix (stiffness or mass), num_dofs x num_dofs",yes
+w13b-core:85.3,W13b-core-p,member,KMatrixT,matrix_type,class:TimoshenkoBeam,code,"square element matrix (stiffness or mass), num_dofs x num_dofs",yes
+w13b-core:85.4,W13b-core-p,member,KMatrixT,matrix_type,class:Truss,code,"square element matrix (stiffness or mass), num_dofs x num_dofs",yes
+w13b-core:86.1,W13b-core-p,member,TMatrixT,transform_type,class:Beam,code,element transformation matrix T; Beam says no member uses it,yes
+w13b-core:86.2,W13b-core-p,member,TMatrixT,transform_type,class:Shell,code,element transformation matrix T; Beam says no member uses it,yes
+w13b-core:86.3,W13b-core-p,member,TMatrixT,transform_type,class:TimoshenkoBeam,code,element transformation matrix T; Beam says no member uses it,yes
+w13b-core:87,W13b-core-p,member,KinematicsT,evaluation_type,class:Beam,code,result of KinematicPolicy::evaluate; kinematics_type already names KinematicPolicy in Beam,yes
+w13b-core:88,W13b-core-p,member,LocalVectorT,vector_type,class:Beam,code,vector of the num_dofs element DOFs,yes
+w13b-core:93,W13b-core-p,member,StrainMatrixT,strain_matrix_type,class:Continuum,code,strain-displacement matrix B,yes
+w13b-core:94,W13b-core-p,member,InterpMatrixT,interpolation_type,class:Continuum,code,interpolation matrix N,yes
+w13b-core:95,W13b-core-p,local,C_assembly,C_frame,file:include/fall_n/elem/Continuum.hh,code,assembly-frame tangent (kin::assembly_tangent_matrix); same local in xfem/Continuum.hh,yes
+w13b-core:105.1,W13b-core-p,member,FVectorT,vector_type,class:Shell,code,element force or displacement vector,yes
+w13b-core:105.2,W13b-core-p,member,FVectorT,vector_type,class:Truss,code,element force or displacement vector,yes
+w13b-core:106,W13b-core-p,member,BShearT,shear_matrix_type,class:Shell,code,rows of B for the transverse shear strains,yes
+w13b-core:107,W13b-core-p,member,transformation_matrix_from,transformation,class:Shell,code,"T = blkdiag(R, R, ...) from the frame R",yes
+w13b-core:108,W13b-core-p,local,Tproj,T_proj,file:include/fall_n/elem/Shell.hh,code,projection onto the shell plane; notation symbol form,yes
+w13b-core:109,W13b-core-p,local,dh_I_ds_j,dhds_I_j,file:include/fall_n/elem/TimoshenkoBeam.hh,code,"dh_I/ds at point j; three suffix groups exceed the symbol pattern, two pass (h_I_j)",yes
+w13b-core:110,W13b-core-p,local,M_consistent,M_c,file:include/fall_n/elem/TimoshenkoBeam.hh,code,consistent mass; next to M_lumped,yes
+w13b-core:111,W13b-core-p,member,TD,num_dofs_int,class:Truss,code,num_dofs as an int for the fixed sizes of Eigen,yes
+w13b-core:112,W13b-core-p,member,use_green_lagrange_strain_,green_lagrange_,class:Truss,code,dead if the author deletes set_green_lagrange_strain,yes
+w13b-core:121,W13b-core-p,local,returnType,Value,file:include/fall_n/gauss/detail/PointTable.hh,code,local alias: type of f(point) in PointTable::operator(),yes
+w13b-core:122,W13b-core-p,type,SimplexQuadratureRule,fall_n::gauss::detail::SimplexTable,fall_n::gauss::detail,code,like LobattoTable and RadauTable; gauss::SimplexRule is already the public rule,yes
+w13b-core:123,W13b-core-p,function,make_simplex_rule_1d_1,fall_n::gauss::detail::make_segment_1,fall_n::gauss::detail,code,"tests use it (tests/gauss/exactness.cpp, tests/mesh/simplex.cpp); alternative: one template make_simplex<Dim, N>()",yes
+w13b-core:124,W13b-core-p,function,make_simplex_rule_1d_2,fall_n::gauss::detail::make_segment_2,fall_n::gauss::detail,code,"tests use it (tests/gauss/exactness.cpp, tests/mesh/simplex.cpp); alternative: one template make_simplex<Dim, N>()",yes
+w13b-core:125,W13b-core-p,function,make_simplex_rule_1d_3,fall_n::gauss::detail::make_segment_3,fall_n::gauss::detail,code,"tests use it (tests/gauss/exactness.cpp, tests/mesh/simplex.cpp); alternative: one template make_simplex<Dim, N>()",yes
+w13b-core:126,W13b-core-p,function,make_simplex_rule_2d_1,fall_n::gauss::detail::make_triangle_1,fall_n::gauss::detail,code,"tests use it (tests/gauss/exactness.cpp, tests/mesh/simplex.cpp); alternative: one template make_simplex<Dim, N>()",yes
+w13b-core:127,W13b-core-p,function,make_simplex_rule_2d_3,fall_n::gauss::detail::make_triangle_3,fall_n::gauss::detail,code,"tests use it (tests/gauss/exactness.cpp, tests/mesh/simplex.cpp); alternative: one template make_simplex<Dim, N>()",yes
+w13b-core:128,W13b-core-p,function,make_simplex_rule_2d_4,fall_n::gauss::detail::make_triangle_4,fall_n::gauss::detail,code,"tests use it (tests/gauss/exactness.cpp, tests/mesh/simplex.cpp); alternative: one template make_simplex<Dim, N>()",yes
+w13b-core:129,W13b-core-p,function,make_simplex_rule_2d_7,fall_n::gauss::detail::make_triangle_7,fall_n::gauss::detail,code,"tests use it (tests/gauss/exactness.cpp, tests/mesh/simplex.cpp); alternative: one template make_simplex<Dim, N>()",yes
+w13b-core:130,W13b-core-p,function,make_simplex_rule_3d_1,fall_n::gauss::detail::make_tetrahedron_1,fall_n::gauss::detail,code,"tests use it (tests/gauss/exactness.cpp, tests/mesh/simplex.cpp); alternative: one template make_simplex<Dim, N>()",yes
+w13b-core:131,W13b-core-p,function,make_simplex_rule_3d_4,fall_n::gauss::detail::make_tetrahedron_4,fall_n::gauss::detail,code,"tests use it (tests/gauss/exactness.cpp, tests/mesh/simplex.cpp); alternative: one template make_simplex<Dim, N>()",yes
+w13b-core:132,W13b-core-p,function,make_simplex_rule_3d_5,fall_n::gauss::detail::make_tetrahedron_5,fall_n::gauss::detail,code,"tests use it (tests/gauss/exactness.cpp, tests/mesh/simplex.cpp); alternative: one template make_simplex<Dim, N>()",yes
+w13b-core:133,W13b-core-p,member,xPoints,nodes_,class:LagrangeBasis1D,code,private member of LagrangeBasis1D; node coordinates,yes
+w13b-core:135,W13b-core-p,member,Array,array_type,class:LagrangeInterpolator1D,code,std::array of the nodal values,yes
+w13b-core:136,W13b-core-p,member,fValues,values_,class:LagrangeInterpolator1D,code,private member: nodal values f_i,yes
+w13b-core:137,W13b-core-p,member,first,First,class:LagrangeBasis,code,private trait: first value of a pack,yes
+w13b-core:138.1,W13b-core-p,member,Array,array_type,class:LagrangeBasis,code,"std::array<double, n> of the node coordinates along one axis",yes
+w13b-core:138.2,W13b-core-p,member,Array,array_type,class:LagrangeInterpolator,code,"std::array<double, n> of the node coordinates along one axis",yes
+w13b-core:166,W13b-core-p,local,Tproj,T_proj,file:include/fall_n/kin/shell/jacobian.hh,code,projection onto the shell plane,yes
+w13b-core:168,W13b-core-p,member,pattern_reused_last_call_,reused_,class:SchurWorkspace,code,value returned by has_reused(),yes
+w13b-core:169,W13b-core-p,member,symbolic_factorizations_,num_symbolic_,class:SchurWorkspace,code,value returned by num_symbolic(),yes
+w13b-core:170,W13b-core-p,local,Mat,SquareMatrix,file:include/fall_n/math/strain.hh,code,local alias in polar_decompose; Mat is the PETSc type,yes
+w13b-core:171,W13b-core-p,local,Vec,ColumnVector,file:include/fall_n/math/strain.hh,code,local alias in polar_decompose; Vec is the PETSc type,yes
+w13b-core:172,W13b-core-p,local,FaceElem,FaceElement,file:include/fall_n/mesh/Cell.hh,code,local alias: geometric element of a face,yes
+w13b-core:173,W13b-core-p,local,Model,ConcreteHolder,file:include/fall_n/mesh/Cell.hh,code,local alias in the Cell constructor; Model is the root noun,yes
+w13b-core:174,W13b-core-p,member,grow_to,reallocate,class:SmallDofs,code,,yes
+w13b-core:175,W13b-core-p,local,new_buf,buffer,file:include/fall_n/mesh/DofStorage.hh,code,,yes
+w13b-core:182,W13b-core-p,local,num_physical_tags,n_physical_tags,file:include/fall_n/mesh/msh/detail/EntitySection.hh,code,,yes
+w13b-core:183,W13b-core-p,local,num_bounding_entities,n_bounding_tags,file:include/fall_n/mesh/msh/detail/EntitySection.hh,code,,yes
+w13b-core:184,W13b-core-p,local,bounding_entities,bounding_tags,file:include/fall_n/mesh/msh/detail/EntitySection.hh,code,,yes
+w13b-core:189,W13b-core-p,local,m_old,m_prior,file:include/fall_n/optim/cma_es.hh,code,CMA-ES mean before recombination,yes
+w13b-core:190,W13b-core-p,local,fall_n_petsc_ierr_,fall_n_ierr_,file:include/fall_n/petsc/check.hh,code,"local of the FALL_N_PETSC_CHECK macro; keeps the fall_n prefix so it cannot capture a name at the expansion site; inside the continuation lines of a #define: check that apply.py reaches it, or edit by hand",yes
+w13b-core:192,W13b-core-p,local,outcome,phase_result,file:include/fall_n/solve/AnalysisDirector.hh,code,a PhaseResult,yes
+w13b-core:193,W13b-core-p,member,delta_u_R_,du_R_,class:ArcLength,code,residual correction du_R; siblings delta_u_f_ and delta_u_step_ could follow as du_f_ and du_step_,yes
+w13b-core:194,W13b-core-p,member,f_ref_norm_sq_,f_ref_sq_,class:ArcLength,code,squared norm of f_ref,yes
+w13b-core:195,W13b-core-p,member,global_residual_hook_,global_hook_,class:ArcLength,code,as in NonlinearAnalysis,yes
+w13b-core:196,W13b-core-p,local,f_int_local_lease,f_int_lease,file:include/fall_n/solve/ArcLength.hh,code,,yes
+w13b-core:197,W13b-core-p,local,delta_lambda_pred,dlambda_pred,file:include/fall_n/solve/ArcLength.hh,code,,yes
+w13b-core:198.1,W13b-core-p,local,delta_lambda_corr,dlambda_corr,file:include/fall_n/solve/ArcLength.hh,code,,yes
+w13b-core:198.2,W13b-core-p,local,delta_lambda_corr,dlambda_corr,file:include/fall_n/solve/Control.hh,code,,yes
+w13b-core:201,W13b-core-p,local,delta_u_f_dot_delta_u_f,du_f_sq,file:include/fall_n/solve/Control.hh,code,,yes
+w13b-core:209,W13b-core-p,tparam,ModelT,ModelType,file:include/fall_n/solve/Observer.hh,code,root noun Model,yes
+w13b-core:210,W13b-core-p,function,snes_type,fall_n::solve::detail::method_type,fall_n::solve::detail,code,SNESType name of a Method; pairs with line_search_type,yes
+w13b-core:246,W13b-core-p,tparam,SolverT,Solver,file:include/fall_n/solve/adapt_steps.hh,code,no type Solver in solve,yes
+w13b-core:250,W13b-core-p,local,sample_observation,observe,file:include/fall_n/solve/adapt_steps.hh,code,,yes
+w13b-core:251,W13b-core-p,type,BorderedMixedControlNewtonSettings,fall_n::solve::bordered::detail::DenseOptions,fall_n::solve::bordered::detail,code,"options of dense_newton, next to DenseState and DenseReport; tests/solve/bordered_dense.cpp uses it",yes
+w13b-core:252,W13b-core-p,member,max_line_search_cutbacks,max_cuts,class:BorderedMixedControlNewtonSettings,code,vocabulary max_cuts,yes
+w13b-core:253,W13b-core-p,local,old_merit,merit_0,file:include/fall_n/solve/bordered/detail/dense.hh,code,"merit m(0) at alpha = 0, as the comment writes it",yes
+w13b-core:255,W13b-core-p,tparam,AnalysisT,Analysis,file:include/fall_n/solve/bordered/linearize.hh,code,,yes
+w13b-core:260,W13b-core-p,function,petsc_object_comm,fall_n::solve::bordered::detail::object_comm,fall_n::solve::bordered::detail,code,MPI communicator of a PETSc object; alternative: move to petsc:: where the backend word is allowed,yes
+w13b-core:261.1,W13b-core-p,tparam,EvaluatorT,Evaluator,file:include/fall_n/solve/bordered/newton.hh,code,,yes
+w13b-core:261.2,W13b-core-p,tparam,EvaluatorT,Evaluator,file:include/fall_n/solve/bordered/detail/dense.hh,code,,yes
+w13b-core:263,W13b-core-p,local,old_merit,merit_0,file:include/fall_n/solve/bordered/newton.hh,code,merit m(0),yes
+w13b-core:265,W13b-core-p,function,write_to_cerr,fall_n::util::detail::write_cerr,fall_n::util::detail,code,default sink,yes
+w13b-core:266.1,W13b-core-p,member,clock,clock_type,class:ScopedTimer,code,std::chrono clock of the timers,yes
+w13b-core:266.2,W13b-core-p,member,clock,clock_type,class:Stopwatch,code,std::chrono clock of the timers,yes
+w13b-core:266.3,W13b-core-p,member,clock,clock_type,class:ElementTimer,code,std::chrono clock of the timers,yes
+w13b-core:267,W13b-core-p,member,get_or_create_,phase_index,class:Timer,code,"position of a section in phases_, added at first use",yes
+w13b-core:185,W13b-core-p,type,MeshFormatInfo,fall_n::mesh::msh::detail::FormatSection,fall_n::mesh::msh::detail,code,"the file keeps its name; as NodeSection, ElementSection and EntitySection",yes

@@ -448,11 +448,11 @@ TEST_CASE("simplex rules reach their declared degree and miss at the next one")
     }
 
     SUBCASE("rules reachable only through their factory") {
-        static constexpr auto segment3 = fall_n::gauss::detail::make_simplex_rule_1d_3();
-        static constexpr auto triangle1 = fall_n::gauss::detail::make_simplex_rule_2d_1();
-        static constexpr auto triangle4 = fall_n::gauss::detail::make_simplex_rule_2d_4();
-        static constexpr auto tetra1 = fall_n::gauss::detail::make_simplex_rule_3d_1();
-        static constexpr auto tetra5 = fall_n::gauss::detail::make_simplex_rule_3d_5();
+        static constexpr auto segment3 = fall_n::gauss::detail::make_segment_3();
+        static constexpr auto triangle1 = fall_n::gauss::detail::make_triangle_1();
+        static constexpr auto triangle4 = fall_n::gauss::detail::make_triangle_4();
+        static constexpr auto tetra1 = fall_n::gauss::detail::make_tetrahedron_1();
+        static constexpr auto tetra5 = fall_n::gauss::detail::make_tetrahedron_5();
         check_simplex_rule<1>("make_simplex_rule_1d_3", sum_over(segment3), 5,
                               "Gauss-Legendre, 3 points");
         check_simplex_rule<2>("make_simplex_rule_2d_1", sum_over(triangle1), 1,

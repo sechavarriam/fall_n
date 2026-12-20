@@ -57,8 +57,8 @@ public:
     void reset()
     {
         pattern_ready_ = false;
-        pattern_reused_last_call_ = false;
-        symbolic_factorizations_ = 0;
+        reused_ = false;
+        num_symbolic_ = 0;
         rows_ = -1;
         cols_ = -1;
         outer_index_cache_.clear();
@@ -68,13 +68,13 @@ public:
     /// Number of symbolic analyses run since construction or the last reset().
     [[nodiscard]] std::size_t num_symbolic() const noexcept
     {
-        return symbolic_factorizations_;
+        return num_symbolic_;
     }
 
     /// Whether the last prepare_pattern() call reused the cached pattern and skipped the analysis.
     [[nodiscard]] bool has_reused() const noexcept
     {
-        return pattern_reused_last_call_;
+        return reused_;
     }
 
     /// Makes the solver ready for a numeric factorization of matrix.
@@ -100,10 +100,10 @@ public:
                 matrix.innerIndexPtr(),
                 matrix.innerIndexPtr() + matrix.nonZeros());
             pattern_ready_ = true;
-            ++symbolic_factorizations_;
+            ++num_symbolic_;
         }
 
-        pattern_reused_last_call_ = reuse;
+        reused_ = reuse;
         return reuse;
     }
 
@@ -146,8 +146,8 @@ private:
 
     solver_type solver_{};                      ///< sparse LU solver of K_ff
     bool pattern_ready_{false};                 ///< whether a pattern is cached
-    bool pattern_reused_last_call_{false};      ///< value returned by has_reused()
-    std::size_t symbolic_factorizations_{0};    ///< value returned by num_symbolic()
+    bool reused_{false};      ///< value returned by has_reused()
+    std::size_t num_symbolic_{0};    ///< value returned by num_symbolic()
     Eigen::Index rows_{-1};                     ///< rows of the cached pattern, −1 when none
     Eigen::Index cols_{-1};                     ///< columns of the cached pattern, −1 when none
     std::vector<index_type> outer_index_cache_{};  ///< cached outer index array

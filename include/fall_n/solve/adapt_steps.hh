@@ -210,10 +210,10 @@ make_record(
 
 /// Sets the solver's own pseudo-time step to increment when it is StepSizeSettable, so that
 /// step_to covers the attempt in one increment; does nothing otherwise.
-template <typename SolverT>
-void try_set_step(SolverT& solver, double increment)
+template <typename Solver>
+void try_set_step(Solver& solver, double increment)
 {
-    if constexpr (StepSizeSettable<SolverT>) {
+    if constexpr (StepSizeSettable<Solver>) {
         solver.set_time_step(increment);
     }
 }
@@ -323,8 +323,8 @@ adapt_steps(
         return p_trial;
     };
 
-    auto&& sample_observation = sampler;
-    auto previous = sample_observation();
+    auto&& observe = sampler;
+    auto previous = observe();
     double increment = settings.dt;
     int step = 0;
     double arc_sum = 0.0;
@@ -356,7 +356,7 @@ adapt_steps(
             if (verdict == StepVerdict::proceed &&
                 solver.time() >= p_target - p_tol)
             {
-                auto current = sample_observation();
+                auto current = observe();
                 auto record = detail::make_record(
                     previous,
                     current,
