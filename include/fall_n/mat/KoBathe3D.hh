@@ -276,7 +276,7 @@ enum class Tangent {
 class KoBathe3D {
 
 public:
-    using space_type    = ThreeDimensionalConstitutiveSpace;  ///< 3D constitutive space.
+    using space_type    = Solid3D;  ///< 3D constitutive space.
     using strain_type         = Strain<6>;                    ///< Strain (ε_xx, …, γ_xy) [-].
     using stress_type         = Stress<6>;                    ///< Stress (σ_xx, …, τ_xy) [F/L²].
     using tangent_type           = Eigen::Matrix<double, 6, 6>;  ///< D = ∂σ/∂ε [F/L²].

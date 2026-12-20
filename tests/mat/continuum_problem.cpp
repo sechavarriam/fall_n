@@ -50,7 +50,7 @@ struct FiniteStrainToyState {
 
 class FiniteStrainToyRelation {
 public:
-    using space_type = fall_n::mat::ThreeDimensionalConstitutiveSpace;
+    using space_type = fall_n::mat::Solid3D;
     using strain_type = fall_n::mat::Strain<6>;
     using stress_type = fall_n::mat::Stress<6>;
     using tangent_type = fall_n::mat::TangentMatrix<strain_type, stress_type>;

@@ -53,24 +53,14 @@ private:
     constexpr ~ContinuumSpace() = default;
 };
 
-/// Alias of ContinuumSpace<N>, the continuum space with N Voigt components.
-template <std::size_t N>
-using ContinuumConstitutiveSpace = ContinuumSpace<N>;
-
-/// Uniaxial continuum space: one component, the axial strain ε_xx and stress σ_xx.
-using UniaxialConstitutiveSpace         = ContinuumConstitutiveSpace<1>;
+/// Uniaxial continuum space: one component, the axial strain ε_xx and stress σ_xx (fibers,
+/// trusses and uniaxial laws).
+using Uniaxial = ContinuumSpace<1>;
 /// Plane continuum space (plane stress or plane strain): components xx, yy, xy. Which of the
 /// two plane states holds is a property of the law, not of the space.
-using PlaneConstitutiveSpace            = ContinuumConstitutiveSpace<3>;
+using Plane2D = ContinuumSpace<3>;
 /// Three-dimensional continuum space: components xx, yy, zz, yz, xz, xy.
-using ThreeDimensionalConstitutiveSpace = ContinuumConstitutiveSpace<6>;
-
-/// Short name of UniaxialConstitutiveSpace: fibers, trusses and uniaxial laws.
-using Uniaxial          = UniaxialConstitutiveSpace;
-/// Short name of PlaneConstitutiveSpace: two-dimensional continuum laws.
-using Plane2D             = PlaneConstitutiveSpace;
-/// Short name of ThreeDimensionalConstitutiveSpace: three-dimensional continuum laws.
-using Solid3D  = ThreeDimensionalConstitutiveSpace;
+using Solid3D = ContinuumSpace<6>;
 
 
 /// Constitutive space of a beam section with N generalized strains in a Dim-dimensional model.
@@ -105,28 +95,15 @@ private:
     constexpr ~BeamSpace() = default;
 };
 
-/// Alias of BeamSpace<N, Dim>, the beam section space with N generalized strains.
-template <std::size_t N, std::size_t Dim>
-using BeamConstitutiveSpace = BeamSpace<N, Dim>;
-
 /// Three-dimensional Timoshenko beam section [Timoshenko1921]: six generalized strains
 /// (ε, κ_y, κ_z, γ_y, γ_z, θ') conjugate to (N, M_y, M_z, V_y, V_z, T).
-using TimoshenkoBeamConstitutiveSpace3D = BeamConstitutiveSpace<6, 3>;
-
+using Timoshenko3D = BeamSpace<6, 3>;
 /// Two-dimensional Timoshenko beam section [Timoshenko1921]: three generalized strains
 /// (ε, κ, γ) conjugate to (N, M, V).
-using TimoshenkoBeamConstitutiveSpace2D = BeamConstitutiveSpace<3, 2>;
-
+using Timoshenko2D = BeamSpace<3, 2>;
 /// Two-dimensional Euler–Bernoulli beam section: two generalized strains (ε, κ) conjugate to
 /// (N, M), without shear deformation.
-using EulerBernoulliBeamConstitutiveSpace2D = BeamConstitutiveSpace<2, 2>;
-
-/// Short name of TimoshenkoBeamConstitutiveSpace3D.
-using Timoshenko3D       = TimoshenkoBeamConstitutiveSpace3D;
-/// Short name of TimoshenkoBeamConstitutiveSpace2D.
-using Timoshenko2D       = TimoshenkoBeamConstitutiveSpace2D;
-/// Short name of EulerBernoulliBeamConstitutiveSpace2D.
-using EulerBernoulli2D   = EulerBernoulliBeamConstitutiveSpace2D;
+using EulerBernoulli2D = BeamSpace<2, 2>;
 
 
 /// Constitutive space of a shell section with N generalized strains in a Dim-dimensional model.
@@ -163,15 +140,8 @@ private:
     constexpr ~ShellSpace() = default;
 };
 
-/// Alias of ShellSpace<N, Dim>, the shell section space with N generalized strains.
-template <std::size_t N, std::size_t Dim>
-using ShellConstitutiveSpace = ShellSpace<N, Dim>;
-
 /// Mindlin–Reissner shell section in three dimensions [zienkiewicz2]: eight generalized strains
 /// (ε₁₁, ε₂₂, γ₁₂, κ₁₁, κ₂₂, κ₁₂, γ₁₃, γ₂₃) conjugate to (N₁₁, N₂₂, N₁₂, M₁₁, M₂₂, M₁₂, Q₁, Q₂).
-using MindlinReissnerShellConstitutiveSpace3D = ShellConstitutiveSpace<8, 3>;
-
-/// Short name of MindlinReissnerShellConstitutiveSpace3D.
-using Shell3D = MindlinReissnerShellConstitutiveSpace3D;
+using Shell3D = ShellSpace<8, 3>;
 
 }  // namespace fall_n::mat

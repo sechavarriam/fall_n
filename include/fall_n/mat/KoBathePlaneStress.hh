@@ -55,7 +55,7 @@ static_assert(FieldSource<KoBatheState>);
 class KoBathePlaneStress {
 
 public:
-    using space_type   = PlaneConstitutiveSpace;       ///< Plane-stress constitutive space.
+    using space_type   = Plane2D;       ///< Plane-stress constitutive space.
     using strain_type  = Strain<3>;                    ///< Strain (ε_xx, ε_yy, γ_xy) [-].
     using stress_type  = Stress<3>;                    ///< Stress (σ_xx, σ_yy, τ_xy) [F/L²].
     using tangent_type = Eigen::Matrix<double, 3, 3>;  ///< D = ∂σ/∂ε [F/L²].

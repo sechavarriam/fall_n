@@ -14,9 +14,9 @@
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/FiberSection.hh>
 
-static_assert(std::same_as<fall_n::mat::ThreeDimensionalConstitutiveSpace, fall_n::mat::Solid3D>);
-static_assert(std::same_as<fall_n::mat::TimoshenkoBeamConstitutiveSpace3D, fall_n::mat::Timoshenko3D>);
-static_assert(std::same_as<fall_n::ConstitutiveHandle<fall_n::mat::ThreeDimensionalConstitutiveSpace>,
+static_assert(std::same_as<fall_n::mat::Solid3D, fall_n::mat::Solid3D>);
+static_assert(std::same_as<fall_n::mat::Timoshenko3D, fall_n::mat::Timoshenko3D>);
+static_assert(std::same_as<fall_n::ConstitutiveHandle<fall_n::mat::Solid3D>,
                            fall_n::Material<fall_n::mat::Solid3D>>);
 static_assert(std::same_as<fall_n::mat::ElasticConstitutiveSite<fall_n::mat::LinearElastic3D>,
                            fall_n::mat::ContinuumIsotropicElasticMaterial>);
@@ -409,7 +409,7 @@ TEST_CASE("non-owning MaterialRef and MaterialConstRef views") {
     // first materializing a heap-owning Material<> wrapper.
     fall_n::mat::ElasticConstitutiveSite<fall_n::mat::LinearElastic3D> typed_material{200.0, 0.3};
     fall_n::mat::ElasticUpdate typed_strategy{};
-    fall_n::MaterialConstRef<fall_n::mat::ThreeDimensionalConstitutiveSpace> typed_cref{typed_material, typed_strategy};
+    fall_n::MaterialConstRef<fall_n::mat::Solid3D> typed_cref{typed_material, typed_strategy};
     auto typed_sigma = typed_cref.stress(eps);
     auto typed_expected = typed_material.stress(eps);
     // Borrowed view over concrete material + strategy must be valid
