@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
+name: Feature request
+description: A new element, law, solver or output, or a change of the interface.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thank you for the proposal. Please search the existing issues first. A change of the
+        public interface may also need a decision record (docs/adr).
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you want to compute or do, and why the current interface does not allow it.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: >-
+        The interface you have in mind, ideally as a short code sketch, and how it fits the
+        namespaces and concepts of the library.
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: The papers, books or standards that define the formulation, with equation numbers.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Other ways to reach the same goal, and why they fall short.

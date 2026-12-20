@@ -10,6 +10,7 @@ version = 1
 path = [
     "README.md",
     "CONTRIBUTING.md",
+    ".github/pull_request_template.md",
     "CITATION.cff",
     "CMakePresets.json",
     "codemeta.json",
@@ -28,7 +29,8 @@ SPDX-FileCopyrightText = "2022-2026 Sebastián Echavarría Montaña"
 SPDX-License-Identifier = "MPL-2.0"
 
 # Tables and summaries of the validation evidence, written by the programs of this repository.
-# The only files of the repository under CC-BY-4.0.
+# With CODE_OF_CONDUCT.md, which states its license in its header, the files of the
+# repository under CC-BY-4.0.
 [[annotations]]
 path = "doc/figures/validation_reboot/**"
 SPDX-FileCopyrightText = "2022-2026 Sebastián Echavarría Montaña"

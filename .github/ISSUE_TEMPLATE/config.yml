@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
+# A blank issue stays available for questions (SUPPORT.md).
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/sechavarriam/fall_n/security/advisories/new
+    about: Report a vulnerability privately, as SECURITY.md says.
+  - name: Support
+    url: https://github.com/sechavarriam/fall_n/blob/main/SUPPORT.md
+    about: Where to ask a question and what to include.

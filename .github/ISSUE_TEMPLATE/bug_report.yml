@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
+name: Bug report
+description: A wrong result, a crash, an exception or a build failure.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thank you for the report. Please check the known limitations in CHANGELOG.md and
+        search the existing issues first. A vulnerability goes to a private report
+        (SECURITY.md), not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: program
+    attributes:
+      label: Smallest program that shows it
+      description: >-
+        A short main.cpp, or the input file and the command line. The examples in
+        examples/ are a good starting point.
+      render: cpp
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The messages of the program, the compiler or CMake, as text.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: fall_n version or commit
+      description: The release (fall_n::version()) or the output of `git rev-parse --short HEAD`.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, compiler and version, MPI, PETSc, Eigen and VTK versions.
+      value: |
+        - OS:
+        - Compiler:
+        - MPI:
+        - PETSc:
+        - Eigen:
+        - VTK:
+    validations:
+      required: true
