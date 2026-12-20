@@ -177,7 +177,7 @@ private:
     /// Family label given at construction.
     SeismicFE2LocalFamily family_{SeismicFE2LocalFamily::managed_xfem};
     /// Cell kinematics of the held model, set by the constructor overload.
-    SeismicFE2ContinuumKinematics continuum_kinematics_{
+    SeismicFE2ContinuumKinematics kinematics_{
         SeismicFE2ContinuumKinematics::small_strain};
     /// Last response returned by response().
     SectionResponse last_response_{};
@@ -185,15 +185,15 @@ private:
     bool has_last_response_{false};
     /// Boundary sample recorded by drive, set_macro_state and solve_step; last_sample() returns
     /// it for the alternatives without last_sample().
-    SiteSample audit_boundary_sample_{};
+    SiteSample sample_{};
     /// Patch returned by patch() for the alternatives without one; nothing sets it but restore,
     /// so it stays a default PatchSpec.
-    PatchSpec audit_patch_{};
+    PatchSpec patch_{};
     /// Transition returned by last_transition() for the alternatives without one; nothing sets
     /// it but restore, so it stays a default Transition.
-    Transition audit_transition_control_{};
+    Transition transition_{};
     /// The variant has recorded a boundary sample.
-    bool has_audit_sample_{false};
+    bool has_sample_{false};
 
 public:
     /// Holds an XFEM patch local model; the family is managed_xfem and the kinematics
@@ -206,7 +206,7 @@ public:
     explicit LocalVariant(XfemLocal model)
         : model_{std::move(model)}
         , family_{SeismicFE2LocalFamily::managed_xfem}
-        , continuum_kinematics_{SeismicFE2ContinuumKinematics::small_strain}
+        , kinematics_{SeismicFE2ContinuumKinematics::small_strain}
     {}
 
     /// Holds a small-strain continuum local model.
@@ -218,7 +218,7 @@ public:
                          SeismicFE2LocalFamily family)
         : model_{std::move(model)}
         , family_{family}
-        , continuum_kinematics_{SeismicFE2ContinuumKinematics::small_strain}
+        , kinematics_{SeismicFE2ContinuumKinematics::small_strain}
     {}
 
     /// Holds a total Lagrangian continuum local model.
@@ -229,7 +229,7 @@ public:
                          SeismicFE2LocalFamily family)
         : model_{std::move(model)}
         , family_{family}
-        , continuum_kinematics_{
+        , kinematics_{
               SeismicFE2ContinuumKinematics::total_lagrangian}
     {}
 
@@ -241,7 +241,7 @@ public:
                          SeismicFE2LocalFamily family)
         : model_{std::move(model)}
         , family_{family}
-        , continuum_kinematics_{
+        , kinematics_{
               SeismicFE2ContinuumKinematics::updated_lagrangian}
     {}
 
@@ -253,7 +253,7 @@ public:
                          SeismicFE2LocalFamily family)
         : model_{std::move(model)}
         , family_{family}
-        , continuum_kinematics_{
+        , kinematics_{
               SeismicFE2ContinuumKinematics::corotational}
     {}
 
@@ -277,7 +277,7 @@ public:
     [[nodiscard]] SeismicFE2ContinuumKinematics
     kinematics() const noexcept
     {
-        return continuum_kinematics_;
+        return kinematics_;
     }
 
     /// Passes the end-face kinematics to the held model for the next solve_step.
@@ -291,17 +291,17 @@ public:
     void drive(const SectionKinematics& kin_A,
                            const SectionKinematics& kin_B)
     {
-        audit_boundary_sample_.curvature_y =
+        sample_.curvature_y =
             0.5 * (kin_A.kappa_y + kin_B.kappa_y);
-        audit_boundary_sample_.curvature_z =
+        sample_.curvature_z =
             0.5 * (kin_A.kappa_z + kin_B.kappa_z);
-        audit_boundary_sample_.axial_strain =
+        sample_.axial_strain =
             0.5 * (kin_A.eps_0 + kin_B.eps_0);
-        audit_boundary_sample_.imposed_rotation_y_rad =
+        sample_.imposed_rotation_y_rad =
             kin_B.kappa_y - kin_A.kappa_y;
-        audit_boundary_sample_.imposed_rotation_z_rad =
+        sample_.imposed_rotation_z_rad =
             kin_B.kappa_z - kin_A.kappa_z;
-        has_audit_sample_ = true;
+        has_sample_ = true;
         std::visit([&](auto& model) {
             model.drive(kin_A, kin_B);
         }, model_);
@@ -317,19 +317,19 @@ public:
     /// \param state  macro generalized strain and resultants at the site
     void set_macro_state(const SectionState& state)
     {
-        audit_boundary_sample_.site = state.site.element_id;
-        audit_boundary_sample_.z_over_l = std::clamp(
+        sample_.site = state.site.element_id;
+        sample_.z_over_l = std::clamp(
             0.5 * (state.site.xi + 1.0), 0.0, 1.0);
-        audit_boundary_sample_.axial_strain = state.strain[0];
-        audit_boundary_sample_.curvature_y = state.strain[1];
-        audit_boundary_sample_.curvature_z = state.strain[2];
-        audit_boundary_sample_.imposed_rotation_y_rad = state.strain[1];
-        audit_boundary_sample_.imposed_rotation_z_rad = state.strain[2];
-        audit_boundary_sample_.macro_moment_y_mn_m = state.forces[1];
-        audit_boundary_sample_.macro_moment_z_mn_m = state.forces[2];
-        audit_boundary_sample_.macro_base_shear_mn =
+        sample_.axial_strain = state.strain[0];
+        sample_.curvature_y = state.strain[1];
+        sample_.curvature_z = state.strain[2];
+        sample_.imposed_rotation_y_rad = state.strain[1];
+        sample_.imposed_rotation_z_rad = state.strain[2];
+        sample_.macro_moment_y_mn_m = state.forces[1];
+        sample_.macro_moment_z_mn_m = state.forces[2];
+        sample_.macro_base_shear_mn =
             std::hypot(state.forces[3], state.forces[4]);
-        has_audit_sample_ = true;
+        has_sample_ = true;
         std::visit([&](auto& model) {
             if constexpr (MacroAware<decltype(model)>) {
                 model.set_macro_state(state);
@@ -370,9 +370,9 @@ public:
     /// \return the report of the held model
     [[nodiscard]] SolveReport solve_step(double time)
     {
-        audit_boundary_sample_.time = time;
-        audit_boundary_sample_.physical_time = time;
-        audit_boundary_sample_.index =
+        sample_.time = time;
+        sample_.physical_time = time;
+        sample_.index =
             static_cast<std::size_t>(std::max(num_steps(), 0));
         return std::visit([&](auto& model) {
             return model.solve_step(time);
@@ -444,7 +444,7 @@ public:
             if constexpr (Sampling<decltype(model)>) {
                 return model.last_sample();
             } else {
-                return audit_boundary_sample_;
+                return sample_;
             }
         }, model_);
     }
@@ -457,7 +457,7 @@ public:
             if constexpr (SampleCommitting<decltype(model)>) {
                 return model.has_committed_sample();
             } else {
-                return has_audit_sample_;
+                return has_sample_;
             }
         }, model_);
     }
@@ -470,7 +470,7 @@ public:
             if constexpr (Patched<decltype(model)>) {
                 return model.patch();
             } else {
-                return audit_patch_;
+                return patch_;
             }
         }, model_);
     }
@@ -485,7 +485,7 @@ public:
             if constexpr (TransitionReporting<decltype(model)>) {
                 return model.last_transition();
             } else {
-                return audit_transition_control_;
+                return transition_;
             }
         }, model_);
     }
@@ -527,10 +527,10 @@ public:
         checkpoint_type checkpoint{};
         checkpoint.last_response = last_response_;
         checkpoint.has_last_response = has_last_response_;
-        checkpoint.sample = audit_boundary_sample_;
-        checkpoint.patch = audit_patch_;
-        checkpoint.transition = audit_transition_control_;
-        checkpoint.has_sample = has_audit_sample_;
+        checkpoint.sample = sample_;
+        checkpoint.patch = patch_;
+        checkpoint.transition = transition_;
+        checkpoint.has_sample = has_sample_;
         std::visit([&](const auto& model) {
             checkpoint.local = model.checkpoint();
         }, model_);
@@ -548,10 +548,10 @@ public:
     {
         last_response_ = checkpoint.last_response;
         has_last_response_ = checkpoint.has_last_response;
-        audit_boundary_sample_ = checkpoint.sample;
-        audit_patch_ = checkpoint.patch;
-        audit_transition_control_ = checkpoint.transition;
-        has_audit_sample_ = checkpoint.has_sample;
+        sample_ = checkpoint.sample;
+        patch_ = checkpoint.patch;
+        transition_ = checkpoint.transition;
+        has_sample_ = checkpoint.has_sample;
         std::visit([&](auto& model) {
             using ModelT = std::remove_cvref_t<decltype(model)>;
             using CheckpointT = typename ModelT::checkpoint_type;

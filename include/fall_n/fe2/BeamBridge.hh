@@ -61,7 +61,7 @@ class BeamBridge {
     /// \return the beam element
     /// \pre element_id < number of elements (not checked)
     /// \throws fall_n::Error of kind usage when a type-erased element does not hold a BeamElementT
-    [[nodiscard]] BeamElementT& beam_for(std::size_t element_id) const {
+    [[nodiscard]] BeamElementT& beam_at(std::size_t element_id) const {
         auto& element = model_->elements()[element_id];
         if constexpr (std::same_as<std::remove_cvref_t<decltype(element)>, BeamElementT>) {
             return element;
@@ -98,7 +98,7 @@ public:
         std::size_t element_id,
         double preferred_xi = 0.0) const
     {
-        auto& beam = beam_for(element_id);
+        auto& beam = beam_at(element_id);
         std::size_t best_gp = 0;
         double best_dist = std::numeric_limits<double>::infinity();
 
@@ -132,7 +132,7 @@ public:
     [[nodiscard]] BeamEnds
     extract_ends(std::size_t element_id) const
     {
-        auto& beam = beam_for(element_id);
+        auto& beam = beam_at(element_id);
         const auto u_loc = beam.local_dofs(model_->displacement());
 
         BeamEnds ek;
@@ -160,7 +160,7 @@ public:
     extract_profile(std::size_t element_id,
                                        std::span<const double> stations) const
     {
-        auto& beam = beam_for(element_id);
+        auto& beam = beam_at(element_id);
         const auto u_loc = beam.local_dofs(model_->displacement());
 
         std::vector<SectionKinematics> kins;
@@ -185,7 +185,7 @@ public:
     [[nodiscard]] SectionState
     extract(const Site& site) const
     {
-        auto& beam = beam_for(site.element_id);
+        auto& beam = beam_at(site.element_id);
         const auto u_loc = beam.local_dofs(model_->displacement());
 
         SectionState state;
@@ -208,7 +208,7 @@ public:
     /// \throws std::out_of_range   when the section point does not exist
     void inject(const SectionResponse& response)
     {
-        auto& beam = beam_for(response.site.element_id);
+        auto& beam = beam_at(response.site.element_id);
         beam.override_tangent(response.site.section_point,
                                            response.tangent);
         beam.override_forces(response.site.section_point,
@@ -222,7 +222,7 @@ public:
     /// \throws fall_n::Error of kind usage as beam_for
     void clear(const Site& site)
     {
-        auto& beam = beam_for(site.element_id);
+        auto& beam = beam_at(site.element_id);
         beam.clear_overrides(site.section_point);
     }
 };

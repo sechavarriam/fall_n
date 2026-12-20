@@ -78,7 +78,7 @@ private:
     /// Number of commit calls [-].
     int commit_calls_{0};
     /// Number of finish_step calls [-].
-    int end_of_step_calls_{0};
+    int finish_calls_{0};
 
     /// Generalized strain [ε₀, κ_y, κ_z, γ_y, γ_z, θ_x′] of a section state [-, 1/L].
     [[nodiscard]] static Eigen::Vector<double, 6>
@@ -245,7 +245,7 @@ public:
     /// Counts the end of a macro step; the state does not change.
     void finish_step(double)
     {
-        ++end_of_step_calls_;
+        ++finish_calls_;
     }
 
     /// Sets who commits the trial of solve_step.
@@ -268,7 +268,7 @@ public:
             commit_rule_,
             solve_calls_,
             commit_calls_,
-            end_of_step_calls_
+            finish_calls_
         };
     }
 
@@ -285,7 +285,7 @@ public:
         commit_rule_ = checkpoint.commit_rule;
         solve_calls_ = checkpoint.num_solves;
         commit_calls_ = checkpoint.num_commits;
-        end_of_step_calls_ = checkpoint.num_finishes;
+        finish_calls_ = checkpoint.num_finishes;
     }
 
     /// Macro element that hosts the site.
@@ -304,7 +304,7 @@ public:
     /// Number of finish_step calls [-].
     [[nodiscard]] int num_finishes() const noexcept
     {
-        return end_of_step_calls_;
+        return finish_calls_;
     }
 };
 

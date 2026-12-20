@@ -240,7 +240,7 @@ class SubModelSolver {
     /// Prototype of the bar law; empty selects Menegotto–Pinto steel from RebarSteelConfig.
     std::optional<Material<mat::Uniaxial>> steel_{};
     /// Penalty tie of the embedded bars.
-    EmbeddedLinePenaltyCouplingConfig penalty_coupling_config_{};
+    EmbeddedLinePenaltyCouplingConfig penalty_{};
 
     /// Copy of the steel prototype, or Menegotto–Pinto steel built from `steel` without one.
     [[nodiscard]] Material<mat::Uniaxial>
@@ -256,13 +256,13 @@ class SubModelSolver {
     /// Penalty stiffness α of the bar tie (EmbeddedLinePenaltyMode).
     [[nodiscard]] double penalty_alpha_() const noexcept
     {
-        if (penalty_coupling_config_.mode
+        if (penalty_.mode
             == EmbeddedLinePenaltyMode::ExplicitAlpha)
         {
-            return penalty_coupling_config_.alpha_penalty;
+            return penalty_.alpha_penalty;
         }
         const double E_c = 4700.0 * std::sqrt(fc_);
-        return penalty_coupling_config_.stiffness_factor * E_c;
+        return penalty_.stiffness_factor * E_c;
     }
 
 public:
@@ -293,7 +293,7 @@ public:
     void set_embedded_line_coupling_config(
         const EmbeddedLinePenaltyCouplingConfig& config) noexcept
     {
-        penalty_coupling_config_ = config;
+        penalty_ = config;
     }
 
     /// Solves the plain local domain with the concrete law and returns its report.

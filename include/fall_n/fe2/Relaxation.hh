@@ -141,12 +141,12 @@ inline void blend(
         && previous.consistent)
     {
         const auto strain_ref = current.strain_ref;
-        const auto current_force_at_ref =
+        const auto current_force =
             affine_force(current, strain_ref);
-        const auto previous_force_at_ref =
+        const auto previous_force =
             affine_force(previous, strain_ref);
-        current.forces = alpha * current_force_at_ref
-                       + beta * previous_force_at_ref;
+        current.forces = alpha * current_force
+                       + beta * previous_force;
         current.tangent = relaxed_tangent;
         current.consistent = true;
         refresh_spectrum(current);

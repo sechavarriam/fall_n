@@ -595,14 +595,14 @@ private:
     /// Wrapped local model.
     Inner inner_;
     /// Options fixed at construction.
-    options_type settings_{};
+    options_type options_{};
 
     //  Inputs of the next solve. They are not part of the checkpoint: every solve is preceded
     //  by drive() and set_macro_state(), and a restore invalidates them.
-    SectionKinematics macro_kin_A_{};   ///< macro face A of the last drive()
-    SectionKinematics macro_kin_B_{};   ///< macro face B of the last drive()
+    SectionKinematics macro_face_a_{};   ///< macro face A of the last drive()
+    SectionKinematics macro_face_b_{};   ///< macro face B of the last drive()
     SectionState macro_state_{};        ///< macro section state of the last set_macro_state()
-    bool has_macro_kinematics_{false};  ///< macro faces were set since the last restore
+    bool has_macro_faces_{false};  ///< macro faces were set since the last restore
     bool has_macro_state_{false};       ///< a macro state was set since the last restore
 
     /// Reference length of the span, the distance between the face centroids [L]. Geometry, so
@@ -617,13 +617,13 @@ private:
     /// Whether the operator is Downscaling::dual.
     [[nodiscard]] bool dual_mode_() const noexcept
     {
-        return settings_.downscaling == Downscaling::dual;
+        return options_.downscaling == Downscaling::dual;
     }
 
     /// Whether the station is Station::midspan.
     [[nodiscard]] bool midspan_station_() const noexcept
     {
-        return settings_.station == Station::midspan;
+        return options_.station == Station::midspan;
     }
 
     /// Stores |c_B − c_A| as the span length when it is positive and finite.
@@ -702,15 +702,15 @@ private:
         dual_.has_trial_moment = false;
 
         if (!dual_mode_()) {
-            if (has_macro_kinematics_) {
+            if (has_macro_faces_) {
                 const double length =
-                    (macro_kin_B_.centroid - macro_kin_A_.centroid).norm();
+                    (macro_face_b_.centroid - macro_face_a_.centroid).norm();
                 const double k_kin = length > 0.0
-                    ? (macro_kin_B_.theta_local[1]
-                       - macro_kin_A_.theta_local[1]) / length
+                    ? (macro_face_b_.theta_local[1]
+                       - macro_face_a_.theta_local[1]) / length
                     : 0.0;
                 record_faces_(
-                    macro_kin_A_, macro_kin_B_, length, k_kin, k_kin);
+                    macro_face_a_, macro_face_b_, length, k_kin, k_kin);
             }
             return;
         }
@@ -726,22 +726,22 @@ private:
                 dual_.moment_scale = std::max(
                     dual_.moment_scale, std::abs(macro_state_.forces[1]));
             }
-            if (has_macro_kinematics_) {
+            if (has_macro_faces_) {
                 const double length =
-                    (macro_kin_B_.centroid - macro_kin_A_.centroid).norm();
+                    (macro_face_b_.centroid - macro_face_a_.centroid).norm();
                 const double k_kin = length > 0.0
-                    ? (macro_kin_B_.theta_local[1]
-                       - macro_kin_A_.theta_local[1]) / length
+                    ? (macro_face_b_.theta_local[1]
+                       - macro_face_a_.theta_local[1]) / length
                     : 0.0;
                 record_faces_(
-                    macro_kin_A_, macro_kin_B_, length, k_kin, k_kin);
+                    macro_face_a_, macro_face_b_, length, k_kin, k_kin);
                 dual_.trial_curvature = k_kin;
                 dual_.has_trial_curvature = true;
             }
             return;
         }
 
-        if (!has_macro_kinematics_ || !has_macro_state_) {
+        if (!has_macro_faces_ || !has_macro_state_) {
             throw Error{ErrorKind::usage,
                 "fall_n::fe2::ConjugateLocal: the dual operator needs "
                 "update_kinematics() and update_macro_section_state() before "
@@ -750,9 +750,9 @@ private:
 
         const double macro_moment = macro_state_.forces[1];
         const double chord_length =
-            (macro_kin_B_.centroid - macro_kin_A_.centroid).norm();
+            (macro_face_b_.centroid - macro_face_a_.centroid).norm();
         const double chord_curvature = chord_length > 0.0
-            ? (macro_kin_B_.theta_local[1] - macro_kin_A_.theta_local[1])
+            ? (macro_face_b_.theta_local[1] - macro_face_a_.theta_local[1])
                   / chord_length
             : 0.0;
         if (std::isfinite(macro_moment)) {
@@ -763,7 +763,7 @@ private:
         if (incremental_form_()) {
             //  Incremental map from the last accepted state.  A moment that
             //  is not finite leaves the faces unchanged (kinematic fallback).
-            const double stiffness = incremental_predictor_stiffness_(
+            const double stiffness = predictor_stiffness_(
                 macro_moment - dual_.committed_moment);
             const double target = std::isfinite(macro_moment)
                 ? dual_.committed_curvature
@@ -787,14 +787,14 @@ private:
     /// Whether the operator is Downscaling::dual with DualForm::incremental.
     [[nodiscard]] bool incremental_form_() const noexcept
     {
-        return dual_mode_() && settings_.form == DualForm::incremental;
+        return dual_mode_() && options_.form == DualForm::incremental;
     }
 
     /// Stiffness of the incremental predictor [F·L²]: D_Δ in force, raised to at least EI_e
     /// when two solves have been accepted and the demanded moment increment opposes the last
     /// accepted curvature increment, (M − M_c)(κ_c − κ_cc) < 0 (a reversal).
     [[nodiscard]] double
-    incremental_predictor_stiffness_(double moment_increment) const noexcept
+    predictor_stiffness_(double moment_increment) const noexcept
     {
         double stiffness = dual_.incremental_stiffness;
         if (dual_.num_commits >= 2) {
@@ -802,7 +802,7 @@ private:
                 - dual_.previous_committed_curvature;
             if (moment_increment * last_increment < 0.0) {
                 stiffness = std::max(
-                    stiffness, settings_.bending_stiffness);
+                    stiffness, options_.bending_stiffness);
             }
         }
         return stiffness;
@@ -813,7 +813,7 @@ private:
     void impose_curvature_(double target_curvature, double stiffness_used)
     {
         const auto remap = remap_faces(
-            macro_kin_A_, macro_kin_B_, target_curvature);
+            macro_face_a_, macro_face_b_, target_curvature);
         inner_.drive(remap.face_a, remap.face_b);
         record_faces_(remap.face_a,
                       remap.face_b,
@@ -840,20 +840,20 @@ private:
     ///
     /// \param time  pseudo-time of the step
     /// \return the result of the last solve of the wrapped model
-    auto solve_with_inner_corrections_(double time)
+    auto solve_corrected_(double time)
     {
         const auto step_start = inner_.checkpoint();
         auto result = inner_.solve_step(time);
         work_.num_solves = 1;
 
         const double macro_moment = macro_state_.forces[1];
-        const double tolerance = settings_.moment_rtol
+        const double tolerance = options_.moment_rtol
             * std::max(dual_.moment_scale, 1.0e-300);
-        double previous_curvature = dual_.committed_curvature;
+        double last_curvature = dual_.committed_curvature;
         double previous_moment = dual_.committed_moment;
         double stiffness = work_.secant_stiffness;
 
-        for (int solve = 1; solve < settings_.max_solves; ++solve)
+        for (int solve = 1; solve < options_.max_solves; ++solve)
         {
             if constexpr (mat::ConvergenceReport<decltype(result)>) {
                 if (!result.converged) {
@@ -861,7 +861,7 @@ private:
                 }
             }
             const double moment = station_forces_(inner_.resultants(
-                settings_.width, settings_.height))[1];
+                options_.width, options_.height))[1];
             const double defect = moment - macro_moment;
             work_.moment_defect = defect;
             if (!std::isfinite(defect) || std::abs(defect) <= tolerance) {
@@ -869,11 +869,11 @@ private:
             }
             const double curvature = dual_.trial_curvature;
             stiffness = bounded_increment(
-                curvature - previous_curvature,
+                curvature - last_curvature,
                 moment - previous_moment,
                 stiffness,
-                settings_);
-            previous_curvature = curvature;
+                options_);
+            last_curvature = curvature;
             previous_moment = moment;
 
             inner_.restore(step_start);
@@ -905,7 +905,7 @@ private:
     [[nodiscard]] bool applied_anchor_() const noexcept
     {
         return dual_mode_()
-            && settings_.anchor == DualAnchor::applied_strain;
+            && options_.anchor == DualAnchor::applied_strain;
     }
 
     /// Promotes the secants of the solve that is being committed (Downscaling::dual only).
@@ -925,18 +925,18 @@ private:
         if (!dual_.has_trial_moment) {
             const Eigen::Vector<double, 6> forces =
                 station_forces_(inner_.resultants(
-                    settings_.width, settings_.height));
+                    options_.width, options_.height));
             moment = forces[1];
         }
         dual_.secant_stiffness = bounded_secant(
-            dual_.trial_curvature, moment, settings_);
+            dual_.trial_curvature, moment, options_);
         //  Incremental bookkeeping, kept in both forms so the recorder can
         //  report it; only the incremental form reads it.
         dual_.incremental_stiffness = bounded_increment(
             dual_.trial_curvature - dual_.committed_curvature,
             moment - dual_.committed_moment,
             dual_.incremental_stiffness,
-            settings_);
+            options_);
         dual_.previous_committed_curvature = dual_.committed_curvature;
         dual_.committed_curvature = dual_.trial_curvature;
         dual_.committed_moment = moment;
@@ -965,11 +965,11 @@ public:
     explicit ConjugateLocal(Inner inner,
                                             options_type settings = {})
         : inner_{std::move(inner)}
-        , settings_{settings}
+        , options_{settings}
     {
         if (dual_mode_()
-            && !(settings_.bending_stiffness > 0.0
-                 && std::isfinite(settings_.bending_stiffness)))
+            && !(options_.bending_stiffness > 0.0
+                 && std::isfinite(options_.bending_stiffness)))
         {
             throw Error{ErrorKind::input,
                 "fall_n::fe2::ConjugateLocal: the dual operator needs a "
@@ -977,12 +977,12 @@ public:
         }
         if (dual_mode_()) {
             dual_.secant_stiffness = bounded_secant(
-                0.0, 0.0, settings_);
+                0.0, 0.0, options_);
             dual_.incremental_stiffness =
                 bounded_increment(
-                    0.0, 0.0, 0.0, settings_);
+                    0.0, 0.0, 0.0, options_);
         }
-        if (settings_.max_solves < 1) {
+        if (options_.max_solves < 1) {
             throw Error{ErrorKind::input,
                 "fall_n::fe2::ConjugateLocal: incremental_max_solves must "
                 "be at least 1."};
@@ -999,19 +999,19 @@ public:
     /// Options fixed at construction.
     [[nodiscard]] const options_type& options() const noexcept
     {
-        return settings_;
+        return options_;
     }
 
     /// Transfer operator of the options.
     [[nodiscard]] Downscaling downscaling() const noexcept
     {
-        return settings_.downscaling;
+        return options_.downscaling;
     }
 
     /// Station at which the resultants and the tangent are handed up.
     [[nodiscard]] Station station() const noexcept
     {
-        return settings_.station;
+        return options_.station;
     }
 
     /// Stiffness the next dual solve starts from [F·L²]: the total secant D̂, or the
@@ -1026,13 +1026,13 @@ public:
     /// Dual form of the options.
     [[nodiscard]] DualForm form() const noexcept
     {
-        return settings_.form;
+        return options_.form;
     }
 
     /// Anchor of the options.
     [[nodiscard]] DualAnchor anchor() const noexcept
     {
-        return settings_.anchor;
+        return options_.anchor;
     }
 
     /// Record of the last solve: faces, macro state, resultants and curvatures.
@@ -1073,9 +1073,9 @@ public:
     void drive(const SectionKinematics& kin_A,
                            const SectionKinematics& kin_B)
     {
-        macro_kin_A_ = kin_A;
-        macro_kin_B_ = kin_B;
-        has_macro_kinematics_ = true;
+        macro_face_a_ = kin_A;
+        macro_face_b_ = kin_B;
+        has_macro_faces_ = true;
         remember_span_(kin_A, kin_B);
         inner_.drive(kin_A, kin_B);
     }
@@ -1161,9 +1161,9 @@ public:
                 "element-layer kinematics."};
         }
         if (kins.size() >= 2) {
-            macro_kin_A_ = kins.front();
-            macro_kin_B_ = kins.back();
-            has_macro_kinematics_ = true;
+            macro_face_a_ = kins.front();
+            macro_face_b_ = kins.back();
+            has_macro_faces_ = true;
             remember_span_(kins.front(), kins.back());
         }
         inner_.drive_profile(kins);
@@ -1185,8 +1185,8 @@ public:
     {
         begin_solve_();
         if (incremental_form_() && !dual_hold_
-            && settings_.max_solves > 1) {
-            return solve_with_inner_corrections_(time);
+            && options_.max_solves > 1) {
+            return solve_corrected_(time);
         }
         return inner_.solve_step(time);
     }
@@ -1352,7 +1352,7 @@ public:
         inner_.restore(checkpoint.inner);
         dual_ = checkpoint.dual;
         work_ = checkpoint.work;
-        has_macro_kinematics_ = false;
+        has_macro_faces_ = false;
         has_macro_state_ = false;
     }
 

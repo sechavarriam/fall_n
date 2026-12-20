@@ -183,13 +183,13 @@ static_assert(fall_n::util::is_complete(labels(Seeding{})));
         return true;
     }
 
-    const bool source_is_concrete =
+    const bool concrete_source =
         source == Role::continuum_point ||
         source == Role::cohesive_bridge;
-    const bool target_is_concrete =
+    const bool concrete_target =
         target == Role::continuum_point ||
         target == Role::cohesive_bridge;
-    return source_is_concrete && target_is_concrete;
+    return concrete_source && concrete_target;
 }
 
 /// Location of a material point: its coupling site, role, indices and position.
@@ -575,45 +575,45 @@ requires mat::Serializable<StateT>
     std::span<const Sample> target,
     double scale_floor = 1.0e-12) noexcept
 {
-    Comparison audit;
-    audit.num_samples = std::min(source.size(), target.size());
-    audit.compatible =
-        audit.num_samples > 0 && source.size() == target.size();
-    audit.sites_match = audit.compatible;
+    Comparison comparison;
+    comparison.num_samples = std::min(source.size(), target.size());
+    comparison.compatible =
+        comparison.num_samples > 0 && source.size() == target.size();
+    comparison.sites_match = comparison.compatible;
 
-    for (std::size_t i = 0; i < audit.num_samples; ++i) {
+    for (std::size_t i = 0; i < comparison.num_samples; ++i) {
         const auto& s = source[i];
         const auto& t = target[i];
-        audit.sites_match =
-            audit.sites_match &&
+        comparison.sites_match =
+            comparison.sites_match &&
             s.key.is_colocated(t.key);
         const bool ok = s.measure == t.measure &&
                         s.has_measures() &&
                         t.has_measures() &&
                         s.kinematic.size() == t.kinematic.size();
-        audit.compatible = audit.compatible && ok;
+        comparison.compatible = comparison.compatible && ok;
         if (!ok) {
             continue;
         }
-        audit.max_kinematic_gap = std::max(
-            audit.max_kinematic_gap,
+        comparison.max_kinematic_gap = std::max(
+            comparison.max_kinematic_gap,
             (s.kinematic - t.kinematic).lpNorm<Eigen::Infinity>());
-        audit.max_conjugate_gap = std::max(
-            audit.max_conjugate_gap,
+        comparison.max_conjugate_gap = std::max(
+            comparison.max_conjugate_gap,
             (s.conjugate - t.conjugate).lpNorm<Eigen::Infinity>());
-        audit.has_state = audit.has_state ||
+        comparison.has_state = comparison.has_state ||
                                 (!s.state.empty() && !t.state.empty());
     }
 
-    audit.source_work = integrate_work(source);
-    audit.target_work = integrate_work(target);
+    comparison.source_work = integrate_work(source);
+    comparison.target_work = integrate_work(target);
     const double scale =
-        std::max({std::abs(audit.source_work),
-                  std::abs(audit.target_work),
+        std::max({std::abs(comparison.source_work),
+                  std::abs(comparison.target_work),
                   scale_floor});
-    audit.work_gap =
-        std::abs(audit.source_work - audit.target_work) / scale;
-    return audit;
+    comparison.work_gap =
+        std::abs(comparison.source_work - comparison.target_work) / scale;
+    return comparison;
 }
 
 }  // namespace fall_n::fe2::history

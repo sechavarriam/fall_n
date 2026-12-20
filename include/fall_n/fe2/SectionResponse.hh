@@ -707,7 +707,7 @@ inline void append_record(
     auto force_residual = local_site_index < report.force_residuals_rel.size()
         ? report.force_residuals_rel[local_site_index]
         : 0.0;
-    auto force_component_residual =
+    auto component_rel =
         local_site_index < report.force_component_residuals_rel.size()
             ? report.force_component_residuals_rel[local_site_index]
             : 0.0;
@@ -715,7 +715,7 @@ inline void append_record(
         local_site_index < report.tangent_residuals_rel.size()
             ? report.tangent_residuals_rel[local_site_index]
             : 0.0;
-    auto tangent_column_residual =
+    auto column_rel =
         local_site_index < report.tangent_column_residuals_rel.size()
             ? report.tangent_column_residuals_rel[local_site_index]
             : 0.0;
@@ -731,9 +731,9 @@ inline void append_record(
         .correction = response.correction,
         .regularized = response.regularized,
         .force_residual_rel = force_residual,
-        .force_component_residual_rel = force_component_residual,
+        .force_component_residual_rel = component_rel,
         .tangent_residual_rel = tangent_residual,
-        .tangent_column_residual_rel = tangent_column_residual,
+        .tangent_column_residual_rel = column_rel,
         .tangent_min_symmetric_eigenvalue =
             response.tangent_min_symmetric_eigenvalue,
         .tangent_max_symmetric_eigenvalue =

@@ -25,7 +25,7 @@ namespace fall_n::fe2::detail {
 /// \tparam ModelT     model with prescribed() (local Vec of imposed values) and dm()
 /// \tparam SubModelT  block description with the fields of fe2::LocalDomain: domain, face_a,
 ///                    face_b, nodes_a, nodes_b, bc_a and bc_b
-template <typename ModelT, typename SubModelT>
+template <typename ModelType, typename DomainType>
 class FaceWriter {
 public:
     /// Imposed displacements of a set of nodes: pairs (node id in the domain, u [L] in global
@@ -35,10 +35,10 @@ public:
 
 private:
     /// Model whose imposed-value vector is written; not owned, may be null.
-    ModelT* model_{nullptr};
+    ModelType* model_{nullptr};
     /// Block with the face kinematics, the cached face nodes and the face values; not owned,
     /// may be null.
-    SubModelT* sub_{nullptr};
+    DomainType* sub_{nullptr};
     /// Extra imposed-value lists, such as the interior element-layer planes of a local model
     /// that clamps its interior to macro kinematics; not owned, may be null.
     ///
@@ -55,7 +55,7 @@ private:
     ///         nodes were not cached (LocalDomain::cache_faces)
     /// \throws fall_n::Error of kind usage from boundary_values, when a cached node id is outside
     ///         the domain
-    void rebuild_face_boundary_conditions_() const
+    void rebuild_face_bc_() const
     {
         if (!sub_) {
             return;
@@ -81,7 +81,7 @@ public:
     ///
     /// \param model  local model, not owned; must outlive the writer
     /// \param sub    block of the local model, not owned; must outlive the writer
-    FaceWriter(ModelT* model, SubModelT* sub) noexcept
+    FaceWriter(ModelType* model, DomainType* sub) noexcept
         : model_{model}
         , sub_{sub}
     {}
@@ -112,7 +112,7 @@ public:
 
         sub_->face_a = kin_A;
         sub_->face_b = kin_B;
-        rebuild_face_boundary_conditions_();
+        rebuild_face_bc_();
     }
 
     /// Recomputes the imposed displacements of the faces from the stored face kinematics.
@@ -120,7 +120,7 @@ public:
     /// \throws fall_n::Error of kind usage as rebuild_face_boundary_conditions_
     void rebuild() const
     {
-        rebuild_face_boundary_conditions_();
+        rebuild_face_bc_();
     }
 
     /// Writes the face values, then the extra lists, into model->prescribed().

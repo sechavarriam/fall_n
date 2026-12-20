@@ -160,11 +160,11 @@ class Analysis {
                   "safe: use SerialExecutor, or set thread_safe_local<L> = true for a local "
                   "model that makes no PETSc calls");
 
-    using ModelT = CoupledModel<MacroBridgeT, LocalModelT>;  ///< bridge, sites and local models
+    using model_type = CoupledModel<MacroBridgeT, LocalModelT>;  ///< bridge, sites and local models
     /// Checkpoint of the macro solver.
-    using MacroCheckpointT = typename std::remove_cvref_t<MacroSolverT>::checkpoint_type;
+    using MacroCheckpoint = typename std::remove_cvref_t<MacroSolverT>::checkpoint_type;
     /// Checkpoint of one local model.
-    using LocalCheckpointT = typename std::remove_cvref_t<LocalModelT>::checkpoint_type;
+    using LocalCheckpoint = typename std::remove_cvref_t<LocalModelT>::checkpoint_type;
 
 public:
     /// Options of the analysis.
@@ -176,8 +176,8 @@ public:
     /// relaxation history and tangent scales of the sites, or the state of the local runtime
     /// (activation and seed checkpoints); restore() leaves those as they are.
     struct Checkpoint {
-        MacroCheckpointT macro{};                  ///< checkpoint of the macro solver
-        std::vector<LocalCheckpointT> locals{};    ///< checkpoint of every local model, site order
+        MacroCheckpoint macro{};                  ///< checkpoint of the macro solver
+        std::vector<LocalCheckpoint> locals{};    ///< checkpoint of every local model, site order
         std::vector<SectionResponse> responses{};  ///< responses of the last local solve
         /// Responses held as the last accepted feedback: the predictor of the next two-way step,
         /// the reference of the jump limiter and the laws that restore() injects.
@@ -187,7 +187,7 @@ public:
     };
 
 private:
-    ModelT model_;                          ///< bridge, sites and local models, owned
+    model_type model_;                          ///< bridge, sites and local models, owned
     MacroSolverT* macro_solver_{nullptr};   ///< macro solver, not owned; outlives the analysis
     ExecutorT executor_{};                  ///< executor of the per-site local solves
 
@@ -219,7 +219,7 @@ private:
     /// restore() either.
     int hybrid_window_steps_{0};
     /// Consecutive strict steps after a hybrid step that passed the return test [-].
-    int hybrid_success_steps_{0};
+    int strict_streak_{0};
     std::size_t analysis_steps_{0};  ///< accepted steps [-]
 
     /// Report of the last step(), initialize() or restore().
@@ -230,7 +230,7 @@ private:
     /// Seed::predictor and no failure), by every lagged step (failed responses included), by an
     /// accepted strict two-way step, and by a hybrid step whose evolve_locals solve succeeded at
     /// every site. In the last case it holds responses that never met the exchange tolerance.
-    std::vector<SectionResponse> last_converged_responses_{};
+    std::vector<SectionResponse> feedback_{};
     /// Reference stiffness of the components of the section tangent of each site, taken at the
     /// first regularization of that site (strain_scale); it makes the tangent floors independent
     /// of the unit system. Kept across restores of the same analysis object.
@@ -253,7 +253,7 @@ private:
     /// Smallest and largest eigenvalue of the symmetric part (D + Dᵀ)/2 of a section tangent
     /// [units of D]; (0, 0) when the eigensolver fails.
     [[nodiscard]] static std::pair<double, double>
-    symmetric_eigen_bounds_(
+    eigenvalue_bounds_(
         const Eigen::Matrix<double, 6, 6>& tangent)
     {
         const auto sym = 0.5 * (tangent + tangent.transpose());
@@ -304,7 +304,7 @@ private:
     /// \param site       index of the site [-]
     /// \param response   iterate whose tangent is regularized, with e_ref already set
     /// \param reference  predictor of the site, or null when there is none
-    void regularize_two_way_tangent_(
+    void regularize_tangent_(
         std::size_t site,
         SectionResponse& response,
         const SectionResponse* reference)
@@ -389,7 +389,7 @@ private:
         }
 
         const double denom = std::max(1.0, tangent_before.norm());
-        const auto pre_bounds = symmetric_eigen_bounds_(tangent_before);
+        const auto pre_bounds = eigenvalue_bounds_(tangent_before);
         response.tangent = tangent;
         response.forces = forces_before;
         response.consistent = false;
@@ -438,7 +438,7 @@ private:
     ///
     /// \param response            iterate R, changed in place
     /// \param accepted_reference  last accepted feedback of the site, or null
-    void limit_two_way_feedback_gap_(
+    void limit_jump_(
         SectionResponse& response,
         const SectionResponse* accepted_reference) const
     {
@@ -486,7 +486,7 @@ private:
     ///
     /// \param response     iterate, changed in place
     /// \param macro_state  macro state of the site, solved with the predictor injected
-    void limit_two_way_force_gap_to_macro_(
+    void limit_gap_(
         SectionResponse& response,
         const SectionState& macro_state) const
     {
@@ -604,7 +604,7 @@ private:
 
     /// Copies the converged reason, the iteration count and the residual norm of the last macro
     /// solve into the report, each one when the macro solver has it.
-    void capture_macro_solver_diagnostics_()
+    void record_macro_solve_()
     {
         if constexpr (ReasonReporting<MacroSolverT>) {
             last_report_.macro_solver_reason =
@@ -622,7 +622,7 @@ private:
 
     /// Records in the report the time and the step number that the macro solver reached in the
     /// step being attempted; they stay in the report when the step is later undone.
-    void capture_attempted_macro_state_()
+    void record_attempt_()
     {
         last_report_.attempted_state_valid = true;
         last_report_.attempted_macro_time = macro_solver_->time();
@@ -706,7 +706,7 @@ private:
 
     /// Adds one response to the failure count and list and to the regularization count of
     /// `report`.
-    static void accumulate_response_diagnostics_(
+    static void count_response_(
         CouplingReport& report,
         const SectionResponse& response)
     {
@@ -742,7 +742,7 @@ private:
 
     /// True when the smallest eigenvalue of the symmetric part of the predicted tangent is at
     /// least `min_eigen` [units of D].
-    [[nodiscard]] static bool is_predictor_response_admissible_(
+    [[nodiscard]] static bool is_admissible_(
         const SectionResponse& response,
         double min_eigen)
     {
@@ -765,7 +765,7 @@ private:
         }
 
         for (const auto& response : responses) {
-            if (!is_predictor_response_admissible_(response, min_eigen)) {
+            if (!is_admissible_(response, min_eigen)) {
                 admissible = false;
                 if (inadmissible_sites) {
                     inadmissible_sites->push_back(response.site);
@@ -784,7 +784,7 @@ private:
     ///         resultants and tangent, marked consistent; empty when the predictor does not have
     ///         one response per site either
     [[nodiscard]] std::vector<SectionResponse>
-    predictor_admissibility_baseline_(
+    filter_baseline_(
         const std::vector<SectionResponse>& predictor,
         const std::vector<SectionResponse>& baseline) const
     {
@@ -821,7 +821,7 @@ private:
     ///
     /// \param predictor  predicted responses, changed in place
     /// \param baseline   baseline B from predictor_admissibility_baseline_
-    void apply_predictor_admissibility_filter_(
+    void filter_predictor_(
         std::vector<SectionResponse>& predictor,
         const std::vector<SectionResponse>& baseline)
     {
@@ -841,7 +841,7 @@ private:
             return;
         }
 
-        const auto original_inadmissible_sites =
+        const auto inadmissible =
             last_report_.predictor_inadmissible_sites;
 
         last_report_.predictor_admissibility_filter_applied = true;
@@ -870,21 +870,21 @@ private:
             {
                 predictor = std::move(filtered);
                 last_report_.predictor_inadmissible_sites =
-                    original_inadmissible_sites;
+                    inadmissible;
                 last_report_.predictor_admissibility_satisfied = true;
                 return;
             }
         }
 
         predictor = std::move(filtered);
-        last_report_.predictor_inadmissible_sites = original_inadmissible_sites;
+        last_report_.predictor_inadmissible_sites = inadmissible;
     }
 
     /// Trial mode of the macro solver. With `enabled`, accepted macro steps stay trial states
     /// (solve::CommitRule::manual) and the observers of the solver are not notified; without,
     /// the solver commits and notifies. The observers are silenced only when the solver models
     /// Silenceable.
-    void set_macro_trial_mode_(bool enabled)
+    void set_trial_mode_(bool enabled)
     {
         macro_solver_->set_commit_rule(
             enabled ? solve::CommitRule::manual : solve::CommitRule::automatic);
@@ -897,10 +897,10 @@ private:
 
     /// Injects the last accepted feedback at every site, or clears the law of every site when
     /// that feedback does not have one response per site.
-    void restore_previous_injection_()
+    void restore_injection_()
     {
-        if (last_converged_responses_.size() == model_.num_sites()) {
-            for (const auto& response : last_converged_responses_) {
+        if (feedback_.size() == model_.num_sites()) {
+            for (const auto& response : feedback_) {
                 model_.bridge().inject(response);
             }
             return;
@@ -913,14 +913,14 @@ private:
 
     /// True when there are sites and the step about to run, number num_steps() + 1, is at or
     /// after AnalysisOptions::start_step.
-    [[nodiscard]] bool should_couple_this_step_() const
+    [[nodiscard]] bool can_couple_() const
     {
         return model_.num_sites() > 0
             && static_cast<int>(analysis_steps_) + 1 >= options_.start_step;
     }
 
     /// Copies the counters and timings of the local runtime into the report.
-    void sync_local_runtime_report_()
+    void sync_runtime_()
     {
         local_runtime_.populate_report(last_report_);
     }
@@ -976,7 +976,7 @@ private:
 
     /// Passes the tangent mode and the finite-difference settings to a local model, each one
     /// when the local model has set_tangent_mode or set_fd_tangent.
-    void configure_local_tangent_policy_(LocalModelT& local_model) const
+    void configure_tangent_(LocalModelT& local_model) const
     {
         if constexpr (TangentSelectable<LocalModelT>) {
             local_model.set_tangent_mode(
@@ -999,7 +999,7 @@ private:
     ///
     /// \param local_model  local model of the site
     /// \param site_index   index of the site [-]
-    void update_local_model_kinematics_(LocalModelT& local_model,
+    void drive_local_(LocalModelT& local_model,
                                         std::size_t site_index)
     {
         const auto element_id = model_.site(site_index).element_id;
@@ -1026,7 +1026,7 @@ private:
     /// and set_time_step(double). Static and dynamic macro solvers share it: NonlinearAnalysis
     /// reads and sets the increment Δp of the control parameter [-], DynamicAnalysis the time
     /// step Δt [T].
-    [[nodiscard]] bool macro_solver_supports_increment_control_() const
+    [[nodiscard]] bool has_step_control_() const
     {
         if constexpr (solve::StepSizeControllable<MacroSolverT>) {
             return true;
@@ -1037,7 +1037,7 @@ private:
 
     /// Increment of the next macro step, time_step() [T or -], or 0 when the macro solver is no
     /// solve::StepSizeReadable.
-    [[nodiscard]] double macro_solver_current_increment_() const
+    [[nodiscard]] double macro_increment_() const
     {
         if constexpr (solve::StepSizeReadable<MacroSolverT>) {
             return macro_solver_->time_step();
@@ -1051,7 +1051,7 @@ private:
     /// steps that follow.
     ///
     /// \param increment  increment Δp [-] or time step Δt [T]
-    void macro_solver_set_increment_(double increment)
+    void set_macro_increment_(double increment)
     {
         if (!(increment > 0.0)) {
             return;
@@ -1063,9 +1063,9 @@ private:
 
     /// True when the one-way retries can shorten the macro step: the macro solver has the
     /// step-size interface.
-    [[nodiscard]] bool macro_solver_supports_one_way_cutback_() const
+    [[nodiscard]] bool can_cut_back_() const
     {
-        return macro_solver_supports_increment_control_();
+        return has_step_control_();
     }
 
     /// Solves every local model once at the current macro state, through the executor.
@@ -1119,9 +1119,9 @@ private:
                 const bool restored_seed =
                     local_runtime_.restore_seed(i, local_model);
                 local_model.set_commit_rule(solve::CommitRule::automatic);
-                configure_local_tangent_policy_(local_model);
+                configure_tangent_(local_model);
 
-                update_local_model_kinematics_(local_model, i);
+                drive_local_(local_model, i);
                 if constexpr (MacroAware<LocalModelT>) {
                     local_model.set_macro_state(macro_state);
                 }
@@ -1167,9 +1167,9 @@ private:
         last_report_.num_regularized = 0;
         last_report_.regularized = false;
         for (const auto& response : responses) {
-            accumulate_response_diagnostics_(last_report_, response);
+            count_response_(last_report_, response);
         }
-        sync_local_runtime_report_();
+        sync_runtime_();
         failed_submodels = last_report_.num_failed;
     }
 
@@ -1180,9 +1180,9 @@ private:
     /// stay injected. The report has stop_reason uncoupled, or macro_failed when the step fails.
     ///
     /// \return true when the macro step succeeded
-    bool perform_macro_only_step_()
+    bool step_uncoupled_()
     {
-        set_macro_trial_mode_(false);
+        set_trial_mode_(false);
 
         last_report_ = CouplingReport{};
         initialize_report_norms_(
@@ -1194,9 +1194,9 @@ private:
             StopReason::uncoupled;
 
         const bool ok = macro_solver_->step();
-        capture_macro_solver_diagnostics_();
+        record_macro_solve_();
         if (ok) {
-            capture_attempted_macro_state_();
+            record_attempt_();
         }
         last_report_.converged = ok;
         if (!ok) {
@@ -1232,7 +1232,7 @@ private:
     /// a retry restores both scales and sets rolled_back.
     ///
     /// \return true when the step was accepted
-    bool perform_one_way_downscaling_()
+    bool step_one_way_()
     {
         last_report_ = CouplingReport{};
         initialize_report_norms_(
@@ -1246,20 +1246,20 @@ private:
         last_report_.stop_reason =
             StopReason::one_way;
 
-        set_macro_trial_mode_(false);
+        set_trial_mode_(false);
         const auto macro_checkpoint = macro_solver_->checkpoint();
-        std::vector<LocalCheckpointT> local_step_checkpoints;
-        local_step_checkpoints.reserve(model_.num_sites());
+        std::vector<LocalCheckpoint> local_saves;
+        local_saves.reserve(model_.num_sites());
         for (auto& local_model : model_.locals()) {
-            local_step_checkpoints.push_back(local_model.checkpoint());
+            local_saves.push_back(local_model.checkpoint());
         }
 
-        const double nominal_increment = macro_solver_current_increment_();
-        const bool cutback_supported =
-            macro_solver_supports_one_way_cutback_()
-            && nominal_increment > 0.0;
-        const int max_cutback_attempts =
-            cutback_supported ? std::max(0, options_.local_cutback.max_cuts)
+        const double base_increment = macro_increment_();
+        const bool can_cut =
+            can_cut_back_()
+            && base_increment > 0.0;
+        const int cut_limit =
+            can_cut ? std::max(0, options_.local_cutback.max_cuts)
                               : 0;
         const double cutback_factor =
             std::clamp(options_.local_cutback.cut_factor, 0.0, 1.0);
@@ -1269,56 +1269,56 @@ private:
             macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0;
                  i < model_.num_sites() &&
-                 i < local_step_checkpoints.size();
+                 i < local_saves.size();
                  ++i)
             {
                 model_.locals()[i].restore(
-                    local_step_checkpoints[i]);
+                    local_saves[i]);
                 model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
             }
-            set_macro_trial_mode_(false);
+            set_trial_mode_(false);
             inject_or_clear_({});
         };
 
-        double requested_increment = nominal_increment;
-        bool attempted_micro_failure = false;
-        int failed_submodels_before_retry = 0;
+        double cut_increment = base_increment;
+        bool had_failure = false;
+        int failed_locals = 0;
 
         // Attempt 0 takes the increment set in the macro solver; attempt k > 0 starts again
         // from the stored checkpoints with the increment shortened by factor^k.
-        for (int attempt = 0; attempt <= max_cutback_attempts; ++attempt) {
+        for (int attempt = 0; attempt <= cut_limit; ++attempt) {
             if (attempt > 0) {
                 restore_step_start();
                 const double factor = std::pow(cutback_factor, attempt);
-                requested_increment = nominal_increment * factor;
+                cut_increment = base_increment * factor;
                 if (min_increment > 0.0) {
-                    requested_increment =
-                        std::max(min_increment, requested_increment);
+                    cut_increment =
+                        std::max(min_increment, cut_increment);
                 }
-                if (!(requested_increment > 0.0)
-                    || requested_increment >=
-                           macro_solver_current_increment_() *
+                if (!(cut_increment > 0.0)
+                    || cut_increment >=
+                           macro_increment_() *
                                (1.0 - 1.0e-12))
                 {
                     break;
                 }
-                macro_solver_set_increment_(requested_increment);
+                set_macro_increment_(cut_increment);
                 last_report_.one_way_micro_cutback_attempts = attempt;
                 last_report_.one_way_micro_cutback_last_factor = factor;
                 last_report_.one_way_micro_cutback_last_increment =
-                    requested_increment;
+                    cut_increment;
             } else {
                 inject_or_clear_({});
-                if (cutback_supported) {
+                if (can_cut) {
                     last_report_.one_way_micro_cutback_initial_increment =
-                        nominal_increment;
+                        base_increment;
                     last_report_.one_way_micro_cutback_last_increment =
-                        nominal_increment;
+                        base_increment;
                 }
             }
 
             if (!macro_solver_->step()) {
-                capture_macro_solver_diagnostics_();
+                record_macro_solve_();
                 last_report_.converged = false;
                 last_report_.stop_reason =
                     StopReason::macro_failed;
@@ -1328,8 +1328,8 @@ private:
                 }
                 return false;
             }
-            capture_macro_solver_diagnostics_();
-            capture_attempted_macro_state_();
+            record_macro_solve_();
+            record_attempt_();
 
             auto t0 = std::chrono::steady_clock::now();
             std::vector<SectionResponse> responses;
@@ -1340,17 +1340,17 @@ private:
 
             if (last_report_.num_failed == 0) {
                 finalize_local_models_(macro_solver_->time(), &responses);
-                sync_local_runtime_report_();
+                sync_runtime_();
                 auto t1 = std::chrono::steady_clock::now();
                 last_report_.local_seconds +=
                     std::chrono::duration<double>(t1 - t0).count();
                 last_report_.converged = true;
                 last_report_.stop_reason =
                     StopReason::one_way;
-                if (attempted_micro_failure) {
+                if (had_failure) {
                     last_report_.one_way_micro_cutback_succeeded = true;
                     last_report_.one_way_micro_cutback_failed_submodels =
-                        failed_submodels_before_retry;
+                        failed_locals;
                     last_report_.replay_status =
                         "one_way_micro_cutback_recovered";
                 }
@@ -1358,25 +1358,25 @@ private:
                 return true;
             }
 
-            attempted_micro_failure = true;
-            failed_submodels_before_retry =
-                std::max(failed_submodels_before_retry,
+            had_failure = true;
+            failed_locals =
+                std::max(failed_locals,
                          last_report_.num_failed);
             for (std::size_t i = 0; i < model_.num_sites(); ++i) {
                 model_.locals()[i].restore(
-                    local_step_checkpoints[i]);
+                    local_saves[i]);
                 model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
             }
-            sync_local_runtime_report_();
+            sync_runtime_();
             auto t1 = std::chrono::steady_clock::now();
             last_report_.local_seconds +=
                 std::chrono::duration<double>(t1 - t0).count();
 
-            if (attempt >= max_cutback_attempts ||
-                !cutback_supported ||
+            if (attempt >= cut_limit ||
+                !can_cut ||
                 cutback_factor <= 0.0 ||
                 (min_increment > 0.0 &&
-                 requested_increment <= min_increment * (1.0 + 1.0e-12)))
+                 cut_increment <= min_increment * (1.0 + 1.0e-12)))
             {
                 break;
             }
@@ -1386,8 +1386,8 @@ private:
         last_report_.stop_reason =
             StopReason::local_failed;
         last_report_.one_way_micro_cutback_failed_submodels =
-            failed_submodels_before_retry;
-        if (attempted_micro_failure && max_cutback_attempts > 0) {
+            failed_locals;
+        if (had_failure && cut_limit > 0) {
             last_report_.replay_status =
                 "one_way_micro_cutback_failed";
         }
@@ -1423,16 +1423,16 @@ private:
         last_report_.stop_reason =
             StopReason::lagged_done;
 
-        set_macro_trial_mode_(false);
+        set_trial_mode_(false);
         if (!macro_solver_->step()) {
-            capture_macro_solver_diagnostics_();
+            record_macro_solve_();
             last_report_.converged = false;
             last_report_.stop_reason =
                 StopReason::macro_failed;
             return false;
         }
-        capture_macro_solver_diagnostics_();
-        capture_attempted_macro_state_();
+        record_macro_solve_();
+        record_attempt_();
 
         auto t0 = std::chrono::steady_clock::now();
         std::vector<SectionResponse> responses;
@@ -1492,10 +1492,10 @@ private:
         }
 
         finalize_local_models_(macro_solver_->time(), &responses);
-        sync_local_runtime_report_();
+        sync_runtime_();
         auto t1 = std::chrono::steady_clock::now();
 
-        last_converged_responses_ = responses;
+        feedback_ = responses;
         last_report_.local_seconds =
             std::chrono::duration<double>(t1 - t0).count();
         last_report_.converged = (last_report_.num_failed == 0);
@@ -1602,12 +1602,12 @@ private:
     /// \return true when the step was accepted, in the strict or in the hybrid regime
     /// \throws whatever the macro solver or the bridge throws outside the local solves; the two
     ///         scales are then left in the middle of the step
-    bool perform_iterated_two_way_fe2_()
+    bool step_two_way_()
     {
         if (options_.recovery.mode ==
             TwoWayFailureRecoveryMode::OneWayOnly)
         {
-            const bool ok = perform_one_way_downscaling_();
+            const bool ok = step_one_way_();
             last_report_.regime = Regime::one_way;
             last_report_.feedback = Feedback::cleared;
             last_report_.hybrid_active = false;
@@ -1624,40 +1624,40 @@ private:
         last_report_.regime = Regime::strict;
         last_report_.feedback = Feedback::current;
         last_report_.hybrid_window_steps = hybrid_window_steps_;
-        last_report_.hybrid_success_steps = hybrid_success_steps_;
+        last_report_.hybrid_success_steps = strict_streak_;
         last_report_.num_iter = 0;
         last_report_.stop_reason = StopReason::not_run;
 
         const auto macro_checkpoint = macro_solver_->checkpoint();
-        const double macro_step_start_time = macro_solver_->time();
-        double macro_trial_increment = 0.0;
-        bool macro_trial_increment_available = false;
+        const double start_time = macro_solver_->time();
+        double trial_increment = 0.0;
+        bool has_increment = false;
         if constexpr (solve::StepSizeReadable<MacroSolverT>) {
-            macro_trial_increment = macro_solver_->time_step();
-            macro_trial_increment_available = macro_trial_increment > 0.0;
+            trial_increment = macro_solver_->time_step();
+            has_increment = trial_increment > 0.0;
         }
-        const double macro_nominal_increment = macro_trial_increment;
-        const double macro_step_target_time =
-            macro_step_start_time
-            + (macro_trial_increment_available ? macro_trial_increment : 0.0);
-        std::vector<LocalCheckpointT> local_checkpoints;
+        const double base_increment = trial_increment;
+        const double target_time =
+            start_time
+            + (has_increment ? trial_increment : 0.0);
+        std::vector<LocalCheckpoint> local_saves;
         local_runtime_.resize(model_.num_sites());
         local_runtime_.reset_records();
-        local_checkpoints.reserve(model_.num_sites());
+        local_saves.reserve(model_.num_sites());
         for (auto& local_model : model_.locals()) {
             local_model.set_commit_rule(solve::CommitRule::manual);
-            local_checkpoints.push_back(local_model.checkpoint());
+            local_saves.push_back(local_model.checkpoint());
         }
 
-        std::vector<SectionResponse> predictor = last_converged_responses_;
+        std::vector<SectionResponse> predictor = feedback_;
         std::vector<SectionResponse> current(model_.num_sites());
-        std::vector<SectionResponse> macro_success_baseline =
-            last_converged_responses_;
+        std::vector<SectionResponse> success_baseline =
+            feedback_;
 
-        set_macro_trial_mode_(true);
+        set_trial_mode_(true);
 
         bool accepted = false;
-        bool staggered_macro_failed = false;
+        bool stagger_failed = false;
         const int max_iter = std::max(2, options_.max_iter);
         std::vector<double> previous_iteration_force_residuals(
             model_.num_sites(),
@@ -1667,35 +1667,35 @@ private:
             last_report_.num_iter = iter + 1;
 
             std::vector<SectionResponse> active_predictor = predictor;
-            const auto predictor_baseline =
-                predictor_admissibility_baseline_(
-                    active_predictor, macro_success_baseline);
-            apply_predictor_admissibility_filter_(
-                active_predictor, predictor_baseline);
+            const auto filter_base =
+                filter_baseline_(
+                    active_predictor, success_baseline);
+            filter_predictor_(
+                active_predictor, filter_base);
             // One macro solve from the stored checkpoint with `candidate` injected: step_to(t₁)
             // in steps of `requested_increment` with the step-size interface, else one step().
             auto try_macro_step = [&](
                                       const std::vector<SectionResponse>&
                                           candidate,
-                                      double requested_increment) -> bool {
+                                      double cut_increment) -> bool {
                 macro_solver_->restore(macro_checkpoint);
                 if constexpr (solve::StepSizeSettable<MacroSolverT>) {
-                    if (requested_increment > 0.0) {
-                        macro_solver_->set_time_step(requested_increment);
+                    if (cut_increment > 0.0) {
+                        macro_solver_->set_time_step(cut_increment);
                     }
                 }
                 inject_or_clear_(candidate);
                 const auto macro_t0 = std::chrono::steady_clock::now();
                 bool ok = false;
                 if constexpr (solve::StepSizeControllable<MacroSolverT>) {
-                    if (requested_increment > 0.0
-                        && macro_step_target_time > macro_step_start_time)
+                    if (cut_increment > 0.0
+                        && target_time > start_time)
                     {
                         const auto verdict =
-                            macro_solver_->step_to(macro_step_target_time);
+                            macro_solver_->step_to(target_time);
                         ok = verdict != solve::StepVerdict::stop
                             && macro_solver_->time()
-                                >= macro_step_target_time - 1.0e-12;
+                                >= target_time - 1.0e-12;
                     } else {
                         ok = macro_solver_->step();
                     }
@@ -1705,7 +1705,7 @@ private:
                 const auto macro_t1 = std::chrono::steady_clock::now();
                 last_report_.macro_seconds +=
                     std::chrono::duration<double>(macro_t1 - macro_t0).count();
-                capture_macro_solver_diagnostics_();
+                record_macro_solve_();
                 return ok;
             };
             // Macro solve with cutback: after a failure, increment · factor^k toward the same
@@ -1713,20 +1713,20 @@ private:
             auto try_macro_with_cutback =
                 [&](const std::vector<SectionResponse>& candidate)
                     -> bool {
-                const double initial_increment = macro_trial_increment;
-                if (macro_trial_increment_available) {
+                const double first_increment = trial_increment;
+                if (has_increment) {
                     last_report_.macro_step_cutback_initial_increment =
-                        macro_nominal_increment;
+                        base_increment;
                     last_report_.macro_step_cutback_last_increment =
-                        initial_increment;
+                        first_increment;
                 }
 
-                bool ok = try_macro_step(candidate, macro_trial_increment);
+                bool ok = try_macro_step(candidate, trial_increment);
                 if (ok) {
                     return true;
                 }
 
-                if (!macro_trial_increment_available
+                if (!has_increment
                     || options_.macro_cutback.max_cuts <= 0)
                 {
                     return false;
@@ -1738,15 +1738,15 @@ private:
                 {
                     const double factor =
                         std::pow(options_.macro_cutback.cut_factor, attempt);
-                    const double reduced_increment =
-                        initial_increment * factor;
+                    const double cut_increment =
+                        first_increment * factor;
                     last_report_.macro_step_cutback_attempts = attempt;
                     last_report_.macro_step_cutback_last_factor = factor;
                     last_report_.macro_step_cutback_last_increment =
-                        reduced_increment;
-                    ok = try_macro_step(candidate, reduced_increment);
+                        cut_increment;
+                    ok = try_macro_step(candidate, cut_increment);
                     if (ok) {
-                        macro_trial_increment = reduced_increment;
+                        trial_increment = cut_increment;
                         last_report_.macro_step_cutback_succeeded = true;
                         return true;
                     }
@@ -1758,12 +1758,12 @@ private:
 
             // Baseline of the backtracking: the last predictor with which the macro solve
             // succeeded in this step, or a zero law when it does not cover every site.
-            auto macro_backtrack_baseline = macro_success_baseline;
-            if (macro_backtrack_baseline.size() != model_.num_sites()
+            auto backtrack_base = success_baseline;
+            if (backtrack_base.size() != model_.num_sites()
                 && active_predictor.size() == model_.num_sites())
             {
-                macro_backtrack_baseline = active_predictor;
-                for (auto& response : macro_backtrack_baseline) {
+                backtrack_base = active_predictor;
+                for (auto& response : backtrack_base) {
                     response.forces.setZero();
                     response.tangent.setZero();
                     response.consistent = true;
@@ -1772,7 +1772,7 @@ private:
 
             if (!macro_ok
                 && active_predictor.size() == model_.num_sites()
-                && macro_backtrack_baseline.size() == model_.num_sites()
+                && backtrack_base.size() == model_.num_sites()
                 && options_.backtrack.max_cuts > 0)
             {
                 for (int attempt = 1;
@@ -1786,7 +1786,7 @@ private:
                     for (std::size_t i = 0; i < active_predictor.size(); ++i) {
                         detail::blend(
                             active_predictor[i],
-                            macro_backtrack_baseline[i],
+                            backtrack_base[i],
                             last_report_.macro_backtracking_last_alpha);
                     }
                     macro_ok = try_macro_with_cutback(active_predictor);
@@ -1803,11 +1803,11 @@ private:
                 // last accepted feedback and, when the policy allows, with every law cleared).
                 // At a load reversal the affine law frozen at the peak can make the macro solve
                 // fail for every increment, and that recovery is then the only way forward.
-                staggered_macro_failed = true;
+                stagger_failed = true;
                 break;
             }
-            capture_attempted_macro_state_();
-            macro_success_baseline = active_predictor;
+            record_attempt_();
+            success_baseline = active_predictor;
 
             const auto micro_t0 = std::chrono::steady_clock::now();
             executor_.for_each(model_.num_sites(), [&](std::size_t i) {
@@ -1826,10 +1826,10 @@ private:
                     }
 
                     auto& local_model = model_.locals()[i];
-                    local_model.restore(local_checkpoints[i]);
-                    configure_local_tangent_policy_(local_model);
+                    local_model.restore(local_saves[i]);
+                    configure_tangent_(local_model);
 
-                    update_local_model_kinematics_(local_model, i);
+                    drive_local_(local_model, i);
                     if constexpr (MacroAware<LocalModelT>) {
                         local_model.set_macro_state(macro_state);
                     }
@@ -1864,7 +1864,7 @@ private:
             const auto micro_t1 = std::chrono::steady_clock::now();
             last_report_.local_seconds +=
                 std::chrono::duration<double>(micro_t1 - micro_t0).count();
-            sync_local_runtime_report_();
+            sync_runtime_();
 
             last_report_.num_failed = 0;
             last_report_.num_regularized = 0;
@@ -1906,7 +1906,7 @@ private:
                     model_.bridge().extract(model_.site(i));
                 current[i].strain_ref = macro_state.strain;
                 current[i].site.frame = macro_state.site.frame;
-                int adaptive_attempts = 0;
+                int adaptive_tries = 0;
                 double adaptive_alpha = 1.0;
                 bool adaptive_applied = false;
 
@@ -1967,27 +1967,27 @@ private:
                 // growth_limit times that of the previous iteration: blend toward P with
                 // α = max(min_alpha, cut_factor^k) and keep the attempt with the smallest
                 // residual.
-                const double previous_force_residual =
+                const double prior_residual =
                     i < previous_iteration_force_residuals.size()
                         ? previous_iteration_force_residuals[i]
                         : std::numeric_limits<double>::quiet_NaN();
                 if (options_.adaptive
                     && active_predictor.size() == model_.num_sites()
                     && iter > 0
-                    && std::isfinite(previous_force_residual)
-                    && previous_force_residual > 0.0
+                    && std::isfinite(prior_residual)
+                    && prior_residual > 0.0
                     && last_report_.force_residuals_rel[i]
                         > options_.adaptive->growth_limit
-                        * previous_force_residual)
+                        * prior_residual)
                 {
                     const AdaptiveRelaxation& adaptive = *options_.adaptive;
                     SectionResponse best = current[i];
-                    double best_force_residual =
+                    double best_residual =
                         last_report_.force_residuals_rel[i];
                     const auto once_relaxed = current[i];
                     const auto growth_cap =
                         adaptive.growth_limit
-                        * previous_force_residual;
+                        * prior_residual;
 
                     for (int attempt = 1;
                          attempt <= adaptive.max_cuts;
@@ -2001,15 +2001,15 @@ private:
                             adaptive.min_alpha, alpha);
                         detail::blend(
                             trial, active_predictor[i], alpha);
-                        const double trial_force_residual =
+                        const double trial_residual =
                             force_residual_metric_(macro_state, trial);
-                        if (trial_force_residual < best_force_residual) {
+                        if (trial_residual < best_residual) {
                             best = trial;
-                            best_force_residual = trial_force_residual;
-                            adaptive_attempts = attempt;
+                            best_residual = trial_residual;
+                            adaptive_tries = attempt;
                             adaptive_alpha = alpha;
                             adaptive_applied = true;
-                            if (trial_force_residual <= growth_cap) {
+                            if (trial_residual <= growth_cap) {
                                 break;
                             }
                         }
@@ -2024,7 +2024,7 @@ private:
                         update_force_metrics();
                         last_report_.adaptive_relaxation_applied = true;
                         last_report_.adaptive_relaxation_attempts +=
-                            adaptive_attempts;
+                            adaptive_tries;
                         last_report_.adaptive_relaxation_min_alpha =
                             std::min(
                                 last_report_.adaptive_relaxation_min_alpha,
@@ -2034,22 +2034,22 @@ private:
 
                 // Regularization and limiters; the residuals are then measured again on the
                 // final iterate, which is what the convergence test reads.
-                const SectionResponse* tangent_reference = nullptr;
+                const SectionResponse* tangent_ref = nullptr;
                 if (active_predictor.size() == model_.num_sites()) {
-                    tangent_reference = &active_predictor[i];
+                    tangent_ref = &active_predictor[i];
                 }
-                regularize_two_way_tangent_(i, current[i], tangent_reference);
-                const SectionResponse* accepted_feedback_reference =
+                regularize_tangent_(i, current[i], tangent_ref);
+                const SectionResponse* accepted_ref =
                     nullptr;
-                if (last_converged_responses_.size() ==
+                if (feedback_.size() ==
                         model_.num_sites()
-                    && i < last_converged_responses_.size())
+                    && i < feedback_.size())
                 {
-                    accepted_feedback_reference = &last_converged_responses_[i];
+                    accepted_ref = &feedback_[i];
                 }
-                limit_two_way_feedback_gap_(
-                    current[i], accepted_feedback_reference);
-                limit_two_way_force_gap_to_macro_(current[i], macro_state);
+                limit_jump_(
+                    current[i], accepted_ref);
+                limit_gap_(current[i], macro_state);
                 update_tangent_metrics();
                 update_force_metrics();
 
@@ -2062,7 +2062,7 @@ private:
                 last_report_.tangent_nonpositive_diagonal_counts[i] =
                     current[i].tangent_nonpositive_diagonal_entries;
 
-                accumulate_response_diagnostics_(last_report_, current[i]);
+                count_response_(last_report_, current[i]);
 
                 last_report_.max_force_residual_rel =
                     std::max(last_report_.max_force_residual_rel,
@@ -2083,9 +2083,9 @@ private:
                     i,
                     macro_state,
                     current[i],
-                    previous_force_residual,
+                    prior_residual,
                     adaptive_applied,
-                    adaptive_attempts,
+                    adaptive_tries,
                     adaptive_alpha,
                     site_relaxation_(i).omega());
                 next_iteration_force_residuals[i] =
@@ -2135,14 +2135,14 @@ private:
             macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0; i < model_.num_sites(); ++i) {
                 model_.locals()[i].restore(
-                    local_checkpoints[i]);
+                    local_saves[i]);
                 model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
             }
 
-            const bool has_last_feedback =
-                last_converged_responses_.size() == model_.num_sites();
-            if (has_last_feedback) {
-                inject_or_clear_(last_converged_responses_);
+            const bool has_feedback =
+                feedback_.size() == model_.num_sites();
+            if (has_feedback) {
+                inject_or_clear_(feedback_);
                 last_report_.feedback =
                     Feedback::last_accepted;
             } else {
@@ -2157,16 +2157,16 @@ private:
                 const auto macro_t0 = std::chrono::steady_clock::now();
                 bool ok = false;
                 if constexpr (solve::StepSizeControllable<MacroSolverT>) {
-                    if (macro_trial_increment > 0.0) {
+                    if (trial_increment > 0.0) {
                         macro_solver_->set_time_step(
-                            macro_trial_increment);
+                            trial_increment);
                     }
-                    if (macro_step_target_time > macro_step_start_time) {
+                    if (target_time > start_time) {
                         const auto verdict =
-                            macro_solver_->step_to(macro_step_target_time);
+                            macro_solver_->step_to(target_time);
                         ok = verdict != solve::StepVerdict::stop &&
                             macro_solver_->time()
-                                >= macro_step_target_time - 1.0e-12;
+                                >= target_time - 1.0e-12;
                     } else {
                         ok = macro_solver_->step();
                     }
@@ -2177,18 +2177,18 @@ private:
                 last_report_.macro_seconds +=
                     std::chrono::duration<double>(macro_t1 - macro_t0)
                         .count();
-                capture_macro_solver_diagnostics_();
+                record_macro_solve_();
                 return ok;
             };
 
             bool macro_ok = attempt_hybrid_macro();
-            bool used_cleared_feedback = false;
+            bool used_cleared = false;
 
             if (!macro_ok
                 && options_.recovery.clear_on_failure
-                && has_last_feedback)
+                && has_feedback)
             {
-                used_cleared_feedback = true;
+                used_cleared = true;
                 // Last resort: retry the step with every law cleared, so the sites use the macro
                 // section law alone. Typical at a load reversal, where the refreshed condensed
                 // tangent of a heavily cracked local model is too degraded for the macro Newton
@@ -2206,13 +2206,13 @@ private:
 
             if (!macro_ok) {
                 macro_solver_->restore(macro_checkpoint);
-                restore_previous_injection_();
+                restore_injection_();
                 return false;
             }
 
-            capture_attempted_macro_state_();
+            record_attempt_();
             macro_solver_->commit();
-            set_macro_trial_mode_(false);
+            set_trial_mode_(false);
 
             if (options_.recovery.evolve_locals) {
                 // Advance the local models under the committed macro state and refresh the
@@ -2242,10 +2242,10 @@ private:
                         hybrid_responses[i].strain_ref = macro_state.strain;
                         hybrid_responses[i].site.frame =
                             macro_state.site.frame;
-                        regularize_two_way_tangent_(
+                        regularize_tangent_(
                             i, hybrid_responses[i], nullptr);
                     }
-                    last_converged_responses_ = hybrid_responses;
+                    feedback_ = hybrid_responses;
                     last_report_.feedback =
                         Feedback::current;
                 } else {
@@ -2255,7 +2255,7 @@ private:
                          i < model_.num_sites(); ++i)
                     {
                         model_.locals()[i].restore(
-                            local_checkpoints[i]);
+                            local_saves[i]);
                         model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
                     }
                 }
@@ -2272,7 +2272,7 @@ private:
                 const char* base_reason =
                     last_report_.num_failed > 0
                         ? "micro_solve_failed_advanced_with_last_feedback"
-                        : (staggered_macro_failed
+                        : (stagger_failed
                                ? "staggered_macro_failed_advanced_with_"
                                  "last_feedback"
                                : "max_iterations_advanced_with_last_feedback");
@@ -2281,19 +2281,19 @@ private:
                 // solve when it ran, else the last iteration.
                 last_report_.hybrid_reason = base_reason;
                 last_report_.hybrid_retried_with_cleared_feedback =
-                    used_cleared_feedback;
+                    used_cleared;
             }
             last_report_.replay_status =
                 "deferred_after_two_way_failure";
-            last_report_.force_jump = has_last_feedback
-                ? max_force_gap_(current, last_converged_responses_)
+            last_report_.force_jump = has_feedback
+                ? max_force_gap_(current, feedback_)
                 : std::numeric_limits<double>::infinity();
             ++hybrid_window_steps_;
-            hybrid_success_steps_ = 0;
+            strict_streak_ = 0;
             last_report_.hybrid_window_steps = hybrid_window_steps_;
-            last_report_.hybrid_success_steps = hybrid_success_steps_;
+            last_report_.hybrid_success_steps = strict_streak_;
             last_report_.return_ready = false;
-            sync_local_runtime_report_();
+            sync_runtime_();
             ++analysis_steps_;
             return true;
         };
@@ -2307,17 +2307,17 @@ private:
             // injected again.
             macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-                model_.locals()[i].restore(local_checkpoints[i]);
+                model_.locals()[i].restore(local_saves[i]);
                 model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
             }
-            restore_previous_injection_();
-            set_macro_trial_mode_(false);
+            restore_injection_();
+            set_trial_mode_(false);
             last_report_.converged = false;
             last_report_.rolled_back = true;
             last_report_.stop_reason =
                 (last_report_.num_failed > 0)
                     ? StopReason::local_failed
-                    : (staggered_macro_failed
+                    : (stagger_failed
                            ? StopReason::macro_failed
                            : StopReason::max_iter);
             return false;
@@ -2326,38 +2326,38 @@ private:
         // Largest relative force jump of the accepted iterate from the last accepted feedback
         // (a force measure, not a work), and the strict jump gate on it (Recovery::strict_jump).
         // A rejection by the gate reports stop_reason max_iter.
-        const double accepted_work_gap =
-            last_converged_responses_.empty()
+        const double work_gap =
+            feedback_.empty()
                 ? 0.0
-                : max_force_gap_(current, last_converged_responses_);
+                : max_force_gap_(current, feedback_);
 
         const bool strict_work_gate =
             options_.recovery.mode ==
                 TwoWayFailureRecoveryMode::StrictTwoWay
             && options_.recovery.strict_jump
-            && !last_converged_responses_.empty()
+            && !feedback_.empty()
             && options_.recovery.jump_rtol > 0.0;
         if (strict_work_gate
-            && (!std::isfinite(accepted_work_gap)
-                || accepted_work_gap >
+            && (!std::isfinite(work_gap)
+                || work_gap >
                     options_.recovery.jump_rtol))
         {
             macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-                model_.locals()[i].restore(local_checkpoints[i]);
+                model_.locals()[i].restore(local_saves[i]);
                 model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
             }
-            restore_previous_injection_();
-            set_macro_trial_mode_(false);
+            restore_injection_();
+            set_trial_mode_(false);
             last_report_.converged = false;
             last_report_.rolled_back = true;
             last_report_.stop_reason =
                 StopReason::max_iter;
             last_report_.hybrid_reason =
                 "strict_two_way_force_jump_rejected";
-            last_report_.force_jump = accepted_work_gap;
+            last_report_.force_jump = work_gap;
             last_report_.return_ready = false;
-            sync_local_runtime_report_();
+            sync_runtime_();
             return false;
         }
 
@@ -2369,17 +2369,17 @@ private:
 
         macro_solver_->commit();
         finalize_local_models_(macro_solver_->time(), &current);
-        sync_local_runtime_report_();
-        last_converged_responses_ = current;
+        sync_runtime_();
+        feedback_ = current;
 
-        set_macro_trial_mode_(false);
+        set_trial_mode_(false);
         last_report_.converged = true;
         last_report_.stop_reason = StopReason::converged;
         last_report_.regime = Regime::strict;
         last_report_.feedback = Feedback::current;
         last_report_.hybrid_active = false;
         last_report_.replay_status = "not_needed";
-        last_report_.force_jump = accepted_work_gap;
+        last_report_.force_jump = work_gap;
         // Return test after hybrid steps. return_ready is reported only; this class does not
         // change regime on it.
         if (hybrid_window_steps_ > 0) {
@@ -2395,19 +2395,19 @@ private:
                     finite_tangent && response.tangent.allFinite();
             }
             if (stable_force && stable_work && finite_tangent) {
-                ++hybrid_success_steps_;
+                ++strict_streak_;
             } else {
-                hybrid_success_steps_ = 0;
+                strict_streak_ = 0;
             }
             last_report_.return_ready =
-                hybrid_success_steps_ >=
+                strict_streak_ >=
                 options_.recovery.return_steps;
         } else {
-            hybrid_success_steps_ = 0;
+            strict_streak_ = 0;
             last_report_.return_ready = true;
         }
         last_report_.hybrid_window_steps = hybrid_window_steps_;
-        last_report_.hybrid_success_steps = hybrid_success_steps_;
+        last_report_.hybrid_success_steps = strict_streak_;
         ++analysis_steps_;
         return true;
     }
@@ -2426,7 +2426,7 @@ public:
     /// \param executor      executor of the local solves
     Analysis(
         MacroSolverT& macro_solver,
-        ModelT model,
+        model_type model,
         const AnalysisOptions& options = {},
         ExecutorT executor = {})
         : model_{std::move(model)}
@@ -2450,9 +2450,9 @@ public:
     [[nodiscard]] const AnalysisOptions& options() const noexcept { return options_; }
 
     /// Bridge, sites and local models.
-    [[nodiscard]] ModelT& model() noexcept { return model_; }
+    [[nodiscard]] model_type& model() noexcept { return model_; }
     /// Bridge, sites and local models, read-only.
-    [[nodiscard]] const ModelT& model() const noexcept { return model_; }
+    [[nodiscard]] const model_type& model() const noexcept { return model_; }
 
     /// Report of the last step(), initialize() or restore(). CouplingReport::num_iter holds the
     /// staggered iterations of a two-way step, 1 for the other steps and 0 after initialize()
@@ -2520,7 +2520,7 @@ public:
                 local_model.checkpoint());
         }
         bundle.responses = last_responses_;
-        bundle.accepted = last_converged_responses_;
+        bundle.accepted = feedback_;
         bundle.num_steps = analysis_steps_;
         bundle.valid = true;
         return bundle;
@@ -2551,10 +2551,10 @@ public:
         }
 
         last_responses_ = bundle.responses;
-        last_converged_responses_ = bundle.accepted;
+        feedback_ = bundle.accepted;
         analysis_steps_ = bundle.num_steps;
-        restore_previous_injection_();
-        set_macro_trial_mode_(false);
+        restore_injection_();
+        set_trial_mode_(false);
         last_report_ = CouplingReport{};
         initialize_report_norms_(
             last_report_, options_.force_norm, options_.tangent_norm);
@@ -2611,10 +2611,10 @@ public:
                 StopReason::init_failed;
         }
         if (seed == Seed::predictor && last_report_.converged) {
-            last_converged_responses_ = responses;
+            feedback_ = responses;
         }
         last_responses_ = responses;
-        sync_local_runtime_report_();
+        sync_runtime_();
         return last_report_.converged;
     }
 
@@ -2633,17 +2633,17 @@ public:
     ///         on; exceptions of the local solves are caught and reported as failed sites
     bool step()
     {
-        if (!should_couple_this_step_()) {
-            return perform_macro_only_step_();
+        if (!can_couple_()) {
+            return step_uncoupled_();
         }
 
         switch (options_.coupling) {
             case Coupling::one_way:
-                return perform_one_way_downscaling_();
+                return step_one_way_();
             case Coupling::lagged:
                 return perform_lagged_feedback_();
             case Coupling::two_way:
-                return perform_iterated_two_way_fe2_();
+                return step_two_way_();
         }
 
         return false;

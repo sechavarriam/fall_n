@@ -60,7 +60,7 @@ namespace fall_n::fe2::detail {
 /// \tparam SubModelT  local domain (LocalDomain): face_a and face_b (SectionKinematics), the
 ///                    face-B node list nodes_b and imposed values bc_b, domain, and grid with
 ///                    width and height
-template <typename ModelT, typename SubModelT>
+template <typename ModelType, typename DomainType>
 class ReactionHomogenizer {
 public:
     /// Sparse matrix type of the assembled local stiffness and of its blocks.
@@ -74,10 +74,10 @@ public:
     /// state and keep the factorization pattern.
     struct Links {
         /// Assembled local model.
-        ModelT* model{nullptr};
+        ModelType* model{nullptr};
         /// Local domain with the face data; the finite-difference route moves its faces and
         /// restores them.
-        SubModelT* domain{nullptr};
+        DomainType* domain{nullptr};
         /// Solution vector of the local nonlinear solver, global layout without the imposed
         /// values.
         Vec u{nullptr};
@@ -94,9 +94,9 @@ public:
         /// Bond law of the ties.
         rc::BondSlip law{};
         /// Writer of the face motions as imposed values (copied).
-        FaceWriter<ModelT, SubModelT> faces{};
+        FaceWriter<ModelType, DomainType> faces{};
         /// Revert and synchronization of the model state (copied).
-        StateOps<ModelT> state{};
+        StateOps<ModelType> state{};
         /// Workspace that keeps the factorization pattern of K_ff; may be null.
         math::SchurWorkspace<sparse_type>* schur{nullptr};
     };
@@ -166,8 +166,8 @@ public:
 private:
     /// Outcome of the condensed route: the report when it succeeded, the status and the
     /// residual of the K_ff solve.
-    struct CondensedAttemptResult {
-        std::optional<TangentReport> diagnostics{};   ///< report; empty when the route failed
+    struct CondensedResult {
+        std::optional<TangentReport> report{};   ///< report; empty when the route failed
         CondensationStatus status{
             CondensationStatus::not_attempted};       ///< outcome of the route
         double solve_residual{0.0};                   ///< relative residual of the K_ff solve
@@ -180,8 +180,8 @@ private:
             CondensationStatus::not_attempted};       ///< outcome of the assembly
     };
 
-    ModelT* model_{nullptr};      ///< assembled local model (not owned)
-    SubModelT* sub_{nullptr};     ///< local domain with the face data (not owned)
+    ModelType* model_{nullptr};      ///< assembled local model (not owned)
+    DomainType* sub_{nullptr};     ///< local domain with the face data (not owned)
     /// Solution vector of the local nonlinear solver, global layout without the imposed values
     /// (PETSc handle, not owned).
     Vec displacement_{nullptr};
@@ -190,7 +190,7 @@ private:
     Vec imposed_work_{nullptr};
     SNES snes_{nullptr};          ///< nonlinear solver of the block, used for the perturbed solves
     /// Correction applied to every symmetrized tangent (finalize_tangent_).
-    Correction regularization_policy_{
+    Correction correction_{
         Correction::diagonal_floor};
     /// Floor of the correction, in the units of the tangent entries it is compared with.
     double diagonal_floor_{1.0};
@@ -198,27 +198,27 @@ private:
     TangentMode tangent_mode_{
         TangentMode::condensed};
     /// Largest accepted relative gap of the check [-].
-    double tangent_validation_relative_tolerance_{1.0e-1};
+    double check_rtol_{1.0e-1};
     /// Largest accepted column gap of the check [-].
-    double tangent_validation_max_column_tolerance_{5.0e-1};
+    double column_rtol_{5.0e-1};
     /// Norm of the check (GapScales).
-    Norm tangent_validation_norm_{
+    Norm check_norm_{
         Norm::state_weighted};
     double section_width_{0.0};    ///< section width for the gap weights [L]; 0 uses the grid
     double section_height_{0.0};   ///< section height for the gap weights [L]; 0 uses the grid
     /// Rebar–host ties of the block (not owned, may be null).
     const std::vector<rc::Tie>* penalty_couplings_{nullptr};
     double alpha_penalty_{0.0};    ///< penalty stiffness α of the ties [F/L]
-    rc::BondSlip penalty_coupling_law_{};   ///< bond law of the ties
-    FaceWriter<ModelT, SubModelT> bc_applicator_{};   ///< writes the face motions as imposed values
-    StateOps<ModelT> state_ops_{};   ///< revert and synchronization of the model state
+    rc::BondSlip bond_law_{};   ///< bond law of the ties
+    FaceWriter<ModelType, DomainType> bc_applicator_{};   ///< writes the face motions as imposed values
+    StateOps<ModelType> state_ops_{};   ///< revert and synchronization of the model state
     /// Workspace that keeps the factorization pattern of K_ff (not owned, may be null).
     math::SchurWorkspace<sparse_type>*
         condensed_workspace_{nullptr};
 
     /// Relative face DOFs q_B − q_A, ordered [u_x, θ_y, θ_z, u_y, u_z, θ_x] ([L], [rad]).
     [[nodiscard]] static Eigen::Vector<double, 6>
-    relative_generalized_dofs_(const SectionKinematics& kin_A,
+    relative_dofs_(const SectionKinematics& kin_A,
                                const SectionKinematics& kin_B)
     {
         Eigen::Vector<double, 6> q = Eigen::Vector<double, 6>::Zero();
@@ -255,7 +255,7 @@ private:
     /// \param characteristic_length  span length L [L]
     /// \param requested_h_pert       base step h_pert [-]
     /// \return h_j ([-] or [1/L])
-    [[nodiscard]] static double adaptive_generalized_step_(
+    [[nodiscard]] static double adaptive_step_(
         int component,
         const Eigen::Vector<double, 6>& reference_dofs,
         double characteristic_length,
@@ -273,7 +273,7 @@ private:
 
     /// Adds `delta_dof` to DOF `component` of face B (ordered as q: u_x, θ_y, θ_z, u_y, u_z,
     /// θ_x; [L] or [rad]). An index outside 0..5 is ignored.
-    static void apply_generalized_perturbation_(SectionKinematics& kin_B,
+    static void apply_perturbation_(SectionKinematics& kin_B,
                                                 int component,
                                                 double delta_dof)
     {
@@ -326,16 +326,16 @@ private:
     /// size and a reference state: the relative face DOFs per unit length and the resultants of
     /// the base state.
     [[nodiscard]] GapScales validation_scales_(
-        const Eigen::Vector<double, 6>& reference_generalized_state =
+        const Eigen::Vector<double, 6>& q_ref =
             Eigen::Vector<double, 6>::Zero(),
         const Eigen::Vector<double, 6>& reference_generalized_force =
             Eigen::Vector<double, 6>::Zero()) const
     {
         return make_scales(
-            tangent_validation_norm_,
+            check_norm_,
             validation_width_(),
             validation_height_(),
-            reference_generalized_state,
+            q_ref,
             reference_generalized_force);
     }
 
@@ -344,7 +344,7 @@ private:
     /// Reverts the material state of every element to its last committed state, copies the
     /// saved solution and imposed values back and synchronizes the model displacement. The next
     /// evaluation computes the trial state again from the restored displacement.
-    void restore_tangent_baseline_state_() const
+    void restore_baseline_() const
     {
         if (!model_) {
             return;
@@ -360,8 +360,8 @@ private:
     struct ConstraintPartition {
         std::vector<Eigen::Index> free_dofs{};          ///< local indices of the free DOFs
         std::vector<Eigen::Index> constrained_dofs{};   ///< local indices of the constrained DOFs
-        std::vector<int> local_to_free{};          ///< local index → free position, or −1
-        std::vector<int> local_to_constrained{};   ///< local index → constrained position, or −1
+        std::vector<int> free_position{};          ///< local index → free position, or −1
+        std::vector<int> constrained_position{};   ///< local index → constrained position, or −1
     };
 
     /// Whether the index range [offset, offset + width) lies inside [0, size).
@@ -376,7 +376,7 @@ private:
 
     /// Splits the local DOFs of the domain nodes into free and constrained ones by
     /// Model::is_constrained, in node order. Empty when there is no model or no local DOF.
-    [[nodiscard]] ConstraintPartition build_constraint_partition_() const
+    [[nodiscard]] ConstraintPartition build_partition_() const
     {
         ConstraintPartition partition;
         if (!model_) {
@@ -389,9 +389,9 @@ private:
             return partition;
         }
 
-        partition.local_to_constrained.assign(
+        partition.constrained_position.assign(
             static_cast<std::size_t>(n_local), -1);
-        partition.local_to_free.assign(
+        partition.free_position.assign(
             static_cast<std::size_t>(n_local), -1);
 
         for (const auto& node : sub_->domain.nodes()) {
@@ -407,11 +407,11 @@ private:
                 }
 
                 if (model_->is_constrained(node.id(), local_dof)) {
-                    partition.local_to_constrained[static_cast<std::size_t>(idx)] =
+                    partition.constrained_position[static_cast<std::size_t>(idx)] =
                         static_cast<int>(partition.constrained_dofs.size());
                     partition.constrained_dofs.push_back(idx);
                 } else {
-                    partition.local_to_free[static_cast<std::size_t>(idx)] =
+                    partition.free_position[static_cast<std::size_t>(idx)] =
                         static_cast<int>(partition.free_dofs.size());
                     partition.free_dofs.push_back(idx);
                 }
@@ -435,7 +435,7 @@ private:
     /// constraint) are zero, so face A stays fixed. The same lever arms give s_B = Tᵀ r_B for the
     /// reactions r_B of resultants().
     [[nodiscard]] Eigen::MatrixXd
-    build_max_face_transfer_(const ConstraintPartition& partition) const
+    build_transfer_(const ConstraintPartition& partition) const
     {
         Eigen::MatrixXd T = Eigen::MatrixXd::Zero(
             static_cast<Eigen::Index>(partition.constrained_dofs.size()), 6);
@@ -444,7 +444,7 @@ private:
             return T;
         }
 
-        const Eigen::Matrix3d rotation_T = sub_->face_b.R.transpose();
+        const Eigen::Matrix3d R_T = sub_->face_b.R.transpose();
         const Eigen::Vector3d& centroid = sub_->face_b.centroid;
 
         for (const auto nid_raw : sub_->nodes_b) {
@@ -482,20 +482,20 @@ private:
                 const auto idx =
                     static_cast<Eigen::Index>(dofs[local_dof]);
                 if (idx < 0 || idx >= static_cast<Eigen::Index>(
-                        partition.local_to_constrained.size()))
+                        partition.constrained_position.size()))
                 {
                     continue;
                 }
 
                 const int constrained_pos =
-                    partition.local_to_constrained[static_cast<std::size_t>(idx)];
+                    partition.constrained_position[static_cast<std::size_t>(idx)];
                 if (constrained_pos < 0) {
                     continue;
                 }
 
                 for (int j = 0; j < 6; ++j) {
                     const Eigen::Vector3d delta_global =
-                        rotation_T * delta_local[static_cast<std::size_t>(j)];
+                        R_T * delta_local[static_cast<std::size_t>(j)];
                     T(constrained_pos, j) =
                         delta_global[static_cast<Eigen::Index>(local_dof)];
                 }
@@ -527,7 +527,7 @@ private:
     /// \param triplets    triplet list of the local stiffness (appended to)
     /// \param local_size  number of local DOFs
     /// \param u_local     total local displacement at which the gaps are read
-    void append_penalty_coupling_triplets_(
+    void append_tie_triplets_(
         std::vector<Eigen::Triplet<double>>& triplets,
         Eigen::Index local_size,
         Vec u_local) const
@@ -546,7 +546,7 @@ private:
             const auto gap = rc::penalty_coupling_gap(pc, section, u_arr);
             std::array<double, 3> k{};
             for (int d = 0; d < 3; ++d) {
-                k[static_cast<std::size_t>(d)] = penalty_coupling_law_
+                k[static_cast<std::size_t>(d)] = bond_law_
                     .evaluate(gap[static_cast<std::size_t>(d)], alpha_penalty_)
                     .tangent;
             }
@@ -635,7 +635,7 @@ private:
     /// stiffness), size_mismatch (element stiffness and DOF list disagree) or bad_index (a DOF
     /// outside the local range).
     [[nodiscard]] LocalAssemblyResult
-    assemble_sparse_local_tangent_() const
+    assemble_K_T_() const
     {
         LocalAssemblyResult result;
         if (!model_) {
@@ -693,7 +693,7 @@ private:
             }
         }
 
-        append_penalty_coupling_triplets_(triplets, n_local, u_local);
+        append_tie_triplets_(triplets, n_local, u_local);
 
         sparse_type tangent(n_local, n_local);
         tangent.setFromTriplets(
@@ -712,46 +712,46 @@ private:
     /// is one number compared with eigenvalues or entries of mixed units ([F], [F·L²]), so its
     /// effect depends on the unit system. regularized records whether D changed by more than
     /// 10⁻¹² in Frobenius norm.
-    void finalize_tangent_(TangentReport& diagnostics) const
+    void finalize_tangent_(TangentReport& report) const
     {
-        diagnostics.asymmetry =
-            (diagnostics.tangent - diagnostics.tangent.transpose()).norm();
+        report.asymmetry =
+            (report.tangent - report.tangent.transpose()).norm();
 
-        diagnostics.tangent = symmetric_part(diagnostics.tangent);
+        report.tangent = symmetric_part(report.tangent);
 
-        const auto tangent_before_regularization = diagnostics.tangent;
+        const auto prior_tangent = report.tangent;
 
-        if (regularization_policy_ == Correction::spd_projection) {
+        if (correction_ == Correction::spd_projection) {
             Eigen::SelfAdjointEigenSolver<Eigen::Matrix<double, 6, 6>> eig{
-                diagnostics.tangent};
+                report.tangent};
             if (eig.info() == Eigen::Success) {
                 auto evals = eig.eigenvalues();
                 for (int i = 0; i < evals.size(); ++i) {
                     evals[i] = std::max(evals[i], diagonal_floor_);
                 }
-                diagnostics.tangent =
+                report.tangent =
                     eig.eigenvectors() * evals.asDiagonal()
                     * eig.eigenvectors().transpose();
             }
-        } else if (regularization_policy_
+        } else if (correction_
                    == Correction::diagonal_floor)
         {
             for (int j = 0; j < 6; ++j) {
-                if (diagnostics.tangent(j, j) < diagonal_floor_) {
-                    diagnostics.tangent(j, j) = diagonal_floor_;
+                if (report.tangent(j, j) < diagonal_floor_) {
+                    report.tangent(j, j) = diagonal_floor_;
                 }
             }
         }
 
-        diagnostics.regularized =
-            (diagnostics.tangent - tangent_before_regularization).norm()
+        report.regularized =
+            (report.tangent - prior_tangent).norm()
             > 1.0e-12;
     }
 
     /// Status of the condensed route for an outcome of math::apply_condensed_operator;
     /// invalid_input maps to assembly_failed.
     [[nodiscard]] static CondensationStatus
-    condensed_status_from_sparse_schur_(
+    map_schur_status_(
         math::SchurStatus status)
     {
         switch (status) {
@@ -782,36 +782,36 @@ private:
     ///
     /// \return the report on success; otherwise the status (missing_model, the assembly
     ///         statuses, no_constraints, zero_transfer or the outcome of the K_ff solve)
-    [[nodiscard]] CondensedAttemptResult
-    compute_linearized_condensed_tangent_() const
+    [[nodiscard]] CondensedResult
+    compute_condensed_() const
     {
-        CondensedAttemptResult attempt;
+        CondensedResult attempt;
         if (!model_ || !sub_ || !displacement_) {
             attempt.status = CondensationStatus::missing_model;
             return attempt;
         }
 
-        auto assembly = assemble_sparse_local_tangent_();
+        auto assembly = assemble_K_T_();
         attempt.status = assembly.status;
         if (!assembly.tangent) {
             return attempt;
         }
 
-        const auto partition = build_constraint_partition_();
+        const auto partition = build_partition_();
         if (partition.constrained_dofs.empty()) {
             attempt.status = CondensationStatus::no_constraints;
             return attempt;
         }
 
-        const Eigen::MatrixXd transfer = build_max_face_transfer_(partition);
+        const Eigen::MatrixXd transfer = build_transfer_(partition);
         if (transfer.rows() == 0 || transfer.norm() == 0.0) {
             attempt.status = CondensationStatus::zero_transfer;
             return attempt;
         }
 
-        Eigen::MatrixXd k_cc_times_t = Eigen::MatrixXd::Zero(
+        Eigen::MatrixXd K_ccT = Eigen::MatrixXd::Zero(
             static_cast<Eigen::Index>(partition.constrained_dofs.size()), 6);
-        Eigen::MatrixXd k_fc_times_t = Eigen::MatrixXd::Zero(
+        Eigen::MatrixXd K_fcT = Eigen::MatrixXd::Zero(
             static_cast<Eigen::Index>(partition.free_dofs.size()), 6);
         std::vector<Eigen::Triplet<double>> ff_triplets;
         std::vector<Eigen::Triplet<double>> cf_triplets;
@@ -825,13 +825,13 @@ private:
                 const double value = it.value();
 
                 const int row_free =
-                    partition.local_to_free[static_cast<std::size_t>(row)];
+                    partition.free_position[static_cast<std::size_t>(row)];
                 const int row_constrained =
-                    partition.local_to_constrained[static_cast<std::size_t>(row)];
+                    partition.constrained_position[static_cast<std::size_t>(row)];
                 const int col_free =
-                    partition.local_to_free[static_cast<std::size_t>(col)];
+                    partition.free_position[static_cast<std::size_t>(col)];
                 const int col_constrained =
-                    partition.local_to_constrained[static_cast<std::size_t>(col)];
+                    partition.constrained_position[static_cast<std::size_t>(col)];
 
                 if (row_free >= 0 && col_free >= 0) {
                     append_triplet_(ff_triplets, row_free, col_free, value);
@@ -839,10 +839,10 @@ private:
 
                 if (col_constrained >= 0) {
                     if (row_free >= 0) {
-                        k_fc_times_t.row(row_free).noalias() +=
+                        K_fcT.row(row_free).noalias() +=
                             value * transfer.row(col_constrained);
                     } else if (row_constrained >= 0) {
-                        k_cc_times_t.row(row_constrained).noalias() +=
+                        K_ccT.row(row_constrained).noalias() +=
                             value * transfer.row(col_constrained);
                     }
                 }
@@ -853,7 +853,7 @@ private:
             }
         }
 
-        Eigen::MatrixXd condensed_boundary = k_cc_times_t;
+        Eigen::MatrixXd reactions = K_ccT;
         if (!partition.free_dofs.empty()) {
             sparse_type K_ff(
                 static_cast<Eigen::Index>(partition.free_dofs.size()),
@@ -872,66 +872,66 @@ private:
                 math::apply_condensed_operator(
                     K_ff,
                     K_cf,
-                    k_fc_times_t,
-                    k_cc_times_t,
+                    K_fcT,
+                    K_ccT,
                     1.0e-8,
                     condensed_workspace_);
             attempt.solve_residual = condensed.solve_residual;
             if (condensed.status != math::SchurStatus::success) {
                 attempt.status =
-                    condensed_status_from_sparse_schur_(condensed.status);
+                    map_schur_status_(condensed.status);
                 return attempt;
             }
 
-            condensed_boundary = std::move(condensed.S_T);
+            reactions = std::move(condensed.S_T);
             attempt.solve_residual = condensed.solve_residual;
-            attempt.diagnostics.emplace();
-            attempt.diagnostics->condensed_pattern_reused =
+            attempt.report.emplace();
+            attempt.report->condensed_pattern_reused =
                 condensed.pattern_reused;
-            attempt.diagnostics->condensed_symbolic_factorizations =
+            attempt.report->condensed_symbolic_factorizations =
                 condensed.num_symbolic;
         }
 
-        TangentReport diagnostics;
-        if (attempt.diagnostics) {
-            diagnostics.condensed_pattern_reused =
-                attempt.diagnostics->condensed_pattern_reused;
-            diagnostics.condensed_symbolic_factorizations =
-                attempt.diagnostics->condensed_symbolic_factorizations;
+        TangentReport report;
+        if (attempt.report) {
+            report.condensed_pattern_reused =
+                attempt.report->condensed_pattern_reused;
+            report.condensed_symbolic_factorizations =
+                attempt.report->condensed_symbolic_factorizations;
         } else if (condensed_workspace_) {
-            diagnostics.condensed_symbolic_factorizations =
+            report.condensed_symbolic_factorizations =
                 condensed_workspace_->num_symbolic();
         }
-        diagnostics.scheme =
+        report.scheme =
             TangentScheme::condensed;
-        diagnostics.mode = tangent_mode_;
-        diagnostics.validation_norm = tangent_validation_norm_;
-        diagnostics.validation_max_column_tolerance =
-            tangent_validation_max_column_tolerance_;
-        diagnostics.condensed_status = CondensationStatus::success;
-        diagnostics.condensed_solve_residual = attempt.solve_residual;
+        report.mode = tangent_mode_;
+        report.validation_norm = check_norm_;
+        report.validation_max_column_tolerance =
+            column_rtol_;
+        report.condensed_status = CondensationStatus::success;
+        report.condensed_solve_residual = attempt.solve_residual;
         // Tᵀ S T is the stiffness with respect to the face DOFs q (unit displacement and unit
         // rotation). The section tangent is the derivative with respect to the generalized
         // strain e = q / L, as in the finite-difference route, which perturbs q by h L and
         // divides by h. Without the factor L the two routes agree only for a unit span.
         const double beam_length =
             sub_ ? characteristic_length_(sub_->face_a, sub_->face_b) : 1.0;
-        diagnostics.tangent =
-            beam_length * (transfer.transpose() * condensed_boundary);
+        report.tangent =
+            beam_length * (transfer.transpose() * reactions);
 
         for (int j = 0; j < 6; ++j) {
-            const bool column_nontrivial =
+            const bool nontrivial =
                 transfer.col(j).norm() > 1.0e-14
-                && diagnostics.tangent.col(j).allFinite();
-            diagnostics.column_valid[static_cast<std::size_t>(j)] =
-                column_nontrivial;
-            diagnostics.column_central[static_cast<std::size_t>(j)] =
-                column_nontrivial;
+                && report.tangent.col(j).allFinite();
+            report.column_valid[static_cast<std::size_t>(j)] =
+                nontrivial;
+            report.column_central[static_cast<std::size_t>(j)] =
+                nontrivial;
         }
 
-        finalize_tangent_(diagnostics);
+        finalize_tangent_(report);
         attempt.status = CondensationStatus::success;
-        attempt.diagnostics = diagnostics;
+        attempt.report = report;
         return attempt;
     }
 
@@ -954,20 +954,20 @@ private:
     /// \return the report; a zero tangent with every column invalid and status missing_model
     ///         when the model, the domain, a vector or the solver is missing
     [[nodiscard]] TangentReport
-    compute_adaptive_fd_tangent_(double h_pert) const
+    compute_fd_tangent_(double h_pert) const
     {
-        TangentReport diagnostics;
-        diagnostics.scheme =
+        TangentReport report;
+        report.scheme =
             TangentScheme::adaptive_fd;
-        diagnostics.mode = tangent_mode_;
-        diagnostics.validation_norm = tangent_validation_norm_;
+        report.mode = tangent_mode_;
+        report.validation_norm = check_norm_;
 
         if (!model_ || !sub_ || !displacement_ || !displacement_work_
             || !imposed_work_ || !snes_)
         {
-            diagnostics.condensed_status =
+            report.condensed_status =
                 CondensationStatus::missing_model;
-            return diagnostics;
+            return report;
         }
 
         const Eigen::Vector<double, 6> s0_vec = resultants();
@@ -979,13 +979,13 @@ private:
         const SectionKinematics kin_B_orig = sub_->face_b;
         const double beam_length = characteristic_length_(kin_A_orig, kin_B_orig);
         const Eigen::Vector<double, 6> reference_dofs =
-            relative_generalized_dofs_(kin_A_orig, kin_B_orig);
+            relative_dofs_(kin_A_orig, kin_B_orig);
 
         for (int j = 0; j < 6; ++j) {
             const double h_j =
-                adaptive_generalized_step_(j, reference_dofs, beam_length, h_pert);
+                adaptive_step_(j, reference_dofs, beam_length, h_pert);
             const double delta_q = h_j * beam_length;
-            diagnostics.perturbation_sizes[static_cast<std::size_t>(j)] = h_j;
+            report.perturbation_sizes[static_cast<std::size_t>(j)] = h_j;
 
             bool plus_ok = false;
             bool minus_ok = false;
@@ -994,7 +994,7 @@ private:
 
             for (int sign : {+1, -1}) {
                 SectionKinematics kin_B_p = kin_B_orig;
-                apply_generalized_perturbation_(
+                apply_perturbation_(
                     kin_B_p, j, static_cast<double>(sign) * delta_q);
 
                 bc_applicator_.update_kinematics(kin_A_orig, kin_B_p);
@@ -1014,22 +1014,22 @@ private:
                         minus_ok = true;
                     }
                 } else {
-                    ++diagnostics.num_failed;
+                    ++report.num_failed;
                 }
 
-                restore_tangent_baseline_state_();
+                restore_baseline_();
             }
 
             if (plus_ok && minus_ok) {
-                diagnostics.tangent.col(j) = (s_plus - s_minus) / (2.0 * h_j);
-                diagnostics.column_valid[static_cast<std::size_t>(j)] = true;
-                diagnostics.column_central[static_cast<std::size_t>(j)] = true;
+                report.tangent.col(j) = (s_plus - s_minus) / (2.0 * h_j);
+                report.column_valid[static_cast<std::size_t>(j)] = true;
+                report.column_central[static_cast<std::size_t>(j)] = true;
             } else if (plus_ok) {
-                diagnostics.tangent.col(j) = (s_plus - s0_vec) / h_j;
-                diagnostics.column_valid[static_cast<std::size_t>(j)] = true;
+                report.tangent.col(j) = (s_plus - s0_vec) / h_j;
+                report.column_valid[static_cast<std::size_t>(j)] = true;
             } else if (minus_ok) {
-                diagnostics.tangent.col(j) = (s0_vec - s_minus) / h_j;
-                diagnostics.column_valid[static_cast<std::size_t>(j)] = true;
+                report.tangent.col(j) = (s0_vec - s_minus) / h_j;
+                report.column_valid[static_cast<std::size_t>(j)] = true;
             }
         }
 
@@ -1038,28 +1038,28 @@ private:
         bc_applicator_.write_values();
         state_ops_.sync();
 
-        finalize_tangent_(diagnostics);
-        return diagnostics;
+        finalize_tangent_(report);
+        return report;
     }
 
     /// Whether a finite-difference report can serve as the reference of the check: every
     /// column valid and central and the tangent finite.
-    [[nodiscard]] static bool fd_validation_reference_available_(
-        const TangentReport& diagnostics)
+    [[nodiscard]] static bool is_valid_reference_(
+        const TangentReport& report)
     {
         const bool all_columns_valid = std::all_of(
-            diagnostics.column_valid.begin(),
-            diagnostics.column_valid.end(),
+            report.column_valid.begin(),
+            report.column_valid.end(),
             [](bool valid) { return valid; });
         const bool all_columns_central = std::all_of(
-            diagnostics.column_central.begin(),
-            diagnostics.column_central.end(),
+            report.column_central.begin(),
+            report.column_central.end(),
             [](bool central) { return central; });
-        return diagnostics.scheme
+        return report.scheme
                    == TangentScheme::adaptive_fd
             && all_columns_valid
             && all_columns_central
-            && diagnostics.tangent.allFinite();
+            && report.tangent.allFinite();
     }
 
     /// TangentMode::checked: condensed tangent checked against the finite-difference tangent.
@@ -1077,50 +1077,50 @@ private:
     /// \param h_pert  base step of the finite-difference route [-]
     /// \return the report chosen by the check
     [[nodiscard]] TangentReport
-    compute_validated_condensed_tangent_(double h_pert) const
+    compute_checked_(double h_pert) const
     {
         const SectionKinematics kin_A_orig =
             sub_ ? sub_->face_a : SectionKinematics{};
         const SectionKinematics kin_B_orig =
             sub_ ? sub_->face_b : SectionKinematics{};
         const double beam_length = characteristic_length_(kin_A_orig, kin_B_orig);
-        const Eigen::Vector<double, 6> reference_generalized_state =
-            relative_generalized_dofs_(kin_A_orig, kin_B_orig)
+        const Eigen::Vector<double, 6> q_ref =
+            relative_dofs_(kin_A_orig, kin_B_orig)
             / std::max(beam_length, std::numeric_limits<double>::epsilon());
         const Eigen::Vector<double, 6> base_forces =
             resultants();
 
-        const auto condensed = compute_linearized_condensed_tangent_();
-        if (!condensed.diagnostics) {
-            auto diagnostics = compute_adaptive_fd_tangent_(h_pert);
-            diagnostics.condensed_status = condensed.status;
-            diagnostics.condensed_solve_residual = condensed.solve_residual;
-            diagnostics.validation_relative_tolerance =
-                tangent_validation_relative_tolerance_;
-            diagnostics.validation_max_column_tolerance =
-                tangent_validation_max_column_tolerance_;
-            diagnostics.validation_norm = tangent_validation_norm_;
+        const auto condensed = compute_condensed_();
+        if (!condensed.report) {
+            auto report = compute_fd_tangent_(h_pert);
+            report.condensed_status = condensed.status;
+            report.condensed_solve_residual = condensed.solve_residual;
+            report.validation_relative_tolerance =
+                check_rtol_;
+            report.validation_max_column_tolerance =
+                column_rtol_;
+            report.validation_norm = check_norm_;
             const auto scales =
                 validation_scales_(
-                    reference_generalized_state, base_forces);
-            diagnostics.validation_row_scales = scales.row;
-            diagnostics.validation_column_scales = scales.column;
-            return diagnostics;
+                    q_ref, base_forces);
+            report.validation_row_scales = scales.row;
+            report.validation_column_scales = scales.column;
+            return report;
         }
 
-        TangentReport accepted = *condensed.diagnostics;
+        TangentReport accepted = *condensed.report;
         accepted.validation_relative_tolerance =
-            tangent_validation_relative_tolerance_;
+            check_rtol_;
         accepted.validation_max_column_tolerance =
-            tangent_validation_max_column_tolerance_;
-        accepted.validation_norm = tangent_validation_norm_;
+            column_rtol_;
+        accepted.validation_norm = check_norm_;
 
         const auto scales = validation_scales_(
-            reference_generalized_state, base_forces);
+            q_ref, base_forces);
         accepted.validation_row_scales = scales.row;
         accepted.validation_column_scales = scales.column;
 
-        const auto fd_reference = compute_adaptive_fd_tangent_(h_pert);
+        const auto fd_reference = compute_fd_tangent_(h_pert);
         const auto metrics = measure_gap(
             accepted.tangent,
             fd_reference.tangent,
@@ -1129,18 +1129,18 @@ private:
         accepted.validation_relative_gap = metrics.gap;
         accepted.validation_max_column_gap = metrics.max_gap;
 
-        if (!fd_validation_reference_available_(fd_reference)) {
+        if (!is_valid_reference_(fd_reference)) {
             accepted.validation_status =
                 CheckStatus::no_reference;
             return accepted;
         }
 
-        const bool accepted_by_tolerance =
+        const bool within_rtol =
             accepted.validation_relative_gap
-                <= tangent_validation_relative_tolerance_
+                <= check_rtol_
             && accepted.validation_max_column_gap
-                <= tangent_validation_max_column_tolerance_;
-        if (accepted_by_tolerance) {
+                <= column_rtol_;
+        if (within_rtol) {
             accepted.validation_status = CheckStatus::accepted;
             return accepted;
         }
@@ -1163,10 +1163,10 @@ private:
             accepted.condensed_symbolic_factorizations;
         rejected.validation_status = CheckStatus::rejected;
         rejected.validation_relative_tolerance =
-            tangent_validation_relative_tolerance_;
+            check_rtol_;
         rejected.validation_max_column_tolerance =
-            tangent_validation_max_column_tolerance_;
-        rejected.validation_norm = tangent_validation_norm_;
+            column_rtol_;
+        rejected.validation_norm = check_norm_;
         rejected.validation_relative_gap = accepted.validation_relative_gap;
         rejected.validation_max_column_gap =
             accepted.validation_max_column_gap;
@@ -1197,17 +1197,17 @@ public:
         , displacement_work_{links.u_work}
         , imposed_work_{links.imposed_work}
         , snes_{links.snes}
-        , regularization_policy_{tangent.correction}
+        , correction_{tangent.correction}
         , diagonal_floor_{tangent.floor}
         , tangent_mode_{tangent.mode}
-        , tangent_validation_relative_tolerance_{tangent.rtol}
-        , tangent_validation_max_column_tolerance_{tangent.col_rtol}
-        , tangent_validation_norm_{tangent.norm}
+        , check_rtol_{tangent.rtol}
+        , column_rtol_{tangent.col_rtol}
+        , check_norm_{tangent.norm}
         , section_width_{section.width}
         , section_height_{section.height}
         , penalty_couplings_{links.bonds}
         , alpha_penalty_{links.penalty}
-        , penalty_coupling_law_{links.law}
+        , bond_law_{links.law}
         , bc_applicator_{links.faces}
         , state_ops_{links.state}
         , condensed_workspace_{links.schur}
@@ -1304,32 +1304,32 @@ public:
         if (tangent_mode_
             == TangentMode::fd_only)
         {
-            auto diagnostics = compute_adaptive_fd_tangent_(h_pert);
-            diagnostics.condensed_status =
+            auto report = compute_fd_tangent_(h_pert);
+            report.condensed_status =
                 CondensationStatus::forced_fd;
-            return diagnostics;
+            return report;
         }
 
         if (tangent_mode_
             == TangentMode::
                 checked)
         {
-            return compute_validated_condensed_tangent_(h_pert);
+            return compute_checked_(h_pert);
         }
 
-        const auto condensed = compute_linearized_condensed_tangent_();
-        if (condensed.diagnostics) {
-            return *condensed.diagnostics;
+        const auto condensed = compute_condensed_();
+        if (condensed.report) {
+            return *condensed.report;
         }
 
-        auto diagnostics = compute_adaptive_fd_tangent_(h_pert);
-        diagnostics.condensed_status = condensed.status;
-        diagnostics.condensed_solve_residual = condensed.solve_residual;
-        diagnostics.validation_relative_tolerance =
-            tangent_validation_relative_tolerance_;
-        diagnostics.validation_max_column_tolerance =
-            tangent_validation_max_column_tolerance_;
-        return diagnostics;
+        auto report = compute_fd_tangent_(h_pert);
+        report.condensed_status = condensed.status;
+        report.condensed_solve_residual = condensed.solve_residual;
+        report.validation_relative_tolerance =
+            check_rtol_;
+        report.validation_max_column_tolerance =
+            column_rtol_;
+        return report;
     }
 
     /// Section tangent D_B of compute_tangent() without its diagnostics.
@@ -1364,7 +1364,7 @@ public:
     {
         SectionResponse response;
         response.homogenization = Homogenization::reaction;
-        response.correction = regularization_policy_;
+        response.correction = correction_;
         response.diagonal_floor = diagonal_floor_;
 
         if (!model_ || !sub_ || !displacement_) {
@@ -1373,56 +1373,56 @@ public:
         }
 
         response.forces = compute_homogenized_forces();
-        const auto diagnostics = compute_tangent(h_pert);
-        response.tangent = diagnostics.tangent;
+        const auto report = compute_tangent(h_pert);
+        response.tangent = report.tangent;
         response.asymmetry =
-            diagnostics.asymmetry;
-        response.regularized = diagnostics.regularized;
-        response.scheme = diagnostics.scheme;
-        response.requested = diagnostics.mode;
-        response.condensed_tangent_status = diagnostics.condensed_status;
+            report.asymmetry;
+        response.regularized = report.regularized;
+        response.scheme = report.scheme;
+        response.requested = report.mode;
+        response.condensed_tangent_status = report.condensed_status;
         response.condensed_solve_residual =
-            diagnostics.condensed_solve_residual;
+            report.condensed_solve_residual;
         response.condensed_pattern_reused =
-            diagnostics.condensed_pattern_reused;
+            report.condensed_pattern_reused;
         response.condensed_symbolic_factorizations =
-            diagnostics.condensed_symbolic_factorizations;
+            report.condensed_symbolic_factorizations;
         response.tangent_validation_status =
-            diagnostics.validation_status;
+            report.validation_status;
         response.tangent_validation_norm =
-            diagnostics.validation_norm;
+            report.validation_norm;
         response.tangent_validation_relative_tolerance =
-            diagnostics.validation_relative_tolerance;
+            report.validation_relative_tolerance;
         response.tangent_validation_max_column_tolerance =
-            diagnostics.validation_max_column_tolerance;
+            report.validation_max_column_tolerance;
         response.tangent_validation_relative_gap =
-            diagnostics.validation_relative_gap;
+            report.validation_relative_gap;
         response.tangent_validation_max_column_gap =
-            diagnostics.validation_max_column_gap;
+            report.validation_max_column_gap;
         response.tangent_validation_column_gaps =
-            diagnostics.validation_column_gaps;
+            report.validation_column_gaps;
         response.tangent_validation_row_scales =
-            diagnostics.validation_row_scales;
+            report.validation_row_scales;
         response.tangent_validation_column_scales =
-            diagnostics.validation_column_scales;
-        response.perturbation_sizes = diagnostics.perturbation_sizes;
-        response.tangent_column_valid = diagnostics.column_valid;
-        response.tangent_column_central = diagnostics.column_central;
-        response.failed_perturbations = diagnostics.num_failed;
+            report.validation_column_scales;
+        response.perturbation_sizes = report.perturbation_sizes;
+        response.tangent_column_valid = report.column_valid;
+        response.tangent_column_central = report.column_central;
+        response.failed_perturbations = report.num_failed;
 
         const bool all_columns_valid = std::all_of(
-            diagnostics.column_valid.begin(),
-            diagnostics.column_valid.end(),
+            report.column_valid.begin(),
+            report.column_valid.end(),
             [](bool valid) { return valid; });
         const bool all_columns_central = std::all_of(
-            diagnostics.column_central.begin(),
-            diagnostics.column_central.end(),
+            report.column_central.begin(),
+            report.column_central.end(),
             [](bool central) { return central; });
 
         response.consistent =
             all_columns_valid
-            && !diagnostics.regularized
-            && (diagnostics.scheme
+            && !report.regularized
+            && (report.scheme
                     == TangentScheme::condensed
                 || all_columns_central);
 
@@ -1430,13 +1430,13 @@ public:
             response.status = ResponseStatus::solve_failed;
         } else if (!all_columns_valid) {
             response.status = ResponseStatus::invalid_operator;
-        } else if (diagnostics.validation_status
+        } else if (report.validation_status
                        == CheckStatus::no_reference)
         {
             response.status = ResponseStatus::degraded;
-        } else if (diagnostics.scheme
+        } else if (report.scheme
                        == TangentScheme::condensed
-                   && !diagnostics.regularized)
+                   && !report.regularized)
         {
             response.status = ResponseStatus::ok;
         } else {

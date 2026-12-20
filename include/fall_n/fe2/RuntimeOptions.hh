@@ -203,12 +203,12 @@ namespace fall_n::fe2::detail {
 ///
 /// \tparam LocalModelT  local model type that provides checkpoint_type, checkpoint() and
 ///                      restore(const checkpoint_type&) (CheckpointableSubscaleModel)
-template <typename LocalModelT>
+template <typename Local>
 class Runtime {
 public:
     /// Checkpoint of the local model, the type of a cached seed.
     using checkpoint_type =
-        typename std::remove_cvref_t<LocalModelT>::checkpoint_type;
+        typename std::remove_cvref_t<Local>::checkpoint_type;
 
 private:
     /// Cached state of one site.
@@ -221,28 +221,28 @@ private:
         Eigen::Vector<double, 6> accepted_strain{
             Eigen::Vector<double, 6>::Zero()};
         /// Value of the seed-use counter at the last save or restore of the seed [-].
-        std::size_t last_seed_touch_epoch{0};
+        std::size_t seed_epoch{0};
         /// accepted_response holds a response.
-        bool has_accepted_response{false};
+        bool has_response{false};
         /// accepted_strain holds a strain.
         bool has_accepted_strain{false};
         /// The site is active; persists across counter resets.
         bool active{false};
     };
 
-    RuntimeOptions settings_{};               ///< settings in force
+    RuntimeOptions options_{};               ///< settings in force
     std::vector<SiteCache> cache_{};          ///< cached state, one entry per site
     std::vector<SiteCounters> records_{};     ///< counters, one entry per site
     std::size_t cached_seed_count_{0};        ///< number of cached seeds [-]
     std::size_t seed_touch_epoch_{0};         ///< seed-use counter, raised by each save or restore
 
     /// Some activation threshold is positive.
-    [[nodiscard]] bool any_activation_trigger_enabled_() const noexcept
+    [[nodiscard]] bool has_trigger_() const noexcept
     {
-        return settings_.activation_generalized_strain_norm > 0.0 ||
-               settings_.activation_strain_increment_norm > 0.0 ||
-               settings_.activation_generalized_force_norm > 0.0 ||
-               settings_.activation_operator_degradation > 0.0;
+        return options_.activation_generalized_strain_norm > 0.0 ||
+               options_.activation_strain_increment_norm > 0.0 ||
+               options_.activation_generalized_force_norm > 0.0 ||
+               options_.activation_operator_degradation > 0.0;
     }
 
     /// Activation metric m of site i under macro_state (RuntimeOptions); 0 with no trigger.
@@ -253,21 +253,21 @@ private:
         const auto& site = cache_.at(i);
         double metric = 0.0;
 
-        if (settings_.activation_generalized_strain_norm > 0.0) {
+        if (options_.activation_generalized_strain_norm > 0.0) {
             metric = std::max(
                 metric,
                 safe_norm(macro_state.strain) /
-                    settings_.activation_generalized_strain_norm);
+                    options_.activation_generalized_strain_norm);
         }
 
-        if (settings_.activation_generalized_force_norm > 0.0) {
+        if (options_.activation_generalized_force_norm > 0.0) {
             metric = std::max(
                 metric,
                 safe_norm(macro_state.forces) /
-                    settings_.activation_generalized_force_norm);
+                    options_.activation_generalized_force_norm);
         }
 
-        if (settings_.activation_strain_increment_norm > 0.0 &&
+        if (options_.activation_strain_increment_norm > 0.0 &&
             site.has_accepted_strain)
         {
             const double denom = std::max(
@@ -276,23 +276,23 @@ private:
             metric = std::max(
                 metric,
                 safe_norm(macro_state.strain - site.accepted_strain) /
-                    (settings_.activation_strain_increment_norm * denom));
+                    (options_.activation_strain_increment_norm * denom));
         }
 
-        if (settings_.activation_operator_degradation > 0.0 &&
-            site.has_accepted_response)
+        if (options_.activation_operator_degradation > 0.0 &&
+            site.has_response)
         {
             metric = std::max(
                 metric,
                 degradation(site.accepted_response) /
-                    settings_.activation_operator_degradation);
+                    options_.activation_operator_degradation);
         }
 
         return metric;
     }
 
     /// Copies the presence of each seed into SiteCounters::has_seed.
-    void refresh_seed_record_flags_()
+    void sync_seed_flags_()
     {
         for (std::size_t i = 0; i < records_.size(); ++i) {
             records_[i].has_seed =
@@ -302,7 +302,7 @@ private:
     }
 
     /// Recounts the cached seeds.
-    void recount_cached_seed_count_()
+    void recount_seeds_()
     {
         cached_seed_count_ = 0;
         for (const auto& site : cache_) {
@@ -318,7 +318,7 @@ private:
             return;
         }
         cache_[i].accepted_checkpoint.reset();
-        cache_[i].last_seed_touch_epoch = 0;
+        cache_[i].seed_epoch = 0;
         if (cached_seed_count_ > 0) {
             --cached_seed_count_;
         }
@@ -329,7 +329,7 @@ private:
     }
 
     /// Site whose seed is evicted next (class order); cache_.size() when no seed is cached.
-    [[nodiscard]] std::size_t select_seed_eviction_candidate_() const
+    [[nodiscard]] std::size_t pick_victim_() const
     {
         std::size_t candidate = cache_.size();
         for (std::size_t i = 0; i < cache_.size(); ++i) {
@@ -343,7 +343,7 @@ private:
 
             const bool i_inactive = !cache_[i].active;
             const bool c_inactive = !cache_[candidate].active;
-            if (settings_.prefer_active_seed_retention &&
+            if (options_.prefer_active_seed_retention &&
                 i_inactive != c_inactive)
             {
                 if (i_inactive) {
@@ -365,8 +365,8 @@ private:
                 continue;
             }
 
-            if (cache_[i].last_seed_touch_epoch <
-                cache_[candidate].last_seed_touch_epoch)
+            if (cache_[i].seed_epoch <
+                cache_[candidate].seed_epoch)
             {
                 candidate = i;
             }
@@ -375,21 +375,21 @@ private:
     }
 
     /// Evicts seeds until the cache holds at most max_cached_seed_states; no limit when it is 0.
-    void enforce_seed_cache_budget_()
+    void enforce_budget_()
     {
-        if (settings_.max_cached_seed_states == 0) {
-            refresh_seed_record_flags_();
+        if (options_.max_cached_seed_states == 0) {
+            sync_seed_flags_();
             return;
         }
 
-        while (cached_seed_count_ > settings_.max_cached_seed_states) {
-            const auto victim = select_seed_eviction_candidate_();
+        while (cached_seed_count_ > options_.max_cached_seed_states) {
+            const auto victim = pick_victim_();
             if (victim >= cache_.size()) {
                 break;
             }
             erase_cached_seed_(victim);
         }
-        refresh_seed_record_flags_();
+        sync_seed_flags_();
     }
 
 public:
@@ -399,14 +399,14 @@ public:
     /// \param count  number of sites [-]
     void resize(std::size_t count)
     {
-        const auto old_size = cache_.size();
+        const auto prior_size = cache_.size();
         cache_.resize(count);
         records_.resize(count);
-        for (std::size_t i = old_size; i < records_.size(); ++i) {
+        for (std::size_t i = prior_size; i < records_.size(); ++i) {
             records_[i].site_index = i;
         }
-        recount_cached_seed_count_();
-        refresh_seed_record_flags_();
+        recount_seeds_();
+        sync_seed_flags_();
     }
 
     /// Zeroes the counters of every site; keeps the activation state and the seeds.
@@ -429,22 +429,22 @@ public:
     /// \param settings  settings to apply
     void set_options(RuntimeOptions settings)
     {
-        settings_ = settings;
-        if (!settings_.seed_state_reuse_enabled) {
+        options_ = settings;
+        if (!options_.seed_state_reuse_enabled) {
             for (std::size_t i = 0; i < cache_.size(); ++i) {
                 erase_cached_seed_(i);
             }
-            refresh_seed_record_flags_();
+            sync_seed_flags_();
             return;
         }
-        enforce_seed_cache_budget_();
+        enforce_budget_();
     }
 
     /// Settings in force.
     [[nodiscard]] const RuntimeOptions& options()
         const noexcept
     {
-        return settings_;
+        return options_;
     }
 
     /// Counters of every site, indexed by site.
@@ -474,8 +474,8 @@ public:
         auto& site = cache_[i];
         auto& record = records_[i];
 
-        if (!settings_.adaptive_activation_enabled ||
-            !any_activation_trigger_enabled_())
+        if (!options_.adaptive_activation_enabled ||
+            !has_trigger_())
         {
             site.active = true;
             record.active = true;
@@ -486,13 +486,13 @@ public:
         const double metric = activation_metric_(i, macro_state);
         record.activation = metric;
 
-        if (settings_.keep_active_once_triggered && site.active) {
+        if (options_.keep_active_once_triggered && site.active) {
             record.active = true;
             return true;
         }
 
         if (site.active &&
-            metric >= std::clamp(settings_.deactivation_metric_threshold,
+            metric >= std::clamp(options_.deactivation_metric_threshold,
                                  0.0,
                                  1.0))
         {
@@ -532,8 +532,8 @@ public:
         SectionResponse response{};
         const bool can_reuse =
             i < cache_.size() &&
-            cache_[i].has_accepted_response &&
-            settings_.inactive_response_kind ==
+            cache_[i].has_response &&
+            options_.inactive_response_kind ==
                 InactiveResponse::last_accepted;
 
         if (can_reuse) {
@@ -562,10 +562,10 @@ public:
     /// \param i      index of the site [-]
     /// \param model  local model of the site (not owned)
     /// \return true when a seed was restored
-    bool restore_seed(std::size_t i, LocalModelT& model)
+    bool restore_seed(std::size_t i, Local& model)
     {
-        if (!settings_.seed_state_reuse_enabled ||
-            !settings_.restore_seed_before_solve ||
+        if (!options_.seed_state_reuse_enabled ||
+            !options_.restore_seed_before_solve ||
             i >= cache_.size() ||
             !cache_[i].accepted_checkpoint.has_value())
         {
@@ -573,7 +573,7 @@ public:
         }
 
         model.restore(*cache_[i].accepted_checkpoint);
-        cache_[i].last_seed_touch_epoch = ++seed_touch_epoch_;
+        cache_[i].seed_epoch = ++seed_touch_epoch_;
         records_[i].has_seed = true;
         ++records_[i].num_restores;
         return true;
@@ -597,7 +597,7 @@ public:
         if (!converged) {
             ++record.num_failed;
         }
-        if (settings_.timing) {
+        if (options_.timing) {
             record.last_seconds = elapsed_seconds;
             record.total_seconds += elapsed_seconds;
         }
@@ -615,7 +615,7 @@ public:
     /// \param macro_state  macro state of the accepted step
     void save_accepted(
         std::size_t i,
-        const LocalModelT& model,
+        const Local& model,
         const SectionResponse& response,
         const SectionState& macro_state)
     {
@@ -626,21 +626,21 @@ public:
         site.accepted_response = response;
         site.accepted_response.site = macro_state.site;
         site.accepted_response.strain_ref = macro_state.strain;
-        site.has_accepted_response = true;
+        site.has_response = true;
         site.accepted_strain = macro_state.strain;
         site.has_accepted_strain = true;
         site.active = site.active || records_[i].active;
 
-        if (settings_.seed_state_reuse_enabled) {
+        if (options_.seed_state_reuse_enabled) {
             const bool was_empty = !site.accepted_checkpoint.has_value();
             site.accepted_checkpoint = model.checkpoint();
-            site.last_seed_touch_epoch = ++seed_touch_epoch_;
+            site.seed_epoch = ++seed_touch_epoch_;
             if (was_empty) {
                 ++cached_seed_count_;
             }
             records_[i].has_seed = true;
             ++records_[i].num_saves;
-            enforce_seed_cache_budget_();
+            enforce_budget_();
         } else {
             erase_cached_seed_(i);
         }
@@ -651,9 +651,9 @@ public:
     {
         RuntimeReport out;
         out.num_sites = records_.size();
-        out.capacity = settings_.max_cached_seed_states;
+        out.capacity = options_.max_cached_seed_states;
         out.seed_cache_capacity_limited =
-            settings_.max_cached_seed_states > 0;
+            options_.max_cached_seed_states > 0;
         out.num_seeds = cached_seed_count_;
         for (const auto& record : records_) {
             out.num_active += record.active ? 1 : 0;
@@ -688,9 +688,9 @@ public:
     {
         const auto s = this->report();
         report.local_runtime_adaptive_activation_enabled =
-            settings_.adaptive_activation_enabled;
+            options_.adaptive_activation_enabled;
         report.local_runtime_seed_reuse_enabled =
-            settings_.seed_state_reuse_enabled;
+            options_.seed_state_reuse_enabled;
         report.local_runtime_active_sites = s.num_active;
         report.local_runtime_inactive_sites = s.num_inactive;
         report.local_runtime_solve_attempts = s.num_solves;

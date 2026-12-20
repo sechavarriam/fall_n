@@ -5410,3 +5410,295 @@ w13b-ioxfem:200,W13b-ioxfem-p,local,rebar_nodes_per_bar,nodes_per_bar,file:inclu
 w13b-ioxfem:201,W13b-ioxfem-p,local,host_element_index,host_index,file:include/fall_n/xfem/RebarTie.hh,code,,yes
 w13b-ioxfem:202,W13b-ioxfem-p,local,local_to_global,ltog,file:include/fall_n/xfem/RebarTie.hh,code,PETSc spelling of that handle; local is fe2 vocabulary,yes
 w13b-ioxfem:213,W13b-ioxfem-p,local,normalized_reference,N_hat,file:include/fall_n/xfem/Surface.hh,code,notation symbol,yes
+w13b-fe2a:3,W13b-fe2-p,member,end_of_step_calls_,finish_calls_,class:AffineLocal,code,pairs with solve_calls_ and commit_calls_ and with the checkpoint field num_finishes,yes
+w13b-fe2a:8,W13b-fe2-p,member,ModelT,model_type,class:Analysis,code,,yes
+w13b-fe2a:9,W13b-fe2-p,member,MacroCheckpointT,MacroCheckpoint,class:Analysis,code,UpperCamel like the nested Checkpoint that holds it; macro_checkpoint_type would need 21 characters,yes
+w13b-fe2a:10,W13b-fe2-p,member,LocalCheckpointT,LocalCheckpoint,class:Analysis,code,UpperCamel like the nested Checkpoint that holds it; local_checkpoint_type would need 21 characters,yes
+w13b-fe2a:11,W13b-fe2-p,member,hybrid_success_steps_,strict_streak_,class:Analysis,code,,yes
+w13b-fe2a:12,W13b-fe2-p,member,last_converged_responses_,feedback_,class:Analysis,code,the doc calls it the feedback held for the next step; Checkpoint::accepted copies it,yes
+w13b-fe2a:13,W13b-fe2-p,member,symmetric_eigen_bounds_,eigenvalue_bounds_,class:Analysis,code,N7 reads eigen as the Eigen library (as jacobi_eigenpairs in B1),yes
+w13b-fe2a:14,W13b-fe2-p,member,regularize_two_way_tangent_,regularize_tangent_,class:Analysis,code,,yes
+w13b-fe2a:15,W13b-fe2-p,member,limit_two_way_feedback_gap_,limit_jump_,class:Analysis,code,named after its option JumpLimit,yes
+w13b-fe2a:16,W13b-fe2-p,member,limit_two_way_force_gap_to_macro_,limit_gap_,class:Analysis,code,named after its option GapLimit,yes
+w13b-fe2a:17,W13b-fe2-p,member,capture_macro_solver_diagnostics_,record_macro_solve_,class:Analysis,code,,yes
+w13b-fe2a:18,W13b-fe2-p,member,capture_attempted_macro_state_,record_attempt_,class:Analysis,code,,yes
+w13b-fe2a:20,W13b-fe2-p,member,accumulate_response_diagnostics_,count_response_,class:Analysis,code,,yes
+w13b-fe2a:21,W13b-fe2-p,member,is_predictor_response_admissible_,is_admissible_,class:Analysis,code,predictor_is_admissible_ (not reported) is its vector form,yes
+w13b-fe2a:22,W13b-fe2-p,member,predictor_admissibility_baseline_,filter_baseline_,class:Analysis,code,,yes
+w13b-fe2a:23,W13b-fe2-p,member,apply_predictor_admissibility_filter_,filter_predictor_,class:Analysis,code,,yes
+w13b-fe2a:24,W13b-fe2-p,local,original_inadmissible_sites,inadmissible,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:25,W13b-fe2-p,member,set_macro_trial_mode_,set_trial_mode_,class:Analysis,code,,yes
+w13b-fe2a:26,W13b-fe2-p,member,restore_previous_injection_,restore_injection_,class:Analysis,code,,yes
+w13b-fe2a:27,W13b-fe2-p,member,should_couple_this_step_,can_couple_,class:Analysis,code,,yes
+w13b-fe2a:28,W13b-fe2-p,member,sync_local_runtime_report_,sync_runtime_,class:Analysis,code,,yes
+w13b-fe2a:29,W13b-fe2-p,member,configure_local_tangent_policy_,configure_tangent_,class:Analysis,code,,yes
+w13b-fe2a:30,W13b-fe2-p,member,update_local_model_kinematics_,drive_local_,class:Analysis,code,the local models take them through drive(),yes
+w13b-fe2a:31,W13b-fe2-p,member,macro_solver_supports_increment_control_,has_step_control_,class:Analysis,code,,yes
+w13b-fe2a:32,W13b-fe2-p,member,macro_solver_current_increment_,macro_increment_,class:Analysis,code,,yes
+w13b-fe2a:33,W13b-fe2-p,member,macro_solver_set_increment_,set_macro_increment_,class:Analysis,code,,yes
+w13b-fe2a:34,W13b-fe2-p,member,macro_solver_supports_one_way_cutback_,can_cut_back_,class:Analysis,code,it only returns has_step_control_; it may be merged into it,yes
+w13b-fe2a:35,W13b-fe2-p,member,perform_macro_only_step_,step_uncoupled_,class:Analysis,code,its report says stop_reason uncoupled,yes
+w13b-fe2a:36,W13b-fe2-p,member,perform_one_way_downscaling_,step_one_way_,class:Analysis,code,,yes
+w13b-fe2a:37,W13b-fe2-p,local,local_step_checkpoints,local_saves,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:38,W13b-fe2-p,local,nominal_increment,base_increment,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:39,W13b-fe2-p,local,cutback_supported,can_cut,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:40,W13b-fe2-p,local,max_cutback_attempts,cut_limit,file:include/fall_n/fe2/Analysis.hh,code,max_cuts is taken in this file (options fields),yes
+w13b-fe2a:41,W13b-fe2-p,local,requested_increment,cut_increment,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:42,W13b-fe2-p,local,attempted_micro_failure,had_failure,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:43,W13b-fe2-p,local,failed_submodels_before_retry,failed_locals,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:44,W13b-fe2-p,member,perform_iterated_two_way_fe2_,step_two_way_,class:Analysis,code,perform_lagged_feedback_ (not reported) would read step_lagged_,yes
+w13b-fe2a:45,W13b-fe2-p,local,macro_step_start_time,start_time,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:46,W13b-fe2-p,local,macro_trial_increment,trial_increment,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:47,W13b-fe2-p,local,macro_trial_increment_available,has_increment,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:48,W13b-fe2-p,local,macro_nominal_increment,base_increment,file:include/fall_n/fe2/Analysis.hh,code,"same new name as nominal_increment, in another function",yes
+w13b-fe2a:49,W13b-fe2-p,local,macro_step_target_time,target_time,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:50,W13b-fe2-p,local,local_checkpoints,local_saves,file:include/fall_n/fe2/Analysis.hh,code,"same new name as local_step_checkpoints, in another function",yes
+w13b-fe2a:51,W13b-fe2-p,local,macro_success_baseline,success_baseline,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:52,W13b-fe2-p,local,staggered_macro_failed,stagger_failed,file:include/fall_n/fe2/Analysis.hh,code,macro_failed is taken in this file (StopReason),yes
+w13b-fe2a:53,W13b-fe2-p,local,predictor_baseline,filter_base,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:54,W13b-fe2-p,local,initial_increment,first_increment,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:55,W13b-fe2-p,local,reduced_increment,cut_increment,file:include/fall_n/fe2/Analysis.hh,code,"same new name as requested_increment, in another function",yes
+w13b-fe2a:56,W13b-fe2-p,local,macro_backtrack_baseline,backtrack_base,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:57,W13b-fe2-p,local,adaptive_attempts,adaptive_tries,file:include/fall_n/fe2/Analysis.hh,code,next to adaptive_alpha and adaptive_applied,yes
+w13b-fe2a:58,W13b-fe2-p,local,previous_force_residual,prior_residual,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:59,W13b-fe2-p,local,best_force_residual,best_residual,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:60,W13b-fe2-p,local,trial_force_residual,trial_residual,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:61,W13b-fe2-p,local,tangent_reference,tangent_ref,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:62,W13b-fe2-p,local,accepted_feedback_reference,accepted_ref,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:63,W13b-fe2-p,local,has_last_feedback,has_feedback,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:64,W13b-fe2-p,local,used_cleared_feedback,used_cleared,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:65,W13b-fe2-p,local,accepted_work_gap,work_gap,file:include/fall_n/fe2/Analysis.hh,code,,yes
+w13b-fe2a:68,W13b-fe2-p,member,beam_for,beam_at,class:BeamBridge,code,,yes
+w13b-fe2a:71,W13b-fe2-p,member,settings_,options_,class:ConjugateLocal,code,its type is options_type,yes
+w13b-fe2a:72,W13b-fe2-p,member,macro_kin_A_,macro_face_a_,class:ConjugateLocal,code,face_a as in SectionDrive,yes
+w13b-fe2a:73,W13b-fe2-p,member,macro_kin_B_,macro_face_b_,class:ConjugateLocal,code,face_b as in SectionDrive,yes
+w13b-fe2a:74,W13b-fe2-p,member,has_macro_kinematics_,has_macro_faces_,class:ConjugateLocal,code,,yes
+w13b-fe2a:75,W13b-fe2-p,member,incremental_predictor_stiffness_,predictor_stiffness_,class:ConjugateLocal,code,,yes
+w13b-fe2a:76,W13b-fe2-p,member,solve_with_inner_corrections_,solve_corrected_,class:ConjugateLocal,code,,yes
+w13b-fe2a:77,W13b-fe2-p,local,previous_curvature,last_curvature,file:include/fall_n/fe2/ConjugateLocal.hh,code,prior_curvature is taken by the DualState row,yes
+w13b-fe2a:81,W13b-fe2-p,member,NDOF,ndof,class:ContinuumLocal,code,as Model::ndof and the elements' ndof,yes
+w13b-fe2a:82,W13b-fe2-p,member,ContElem,ConcreteElement,class:ContinuumLocal,code,UpperCamel like the other private aliases of the class,yes
+w13b-fe2a:83,W13b-fe2-p,member,BoundaryConditionApplicator,DirichletWriter,class:ContinuumLocal,code,FaceWriter is taken in this file,yes
+w13b-fe2a:84,W13b-fe2-p,member,CondensationWorkspace,Workspace,class:ContinuumLocal,code,SchurWorkspace is taken in this file,yes
+w13b-fe2a:85,W13b-fe2-p,member,ModelCheckpointT,MixedCheckpoint,class:ContinuumLocal,code,ModelCheckpoint would shadow fall_n::ModelCheckpoint,yes
+w13b-fe2a:86,W13b-fe2-p,member,U_checkpoint_,U_saved_,class:ContinuumLocal,code,notation symbol U as U_ and U_work_; imp_checkpoint_ (not reported) would follow as imp_saved_,yes
+w13b-fe2a:87,W13b-fe2-p,member,latest_crack_summary_,crack_report_,class:ContinuumLocal,code,returned by crack_report() (public row crack_summary),yes
+w13b-fe2a:88,W13b-fe2-p,member,last_attempted_crack_summary_,trial_cracks_,class:ContinuumLocal,code,returned by trial_cracks(),yes
+w13b-fe2a:89,W13b-fe2-p,member,consecutive_divergences_,failure_streak_,class:ContinuumLocal,code,,yes
+w13b-fe2a:90,W13b-fe2-p,member,engine_reseed_needed_,reseed_engine_,class:ContinuumLocal,code,,yes
+w13b-fe2a:91,W13b-fe2-p,member,add_penalty_forces_to_local_residual_,add_tie_forces_,class:ContinuumLocal,code,,yes
+w13b-fe2a:92,W13b-fe2-p,member,make_engine_config_,make_engine_options_,class:ContinuumLocal,code,,yes
+w13b-fe2a:93,W13b-fe2-p,member,LocalEngineSolveOutcome,EngineResult,class:ContinuumLocal,code,Result is one run,yes
+w13b-fe2a:94,W13b-fe2-p,local,outcome,solve_result,file:include/fall_n/fe2/ContinuumLocal.hh,code,,yes
+w13b-fe2a:95,W13b-fe2-p,member,MaterialSolveDiagnostics,CrackCounts,class:ContinuumLocal,code,,yes
+w13b-fe2a:96,W13b-fe2-p,member,active_cracked_points,cracked_points,class:MaterialSolveDiagnostics,code,field of a private nested struct; num_cracked is taken in this file (SolveReport),yes
+w13b-fe2a:97,W13b-fe2-p,member,max_num_cracks_at_point,max_per_point,class:MaterialSolveDiagnostics,code,field of a private nested struct; max_cracks is taken in this file (SolveReport),yes
+w13b-fe2a:98,W13b-fe2-p,member,AdaptiveRampSolveStats,RampResult,class:ContinuumLocal,code,Result is one run,yes
+w13b-fe2a:99,W13b-fe2-p,member,total_tail_rescue_attempts,total_rescues,class:AdaptiveRampSolveStats,code,next to total_substeps and total_bisections; num_rescues is taken (SolveReport),yes
+w13b-fe2a:100,W13b-fe2-p,member,tail_rescue_trigger_fraction,rescue_start,class:AdaptiveRampSolveStats,code,rescue_from is taken (SolveReport),yes
+w13b-fe2a:101,W13b-fe2-p,member,failed_target_fraction,last_target,class:AdaptiveRampSolveStats,code,the local of the same token in first_solve takes the same name; failed_target is taken (SolveReport),yes
+w13b-fe2a:102,W13b-fe2-p,member,minimum_step_fraction,smallest_step,class:AdaptiveRampSolveStats,code,the local of the same token takes the same name; min_step is taken (SolveReport),yes
+w13b-fe2a:103,W13b-fe2-p,member,classify_snes_failure_,classify_failure_,class:ContinuumLocal,code,,yes
+w13b-fe2a:104,W13b-fe2-p,member,apply_material_diagnostics_,copy_crack_counts_,class:ContinuumLocal,code,,yes
+w13b-fe2a:105,W13b-fe2-p,member,collect_material_diagnostics_,count_cracks_,class:ContinuumLocal,code,,yes
+w13b-fe2a:106,W13b-fe2-p,local,diagnostics,counts,file:include/fall_n/fe2/ContinuumLocal.hh,code,,yes
+w13b-fe2a:107,W13b-fe2-p,member,should_attempt_tail_rescue_,can_rescue_,class:ContinuumLocal,code,,yes
+w13b-fe2a:108,W13b-fe2-p,local,clamped_initial_step,initial_step,file:include/fall_n/fe2/ContinuumLocal.hh,code,,yes
+w13b-fe2a:109,W13b-fe2-p,local,clamped_bisections,bisections,file:include/fall_n/fe2/ContinuumLocal.hh,code,,yes
+w13b-fe2a:110,W13b-fe2-p,local,U_checkpoint,U_saved,file:include/fall_n/fe2/ContinuumLocal.hh,code,same symbol as the field row U_checkpoint_,yes
+w13b-fe2a:111,W13b-fe2-p,local,engine_outcome,engine_result,file:include/fall_n/fe2/ContinuumLocal.hh,code,,yes
+w13b-fe2a:112,W13b-fe2-p,member,solve_ramp_with_tail_rescue_,solve_rescued_ramp_,class:ContinuumLocal,code,,yes
+w13b-fe2a:113,W13b-fe2-p,local,rescue_bisections,rescue_cuts,file:include/fall_n/fe2/ContinuumLocal.hh,code,"next to rescue_substeps, rescue_base, rescue_span",yes
+w13b-fe2a:115,W13b-fe2-p,local,f_int_local_lease,f_int_lease,file:include/fall_n/fe2/ContinuumLocal.hh,code,"the same local sits in NonlinearAnalysis.hh:800, DynamicAnalysis.hh:303 and solve/ArcLength.hh:174 (other groups)",yes
+w13b-fe2a:116,W13b-fe2-p,member,apply_vtk_options_,configure_writer_,class:ContinuumLocal,code,,yes
+w13b-fe2a:123,W13b-fe2-p,member,destroy_petsc_objects,destroy_handles,class:ContinuumLocal,code,,yes
+w13b-fe2a:124,W13b-fe2-p,member,repoint_snes_context_,repoint_context_,class:ContinuumLocal,code,,yes
+w13b-fe2a:125,W13b-fe2-p,member,compute_penalty_couplings,build_ties,class:ContinuumLocal,code,,yes
+w13b-fe2a:126,W13b-fe2-p,member,setup_snes,setup_solver,class:ContinuumLocal,code,,yes
+w13b-fe2a:127,W13b-fe2-p,local,use_adaptive_first_ramp,use_adaptive,file:include/fall_n/fe2/ContinuumLocal.hh,code,,yes
+w13b-fe2a:128,W13b-fe2-p,local,completed_substeps,substeps_done,file:include/fall_n/fe2/ContinuumLocal.hh,code,,yes
+w13b-fe2a:129,W13b-fe2-p,local,minimum_step_fraction,smallest_step,file:include/fall_n/fe2/ContinuumLocal.hh,code,same token as the field row; renamed together,yes
+w13b-fe2a:130,W13b-fe2-p,local,failed_target_fraction,last_target,file:include/fall_n/fe2/ContinuumLocal.hh,code,same token as the field row; renamed together,yes
+w13b-fe2a:131,W13b-fe2-p,local,failed_step_fraction,last_step,file:include/fall_n/fe2/ContinuumLocal.hh,code,"the field RampResult::failed_step_fraction (20 characters, not reported) has the same token and takes the same name",yes
+w13b-fe2a:132,W13b-fe2-p,local,failed_substep_index,failed_substep,file:include/fall_n/fe2/ContinuumLocal.hh,code,the field RampResult::failed_substep_index (not reported) has the same token and takes the same name,yes
+w13b-fe2a:133,W13b-fe2-p,local,material_diagnostics,crack_counts,file:include/fall_n/fe2/ContinuumLocal.hh,code,,yes
+w13b-fe2a:134,W13b-fe2-p,member,subsequent_solve_adaptive,substepped_solve,class:ContinuumLocal,code,next to first_solve and subsequent_solve,yes
+w13b-fe2a:135,W13b-fe2-p,member,write_vtk_snapshot_,write_files_,class:ContinuumLocal,code,,yes
+w13b-fe2a:167,W13b-fe2-p,member,continuum_kinematics_,kinematics_,class:LocalVariant,code,returned by kinematics(),yes
+w13b-fe2a:168,W13b-fe2-p,member,audit_boundary_sample_,sample_,class:LocalVariant,code,as the checkpoint field sample,yes
+w13b-fe2a:169,W13b-fe2-p,member,audit_patch_,patch_,class:LocalVariant,code,as the checkpoint field patch,yes
+w13b-fe2a:170,W13b-fe2-p,member,audit_transition_control_,transition_,class:LocalVariant,code,as the checkpoint field transition,yes
+w13b-fe2a:171,W13b-fe2-p,member,has_audit_sample_,has_sample_,class:LocalVariant,code,as the checkpoint field has_sample,yes
+w13b-fe2a:208,W13b-fe2-p,local,current_force_at_ref,current_force,file:include/fall_n/fe2/Relaxation.hh,code,,yes
+w13b-fe2a:209,W13b-fe2-p,local,previous_force_at_ref,previous_force,file:include/fall_n/fe2/Relaxation.hh,code,,yes
+w13b-fe2a:223,W13b-fe2-p,tparam,LocalModelT,Local,file:include/fall_n/fe2/RuntimeOptions.hh,code,as the public row LocalModelT,yes
+w13b-fe2a:224,W13b-fe2-p,member,last_seed_touch_epoch,seed_epoch,class:SiteCache,code,field of a private nested struct,yes
+w13b-fe2a:225,W13b-fe2-p,member,has_accepted_response,has_response,class:SiteCache,code,field of a private nested struct,yes
+w13b-fe2a:226,W13b-fe2-p,member,settings_,options_,class:Runtime,code,,yes
+w13b-fe2a:227,W13b-fe2-p,member,any_activation_trigger_enabled_,has_trigger_,class:Runtime,code,,yes
+w13b-fe2a:228,W13b-fe2-p,member,refresh_seed_record_flags_,sync_seed_flags_,class:Runtime,code,,yes
+w13b-fe2a:229,W13b-fe2-p,member,recount_cached_seed_count_,recount_seeds_,class:Runtime,code,,yes
+w13b-fe2a:230,W13b-fe2-p,member,select_seed_eviction_candidate_,pick_victim_,class:Runtime,code,its caller names the result victim,yes
+w13b-fe2a:231,W13b-fe2-p,member,enforce_seed_cache_budget_,enforce_budget_,class:Runtime,code,,yes
+w13b-fe2a:232,W13b-fe2-p,local,old_size,prior_size,file:include/fall_n/fe2/RuntimeOptions.hh,code,vocabulary prior_x,yes
+w13b-fe2b:118,W13b-fe2-p,local,force_component_residual,component_rel,file:include/fall_n/fe2/SectionResponse.hh,code,goes away if the Residuals substructure is adopted,yes
+w13b-fe2b:119,W13b-fe2-p,local,tangent_column_residual,column_rel,file:include/fall_n/fe2/SectionResponse.hh,code,goes away if the Residuals substructure is adopted,yes
+w13b-fe2b:120,W13b-fe2-p,member,penalty_coupling_config_,penalty_,class:SubModelSolver,code,,yes
+w13b-fe2b:121,W13b-fe2-p,local,step_start_checkpoint,start_checkpoint,file:include/fall_n/fe2/XfemLocal.hh,code,,yes
+w13b-fe2b:122,W13b-fe2-p,local,control_increment,delta_control,file:include/fall_n/fe2/XfemLocal.hh,code,,yes
+w13b-fe2b:123,W13b-fe2-p,local,failed_transition_control,prior_transition,file:include/fall_n/fe2/XfemLocal.hh,code,,yes
+w13b-fe2b:124,W13b-fe2-p,member,write_vtk_collections_,write_collections_,class:XfemLocal,code,,yes
+w13b-fe2b:125,W13b-fe2-p,member,make_sample_from_control_,make_control_sample_,class:XfemLocal,code,,yes
+w13b-fe2b:126,W13b-fe2-p,local,relative_top_translation,translation,file:include/fall_n/fe2/XfemLocal.hh,code,,yes
+w13b-fe2b:127,W13b-fe2-p,member,macro_relative_top_translation_local_,relative_translation_,class:XfemLocal,code,,yes
+w13b-fe2b:128,W13b-fe2-p,local,local_to_global,patch_axes,file:include/fall_n/fe2/XfemLocal.hh,code,,yes
+w13b-fe2b:129,W13b-fe2-p,member,finite_difference_settings_,raised_fd_options_,class:XfemLocal,code,,yes
+w13b-fe2b:130,W13b-fe2-p,local,settings,fd_options,file:include/fall_n/fe2/XfemLocal.hh,code,,yes
+w13b-fe2b:131,W13b-fe2-p,member,evaluate_response_at_control_,perturbed_response_,class:XfemLocal,code,,yes
+w13b-fe2b:132,W13b-fe2-p,member,can_reuse_finite_difference_tangent_,can_reuse_fd_,class:XfemLocal,code,,yes
+w13b-fe2b:133,W13b-fe2-p,member,finite_difference_tangent_response_,fd_response_,class:XfemLocal,code,,yes
+w13b-fe2b:134,W13b-fe2-p,local,supported_controls,n_columns,file:include/fall_n/fe2/XfemLocal.hh,code,,yes
+w13b-fe2b:135,W13b-fe2-p,member,make_section_response_from_upscaling_,make_response_,class:XfemLocal,code,,yes
+w13b-fe2b:136,W13b-fe2-p,member,make_section_material_history_packet_,make_trial_history_,class:XfemLocal,code,,yes
+w13b-fe2b:137,W13b-fe2-p,member,complete_elastic_section_floor_,complete_tangent_,class:XfemLocal,code,,yes
+w13b-fe2b:138,W13b-fe2-p,member,last_crack_summary_,last_crack_report_,class:XfemLocal,code,,yes
+w13b-fe2b:139,W13b-fe2-p,member,has_committed_sample_,has_commit_sample_,class:XfemLocal,code,,yes
+w13b-fe2b:140,W13b-fe2-p,member,has_trial_material_history_,has_trial_history_,class:XfemLocal,code,matches checkpoint_type::has_trial_history,yes
+w13b-fe2b:141,W13b-fe2-p,member,has_committed_material_history_,has_commit_history_,class:XfemLocal,code,matches checkpoint_type::has_commit_history,yes
+w13b-fe2b:142,W13b-fe2-p,member,fd_settings_,fd_options_,class:XfemLocal,code,,yes
+w13b-fe2b:143,W13b-fe2-p,member,cached_fd_step_count_,cached_fd_step_,class:XfemLocal,code,,yes
+w13b-fe2b:144,W13b-fe2-p,member,has_cached_fd_response_,has_cached_fd_,class:XfemLocal,code,,yes
+w13b-fe2b:145,W13b-fe2-p,member,trial_material_history_,trial_history_,class:XfemLocal,code,matches checkpoint_type::trial_history,yes
+w13b-fe2b:146,W13b-fe2-p,member,committed_material_history_,committed_history_,class:XfemLocal,code,matches checkpoint_type::committed_history,yes
+w13b-fe2b:147,W13b-fe2-p,member,adaptive_transition_policy_,transitions_,class:XfemLocal,code,matches the accessor transitions(),yes
+w13b-fe2b:148,W13b-fe2-p,member,last_transition_control_,last_transition_,class:XfemLocal,code,matches the accessor last_transition(),yes
+w13b-fe2b:149,W13b-fe2-p,member,has_committed_control_,has_commit_control_,class:XfemLocal,code,,yes
+w13b-fe2b:150,W13b-fe2-p,member,vtk_output_configured_,output_configured_,class:XfemLocal,code,,yes
+w13b-fe2b:151,W13b-fe2-p,local,requested_crack_ratio,seed_ratio,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:152,W13b-fe2-p,local,audit,cut,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:153,W13b-fe2-p,local,parent_element_id,element_id,file:include/fall_n/fe2/XfemPatch.hh,code,file-scoped rename also renames the parameter of write_crack_records_vtu_; the array name string parent_element_id does not change,yes
+w13b-fe2b:154,W13b-fe2-p,member,has_sequence_record_for_plane_,is_recorded_,class:XfemPatch,code,,yes
+w13b-fe2b:155,W13b-fe2-p,member,append_plane_sequence_record_,record_plane_,class:XfemPatch,code,,yes
+w13b-fe2b:156,W13b-fe2-p,member,record_initial_crack_planes_,record_planes_,class:XfemPatch,code,,yes
+w13b-fe2b:157,W13b-fe2-p,local,summary,totals,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:158,W13b-fe2-p,member,write_observation_rebar_vtu_,write_bars_,class:XfemPatch,code,,yes
+w13b-fe2b:159,W13b-fe2-p,local,bond_slip_axial_arr,axial_slip_arr,file:include/fall_n/fe2/XfemPatch.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:160,W13b-fe2-p,local,bond_slip_transverse_arr,dowel_slip_arr,file:include/fall_n/fe2/XfemPatch.hh,code,vtkDoubleArray holder; the array name string written to the file does not change; dowel = transverse bar action,yes
+w13b-fe2b:161,W13b-fe2-p,local,bond_slip_vector_arr,slip_vector_arr,file:include/fall_n/fe2/XfemPatch.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:162,W13b-fe2-p,local,bond_force_axial_arr,axial_force_arr,file:include/fall_n/fe2/XfemPatch.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:163,W13b-fe2-p,local,bond_force_transverse_arr,dowel_force_arr,file:include/fall_n/fe2/XfemPatch.hh,code,vtkDoubleArray holder; the array name string written to the file does not change; dowel = transverse bar action,yes
+w13b-fe2b:164,W13b-fe2-p,local,bond_tangent_axial_arr,bond_tangent_arr,file:include/fall_n/fe2/XfemPatch.hh,code,vtkDoubleArray holder; the array name string written to the file does not change; the axial tangent is the only bond tangent written,yes
+w13b-fe2b:165,W13b-fe2-p,local,bond_slip_ratio_arr,slip_ratio_arr,file:include/fall_n/fe2/XfemPatch.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:166,W13b-fe2-p,local,bond_slip_valid_arr,slip_valid_arr,file:include/fall_n/fe2/XfemPatch.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:167,W13b-fe2-p,local,displacement_offset,u_offset,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:168,W13b-fe2-p,local,cover_to_center,center_depth,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:169,W13b-fe2-p,member,write_crack_records_vtu_,write_cracks_,class:XfemPatch,code,,yes
+w13b-fe2b:170,W13b-fe2-p,local,activation_step_arr,step_arr,file:include/fall_n/fe2/XfemPatch.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:171,W13b-fe2-p,local,activation_time_arr,time_arr,file:include/fall_n/fe2/XfemPatch.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:172,W13b-fe2-p,local,cohesive_traction_arr,traction_vec_arr,file:include/fall_n/fe2/XfemPatch.hh,code,vtkDoubleArray holder; the array name string written to the file does not change; traction_arr already holds cohesive_traction_proxy,yes
+w13b-fe2b:173,W13b-fe2-p,local,cohesive_traction,t_vec,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:174,W13b-fe2-p,member,automatic_multiplane_enabled_,can_activate_,class:XfemPatch,code,,yes
+w13b-fe2b:175,W13b-fe2-p,member,drop_inactive_seed_planes_,drop_inactive_seeds_,class:XfemPatch,code,,yes
+w13b-fe2b:176,W13b-fe2-p,member,is_duplicate_auto_plane_,is_duplicate_,class:XfemPatch,code,,yes
+w13b-fe2b:177,W13b-fe2-p,member,capture_nodal_component_state_,capture_state_,class:XfemPatch,code,,yes
+w13b-fe2b:178,W13b-fe2-p,member,plane_index_by_id_,plane_index_,class:XfemPatch,code,,yes
+w13b-fe2b:179,W13b-fe2-p,member,restore_nodal_component_state_,restore_dofs_,class:XfemPatch,code,,yes
+w13b-fe2b:180,W13b-fe2-p,local,old_values,prior_values,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:181,W13b-fe2-p,local,old_plane,prior_plane,file:include/fall_n/fe2/XfemPatch.hh,code,the loop variable new_plane next to it is not reported (the checker skips for-init declarations); rename it target_plane,yes
+w13b-fe2b:182,W13b-fe2-p,local,old_component,prior_component,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:183,W13b-fe2-p,local,new_component,target_component,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:184,W13b-fe2-p,member,restore_element_internal_state_,restore_elements_,class:XfemPatch,code,,yes
+w13b-fe2b:185,W13b-fe2-p,member,rebuild_model_with_planes_preserving_state_,rebuild_model_,class:XfemPatch,code,,yes
+w13b-fe2b:186,W13b-fe2-p,local,old_state,prior_state,file:include/fall_n/fe2/XfemPatch.hh,code,file-scoped rename also renames the parameter old_state of restore_dofs_ and restore_elements_,yes
+w13b-fe2b:187,W13b-fe2-p,local,saved_last_boundary,saved_sample,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:188,W13b-fe2-p,local,saved_pending_boundary,saved_target,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:189,W13b-fe2-p,local,saved_accepted_boundary,saved_accepted,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:190,W13b-fe2-p,local,saved_current_response,saved_current,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:191,W13b-fe2-p,local,saved_last_response,saved_response,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:192,W13b-fe2-p,local,saved_has_pending,had_pending,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:193,W13b-fe2-p,local,saved_has_accepted,had_accepted,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:194,W13b-fe2-p,member,maybe_activate_automatic_crack_plane_after_accepted_step_,try_activate_plane_,class:XfemPatch,code,public doc comments of activate_planes and XfemPatchOptions name it,yes
+w13b-fe2b:195,W13b-fe2-p,local,new_planes,rebuilt_planes,file:include/fall_n/fe2/XfemPatch.hh,code,file-scoped rename also renames the parameter of rebuild_model_,yes
+w13b-fe2b:196,W13b-fe2-p,local,new_index,added_index,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:197,W13b-fe2-p,member,to_prismatic_bias_location_,mesh_bias_end_,class:XfemPatch,code,,yes
+w13b-fe2b:198,W13b-fe2-p,member,adjusted_crack_z_ratio_for_mesh_,off_grid_ratio_,class:XfemPatch,code,public doc comments of XfemPatchOptions::crack_off_grid and initialize name it,yes
+w13b-fe2b:199,W13b-fe2-p,member,imposed_lateral_translation_x_,imposed_u_x_,class:XfemPatch,code,pairs with imposed_curvature_y_ and imposed_curvature_z_; public doc of PatchDownscaling names it,yes
+w13b-fe2b:200,W13b-fe2-p,local,flexural_stiffness,EI,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:201,W13b-fe2-p,member,elastic_section_axial_stiffness_,elastic_axial_,class:XfemPatch,code,,yes
+w13b-fe2b:202,W13b-fe2-p,member,elastic_section_flexural_stiffness_y_,elastic_flexural_y_,class:XfemPatch,code,,yes
+w13b-fe2b:203,W13b-fe2-p,member,elastic_section_flexural_stiffness_z_,elastic_flexural_z_,class:XfemPatch,code,,yes
+w13b-fe2b:204,W13b-fe2-p,member,secant_or_reference_stiffness_,secant_stiffness_,class:XfemPatch,code,,yes
+w13b-fe2b:205,W13b-fe2-p,member,make_reaction_section_response_,make_reaction_,class:XfemPatch,code,public doc of PatchHomogenization::reaction names it,yes
+w13b-fe2b:206,W13b-fe2-p,local,moment_y_mn_m,M_y,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:207,W13b-fe2-p,local,moment_z_mn_m,M_z,file:include/fall_n/fe2/XfemPatch.hh,code,,yes
+w13b-fe2b:208,W13b-fe2-p,member,make_linearized_section_response_,make_linearized_,class:XfemPatch,code,public doc of PatchHomogenization::elastic_proxy names it,yes
+w13b-fe2b:209,W13b-fe2-p,member,plane_sequence_records_,plane_records_,class:XfemPatch,code,matches the accessor plane_records() and checkpoint_type::plane_records,yes
+w13b-fe2b:210,W13b-fe2-p,member,effective_crack_z_over_l_,adjusted_crack_z_,class:XfemPatch,code,matches checkpoint_type::adjusted_crack_z,yes
+w13b-fe2b:211,W13b-fe2-p,member,effective_longitudinal_bias_power_,bias_power_,class:XfemPatch,code,matches checkpoint_type::bias_power,yes
+w13b-fe2b:212,W13b-fe2-p,member,effective_longitudinal_bias_location_,bias_end_,class:XfemPatch,code,matches checkpoint_type::bias_end,yes
+w13b-fe2b:213,W13b-fe2-p,member,effective_mesh_refinement_location_,refined_end_,class:XfemPatch,code,matches checkpoint_type::refined_end,yes
+w13b-fe2b:214,W13b-fe2-p,member,initialization_count_,num_initializations_,class:XfemPatch,code,matches num_initializations() and the checkpoint field,yes
+w13b-fe2b:215,W13b-fe2-p,member,has_pending_boundary_,has_pending_,class:XfemPatch,code,,yes
+w13b-fe2b:216,W13b-fe2-p,member,has_accepted_boundary_,has_accepted_,class:XfemPatch,code,,yes
+w13b-fe2b:217.1,W13b-fe2-p,tparam,ModelT,ModelType,file:include/fall_n/fe2/detail/FaceWriter.hh,code,"D24/N17: <Noun>Type for a root noun; fe2-local.tsv:47,127,251",yes
+w13b-fe2b:217.2,W13b-fe2-p,tparam,ModelT,ModelType,file:include/fall_n/fe2/detail/ReactionHomogenizer.hh,code,"D24/N17: <Noun>Type for a root noun; fe2-local.tsv:47,127,251",yes
+w13b-fe2b:217.3,W13b-fe2-p,tparam,ModelT,ModelType,file:include/fall_n/fe2/detail/StateOps.hh,code,"D24/N17: <Noun>Type for a root noun; fe2-local.tsv:47,127,251",yes
+w13b-fe2b:217.4,W13b-fe2-p,tparam,ModelT,ModelType,file:include/fall_n/fe2/detail/VtkWriter.hh,code,"D24/N17: <Noun>Type for a root noun; fe2-local.tsv:47,127,251",yes
+w13b-fe2b:218.1,W13b-fe2-p,tparam,SubModelT,DomainType,file:include/fall_n/fe2/detail/FaceWriter.hh,code,"interface option (fe2-local.tsv:47,127): drop the parameter, it is always LocalDomain; LocalDomain itself is not allowed as a parameter name",yes
+w13b-fe2b:218.2,W13b-fe2-p,tparam,SubModelT,DomainType,file:include/fall_n/fe2/detail/ReactionHomogenizer.hh,code,"interface option (fe2-local.tsv:47,127): drop the parameter, it is always LocalDomain; LocalDomain itself is not allowed as a parameter name",yes
+w13b-fe2b:219,W13b-fe2-p,member,rebuild_face_boundary_conditions_,rebuild_face_bc_,class:FaceWriter,code,,yes
+w13b-fe2b:230,W13b-fe2-p,member,CondensedAttemptResult,CondensedResult,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:231,W13b-fe2-p,member,diagnostics,report,class:CondensedAttemptResult,code,Diagnostics left the vocabulary (Report),yes
+w13b-fe2b:232,W13b-fe2-p,member,regularization_policy_,correction_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:233,W13b-fe2-p,member,tangent_validation_relative_tolerance_,check_rtol_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:234,W13b-fe2-p,member,tangent_validation_max_column_tolerance_,column_rtol_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:235,W13b-fe2-p,member,tangent_validation_norm_,check_norm_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:236,W13b-fe2-p,member,penalty_coupling_law_,bond_law_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:237,W13b-fe2-p,member,relative_generalized_dofs_,relative_dofs_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:238,W13b-fe2-p,member,adaptive_generalized_step_,adaptive_step_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:239,W13b-fe2-p,member,apply_generalized_perturbation_,apply_perturbation_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:240,W13b-fe2-p,member,restore_tangent_baseline_state_,restore_baseline_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:241,W13b-fe2-p,member,local_to_free,free_position,class:ConstraintPartition,code,,yes
+w13b-fe2b:242,W13b-fe2-p,member,local_to_constrained,constrained_position,class:ConstraintPartition,code,,yes
+w13b-fe2b:243,W13b-fe2-p,member,build_constraint_partition_,build_partition_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:244,W13b-fe2-p,member,build_max_face_transfer_,build_transfer_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:245,W13b-fe2-p,local,rotation_T,R_T,file:include/fall_n/fe2/detail/ReactionHomogenizer.hh,code,,yes
+w13b-fe2b:246,W13b-fe2-p,member,append_penalty_coupling_triplets_,append_tie_triplets_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:247,W13b-fe2-p,member,assemble_sparse_local_tangent_,assemble_K_T_,class:ReactionHomogenizer,code,N33 stiffness symbol,yes
+w13b-fe2b:248,W13b-fe2-p,local,tangent_before_regularization,prior_tangent,file:include/fall_n/fe2/detail/ReactionHomogenizer.hh,code,,yes
+w13b-fe2b:249,W13b-fe2-p,member,condensed_status_from_sparse_schur_,map_schur_status_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:250,W13b-fe2-p,member,compute_linearized_condensed_tangent_,compute_condensed_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:251,W13b-fe2-p,local,k_cc_times_t,K_ccT,file:include/fall_n/fe2/detail/ReactionHomogenizer.hh,code,,yes
+w13b-fe2b:252,W13b-fe2-p,local,k_fc_times_t,K_fcT,file:include/fall_n/fe2/detail/ReactionHomogenizer.hh,code,,yes
+w13b-fe2b:253,W13b-fe2-p,local,condensed_boundary,reactions,file:include/fall_n/fe2/detail/ReactionHomogenizer.hh,code,,yes
+w13b-fe2b:254,W13b-fe2-p,local,diagnostics,report,file:include/fall_n/fe2/detail/ReactionHomogenizer.hh,code,,yes
+w13b-fe2b:255,W13b-fe2-p,local,column_nontrivial,nontrivial,file:include/fall_n/fe2/detail/ReactionHomogenizer.hh,code,,yes
+w13b-fe2b:256,W13b-fe2-p,member,compute_adaptive_fd_tangent_,compute_fd_tangent_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:257,W13b-fe2-p,member,fd_validation_reference_available_,is_valid_reference_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:258,W13b-fe2-p,member,compute_validated_condensed_tangent_,compute_checked_,class:ReactionHomogenizer,code,,yes
+w13b-fe2b:259,W13b-fe2-p,local,reference_generalized_state,q_ref,file:include/fall_n/fe2/detail/ReactionHomogenizer.hh,code,,yes
+w13b-fe2b:260,W13b-fe2-p,local,accepted_by_tolerance,within_rtol,file:include/fall_n/fe2/detail/ReactionHomogenizer.hh,code,,yes
+w13b-fe2b:263,W13b-fe2-p,member,with_total_local_displacement_,with_total_u_,class:StateOps,code,,yes
+w13b-fe2b:265,W13b-fe2-p,member,write_crack_planes_vtu_,write_cracks_,class:VtkWriter,code,,yes
+w13b-fe2b:266,W13b-fe2-p,local,activation_step_arr,step_arr,file:include/fall_n/fe2/detail/VtkWriter.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:267,W13b-fe2-p,local,activation_time_arr,time_arr,file:include/fall_n/fe2/detail/VtkWriter.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:268,W13b-fe2-p,local,steel_stress_ratio_arr,stress_ratio_arr,file:include/fall_n/fe2/detail/VtkWriter.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:269,W13b-fe2-p,member,write_rebar_tubes_vtu_,write_tubes_,class:VtkWriter,code,write_rebar_vtu_ (not reported) can become write_rebar_,yes
+w13b-fe2b:270,W13b-fe2-p,local,bond_slip_samples,bond_samples,file:include/fall_n/fe2/detail/VtkWriter.hh,code,,yes
+w13b-fe2b:271,W13b-fe2-p,local,bond_slip_axial_arr,axial_slip_arr,file:include/fall_n/fe2/detail/VtkWriter.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:272,W13b-fe2-p,local,bond_slip_transverse_arr,dowel_slip_arr,file:include/fall_n/fe2/detail/VtkWriter.hh,code,vtkDoubleArray holder; the array name string written to the file does not change; dowel = transverse bar action,yes
+w13b-fe2b:273,W13b-fe2-p,local,bond_slip_vector_arr,slip_vector_arr,file:include/fall_n/fe2/detail/VtkWriter.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:274,W13b-fe2-p,local,bond_force_axial_arr,axial_force_arr,file:include/fall_n/fe2/detail/VtkWriter.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:275,W13b-fe2-p,local,bond_force_transverse_arr,dowel_force_arr,file:include/fall_n/fe2/detail/VtkWriter.hh,code,vtkDoubleArray holder; the array name string written to the file does not change; dowel = transverse bar action,yes
+w13b-fe2b:276,W13b-fe2-p,local,bond_tangent_axial_arr,bond_tangent_arr,file:include/fall_n/fe2/detail/VtkWriter.hh,code,vtkDoubleArray holder; the array name string written to the file does not change; the axial tangent is the only bond tangent written,yes
+w13b-fe2b:277,W13b-fe2-p,local,bond_tangent_ratio_arr,tangent_rel_arr,file:include/fall_n/fe2/detail/VtkWriter.hh,code,vtkDoubleArray holder; the array name string written to the file does not change; tangent_ratio is a local of the same function,yes
+w13b-fe2b:278,W13b-fe2-p,local,bond_effective_slip_reference_arr,slip_scale_arr,file:include/fall_n/fe2/detail/VtkWriter.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:279,W13b-fe2-p,local,bond_residual_stiffness_ratio_arr,residual_arr,file:include/fall_n/fe2/detail/VtkWriter.hh,code,vtkDoubleArray holder; the array name string written to the file does not change; residual_ratio_arr would exceed 16,yes
+w13b-fe2b:280,W13b-fe2-p,local,bond_adaptive_fraction_arr,weight_arr,file:include/fall_n/fe2/detail/VtkWriter.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:281,W13b-fe2-p,local,bond_slip_ratio_arr,slip_ratio_arr,file:include/fall_n/fe2/detail/VtkWriter.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:282,W13b-fe2-p,local,bond_slip_valid_arr,slip_valid_arr,file:include/fall_n/fe2/detail/VtkWriter.hh,code,vtkDoubleArray holder; the array name string written to the file does not change,yes
+w13b-fe2b:283,W13b-fe2-p,local,source_is_concrete,concrete_source,file:include/fall_n/fe2/history/Sample.hh,code,,yes
+w13b-fe2b:284,W13b-fe2-p,local,target_is_concrete,concrete_target,file:include/fall_n/fe2/history/Sample.hh,code,,yes
+w13b-fe2b:285,W13b-fe2-p,local,audit,comparison,file:include/fall_n/fe2/history/Sample.hh,code,,yes
+w13b-fe2a:131+1,W13b-fe2-p,member,failed_step_fraction,last_step,class:AdaptiveRampSolveStats,code,"field of the same token as the local failed_step_fraction, which the file row renames",yes
+w13b-fe2a:132+1,W13b-fe2-p,member,failed_substep_index,failed_substep,class:AdaptiveRampSolveStats,code,"field of the same token as the local failed_substep_index, which the file row renames",yes

@@ -20,10 +20,10 @@ namespace fall_n::fe2::detail {
 ///
 /// \tparam ModelT  model with dm() (a DM), prescribed() and displacement() (Vec of the DM's
 ///                 local layout), commit(Vec) and revert(), as fall_n::Model
-template <typename ModelT>
+template <typename ModelType>
 class StateOps {
     /// Model whose state the operations change; not owned, may be null.
-    ModelT* model_{nullptr};
+    ModelType* model_{nullptr};
     /// Global solver vector of the free displacements [L]; not owned, may be null.
     Vec displacement_{nullptr};
 
@@ -34,7 +34,7 @@ class StateOps {
     ///
     /// \tparam Fn  callable with the signature void(Vec)
     template <typename Fn>
-    void with_total_local_displacement_(Fn&& fn) const
+    void with_total_u_(Fn&& fn) const
     {
         if (!model_ || !displacement_) {
             return;
@@ -61,7 +61,7 @@ public:
     ///
     /// \param model         local model, not owned; must outlive the object
     /// \param displacement  global solver vector of the free displacements, not owned
-    StateOps(ModelT* model, Vec displacement) noexcept
+    StateOps(ModelType* model, Vec displacement) noexcept
         : model_{model}
         , displacement_{displacement}
     {}
@@ -71,7 +71,7 @@ public:
     /// The material histories do not change. Does nothing without a model or solver vector.
     void sync() const
     {
-        with_total_local_displacement_([&](Vec u_local) {
+        with_total_u_([&](Vec u_local) {
             VecCopy(u_local, model_->displacement());
         });
     }
@@ -83,7 +83,7 @@ public:
     /// call it only for an accepted step. Does nothing without a model or solver vector.
     void commit() const
     {
-        with_total_local_displacement_([&](Vec u_local) {
+        with_total_u_([&](Vec u_local) {
             model_->commit(u_local);
             VecCopy(u_local, model_->displacement());
         });

@@ -143,7 +143,7 @@ class VtkWriter {
     /// \param cracks             crack records with positions (CrackReport::collect)
     /// \param min_crack_opening  visibility threshold, unit of the openings
     /// \param visible_only       true to skip the cracks that are not visible
-    void write_crack_planes_vtu_(const std::string& filename,
+    void write_cracks_(const std::string& filename,
                                  const LocalDomain& sub,
                                  const std::vector<mat::CrackRecord>& cracks,
                                  double min_crack_opening,
@@ -186,13 +186,13 @@ class VtkWriter {
         sequence_id_arr->SetName("crack_sequence_id");
         sequence_id_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> activation_step_arr;
-        activation_step_arr->SetName("crack_activation_step");
-        activation_step_arr->SetNumberOfComponents(1);
+        vtkNew<vtkDoubleArray> step_arr;
+        step_arr->SetName("crack_activation_step");
+        step_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> activation_time_arr;
-        activation_time_arr->SetName("crack_activation_time");
-        activation_time_arr->SetNumberOfComponents(1);
+        vtkNew<vtkDoubleArray> time_arr;
+        time_arr->SetName("crack_activation_time");
+        time_arr->SetNumberOfComponents(1);
 
         auto source_arr = io::vtk::make_code_array("crack_source");
 
@@ -267,9 +267,9 @@ class VtkWriter {
                 plane_id_arr->InsertNextValue(static_cast<double>(plane_id));
                 sequence_id_arr->InsertNextValue(
                     static_cast<double>(sequence_id));
-                activation_step_arr->InsertNextValue(
+                step_arr->InsertNextValue(
                     static_cast<double>(activation_step));
-                activation_time_arr->InsertNextValue(activation_time);
+                time_arr->InsertNextValue(activation_time);
                 source_arr->InsertNextValue(source_id);
                 site_arr->InsertNextValue(static_cast<double>(site_id_));
                 parent_arr->InsertNextValue(
@@ -320,8 +320,8 @@ class VtkWriter {
         grid->GetCellData()->AddArray(state_arr);
         grid->GetCellData()->AddArray(plane_id_arr);
         grid->GetCellData()->AddArray(sequence_id_arr);
-        grid->GetCellData()->AddArray(activation_step_arr);
-        grid->GetCellData()->AddArray(activation_time_arr);
+        grid->GetCellData()->AddArray(step_arr);
+        grid->GetCellData()->AddArray(time_arr);
         grid->GetCellData()->AddArray(source_arr);
         grid->GetCellData()->AddArray(site_arr);
         grid->GetCellData()->AddArray(parent_arr);
@@ -356,9 +356,9 @@ class VtkWriter {
     /// \pre the bar cells are stored bar by bar, sub.grid.num_cells_z cells per bar, so that
     ///      cell k of the range belongs to bar k / num_cells_z, and rebar_areas has one entry
     ///      per bar (not checked)
-    template <typename ModelT>
+    template <typename ModelType>
     void write_rebar_vtu_(const std::string& filename,
-                          ModelT& model,
+                          ModelType& model,
                           Vec displacement,
                           const LocalDomain& sub) const
     {
@@ -402,9 +402,9 @@ class VtkWriter {
         strain_arr->SetNumberOfComponents(1);
 
         // |σ| / 420, see the deviation at its computation.
-        vtkNew<vtkDoubleArray> steel_stress_ratio_arr;
-        steel_stress_ratio_arr->SetName("steel_stress_ratio");
-        steel_stress_ratio_arr->SetNumberOfComponents(1);
+        vtkNew<vtkDoubleArray> stress_ratio_arr;
+        stress_ratio_arr->SetName("steel_stress_ratio");
+        stress_ratio_arr->SetNumberOfComponents(1);
 
         vtkNew<vtkDoubleArray> bar_id_arr;
         bar_id_arr->SetName("bar_id");
@@ -470,7 +470,7 @@ class VtkWriter {
             // so it divides by a fixed 420, the nominal yield stress in MPa of Grade 420 bars.
             // The ratio is a yield ratio only for f_y = 420 MPa with stresses in MPa.
             constexpr double fy = 420.0;
-            steel_stress_ratio_arr->InsertNextValue(
+            stress_ratio_arr->InsertNextValue(
                 std::abs(axial_sigma) / std::max(1.0, fy));
             bar_id_arr->InsertNextValue(
                 static_cast<double>(bar_idx / static_cast<std::size_t>(nz)));
@@ -489,7 +489,7 @@ class VtkWriter {
             grid->GetCellData()->AddArray(area_arr);
             grid->GetCellData()->AddArray(tube_rad_arr);
             grid->GetCellData()->AddArray(strain_arr);
-            grid->GetCellData()->AddArray(steel_stress_ratio_arr);
+            grid->GetCellData()->AddArray(stress_ratio_arr);
             grid->GetCellData()->AddArray(bar_id_arr);
         }
         io::vtk::add_schema(grid->GetFieldData(),
@@ -525,9 +525,9 @@ class VtkWriter {
     /// \param penalty_alpha      penalty stiffness α of the ties [F/L]
     /// \param penalty_law        bond law of the ties
     /// \pre as write_rebar_vtu_
-    template <typename ModelT>
-    void write_rebar_tubes_vtu_(const std::string& filename,
-                                ModelT& model,
+    template <typename ModelType>
+    void write_tubes_(const std::string& filename,
+                                ModelType& model,
                                 Vec displacement,
                                 const LocalDomain& sub,
                                 const std::vector<rc::Tie>*
@@ -554,7 +554,7 @@ class VtkWriter {
 
         PetscSection local_section = nullptr;
         DMGetLocalSection(dm, &local_section);
-        std::map<PetscInt, BondSample> bond_slip_samples;
+        std::map<PetscInt, BondSample> bond_samples;
         if (penalty_couplings && local_section) {
             for (const auto& pc : *penalty_couplings) {
                 const auto gap =
@@ -569,15 +569,15 @@ class VtkWriter {
                     sample.force[d] = response.force;
                     sample.tangent[d] = response.tangent;
                 }
-                bond_slip_samples[pc.bar_id] = sample;
+                bond_samples[pc.bar_id] = sample;
             }
         }
 
         // Bond sample of the node at a DMPlex point; invalid when no tie has that bar node.
         const auto node_bond_slip_sample =
             [&](PetscInt sieve_point) -> BondSample {
-            const auto it = bond_slip_samples.find(sieve_point);
-            if (it == bond_slip_samples.end()) {
+            const auto it = bond_samples.find(sieve_point);
+            if (it == bond_samples.end()) {
                 return {};
             }
             return it->second;
@@ -634,9 +634,9 @@ class VtkWriter {
         strain_arr->SetNumberOfComponents(1);
 
         // |σ| / 420, with the deviation stated in write_rebar_vtu_.
-        vtkNew<vtkDoubleArray> steel_stress_ratio_arr;
-        steel_stress_ratio_arr->SetName("steel_stress_ratio");
-        steel_stress_ratio_arr->SetNumberOfComponents(1);
+        vtkNew<vtkDoubleArray> stress_ratio_arr;
+        stress_ratio_arr->SetName("steel_stress_ratio");
+        stress_ratio_arr->SetNumberOfComponents(1);
 
         vtkNew<vtkDoubleArray> bar_id_arr;
         bar_id_arr->SetName("bar_id");
@@ -646,59 +646,59 @@ class VtkWriter {
         bond_slip_arr->SetName("bond_slip");
         bond_slip_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> bond_slip_axial_arr;
-        bond_slip_axial_arr->SetName("bond_slip_axial");
-        bond_slip_axial_arr->SetNumberOfComponents(1);
+        vtkNew<vtkDoubleArray> axial_slip_arr;
+        axial_slip_arr->SetName("bond_slip_axial");
+        axial_slip_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> bond_slip_transverse_arr;
-        bond_slip_transverse_arr->SetName("bond_slip_transverse");
-        bond_slip_transverse_arr->SetNumberOfComponents(1);
+        vtkNew<vtkDoubleArray> dowel_slip_arr;
+        dowel_slip_arr->SetName("bond_slip_transverse");
+        dowel_slip_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> bond_slip_vector_arr;
-        bond_slip_vector_arr->SetName("bond_slip_vector");
-        bond_slip_vector_arr->SetNumberOfComponents(3);
+        vtkNew<vtkDoubleArray> slip_vector_arr;
+        slip_vector_arr->SetName("bond_slip_vector");
+        slip_vector_arr->SetNumberOfComponents(3);
 
         vtkNew<vtkDoubleArray> bond_force_arr;
         bond_force_arr->SetName("bond_force");
         bond_force_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> bond_force_axial_arr;
-        bond_force_axial_arr->SetName("bond_force_axial");
-        bond_force_axial_arr->SetNumberOfComponents(1);
+        vtkNew<vtkDoubleArray> axial_force_arr;
+        axial_force_arr->SetName("bond_force_axial");
+        axial_force_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> bond_force_transverse_arr;
-        bond_force_transverse_arr->SetName("bond_force_transverse");
-        bond_force_transverse_arr->SetNumberOfComponents(1);
+        vtkNew<vtkDoubleArray> dowel_force_arr;
+        dowel_force_arr->SetName("bond_force_transverse");
+        dowel_force_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> bond_tangent_axial_arr;
-        bond_tangent_axial_arr->SetName("bond_tangent_axial");
-        bond_tangent_axial_arr->SetNumberOfComponents(1);
+        vtkNew<vtkDoubleArray> bond_tangent_arr;
+        bond_tangent_arr->SetName("bond_tangent_axial");
+        bond_tangent_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> bond_tangent_ratio_arr;
-        bond_tangent_ratio_arr->SetName("bond_tangent_ratio");
-        bond_tangent_ratio_arr->SetNumberOfComponents(1);
+        vtkNew<vtkDoubleArray> tangent_rel_arr;
+        tangent_rel_arr->SetName("bond_tangent_ratio");
+        tangent_rel_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> bond_effective_slip_reference_arr;
-        bond_effective_slip_reference_arr->SetName(
+        vtkNew<vtkDoubleArray> slip_scale_arr;
+        slip_scale_arr->SetName(
             "bond_effective_slip_reference");
-        bond_effective_slip_reference_arr->SetNumberOfComponents(1);
+        slip_scale_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> bond_residual_stiffness_ratio_arr;
-        bond_residual_stiffness_ratio_arr->SetName(
+        vtkNew<vtkDoubleArray> residual_arr;
+        residual_arr->SetName(
             "bond_residual_stiffness_ratio");
-        bond_residual_stiffness_ratio_arr->SetNumberOfComponents(1);
+        residual_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> bond_adaptive_fraction_arr;
-        bond_adaptive_fraction_arr->SetName("bond_adaptive_fraction");
-        bond_adaptive_fraction_arr->SetNumberOfComponents(1);
+        vtkNew<vtkDoubleArray> weight_arr;
+        weight_arr->SetName("bond_adaptive_fraction");
+        weight_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> bond_slip_ratio_arr;
-        bond_slip_ratio_arr->SetName("bond_slip_ratio");
-        bond_slip_ratio_arr->SetNumberOfComponents(1);
+        vtkNew<vtkDoubleArray> slip_ratio_arr;
+        slip_ratio_arr->SetName("bond_slip_ratio");
+        slip_ratio_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> bond_slip_valid_arr;
-        bond_slip_valid_arr->SetName("bond_slip_valid");
-        bond_slip_valid_arr->SetNumberOfComponents(1);
+        vtkNew<vtkDoubleArray> slip_valid_arr;
+        slip_valid_arr->SetName("bond_slip_valid");
+        slip_valid_arr->SetNumberOfComponents(1);
 
         // Appends the ten faces of the tube of one segment and their cell data.
         auto insert_tube_segment =
@@ -773,29 +773,29 @@ class VtkWriter {
                 strain_arr->InsertNextValue(axial_eps);
                 // Fixed 420 instead of f_y of the bar law, as in write_rebar_vtu_.
                 constexpr double fy = 420.0;
-                steel_stress_ratio_arr->InsertNextValue(
+                stress_ratio_arr->InsertNextValue(
                     std::abs(axial_sigma) / std::max(1.0, fy));
                 bar_id_arr->InsertNextValue(bar_id);
                 bond_slip_arr->InsertNextValue(slip_norm);
-                bond_slip_axial_arr->InsertNextValue(axial_slip);
-                bond_slip_transverse_arr->InsertNextValue(transverse_slip);
-                bond_slip_vector_arr->InsertNextTuple3(
+                axial_slip_arr->InsertNextValue(axial_slip);
+                dowel_slip_arr->InsertNextValue(transverse_slip);
+                slip_vector_arr->InsertNextTuple3(
                     bond_slip.slip.x(),
                     bond_slip.slip.y(),
                     bond_slip.slip.z());
                 bond_force_arr->InsertNextValue(force_norm);
-                bond_force_axial_arr->InsertNextValue(axial_force);
-                bond_force_transverse_arr->InsertNextValue(transverse_force);
-                bond_tangent_axial_arr->InsertNextValue(axial_tangent);
-                bond_tangent_ratio_arr->InsertNextValue(tangent_ratio);
-                bond_effective_slip_reference_arr->InsertNextValue(
+                axial_force_arr->InsertNextValue(axial_force);
+                dowel_force_arr->InsertNextValue(transverse_force);
+                bond_tangent_arr->InsertNextValue(axial_tangent);
+                tangent_rel_arr->InsertNextValue(tangent_ratio);
+                slip_scale_arr->InsertNextValue(
                     effective_bond.slip_scale);
-                bond_residual_stiffness_ratio_arr->InsertNextValue(
+                residual_arr->InsertNextValue(
                     effective_bond.residual_ratio);
-                bond_adaptive_fraction_arr->InsertNextValue(
+                weight_arr->InsertNextValue(
                     effective_bond.weight);
-                bond_slip_ratio_arr->InsertNextValue(slip_ratio);
-                bond_slip_valid_arr->InsertNextValue(
+                slip_ratio_arr->InsertNextValue(slip_ratio);
+                slip_valid_arr->InsertNextValue(
                     bond_slip.valid ? 1.0 : 0.0);
             }
         };
@@ -880,24 +880,24 @@ class VtkWriter {
             grid->GetCellData()->AddArray(area_arr);
             grid->GetCellData()->AddArray(tube_rad_arr);
             grid->GetCellData()->AddArray(strain_arr);
-            grid->GetCellData()->AddArray(steel_stress_ratio_arr);
+            grid->GetCellData()->AddArray(stress_ratio_arr);
             grid->GetCellData()->AddArray(bar_id_arr);
             grid->GetCellData()->AddArray(bond_slip_arr);
-            grid->GetCellData()->AddArray(bond_slip_axial_arr);
-            grid->GetCellData()->AddArray(bond_slip_transverse_arr);
-            grid->GetCellData()->AddArray(bond_slip_vector_arr);
+            grid->GetCellData()->AddArray(axial_slip_arr);
+            grid->GetCellData()->AddArray(dowel_slip_arr);
+            grid->GetCellData()->AddArray(slip_vector_arr);
             grid->GetCellData()->AddArray(bond_force_arr);
-            grid->GetCellData()->AddArray(bond_force_axial_arr);
-            grid->GetCellData()->AddArray(bond_force_transverse_arr);
-            grid->GetCellData()->AddArray(bond_tangent_axial_arr);
-            grid->GetCellData()->AddArray(bond_tangent_ratio_arr);
+            grid->GetCellData()->AddArray(axial_force_arr);
+            grid->GetCellData()->AddArray(dowel_force_arr);
+            grid->GetCellData()->AddArray(bond_tangent_arr);
+            grid->GetCellData()->AddArray(tangent_rel_arr);
             grid->GetCellData()->AddArray(
-                bond_effective_slip_reference_arr);
+                slip_scale_arr);
             grid->GetCellData()->AddArray(
-                bond_residual_stiffness_ratio_arr);
-            grid->GetCellData()->AddArray(bond_adaptive_fraction_arr);
-            grid->GetCellData()->AddArray(bond_slip_ratio_arr);
-            grid->GetCellData()->AddArray(bond_slip_valid_arr);
+                residual_arr);
+            grid->GetCellData()->AddArray(weight_arr);
+            grid->GetCellData()->AddArray(slip_ratio_arr);
+            grid->GetCellData()->AddArray(slip_valid_arr);
         }
         io::vtk::add_schema(grid->GetFieldData(),
                                 io::vtk::local_schema_id);
@@ -1044,10 +1044,10 @@ public:
     /// \param penalty_law        bond law of the ties
     /// \pre the writer was built with an output directory (not checked; a default writer
     ///      writes under `/nlsub_0_step_<n>` and registers nothing)
-    template <typename ModelT>
+    template <typename ModelType>
     void write_snapshot(double time,
                         int step_count,
-                        ModelT& model,
+                        ModelType& model,
                         Vec displacement,
                         const LocalDomain& sub,
                         const std::array<double, 3>& local_ex,
@@ -1122,14 +1122,14 @@ public:
                 crack_filter_mode_ == io::vtk::CrackFilter::visible ||
                 crack_filter_mode_ == io::vtk::CrackFilter::both;
             if (write_raw) {
-                write_crack_planes_vtu_(prefix + "_cracks.vtu",
+                write_cracks_(prefix + "_cracks.vtu",
                                         sub,
                                         cracks,
                                         min_crack_opening,
                                         false);
             }
             if (write_visible) {
-                write_crack_planes_vtu_(prefix + "_cracks_visible.vtu",
+                write_cracks_(prefix + "_cracks_visible.vtu",
                                         sub,
                                         cracks,
                                         min_crack_opening,
@@ -1148,7 +1148,7 @@ public:
 
         if (profile_ != io::vtk::OutputLevel::minimal && sub.has_rebar()) {
             write_rebar_vtu_(prefix + "_rebar.vtu", model, displacement, sub);
-            write_rebar_tubes_vtu_(
+            write_tubes_(
                 prefix + "_rebar_tubes.vtu",
                 model,
                 displacement,
