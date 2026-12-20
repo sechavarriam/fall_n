@@ -87,7 +87,7 @@ jobs:
         run: python tools/lint/no_direct_print.py
 
       - name: Naming rules (report)
-        run: python tools/naming/check.py --paths include tests examples
+        run: python tools/naming/check.py --paths include tests examples --strict
 
       # Any finding fails the job; the vendored tests/support/doctest.h is not read.
       - name: Comment rules (strict)
