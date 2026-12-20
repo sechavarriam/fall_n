@@ -15,6 +15,6 @@ fall_n/mat/LinearElastic3D.hh         print_constitutive_parameters
 fall_n/mat/MenegottoPinto.hh          print_constitutive_parameters
 fall_n/mat/Plasticity.hh              print_constitutive_parameters
 fall_n/mat/detail/LinearElastic.hh    print_constitutive_parameters
-fall_n/solve/AnalysisDirector.hh      print_summary
-fall_n/util/Timer.hh                  print_summary
+fall_n/solve/AnalysisDirector.hh      print_table
+fall_n/util/Timer.hh                  print_table
 fall_n/util/Timer.hh                  print_statistics
