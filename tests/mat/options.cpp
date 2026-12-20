@@ -137,8 +137,8 @@ TEST_CASE("CrackBandParameters and CyclicCrackBand3DOptions defaults are those o
     const auto cyclic_tangent = cyclic.tangent(shear, {});
     CHECK(cyclic_tangent(3, 3) == 12500.0);
     CHECK(cyclic.options() == fall_n::mat::CyclicCrackBand3DOptions{});
-    CHECK(cyclic.residual_shear_stiffness_ratio() == 0.20);
-    CHECK(cyclic.large_opening_residual_shear_stiffness_ratio() == 0.20);
+    CHECK(cyclic.shear_retention().residual_ratio == 0.20);
+    CHECK(cyclic.shear_retention().large_opening_ratio == 0.20);
 
     // a field out of its range is ignored and keeps the default
     const fall_n::mat::CyclicCrackBand3D ignored{

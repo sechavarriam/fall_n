@@ -632,13 +632,6 @@ private:
         return shear;
     }
 
-    /// Shear retention of the crack, as stored, with the stirrup floor and the strut shield.
-    [[nodiscard]] ShearRetention
-    shear_retention() const noexcept
-    {
-        return shear_;
-    }
-
     /// Whether the crack normal follows the largest principal strain direction.
     ///
     /// It does when ε_I > 0 or no crack exists; otherwise the stored normal stays.
@@ -1030,23 +1023,11 @@ public:
         return eps_c0_;
     }
 
-    /// Residual compressive strength as a fraction r_c of f'c [-].
-    [[nodiscard]] double residual_compressive_strength_ratio() const noexcept
+    /// Shear retention of the crack, as stored: β₀ (residual_ratio), β_∞ (large_opening_ratio),
+    /// the opening over which it decays, the stirrup floor and the strut shield.
+    [[nodiscard]] ShearRetention shear_retention() const noexcept
     {
-        return residual_strength_;
-    }
-
-    /// Shear retention β₀ of the crack at zero opening [-].
-    [[nodiscard]] double residual_shear_stiffness_ratio() const noexcept
-    {
-        return shear_.residual_ratio;
-    }
-
-    /// Shear retention β_∞ of the crack at large opening [-].
-    [[nodiscard]] double large_opening_residual_shear_stiffness_ratio()
-        const noexcept
-    {
-        return shear_.large_opening_ratio;
+        return shear_;
     }
 
     /// Crack opening w = max(κ − ε_cr, 0) h of a committed state [L].
@@ -1073,12 +1054,6 @@ public:
                  .damage = alpha.damage,
                  .cracking_strain = crack_onset_strain()}),
             1.0 - alpha.damage);
-    }
-
-    /// Opening strain over which the retention decays from β₀ to β_∞ [-].
-    [[nodiscard]] double shear_retention_decay_strain() const noexcept
-    {
-        return shear_.opening_decay_strain;
     }
 
     /// Slope Z of the descending compression branch [-].

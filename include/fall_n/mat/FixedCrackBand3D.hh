@@ -400,13 +400,6 @@ private:
                compression_stress(strain_component);
     }
 
-    /// Shear retention of a crack, as stored.
-    [[nodiscard]] ShearRetention
-    shear_retention() const noexcept
-    {
-        return shear_;
-    }
-
     /// Shear retention floor β of one axis from the crack shear transfer law [-].
     ///
     /// \param kappa          largest normal strain κ of the axis; the opening is κ − ε_cr [-]
@@ -812,17 +805,11 @@ public:
         return eps_c0_;
     }
 
-    /// Shear retention β₀ of a crack at zero opening [-].
-    [[nodiscard]] double residual_shear_stiffness_ratio() const noexcept
+    /// Shear retention of a crack, as stored: β₀ (residual_ratio), β_∞ (large_opening_ratio),
+    /// the opening over which it decays, the stirrup floor and the strut shield.
+    [[nodiscard]] ShearRetention shear_retention() const noexcept
     {
-        return shear_.residual_ratio;
-    }
-
-    /// Shear retention β_∞ of a crack at large opening [-].
-    [[nodiscard]] double large_opening_residual_shear_stiffness_ratio()
-        const noexcept
-    {
-        return shear_.large_opening_ratio;
+        return shear_;
     }
 
     /// Slope Z of the descending compression branch [-].

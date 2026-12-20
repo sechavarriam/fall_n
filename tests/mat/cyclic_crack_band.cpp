@@ -110,7 +110,7 @@ TEST_CASE("tension cracks, unloads with degraded stiffness and closes in compres
     // Objective equivalent crack opening and active retained shear fraction.
     CHECK(concrete.crack_opening(alpha) > 0.09);
     CHECK(concrete.shear_ratio(alpha) >=
-          concrete.residual_shear_stiffness_ratio());
+          concrete.shear_retention().residual_ratio);
 
     // Damage is irreversible and the unloading stiffness stays degraded.
     const double committed_damage = alpha.damage;
@@ -212,8 +212,8 @@ TEST_CASE("open-crack shear retention decays with crack opening") {
         degrading_shear.tangent(large_opening, {});
 
     // The large-opening shear floor lies below the residual ratio.
-    CHECK(degrading_shear.large_opening_residual_shear_stiffness_ratio() <
-          degrading_shear.residual_shear_stiffness_ratio());
+    CHECK(degrading_shear.shear_retention().large_opening_ratio <
+          degrading_shear.shear_retention().residual_ratio);
     CHECK(large_tangent(3, 3) < small_tangent(3, 3));
 }
 
