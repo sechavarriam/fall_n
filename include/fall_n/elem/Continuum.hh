@@ -11,7 +11,6 @@
 #include <array>
 #include <format>
 #include <span>
-#include <stdexcept>
 #include <vector>
 
 #ifdef __clang__
@@ -24,6 +23,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
@@ -121,7 +121,7 @@ class Continuum
 
   /// Fills dof_indices_ with the first ndof DOF indices of every node, in node order.
   ///
-  /// \throws std::runtime_error  when a node has fewer than ndof DOFs
+  /// \throws fall_n::Error of kind usage when a node has fewer than ndof DOFs
   void collect_dof_indices() const {
       const auto total = ndof * num_nodes();
       dof_indices_.clear();
@@ -129,8 +129,9 @@ class Continuum
       for (std::size_t i = 0; i < num_nodes(); ++i) {
           const auto node_dofs = geometry_->node(i).dofs();
           if (node_dofs.size() < ndof) {
-              throw std::runtime_error(
-                  "ContinuumElement found a node with fewer standard displacement DOFs than required.");
+              throw Error{ErrorKind::usage,
+                  "fall_n::elem::Continuum: found a node with fewer standard displacement DOFs "
+                  "than required."};
           }
 
           // A node may carry extra family-specific unknowns, e.g. shifted
@@ -223,12 +224,13 @@ public:
   /// Element displacements for reported_stress: extracted from `u_local` when the policy
   /// reads them, empty otherwise.
   ///
-  /// \throws std::invalid_argument  when the policy needs them and `u_local` is null
+  /// \throws fall_n::Error of kind usage when the policy needs them and `u_local` is null
   [[nodiscard]] Eigen::VectorXd reported_stress_input(Vec u_local) const {
       if constexpr (needs_displacement) {
           if (u_local == nullptr)
-              throw std::invalid_argument(
-                  "ContinuumElement: the updated Lagrangian stress needs the displacement vector");
+              throw Error{ErrorKind::usage,
+                  "fall_n::elem::Continuum::reported_stress_input: the updated Lagrangian stress "
+                  "needs the displacement vector"};
           return gather(u_local);
       } else {
           return {};
@@ -285,16 +287,16 @@ public:
   /// Binds material point g to integration point g of the cell, for every g; the constructor
   /// with a material calls it.
   ///
-  /// \throws std::logic_error when the element has more material points than the cell has
-  ///         integration points, as before the cell places them (Domain::build or
+  /// \throws fall_n::Error of kind usage when the element has more material points than the cell
+  ///         has integration points, as before the cell places them (Domain::build or
   ///         Domain::setup_integration_points)
   constexpr inline auto bind_points(){
     auto& points = geometry_->integration_points();
     if (material_points_.size() > points.size()) {
-      throw std::logic_error(std::format(
+      throw Error{ErrorKind::usage, std::format(
           "fall_n::elem::Continuum::bind_points: the cell has {} integration points for {} "
           "material points; place them first with Domain::build() or "
-          "Domain::setup_integration_points()", points.size(), material_points_.size()));
+          "Domain::setup_integration_points()", points.size(), material_points_.size())};
     }
     std::size_t count{0};
     for (auto &point : material_points_){
@@ -606,7 +608,7 @@ public:
   ///
   /// \param gp     integration point index, 0-based; gp < num_points() (not checked)
   /// \param state  reference to an object of the law's state_type, not owned
-  /// \throws std::runtime_error  when the law has no injection route
+  /// \throws fall_n::Error of kind unsupported when the law has no injection route
   void set_state(std::size_t gp, fall_n::mat::StateRef state) {
       material_points_[gp].set_state(state);
   }
@@ -615,7 +617,7 @@ public:
   ///
   /// \param states  one state reference per integration point, in rule order, not owned;
   ///                states.size() ≥ num_points() (not checked)
-  /// \throws std::runtime_error  when a law has no injection route
+  /// \throws fall_n::Error of kind unsupported when a law has no injection route
   void set_state(const std::vector<fall_n::mat::StateRef>& states) {
       for (std::size_t gp = 0; gp < material_points_.size(); ++gp) {
           material_points_[gp].set_state(states[gp]);
@@ -706,7 +708,7 @@ public:
   ///
   /// \param geometry  cell of the element, not owned; it must outlive the element
   /// \param material  material copied into every material point
-  /// \throws std::logic_error when the cell has not placed its integration points
+  /// \throws fall_n::Error of kind usage when the cell has not placed its integration points
   ///         (bind_points)
   Continuum(fall_n::mesh::Cell<dim> *geometry, material_type material) : geometry_{geometry}{
     const auto n_gp = geometry_->num_points();

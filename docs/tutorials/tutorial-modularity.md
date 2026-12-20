@@ -199,9 +199,9 @@ like; the tests do.
 
 ::: warning
 The family is free, the point *count* is not. `TimoshenkoBeamN<N>` requires
-exactly $N-1$ axis points and its constructor throws
-`std::invalid_argument{"TimoshenkoBeamN: geometry quadrature must use exactly
-N-1 integration points."}` otherwise —
+exactly $N-1$ axis points and its constructor throws a `fall_n::Error` of kind
+`usage` with the message "fall_n::elem::TimoshenkoBeam: geometry quadrature must
+use exactly N-1 integration points." otherwise —
 `test_quadrature_contract_N2` in `tests/test_timoshenko_beam_n.cpp`
 deliberately builds a 2-node beam on a 2-point rule to prove it. The family
 is a type (checked at compile time). The count is data held by

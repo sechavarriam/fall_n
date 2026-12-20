@@ -2,10 +2,10 @@
 
 #include <cmath>
 #include <numbers>
-#include <stdexcept>
 
 #include <Eigen/Dense>
 
+#include "check.hh"
 #include "doctest.h"
 
 // Headers of the beam elements, their cells, sections and quadrature rules.
@@ -470,7 +470,8 @@ TEST_CASE("N=2 element rejects a quadrature with the wrong point count") {
         .kz = 5.0 / 6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
-    CHECK_THROWS_AS(static_cast<void>(fall_n::elem::TimoshenkoBeam<2>{&geom, mat}), std::invalid_argument);
+    CHECK_THROWS_KIND(static_cast<void>(fall_n::elem::TimoshenkoBeam<2>{&geom, mat}),
+                      fall_n::ErrorKind::usage);
 }
 
 // ============================================================================

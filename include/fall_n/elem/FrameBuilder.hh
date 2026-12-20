@@ -6,12 +6,12 @@
 /// material and a shell element on every cell of a group registered with a shell material.
 
 #include <map>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include <fall_n/Error.hh>
 #include <fall_n/Domain.hh>
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/Shell.hh>
@@ -101,8 +101,8 @@ public:
     ///                          is appended, as a pointer into domain (not owned), for surface
     ///                          loads or output
     /// \return the elements, in cell order
-    /// \throws std::runtime_error when the group of a cell has no material in either map; a cell
-    ///         without a group has the empty name, which is normally not registered
+    /// \throws fall_n::Error of kind input when the group of a cell has no material in either map;
+    ///         a cell without a group has the empty name, which is normally not registered
     container_type build_elements(
         Domain<3>& domain,
         std::vector<const mesh::Cell<3>*>* shell_geometries = nullptr) const
@@ -126,9 +126,9 @@ public:
                     shell_geometries->push_back(&geom);
             }
             else {
-                throw std::runtime_error(
-                    "StructuralModelBuilder: no material registered for "
-                    "physical group '" + group + "'.");
+                throw Error{ErrorKind::input,
+                    "fall_n::elem::FrameBuilder: no material registered for "
+                    "physical group '" + group + "'."};
             }
         }
 

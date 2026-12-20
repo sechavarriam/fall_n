@@ -124,8 +124,9 @@ class MaterialPoint{
         /// for the transfer of state between scales (FE²).
         ///
         /// \param state  reference to an object of the law's state_type, not owned
-        /// \throws std::runtime_error  when the law has no injection route or state refers to
-        ///                             another type; can_set_state() tells beforehand
+        /// \throws fall_n::Error of kind unsupported when the law has no injection route, and
+        ///         of kind usage when state refers to another type; can_set_state() tells
+        ///         beforehand
         void set_state(fall_n::mat::StateRef state) {
             material_.set_state(state);
         }

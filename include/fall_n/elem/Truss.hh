@@ -18,6 +18,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/FiniteElement.hh>
@@ -119,23 +120,23 @@ private:
     /// Checks the cell: present, of topological dimension 1, with NNodes nodes and at least
     /// one integration point.
     ///
-    /// \throws std::invalid_argument  when a check fails
+    /// \throws fall_n::Error of kind usage when a check fails
     void check_cell() const
     {
         if (geometry_ == nullptr) {
-            throw std::invalid_argument("TrussElement requires a valid geometry.");
+            throw Error{ErrorKind::usage, "fall_n::elem::Truss: requires a valid geometry."};
         }
         if (geometry_->tdim() != 1) {
-            throw std::invalid_argument(
-                "TrussElement requires a one-dimensional geometry.");
+            throw Error{ErrorKind::usage,
+                "fall_n::elem::Truss: requires a one-dimensional geometry."};
         }
         if (geometry_->num_nodes() != num_nodes_) {
-            throw std::invalid_argument(
-                "TrussElement geometry/node-count mismatch.");
+            throw Error{ErrorKind::usage,
+                "fall_n::elem::Truss: geometry/node-count mismatch."};
         }
         if (geometry_->num_points() == 0) {
-            throw std::invalid_argument(
-                "TrussElement requires at least one integration point.");
+            throw Error{ErrorKind::usage,
+                "fall_n::elem::Truss: requires at least one integration point."};
         }
     }
 
@@ -164,7 +165,7 @@ private:
     /// Fills dof_indices_, when it is not filled yet, with the first Dim DOF indices of every
     /// node in node order.
     ///
-    /// \throws std::runtime_error  when a node has fewer than Dim DOFs
+    /// \throws fall_n::Error of kind usage when a node has fewer than Dim DOFs
     void ensure_dof_cache()
     {
         if (dofs_cached_) {
@@ -175,8 +176,9 @@ private:
         for (std::size_t node = 0; node < num_nodes_; ++node) {
             const auto node_dofs = geometry_->node(node).dofs();
             if (node_dofs.size() < Dim) {
-                throw std::runtime_error(
-                    "TrussElement found a node with fewer translational DOFs than required.");
+                throw Error{ErrorKind::usage,
+                    "fall_n::elem::Truss: found a node with fewer translational DOFs than "
+                    "required."};
             }
 
             // Mixed continuum/XFEM models may append enriched solid DOFs to
@@ -208,8 +210,8 @@ private:
     /// Kinematic state of integration point gp for the element displacements u_e: weight,
     /// det J, dV, dN/ds, the axial strain ε and its row B (see the class comment).
     ///
-    /// \throws std::runtime_error  when the Jacobian has no column, or when ‖J‖ ≤ 1e-14 [L],
-    ///                             an absolute threshold below which the axis is degenerate
+    /// \throws fall_n::Error of kind usage when the Jacobian has no column, and of kind input
+    ///         when ‖J‖ ≤ 1e-14 [L], an absolute threshold below which the axis is degenerate
     [[nodiscard]] PointState evaluate_point(
         std::size_t gp,
         const FVectorT& u_e) const
@@ -222,16 +224,16 @@ private:
 
         const auto jacobian = geometry_->jacobian(xi);
         if (jacobian.cols() < 1) {
-            throw std::runtime_error(
-                "TrussElement Jacobian does not expose a line tangent.");
+            throw Error{ErrorKind::usage,
+                "fall_n::elem::Truss: Jacobian does not expose a line tangent."};
         }
 
         Eigen::Matrix<double, static_cast<int>(Dim), 1> tangent =
             jacobian.col(0);
         const double tangent_norm = tangent.norm();
         if (tangent_norm <= 1.0e-14) {
-            throw std::runtime_error(
-                "TrussElement encountered a degenerate line geometry.");
+            throw Error{ErrorKind::input,
+                "fall_n::elem::Truss: encountered a degenerate line geometry."};
         }
         tangent /= tangent_norm;
 
@@ -341,8 +343,8 @@ public:
     /// \param geometry  line cell with NNodes nodes, not owned; it must outlive the element
     /// \param material  uniaxial law copied into every integration point
     /// \param area      cross-section area A [L²]
-    /// \throws std::invalid_argument  when the cell is null, not a line, has another node
-    ///                                count or no integration point
+    /// \throws fall_n::Error of kind usage when the cell is null, not a line, has another node
+    ///         count or no integration point
     Truss(
         fall_n::mesh::Cell<Dim>* geometry,
         fall_n::Material<fall_n::mat::Uniaxial> material,
@@ -596,12 +598,13 @@ public:
 
     /// Commits every law at the axial strain of the element displacements u_e_dyn.
     ///
-    /// \throws std::invalid_argument  when u_e_dyn does not have num_dofs entries
+    /// \throws fall_n::Error of kind usage when u_e_dyn does not have num_dofs entries
     void commit(const Eigen::VectorXd& u_e_dyn)
     {
         if (u_e_dyn.size() != TD) {
-            throw std::invalid_argument(
-                "TrussElement local commit requires an element vector with the exact truss DOF count.");
+            throw Error{ErrorKind::usage,
+                "fall_n::elem::Truss::commit: requires an element vector with the exact truss DOF "
+                "count."};
         }
         const FVectorT u_e = u_e_dyn;
         commit_fixed(u_e);
@@ -619,7 +622,7 @@ public:
     /// the same state at every integration point (FE² state transfer).
     ///
     /// \param state  reference to an object of the law's state_type, not owned
-    /// \throws std::runtime_error  when a law has no injection route
+    /// \throws fall_n::Error of kind unsupported when a law has no injection route
     void set_state(fall_n::mat::StateRef state)
     {
         for (auto& material : materials_) {
@@ -654,13 +657,14 @@ public:
     /// One PointRecord per integration point for the element displacements u_e_dyn, see
     /// fields_fixed.
     ///
-    /// \throws std::invalid_argument  when u_e_dyn does not have num_dofs entries
+    /// \throws fall_n::Error of kind usage when u_e_dyn does not have num_dofs entries
     [[nodiscard]] std::vector<PointRecord> fields(
         const Eigen::VectorXd& u_e_dyn) const
     {
         if (u_e_dyn.size() != TD) {
-            throw std::invalid_argument(
-                "TrussElement local Gauss-field extraction requires an element vector with the exact truss DOF count.");
+            throw Error{ErrorKind::usage,
+                "fall_n::elem::Truss::fields: requires an element vector with the exact truss DOF "
+                "count."};
         }
         const FVectorT u_e = u_e_dyn;
         return fields_fixed(u_e);

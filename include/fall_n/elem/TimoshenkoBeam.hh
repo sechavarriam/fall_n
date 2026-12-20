@@ -16,6 +16,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
@@ -744,13 +745,14 @@ public:
     ///
     /// \param geometry          cell of the element, not owned; it must outlive the element
     /// \param section_material  section law copied into every section
-    /// \throws std::invalid_argument  when the rule of the cell does not have N − 1 points
+    /// \throws fall_n::Error of kind usage when the rule of the cell does not have N − 1 points
     TimoshenkoBeam(fall_n::mesh::Cell<dim>* geometry, material_type section_material)
         : geometry_{geometry}
     {
         if (geometry_->num_points() != n_gp) {
-            throw std::invalid_argument(
-                "TimoshenkoBeamN: geometry quadrature must use exactly N-1 integration points.");
+            throw Error{ErrorKind::usage,
+                "fall_n::elem::TimoshenkoBeam: geometry quadrature must use exactly N-1 "
+                "integration points."};
         }
 
         // Reduced basis on the station coordinates of the rule.

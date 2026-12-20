@@ -35,6 +35,7 @@
 #include "tests/support/library.hh"
 #include <fall_n/mat/Hyperelastic.hh>
 
+#include "check.hh"
 #include "doctest.h"
 
 #include "record.hh"
@@ -43,7 +44,6 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -663,6 +663,6 @@ TEST_CASE("stress queries without a displacement vector") {
     CHECK(snapshots.size() == tl.num_points());
 
     Element<fall_n::kin::UpdatedLagrangian> ul{&D.cell(0), material};
-    CHECK_THROWS_AS(static_cast<void>(ul.reported_stress_input(nullptr)),
-                    std::invalid_argument);
+    CHECK_THROWS_KIND(static_cast<void>(ul.reported_stress_input(nullptr)),
+                      fall_n::ErrorKind::usage);
 }
