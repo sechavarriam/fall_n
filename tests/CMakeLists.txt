@@ -406,6 +406,9 @@ fall_n_test(fe2 history_transfer
 fall_n_test(solve profile
     LIBS CORE  LABEL unit)
 
+fall_n_test(solve user_options
+    LIBS FULL  LABEL unit)
+
 fall_n_test(solve adapt_steps
     LIBS FULL  LABEL unit)
 
