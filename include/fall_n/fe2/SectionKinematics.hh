@@ -34,7 +34,7 @@ namespace fall_n::fe2 {
 /// reference position of the axis; rotation(), the matrix R with R v_global = v_local;
 /// local_translation(ξ, u) and local_rotation(ξ, u), the axis translation and rotation vector
 /// in local components; strain_at(ξ, u), the generalized strain; and sections(), the section
-/// laws. elem::BeamElement with the 3D Timoshenko policy models it.
+/// laws. elem::Beam with the space mat::Timoshenko3D models it.
 ///
 /// \tparam B  beam element type
 /// \tparam U  type of the local DOF vector of the element
@@ -293,7 +293,7 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(const SectionKinematics& kin,
     StrainT beam_strain{};
 
     if constexpr (StrainT::num_components == 6) {
-        // TimoshenkoBeam3D: [ε₀, κ_y, κ_z, γ_y, γ_z, twist]
+        // mat::Timoshenko3D: [ε₀, κ_y, κ_z, γ_y, γ_z, twist]
         beam_strain[0] = kin.eps_0;
         beam_strain[1] = kin.kappa_y;
         beam_strain[2] = kin.kappa_z;
@@ -301,7 +301,7 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(const SectionKinematics& kin,
         beam_strain[4] = kin.gamma_z;
         beam_strain[5] = kin.twist;
     } else if constexpr (StrainT::num_components == 3) {
-        // TimoshenkoBeam2D: [ε₀, κ, γ]
+        // mat::Timoshenko2D: [ε₀, κ, γ]
         beam_strain[0] = kin.eps_0;
         beam_strain[1] = kin.kappa_y;
         beam_strain[2] = kin.gamma_y;

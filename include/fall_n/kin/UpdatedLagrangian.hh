@@ -85,7 +85,7 @@ struct UpdatedLagrangian {
     ///
     /// It is the integrand per unit current volume of K_σ = ∫_Ω Gᵀ diag(σ, …, σ) G dv
     /// [BonetWood2008], computed by TotalLagrangian::geometric_stiffness() with spatial gradients
-    /// and σ. The caller multiplies it by det F · w · det J. ContinuumElement calls this overload
+    /// and σ. The caller multiplies it by det F · w · det J. elem::Continuum calls this overload
     /// for UpdatedLagrangian.
     ///
     /// \tparam dim        spatial dimension, 1 ≤ dim ≤ 3
@@ -106,7 +106,7 @@ struct UpdatedLagrangian {
     ///
     /// Because ∂N/∂X = Fᵀ ∂N/∂x and F S Fᵀ = det F σ, the result equals det F times the spatial
     /// integrand when S is the pull-back of σ. It keeps the cell signature of the other
-    /// formulations; ContinuumElement does not call it for UpdatedLagrangian.
+    /// formulations; elem::Continuum does not call it for UpdatedLagrangian.
     ///
     /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
     /// \param geo        cell of the element; non-owning, not null (not checked)
@@ -128,7 +128,7 @@ struct UpdatedLagrangian {
 
     /// Displacement-independent matrix B₀ on Ω₀, the small-strain matrix of SmallStrain.
     ///
-    /// ContinuumElement uses it for the initial stiffness, which needs no displacement state. It
+    /// elem::Continuum uses it for the initial stiffness, which needs no displacement state. It
     /// equals B_x at u = 0. The residual and the tangent use evaluate().
     ///
     /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3

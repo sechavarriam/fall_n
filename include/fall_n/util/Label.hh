@@ -8,7 +8,7 @@
 /// file (CSV cell, JSON value, VTK legend, file name) declares one constexpr table of
 /// `Label` rows, found by argument-dependent lookup. The same table feeds `to_string`,
 /// `from_string`, the legends of the VTK code arrays and the schema listing checked by
-/// tests/test_output_schema.cpp, so each label is written in one place only.
+/// tests/io/schema.cpp, so each label is written in one place only.
 
 #include <array>
 #include <cstddef>

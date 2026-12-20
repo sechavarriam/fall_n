@@ -54,9 +54,8 @@ struct ArcReport {
 
 /// Experimental arc-length solver for a Model under a load-proportional external force.
 ///
-/// \warning Experimental. It has no driver and a single smoke test, its linear solver lives on
-/// PETSC_COMM_SELF (one rank only) and solve_n_steps() does not compile when instantiated (see
-/// there).
+/// \warning Experimental. It has no driver and a single smoke test, and its linear solver lives
+/// on PETSC_COMM_SELF (one rank only).
 ///
 /// The external force is f_ext = λ f_ref with f_ref the nodal loads of the model (or the vector
 /// given to set_reference_force()); prescribed displacements enter at their full value and are

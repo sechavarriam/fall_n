@@ -236,7 +236,7 @@ private:
     bool active_{false};    ///< begin_incremental has run
     /// true: accepted steps commit the material state; false: they only update the model.
     bool commit_rule_{true};
-    bool log_{true}; ///< emit the step trace through util::Log
+    bool log_{true}; ///< emit the step trace through util::log
     /// Adaptive increment of the requested steps; empty, the default, for none.
     std::optional<solve::AdaptiveSteps> step_options_{};
     double dt0_{0.0};    ///< increment set by begin_incremental, Δp₀ [-]
@@ -1916,7 +1916,7 @@ public:
 
     /// Switches the step trace of this analysis on or off.
     ///
-    /// The trace goes through util::Log under the source "NonlinearAnalysis", which also
+    /// The trace goes through util::log under the source "NonlinearAnalysis", which also
     /// filters it by level: the progress of the steps, the cutbacks and the bisections are at
     /// info, the attempts of each solver profile at debug, and the runs that stop at warning.
     /// It affects only the messages of this analysis; observers and summaries keep their own

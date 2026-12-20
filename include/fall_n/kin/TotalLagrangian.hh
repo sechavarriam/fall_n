@@ -93,8 +93,8 @@ struct TotalLagrangian {
 
     /// Displacement-independent matrix B₀ = B(I) on Ω₀, the small-strain matrix of SmallStrain.
     ///
-    /// ContinuumElement uses it for the initial stiffness ∫_Ω₀ B₀ᵀ D B₀ dV, which needs no
-    /// displacement state. The residual and the tangent use evaluate() and b_nl_matrix().
+    /// elem::Continuum uses it for the initial stiffness ∫_Ω₀ B₀ᵀ D B₀ dV, which needs
+    /// no displacement state. The residual and the tangent use evaluate() and b_nl_matrix().
     ///
     /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
     /// \param geo        cell of the element; non-owning, not null (not checked)
@@ -314,7 +314,7 @@ struct TotalLagrangian {
     /// Symmetric dim × dim matrix of a stress given as a tensor-shear Voigt vector.
     ///
     /// The input order is {S₁₁, S₂₂, S₃₃, S₂₃, S₁₃, S₁₂} in 3D, {S₁₁, S₂₂, S₁₂} in 2D and
-    /// {S₁₁} in 1D, with no factor 2 on shear, the layout of Stress<N>. ContinuumElement uses it
+    /// {S₁₁} in 1D, with no factor 2 on shear, the layout of Stress<N>. elem::Continuum uses it
     /// for S and for σ before calling geometric_stiffness().
     ///
     /// \tparam dim     spatial dimension, 1 ≤ dim ≤ 3

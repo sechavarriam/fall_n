@@ -5,10 +5,11 @@
 
 /// \file
 /// Uniaxial cyclic concrete law fall_n::mat::KentPark, with its history KentParkState and its
-/// constants KentParkParameters. Compression follows the Kent and Park envelope with
-/// the confinement factor of Scott, Park and Priestley (1982), unloads linearly and reloads along
-/// the same line; tension softens linearly, with Hermite cubics that smooth the tension peak and
-/// the reclosure path [KentPark1971_FlexuralMembersConfinedConcrete] [ParkPaulay1975_RCStructures].
+/// constants KentParkParameters. Compression follows the Kent and Park envelope with the
+/// confinement factor of Scott, Park and Priestley (1982), unloads linearly and reloads along the
+/// same line. Tension softens linearly after a parabolic arc that rounds the peak, and an open
+/// crack unloads and reloads along the chord to the origin
+/// [KentPark1971_FlexuralMembersConfinedConcrete] [ParkPaulay1975_RCStructures].
 
 #include <algorithm>
 #include <cmath>

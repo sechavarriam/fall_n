@@ -71,7 +71,7 @@ struct BarPath {
     double diameter{0.0}; ///< diameter [L]
     std::string group{"embedded_rebar"}; ///< group of the path cells in the domain
     /// Gauss points per segment [-]. 1 gives one station, which the two-node Timoshenko beam
-    /// TimoshenkoBeamN<2> needs when the path is modeled with beams. Any other value gives 2,
+    /// elem::TimoshenkoBeam<2> needs when the path is modeled with beams. Any other value gives 2,
     /// as for a truss.
     std::size_t num_points{2};
 };

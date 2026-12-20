@@ -85,7 +85,7 @@ enum class Notification {
     off
 };
 
-/// Whether an analysis engine writes its step trace through util::Log.
+/// Whether an analysis engine writes its step trace through util::log.
 enum class Trace {
     /// The engine writes the trace. The default.
     on,

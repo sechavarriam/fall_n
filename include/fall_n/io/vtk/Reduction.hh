@@ -402,8 +402,6 @@ struct Reduction<elem::TimoshenkoBeam<N, Space>> {
     /// Position and displacement as section_point with r = (0, y_f, z_f), and the strain
     /// ε − z_f κ_y + y_f κ_z from the section strain of site; the stress stays NaN.
     ///
-    /// Known limitation: as section_point, an instantiation does not compile.
-    ///
     /// \param fiber  sample of the fiber in the section snapshot
     static FiberPoint fiber_point(const element_type& element,
                                   const dofs_type& u_loc,

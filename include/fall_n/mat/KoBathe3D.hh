@@ -23,7 +23,7 @@
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 
-#include <fall_n/mat/branches.hh> // KoBathe3DSolutionMode
+#include <fall_n/mat/branches.hh> // KoBatheMode
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/KoBatheParameters.hh>
@@ -146,7 +146,7 @@ struct CrackStabilization {
 ///
 /// Strains are in Voigt order (ε_xx, ε_yy, ε_zz, γ_yz, γ_xz, γ_xy) with engineering shears.
 /// Besides the history, the state keeps the stress of the evaluation that produced it and the
-/// diagnostics of its update. The type is declared in the global namespace.
+/// diagnostics of its update.
 struct KoBatheState3D {
 
     /// Meaning of (sigma_o_peak, tau_o_peak) for the field export: octahedral peaks.
@@ -1663,7 +1663,9 @@ public:
     /// Initial Poisson's ratio ν [-].
     [[nodiscard]] double poisson_ratio() const noexcept { return params_.nu; }
 
-    /// Whether the selected tangent is a finite-difference one (any mode but Tangent::secant).
+    /// Whether the selected tangent is not the secant one: the derivative of the stress
+    /// (Tangent::consistent) or a finite-difference estimate (forward_fd, central_fd,
+    /// central_fallback).
     [[nodiscard]] bool consistent_tangent() const noexcept
     {
         return tangent_mode_ != Tangent::secant;

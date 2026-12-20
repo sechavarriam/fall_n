@@ -94,8 +94,9 @@ struct ConcreteTension {
 ///
 /// The section spans y ∈ [−b/2, b/2] and z ∈ [−h/2, h/2]. The longitudinal bar centers and the
 /// boundary of the confined core lie at the distance cover inside each face. Stresses and
-/// moduli are in MPa, because the Kent–Park initial modulus E_c = 1000 f'c holds only in MPa
-/// (kent_park_modulus). The length unit then sets the force unit, MN for meters. make_section
+/// moduli are in MPa, because the strain ε_50u of the descending Kent–Park branch is an
+/// empirical formula in MPa (mat::KentPark); the ratio E_c = 1000 f'c of kent_park_modulus
+/// holds in any unit. The length unit then sets the force unit, MN for meters. make_section
 /// builds the nonlinear fiber section and make_elastic_section its elastic counterpart.
 struct ColumnSpec {
     double b;            ///< width along the local y axis [L]

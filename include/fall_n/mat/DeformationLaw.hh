@@ -7,7 +7,7 @@
 /// The law side of the continuum carrier kin::Measures. make_strain builds a law's strain object
 /// from the active Voigt strain of a Measures, and the concepts DeformationLaw and
 /// DrivenDeformationLaw describe laws that evaluate a Measures directly. They live with the
-/// materials because they refine the law concepts of ConstitutiveRelation.hh. Strain and stress
+/// materials because they refine the law concepts of mat/Law.hh. Strain and stress
 /// measures follow [BonetWood2008].
 
 #include <concepts>

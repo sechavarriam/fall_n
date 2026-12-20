@@ -5,7 +5,7 @@
 
 /// \file
 /// Assumed transverse shear interpolation (MITC, mixed interpolation of tensorial components) of
-/// the 4-node flat Mindlin–Reissner shell element MITCShellElement, kin::shell::MITC4Shear
+/// the 4-node flat Mindlin–Reissner shell element elem::MITC4, kin::shell::MITC4Shear
 /// (Dvorkin and Bathe 1984, Bathe and Dvorkin 1986) [bathe2014_FiniteElementProcedures]. Only the
 /// transverse shear strains are assumed.
 

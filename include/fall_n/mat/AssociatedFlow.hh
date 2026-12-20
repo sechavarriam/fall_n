@@ -18,8 +18,7 @@ namespace fall_n::mat {
 /// to the surface; this is the flow of maximum plastic dissipation, and for von Mises it gives
 /// a symmetric consistent tangent [SimoHughes1998_ComputationalInelasticity]. The rule has no
 /// state and stores no reference to the criterion, which mat::Plasticity passes at each call.
-/// FlowRule<AssociatedFlow, N, Y> is checked in PlasticityRelation.hh, where the criterion is
-/// known.
+/// FlowRule<AssociatedFlow, N, Y> is checked in Plasticity.hh, where the criterion is known.
 struct AssociatedFlow {
 
     /// Unit flow direction n̂ = yield.gradient(trial), tensor Voigt components [-].

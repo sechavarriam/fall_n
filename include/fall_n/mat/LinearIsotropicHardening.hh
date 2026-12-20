@@ -16,8 +16,8 @@ namespace fall_n::mat {
 
 /// State of an isotropic hardening law: the equivalent plastic strain ε̄ᵖ.
 ///
-/// The yield surface expands uniformly as ε̄ᵖ grows. Declared in the global namespace; the
-/// default value ε̄ᵖ = 0 is the virgin state.
+/// The yield surface expands uniformly as ε̄ᵖ grows. The default value ε̄ᵖ = 0 is the
+/// virgin state.
 struct IsotropicHardeningState {
     /// Accumulated equivalent plastic strain ε̄ᵖ ≥ 0 [-].
     double eps_bar_p = 0.0;

@@ -716,8 +716,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | Snapshot name | Release name |
 |---|---|
 | `BeamAxisQuadratureT` | `fall_n::gauss::FamilyRule` |
-| `BeamElem` | `BeamElement` |
-| `BeamElemT` | `BeamElement` |
 | `BodyPoint` | `fall_n::kin::BodyPoint` |
 | `CircularHistoryState` | `fall_n::mat::CircularHistoryState` |
 | `CommittedState` | `fall_n::mat::LastStrain` |
@@ -1844,7 +1842,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `compute_penalty_couplings` | `build_ties` | `ContinuumLocal` |
 | `compute_positive_nodal_lumped_mass_matrix` | `nodal_mass` | `fall_n::elem::TimoshenkoBeam` |
 | `compute_reference_length_` | `measure_length` | `fall_n::elem::Truss` |
-| `compute_response` | `stress` | `ConstitutiveRelation` |
 | `compute_response` | `stress` | `ElasticUpdate` |
 | `compute_response` | `stress` | `InelasticUpdate` |
 | `compute_response` | `stress` | `fall_n::Material` |
@@ -1904,7 +1901,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `CondensedAttemptResult` | `CondensedResult` | `ReactionHomogenizer` |
 | `configure_local_tangent_policy_` | `configure_tangent_` | `Analysis` |
 | `conjugate_stress_measure` | `stress_measure` | `fall_n::kin::Measures` |
-| `ConjugateT` | `stress_type` | `ConstitutiveRelation` |
 | `ConjugateT` | `stress_type` | `ElasticUpdate` |
 | `ConjugateT` | `stress_type` | `InelasticUpdate` |
 | `ConjugateT` | `stress_type` | `fall_n::mat::CyclicCrackBand3D` |
@@ -2645,7 +2641,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `kinematics` | `measures` | `fall_n::mat::ProblemContext` |
 | `KinematicsT` | `evaluation_type` | `Beam` |
 | `KinematicsT` | `measures_type` | `fall_n::mat::ProblemContext` |
-| `KinematicT` | `strain_type` | `ConstitutiveRelation` |
 | `KinematicT` | `strain_type` | `fall_n::mat::CyclicCrackBand3D` |
 | `KinematicT` | `strain_type` | `fall_n::mat::ElasticSection2D` |
 | `KinematicT` | `strain_type` | `fall_n::mat::ElasticSection3D` |
@@ -2845,7 +2840,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `material_tangent_mode_` | `tangent_mode_` | `KoBathe3D` |
 | `MaterialPointT` | `point_type` | `fall_n::elem::Continuum` |
 | `MaterialPointT` | `point_type` | `fall_n::xfem::Continuum` |
-| `MaterialPolicyT` | `space_type` | `ConstitutiveRelation` |
 | `MaterialPolicyT` | `space_type` | `fall_n::mat::CyclicCrackBand3D` |
 | `MaterialPolicyT` | `space_type` | `fall_n::mat::FiberSection` |
 | `MaterialPolicyT` | `space_type` | `fall_n::mat::FiniteStrainDamage` |
@@ -3854,7 +3848,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `TangentDiagnostics` | `TangentReport` | `fall_n::fe2::detail::ReactionHomogenizer` |
 | `tangential_jump` | `slip` | `fall_n::xfem::Jump` |
 | `TangentMatrixT` | `tangent_type` | `fall_n::elem::MaterialSection` |
-| `TangentT` | `tangent_type` | `ConstitutiveRelation` |
 | `TangentT` | `tangent_type` | `ElasticUpdate` |
 | `TangentT` | `tangent_type` | `InelasticUpdate` |
 | `TangentT` | `tangent_type` | `fall_n::mat::CyclicCrackBand3D` |
@@ -3897,7 +3890,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `tensile_strength_mpa_` | `ft_mpa_` | `FixedCrackBand3D` |
 | `tensile_zero_stress_strain` | `zero_stress_strain` | `fall_n::mat::KentPark` |
 | `tension_crack_transition_response` | `transition` | `fall_n::mat::KentPark` |
-| `tension_reclosure_bridge` | `reclosure` | `fall_n::mat::KentPark` |
 | `tension_residual_tangent_` | `D_res_` | `fall_n::mat::KentPark` |
 | `tension_softening_multiplier_` | `softening_` | `fall_n::mat::KentPark` |
 | `tension_softening_stiffness` | `tension_slope` | `fall_n::mat::KentPark` |

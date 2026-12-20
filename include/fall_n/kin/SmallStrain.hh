@@ -28,7 +28,7 @@ namespace fall_n::kin {
 /// The strain is linear in the nodal displacements, ε = B₀ u_e, with B₀ built from ∂N/∂X. The
 /// element integrates f = ∫_Ω₀ B₀ᵀ σ dV and K_T = ∫_Ω₀ B₀ᵀ D B₀ dV with no geometric stiffness
 /// [bathe2014_FiniteElementProcedures]. Reference and current configurations are identified, so
-/// F = I and det F = 1, and σ is the stress of the linearized theory. ContinuumElement uses this
+/// F = I and det F = 1, and σ is the stress of the linearized theory. elem::Continuum uses this
 /// formulation when none is given.
 struct SmallStrain {
 

@@ -5,7 +5,7 @@
 
 /// \file
 /// Assumed transverse shear interpolation (MITC, mixed interpolation of tensorial components) of
-/// the 9-node flat Mindlin–Reissner shell element MITCShellElement, kin::shell::MITC9Shear (after
+/// the 9-node flat Mindlin–Reissner shell element elem::MITC9, kin::shell::MITC9Shear (after
 /// Bucalem and Bathe 1993) [bathe2014_FiniteElementProcedures]. Only the transverse shear strains
 /// are assumed.
 
@@ -33,7 +33,7 @@ namespace fall_n::kin::shell {
 /// [γ₁₃, γ₂₃]ᵀ = j⁻ᵀ(ξ, η) [e_ξ3, e_η3]ᵀ. The strains at the tying points use the shape functions
 /// of the cell, so any node order of the 9-node cell is accepted.
 /// Deviation from Bucalem and Bathe (1993): they also assume the in-plane covariant strains,
-/// which MITCShellElement takes from the displacement interpolation, and they work with the
+/// which elem::Shell takes from the displacement interpolation, and they work with the
 /// three-dimensional geometry of a curved shell, where this element projects the tangents on the
 /// plane of the single frame R (see MITC4Shear).
 struct MITC9Shear {

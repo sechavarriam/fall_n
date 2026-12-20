@@ -34,7 +34,7 @@ namespace fall_n::math {
 /// Lᵢ(x) = Π_{j≠i} (x − xⱼ) / (xᵢ − xⱼ), so Lᵢ(xⱼ) = δᵢⱼ and Σᵢ Lᵢ(x) = 1.
 /// operator[] and derivative() return callables that capture this basis by pointer, so a
 /// callable must not outlive the basis it came from. All members are constexpr.
-/// TimoshenkoBeamN uses it for the reduced transverse-shear interpolation, and
+/// elem::TimoshenkoBeam uses it for the reduced transverse-shear interpolation, and
 /// fall_n::geom::LagrangeBasis uses one per axis.
 ///
 /// \tparam nPoints  number of nodes, which is also the number of basis functions

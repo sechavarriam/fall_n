@@ -27,8 +27,6 @@
 namespace fall_n::mat {
 
 /// History variables of the plane-stress Ko–Bathe law, mat::KoBathePlaneStress.
-///
-/// The type is declared in the global namespace.
 struct KoBatheState {
     /// History of the 3D law, whose third axis is normal to the plane.
     KoBatheState3D solid{};

@@ -745,7 +745,7 @@ inline void refresh_spectrum(SectionResponse& response)
 }
 
 // Label tables: one per enum written to reports and CSV files. Each table feeds to_string,
-// util::from_string and the schema listing checked by tests/test_output_schema.cpp. The strings
+// util::from_string and the schema listing checked by tests/io/schema.cpp. The strings
 // are an output schema and do not follow the enumerator names.
 
 /// Labels of Coupling written to reports and CSV files.
