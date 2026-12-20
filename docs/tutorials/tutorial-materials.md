@@ -21,7 +21,7 @@ fall_n deliberately splits "a material" into three independently swappable layer
 | Layer | What it owns | Example types | Swap axis |
 |---|---|---|---|
 | **Constitutive relation** | The law itself — $\sigma = f(\varepsilon)$, tangent $\partial\sigma/\partial\varepsilon$, internal-variable evolution | `ContinuumIsotropicRelation`, `PlasticityRelation<...>` | The physics |
-| **Constitutive site** (`MaterialInstance`) | A relation handle plus per-point kinematic state storage | `ContinuumIsotropicElasticMaterial`, `J2PlasticMaterial3D` | How much history is stored |
+| **Constitutive site** (`MaterialInstance`) | A relation handle plus per-point kinematic state storage | `ElasticMaterial3D`, `J2Material3D` | How much history is stored |
 | **Constitutive integrator** | The local algorithm — when and how state advances | `ElasticUpdate`, `InelasticUpdate`, custom | The update algorithm |
 | **Erased handle** | Uniform runtime interface over (site, integrator) | `Material<ThreeDimensionalMaterial>` | — (this is the seam) |
 
@@ -29,13 +29,13 @@ Each layer is constrained by a C++23 concept (`ConstitutiveRelation`, `Constitut
 
 ## Step 1 — Construct a linear elastic material
 
-The simplest useful material is 3-D isotropic linear elasticity. The named alias `ContinuumIsotropicElasticMaterial` is a *constitutive site*: a `MaterialInstance` that pairs `ContinuumIsotropicRelation` (which fills the constant $6\times 6$ stiffness matrix from $E$ and $\nu$) with `CommittedState` storage (only the last accepted strain is kept — all a path-independent law needs).
+The simplest useful material is 3-D isotropic linear elasticity. The named alias `ElasticMaterial3D` is a *constitutive site*: a `MaterialInstance` that pairs `ContinuumIsotropicRelation` (which fills the constant $6\times 6$ stiffness matrix from $E$ and $\nu$) with `CommittedState` storage (only the last accepted strain is kept — all a path-independent law needs).
 
 ```cpp
 #include "src/materials/LinealElasticMaterial.hh"
 
 // Structural steel: E = 200 GPa, nu = 0.3
-ContinuumIsotropicElasticMaterial steel_site{200.0, 0.3};
+ElasticMaterial3D steel_site{200.0, 0.3};
 ```
 
 The constructor arguments forward straight to the relation, which precomputes the stiffness matrix once. You can probe the law directly at this level, without any mesh. Strains use Voigt notation — `Strain<6>` holds the three normal components followed by the three engineering shear components:
@@ -52,7 +52,7 @@ auto C     = steel_site.C();                             // constant 6x6 tangent
 
 The numbers are chosen to mean something. An axial strain $\varepsilon_{11} = 0.001$ with lateral strains $-\nu\,\varepsilon_{11} = -0.0003$ reproduces a *uniaxial stress* state, so the response is $\sigma_{11} = E\,\varepsilon_{11} = 0.200$ GPa (200 MPa) with all other components numerically zero — a one-line sanity check you can run against hand calculation.
 
-**Why this shape.** `MaterialInstance<Relation, StatePolicy>` is one template serving solids, beam sections and shells alike — `TimoshenkoBeamMaterial3D` and `MindlinShellMaterial` are the same template with a different relation. Two things can be swapped here independently: the *relation* (any type satisfying `ElasticConstitutiveRelation`) and the *state policy* (`CommittedState` by default; `HistoryState` for unbounded history, `CircularHistoryPolicy<N>::Policy` for a fixed sliding window). The `C()` accessor exists only when the relation is elastic — it is a `requires`-guarded member, so calling it on a plastic site is a compile error, not a runtime surprise.
+**Why this shape.** `MaterialInstance<Relation, StatePolicy>` is one template serving solids, beam sections and shells alike — `TimoshenkoMaterial3D` and `MindlinShellMaterial` are the same template with a different relation. Two things can be swapped here independently: the *relation* (any type satisfying `ElasticConstitutiveRelation`) and the *state policy* (`CommittedState` by default; `HistoryState` for unbounded history, `CircularHistoryPolicy<N>::Policy` for a fixed sliding window). The `C()` accessor exists only when the relation is elastic — it is a `requires`-guarded member, so calling it on a plastic site is a compile error, not a runtime surprise.
 
 ## Step 2 — Compose a nonlinear material (J2 plasticity)
 
@@ -89,7 +89,7 @@ J2Rel hardening{200.0, 0.3, LinearIsotropicHardening{0.250, 100.0}}; // H = 100 
 For everyday use you rarely spell the composition out — the library provides the named site alias, which wraps the relation in a `MaterialInstance` exactly as Step 1 did for elasticity:
 
 ```cpp
-J2PlasticMaterial3D mild_steel_site{200.0, 0.3, 0.250, 10.0};
+J2Material3D mild_steel_site{200.0, 0.3, 0.250, 10.0};
 ```
 
 **Why this shape.** `PlasticityRelation` has two further optional slots — a `YieldFunction` policy and a `ReturnAlgorithm` policy — so even the return-mapping solver itself is replaceable (the tests swap in a Newton consistency solve and a finite-difference Jacobian and verify they reproduce the closed-form radial return to $10^{-9}$). Every slot is checked by a concept (`YieldCriterion`, `HardeningLaw`, `FlowRule`, `ReturnAlgorithmPolicy`), and the same composition instantiates in the 3-D and uniaxial-stress policies (a plane policy is rejected at compile time). Note also that `PlasticityRelation` is *externally state-driven*: the internal variables $\alpha = \{\varepsilon^p, \bar\varepsilon^p\}$ live in the constitutive **site**, not in the relation object — which is what makes per-Gauss-point state independence automatic later on.
@@ -171,7 +171,7 @@ fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::SmallStrain> nl{&
 bool ok = nl.solve_incremental(2);   // 2 load steps; commit fires after each
 ```
 
-"Uniform assignment" does **not** mean shared state. Inside the `ContinuumElement` constructor, the `Material<>` handle is *copied into every Gauss point* — each integration point owns an independent `MaterialPoint` holding its own deep clone. Under nonuniform strain fields, each Gauss point of a J2 material hardens by its own amount; the single handle you passed in is only the prototype. The same pattern with `J2PlasticMaterial3D` and `nl.solve_incremental(20, 4)` (20 steps, 4 bisection levels) is exercised end-to-end in `tests/test_nonlinear_validation.cpp`, Test 8, which verifies the plastic solution deflects more than the elastic reference at equal load.
+"Uniform assignment" does **not** mean shared state. Inside the `ContinuumElement` constructor, the `Material<>` handle is *copied into every Gauss point* — each integration point owns an independent `MaterialPoint` holding its own deep clone. Under nonuniform strain fields, each Gauss point of a J2 material hardens by its own amount; the single handle you passed in is only the prototype. The same pattern with `J2Material3D` and `nl.solve_incremental(20, 4)` (20 steps, 4 bisection levels) is exercised end-to-end in `tests/test_nonlinear_validation.cpp`, Test 8, which verifies the plastic solution deflects more than the elastic reference at equal load.
 
 **What is swappable here.** The material (this tutorial), the kinematic policy (`continuum::SmallStrain` → `TotalLagrangian` or `UpdatedLagrangian`, same model code), the quadrature (chosen per element at `make_element` time via `GaussLegendreCellIntegrator<2,2,2>`), and — next step — the element storage policy.
 
@@ -215,9 +215,9 @@ Domain<3> D;
 create_two_hex_bar(D);
 
 Material<ThreeDimensionalMaterial> steel{
-    ContinuumIsotropicElasticMaterial{200.0, 0.3}, ElasticUpdate{}};
+    ElasticMaterial3D{200.0, 0.3}, ElasticUpdate{}};
 Material<ThreeDimensionalMaterial> mild_steel{
-    J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, InelasticUpdate{}};
+    J2Material3D{200.0, 0.3, 0.250, 10.0}, InelasticUpdate{}};
 
 std::vector<Element> elements;
 elements.reserve(D.num_elements());
@@ -308,7 +308,7 @@ static void create_two_hex_bar(Domain<3>& D) {
 
 static void explore_materials() {
     // 1. Elastic site: E = 200 GPa, nu = 0.3
-    ContinuumIsotropicElasticMaterial steel_site{200.0, 0.3};
+    ElasticMaterial3D steel_site{200.0, 0.3};
     Material<ThreeDimensionalMaterial> steel{steel_site, ElasticUpdate{}};
 
     // Uniaxial probe: eps_lat = -nu * eps_ax  ->  sigma_11 = E * eps_ax = 0.2 GPa
@@ -321,7 +321,7 @@ static void explore_materials() {
     std::cout << "elastic sigma_11 = " << sigma[0] << " GPa (expected 0.200)\n";
 
     // 2. J2 plasticity: sigma_y0 = 250 MPa, H = 10 GPa; yield strain 0.00125
-    J2PlasticMaterial3D mild_steel_site{200.0, 0.3, 0.250, 10.0};
+    J2Material3D mild_steel_site{200.0, 0.3, 0.250, 10.0};
     Material<ThreeDimensionalMaterial> mild_steel{mild_steel_site, InelasticUpdate{}};
 
     // 8x the yield strain -> deep plastic regime
@@ -348,7 +348,7 @@ static void solve_uniform_cube() {
     create_unit_cube(D);
 
     Material<ThreeDimensionalMaterial> steel{
-        ContinuumIsotropicElasticMaterial{200.0, 0.3}, ElasticUpdate{}};
+        ElasticMaterial3D{200.0, 0.3}, ElasticUpdate{}};
 
     Model<ThreeDimensionalMaterial, continuum::SmallStrain, 3> M{D, steel};
     M.fix(bc::OnPlane{.axis = 0, .at = 0.0});
@@ -375,9 +375,9 @@ static void build_heterogeneous_bar() {
     create_two_hex_bar(D);
 
     Material<ThreeDimensionalMaterial> steel{
-        ContinuumIsotropicElasticMaterial{200.0, 0.3}, ElasticUpdate{}};
+        ElasticMaterial3D{200.0, 0.3}, ElasticUpdate{}};
     Material<ThreeDimensionalMaterial> mild_steel{
-        J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, InelasticUpdate{}};
+        J2Material3D{200.0, 0.3, 0.250, 10.0}, InelasticUpdate{}};
 
     // Construction-time binding: each element clones its material
     // into its own Gauss points.
@@ -421,8 +421,8 @@ Build and link exactly as in the installation guide (the `fall_n::fall_n` target
 
 ## Where to go next
 
-- **Load stepping and bisection on inelastic models** — `tests/test_nonlinear_validation.cpp` drives `J2PlasticMaterial3D` through `solve_incremental(20, 4)` and deliberately forces a diverged step to show the revert-and-bisect recovery you inherited in Step 4.
+- **Load stepping and bisection on inelastic models** — `tests/test_nonlinear_validation.cpp` drives `J2Material3D` through `solve_incremental(20, 4)` and deliberately forces a diverged step to show the revert-and-bisect recovery you inherited in Step 4.
 - **Finite-strain kinematics** — `tests/test_snes_hyperelastic.cpp` swaps `continuum::SmallStrain` for `TotalLagrangian`/`UpdatedLagrangian` with hyperelastic relations, touching nothing in the material pipeline of this tutorial.
 - **Custom integrators and state storage** — Tests 6 and 7 of `tests/test_material_strategy.cpp` are the reference for injecting your own `ConstitutiveIntegratorConcept` type and for choosing `HistoryState`, `CircularHistoryPolicy<N>` or `TrialCommittedState` storage per site.
-- **Structural sections** — the same `MaterialInstance` template drives `TimoshenkoBeamMaterial3D` beams and `TrussElement` bars; `tests/test_rc_fiber_frame_nonlinear.cpp` and `tests/test_reduced_rc_column_continuum_baseline.cpp` show them mixed with continuum elements in one model.
+- **Structural sections** — the same `MaterialInstance` template drives `TimoshenkoMaterial3D` beams and `TrussElement` bars; `tests/test_rc_fiber_frame_nonlinear.cpp` and `tests/test_reduced_rc_column_continuum_baseline.cpp` show them mixed with continuum elements in one model.
 - **Writing a new constitutive relation** — see the extension guides in the documentation; the concepts to satisfy are `ConstitutiveRelation` (always) plus `ElasticConstitutiveRelation` or `InelasticConstitutiveRelation`, after which everything in this tutorial — type erasure, commit/revert, per-element assignment — applies to your material unchanged.

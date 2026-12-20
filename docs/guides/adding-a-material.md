@@ -16,9 +16,9 @@ distinct — conflating them is what makes constitutive code unmaintainable.
 
 | Role | Responsibility | Type / concept |
 |---|---|---|
-| **Policy** | bundles the associated types | `MaterialPolicy` (`StateVariableT`, `StressT`, `dim`) |
+| **Policy** | bundles the associated types | `MaterialPolicy` (`strain_type`, `StressT`, `dim`) |
 | **Constitutive relation** | the physics: $\boldsymbol\sigma(\boldsymbol\varepsilon)$ and its tangent | models the `ConstitutiveRelation` concept |
-| **Constitutive state** | the internal variables (plastic strain, damage, crack history) | `StateVariableT` and the relation's `InternalVariablesT` |
+| **Constitutive state** | the internal variables (plastic strain, damage, crack history) | `strain_type` and the relation's `InternalVariablesT` |
 | **Constitutive integrator** | *how* the relation is advanced over a step (return mapping, commit/revert) | models `ConstitutiveIntegratorConcept` |
 | **Concrete material** | a relation + parameters + current state | a value type exposing `MaterialPolicy`, `current_state()`, `update_state()` |
 | **Type-erased material** | uniform interface for heterogeneous storage | `Material<Policy>`, and the borrowed views `MaterialConstRef` / `MaterialRef` |
@@ -31,13 +31,13 @@ and the numerics of advancing it (integrator) are separate objects**. The
 Model) owns *both* and routes every call through the integrator:
 
 ```cpp
-StressT compute_response(const StateVariableT& k) const override {
+StressT compute_response(const strain_type& k) const override {
     return integrator_.compute_response(material_, k);
 }
-MatrixT tangent(const StateVariableT& k) const override {
+MatrixT tangent(const strain_type& k) const override {
     return integrator_.tangent(material_, k);
 }
-void commit(const StateVariableT& k) override {
+void commit(const strain_type& k) override {
     integrator_.commit(material_, k);
 }
 ```
@@ -81,8 +81,8 @@ checkpoint chain (→ {doc}`../adr/0003-state-discipline`). The mutating
 `MaterialConcept` exposes exactly the operations the solvers rely on:
 
 ```cpp
-virtual void update_state(const StateVariableT&) = 0;   // trial
-virtual void commit(const StateVariableT&)       = 0;   // accept
+virtual void update_state(const strain_type&) = 0;   // trial
+virtual void commit(const strain_type&)       = 0;   // accept
 virtual void revert()                            = 0;   // roll back
 ```
 
@@ -112,7 +112,7 @@ struct MyElasticRelation {
 static_assert(ElasticConstitutiveRelation<MyElasticRelation<6>>);
 ```
 
-For a *history-dependent* law you additionally carry a `StateVariableT` /
+For a *history-dependent* law you additionally carry a `strain_type` /
 `InternalVariablesT` (plastic strain, damage, crack state), expose
 `current_state()` / `update_state()`, and pair the relation with an integrator
 that runs the return mapping and implements `commit`/`revert`. Look at

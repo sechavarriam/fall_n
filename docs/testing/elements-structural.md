@@ -66,7 +66,7 @@ File: `tests/test_rc_fiber_frame_nonlinear.cpp`.
 
 File: `tests/test_section.cpp`.
 
-**Implementation.** Covers the cross-section primitives. `RectangularSection(0.3,0.5)`: `area=0.15`, $I_y=bh^3/12$, $I_z=hb^3/12$, shear factors $5/6$. `CircularSection`: `area=πr²`, $I_y=I_z=\pi r^4/4$, $J=\pi r^4/2=2I$. `GenericSection` passes through all six supplied values, and all three satisfy the `SectionGeometryLike` concept. `MaterialSection<TimoshenkoBeamConstitutiveSpace3D>` (the material-section site) returns a 6×6 `C` with positive `EA` and `EI_y` on the diagonal, binds an `IntegrationPoint`, and exposes its coordinate, weight, and data handle.
+**Implementation.** Covers the cross-section primitives. `RectangularSection(0.3,0.5)`: `area=0.15`, $I_y=bh^3/12$, $I_z=hb^3/12$, shear factors $5/6$. `CircularSection`: `area=πr²`, $I_y=I_z=\pi r^4/4$, $J=\pi r^4/2=2I$. `GenericSection` passes through all six supplied values, and all three satisfy the `SectionGeometryLike` concept. `MaterialSection<Timoshenko3D>` (the material-section site) returns a 6×6 `C` with positive `EA` and `EI_y` on the diagonal, binds an `IntegrationPoint`, and exposes its coordinate, weight, and data handle.
 
 **Motivation.** Guards the closed-form section-property formulas that feed beam constitutive matrices and the delegation contract by which a material section reuses an integration point's coordinates rather than duplicating them.
 

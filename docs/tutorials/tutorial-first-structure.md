@@ -112,12 +112,12 @@ One call, four jobs. It materializes the analysis-node cache, binds every elemen
 Constitutive behavior enters through two small objects that get type-erased into a `Material<Policy>`.
 
 ```cpp
-ContinuumIsotropicElasticMaterial steel{200.0, 0.3};             // E, nu
+ElasticMaterial3D steel{200.0, 0.3};             // E, nu
 Material<ThreeDimensionalMaterial> material{steel, ElasticUpdate{}};
 ```
 
-- `ContinuumIsotropicElasticMaterial` is linear isotropic elasticity in 3D Voigt form, built from $E$ and $\nu$.
-- `ElasticUpdate{}` is the state-update strategy — for elastic materials the "update" is a pure evaluation. Path-dependent materials pair their relation with `InelasticUpdate{}` instead (e.g. `J2PlasticMaterial3D{E, nu, sigma_y, H}` for von Mises plasticity), and **nothing else in this tutorial changes**.
+- `ElasticMaterial3D` is linear isotropic elasticity in 3D Voigt form, built from $E$ and $\nu$.
+- `ElasticUpdate{}` is the state-update strategy — for elastic materials the "update" is a pure evaluation. Path-dependent materials pair their relation with `InelasticUpdate{}` instead (e.g. `J2Material3D{E, nu, sigma_y, H}` for von Mises plasticity), and **nothing else in this tutorial changes**.
 - `ThreeDimensionalMaterial` is the material policy — it fixes the constitutive space (3D, 6 Voigt components) and, through `MaterialPolicy::dim`, the spatial dimension of everything downstream.
 
 Now the model,
@@ -244,7 +244,7 @@ beam_domain.assemble_sieve();
 
 // Section-resultant material: E, G, A, Iy, Iz, J, kappa_y, kappa_z
 // (rectangular 0.40 x 0.80 section; kappa = 5/6)
-TimoshenkoBeamMaterial3D section{200.0, 76.923, 0.32,
+TimoshenkoMaterial3D section{200.0, 76.923, 0.32,
                                  0.0170667, 0.0042667, 0.011691,
                                  5.0/6.0, 5.0/6.0};
 Material<TimoshenkoBeam3D> beam_material{section, ElasticUpdate{}};
@@ -263,7 +263,7 @@ fall_n::LinearAnalysis<TimoshenkoBeam3D, continuum::SmallStrain, 6, BeamElemPoli
 beam_analysis.solve();
 ```
 
-Note what changed and what did not. The *geometry* is still `make_element` with a `LagrangeElement` and a Gauss rule — a 1D cell embedded in 3D space. The *material policy* switched to `TimoshenkoBeam3D`, whose "stress" is the 6-vector of section forces and whose "material" is the section-stiffness object `TimoshenkoBeamMaterial3D`. The *element policy* — that fourth `Model` template parameter, defaulted until now — became `SingleElementPolicy<TimoshenkoBeamN<2>>`, wrapping each line geometry in a locking-free mixed-interpolation Timoshenko element with 6 DOFs per node. BCs, loads, setup and solve are literally the same calls with 6 components instead of 3.
+Note what changed and what did not. The *geometry* is still `make_element` with a `LagrangeElement` and a Gauss rule — a 1D cell embedded in 3D space. The *material policy* switched to `TimoshenkoBeam3D`, whose "stress" is the 6-vector of section forces and whose "material" is the section-stiffness object `TimoshenkoMaterial3D`. The *element policy* — that fourth `Model` template parameter, defaulted until now — became `SingleElementPolicy<TimoshenkoBeamN<2>>`, wrapping each line geometry in a locking-free mixed-interpolation Timoshenko element with 6 DOFs per node. BCs, loads, setup and solve are literally the same calls with 6 components instead of 3.
 
 The tip deflection (DOF 2 of node 10, read exactly as in Step 6) should match the closed form
 
@@ -279,7 +279,7 @@ to within about 0.25 % — linear elements cannot represent the cubic deflection
 |---|---|---|
 | Cell geometry | `LagrangeElement<3,2,2,2>` (hex8) | `LagrangeElement<3,3,3,3>` (hex27), `LagrangeElement<3,2>` (line), simplex family |
 | Quadrature | `GaussLegendreCellIntegrator<2,2,2>` | other orders per axis, `GaussLobattoCellIntegrator`, `GaussRadauCellIntegrator` |
-| Constitutive relation | `ContinuumIsotropicElasticMaterial` | `MaterialInstance<continuum::SVKRelation<3>>`, `J2PlasticMaterial3D`, … |
+| Constitutive relation | `ElasticMaterial3D` | `MaterialInstance<continuum::SVKRelation<3>>`, `J2Material3D`, … |
 | Update strategy | `ElasticUpdate` | `InelasticUpdate` (path-dependent state) |
 | Kinematic policy | `continuum::SmallStrain` | `continuum::TotalLagrangian`, `continuum::UpdatedLagrangian` |
 | Solver | `fall_n::LinearAnalysis` | `fall_n::NonlinearAnalysis` (`solve`, `solve_incremental`) |
@@ -322,7 +322,7 @@ static void run_hex_block() {
     domain.assemble_sieve();
 
     // 2. Material (E = 200 GPa, nu = 0.3 in a GN-m-GPa unit system)
-    ContinuumIsotropicElasticMaterial steel{200.0, 0.3};
+    ElasticMaterial3D steel{200.0, 0.3};
     Material<ThreeDimensionalMaterial> material{steel, ElasticUpdate{}};
 
     // 3. Model: small-strain solid, 3 DOFs per node
@@ -370,7 +370,7 @@ static void run_beam_alternative() {
     beam_domain.assemble_sieve();
 
     // Section resultants: E, G, A, Iy, Iz, J, kappa_y, kappa_z
-    TimoshenkoBeamMaterial3D section{200.0, 76.923, 0.32,
+    TimoshenkoMaterial3D section{200.0, 76.923, 0.32,
                                      0.0170667, 0.0042667, 0.011691,
                                      5.0/6.0, 5.0/6.0};
     Material<TimoshenkoBeam3D> beam_material{section, ElasticUpdate{}};

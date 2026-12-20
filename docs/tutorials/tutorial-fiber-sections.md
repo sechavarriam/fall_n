@@ -93,10 +93,10 @@ Material<UniaxialMaterial> steel_fiber_material{
 |---|---|
 | `add_patch_fibers(fibers, y0, y1, ny, z0, z1, nz, role, factory)` | subdivides a rectangle into an `ny × nz` grid; one fiber per cell, centred, area $\Delta y\,\Delta z$ |
 | `add_rebar_fibers(fibers, positions, area, role, factory)` | one fiber per bar at known $(y, z)$ positions |
-| `make_steel_fiber_material(E, fy, b)` | Menegotto–Pinto steel, wrapped |
+| `make_steel(E, fy, b)` | Menegotto–Pinto steel, wrapped |
 | `make_unconfined_concrete(fpc)` | Kent–Park, $f_t = 0.10 f'_c$ |
 | `make_confined_concrete(fpc, rho_s, fyh, h', s)` | Kent–Park with confinement |
-| `make_elastic_uniaxial_material(E)` | linear fiber, for parity checks |
+| `make_elastic(E)` | linear fiber, for parity checks |
 
 Here is the section from the end-to-end test — 0.30 m × 0.50 m, a 4×6 concrete grid and four 20 mm corner bars with 50 mm cover to the bar centre-line:
 
@@ -132,7 +132,7 @@ const std::array<std::pair<double, double>, 4> bars = {{
 fall_n::add_rebar_fibers(
     fibers, bars, fall_n::bar_area(bar_d),  // π·d²/4 = 3.1416e-4 m² per bar
     FiberSectionMaterialRole::reinforcing_steel,
-    [&] { return fall_n::make_steel_fiber_material(200000.0, 420.0, 0.01); });
+    [&] { return fall_n::make_steel(200000.0, 420.0, 0.01); });
 
 FiberSection3D section(Gc, 5.0/6.0, 5.0/6.0, J, std::move(fibers));
 ```
@@ -152,7 +152,6 @@ so a positive $\kappa_y$ stretches the bottom fibers ($z<0$). The generalized st
 For standard rectangular members the user-facing entry is `src/materials/RCSectionBuilder.hh` (namespace `fall_n`), a set of free functions that return a `Material<TimoshenkoBeam3D>` ready to hand to a beam element:
 
 - `make_rc_column_section(RCColumnSpec)` — 4 unconfined cover patches + 1 confined core + **8** bars (corners plus mid-faces). With the default mesh this is 92 fibers, a count locked in by `tests/test_rc_section_layout.cpp`.
-- `make_rc_rect_column_section(RCRectColumnSpec)` — same idea with **12** bars.
 - `make_rc_beam_section(RCBeamSpec)` — all-unconfined patches + **6** bars (3 top, 3 bottom), for beams whose ties do not provide reliable confinement.
 - `*_elasticized` variants — identical geometry with linear fibers, for parity checks against elastic frame models.
 
@@ -167,12 +166,12 @@ auto column_section = fall_n::make_rc_column_section({
     .bar_diameter = 0.016,         // m   — 8 φ16 longitudinal bars
     .tie_spacing = 0.10,           // m   — hoop spacing (drives confinement)
     .fpc = 25.0, .nu = 0.2,        // MPa, (-)
-    .steel_E = 200000.0, .steel_fy = 420.0, .steel_b = 0.01,
+    .steel = {.E = 200000.0, .fy = 420.0, .b = 0.01},
     .tie_fy = 420.0,               // MPa — hoop steel
 });   // → Material<TimoshenkoBeam3D>, 92 fibers
 ```
 
-Fields you did not set keep engineering defaults declared in `RCSectionLayout.hh`/`RCSectionBuilder.hh` — `rho_s = 0.015`, $\kappa_y = \kappa_z = 5/6$, tensile strength ratio `concrete_ft_ratio = 0.10`, no tension softening, and the canonical fiber mesh (swap in `coarse_`, `fine_` or `ultra_fine_rc_column_section_mesh()` via `.section_mesh` to change resolution without touching anything else). Internally the builder does exactly what Step 2 did by hand — computes $G$ and $J$, meshes cover and core patches with `add_patch_fibers`, places bars with `add_rebar_fibers` using `make_confined_concrete` for the core — so the two routes are interchangeable, and the manual route remains available for nonstandard layouts (circular columns, walls, jacketed sections).
+Fields you did not set keep engineering defaults declared in `RCSectionLayout.hh`/`RCSectionBuilder.hh` — `rho_s = 0.015`, $\kappa_y = \kappa_z = 5/6$, tensile strength ratio `concrete_ft_ratio = 0.10`, no tension softening, and the canonical fiber mesh (swap in `coarse_`, `fine_` or `FiberGrid::ultra_fine()` via `.section_mesh` to change resolution without touching anything else). Internally the builder does exactly what Step 2 did by hand — computes $G$ and $J$, meshes cover and core patches with `add_patch_fibers`, places bars with `add_rebar_fibers` using `make_confined_concrete` for the core — so the two routes are interchangeable, and the manual route remains available for nonstandard layouts (circular columns, walls, jacketed sections).
 
 ## Step 4 — Moment–curvature and a cyclic push at the section level
 
@@ -228,7 +227,7 @@ Material<TimoshenkoBeam3D> section_material{
 };
 ```
 
-Note the recursion: `FiberSection3D` is to `TimoshenkoBeam3D` exactly what `MenegottoPintoSteel` is to `UniaxialMaterial` — a constitutive relation over a policy, wrapped in a type-erased `Material<>`. The element only sees `Material<TimoshenkoBeam3D>`, so a fiber section, a linear `TimoshenkoBeamMaterial3D`, or an FE² homogenized section are interchangeable at this seam.
+Note the recursion: `FiberSection3D` is to `TimoshenkoBeam3D` exactly what `MenegottoPintoSteel` is to `UniaxialMaterial` — a constitutive relation over a policy, wrapped in a type-erased `Material<>`. The element only sees `Material<TimoshenkoBeam3D>`, so a fiber section, a linear `TimoshenkoMaterial3D`, or an FE² homogenized section are interchangeable at this seam.
 
 The rest is a standard nonlinear model, taken from `tests/test_rc_fiber_frame_nonlinear.cpp` — a 4 m cantilever along $x$, clamped at $x=0$, with 50 kN applied downward at the tip:
 
@@ -370,7 +369,7 @@ Material<TimoshenkoBeam3D> make_rc_section_material() {
     fall_n::add_rebar_fibers(
         fibers, bars, fall_n::bar_area(BAR_D),
         FiberSectionMaterialRole::reinforcing_steel,
-        [] { return fall_n::make_steel_fiber_material(ES, FY, BH); });
+        [] { return fall_n::make_steel(ES, FY, BH); });
 
     FiberSection3D section(Gc, KAPPA, KAPPA, J, std::move(fibers));
 

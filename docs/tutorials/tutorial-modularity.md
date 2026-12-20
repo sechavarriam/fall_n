@@ -55,7 +55,7 @@ struct ThreeNodeBeam {
     AxisQuadrature integrator;          // ← the only thing that varies
     ElementGeometry<3> geom;
 
-    TimoshenkoBeamMaterial3D section{200.0, 80.0, 0.01,
+    TimoshenkoMaterial3D section{200.0, 80.0, 0.01,
                                      8.33e-6, 8.33e-6, 1.41e-5,
                                      5.0/6.0, 5.0/6.0};
     Material<TimoshenkoBeam3D> mat{section, ElasticUpdate{}};
@@ -509,7 +509,7 @@ struct ThreeNodeBeam {
     AxisQuadrature integrator;
     ElementGeometry<3> geom;
 
-    TimoshenkoBeamMaterial3D section{200.0, 80.0, 0.01,
+    TimoshenkoMaterial3D section{200.0, 80.0, 0.01,
                                      8.33e-6, 8.33e-6, 1.41e-5,
                                      5.0/6.0, 5.0/6.0};
     Material<TimoshenkoBeam3D> mat{section, ElasticUpdate{}};
@@ -532,7 +532,7 @@ struct FourNodeBeam {
     AxisQuadrature integrator;
     ElementGeometry<3> geom;
 
-    TimoshenkoBeamMaterial3D section{200.0, 80.0, 0.01,
+    TimoshenkoMaterial3D section{200.0, 80.0, 0.01,
                                      8.33e-6, 8.33e-6, 1.41e-5,
                                      5.0/6.0, 5.0/6.0};
     Material<TimoshenkoBeam3D> mat{section, ElasticUpdate{}};
@@ -673,7 +673,7 @@ static double push_cube(double target_disp_m) {
     Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial elastic{E_modulus, nu_poisson};
+    ElasticMaterial3D elastic{E_modulus, nu_poisson};
     Material<ThreeDimensionalMaterial> mat{elastic, ElasticUpdate{}};
 
     Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
