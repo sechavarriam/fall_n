@@ -169,11 +169,11 @@ TEST_CASE("the step report reads the solver settings back from PETSc")
     CHECK(report.last.line_search_type == SNESLINESEARCHBT);
     CHECK(report.last.ksp_type == KSPGMRES);
     CHECK(report.last.pc_type == PCJACOBI);
-    CHECK(report.last_solver_snes_rtol == 1.0e-9);
-    CHECK(report.last_solver_snes_max_iterations == 25);
+    CHECK(report.last.rtol == 1.0e-9);
+    CHECK(report.last.max_iter == 25);
     // the options the user did not give keep the values of the profile
-    CHECK(report.last_solver_snes_atol == 1.0e-10);
-    CHECK(report.last_solver_snes_stol == 1.0e-12);
+    CHECK(report.last.atol == 1.0e-10);
+    CHECK(report.last.step_rtol == 1.0e-12);
 }
 
 TEST_CASE("a fallback profile runs with its own type and tolerances, not the user's")
@@ -205,8 +205,8 @@ TEST_CASE("a fallback profile runs with its own type and tolerances, not the use
     CHECK(report.num_attempts == 2);
     CHECK(report.last.profile.label == "fallback");
     CHECK(report.last.snes_type == SNESNEWTONLS);
-    CHECK(report.last_solver_snes_rtol == 1.0e-9);
-    CHECK(report.last_solver_snes_max_iterations == 30);
+    CHECK(report.last.rtol == 1.0e-9);
+    CHECK(report.last.max_iter == 30);
     CHECK(snes_type(nl.snes()) == SNESNEWTONLS);
     const auto tolerances = snes_tolerances(nl.snes());
     CHECK(tolerances.rtol == 1.0e-9);

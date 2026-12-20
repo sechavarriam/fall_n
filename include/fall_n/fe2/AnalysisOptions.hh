@@ -270,7 +270,7 @@ struct AnalysisOptions {
     /// Acceptance test of a two-way iterate; Tolerances{} (0.05 on every residual) by default.
     Tolerances rtol{};
     /// Relaxation of a two-way iterate, one relaxer per site; NoRelaxation by default.
-    RelaxationVariant relaxation{};
+    Relaxation relaxation{};
     /// 1-based index of the first coupled step [-]; the steps before it run the macro solver
     /// alone. 0, the default, and 1 couple from the first step.
     int start_step{0};

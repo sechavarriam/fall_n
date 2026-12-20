@@ -155,8 +155,9 @@ public:
     /// Settings and outcome of one attempt of a profile on an interval.
     ///
     /// profile is the profile of the attempt as it was given. The SNES, line-search, KSP and PC
-    /// types and the KSP reason and iteration count are read back from PETSc after the
-    /// attempt, so they show what ran, the PETSc options included.
+    /// types, the SNES tolerances and the KSP reason and iteration count are read back from
+    /// PETSc after the attempt, so they show what ran, the PETSc options included; the
+    /// tolerances carry the names of the Profile fields they correspond to.
     struct Attempt {
         double p_start{0.0};        ///< start of the interval [-]
         double p_target{0.0};       ///< end of the interval [-]
@@ -171,6 +172,12 @@ public:
         std::string line_search_type{};
         std::string ksp_type{};     ///< KSP type that ran (KSPGetType)
         std::string pc_type{};      ///< PC type that ran (PCGetType)
+        /// SNES absolute residual tolerance that ran, in the units of R (SNESGetTolerances).
+        double atol{0.0};
+        double rtol{0.0};           ///< SNES relative residual tolerance that ran [-]
+        double step_rtol{0.0};      ///< SNES relative step tolerance on ‖Δu‖₂ / ‖u‖₂ that ran [-]
+        int max_iter{0};            ///< SNES iteration cap that ran
+        int max_evals{0};           ///< SNES cap on residual evaluations that ran
         int ksp_reason{0};          ///< KSPConvergedReason of the last linear solve
         int ksp_num_iter{0};        ///< iterations of the last linear solve
     };
@@ -181,8 +188,7 @@ public:
     /// last attempt (last).
     ///
     /// step(), step_until() and solve_incremental() reset it at the start of every requested
-    /// step, solve() at its start, and accept() replaces it. After each attempt the SNES
-    /// tolerances are read back from PETSc like the types of last.
+    /// step, solve() at its start, and accept() replaces it.
     struct StepReport {
         double time_start{0.0};            ///< p at the start of the requested step [-]
         double time_target{0.0};           ///< p requested for the step [-]
@@ -192,16 +198,6 @@ public:
         int num_failures{0};      ///< sub-increments on which every profile failed
         int num_attempts{0};      ///< profile attempts, accepted or not
         Attempt last{};           ///< the last attempt
-        /// SNES absolute residual tolerance of the last attempt, in the units of R
-        /// (SNESGetTolerances).
-        double last_solver_snes_atol{0.0};
-        /// SNES relative residual tolerance of the last attempt [-].
-        double last_solver_snes_rtol{0.0};
-        /// SNES relative step tolerance on ‖Δu‖₂ / ‖u‖₂ of the last attempt [-].
-        double last_solver_snes_stol{0.0};
-        int last_solver_snes_max_iterations{0};  ///< SNES iteration cap of the last attempt
-        /// SNES cap on residual evaluations of the last attempt.
-        int last_solver_snes_max_function_evaluations{0};
         /// The step reached its target, also by small-residual acceptance or by accept().
         bool converged{false};
         /// The last attempt was accepted by the small-residual rule (earlier ones not recorded).
@@ -742,11 +738,11 @@ private:
         PetscInt snes_max_evals{0};
         FALL_N_PETSC_CHECK(SNESGetTolerances(snes_.get(), &snes_atol, &snes_rtol, &snes_stol,
                                              &snes_max_iter, &snes_max_evals));
-        diag.last_solver_snes_atol = static_cast<double>(snes_atol);
-        diag.last_solver_snes_rtol = static_cast<double>(snes_rtol);
-        diag.last_solver_snes_stol = static_cast<double>(snes_stol);
-        diag.last_solver_snes_max_iterations = static_cast<int>(snes_max_iter);
-        diag.last_solver_snes_max_function_evaluations =
+        diag.last.atol = static_cast<double>(snes_atol);
+        diag.last.rtol = static_cast<double>(snes_rtol);
+        diag.last.step_rtol = static_cast<double>(snes_stol);
+        diag.last.max_iter = static_cast<int>(snes_max_iter);
+        diag.last.max_evals =
             static_cast<int>(snes_max_evals);
 
         KSP ksp{nullptr};

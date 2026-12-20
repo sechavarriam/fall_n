@@ -3,7 +3,7 @@
 /// \file
 /// Relaxation of the section responses between the staggered iterations of a two-way FE² step:
 /// the parameter types NoRelaxation, FixedRelaxation (constant factor) and Aitken (dynamic
-/// factor), the closed choice RelaxationVariant that fe2::AnalysisOptions holds, and the per-site
+/// factor), the closed choice Relaxation that fe2::AnalysisOptions holds, and the per-site
 /// state detail::Relaxer that applies them [KuttlerWall2008_FixedPointFSI, FeyelChaboche2000_FE2].
 
 #include <algorithm>
@@ -64,7 +64,7 @@ struct Aitken {
 
 /// Relaxation of a two-way FE² step: none, a constant factor or the Aitken factor.
 /// NoRelaxation when default-constructed.
-using RelaxationVariant = std::variant<NoRelaxation, FixedRelaxation, Aitken>;
+using Relaxation = std::variant<NoRelaxation, FixedRelaxation, Aitken>;
 
 }  // namespace fall_n::fe2
 
@@ -279,7 +279,7 @@ public:
 ///
 /// \param relaxation  NoRelaxation, FixedRelaxation or Aitken
 /// \return a NoRelaxer, FixedRelaxer or AitkenRelaxer, never null
-[[nodiscard]] inline std::unique_ptr<Relaxer> make_relaxer(const RelaxationVariant& relaxation)
+[[nodiscard]] inline std::unique_ptr<Relaxer> make_relaxer(const Relaxation& relaxation)
 {
     return std::visit(
         [](const auto& parameters) -> std::unique_ptr<Relaxer> {
