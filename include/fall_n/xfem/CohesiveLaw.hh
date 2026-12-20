@@ -7,6 +7,7 @@
 /// [HillerborgModeerPetersson1976_FictitiousCrack], [Wells2001_StrongDiscontinuityCohesive],
 /// [BazantOh1983_CrackBandConcrete].
 
+#include <fall_n/Error.hh>
 #include <fall_n/xfem/jump.hh>
 #include <fall_n/mat/ShearRetention.hh>
 
@@ -15,7 +16,6 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <stdexcept>
 
 namespace fall_n::xfem {
 
@@ -169,7 +169,7 @@ struct CohesiveCrackResponse {
 
 /// Checks the parameters of the cohesive law.
 ///
-/// \throws std::invalid_argument when K_n, K_s, f_t, G_f or K_c is not positive, β < 0,
+/// \throws fall_n::Error of kind input when K_n, K_s, f_t, G_f or K_c is not positive, β < 0,
 ///         residual_shear is outside [0, 1] or shear_cap is not positive; for linear softening
 ///         when δ₀ ≥ δ_f; for two_line when ψ is outside (0, 1) or δ₀ < δ_k < δ_f fails
 inline void validate_bilinear_cohesive_law(
@@ -181,36 +181,37 @@ inline void validate_bilinear_cohesive_law(
         p.residual_shear < 0.0 ||
         p.residual_shear > 1.0 ||
         !(p.shear_cap > 0.0)) {
-        throw std::invalid_argument(
-            "BilinearCohesiveLawParameters requires positive stiffness, "
+        throw Error{ErrorKind::input,
+            "fall_n::xfem::validate_bilinear_cohesive_law: requires positive stiffness, "
             "positive strength/energy, non-negative mode mixity, and a "
-            "residual shear fraction in [0,1].");
+            "residual shear fraction in [0,1]."};
     }
 
     if (p.softening == CohesiveSoftening::linear) {
         const double delta0 = p.tensile_strength / p.normal_stiffness;
         const double deltaf = 2.0 * p.fracture_energy / p.tensile_strength;
         if (!(delta0 < deltaf)) {
-            throw std::invalid_argument(
-                "Bilinear cohesive law needs delta0 < deltaf. Increase "
-                "fracture energy or reduce initial stiffness/strength.");
+            throw Error{ErrorKind::input,
+                "fall_n::xfem::validate_bilinear_cohesive_law: Bilinear cohesive law needs "
+                "delta0 < deltaf. Increase fracture energy or reduce initial "
+                "stiffness/strength."};
         }
         return;
     }
 
     if (!(p.kink_ratio > 0.0 &&
           p.kink_ratio < 1.0)) {
-        throw std::invalid_argument(
-            "Two-line cohesive softening needs a kink stress ratio strictly "
-            "between 0 and 1.");
+        throw Error{ErrorKind::input,
+            "fall_n::xfem::validate_bilinear_cohesive_law: Two-line cohesive softening needs a "
+            "kink stress ratio strictly between 0 and 1."};
     }
     const auto envelope = cohesive_softening_envelope(p);
     if (!(envelope.delta_0 < envelope.delta_k &&
           envelope.delta_k < envelope.delta_f)) {
-        throw std::invalid_argument(
-            "Two-line cohesive softening needs delta0 < delta_kink < deltaf. "
-            "Increase the initial stiffness or revise the kink opening "
-            "factor.");
+        throw Error{ErrorKind::input,
+            "fall_n::xfem::validate_bilinear_cohesive_law: Two-line cohesive softening needs "
+            "delta0 < delta_kink < deltaf. Increase the initial stiffness or revise the kink "
+            "opening factor."};
     }
 }
 
@@ -223,7 +224,7 @@ inline void validate_bilinear_cohesive_law(
 ///
 /// \param p      parameters of the law
 /// \param kappa  κ, the largest effective separation [L]
-/// \throws std::invalid_argument for invalid parameters (validate_bilinear_cohesive_law)
+/// \throws fall_n::Error of kind input for invalid parameters (validate_bilinear_cohesive_law)
 [[nodiscard]] inline double cohesive_damage_from_history(
     const CohesiveParameters& p,
     double kappa)
@@ -259,7 +260,7 @@ inline void validate_bilinear_cohesive_law(
 
 /// Derivative dd/dκ of cohesive_damage_from_history [1/L], zero outside (δ₀, δ_f).
 ///
-/// \throws std::invalid_argument for invalid parameters (validate_bilinear_cohesive_law)
+/// \throws fall_n::Error of kind input for invalid parameters (validate_bilinear_cohesive_law)
 [[nodiscard]] inline double cohesive_damage_history_derivative(
     const CohesiveParameters& p,
     double kappa)
@@ -529,7 +530,7 @@ namespace fall_n::xfem {
 /// \param crack_normal     n, of any non-zero length
 /// \param normal_opening   δ_n [L]
 /// \param tangential_jump  δ_t [L]. A component along n adds to the opening.
-/// \throws std::invalid_argument for invalid parameters or a normal of length ≤ 10⁻¹⁴
+/// \throws fall_n::Error of kind input for invalid parameters or a normal of length ≤ 10⁻¹⁴
 [[nodiscard]] inline CohesiveCrackResponse evaluate_bilinear_cohesive_law(
     const CohesiveParameters& p,
     const CohesiveCrackState& state,

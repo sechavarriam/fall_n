@@ -7,6 +7,7 @@
 /// kinematic hardening and a force cap) on the slip s, and a fixed or corotated axis. It acts on
 /// plane 0 only.
 
+#include <fall_n/Error.hh>
 #include <fall_n/xfem/DofLayout.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 
@@ -27,7 +28,6 @@
 #include <limits>
 #include <optional>
 #include <span>
-#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -235,8 +235,8 @@ private:
     /// node with |N_I(ξ_c)| > min_shape gives the enriched DOFs 3 to 5 of plane 0, except, with
     /// the fixed frame, the components where e_s0 is zero.
     ///
-    /// \throws std::runtime_error when a host node has fewer than 3 DOFs (corotated frame) or
-    ///         a node with |N_I(ξ_c)| > min_shape has fewer than 6
+    /// \throws fall_n::Error of kind usage when a host node has fewer than 3 DOFs (corotated frame)
+    ///         or a node with |N_I(ξ_c)| > min_shape has fewer than 6
     void collect_dof_indices_()
     {
         dof_slots_.clear();
@@ -254,8 +254,9 @@ private:
             if (axis_frame_kind_ ==
                 AxisFrame::corotated) {
                 if (node_dofs.size() < dim) {
-                    throw std::runtime_error(
-                        "Corotational crack-crossing bridge requires host displacement DOFs.");
+                    throw Error{ErrorKind::usage,
+                        "fall_n::xfem::RebarBridge: Corotational crack-crossing bridge requires "
+                        "host displacement DOFs."};
                 }
                 for (std::size_t component = 0; component < dim;
                      ++component) {
@@ -275,8 +276,8 @@ private:
 
             if (node_dofs.size() <
                 DofLayout<dim>::total_dofs) {
-                throw std::runtime_error(
-                    "Crack-crossing rebar bridge requires enriched host-node DOFs.");
+                throw Error{ErrorKind::usage,
+                    "fall_n::xfem::RebarBridge: requires enriched host-node DOFs."};
             }
 
             for (std::size_t component = 0; component < dim; ++component) {
@@ -393,7 +394,7 @@ private:
     ///
     /// For material_strain, N = A σ(ε) and dN/ds = A E_t/l_g with E_t the material tangent.
     ///
-    /// \throws std::runtime_error for material_strain without a material
+    /// \throws fall_n::Error of kind usage for material_strain without a material
     [[nodiscard]] BridgeResponse bridge_response_(
         const Eigen::VectorXd& u_e) const
     {
@@ -412,8 +413,9 @@ private:
         }
 
         if (!material_.has_value()) {
-            throw std::runtime_error(
-                "Material-backed crack-crossing bridge has no material.");
+            throw Error{ErrorKind::usage,
+                "fall_n::xfem::RebarBridge: Material-backed crack-crossing bridge has no "
+                "material."};
         }
         const auto eps = self.strain_state_(u_e);
         const auto sigma = material_->stress(eps);
@@ -504,7 +506,8 @@ public:
     /// \param area               A, bar area [L²], > 0
     /// \param gauge_length       l_g [L], > 0
     /// \param options            shape threshold and axis frame
-    /// \throws std::invalid_argument when geometry is null, A ≤ 0, l_g ≤ 0 or |axis| ≤ 10⁻¹⁴
+    /// \throws fall_n::Error of kind usage when geometry is null, and of kind input when A ≤ 0,
+    ///         l_g ≤ 0 or |axis| ≤ 10⁻¹⁴
     RebarBridge(
         mesh::Cell<dim>* geometry,
         Material<mat::Uniaxial> material,
@@ -524,28 +527,28 @@ public:
           axis_frame_kind_{options.axis_frame}
     {
         if (geometry_ == nullptr) {
-            throw std::invalid_argument(
-                "Crack-crossing rebar bridge requires a host geometry.");
+            throw Error{ErrorKind::usage,
+                "fall_n::xfem::RebarBridge: requires a host geometry."};
         }
         if (!(area_ > 0.0)) {
-            throw std::invalid_argument(
-                "Crack-crossing rebar bridge requires a positive bar area.");
+            throw Error{ErrorKind::input,
+                "fall_n::xfem::RebarBridge: requires a positive bar area."};
         }
         if (!(gauge_length_ > 0.0)) {
-            throw std::invalid_argument(
-                "Crack-crossing rebar bridge requires a positive gauge length.");
+            throw Error{ErrorKind::input,
+                "fall_n::xfem::RebarBridge: requires a positive gauge length."};
         }
         const double norm = axis_.norm();
         if (norm <= 1.0e-14) {
-            throw std::invalid_argument(
-                "Crack-crossing rebar bridge requires a non-zero bar axis.");
+            throw Error{ErrorKind::input,
+                "fall_n::xfem::RebarBridge: requires a non-zero bar axis."};
         }
         axis_ /= norm;
     }
 
     /// Bridge with a uniaxial material and default options (fixed axis).
     ///
-    /// \throws std::invalid_argument as the form with options
+    /// \throws fall_n::Error as the form with options
     RebarBridge(
         mesh::Cell<dim>* geometry,
         Material<mat::Uniaxial> material,
@@ -576,8 +579,8 @@ public:
     /// \param gauge_length             l_g [L], > 0
     /// \param bounded_slip_parameters  parameters of the slip law
     /// \param options                  shape threshold and axis frame
-    /// \throws std::invalid_argument when geometry is null, A ≤ 0, l_g ≤ 0, the stiffness is not
-    ///         positive or |axis| ≤ 10⁻¹⁴
+    /// \throws fall_n::Error of kind usage when geometry is null, and of kind input when A ≤ 0,
+    ///         l_g ≤ 0, the stiffness is not positive or |axis| ≤ 10⁻¹⁴
     RebarBridge(
         mesh::Cell<dim>* geometry,
         std::array<double, dim> local_coordinates,
@@ -597,32 +600,33 @@ public:
           axis_frame_kind_{options.axis_frame}
     {
         if (geometry_ == nullptr) {
-            throw std::invalid_argument(
-                "Crack-crossing rebar bridge requires a host geometry.");
+            throw Error{ErrorKind::usage,
+                "fall_n::xfem::RebarBridge: requires a host geometry."};
         }
         if (!(area_ > 0.0)) {
-            throw std::invalid_argument(
-                "Crack-crossing rebar bridge requires a positive bar area.");
+            throw Error{ErrorKind::input,
+                "fall_n::xfem::RebarBridge: requires a positive bar area."};
         }
         if (!(gauge_length_ > 0.0)) {
-            throw std::invalid_argument(
-                "Crack-crossing rebar bridge requires a positive gauge length.");
+            throw Error{ErrorKind::input,
+                "fall_n::xfem::RebarBridge: requires a positive gauge length."};
         }
         if (!(bounded_slip_parameters_.stiffness > 0.0)) {
-            throw std::invalid_argument(
-                "Bounded slip bridge requires positive initial stiffness.");
+            throw Error{ErrorKind::input,
+                "fall_n::xfem::RebarBridge: Bounded slip bridge requires positive initial "
+                "stiffness."};
         }
         const double norm = axis_.norm();
         if (norm <= 1.0e-14) {
-            throw std::invalid_argument(
-                "Crack-crossing rebar bridge requires a non-zero bridge axis.");
+            throw Error{ErrorKind::input,
+                "fall_n::xfem::RebarBridge: requires a non-zero bridge axis."};
         }
         axis_ /= norm;
     }
 
     /// Bridge with the bounded slip law and default options (fixed axis).
     ///
-    /// \throws std::invalid_argument as the form with options
+    /// \throws fall_n::Error as the form with options
     RebarBridge(
         mesh::Cell<dim>* geometry,
         std::array<double, dim> local_coordinates,
@@ -700,14 +704,14 @@ public:
 
     /// Internal force f = N ∂s/∂u_e at u_e [F], from the committed state.
     ///
-    /// \throws std::invalid_argument when u_e does not have one entry per slot
+    /// \throws fall_n::Error of kind usage when u_e does not have one entry per slot
     [[nodiscard]] Eigen::VectorXd internal_force(
         const Eigen::VectorXd& u_e)
     {
         ensure_dof_cache_();
         if (u_e.size() != static_cast<Eigen::Index>(dof_indices_.size())) {
-            throw std::invalid_argument(
-                "Crack-crossing rebar local vector has incompatible size.");
+            throw Error{ErrorKind::usage,
+                "fall_n::xfem::RebarBridge::internal_force: local vector has incompatible size."};
         }
         return local_force_vector_(u_e);
     }
@@ -717,14 +721,14 @@ public:
     /// With the corotated axis and axis_tangent set, the host-slot columns are finite
     /// differences of f. Otherwise the axis is frozen and those columns are zero.
     ///
-    /// \throws std::invalid_argument when u_e does not have one entry per slot
+    /// \throws fall_n::Error of kind usage when u_e does not have one entry per slot
     [[nodiscard]] Eigen::MatrixXd K_T(
         const Eigen::VectorXd& u_e)
     {
         ensure_dof_cache_();
         if (u_e.size() != static_cast<Eigen::Index>(dof_indices_.size())) {
-            throw std::invalid_argument(
-                "Crack-crossing rebar local vector has incompatible size.");
+            throw Error{ErrorKind::usage,
+                "fall_n::xfem::RebarBridge::K_T: local vector has incompatible size."};
         }
         const auto response = bridge_response_(u_e);
         const Eigen::VectorXd G = slip_gradient_(u_e);

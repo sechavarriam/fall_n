@@ -13,10 +13,10 @@
 #include <array>
 #include <cstddef>
 #include <span>
-#include <stdexcept>
 #include <string_view>
 #include <vector>
 
+#include <fall_n/Error.hh>
 #include <fall_n/util/Label.hh>
 
 namespace fall_n::xfem {
@@ -93,15 +93,15 @@ struct PlaneLevelSet {
     ///
     /// \param point_on_crack  x₀ [L]
     /// \param crack_normal    normal direction, of any non-zero length
-    /// \throws std::invalid_argument when |crack_normal| ≤ 10⁻¹⁴
+    /// \throws fall_n::Error of kind input when |crack_normal| ≤ 10⁻¹⁴
     PlaneLevelSet(Eigen::Vector3d point_on_crack,
                        Eigen::Vector3d crack_normal)
         : point{std::move(point_on_crack)}
     {
         const double n = crack_normal.norm();
         if (n <= 1.0e-14) {
-            throw std::invalid_argument(
-                "PlaneCrackLevelSet requires a non-zero crack normal.");
+            throw Error{ErrorKind::input,
+                "fall_n::xfem::PlaneLevelSet: requires a non-zero crack normal."};
         }
         normal = crack_normal / n;
     }
@@ -244,7 +244,7 @@ struct Enrichment {
 /// \param connectivity  indices of the cell nodes into `nodes`
 /// \param crack         level set of the plane
 /// \param tolerance     half-width of the band taken as the plane [L]
-/// \throws std::out_of_range when an index of `connectivity` is not < nodes.size()
+/// \throws fall_n::Error of kind usage when an index of `connectivity` is not < nodes.size()
 [[nodiscard]] inline bool is_cut(
     std::span<const Eigen::Vector3d> nodes,
     std::span<const std::size_t> connectivity,
@@ -257,8 +257,9 @@ struct Enrichment {
 
     for (const std::size_t node_id : connectivity) {
         if (node_id >= nodes.size()) {
-            throw std::out_of_range(
-                "XFEM connectivity references a node outside the coordinate array.");
+            throw Error{ErrorKind::usage,
+                "fall_n::xfem::is_cut: XFEM connectivity references a node outside the coordinate "
+                "array."};
         }
         switch (crack.side(nodes[node_id], tolerance)) {
             case Side::positive:
@@ -284,7 +285,7 @@ struct Enrichment {
 /// \param crack                 level set of the plane
 /// \param tolerance             half-width of the band taken as the plane [L] (see is_cut)
 /// \return one flag per entry of `nodes`
-/// \throws std::out_of_range when a cell references a node not in `nodes`
+/// \throws fall_n::Error of kind usage when a cell references a node not in `nodes`
 [[nodiscard]] inline std::vector<bool> mark_enriched(
     std::span<const Eigen::Vector3d> nodes,
     std::span<const std::vector<std::size_t>> element_connectivity,
@@ -303,8 +304,9 @@ struct Enrichment {
         }
         for (const std::size_t node_id : element) {
             if (node_id >= enriched.size()) {
-                throw std::out_of_range(
-                    "XFEM connectivity references a node outside the enrichment mask.");
+                throw Error{ErrorKind::usage,
+                    "fall_n::xfem::mark_enriched: XFEM connectivity references a node outside the "
+                    "enrichment mask."};
             }
             enriched[node_id] = true;
         }

@@ -1462,13 +1462,14 @@ TEST_CASE("two-line softening law") {
         auto bad_ratio = two_line_law;
         bad_ratio.kink_ratio = 1.0;
         validate_bilinear_cohesive_law(bad_ratio);
-    } catch (const std::invalid_argument&) {
+    } catch (const fall_n::Error& bad_ratio_error) {
         try {
             auto kink_before_peak = two_line_law;
             kink_before_peak.kink_factor = 0.05;
             validate_bilinear_cohesive_law(kink_before_peak);
-        } catch (const std::invalid_argument&) {
-            rejects_bad_kink = true;
+        } catch (const fall_n::Error& kink_error) {
+            rejects_bad_kink = bad_ratio_error.kind() == fall_n::ErrorKind::input &&
+                               kink_error.kind() == fall_n::ErrorKind::input;
         }
     }
     // Two-line softening: an inadmissible kink is rejected.

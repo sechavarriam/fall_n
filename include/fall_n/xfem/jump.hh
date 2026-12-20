@@ -10,7 +10,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <stdexcept>
+
+#include <fall_n/Error.hh>
 
 namespace fall_n::xfem {
 
@@ -32,13 +33,14 @@ namespace fall_n::xfem::detail {
 
 /// n/|n| for a crack normal n of any non-zero length.
 ///
-/// \throws std::invalid_argument when |n| ≤ 10⁻¹⁴
+/// \throws fall_n::Error of kind input when |n| ≤ 10⁻¹⁴
 [[nodiscard]] inline Eigen::Vector3d unit_normal(
     const Eigen::Vector3d& crack_normal)
 {
     const double n_norm = crack_normal.norm();
     if (n_norm <= 1.0e-14) {
-        throw std::invalid_argument("Crack kinematics requires a non-zero normal.");
+        throw Error{ErrorKind::input,
+            "fall_n::xfem::detail::unit_normal: Crack kinematics requires a non-zero normal."};
     }
     return crack_normal / n_norm;
 }
@@ -51,7 +53,7 @@ namespace fall_n::xfem {
 ///
 /// \param crack_normal  normal direction, of any non-zero length
 /// \param jump          ⟦u⟧ [L]
-/// \throws std::invalid_argument when |crack_normal| ≤ 10⁻¹⁴
+/// \throws fall_n::Error of kind input when |crack_normal| ≤ 10⁻¹⁴
 [[nodiscard]] inline Jump split_jump(
     const Eigen::Vector3d& crack_normal,
     const Eigen::Vector3d& jump)

@@ -7,12 +7,12 @@
 /// the rebar tie assembles with.
 
 #include <cstddef>
-#include <stdexcept>
 #include <string>
 
 #include <petscis.h>
 #include <petscsection.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/Domain.hh>
 
 namespace fall_n::xfem {
@@ -92,16 +92,16 @@ is_enriched(const Node<Dim>& node) noexcept
 /// \param enriched_mask  one flag per node of `domain`
 /// \return number of masked nodes, whether or not their DOF count changed
 /// \pre every masked node has its Dim standard DOFs (checked)
-/// \throws std::invalid_argument when the mask size differs from domain.num_nodes()
-/// \throws std::runtime_error when a masked node has fewer than Dim DOFs
+/// \throws fall_n::Error of kind usage when the mask size differs from domain.num_nodes()
+/// \throws fall_n::Error of kind usage when a masked node has fewer than Dim DOFs
 template <std::size_t Dim, typename EnrichedMask>
 std::size_t enrich(
     Domain<Dim>& domain,
     const EnrichedMask& enriched_mask)
 {
     if (enriched_mask.size() != domain.num_nodes()) {
-        throw std::invalid_argument(
-            "XFEM enriched-node mask size does not match the domain node count.");
+        throw Error{ErrorKind::usage,
+            "fall_n::xfem::enrich: enriched-node mask size does not match the domain node count."};
     }
 
     std::size_t enriched_count = 0;
@@ -112,8 +112,9 @@ std::size_t enrich(
 
         auto& node = domain.node(node_id);
         if (node.num_dofs() < DofLayout<Dim>::ndof) {
-            throw std::runtime_error(
-                "XFEM enrichment must be applied after standard element DOFs are declared.");
+            throw Error{ErrorKind::usage,
+                "fall_n::xfem::enrich: XFEM enrichment must be applied after standard element DOFs "
+                "are declared."};
         }
         if (node.num_dofs() < DofLayout<Dim>::total_dofs) {
             node.set_num_dof(DofLayout<Dim>::total_dofs);

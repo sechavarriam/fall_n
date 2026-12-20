@@ -7,6 +7,7 @@
 /// virtual work [BonetWood2008], [Wells2001_StrongDiscontinuityCohesive]. Experimental with
 /// nonlinear kinematics.
 
+#include <fall_n/Error.hh>
 #include <fall_n/xfem/Formulation.hh>
 
 #include <Eigen/Dense>
@@ -15,7 +16,6 @@
 #include <array>
 #include <cmath>
 #include <concepts>
-#include <stdexcept>
 #include <string_view>
 
 #include <fall_n/util/Label.hh>
@@ -137,14 +137,15 @@ static_assert(util::is_complete(labels(TractionMeasure{})));
 ///
 /// It accepts any |n| > 0, whereas detail::unit_normal rejects |n| ≤ 10⁻¹⁴.
 ///
-/// \throws std::invalid_argument when |n| is zero or not a number
+/// \throws fall_n::Error of kind input when |n| is zero or not a number
 [[nodiscard]] inline Eigen::Vector3d normalized_cohesive_normal(
     const Eigen::Vector3d& raw_normal)
 {
     const double norm = raw_normal.norm();
     if (!(norm > 0.0)) {
-        throw std::invalid_argument(
-            "Shifted-Heaviside cohesive surface needs a non-zero normal.");
+        throw Error{ErrorKind::input,
+            "fall_n::xfem::normalized_cohesive_normal: Shifted-Heaviside cohesive surface needs a "
+            "non-zero normal."};
     }
     return raw_normal / norm;
 }
@@ -156,7 +157,7 @@ static_assert(util::is_complete(labels(TractionMeasure{})));
 ///
 /// \param kind     traction measure
 /// \param surface  surface measure of the point, from map_area
-/// \throws std::invalid_argument when a normal it normalizes is zero
+/// \throws fall_n::Error of kind input when a normal it normalizes is zero
 [[nodiscard]] inline TractionFrame
 select_frame(
     TractionMeasure kind,
@@ -229,8 +230,8 @@ evaluate_shifted_heaviside_cohesive_surface_work_audit(
 /// \param reference_normal  N, of any positive length
 /// \param gp                kinematic state with F and det F
 /// \param dF                direction of F [-]
-/// \throws std::runtime_error when det F ≤ 0 or γ = 0
-/// \throws std::invalid_argument when N is zero
+/// \throws fall_n::DomainError when det F ≤ 0 or γ = 0
+/// \throws fall_n::Error of kind input when N is zero
 [[nodiscard]] inline AreaMapDerivative
 nanson_derivative(
     const Eigen::Vector3d& reference_normal,
@@ -239,8 +240,9 @@ nanson_derivative(
 {
     const Eigen::Vector3d n0 = normalized_cohesive_normal(reference_normal);
     if (!(gp.detF > 0.0)) {
-        throw std::runtime_error(
-            "Shifted-Heaviside Nanson differential received det(F) <= 0.");
+        throw DomainError{
+            "fall_n::xfem::nanson_derivative: Shifted-Heaviside Nanson differential received "
+            "det(F) <= 0."};
     }
 
     const Eigen::Matrix3d F_inv = gp.F.matrix().inverse();
@@ -248,8 +250,9 @@ nanson_derivative(
     const Eigen::Vector3d area_vector = gp.detF * F_inv_T * n0;
     const double area_scale = area_vector.norm();
     if (!(area_scale > 0.0)) {
-        throw std::runtime_error(
-            "Shifted-Heaviside Nanson differential produced zero area.");
+        throw DomainError{
+            "fall_n::xfem::nanson_derivative: Shifted-Heaviside Nanson differential produced zero "
+            "area."};
     }
 
     const Eigen::Vector3d normal = area_vector / area_scale;
@@ -315,8 +318,8 @@ evaluate_shifted_heaviside_cohesive_surface_differential(
 /// \tparam KinematicPolicy  model of xfem::Formulation
 /// \param reference_normal  N, of any positive length
 /// \param gp                kinematic state at the point
-/// \throws std::runtime_error when det F ≤ 0 or the area vanishes (Lagrangian formulations)
-/// \throws std::invalid_argument when N is zero
+/// \throws fall_n::DomainError when det F ≤ 0 or the area vanishes (Lagrangian formulations)
+/// \throws fall_n::Error of kind input when N is zero
 template <typename KinematicPolicy>
     requires Formulation<KinematicPolicy>
 [[nodiscard]] inline AreaMap
@@ -342,15 +345,17 @@ map_area(
                          std::same_as<KinematicPolicy,
                                       kin::UpdatedLagrangian>) {
         if (!(gp.detF > 0.0)) {
-            throw std::runtime_error(
-                "Shifted-Heaviside finite cohesive surface received det(F) <= 0.");
+            throw DomainError{
+                "fall_n::xfem::map_area: Shifted-Heaviside finite cohesive surface received "
+                "det(F) <= 0."};
         }
         const Eigen::Vector3d area_vector =
             gp.detF * gp.F.matrix().inverse().transpose() * n0;
         const double area_scale = area_vector.norm();
         if (!(area_scale > 0.0)) {
-            throw std::runtime_error(
-                "Shifted-Heaviside finite cohesive surface produced zero area.");
+            throw DomainError{
+                "fall_n::xfem::map_area: Shifted-Heaviside finite cohesive surface produced zero "
+                "area."};
         }
         return {
             .reference_normal = n0,

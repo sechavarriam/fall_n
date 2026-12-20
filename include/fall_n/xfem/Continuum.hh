@@ -6,6 +6,7 @@
 /// [Wells2001_StrongDiscontinuityCohesive], with its options, its cut-cell report and the crack
 /// plane proposed by the largest principal strain. Experimental with nonlinear kinematics.
 
+#include <fall_n/Error.hh>
 #include <fall_n/xfem/CohesiveLaw.hh>
 #include <fall_n/xfem/Surface.hh>
 #include <fall_n/xfem/Formulation.hh>
@@ -378,8 +379,8 @@ private:
     /// Each node gives its 3 displacement DOFs, then, for each plane p that enriches it, the
     /// DOFs 3(1 + p) to 3(1 + p) + 2 with the nodal value H_p(x_I).
     ///
-    /// \throws std::runtime_error when a node has fewer than 3 DOFs, or an enriched node fewer
-    ///         than 3(1 + number of planes)
+    /// \throws fall_n::Error of kind usage when a node has fewer than 3 DOFs, or an enriched node
+    ///         fewer than 3(1 + number of planes)
     void collect_dof_indices_()
     {
         dof_slots_.clear();
@@ -390,8 +391,9 @@ private:
         for (std::size_t node = 0; node < num_nodes(); ++node) {
             const auto node_dofs = geometry_->node(node).dofs();
             if (node_dofs.size() < dim) {
-                throw std::runtime_error(
-                    "XFEM solid found a node with fewer than three displacement DOFs.");
+                throw Error{ErrorKind::usage,
+                    "fall_n::xfem::Continuum: found a node with fewer than three displacement "
+                    "DOFs."};
             }
             for (std::size_t c = 0; c < dim; ++c) {
                 dof_slots_.push_back({node, c, false, no_plane_, 0.0});
@@ -402,8 +404,8 @@ private:
             }
             if (node_dofs.size() <
                 shifted_heaviside_total_dofs<dim>(cracks_.size())) {
-                throw std::runtime_error(
-                    "XFEM solid enriched node does not expose enriched PETSc DOFs.");
+                throw Error{ErrorKind::usage,
+                    "fall_n::xfem::Continuum: enriched node does not expose enriched PETSc DOFs."};
             }
             for (std::size_t plane = 0; plane < cracks_.size(); ++plane) {
                 if (!node_has_plane_enrichment_(plane, node)) {
@@ -1546,7 +1548,7 @@ public:
     /// \param crack     level set of the plane
     /// \param cohesive  parameters of the cohesive law
     /// \param options   tolerances and tangent choices
-    /// \throws std::invalid_argument as the descriptor constructor
+    /// \throws fall_n::Error as the descriptor constructor
     Continuum(
         mesh::Cell<dim>* geometry,
         material_type material,
@@ -1565,7 +1567,7 @@ public:
     /// Element with several crack planes given as level sets; plane i gets id = sequence = i + 1.
     ///
     /// \param cracks  level sets of the planes; the other parameters as in the one-plane form
-    /// \throws std::invalid_argument as the descriptor constructor
+    /// \throws fall_n::Error as the descriptor constructor
     Continuum(
         mesh::Cell<dim>* geometry,
         material_type material,
@@ -1591,8 +1593,8 @@ public:
     /// \param crack_planes  plane descriptors, at least one
     /// \param cohesive      parameters of the cohesive law, shared by every plane
     /// \param options       tolerances and tangent choices
-    /// \throws std::invalid_argument when geometry is null, when MaterialPolicy::dim ≠ 3 or when
-    ///         crack_planes is empty
+    /// \throws fall_n::Error of kind usage when geometry is null or crack_planes is empty, and
+    ///         of kind unsupported when MaterialPolicy::dim ≠ 3
     Continuum(
         mesh::Cell<dim>* geometry,
         material_type material,
@@ -1605,16 +1607,16 @@ public:
           options_{options}
     {
         if (geometry_ == nullptr) {
-            throw std::invalid_argument(
-                "ShiftedHeavisideSolidElement requires a geometry.");
+            throw Error{ErrorKind::usage,
+                "fall_n::xfem::Continuum: requires a geometry."};
         }
         if constexpr (MaterialPolicy::dim != dim) {
-            throw std::invalid_argument(
-                "ShiftedHeavisideSolidElement currently supports 3D materials.");
+            throw Error{ErrorKind::unsupported,
+                "fall_n::xfem::Continuum: currently supports 3D materials."};
         }
         if (crack_planes_.empty()) {
-            throw std::invalid_argument(
-                "ShiftedHeavisideSolidElement requires at least one crack plane.");
+            throw Error{ErrorKind::usage,
+                "fall_n::xfem::Continuum: requires at least one crack plane."};
         }
         cracks_.clear();
         cracks_.reserve(crack_planes_.size());
