@@ -62,6 +62,12 @@ Warnings are errors in the development toolchain (`FALL_N_WERROR=ON`).
 A design change that touches one of these rules needs a new record in
 `docs/adr` following the existing numbering.
 
+C++ files follow `.clang-format`, and CI checks them with clang-format 21.1.8, the
+version pinned in `tools/requirements.txt`; other versions lay out some constructs
+differently. Install it with `py -3.12 -m pip install -r tools/requirements.txt`, run
+`clang-format -i` on the files you change, and check the whole tree as CI does with
+`git ls-files '*.hh' '*.h' '*.cpp' | xargs clang-format --dry-run --Werror`.
+
 ## Submitting changes
 
 Open a pull request against `master` with a focused diff, the tests that
@@ -73,6 +79,8 @@ messages state what changed and why, in the imperative mood.
 Contributions are accepted under the Mozilla Public License, version 2.0, as
 stated in [LICENSE](LICENSE). The validation evidence under
 `doc/figures/validation_reboot/` is CC-BY-4.0, and everything else MPL-2.0.
+Each file says so in two SPDX lines at its top, or through `REUSE.toml` when
+it cannot hold a comment, and CI runs `reuse lint`.
 
 ## Assertions in optimized builds
 

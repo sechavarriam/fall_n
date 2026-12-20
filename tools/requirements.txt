@@ -5,4 +5,5 @@
 #
 #   py -3.12 -m pip install -r tools/requirements.txt
 
+clang-format==21.1.8             # format of the C++ files (.clang-format)
 reuse[charset-normalizer]==6.3.0 # reuse lint, licensing of every file (REUSE.toml)

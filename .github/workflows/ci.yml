@@ -22,13 +22,39 @@ jobs:
     name: lint
     runs-on: ubuntu-24.04
     steps:
+      # Two commits deep: on a pull request the checkout is the merge commit, whose first
+      # parent is the base branch that the whitespace-only proof below compares against.
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      # clang-format and reuse at the versions pinned in tools/requirements.txt.
+      - name: Install the lint tools
+        run: python -m pip install -r tools/requirements.txt
+
+      # .clang-format-ignore leaves out the vendored tests/support/doctest.h.
+      - name: Format of the C++ files (clang-format)
+        run: git ls-files -z '*.hh' '*.h' '*.cpp' | xargs -0 clang-format --dry-run --Werror
+
+      - name: Licensing of every file (reuse lint)
+        run: reuse lint
+
+      # A pull request that changes .clang-format may change only whitespace in the C++ files,
+      # apart from SPDX headers and clang-format off/on markers.
+      - name: A change of .clang-format moves only whitespace
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- .clang-format; then
+            echo ".clang-format is unchanged."
+          else
+            python tools/lint/format_equivalence.py HEAD^1 HEAD
+          fi
 
       - name: Include layers (strict)
         run: python tools/naming/check_layers.py --strict
