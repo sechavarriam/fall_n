@@ -8,7 +8,7 @@ strength at 2 % drift and the stability of the hysteresis.
 ## What it shows
 
 - The reference column of the library, `rc::reference_column`, turned into an `rc::ColumnSpec`
-  with `rc::to_rc_column_section_spec`.
+  with `rc::column_spec`.
 - Its nonlinear fiber section, `rc::make_section`: Kent–Park concrete, confined in the core,
   and Menegotto–Pinto bars. Its elastic counterpart, `rc::make_elastic_section`, gives the
   reference bending stiffness.
@@ -26,7 +26,7 @@ strength at 2 % drift and the stability of the hysteresis.
 Units: m, MN, MPa. The CSV and the summary give millimeters and kilonewtons.
 
 The specimen values are those documented for `rc::reference_column` (the default values of
-`rc::ReducedRCColumnReferenceSpec` in `include/fall_n/rc/ColumnSpec.hh`). That column is a
+`rc::ReferenceColumn` in `include/fall_n/rc/ColumnSpec.hh`). That column is a
 representative column defined by the library, not a tested specimen from the literature. The
 material laws follow Kent and Park (1971) for the concrete, with the confinement factor of
 Scott, Park and Priestley (1982), and Menegotto and Pinto (1973) for the steel.

@@ -20,14 +20,15 @@ snapshot are reproduced by building that tag, not this release.
 
 - The public headers live in `include/fall_n/`, with one directory and one umbrella header per
   namespace (`util`, `petsc`, `optim`, `math`, `gauss`, `geom`, `mesh`, `bc`, `kin`, `mat`,
-  `rc`, `elem`, `xfem`, `solve`, `io`, `fe2`) and `fall_n/fall_n.hh`, which includes them all.
+  `rc`, `elem`, `xfem`, `solve`, `io`, `fe2`) and `fall_n/fall_n.hh`, which includes the root
+  headers and every umbrella except those of `optim`, `rc`, `xfem` and `fe2`.
 - An installable CMake package: `find_package(fall_n 0.1)` provides the header-only target
   `fall_n::fall_n`, which carries the MPI, PETSc, Eigen and VTK requirements.
 - `fall_n/version.hh`, with the macros `FALL_N_VERSION*` and `fall_n::version()`.
 - `fall_n/Error.hh`: `fall_n::Error`, derived from `std::runtime_error`, whose `kind()` is one
   of `fall_n::ErrorKind` (`input`, `usage`, `unsupported`, `io`, `petsc`, `domain`).
   `petsc::Error` and `fall_n::DomainError` derive from it.
-- `util::Log`, the message log of the library, at level `warning` on standard error by
+- `util::log`, the message log of the library, at level `warning` on standard error by
   default.
 - `petsc::Session`, which initializes PETSc for a program and finalizes it only if it
   initialized it.
@@ -109,7 +110,7 @@ snapshot are reproduced by building that tag, not this release.
   `node_<n>_<ux…rz>` instead of `node<n>_dof<d>`.
 - The Kent–Park branch code in `history_state_code` is 0, 1, 2 or 3, with 3 for tension
   instead of 4.
-- The library prints nothing by itself. Diagnostics go through `util::Log` in the format
+- The library prints nothing by itself. Diagnostics go through `util::log` in the format
   `fall_n <level> [<source>]: <text>`, and the functions that print on purpose take a
   `std::ostream&`, `std::cout` by default. The step traces and the final reports of the
   analyses, trackers and recorders appear with `util::set_level(util::Level::info)`.

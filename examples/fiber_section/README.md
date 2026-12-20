@@ -13,7 +13,7 @@ Units: m, MN, MPa. Moments are printed and written in kN·m.
 
 | quantity | value | source |
 |---|---|---|
-| width b × depth h | 300 × 500 mm | a typical beam-column section, the geometry of the library test `tests/test_rc_section.cpp` |
+| width b × depth h | 300 × 500 mm | a typical beam-column section, the geometry of the library test `tests/rc/section.cpp` |
 | bars | four 20 mm bars at the top face and four at the bottom face, A_s = 1257 mm² per face | as above, with four bars per face instead of the test's eight bars around the perimeter |
 | bar centres | 40 mm from each face, so d' = 40 mm and d = 460 mm | as above |
 | f'c | 30 MPa | as above |
@@ -40,9 +40,9 @@ them, as `rc::make_section` does. The ready-made sections `rc::make_section(Colu
 helpers.
 
 Concrete follows the Kent–Park law (`rc::make_concrete`) and the bars the
-Menegotto–Pinto law (`rc::make_steel_fiber_material`). The concrete has no tensile strength,
-as flexural theory assumes. `KentParkParameters` reads f_t ≤ 0 as f_t = 0.10 f'c, so the
-example passes f_t = 1e-6 f'c, which is zero in practice. With the library default
+Menegotto–Pinto law (`rc::make_steel`). The concrete has no tensile strength, as flexural
+theory assumes. `KentParkParameters` reads an empty f_t as f_t = 0.10 f'c and expects a given
+f_t to be positive, so the example passes f_t = 1e-6 f'c, which is zero in practice. With the library default
 f_t = 0.10 f'c and its cut-off, each 10 mm row drops its 3 MPa at once when it cracks. After
 yield the moment rises slowly, and those releases show as small drops. There are six before
 the top face reaches 0.002, the largest 0.48 kN·m, at curvatures that move with the row
