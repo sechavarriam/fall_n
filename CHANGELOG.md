@@ -122,6 +122,12 @@ snapshot are reproduced by building that tag, not this release.
 - The field snapshots of the Ko–Bathe laws no longer carry the five `no_flow` diagnostics,
   which nothing produced, and the tables of the local models lose their five `no_flow`
   columns.
+- Messages and printed descriptions name the classes of the release: the start and end lines
+  of `io::Progress`, `io::FiberRecorder`, `io::PeakTracker` and `io::vtk::Recorder`, the
+  first line that `operator<<` writes for `mat::KoBathe3D` and `mat::KoBathePlaneStress`, and
+  the heading of `mat::Plasticity::print_parameters`. So do the `static_assert` texts of
+  `elem::Truss`, `io::vtk::FrameExporter` and the other classes that check their template
+  arguments.
 
 ### Removed
 

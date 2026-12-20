@@ -1721,7 +1721,7 @@ public:
     /// \return `os`.
     friend std::ostream& operator<<(std::ostream& os, const KoBathe3D& m)
     {
-        os << "KoBatheConcrete3D(f'c = " << m.params_.fc << " MPa)\n"
+        os << "KoBathe3D(f'c = " << m.params_.fc << " MPa)\n"
            << "  Ke = " << m.params_.Ke << " MPa,  Ge = " << m.params_.Ge << " MPa\n"
            << "  E  = " << m.params_.E << " MPa,  ν  = " << m.params_.nu << "\n"
            << "  tp = " << m.params_.tp << "  (ft = " << m.params_.tp * m.params_.fc << " MPa)\n"

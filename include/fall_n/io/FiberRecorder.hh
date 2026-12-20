@@ -167,9 +167,8 @@ public:
     /// \param model  the model of the analysis, read only
     void on_start(const ModelType& model)
     {
-        util::info("io::FiberRecorder",
-                   "Observer: FiberHysteresisRecorder (top-{}/material, every {} steps)", top_n_,
-                   interval_);
+        util::info("io::FiberRecorder", "Observer: FiberRecorder (top-{}/material, every {} steps)",
+                   top_n_, interval_);
         all_tracks_.clear();
         tracks_frozen_ = false;
 
@@ -219,7 +218,7 @@ public:
         auto top_concrete = top(FiberMaterialClass::concrete);
         auto top_steel = top(FiberMaterialClass::steel);
 
-        util::info("io::FiberRecorder", "FiberHysteresisRecorder: final report");
+        util::info("io::FiberRecorder", "FiberRecorder: final report");
         util::info("io::FiberRecorder", "Tracked {} fibers total", all_tracks_.size());
         log_top_fibers("Concrete", top_concrete);
         log_top_fibers("Steel", top_steel);

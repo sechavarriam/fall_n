@@ -72,70 +72,66 @@ void for_each_table(Visit&& visit)
 {
     // analysis
     visit.template operator()<fall_n::solve::bordered::NewtonStatus>(
-        "fall_n::BorderedMixedControlNewtonStatus");
-    visit.template operator()<fall_n::fe2::CondensationStatus>("fall_n::CondensedTangentStatus");
-    visit.template operator()<fall_n::fe2::Feedback>("fall_n::CouplingFeedbackSource");
-    visit.template operator()<fall_n::fe2::Coupling>("fall_n::CouplingMode");
-    visit.template operator()<fall_n::fe2::Regime>("fall_n::CouplingRegime");
-    visit.template operator()<fall_n::fe2::StopReason>("fall_n::CouplingTerminationReason");
-    visit.template operator()<fall_n::io::FiberMaterialClass>("fall_n::FiberMaterialClass");
-    visit.template operator()<fall_n::fe2::Homogenization>("fall_n::HomogenizationOperator");
-    visit.template operator()<fall_n::fe2::history::Measure>("fall_n::MaterialHistoryMeasureKind");
-    visit.template operator()<fall_n::fe2::history::Seeding>("fall_n::MaterialHistorySeedPolicy");
-    visit.template operator()<fall_n::fe2::history::Role>("fall_n::MaterialHistorySiteRole");
-    visit.template operator()<fall_n::fe2::history::Direction>(
-        "fall_n::MaterialHistoryTransferDirection");
-    visit.template operator()<fall_n::solve::AdaptiveStatus>("fall_n::MixedControlArcLengthStatus");
-    visit.template operator()<fall_n::io::NodalComponent>("fall_n::NodalComponent");
-    visit.template operator()<fall_n::solve::LineSearch>("fall_n::NonlinearLineSearchKind");
-    visit.template operator()<fall_n::solve::Method>("fall_n::NonlinearSolveMethodKind");
-    visit.template operator()<fall_n::fe2::Correction>("fall_n::RegularizationPolicyKind");
-    visit.template operator()<fall_n::fe2::ResponseStatus>("fall_n::ResponseStatus");
-    visit.template operator()<fall_n::fe2::TangentMode>("fall_n::TangentComputationMode");
-    visit.template operator()<fall_n::fe2::TangentScheme>("fall_n::TangentLinearizationScheme");
-    visit.template operator()<fall_n::fe2::Norm>("fall_n::TangentValidationNormKind");
-    visit.template operator()<fall_n::fe2::CheckStatus>("fall_n::TangentValidationStatus");
-    visit.template operator()<fall_n::fe2::Regularizer>("fall_n::TwoWayTangentRegularizationMode");
+        "solve::bordered::NewtonStatus");
+    visit.template operator()<fall_n::fe2::CondensationStatus>("fe2::CondensationStatus");
+    visit.template operator()<fall_n::fe2::Feedback>("fe2::Feedback");
+    visit.template operator()<fall_n::fe2::Coupling>("fe2::Coupling");
+    visit.template operator()<fall_n::fe2::Regime>("fe2::Regime");
+    visit.template operator()<fall_n::fe2::StopReason>("fe2::StopReason");
+    visit.template operator()<fall_n::io::FiberMaterialClass>("io::FiberMaterialClass");
+    visit.template operator()<fall_n::fe2::Homogenization>("fe2::Homogenization");
+    visit.template operator()<fall_n::fe2::history::Measure>("fe2::history::Measure");
+    visit.template operator()<fall_n::fe2::history::Seeding>("fe2::history::Seeding");
+    visit.template operator()<fall_n::fe2::history::Role>("fe2::history::Role");
+    visit.template operator()<fall_n::fe2::history::Direction>("fe2::history::Direction");
+    visit.template operator()<fall_n::solve::AdaptiveStatus>("solve::AdaptiveStatus");
+    visit.template operator()<fall_n::io::NodalComponent>("io::NodalComponent");
+    visit.template operator()<fall_n::solve::LineSearch>("solve::LineSearch");
+    visit.template operator()<fall_n::solve::Method>("solve::Method");
+    visit.template operator()<fall_n::fe2::Correction>("fe2::Correction");
+    visit.template operator()<fall_n::fe2::ResponseStatus>("fe2::ResponseStatus");
+    visit.template operator()<fall_n::fe2::TangentMode>("fe2::TangentMode");
+    visit.template operator()<fall_n::fe2::TangentScheme>("fe2::TangentScheme");
+    visit.template operator()<fall_n::fe2::Norm>("fe2::Norm");
+    visit.template operator()<fall_n::fe2::CheckStatus>("fe2::CheckStatus");
+    visit.template operator()<fall_n::fe2::Regularizer>("fe2::Regularizer");
 
     // local models
-    visit.template operator()<fall_n::fe2::LocalKind>("fall_n::LocalModelKind");
-    visit.template operator()<fall_n::io::vtk::CrackFilter>("fall_n::LocalVTKCrackFilterMode");
-    visit.template operator()<fall_n::io::vtk::FieldSet>("fall_n::LocalVTKGaussFieldProfile");
-    visit.template operator()<fall_n::io::vtk::OutputLevel>("fall_n::LocalVTKOutputProfile");
-    visit.template operator()<fall_n::io::vtk::Placement>("fall_n::LocalVTKPlacementFrame");
-    visit.template operator()<fall_n::fe2::FailureCause>("fall_n::SubModelFailureCause");
-    visit.template operator()<fall_n::fe2::SolveRoute>("fall_n::SubModelSolveStage");
+    visit.template operator()<fall_n::fe2::LocalKind>("fe2::LocalKind");
+    visit.template operator()<fall_n::io::vtk::CrackFilter>("io::vtk::CrackFilter");
+    visit.template operator()<fall_n::io::vtk::FieldSet>("io::vtk::FieldSet");
+    visit.template operator()<fall_n::io::vtk::OutputLevel>("io::vtk::OutputLevel");
+    visit.template operator()<fall_n::io::vtk::Placement>("io::vtk::Placement");
+    visit.template operator()<fall_n::fe2::FailureCause>("fe2::FailureCause");
+    visit.template operator()<fall_n::fe2::SolveRoute>("fe2::SolveRoute");
 
     // model, sections and materials
-    visit.template operator()<fall_n::mesh::BiasEnd>("fall_n::LongitudinalBiasLocation");
-    visit.template operator()<fall_n::rc::Zone>("fall_n::RCSectionZoneKind");
-    visit.template operator()<fall_n::rc::BarDegree>("fall_n::RebarLineInterpolation");
-    visit.template operator()<fall_n::mat::RetentionKind>(
-        "fall_n::fracture::CrackShearTransferLawKind");
-    visit.template operator()<::fall_n::gauss::Family>("BeamAxisQuadratureFamily");
-    visit.template operator()<::fall_n::mat::FiberRole>("FiberSectionMaterialRole");
-    visit.template operator()<::fall_n::mat::PeakMeasure>("FractureHistoryMeasure");
-    visit.template operator()<::fall_n::mat::KentParkBranch>("KentParkBranch");
-    visit.template operator()<::fall_n::mat::KoBatheMode>("KoBathe3DSolutionMode");
-    visit.template operator()<fall_n::kin::FormulationKind>("continuum::FormulationKind");
-    visit.template operator()<fall_n::kin::StrainMeasure>("continuum::StrainMeasureKind");
-    visit.template operator()<fall_n::kin::StressMeasure>("continuum::StressMeasureKind");
+    visit.template operator()<fall_n::mesh::BiasEnd>("mesh::BiasEnd");
+    visit.template operator()<fall_n::rc::Zone>("rc::Zone");
+    visit.template operator()<fall_n::rc::BarDegree>("rc::BarDegree");
+    visit.template operator()<fall_n::mat::RetentionKind>("mat::RetentionKind");
+    visit.template operator()<::fall_n::gauss::Family>("gauss::Family");
+    visit.template operator()<::fall_n::mat::FiberRole>("mat::FiberRole");
+    visit.template operator()<::fall_n::mat::PeakMeasure>("mat::PeakMeasure");
+    visit.template operator()<::fall_n::mat::KentParkBranch>("mat::KentParkBranch");
+    visit.template operator()<::fall_n::mat::KoBatheMode>("mat::KoBatheMode");
+    visit.template operator()<fall_n::kin::FormulationKind>("kin::FormulationKind");
+    visit.template operator()<fall_n::kin::StrainMeasure>("kin::StrainMeasure");
+    visit.template operator()<fall_n::kin::StressMeasure>("kin::StressMeasure");
 
     // VTK
-    visit.template operator()<fall_n::io::vtk::CrackState>("fall_n::vtk::CrackState");
-    visit.template operator()<fall_n::io::vtk::Projection>("fall_n::vtk::MaterialFieldProjection");
-    visit.template operator()<fall_n::io::vtk::SectionRole>("fall_n::vtk::SectionRole");
-    visit.template operator()<fall_n::io::vtk::StationRole>("fall_n::vtk::StationRole");
-    visit.template operator()<fall_n::io::vtk::StructuralFamily>("fall_n::vtk::StructuralFamily");
+    visit.template operator()<fall_n::io::vtk::CrackState>("io::vtk::CrackState");
+    visit.template operator()<fall_n::io::vtk::Projection>("io::vtk::Projection");
+    visit.template operator()<fall_n::io::vtk::SectionRole>("io::vtk::SectionRole");
+    visit.template operator()<fall_n::io::vtk::StationRole>("io::vtk::StationRole");
+    visit.template operator()<fall_n::io::vtk::StructuralFamily>("io::vtk::StructuralFamily");
 
     // xfem
-    visit.template operator()<fall_n::xfem::SurfaceMeasure>(
-        "fall_n::xfem::ShiftedHeavisideCohesiveSurfaceMeasureKind");
-    visit.template operator()<fall_n::xfem::TractionMeasure>(
-        "fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind");
+    visit.template operator()<fall_n::xfem::SurfaceMeasure>("xfem::SurfaceMeasure");
+    visit.template operator()<fall_n::xfem::TractionMeasure>("xfem::TractionMeasure");
     visit.template operator()<fall_n::xfem::ContinuumOptions::SurfaceTangent>(
-        "fall_n::xfem::ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode");
-    visit.template operator()<fall_n::xfem::PlaneSource>("fall_n::xfem::XFEMCrackPlaneSource");
+        "xfem::ContinuumOptions::SurfaceTangent");
+    visit.template operator()<fall_n::xfem::PlaneSource>("xfem::PlaneSource");
 }
 
 template <util::Labelled E>

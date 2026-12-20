@@ -378,17 +378,16 @@ TEST_CASE("control schemes satisfy the incremental control concept")
 
     // LoadControl
     static_assert(fall_n::solve::Control<fall_n::solve::LoadControl, ModelT>,
-                  "LoadControl must satisfy IncrementalControlPolicy");
+                  "LoadControl must satisfy Control");
 
     // DisplacementControl
     static_assert(fall_n::solve::Control<fall_n::solve::DisplacementControl, ModelT>,
-                  "DisplacementControl must satisfy IncrementalControlPolicy");
+                  "DisplacementControl must satisfy Control");
 
     // CustomControl with lambda
     auto lam = [](double, Vec, Vec, auto*) {};
     using CC = fall_n::solve::CustomControl<decltype(lam)>;
-    static_assert(fall_n::solve::Control<CC, ModelT>,
-                  "CustomControl<lambda> must satisfy IncrementalControlPolicy");
+    static_assert(fall_n::solve::Control<CC, ModelT>, "CustomControl<lambda> must satisfy Control");
 
     // One runtime marker per static_assert above.
     CHECK(true);

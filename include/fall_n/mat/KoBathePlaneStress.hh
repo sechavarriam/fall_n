@@ -271,7 +271,7 @@ public:
     friend std::ostream& operator<<(std::ostream& os, const KoBathePlaneStress& m)
     {
         const auto& p = m.parameters();
-        os << "KoBatheConcrete(f'c = " << p.fc << " MPa)\n"
+        os << "KoBathePlaneStress(f'c = " << p.fc << " MPa)\n"
            << "  Ke = " << p.Ke << " MPa,  Ge = " << p.Ge << " MPa\n"
            << "  E  = " << p.E << " MPa,  ν  = " << p.nu << "\n"
            << "  tp = " << p.tp << "  (ft = " << p.tp * p.fc << " MPa)\n"

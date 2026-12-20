@@ -275,14 +275,11 @@ public:
 template <>
 inline constexpr bool thread_safe_local<AffineLocal> = true;
 
-// AffineLocal models the generic requested-subscale protocol and the section local-model
-// protocol that fe2::Analysis drives.
+// AffineLocal models GenericLocal with the section drive, request and response, and
+// LocalModel, the protocol that fe2::Analysis drives.
 static_assert(GenericLocal<AffineLocal, SectionDrive, SectionRequest, SectionResponse>,
-              "AffineSectionSubscaleModel must satisfy the generic requested subscale "
-              "contract");
+              "AffineLocal must satisfy GenericLocal");
 
-static_assert(LocalModel<AffineLocal>,
-              "AffineSectionSubscaleModel must satisfy the current FE2 section-local "
-              "contract");
+static_assert(LocalModel<AffineLocal>, "AffineLocal must satisfy LocalModel");
 
 } // namespace fall_n::fe2

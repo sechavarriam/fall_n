@@ -159,11 +159,11 @@ struct ArcFixture {
 TEST_CASE("the incremental analyses satisfy Steppable")
 {
     // NonlinearAnalysis
-    static_assert(fall_n::solve::Steppable<NLA>, "NonlinearAnalysis must satisfy SteppableSolver");
+    static_assert(fall_n::solve::Steppable<NLA>, "NonlinearAnalysis must satisfy Steppable");
     CHECK(true);
 
     // DynamicAnalysis
-    static_assert(fall_n::solve::Steppable<DynA>, "DynamicAnalysis must satisfy SteppableSolver");
+    static_assert(fall_n::solve::Steppable<DynA>, "DynamicAnalysis must satisfy Steppable");
     CHECK(true);
 }
 

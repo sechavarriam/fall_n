@@ -165,7 +165,7 @@ tells whether such a route exists, and without one `set_state` throws `fall_n::E
 ```{literalinclude} ../../tests/mat/state_injection.cpp
 :language: cpp
 :start-at: TEST_CASE("type-erased state injection through Material")
-:end-before: TEST_CASE("materials satisfy ExternallyStateInjectable")
+:end-before: TEST_CASE("materials satisfy InjectableLaw")
 ```
 
 **Output.** A state that has fields to write declares a free function

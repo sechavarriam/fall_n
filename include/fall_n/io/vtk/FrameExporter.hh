@@ -477,10 +477,9 @@ class FrameExporterBase {
     double yield_strain_{0.0};
 
     static_assert(is_beam_model || is_shell_model,
-                  "StructuralVTMExporter supports 3D beam and shell elements only.");
-    static_assert(Outline<OutlineType>, "OutlineType must satisfy BeamSectionProfileLike.");
-    static_assert(Thickness<ThicknessType>,
-                  "ThicknessType must satisfy ShellThicknessProfileLike.");
+                  "io::vtk::FrameExporter supports 3D beam and shell elements only.");
+    static_assert(Outline<OutlineType>, "OutlineType must satisfy io::vtk::Outline.");
+    static_assert(Thickness<ThicknessType>, "ThicknessType must satisfy io::vtk::Thickness.");
 
 public:
     /// Exporter of model that reads the displacement vector of the model.
@@ -1534,9 +1533,8 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
     /// Yield strain ε_y of the yield measures [-]; 0 omits them.
     double yield_strain_{0.0};
 
-    static_assert(Outline<OutlineType>, "OutlineType must satisfy BeamSectionProfileLike.");
-    static_assert(Thickness<ThicknessType>,
-                  "ThicknessType must satisfy ShellThicknessProfileLike.");
+    static_assert(Outline<OutlineType>, "OutlineType must satisfy io::vtk::Outline.");
+    static_assert(Thickness<ThicknessType>, "ThicknessType must satisfy io::vtk::Thickness.");
 
     /// Checks that every numeric point array of poly has one tuple per point.
     ///

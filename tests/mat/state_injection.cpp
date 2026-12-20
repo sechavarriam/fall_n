@@ -143,10 +143,10 @@ TEST_CASE("type-erased state injection through Material")
     CHECK(approx_eq(sig_orig.components(), sig_mat.components()));
 }
 
-TEST_CASE("materials satisfy ExternallyStateInjectable")
+TEST_CASE("materials satisfy InjectableLaw")
 {
     static_assert(fall_n::mat::InjectableLaw<fall_n::mat::MenegottoPinto>,
-                  "MenegottoPintoSteel must be ExternallyStateInjectable");
+                  "MenegottoPinto must satisfy InjectableLaw");
     static_assert(fall_n::mat::InjectableLaw<fall_n::mat::KoBathe3D>,
-                  "KoBatheConcrete3D must be ExternallyStateInjectable");
+                  "KoBathe3D must satisfy InjectableLaw");
 }

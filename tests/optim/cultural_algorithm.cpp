@@ -56,11 +56,11 @@ static_assert(fall_n::optim::KnowledgeSource<fall_n::optim::TopographicKnowledge
 static_assert(fall_n::optim::PopulationModel<fall_n::optim::EvolutionaryProgramming,
                                              fall_n::optim::BoxSpace,
                                              std::mt19937_64>,
-              "EvolutionaryProgrammingModel must model PopulationModel");
+              "EvolutionaryProgramming must model PopulationModel");
 static_assert(fall_n::optim::PopulationModel<fall_n::optim::GeneticRecombination,
                                              fall_n::optim::BoxSpace,
                                              std::mt19937_64>,
-              "GeneticRecombinationModel must model PopulationModel");
+              "GeneticRecombination must model PopulationModel");
 static_assert(fall_n::optim::PopulationModel<fall_n::optim::RandomSearch,
                                              fall_n::optim::BoxSpace,
                                              std::mt19937_64>,

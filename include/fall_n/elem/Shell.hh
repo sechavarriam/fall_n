@@ -820,13 +820,13 @@ using MITC16 = Shell<16, Space, fall_n::kin::shell::MITC16Shear, KinPolicy>;
 //  corotational implementation kin::shell::detail::Corotational.
 // =============================================================================
 
-static_assert(FiniteElement<MITC4<>>, "MITC4Shell must satisfy FiniteElement");
+static_assert(FiniteElement<MITC4<>>, "MITC4 must satisfy FiniteElement");
 
-static_assert(FiniteElement<MITC9<>>, "MITC9Shell must satisfy FiniteElement");
+static_assert(FiniteElement<MITC9<>>, "MITC9 must satisfy FiniteElement");
 
-static_assert(FiniteElement<MITC16<>>, "MITC16Shell must satisfy FiniteElement");
+static_assert(FiniteElement<MITC16<>>, "MITC16 must satisfy FiniteElement");
 
 static_assert(FiniteElement<MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>,
-              "MITC4Shell with the corotational shell implementation must satisfy FiniteElement");
+              "MITC4 with the corotational shell implementation must satisfy FiniteElement");
 
 } // namespace fall_n::elem

@@ -111,7 +111,7 @@ public:
     /// The batch entry points of the analyses call it once when the run ends.
     void on_end([[maybe_unused]] const ModelType& model) override
     {
-        util::info("io::PeakTracker", "MaxResponseTracker");
+        util::info("io::PeakTracker", "PeakTracker: final report");
         util::info("io::PeakTracker", "Peak |u|  = {:.6e} m", peak_.norm);
         util::info("io::PeakTracker", "Peak |ux| = {:.6e} m  (at t = {:.4f} s)", peak_.ux,
                    peak_.ux_time);

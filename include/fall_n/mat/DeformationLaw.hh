@@ -100,7 +100,7 @@ template <typename StrainType, std::size_t dim>
     } else {
         static_assert(sizeof(StrainType) == 0,
                       "StrainType must provide a writable component interface "
-                      "to be built from ContinuumConstitutiveKinematics.");
+                      "to be built from kin::Measures.");
     }
 
     return state;

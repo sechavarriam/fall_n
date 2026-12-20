@@ -787,7 +787,7 @@ public:
     /// \param os  stream that receives the text, std::cout by default
     void print_parameters(std::ostream& os = std::cout) const
     {
-        os << "=== PlasticityRelation ===" << std::endl;
+        os << "=== Plasticity ===" << std::endl;
         os << "E  = " << E_ << ",  ν = " << nu_ << std::endl;
         os << "G  = " << G_ << ",  K = " << K_bulk_ << std::endl;
         os << "σ_y(current) = " << yield_stress() << std::endl;

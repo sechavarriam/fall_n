@@ -779,10 +779,10 @@ public:
 
 // The 2-, 3- and 4-node elements with the default section model FiniteElement.
 
-static_assert(FiniteElement<TimoshenkoBeam<2>>, "TimoshenkoBeamN<2> must satisfy FiniteElement");
+static_assert(FiniteElement<TimoshenkoBeam<2>>, "TimoshenkoBeam<2> must satisfy FiniteElement");
 
-static_assert(FiniteElement<TimoshenkoBeam<3>>, "TimoshenkoBeamN<3> must satisfy FiniteElement");
+static_assert(FiniteElement<TimoshenkoBeam<3>>, "TimoshenkoBeam<3> must satisfy FiniteElement");
 
-static_assert(FiniteElement<TimoshenkoBeam<4>>, "TimoshenkoBeamN<4> must satisfy FiniteElement");
+static_assert(FiniteElement<TimoshenkoBeam<4>>, "TimoshenkoBeam<4> must satisfy FiniteElement");
 
 } // namespace fall_n::elem

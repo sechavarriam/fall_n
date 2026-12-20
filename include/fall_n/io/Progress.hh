@@ -71,7 +71,7 @@ public:
     /// once before the first step.
     void on_start([[maybe_unused]] const ModelType& model) override
     {
-        std::println(*os_, "  ── Observer: ConsoleProgress (every {} steps) ──", interval_);
+        std::println(*os_, "  ── Observer: Progress (every {} steps) ──", interval_);
     }
 
     /// Prints the progress line when the step number is a multiple of interval. The analyses
@@ -96,7 +96,7 @@ public:
     /// ends.
     void on_end([[maybe_unused]] const ModelType& model) override
     {
-        std::println(*os_, "  ── ConsoleProgress: analysis finished ──");
+        std::println(*os_, "  ── Progress: analysis finished ──");
     }
 };
 

@@ -29,13 +29,13 @@ bool approx_eq(double a, double b, double tol = 1e-6)
 
 // The model satisfies the constitutive concepts.
 static_assert(fall_n::mat::Law<fall_n::mat::KoBathePlaneStress>,
-              "KoBatheConcrete must satisfy ConstitutiveRelation");
+              "KoBathePlaneStress must satisfy Law");
 
 static_assert(fall_n::mat::InelasticLaw<fall_n::mat::KoBathePlaneStress>,
-              "KoBatheConcrete must satisfy InelasticConstitutiveRelation");
+              "KoBathePlaneStress must satisfy InelasticLaw");
 
 static_assert(fall_n::mat::DrivenLaw<fall_n::mat::KoBathePlaneStress>,
-              "KoBatheConcrete must satisfy ExternallyStateDrivenConstitutiveRelation");
+              "KoBathePlaneStress must satisfy DrivenLaw");
 
 TEST_CASE("parameters derive from the compressive strength")
 {

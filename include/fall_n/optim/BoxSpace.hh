@@ -86,6 +86,6 @@ public:
     }
 };
 
-static_assert(SearchSpace<BoxSpace>, "BoundedSearchSpace must satisfy the SearchSpace concept");
+static_assert(SearchSpace<BoxSpace>, "BoxSpace must satisfy the SearchSpace concept");
 
 } // namespace fall_n::optim

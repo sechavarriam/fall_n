@@ -80,8 +80,8 @@ public:
     void on_start([[maybe_unused]] const ModelType& model) override
     {
         std::filesystem::create_directories(output_dir_);
-        util::info("io::vtk::Recorder", "Observer: VTKSnapshot → {} (every {} steps)", output_dir_,
-                   interval_);
+        util::info("io::vtk::Recorder", "Observer: vtk::Recorder → {} (every {} steps)",
+                   output_dir_, interval_);
     }
 
     /// When the step number is a multiple of interval, writes the snapshot
@@ -117,7 +117,7 @@ public:
         exporter.write(filename);
 
         pvd_.write();
-        util::info("io::vtk::Recorder", "VTKSnapshot: {} snapshots written, PVD at {}/{}.pvd",
+        util::info("io::vtk::Recorder", "vtk::Recorder: {} snapshots written, PVD at {}/{}.pvd",
                    pvd_.num_steps(), output_dir_, base_name_);
     }
 

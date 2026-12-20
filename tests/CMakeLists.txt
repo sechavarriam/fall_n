@@ -531,9 +531,9 @@ fall_n_compile_pass(kin xfem_ok)
 
 # Line elements.
 fall_n_compile_fail(elem truss_dim
-    MATCH "static assertion failed: TrussElement supports 2D or 3D space")
+    MATCH "static assertion failed: elem::Truss supports 2D or 3D space")
 fall_n_compile_fail(elem truss_nodes
-    MATCH "static assertion failed: TrussElement currently supports 2-node and 3-node interpolation")
+    MATCH "static assertion failed: elem::Truss supports 2-node and 3-node interpolation")
 fall_n_compile_fail(elem timoshenko_nodes
     MATCH "the expression .N >= 2 .with N = 1.. evaluated to .false")
 fall_n_compile_pass(elem ok)
@@ -566,17 +566,17 @@ fall_n_compile_pass(gauss ok)
 
 # VTK export of frames.
 fall_n_compile_fail(io vtm_element
-    MATCH "static assertion failed: StructuralVTMExporter supports 3D beam and shell elements only")
+    MATCH "static assertion failed: io::vtk::FrameExporter supports 3D beam and shell elements only")
 fall_n_compile_fail(io vtm_outline
-    MATCH "static assertion failed: OutlineType must satisfy BeamSectionProfileLike")
+    MATCH "static assertion failed: OutlineType must satisfy io::vtk::Outline")
 fall_n_compile_fail(io vtm_thickness
-    MATCH "static assertion failed: ThicknessType must satisfy ShellThicknessProfileLike")
+    MATCH "static assertion failed: ThicknessType must satisfy io::vtk::Thickness")
 fall_n_compile_fail(io thickness_samples
-    MATCH "static assertion failed: ShellThicknessProfile needs at least two samples")
+    MATCH "static assertion failed: ThicknessSamples needs at least two samples")
 fall_n_compile_fail(io mixed_outline
-    MATCH "static assertion failed: OutlineType must satisfy BeamSectionProfileLike")
+    MATCH "static assertion failed: OutlineType must satisfy io::vtk::Outline")
 fall_n_compile_fail(io mixed_thickness
-    MATCH "static assertion failed: ThicknessType must satisfy ShellThicknessProfileLike")
+    MATCH "static assertion failed: ThicknessType must satisfy io::vtk::Thickness")
 fall_n_compile_pass(io ok)
 
 # Control laws of the nonlinear analysis.

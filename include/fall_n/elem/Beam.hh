@@ -730,9 +730,9 @@ public:
 // The 2D and 3D Timoshenko beams with the default kinematics model FiniteElement.
 
 static_assert(FiniteElement<Beam<fall_n::mat::Timoshenko2D, 2>>,
-              "BeamElement<TimoshenkoBeam2D, 2> must satisfy FiniteElement");
+              "Beam<Timoshenko2D, 2> must satisfy FiniteElement");
 
 static_assert(FiniteElement<Beam<fall_n::mat::Timoshenko3D, 3>>,
-              "BeamElement<TimoshenkoBeam3D, 3> must satisfy FiniteElement");
+              "Beam<Timoshenko3D, 3> must satisfy FiniteElement");
 
 } // namespace fall_n::elem

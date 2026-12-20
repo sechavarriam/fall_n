@@ -112,10 +112,8 @@ struct QuadraticFixture {
 //  Concept satisfaction (compile time)
 // =============================================================================
 
-static_assert(fall_n::FiniteElement<fall_n::elem::Truss<3>>,
-              "TrussElement<3> must satisfy FiniteElement");
-static_assert(fall_n::FiniteElement<fall_n::elem::Truss<2>>,
-              "TrussElement<2> must satisfy FiniteElement");
+static_assert(fall_n::FiniteElement<fall_n::elem::Truss<3>>, "Truss<3> must satisfy FiniteElement");
+static_assert(fall_n::FiniteElement<fall_n::elem::Truss<2>>, "Truss<2> must satisfy FiniteElement");
 
 // =============================================================================
 //  Geometry — x-aligned bar

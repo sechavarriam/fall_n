@@ -227,7 +227,7 @@ public:
 /// \tparam Samples  number of samples, at least 2 (checked at compile time)
 template <std::size_t Samples = 3>
 class ThicknessSamples {
-    static_assert(Samples >= 2, "ShellThicknessProfile needs at least two samples.");
+    static_assert(Samples >= 2, "ThicknessSamples needs at least two samples.");
 
     /// Fractions ζ_k of the thickness, computed at compile time [-].
     static consteval auto reference_offsets()

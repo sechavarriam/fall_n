@@ -52,9 +52,9 @@ namespace fall_n::elem {
 template <std::size_t Dim = 3, std::size_t NNodes = 2>
 class Truss {
     // The element supports planar and spatial models with linear or quadratic lines.
-    static_assert(Dim == 2 || Dim == 3, "TrussElement supports 2D or 3D space");
+    static_assert(Dim == 2 || Dim == 3, "elem::Truss supports 2D or 3D space");
     static_assert(NNodes == 2 || NNodes == 3,
-                  "TrussElement currently supports 2-node and 3-node interpolation");
+                  "elem::Truss supports 2-node and 3-node interpolation");
 
 public:
     /// Constitutive space of the law of the bar, mat::Uniaxial.
@@ -606,9 +606,8 @@ public:
 };
 
 // Two- and three-node bars in 3D and the two-node bar in 2D model FiniteElement.
-static_assert(FiniteElement<Truss<3>>, "TrussElement<3> must satisfy the FiniteElement concept");
-static_assert(FiniteElement<Truss<2>>, "TrussElement<2> must satisfy the FiniteElement concept");
-static_assert(FiniteElement<Truss<3, 3>>,
-              "TrussElement<3,3> must satisfy the FiniteElement concept");
+static_assert(FiniteElement<Truss<3>>, "Truss<3> must satisfy the FiniteElement concept");
+static_assert(FiniteElement<Truss<2>>, "Truss<2> must satisfy the FiniteElement concept");
+static_assert(FiniteElement<Truss<3, 3>>, "Truss<3, 3> must satisfy the FiniteElement concept");
 
 } // namespace fall_n::elem
