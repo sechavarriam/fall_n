@@ -2,8 +2,7 @@
 
 /// \file
 /// elem::Truss, the 2- or 3-node bar element in 2D or 3D with one uniaxial law per integration
-/// point, axial small strain or Green–Lagrange strain with its initial-stress stiffness
-/// [Crisfield1991_NLFEA_Vol1], consistent mass and PointRecord export; with the per-point
+/// point, axial small strain, consistent mass and PointRecord export; with the per-point
 /// kinematic record Truss::PointState.
 
 #include <algorithm>
@@ -36,15 +35,12 @@ namespace fall_n::elem {
 ///
 /// Every node carries Dim translational DOFs. At an integration point, with the unit tangent
 /// t = J/‖J‖ of the reference axis, dN_I/ds = (dN_I/dξ)/‖J‖ and the axial derivative of the
-/// displacement g = Σ_I (dN_I/ds) u_I, the axial strain and the row of B of node I are
-///     small strain:    ε = t · g,             B_I = (dN_I/ds) tᵀ
-///     Green–Lagrange:  ε = t · g + ½ g · g,   B_I = (dN_I/ds) (t + g)ᵀ
-/// where the second form is the Green–Lagrange strain E₁₁ of the axis, total Lagrangian on the
-/// reference length [Crisfield1991_NLFEA_Vol1]. With dV_g = w_g ‖J(ξ_g)‖ (a length) and the
-/// uniaxial law returning σ and E_t = dσ/dε at ε,
+/// displacement g = Σ_I (dN_I/ds) u_I, the axial small strain and the row of B of node I are
+///     ε = t · g,   B_I = (dN_I/ds) tᵀ.
+/// With dV_g = w_g ‖J(ξ_g)‖ (a length) and the uniaxial law returning σ and E_t = dσ/dε at ε,
 ///     f   = Σ_g A σ_g dV_g Bᵀ,
-///     K_T = Σ_g A E_t,g dV_g BᵀB + K_σ,   K_σ,IJ = Σ_g A σ_g dV_g (dN_I/ds)(dN_J/ds) I,
-/// with K_σ only under Green–Lagrange strain. Its law works in mat::Uniaxial (space_type),
+///     K_T = Σ_g A E_t,g dV_g BᵀB.
+/// Its law works in mat::Uniaxial (space_type),
 /// whose dimension is not the spatial dimension Dim of the element (dim), so a Model of trusses
 /// takes its dimension from dim.
 ///
@@ -88,7 +84,7 @@ private:
         strain_matrix_type B = strain_matrix_type::Zero();
         /// Derivatives dN_I/ds of the shape functions along the reference axis [1/L].
         std::array<double, num_nodes_> dN_ds{};
-        /// Axial strain ε, small or Green–Lagrange [-].
+        /// Axial small strain ε [-].
         double eps = 0.0;
         /// Length density det J = ‖J(ξ)‖ = ds/dξ of the reference axis [L].
         double detJ = 0.0;
@@ -108,8 +104,6 @@ private:
     double reference_length_{0.0};
     /// Mass density ρ [F·T²/L⁴]; zero means that the element has no mass.
     double density_{0.0};
-    /// True for Green–Lagrange strain with K_σ, false for small strain.
-    bool green_lagrange_{false};
 
     /// Global indices of the translational DOFs of the element in node order.
     std::vector<PetscInt> dof_indices_{};
@@ -249,55 +243,18 @@ private:
             }
         }
 
-        // ∂ε/∂u_I = (dN_I/ds) (t + g) under Green–Lagrange strain and (dN_I/ds) t otherwise.
-        const auto strain_gradient =
-            green_lagrange_
-                ? tangent + displacement_gradient
-                : tangent;
-
+        // ∂ε/∂u_I = (dN_I/ds) t.
         for (std::size_t node = 0; node < num_nodes_; ++node) {
             const double dN_ds = state.dN_ds[node];
             for (std::size_t c = 0; c < Dim; ++c) {
                 state.B[static_cast<Eigen::Index>(node * Dim + c)] =
                     dN_ds *
-                    strain_gradient[static_cast<Eigen::Index>(c)];
+                    tangent[static_cast<Eigen::Index>(c)];
             }
         }
 
         state.eps = tangent.dot(displacement_gradient);
-        if (green_lagrange_) {
-            state.eps += 0.5 * displacement_gradient.squaredNorm();
-        }
         return state;
-    }
-
-    /// Adds the initial-stress stiffness of one point under Green–Lagrange strain,
-    /// K_σ,IJ = A σ dV (dN_I/ds)(dN_J/ds) I; nothing under small strain.
-    ///
-    /// \param K_e           element matrix that receives the contribution
-    /// \param state         kinematic state of the point
-    /// \param axial_stress  axial stress σ of the law at the point [F/L²]
-    void add_geometric(
-        matrix_type& K_e,
-        const PointState& state,
-        double axial_stress) const
-    {
-        if (!green_lagrange_) {
-            return;
-        }
-
-        for (std::size_t a = 0; a < num_nodes_; ++a) {
-            for (std::size_t b = 0; b < num_nodes_; ++b) {
-                const double coeff =
-                    area_ * state.dV * axial_stress *
-                    state.dN_ds[a] * state.dN_ds[b];
-                for (std::size_t c = 0; c < Dim; ++c) {
-                    K_e(
-                        static_cast<Eigen::Index>(a * Dim + c),
-                        static_cast<Eigen::Index>(b * Dim + c)) += coeff;
-                }
-            }
-        }
     }
 
     /// Commits every law at the axial strain of u_e and stores that strain.
@@ -382,18 +339,6 @@ public:
     [[nodiscard]] double area() const noexcept { return area_; }
     /// Reference length L of the axis [L].
     [[nodiscard]] double length() const noexcept { return reference_length_; }
-
-    /// Selects Green–Lagrange strain with K_σ (true) or small strain (false, the default).
-    void set_green_lagrange_strain(bool enabled) noexcept
-    {
-        green_lagrange_ = enabled;
-    }
-
-    /// True when the element uses Green–Lagrange strain with K_σ.
-    [[nodiscard]] bool green_lagrange_strain_enabled() const noexcept
-    {
-        return green_lagrange_;
-    }
 
     /// Law of the first integration point.
     [[nodiscard]] const fall_n::Material<fall_n::mat::Uniaxial>& material() const noexcept
@@ -523,7 +468,7 @@ public:
         return out;
     }
 
-    /// Adds the tangent K_T = Σ_g A E_t,g dV_g BᵀB + K_σ of the displacements in u_local into
+    /// Adds the tangent K_T = Σ_g A E_t,g dV_g BᵀB of the displacements in u_local into
     /// K.
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
@@ -539,17 +484,13 @@ public:
                 materials_[gp].tangent(fall_n::mat::Strain<1>{state.eps})(0, 0);
             K_e += (area_ * state.dV * Et) *
                    (state.B.transpose() * state.B);
-            const auto sigma =
-                materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
-            add_geometric(
-                K_e, state, sigma.components());
         }
 
         ensure_dof_cache();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, dof_indices_, K_e));
     }
 
-    /// Tangent K_T = Σ_g A E_t,g dV_g BᵀB + K_σ for the element displacements u_e_dyn.
+    /// Tangent K_T = Σ_g A E_t,g dV_g BᵀB for the element displacements u_e_dyn.
     ///
     /// \return  K_T, or an empty matrix when u_e_dyn does not have num_dofs entries
     [[nodiscard]] Eigen::MatrixXd
@@ -567,10 +508,6 @@ public:
                 materials_[gp].tangent(fall_n::mat::Strain<1>{state.eps})(0, 0);
             K_e += (area_ * state.dV * Et) *
                    (state.B.transpose() * state.B);
-            const auto sigma =
-                materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
-            add_geometric(
-                K_e, state, sigma.components());
         }
 
         Eigen::MatrixXd out(num_dofs, num_dofs);
