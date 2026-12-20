@@ -101,25 +101,33 @@ jobs:
             exit 1
           fi
 
-  # The API reference of include/. docs/Doxyfile warns about every undocumented public entity,
-  # and with WARN_AS_ERROR = FAIL_ON_WARNINGS the run lists every warning and then fails.
+  # The documentation site. docs/Doxyfile warns about every undocumented public entity, and with
+  # WARN_AS_ERROR = FAIL_ON_WARNINGS the run lists every warning and then fails. Sphinx then
+  # renders the pages with the Doxygen XML, every warning an error.
   docs:
-    name: API reference (Doxygen)
+    name: Documentation (Doxygen and Sphinx)
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Doxygen
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Sphinx and its extensions at the versions pinned in docs/requirements.txt.
+      - name: Install the documentation tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends doxygen
           doxygen --version
+          python -m pip install -r docs/requirements.txt
 
       # The paths of docs/Doxyfile are relative to docs/. Doxygen fails on any warning
       # (WARN_AS_ERROR); the first warnings are also written as one annotation, which can be
       # read without the job log.
-      - name: Build the API reference
+      - name: Build the API reference (Doxygen)
         working-directory: docs
         run: |
           if ! doxygen Doxyfile 2> doxygen-warnings.txt; then
@@ -128,6 +136,20 @@ jobs:
             echo "::error title=Doxygen warnings::${msg}"
             exit 1
           fi
+
+      - name: Build the site (Sphinx, warnings as errors)
+        run: sphinx-build -W --keep-going -b html docs docs/_build/html
+
+      # Every [Key] cited in a comment of include/, tests/ or examples/ is in docs/references.bib.
+      - name: Cited keys are in the bibliography
+        run: python tools/check_citations.py
+
+      # docs/reference/name-map.md and docs/reference/tests.md are generated from the renaming
+      # table and the test registrations.
+      - name: Generated pages are up to date
+        run: |
+          python tools/name_map.py --check
+          python tools/test_inventory.py --check
 
   # Debian 13 ships GCC 14 and PETSc 3.22, the oldest PETSc that fall_n supports. The
   # Ubuntu 24.04 image ships PETSc 3.19, which reads PETSC_DETERMINE and PETSC_UNLIMITED
