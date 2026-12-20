@@ -8,9 +8,10 @@
 /// depends on Eigen only and knows nothing of elements or PETSc.
 
 #include <cstddef>
-#include <stdexcept>
 
 #include <Eigen/Dense>
+
+#include <fall_n/Error.hh>
 
 namespace fall_n::math {
 
@@ -42,10 +43,10 @@ struct CondensedSystem {
 /// \param n_ext   number n_ext of external DOFs, which come first
 /// \return        K̂, f̂ and the blocks K_ii⁻¹, K_ie and f_i kept for recover()
 /// \pre           K_ii is symmetric (assumed, not checked). Its upper triangle is not read.
-/// \throws std::invalid_argument  K_full is not square, f_full does not have n entries,
-///                                or n_ext is not in 0 < n_ext < n
-/// \throws std::runtime_error     the LDLᵀ factorization of K_ii fails or D has an entry
-///                                ≤ 0, that is K_ii is singular or not positive definite
+/// \throws fall_n::Error of kind usage when K_full is not square, f_full does not have n
+///         entries, or n_ext is not in 0 < n_ext < n
+/// \throws fall_n::Error of kind input when the LDLᵀ factorization of K_ii fails or D has an
+///         entry ≤ 0, that is K_ii is singular or not positive definite
 inline auto condense(const Eigen::MatrixXd& K_full,
                      const Eigen::VectorXd& f_full,
                      std::size_t            n_ext) -> CondensedSystem
@@ -53,13 +54,14 @@ inline auto condense(const Eigen::MatrixXd& K_full,
     const auto n = static_cast<std::size_t>(K_full.rows());
 
     if (static_cast<std::size_t>(K_full.cols()) != n)
-        throw std::invalid_argument("condense: K_full must be square.");
+        throw Error{ErrorKind::usage, "fall_n::math::condense: K_full must be square."};
 
     if (static_cast<std::size_t>(f_full.size()) != n)
-        throw std::invalid_argument("condense: f_full size must match K_full dimension.");
+        throw Error{ErrorKind::usage,
+            "fall_n::math::condense: f_full size must match K_full dimension."};
 
     if (n_ext == 0 || n_ext >= n)
-        throw std::invalid_argument("condense: n_ext must satisfy 0 < n_ext < n.");
+        throw Error{ErrorKind::usage, "fall_n::math::condense: n_ext must satisfy 0 < n_ext < n."};
 
     const auto n_int = n - n_ext;
 
@@ -80,9 +82,9 @@ inline auto condense(const Eigen::MatrixXd& K_full,
 
     if (ldlt.info() != Eigen::Success || !ldlt.isPositive()
         || ldlt.vectorD().minCoeff() <= 0.0)
-        throw std::runtime_error(
-            "condense: K_ii is singular or not positive-definite; "
-            "cannot condense.");
+        throw Error{ErrorKind::input,
+            "fall_n::math::condense: K_ii is singular or not positive-definite; "
+            "cannot condense."};
 
     // Compute K_ii⁻¹ explicitly — the dimension is typically small
     // (number of internal element DOFs), so the explicit inverse is fine.
@@ -112,13 +114,13 @@ inline auto condense(const Eigen::MatrixXd& K_full,
 /// \param cs     condensed system returned by condense(K_full, f_full, n_ext)
 /// \param u_ext  solution u_e of K̂ u_e = f̂, with n_ext entries
 /// \return       u_i, with n_int entries, in the order of the internal DOFs of K_full
-/// \throws std::invalid_argument  u_ext does not have as many entries as K̂ has rows
+/// \throws fall_n::Error of kind usage when u_ext does not have as many entries as K̂ has rows
 inline auto recover(const CondensedSystem& cs,
                              const Eigen::VectorXd& u_ext) -> Eigen::VectorXd
 {
     if (u_ext.size() != cs.K_hat.rows())
-        throw std::invalid_argument(
-            "math::recover: u_ext size must match K_hat dimension.");
+        throw Error{ErrorKind::usage,
+            "fall_n::math::recover: u_ext size must match K_hat dimension."};
 
     return cs.K_ii_inv * (cs.f_i - cs.K_ie * u_ext);
 }
@@ -142,18 +144,19 @@ struct CondensedStiffness {
 /// \param n_ext   number n_ext of external DOFs
 /// \return        K̂ and the blocks K_ii⁻¹ and K_ie
 /// \pre           K_ii is symmetric (assumed, not checked). Its upper triangle is not read.
-/// \throws std::invalid_argument  K_full is not square or n_ext is not in 0 < n_ext < n
-/// \throws std::runtime_error     K_ii is singular or not positive definite
+/// \throws fall_n::Error of kind usage when K_full is not square or n_ext is not in
+///         0 < n_ext < n
+/// \throws fall_n::Error of kind input when K_ii is singular or not positive definite
 inline auto condense(const Eigen::MatrixXd& K_full,
                      std::size_t            n_ext) -> CondensedStiffness
 {
     const auto n = static_cast<std::size_t>(K_full.rows());
 
     if (static_cast<std::size_t>(K_full.cols()) != n)
-        throw std::invalid_argument("condense: K_full must be square.");
+        throw Error{ErrorKind::usage, "fall_n::math::condense: K_full must be square."};
 
     if (n_ext == 0 || n_ext >= n)
-        throw std::invalid_argument("condense: n_ext must satisfy 0 < n_ext < n.");
+        throw Error{ErrorKind::usage, "fall_n::math::condense: n_ext must satisfy 0 < n_ext < n."};
 
     const auto n_int = n - n_ext;
 
@@ -169,9 +172,9 @@ inline auto condense(const Eigen::MatrixXd& K_full,
 
     if (ldlt.info() != Eigen::Success || !ldlt.isPositive()
         || ldlt.vectorD().minCoeff() <= 0.0)
-        throw std::runtime_error(
-            "condense: K_ii is singular or not positive-definite; "
-            "cannot condense.");
+        throw Error{ErrorKind::input,
+            "fall_n::math::condense: K_ii is singular or not positive-definite; "
+            "cannot condense."};
 
     Eigen::MatrixXd K_ii_inv = ldlt.solve(
         Eigen::MatrixXd::Identity(ni, ni));

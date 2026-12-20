@@ -4,11 +4,11 @@
 // computed by hand or by a direct solve of the full system.
 
 #include <cmath>
-#include <stdexcept>
 
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
 
+#include "check.hh"
 #include "doctest.h"
 
 #include <fall_n/math/SchurWorkspace.hh>
@@ -233,7 +233,7 @@ TEST_CASE("non-square stiffness throws") {
     Eigen::VectorXd f(3);
     f.setZero();
 
-    CHECK_THROWS(fall_n::math::condense(K, f, 2));
+    CHECK_THROWS_KIND(fall_n::math::condense(K, f, 2), fall_n::ErrorKind::usage);
 }
 
 TEST_CASE("load vector size mismatch throws") {
@@ -241,22 +241,22 @@ TEST_CASE("load vector size mismatch throws") {
     Eigen::VectorXd f(3);
     f.setZero();
 
-    CHECK_THROWS(fall_n::math::condense(K, f, 2));
+    CHECK_THROWS_KIND(fall_n::math::condense(K, f, 2), fall_n::ErrorKind::usage);
 }
 
 TEST_CASE("zero external DOFs throws") {
     Eigen::MatrixXd K = Eigen::MatrixXd::Identity(4, 4);
     Eigen::VectorXd f = Eigen::VectorXd::Zero(4);
 
-    CHECK_THROWS(fall_n::math::condense(K, f, 0));
+    CHECK_THROWS_KIND(fall_n::math::condense(K, f, 0), fall_n::ErrorKind::usage);
 }
 
 TEST_CASE("no internal DOFs left throws") {
     Eigen::MatrixXd K = Eigen::MatrixXd::Identity(4, 4);
     Eigen::VectorXd f = Eigen::VectorXd::Zero(4);
 
-    CHECK_THROWS(fall_n::math::condense(K, f, 4));
-    CHECK_THROWS(fall_n::math::condense(K, f, 5));
+    CHECK_THROWS_KIND(fall_n::math::condense(K, f, 4), fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(fall_n::math::condense(K, f, 5), fall_n::ErrorKind::usage);
 }
 
 TEST_CASE("singular internal block throws") {
@@ -269,7 +269,7 @@ TEST_CASE("singular internal block throws") {
 
     Eigen::VectorXd f = Eigen::VectorXd::Ones(4);
 
-    CHECK_THROWS(fall_n::math::condense(K, f, 2));
+    CHECK_THROWS_KIND(fall_n::math::condense(K, f, 2), fall_n::ErrorKind::input);
 }
 
 TEST_CASE("recovery with a wrong external size throws") {
@@ -286,7 +286,7 @@ TEST_CASE("recovery with a wrong external size throws") {
     Eigen::VectorXd u_wrong(5);
     u_wrong.setZero();
 
-    CHECK_THROWS(fall_n::math::recover(cs, u_wrong));
+    CHECK_THROWS_KIND(fall_n::math::recover(cs, u_wrong), fall_n::ErrorKind::usage);
 }
 
 // One external and one internal DOF:
