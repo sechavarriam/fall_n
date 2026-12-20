@@ -80,6 +80,8 @@ with their prefix, which win over the library's settings in the same way:
 A `NonlinearAnalysis` built with an options prefix puts it in front of its
 rows. The ASM subdomain settings of a profile go to the subdomain solvers
 directly when PCSetUp creates them, never to the global options database.
+Before PETSc 3.24 the subdomain solvers read the user's options with their
+prefix on top of those settings for every profile, fallbacks included.
 `solve::RegularizedNewton` and `solve::EnergyMinimizer` do not read the options
 database.
 
