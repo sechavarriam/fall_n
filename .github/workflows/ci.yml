@@ -45,6 +45,15 @@ jobs:
       - name: Licensing of every file (reuse lint)
         run: reuse lint
 
+      # Version, authors and license agree across CITATION.cff, codemeta.json, .zenodo.json,
+      # CMakeLists.txt, docs/conf.py, LICENSE and cmake/version.hh.in.
+      - name: Metadata agree
+        run: python tools/check_metadata.py
+
+      # The example of README.md is the marked region of examples/cube_linear/main.cpp.
+      - name: README example equals its source
+        run: python tools/lint/readme_example.py
+
       # A pull request that changes .clang-format may change only whitespace in the C++ files,
       # apart from SPDX headers and clang-format off/on markers.
       - name: A change of .clang-format moves only whitespace
