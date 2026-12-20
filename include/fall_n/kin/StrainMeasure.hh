@@ -111,12 +111,6 @@ struct ConfigurationTag {
 
 /// Tag of the body as a set of material points.
 using MaterialBodyTag = ConfigurationTag<ConfigurationKind::material_body>;
-/// Tag of the reference configuration Ω₀.
-using ReferenceConfigurationTag = ConfigurationTag<ConfigurationKind::reference>;
-/// Tag of the current configuration Ω.
-using CurrentConfigurationTag = ConfigurationTag<ConfigurationKind::current>;
-/// Tag of the corotated frame.
-using CorotatedConfigurationTag = ConfigurationTag<ConfigurationKind::corotated>;
 
 /// Point of ℝ^dim tagged with the configuration its coordinates belong to.
 ///
