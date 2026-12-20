@@ -2,13 +2,17 @@
 # SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 # SPDX-License-Identifier: MPL-2.0
 
-"""Check C++ comments against the comment rules (docs/dev/style.md, criterion K7).
+r"""Check C++ comments against the comment rules (docs/dev/style.md, criterion K7).
 
 A comment may explain why, state invariants, dimensions, preconditions and references,
 justify constants, and list known limitations. It may not carry history or process:
 campaign or phase codes, thesis chapters, dates, Spanish text, commented-out code,
 TODO without an issue number, editorial words, absolute paths or line numbers of other
 files.
+
+A usage example inside a Doxygen `\code` ... `\endcode` block (or `@code` ... `@endcode`) is
+code by intent and is not reported as commented-out code; the other rules still read it.
+Vendored third-party files are skipped.
 
 Report mode prints counts by rule and module and exits 0. --strict exits 1 on any finding.
 
@@ -64,6 +68,12 @@ RULES = [
     ("PATH", re.compile(r"\b[A-Za-z]:[\\/][\w.-]+[\\/]|/home/\w+|/Users/\w+")),
     ("LINEREF", re.compile(r"\b\w+\.(?:hh|cpp|h|py|tex):\d+")),
 ]
+# Third-party files kept in the tree as they were released, as in tools/naming/check.py.
+VENDORED = frozenset({
+    "tests/support/doctest.h",
+})
+CODE_OPEN = re.compile(r"^[\\@]code\b")
+CODE_CLOSE = re.compile(r"^[\\@]endcode\b")
 CODE_LINE = re.compile(r"^\s*(?:[\w:<>,\s\*&\[\]]+\s+\w+\s*(?:=|\(|\{)|\w+(?:\.|->)\w+\s*\(|"
                        r"(?:if|for|while|return|auto|const|std::)\b).*[;{}]\s*$")
 
@@ -132,6 +142,7 @@ def main(argv=None) -> int:
             if (root / d).is_dir():
                 files += sorted((root / d).rglob("*"))
     files = [f for f in files if f.suffix in (".hh", ".h", ".hpp", ".cpp", ".cc")
+             and f.relative_to(root).as_posix() not in VENDORED
              and not any(x in f.relative_to(root).as_posix() for x in args.exclude)]
 
     findings = []
@@ -139,14 +150,19 @@ def main(argv=None) -> int:
     for f in files:
         rel = f.relative_to(root).as_posix()
         text = f.read_text(encoding="utf-8", errors="replace")
+        in_example = False
         for n, line in comments(text):
             lines_total += 1
+            if CODE_OPEN.match(line):
+                in_example = True
+            elif CODE_CLOSE.match(line):
+                in_example = False
             for rule, rx in rules:
                 if rx.search(line):
                     findings.append((rel, n, rule, line[:120]))
             if is_spanish(line):
                 findings.append((rel, n, "SPANISH", line[:120]))
-            if CODE_LINE.match(line) and not line.startswith(("\\code", "@code", "e.g.")):
+            if CODE_LINE.match(line) and not in_example and not line.startswith(("e.g.",)):
                 findings.append((rel, n, "CODE", line[:120]))
 
     by_rule = collections.Counter(x[2] for x in findings)
