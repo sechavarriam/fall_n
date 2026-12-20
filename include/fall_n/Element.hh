@@ -484,7 +484,7 @@ public:
     auto plex_id() const -> PetscInt { return impl_->plex_id(); }
     /// Whether the held element uses a kinematic formulation that fall_n 0.1 ships as
     /// experimental (it models Experimental): the corotational continuum formulation, known
-    /// limitation T3.
+    /// limitation.
     [[nodiscard]] bool experimental() const noexcept { return impl_->experimental(); }
 
     /// Element displacement vector u_e read from a local vector of the DM, in the order of

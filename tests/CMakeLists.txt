@@ -511,7 +511,7 @@ fall_n_compile_fail(kin shell_not_kin
 fall_n_compile_fail(kin shell_beam_kin
     MATCH "fall_n/kin/shell/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy, static_cast<int>..6 . NNodes..>. .with KinematicPolicy = fall_n::kin::beam::Corotational")
 fall_n_compile_fail(kin shell_corotational
-    MATCH "static assertion failed: kin::shell::Corotational is not available in fall_n 0.1 .known limitation T2")
+    MATCH "static assertion failed: kin::shell::Corotational is not available in fall_n 0.1 .see Known limitations in CHANGELOG.md")
 fall_n_compile_fail(kin xfem_beam_kin
     MATCH "fall_n/xfem/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy>. .with KinematicPolicy = fall_n::kin::beam::SmallRotation")
 fall_n_compile_fail(kin corotational_warns

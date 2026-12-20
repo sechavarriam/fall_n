@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// The corotational continuum formulation is experimental (known limitation T3). Model::setup
+// The corotational continuum formulation is experimental (known limitation). Model::setup
 // logs one warning through util::Log for a model whose elements use it: once per model, also
 // when the elements sit behind fall_n::Element, never for the verified formulations, and not
 // when the level is above warning.
@@ -111,7 +111,7 @@ TEST_CASE("a model of corotational continuum elements warns once, at setup")
     CHECK(message.source == "Model");
     CHECK(message.text.find("experimental") != std::string::npos);
     CHECK(message.text.find("not verified in fall_n 0.1") != std::string::npos);
-    CHECK(message.text.find("known limitation T3") != std::string::npos);
+    CHECK(message.text.find("Known limitations in CHANGELOG.md") != std::string::npos);
 }
 
 TEST_CASE("corotational continuum elements behind FEM_Element warn as well")
@@ -124,7 +124,8 @@ TEST_CASE("corotational continuum elements behind FEM_Element warn as well")
     model.setup();
     REQUIRE(capture.messages.size() == 1);
     CHECK(capture.messages.front().source == "Model");
-    CHECK(capture.messages.front().text.find("known limitation T3") != std::string::npos);
+    CHECK(capture.messages.front().text.find("Known limitations in CHANGELOG.md") !=
+          std::string::npos);
 }
 
 TEST_CASE("each model warns for itself")

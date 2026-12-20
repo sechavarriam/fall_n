@@ -42,7 +42,7 @@ concept Dimensional = requires {
 /// Element type whose kinematic formulation fall_n 0.1 ships as experimental: a continuum
 /// element, elem::Continuum or xfem::Continuum, whose kinematics_type is the corotational
 /// formulation kin::detail::Corotational, the type that kin::Corotational names (known
-/// limitation T3).
+/// limitation).
 ///
 /// Model::setup logs one warning for a model that holds such an element.
 ///

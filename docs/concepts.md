@@ -92,8 +92,8 @@ accepts it through a concept that checks the members the element calls:
 A formulation of another family lacks those members, so the pairing does not
 compile. Two formulations have the interface and stay outside the verified
 surface of fall_n 0.1. `kin::shell::Corotational` is rejected by a
-`static_assert` of `elem::Shell` that names known limitation T2. The continuum
-`kin::Corotational` is accepted as experimental (known limitation T3): every use
+`static_assert` of `elem::Shell` that names the limitation. The continuum
+`kin::Corotational` is accepted as experimental (known limitation): every use
 of the name warns at compile time, and `Model::setup` logs one warning for a
 model whose elements use it.
 

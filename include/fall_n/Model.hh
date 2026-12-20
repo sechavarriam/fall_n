@@ -673,7 +673,7 @@ private:
 
     /// Logs one warning through util::warning when an element of the model uses a kinematic
     /// formulation that fall_n 0.1 ships as experimental (elem::experimental): the corotational
-    /// continuum formulation, known limitation T3. util::set_level(util::Level::error) silences
+    /// continuum formulation, known limitation. util::set_level(util::Level::error) silences
     /// it.
     void warn_experimental() const
     {
@@ -682,9 +682,9 @@ private:
         if (found) {
             util::warning("Model",
                           "the corotational continuum formulation (kin::Corotational) is "
-                          "experimental and not verified in fall_n 0.1 (known limitation T3); "
-                          "use kin::SmallStrain, kin::TotalLagrangian or kin::UpdatedLagrangian "
-                          "for verified results");
+                          "experimental and not verified in fall_n 0.1 (see Known limitations "
+                          "in CHANGELOG.md); use kin::SmallStrain, kin::TotalLagrangian or "
+                          "kin::UpdatedLagrangian for verified results");
         }
     }
 

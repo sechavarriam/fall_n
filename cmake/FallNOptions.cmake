@@ -48,7 +48,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
   endif()
 else()
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Wpedantic")
-  # kin::Corotational is experimental (known limitation T3) and warns at every use through
+  # kin::Corotational is experimental (known limitation) and warns at every use through
   # [[deprecated]]. The warning stays visible and never stops a build with FALL_N_WERROR.
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-error=deprecated-declarations")
   # GCC 15 emits false-positive array-bounds diagnostics on std::array and

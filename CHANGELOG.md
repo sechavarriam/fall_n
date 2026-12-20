@@ -295,11 +295,11 @@ snapshot are reproduced by building that tag, not this release.
 
 ### Known limitations
 
-- **T2. Corotational shell.** The geometric stiffness of `kin::shell::Corotational` is a
+- **Corotational shell.** The geometric stiffness of `kin::shell::Corotational` is a
   tension-only heuristic whose units do not match the element tangent. A shell element that
   names it fails to compile; use `kin::shell::SmallRotation`. A consistent linearization is
   planned for 0.2.
-- **T3. Corotational continuum.** `kin::Corotational` is experimental and unverified. Each use
+- **Corotational continuum.** `kin::Corotational` is experimental and unverified. Each use
   warns at compile time, and `Model::setup` logs a warning for a model that holds such an
   element.
 - `solve::ArcLength` is experimental and has a minimal test.

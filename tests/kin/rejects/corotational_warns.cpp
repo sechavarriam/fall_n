@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// kin::Corotational is experimental (known limitation T3): every use of the name warns through
+// kin::Corotational is experimental (known limitation): every use of the name warns through
 // [[deprecated]]. This target compiles with -Werror=deprecated-declarations, so the warning
 // stops the build and its message, which says "experimental", is the diagnostic.
 

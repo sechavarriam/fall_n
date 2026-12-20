@@ -6,7 +6,7 @@
 /// \file
 /// Corotational formulation of the flat shell element elem::Shell: the implementation
 /// kin::shell::detail::Corotational and the public tag kin::shell::Corotational (not available in
-/// fall_n 0.1, known limitation T2). The corotational split of the element motion follows, in
+/// fall_n 0.1, known limitation). The corotational split of the element motion follows, in
 /// outline, Felippa and Haugen (2005) and Battini and Pacoste (2006).
 
 #include <array>
@@ -27,7 +27,7 @@ namespace fall_n::kin::shell {
 namespace detail {
 
 /// Corotational formulation of flat shell elements, the implementation behind the public tag
-/// kin::shell::Corotational, which fall_n 0.1 does not offer (known limitation T2).
+/// kin::shell::Corotational, which fall_n 0.1 does not offer (known limitation).
 ///
 /// The element motion is split into a rigid motion of a frame and a deformation measured in that
 /// frame, after Felippa and Haugen (2005) in outline:
@@ -217,7 +217,7 @@ struct Corotational {
         return T_current * u_global;
     }
 
-    /// Heuristic membrane stiffness on the transverse translations, the subject of limitation T2.
+    /// Heuristic membrane stiffness on the transverse translations (the known limitation).
     ///
     /// What it computes. From the local internal force vector f it forms the mean magnitude of the
     /// in-plane nodal forces, f̄ = (1/n) Σ_I √(f_I,1² + f_I,2²) [F], divides it by the area
@@ -334,12 +334,12 @@ private:
 
 /// \brief Corotational shell formulation: not available in fall_n 0.1.
 ///
-/// Known limitation T2: the implementation (kin::shell::detail::Corotational) adds a
+/// Known limitation: the implementation (kin::shell::detail::Corotational) adds a
 /// tension stiffness that is a tension-only heuristic whose units ([F/L²]) do not match the rest
 /// of the element tangent ([F/L]); detail::Corotational::tension_stiffness explains both. Until
-/// it is corrected (planned for 0.2, see docs/future-changes), this public name is a type distinct
+/// it is corrected (planned for 0.2), this public name is a type distinct
 /// from the implementation that inherits its members, so that it models Formulation and
-/// elem::Shell reaches the static_assert that rejects it and names limitation T2: a shell
+/// elem::Shell reaches the static_assert that rejects it and names the limitation: a shell
 /// element that names it as its formulation fails to compile. Use kin::shell::SmallRotation.
 struct Corotational : detail::Corotational {};
 

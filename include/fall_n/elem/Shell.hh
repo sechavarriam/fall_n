@@ -56,7 +56,7 @@ namespace fall_n::elem {
 /// \tparam KinematicPolicy  shell formulation that models kin::shell::Formulation for 6·NNodes
 ///                          DOFs (default kin::shell::SmallRotation), other than the tag
 ///                          kin::shell::Corotational, which a static_assert rejects (known
-///                          limitation T2)
+///                          limitation)
 template <std::size_t NNodes,
           typename Space,
           typename MITCPolicy,
@@ -64,12 +64,12 @@ template <std::size_t NNodes,
     requires fall_n::kin::shell::Formulation<KinematicPolicy, static_cast<int>(6 * NNodes)>
 class Shell {
 
-    // The public tag kin::shell::Corotational is rejected (known limitation T2); the
+    // The public tag kin::shell::Corotational is rejected (known limitation); the
     // implementation kin::shell::detail::Corotational stays usable for tests.
     static_assert(
         !std::same_as<KinematicPolicy, fall_n::kin::shell::Corotational>,
-        "kin::shell::Corotational is not available in fall_n 0.1 (known limitation T2, "
-        "docs/known-limitations): its tension stiffness is a tension-only heuristic whose "
+        "kin::shell::Corotational is not available in fall_n 0.1 (see Known limitations in "
+        "CHANGELOG.md): its tension stiffness is a tension-only heuristic whose "
         "units do not match the element tangent; use kin::shell::SmallRotation");
 
     // ========================= Constants & Types =============================

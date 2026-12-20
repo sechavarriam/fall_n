@@ -6,7 +6,7 @@
 /// \file
 /// Experimental corotational continuum formulation: the implementation kin::detail::Corotational
 /// (ε̂ = sym(RᵀF) − I with R σ̂ Rᵀ), the deprecated public alias kin::Corotational (known
-/// limitation T3) and its FormulationTraits record [Crisfield1997_Vol2],
+/// limitation) and its FormulationTraits record [Crisfield1997_Vol2],
 /// [Holzapfel2000].
 
 #include <array>
@@ -40,7 +40,7 @@ namespace detail {
 /// [Crisfield1997_Vol2], [Belytschko2014_NonlinearFEM]. Then B_Rᵀ voigt(R σ̂ Rᵀ) = R σ̂ ∂N_I/∂X
 /// node by node, and T_ε B_R δu = δε̂, so f and K_T are consistent at fixed R.
 /// Deviation from [Crisfield1997_Vol2]: the tangent freezes R, so it has no ∂R/∂u term and no
-/// K_σ. Known limitation T3: the formulation is not verified; its public name is the warning
+/// K_σ. Known limitation: the formulation is not verified; its public name is the warning
 /// alias kin::Corotational.
 struct Corotational {
     /// False: R and ε̂ depend on u_e through F.
@@ -307,7 +307,7 @@ struct Corotational {
 
 /// Corotational continuum formulation, experimental in fall_n 0.1.
 ///
-/// Known limitation T3: this formulation has no verification against a reference solution, and
+/// Known limitation: this formulation has no verification against a reference solution, and
 /// its tangent freezes the rotation R during the linearization. Every use of this name raises a
 /// compile-time warning that points here; the header itself issues no run-time warning. For
 /// verified results use kin::SmallStrain, kin::TotalLagrangian or kin::UpdatedLagrangian. The
@@ -315,7 +315,7 @@ struct Corotational {
 /// request for the formulation warns.
 using Corotational [[deprecated(
     "experimental: the continuum corotational formulation is not verified in fall_n 0.1 "
-    "(known limitation T3, docs/known-limitations); use kin::SmallStrain, "
+    "(see Known limitations in CHANGELOG.md); use kin::SmallStrain, "
     "kin::TotalLagrangian or kin::UpdatedLagrangian for verified results")]] = detail::Corotational;
 
 /// Record of the corotational formulation: pair (ε̂, σ̂) in the corotated frame.
