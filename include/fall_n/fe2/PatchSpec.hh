@@ -154,7 +154,7 @@ namespace fall_n {
 /// Label of a patch end, as written to output files.
 ///
 /// \param location  patch end
-/// \return the enumerator name; a fixed "unknown_…" text for a value outside the enumeration
+/// \return the enumerator name; "unknown" for a value outside the enumeration
 [[nodiscard]] constexpr std::string_view to_string(
     ReducedRCLocalLongitudinalBiasLocation location) noexcept
 {
@@ -166,19 +166,20 @@ namespace fall_n {
         case ReducedRCLocalLongitudinalBiasLocation::both_ends:
             return "both_ends";
     }
-    return "unknown_reduced_rc_local_longitudinal_bias_location";
+    return "unknown";
 }
 
 /// Label of a crack-plane origin, as written to the plane records.
 ///
 /// \param source  origin of the plane
-/// \return the enumerator name; a fixed "unknown_…" text for a value outside the enumeration
+/// \return the label of the xfem::PlaneSource with the same value ("unspecified" for legacy);
+///         "unknown" for a value outside the enumeration
 [[nodiscard]] constexpr std::string_view to_string(
     ReducedRCManagedLocalCrackPlaneSource source) noexcept
 {
     switch (source) {
         case ReducedRCManagedLocalCrackPlaneSource::legacy:
-            return "legacy";
+            return "unspecified";
         case ReducedRCManagedLocalCrackPlaneSource::prescribed:
             return "prescribed";
         case ReducedRCManagedLocalCrackPlaneSource::automatic:
@@ -186,7 +187,7 @@ namespace fall_n {
         case ReducedRCManagedLocalCrackPlaneSource::macro_inferred:
             return "macro_inferred";
     }
-    return "unknown_reduced_rc_managed_local_crack_plane_source";
+    return "unknown";
 }
 
 }  // namespace fall_n
@@ -196,7 +197,7 @@ namespace fall_n::fe2 {
 /// Label of a boundary mode, as written to output files.
 ///
 /// \param mode  boundary mode
-/// \return the enumerator name; a fixed "unknown_…" text for a value outside the enumeration
+/// \return the enumerator name; "unknown" for a value outside the enumeration
 [[nodiscard]] constexpr std::string_view to_string(
     BoundaryMode mode) noexcept
 {
@@ -204,13 +205,13 @@ namespace fall_n::fe2 {
         case BoundaryMode::affine_section:
             return "affine_section_dirichlet";
     }
-    return "unknown_reduced_rc_managed_local_boundary_mode";
+    return "unknown";
 }
 
 /// Label of a crack-plane policy, as written to output files.
 ///
 /// \param mode  crack-plane policy
-/// \return "single_horizontal", "prescribed", "auto" or "hybrid"; a fixed "unknown_…" text for a
+/// \return "single_horizontal", "prescribed", "auto" or "hybrid"; "unknown" for a
 ///         value outside the enumeration
 [[nodiscard]] constexpr std::string_view to_string(
     PlaneMode mode) noexcept
@@ -225,7 +226,7 @@ namespace fall_n::fe2 {
         case PlaneMode::hybrid:
             return "hybrid";
     }
-    return "unknown_reduced_rc_managed_local_multiplane_mode";
+    return "unknown";
 }
 
 }  // namespace fall_n::fe2

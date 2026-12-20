@@ -227,9 +227,9 @@ enum	fall_n::vtk::StructuralFamily	shell
 enum	fall_n::xfem::ShiftedHeavisideCohesiveSurfaceMeasureKind	reference_area_reference_normal
 enum	fall_n::xfem::ShiftedHeavisideCohesiveSurfaceMeasureKind	corotated_reference_area
 enum	fall_n::xfem::ShiftedHeavisideCohesiveSurfaceMeasureKind	nanson_current_area
-enum	fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind	reference_nominal
+enum	fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind	nominal
 enum	fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind	current_spatial
-enum	fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind	audit_dual
+enum	fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind	dual_work
 enum	fall_n::xfem::ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode	frozen_surface_frame
 enum	fall_n::xfem::ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode	nanson_geometric_surface_frame
 enum	fall_n::xfem::ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode	finite_difference_surface_frame

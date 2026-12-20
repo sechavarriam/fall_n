@@ -196,7 +196,7 @@ namespace fall_n::fe2 {
         case DownscalingMode::bending_dual:
             return "moment_y_compliance_only";
     }
-    return "unknown_reduced_rc_managed_xfem_downscaling_mode";
+    return "unknown";
 }
 
 /// XFEM local model of one FE² site: a hexahedral concrete patch with planar cohesive cracks.

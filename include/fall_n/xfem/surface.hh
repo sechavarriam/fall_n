@@ -38,7 +38,7 @@ enum class TractionMeasure {
     nominal,
     /// Normal and area ratio of the SurfaceMeasure of the formulation: a spatial traction.
     current_spatial,
-    /// Reference normal and area, as reference_nominal, with the dual-work flag of TractionFrame
+    /// Reference normal and area, as nominal, with the dual-work flag of TractionFrame
     /// set for a comparison of reference and spatial virtual work.
     dual_work
 };
@@ -121,9 +121,9 @@ static_assert(util::is_complete(labels(SurfaceMeasure{})));
 [[nodiscard]] constexpr std::array<util::Label<TractionMeasure>, 3> labels(TractionMeasure) noexcept
 {
     using enum TractionMeasure;
-    return {{{nominal, "reference_nominal"},
+    return {{{nominal, "nominal"},
              {current_spatial, "current_spatial"},
-             {dual_work, "audit_dual"}}};
+             {dual_work, "dual_work"}}};
 }
 static_assert(util::is_complete(labels(TractionMeasure{})));
 
@@ -152,7 +152,7 @@ static_assert(util::is_complete(labels(TractionMeasure{})));
 
 /// Traction frame of the measure `kind` at a surface point.
 ///
-/// reference_nominal and the dual-work measure take the reference normal N and the area ratio
+/// nominal and the dual-work measure take the reference normal N and the area ratio
 /// 1. current_spatial takes the normal and the area ratio of `surface`.
 ///
 /// \param kind     traction measure
