@@ -14,6 +14,7 @@
 // Time histories are written as CSV files under test_output/solve.dynamic_response/.
 
 #include <cmath>
+#include <numbers>
 #include <cstring>
 #include <iomanip>
 #include <fstream>
@@ -42,8 +43,8 @@ static constexpr double rho = 1.0;      // Mass density
 
 // Analytical first axial natural frequency for uniform bar:
 //   ω₁ = (π / 2L) √(E / ρ)
-static const double omega_analytical = M_PI / 2.0 * std::sqrt(E_mod / rho);
-static const double T_analytical = 2.0 * M_PI / omega_analytical;
+static const double omega_analytical = std::numbers::pi / 2.0 * std::sqrt(E_mod / rho);
+static const double T_analytical = 2.0 * std::numbers::pi / omega_analytical;
 
 // =============================================================================
 //  Helpers
@@ -193,7 +194,7 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode")
     const ModalFrequency mode = modal_frequency(ops, dyn.solution());
     INFO("w_h = " << mode.omega << " rad/s, modal residual " << mode.residual);
     REQUIRE(mode.residual <= 1e-12);
-    const double T_h = 2.0 * M_PI / mode.omega;
+    const double T_h = 2.0 * std::numbers::pi / mode.omega;
 
     // Track displacement via monitor
     std::vector<double> times, ux_history;
@@ -224,7 +225,7 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode")
     REQUIRE(crossings.size() >= 3);
     const double T_obs = crossings[2] - crossings[0];
     const double theta = 2.0 * std::atan(0.5 * mode.omega * dt);
-    const double T_disc = 2.0 * M_PI * dt / theta;
+    const double T_disc = 2.0 * std::numbers::pi * dt / theta;
     MESSAGE("T_measured = " << T_obs << " s, 2 pi / w_h = " << T_h << " s, discrete period "
                             << T_disc << " s, 1D bar estimate " << T_analytical
                             << " s; relative gaps " << T_obs / T_h - 1.0 << " and "
@@ -273,7 +274,7 @@ TEST_CASE("undamped free vibration conserves the amplitude and the energy")
 
     const ModalFrequency mode = modal_frequency(ops, dyn.solution());
     REQUIRE(mode.residual <= 1e-12);
-    const double T_h = 2.0 * M_PI / mode.omega;
+    const double T_h = 2.0 * std::numbers::pi / mode.omega;
     const double E0 = 0.5 * quadratic_form(ops.K, dyn.solution());
     REQUIRE(E0 > 0.0);
 
@@ -559,7 +560,7 @@ TEST_CASE("harmonic nodal forces drive a forced vibration")
         ux_vec.push_back(u[0]);
     });
 
-    double T_f = 2.0 * M_PI / omega_f;
+    double T_f = 2.0 * std::numbers::pi / omega_f;
     double dt = T_f / 40.0;
     bool ok = dyn.solve({.end = 3.0 * T_f, .dt = dt});
     CHECK(ok);
@@ -613,8 +614,8 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded")
     dyn.set_monitor(
         [&](PetscInt /*step*/, double /*t*/, Vec /*U*/, Vec /*V*/) { ++monitor_calls; });
 
-    double omega_est = (M_PI / 2.0) * std::sqrt(E_soft / rho);
-    double T_est = 2.0 * M_PI / omega_est;
+    double omega_est = (std::numbers::pi / 2.0) * std::sqrt(E_soft / rho);
+    double T_est = 2.0 * std::numbers::pi / omega_est;
     double dt = T_est / 60.0;
     bool ok = dyn.solve({.end = 1.0 * T_est, .dt = dt});
     CHECK(ok);

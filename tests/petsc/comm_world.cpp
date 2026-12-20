@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <vector>
 #include <array>
 
@@ -288,8 +289,8 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD")
         bcs.add_initial_condition({id, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     dyn.set_initial_conditions(bcs);
 
-    double omega_est = (M_PI / 2.0) * std::sqrt(E_mod / rho);
-    double T_est = 2.0 * M_PI / omega_est;
+    double omega_est = (std::numbers::pi / 2.0) * std::sqrt(E_mod / rho);
+    double T_est = 2.0 * std::numbers::pi / omega_est;
     double dt = T_est / 50.0;
 
     bool ok = dyn.solve({.end = 0.5 * T_est, .dt = dt});

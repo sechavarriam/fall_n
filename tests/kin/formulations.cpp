@@ -9,6 +9,7 @@
 // values each case sees depend on running the cases in file order (the doctest default).
 
 #include <cmath>
+#include <numbers>
 #include <cstddef>
 #include <random>
 
@@ -846,7 +847,7 @@ TEST_CASE("SmallStrain and TotalLagrangian agree for small deformation in 3D")
 TEST_CASE("TotalLagrangian rigid rotation gives zero strain in 2D")
 {
     // 45° rigid rotation applied to a triangle
-    const double theta = M_PI / 4.0;
+    const double theta = std::numbers::pi / 4.0;
     const double c = std::cos(theta), s = std::sin(theta);
 
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
@@ -877,7 +878,7 @@ TEST_CASE("TotalLagrangian rigid rotation gives zero strain in 2D")
 TEST_CASE("TotalLagrangian rigid rotation gives zero strain in 3D")
 {
     // 30° rotation about z-axis applied to a tet
-    const double theta = M_PI / 6.0;
+    const double theta = std::numbers::pi / 6.0;
     const double c = std::cos(theta), s = std::sin(theta);
 
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
@@ -908,7 +909,7 @@ TEST_CASE("TotalLagrangian rigid rotation gives zero strain in 3D")
 
 TEST_CASE("Corotational rotation filter and assembly transforms")
 {
-    const double theta = M_PI / 2.0;
+    const double theta = std::numbers::pi / 2.0;
     const double c = std::cos(theta), s = std::sin(theta);
 
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);

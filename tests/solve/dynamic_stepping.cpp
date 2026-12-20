@@ -7,6 +7,7 @@
 // BCs: x=0 face clamped, x=1 face free with an initial displacement.
 
 #include <cmath>
+#include <numbers>
 #include <cstring>
 #include <memory>
 #include <vector>
@@ -26,8 +27,8 @@ static constexpr double E_mod = 1000.0;
 static constexpr double nu = 0.0;
 static constexpr double rho = 1.0;
 
-static const double omega_est = M_PI / 2.0 * std::sqrt(E_mod / rho);
-static const double T_est = 2.0 * M_PI / omega_est;
+static const double omega_est = std::numbers::pi / 2.0 * std::sqrt(E_mod / rho);
+static const double T_est = 2.0 * std::numbers::pi / omega_est;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 

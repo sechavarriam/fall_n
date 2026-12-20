@@ -10,6 +10,7 @@
 // use the default solver profile.
 
 #include <cmath>
+#include <numbers>
 #include <cstring>
 #include <vector>
 #include <array>
@@ -323,8 +324,8 @@ TEST_CASE("dynamic analysis records its timer phases")
     dyn.set_initial_conditions(bcs);
 
     // Very short simulation (a few steps)
-    double omega_est = (M_PI / 2.0) * std::sqrt(E_modulus / rho_density);
-    double T_est = 2.0 * M_PI / omega_est;
+    double omega_est = (std::numbers::pi / 2.0) * std::sqrt(E_modulus / rho_density);
+    double T_est = 2.0 * std::numbers::pi / omega_est;
     double dt = T_est / 20.0;
     double t_final = 0.25 * T_est; // Just a few steps
 

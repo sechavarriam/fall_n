@@ -10,6 +10,7 @@
 // BCs: x=0 face clamped (12 DOFs fixed), x=1 face free (4 nodes).
 
 #include <cmath>
+#include <numbers>
 #include <cstring>
 #include <vector>
 #include <array>
@@ -70,7 +71,7 @@ TEST_CASE("time function factories")
     CHECK(std::abs(f_ramp(2.0) - 5.0) < 1e-12);
     CHECK(std::abs(f_ramp(5.0) - 10.0) < 1e-12);
 
-    double omega = 2.0 * M_PI;
+    double omega = 2.0 * std::numbers::pi;
     auto f_harm = fall_n::bc::harmonic(1.0, omega);
     CHECK(std::abs(f_harm(0.0)) < 1e-12);
     CHECK(std::abs(f_harm(0.25) - 1.0) < 1e-10);
@@ -139,7 +140,7 @@ TEST_CASE("boundary condition force evaluation")
     fall_n::bc::NodalLoad<3> bc1;
     bc1.node_id = 5;
     bc1.components[0] = fall_n::bc::constant(100.0);
-    bc1.components[1] = fall_n::bc::harmonic(50.0, 2.0 * M_PI);
+    bc1.components[1] = fall_n::bc::harmonic(50.0, 2.0 * std::numbers::pi);
     bcs.add_load(std::move(bc1));
 
     REQUIRE(bcs.loads().size() == 1);
@@ -410,8 +411,8 @@ TEST_CASE("free vibration with Rayleigh damping")
     // Rayleigh damping: α_M=5.0, β_K=0.001 (moderate damping)
     dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 5.0, .beta_K = 0.001});
 
-    double omega_est = (M_PI / 2.0) * std::sqrt(E_modulus / rho_density);
-    double T_est = 2.0 * M_PI / omega_est;
+    double omega_est = (std::numbers::pi / 2.0) * std::sqrt(E_modulus / rho_density);
+    double T_est = 2.0 * std::numbers::pi / omega_est;
     double dt = T_est / 100.0;
     double t_final = 3.0 * T_est;
 
@@ -465,7 +466,7 @@ TEST_CASE("forced harmonic vibration")
     // Light damping to reach steady state faster
     dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.5, .beta_K = 0.0001});
 
-    double T_f = 2.0 * M_PI / omega_f; // forcing period
+    double T_f = 2.0 * std::numbers::pi / omega_f; // forcing period
     double dt = T_f / 40.0;
     double t_final = 5.0 * T_f; // 5 forcing cycles
 
@@ -546,8 +547,8 @@ TEST_CASE("ground motion boundary condition")
 {
     fall_n::bc::Pattern<3> bcs;
     fall_n::bc::UniformExcitation gm;
-    gm.axis = 0;                                              // x-direction
-    gm.acceleration = fall_n::bc::harmonic(9.81, 2.0 * M_PI); // 1 Hz shaking
+    gm.axis = 0;                                                          // x-direction
+    gm.acceleration = fall_n::bc::harmonic(9.81, 2.0 * std::numbers::pi); // 1 Hz shaking
 
     bcs.add_excitation(std::move(gm));
     CHECK(bcs.has_excitation());

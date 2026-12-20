@@ -5,6 +5,8 @@ list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# ISO C++23 (-std=c++23 rather than -std=gnu++23), so that no GNU extension is relied on.
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 # BUILD_TESTING and the CTest dashboard targets.
 include(CTest)
