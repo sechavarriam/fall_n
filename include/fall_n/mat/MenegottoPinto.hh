@@ -276,7 +276,7 @@ private:
     /// extreme reversal strain ε_pl on the side d [hystereticDeteriorarionRC_filippou1983].
     ///
     /// \param s        state to update
-    /// \param new_dir  direction d = ±1 of the branch that starts
+    /// \param trial_direction  direction d = ±1 of the branch that starts
     void start_reversed_branch_(MenegottoPintoState& s, int trial_direction) const {
         s.eps_r = s.eps_committed;
         s.sigma_r = s.sigma_committed;

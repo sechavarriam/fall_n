@@ -106,12 +106,12 @@ enum class Seed {
 /// advances one macro step in the mode AnalysisOptions::coupling:
 /// - before AnalysisOptions::start_step, or without sites, the macro solver steps alone;
 /// - Coupling::one_way: a macro step with no injected law, then every local model at the macro
-///   state reached; nothing returns to the macro model (perform_one_way_downscaling_);
+///   state reached; nothing returns to the macro model (step_one_way_);
 /// - Coupling::lagged: a macro step with the laws of the previous step, then every local model,
 ///   whose responses become the laws of the next step (perform_lagged_feedback_);
 /// - Coupling::two_way: a staggered fixed point between the macro step and the local models,
 ///   accepted by the Tolerances AnalysisOptions::rtol, with a fallback regime when it fails
-///   (perform_iterated_two_way_fe2_).
+///   (step_two_way_).
 ///
 /// Accepted versus converged: CouplingReport::converged and last_converged() are true whenever
 /// step() accepted the step and advanced. In the two-way mode a step accepted by the fallback
@@ -749,7 +749,7 @@ private:
         return response.tangent_min_symmetric_eigenvalue >= min_eigen;
     }
 
-    /// True when every predicted response is admissible (is_predictor_response_admissible_).
+    /// True when every predicted response is admissible (is_admissible_).
     ///
     /// \param responses           predicted responses
     /// \param min_eigen           PredictorFilter::min_eigen [units of D]
@@ -820,7 +820,7 @@ private:
     /// inadmissible before filtering.
     ///
     /// \param predictor  predicted responses, changed in place
-    /// \param baseline   baseline B from predictor_admissibility_baseline_
+    /// \param baseline   baseline B from filter_baseline_
     void filter_predictor_(
         std::vector<SectionResponse>& predictor,
         const std::vector<SectionResponse>& baseline)
@@ -1512,7 +1512,7 @@ private:
     /// Two-way step: a staggered fixed point between the macro step and the local models, with a
     /// fallback regime when it fails [FeyelChaboche2000_FE2, KuttlerWall2008_FixedPointFSI].
     ///
-    /// With Recovery mode OneWayOnly the step is a one-way step (perform_one_way_downscaling_,
+    /// With Recovery mode OneWayOnly the step is a one-way step (step_one_way_,
     /// reported with coupling one_way) with replay_status "one_way_only_completed" or
     /// "one_way_only_failed".
     ///
@@ -1523,7 +1523,7 @@ private:
     /// The predictor P of iteration 0 is the last accepted feedback (none for the first step
     /// unless initialize seeded it); that of iteration k > 0 is the iterate R of iteration
     /// k − 1. One iteration:
-    /// 1. Predictor filter (apply_predictor_admissibility_filter_).
+    /// 1. Predictor filter (filter_predictor_).
     /// 2. Macro solve from the stored checkpoint with P injected (try_macro_step). With the
     ///    step-size interface and t₁ > t₀ it sets time_step(Δ) and calls step_to(t₁), which
     ///    succeeds when the verdict is not StepVerdict::stop and time() ≥ t₁ − 10⁻¹² (a pause
@@ -1545,8 +1545,8 @@ private:
     ///    marks the response solve_failed (without a message).
     /// 6. Per site, in order: e_ref ← macro strain; relaxation R ← relax(R, P) by the Relaxer of
     ///    the site (against a zero law when there is no predictor); adaptive relaxation; tangent
-    ///    regularization (regularize_two_way_tangent_); jump limiter
-    ///    (limit_two_way_feedback_gap_); gap limiter (limit_two_way_force_gap_to_macro_); force
+    ///    regularization (regularize_tangent_); jump limiter
+    ///    (limit_jump_); gap limiter (limit_gap_); force
     ///    and tangent residuals of R; diagnostics and a SiteRecord.
     /// 7. When a local model failed the iterations end. Otherwise R becomes the next predictor,
     ///    and the iterate is accepted when it meets AnalysisOptions::rtol (detail::is_converged).
@@ -2623,8 +2623,8 @@ public:
     /// Before AnalysisOptions::start_step, or without sites, the macro solver takes the step
     /// alone.
     /// Otherwise the step runs as Coupling::one_way, Coupling::lagged or Coupling::two_way (see
-    /// the class comment and perform_one_way_downscaling_, perform_lagged_feedback_ and
-    /// perform_iterated_two_way_fe2_). report() describes the outcome.
+    /// the class comment and step_one_way_, perform_lagged_feedback_ and
+    /// step_two_way_). report() describes the outcome.
     ///
     /// \return true when the step was accepted; num_steps() then grows by one. In the two-way
     ///         mode an acceptance in the hybrid regime also returns true.

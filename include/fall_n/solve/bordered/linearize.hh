@@ -88,7 +88,7 @@ namespace detail {
 /// from the committed material state. At the end the analysis is reverted and the control is
 /// applied at p again.
 ///
-/// \tparam AnalysisT NonlinearAnalysis or a type with make_vector, revert, apply_control and
+/// \tparam Analysis NonlinearAnalysis or a type with make_vector, revert, apply_control and
 ///                   assemble_residual of the same meaning (no concept constrains it)
 /// \param analysis       analysis whose control law and residual are differenced
 /// \param unknowns       free unknowns u, borrowed and unchanged

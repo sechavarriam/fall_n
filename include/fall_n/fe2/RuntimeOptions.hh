@@ -201,7 +201,7 @@ namespace fall_n::fe2::detail {
 /// Known limitation: restore_seed and save_accepted update a shared counter of seed use, so
 /// concurrent calls for different sites are not safe.
 ///
-/// \tparam LocalModelT  local model type that provides checkpoint_type, checkpoint() and
+/// \tparam Local  local model type that provides checkpoint_type, checkpoint() and
 ///                      restore(const checkpoint_type&) (CheckpointableSubscaleModel)
 template <typename Local>
 class Runtime {

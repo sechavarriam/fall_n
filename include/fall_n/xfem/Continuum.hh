@@ -249,7 +249,7 @@ private:
         plane_scales_cache_{};
     /// Weight scales s_g of the Gauss points, the product over the planes.
     mutable std::vector<double> bulk_scales_cache_{};
-    /// True when bulk_weight_scales_cache_ is filled.
+    /// True when bulk_scales_cache_ is filled.
     mutable bool bulk_scales_cached_{false};
     /// Mass density ρ [F·T²/L⁴] for dynamics. Zero means that the element has no mass, as in
     /// elem::Continuum.
@@ -683,7 +683,7 @@ private:
     /// split into the n triangles (c, p_i, p_{i+1}), and each triangle of area A > min_area gets
     /// the three points of barycentric coordinates (2/3, 1/6, 1/6) and their permutations, with
     /// weight A/3 [Wells2001_StrongDiscontinuityCohesive]. A point whose natural coordinates
-    /// reference_coordinates_for_physical_ does not find is dropped with its weight.
+    /// natural_coordinates_ does not find is dropped with its weight.
     ///
     /// \return the points, empty when the position is out of range, the plane enriches no
     ///         node, the cell gives no candidate edge or the polygon has fewer than 3 vertices
@@ -1043,7 +1043,7 @@ private:
     /// Cohesive tangent with the frozen frame plus the derivative of the surface measure [F/L].
     ///
     /// For every column b, with dn_b and dγ_b the derivatives of the normal and area ratio
-    /// along ∂F/∂u_b (nanson_derivative) and ∂t/∂n from cohesive_traction_normal_tangent_,
+    /// along ∂F/∂u_b (nanson_derivative) and ∂t/∂n from normal_tangent_,
     ///     K_ab += A_q c_a (dγ_b t_{k_a} + γ_q (∂t/∂n dn_b)_{k_a}).
     /// It adds nothing for a traction frame on the reference surface or for a formulation
     /// without a surface derivative (small strain, corotational) [BonetWood2008].

@@ -102,7 +102,7 @@ namespace fall_n::fe2::detail {
 /// with a non-finite component leaves the sample unchanged.
 ///
 /// \param boundary                  boundary sample to change
-/// \param relative_top_translation  translation of the loaded face relative to the clamped face,
+/// \param translation  translation of the loaded face relative to the clamped face,
 ///                                  patch frame [L]
 inline void set_top_translation(
     SiteSample& boundary,
@@ -166,7 +166,7 @@ namespace fall_n::fe2 {
 /// \param policy                     adaptive policy
 /// \param base_transition_steps      sub-steps of the fixed plan [-]
 /// \param base_max_bisections        bisections of the fixed plan [-]
-/// \param control_increment          increment Δq of the control vector since the last commit
+/// \param delta_control          increment Δq of the control vector since the last commit
 /// \param previous_local_iterations  iterations of the previous patch solve [-]
 /// \param previous_local_failed      the previous patch solve failed
 /// \return the plan, its severity and the rule that set it
@@ -635,7 +635,7 @@ public:
     /// control. In TangentMode::checked the diagonal secant is compared with that tangent
     /// (check_tangent) and replaced by it when the check rejects it. A finite-difference tangent
     /// is reused while the step count is the same and the control has moved by at most
-    /// FdTangentOptions::reuse_rtol. complete_elastic_section_floor_ then fills the zero axial and
+    /// FdTangentOptions::reuse_rtol. complete_tangent_ then fills the zero axial and
     /// bending diagonal entries and sets the shear and torsion diagonal to elastic values.
     ///
     /// \param width   section width b [L]
@@ -1184,7 +1184,7 @@ private:
     /// ratio that saturates at a fixed reference curvature of 0.010 [1/L]. It converts it with
     /// make_reduced_rc_managed_local_boundary_sample (axial strain q₀, sample index = step count)
     /// and then replaces tip_drift and top_translation by the relative translation of the end
-    /// faces (macro_relative_top_translation_local_). The axial component of top_translation is
+    /// faces (relative_translation_). The axial component of top_translation is
     /// therefore u_B − u_A along the patch axis, not ε₀ L, and the shear and twist components of
     /// the control are not used.
     ///
@@ -1346,13 +1346,13 @@ private:
     /// with FdScheme::central when the minus solve converges. A failed plus solve leaves the
     /// column zero and counts a failed perturbation. The state of the call is restored at the
     /// end. The column of ε₀ comes out zero whenever the end-face translation is finite, because
-    /// make_sample_from_control_ sets the axial translation of the loaded face from it and not
+    /// make_control_sample_ sets the axial translation of the loaded face from it and not
     /// from ε₀. The check that follows compares the tangent with itself, so its gaps are zero and
     /// its verdict is accepted.
     ///
     /// \param base    response at q₀, whose forces are s₀
     /// \param q0      control vector q₀
-    /// \param h_pert  smallest step, as in finite_difference_settings_
+    /// \param h_pert  smallest step, as in raised_fd_options_
     /// \return base with the finite-difference tangent, its steps and the column flags
     [[nodiscard]] SectionResponse fd_response_(
         const SectionResponse& base,
@@ -1380,7 +1380,7 @@ private:
 
         // The boundary map of the patch carries the axial strain and the two curvatures only,
         // so only those columns are differenced. The shear and twist columns stay zero and
-        // complete_elastic_section_floor_ sets their diagonal.
+        // complete_tangent_ sets their diagonal.
         constexpr int n_columns = 3;
         for (int j = 0; j < n_columns; ++j) {
             const double h = perturbations[static_cast<std::size_t>(j)];

@@ -99,7 +99,7 @@ namespace detail {
 
 /// Stores the committed strain k in the instance's storage and commits it in a trial storage.
 ///
-/// \tparam ConstitutiveSiteT  instance type with storage()
+/// \tparam MaterialType  instance type with storage()
 template <typename MaterialType>
 inline void commit_storage(
     MaterialType& site,
@@ -114,7 +114,7 @@ inline void commit_storage(
 
 /// Drops a pending trial strain of a trial storage. No effect with the other storages.
 ///
-/// \tparam ConstitutiveSiteT  instance type with storage()
+/// \tparam MaterialType  instance type with storage()
 template <typename MaterialType>
 inline void revert_storage(MaterialType& site)
 {
@@ -142,8 +142,8 @@ using ContinuumKinematicsT = fall_n::kin::Measures<dim>;
 /// from the tier of the law and not from the overloads it happens to have, so a driven law that
 /// lacks the overload does not compile instead of answering from the α inside the law object.
 ///
-/// \tparam ConstitutiveSiteT  instance type
-/// \tparam ArgumentT  strain type of the law, or a kin::Measures that the law reads
+/// \tparam MaterialType  instance type
+/// \tparam Argument  strain type of the law, or a kin::Measures that the law reads
 /// \param site  instance to evaluate
 /// \param x  strain or kinematic carrier
 /// \return  the stress σ
@@ -160,8 +160,8 @@ template <typename MaterialType, typename Argument>
 
 /// Tangent D of the law of an instance at x, with the α that law_stress reads.
 ///
-/// \tparam ConstitutiveSiteT  instance type
-/// \tparam ArgumentT  strain type of the law, or a kin::Measures that the law reads
+/// \tparam MaterialType  instance type
+/// \tparam Argument  strain type of the law, or a kin::Measures that the law reads
 /// \param site  instance to evaluate
 /// \param x  strain or kinematic carrier
 /// \return  the tangent D
@@ -233,7 +233,7 @@ template <typename Relation, std::size_t dim>
 /// Stress at a continuum point, of kin when the law reads a kin::Measures and of
 /// make_strain<strain_type>(kin) otherwise. Nothing changes.
 ///
-/// \tparam ConstitutiveSiteT  instance type
+/// \tparam MaterialType  instance type
 /// \tparam dim  spatial dimension of the carrier
 /// \param site  instance to evaluate
 /// \param kin  kinematic carrier of the point
@@ -253,7 +253,7 @@ template <typename MaterialType, std::size_t dim>
 
 /// Tangent D at a continuum point, routed as continuum_stress is.
 ///
-/// \tparam ConstitutiveSiteT  instance type
+/// \tparam MaterialType  instance type
 /// \tparam dim  spatial dimension of the carrier
 /// \param site  instance to evaluate
 /// \param kin  kinematic carrier of the point
@@ -276,7 +276,7 @@ template <typename MaterialType, std::size_t dim>
 /// A driven law advances the stored α through law.commit(α, k). A law that keeps its own α runs
 /// law.commit(k). A law without commit is left alone. The storage then keeps k.
 ///
-/// \tparam ConstitutiveSiteT  instance type
+/// \tparam MaterialType  instance type
 /// \param site  instance whose α and stored strain advance
 /// \param k  converged strain
 template <typename MaterialType>
@@ -300,7 +300,7 @@ inline void commit_law(
 /// Measures takes law.commit(kin). Any other law goes through commit_law with
 /// make_strain<strain_type>(kin).
 ///
-/// \tparam ConstitutiveSiteT  instance type
+/// \tparam MaterialType  instance type
 /// \tparam dim  spatial dimension of the carrier
 /// \param site  instance whose α and stored strain advance
 /// \param kin  converged kinematic carrier

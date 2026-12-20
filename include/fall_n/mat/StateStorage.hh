@@ -138,7 +138,7 @@ namespace fall_n::mat::detail {
 /// Unbounded history backend that grows by one entry per push_back.
 ///
 /// \tparam S  stored value type
-/// \tparam ContainerT  sequence of S with push_back, emplace_back, back, empty, size and
+/// \tparam Container  sequence of S with push_back, emplace_back, back, empty, size and
 ///                     operator[]. std::vector<S> by default
 template <typename S, typename Container = std::vector<S>>
 class VectorBuffer {

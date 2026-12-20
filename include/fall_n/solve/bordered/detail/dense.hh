@@ -4,7 +4,7 @@
 /// Dense Eigen kernel of the bordered Newton iteration for mixed load and displacement control,
 /// the algebra the PETSc kernel of bordered/newton.hh follows; only its own test calls it. Holds
 /// NewtonStatus, Iteration, and in detail DenseState, DenseSystem, DenseReport, dense_newton and
-/// BorderedMixedControlNewtonSettings. Sources: [Keller1977_NumericalBifurcationEigenvalue],
+/// DenseOptions. Sources: [Keller1977_NumericalBifurcationEigenvalue],
 /// [Govaerts2000_NumericalBifurcations, Ch. 3] (bordered system), [Armijo1966_Minimization].
 
 #include <array>
@@ -202,7 +202,7 @@ struct DenseReport {
 /// |c| ≤ 10 constraint_atol, with r and c of the iterate before that update. After max_iter
 /// iterations it evaluates once more and reports converged or max_iter.
 ///
-/// \tparam EvaluatorT callable as DenseSystem(const DenseState&) (no concept constrains it);
+/// \tparam Evaluator callable as DenseSystem(const DenseState&) (no concept constrains it);
 ///                    exceptions it throws propagate
 /// \param initial_state  starting point (u₀, λ₀), moved into the report
 /// \param evaluator      returns r, K_T, ∂r/∂λ, c, ∂c/∂u and ∂c/∂λ at a state

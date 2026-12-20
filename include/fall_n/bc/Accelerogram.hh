@@ -451,7 +451,7 @@ public:
     /// 0.010 SEC.": a line that contains "POINTS OF" and "ACCEL", starts with a positive
     /// integer n and has a positive number Δt after " AT ". Header lines that count points of
     /// acceleration without " AT Δt" are passed over. The values come from the lines after it,
-    /// read as fields 10 characters wide (Fortran 8F10.x) by parse_cosmos_data_line. Reading
+    /// read as fields 10 characters wide (Fortran 8F10.x) by parse_data_line. Reading
     /// stops after n values, at the next line that contains "POINTS OF" (the velocity block)
     /// or at the end of the file; a shorter block is accepted as it is. Sample i gets
     /// t_i = i Δt and a_i = scale · value_i.

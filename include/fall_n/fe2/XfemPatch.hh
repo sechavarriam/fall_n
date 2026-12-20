@@ -60,10 +60,10 @@ struct XfemPatchOptions {
     /// How the patch turns its solution into a section response (UpscalingReport).
     enum class PatchHomogenization {
         /// N, M_y and M_z from the internal forces at the top-face nodes, with diagonal secant
-        /// stiffnesses s_i / ε̄_i, elastic where ε̄_i ≈ 0 (make_reaction_section_response_).
+        /// stiffnesses s_i / ε̄_i, elastic where ε̄_i ≈ 0 (make_reaction_).
         reaction,
         /// The gross elastic section at the imposed strains; the solution of the patch does not
-        /// enter the resultants (make_linearized_section_response_).
+        /// enter the resultants (make_linearized_).
         elastic_proxy
     };
 
@@ -76,7 +76,7 @@ struct XfemPatchOptions {
         tip_drift,
         /// ū_x = 0; curvatures of the sample.
         kinematic,
-        /// ū_x = V L / (k G A) from the macro shear V (imposed_lateral_translation_x_);
+        /// ū_x = V L / (k G A) from the macro shear V (imposed_u_x_);
         /// curvatures of the sample.
         shear_dual,
         /// ū_x as in shear_dual; κ_y from the macro moment M_y and the secant of the last
@@ -114,7 +114,7 @@ struct XfemPatchOptions {
     /// a level can still be requested through PatchSpec::crack_planes.
     double crack_z{0.40};
     /// When true, a seed plane that falls on a node level of the mesh is moved by half a cell
-    /// (adjusted_crack_z_ratio_for_mesh_).
+    /// (off_grid_ratio_).
     bool crack_off_grid{true};
     /// When true, the top face gets u_y = SiteSample::top_translation.y(); when false, u_y = 0.
     bool prescribe_top_y{true};
@@ -486,7 +486,7 @@ public:
     ///
     /// The caller calls it after it accepts a step. It does nothing unless
     /// PatchSpec::xfem_multiplane_mode is automatic or hybrid (see
-    /// maybe_activate_automatic_crack_plane_after_accepted_step_).
+    /// try_activate_plane_).
     ///
     /// \param sample  sample of the accepted step; its index and time become the activation
     ///                step and time of an activated plane
@@ -508,7 +508,7 @@ public:
     /// along z by bias_power toward refined_end(). When the patch has no crack plane, one seed
     /// plane normal to z is added at z = r L, with r the requested ratio
     /// (PatchSpec::crack_z_over_l, else XfemPatchOptions::crack_z) moved off the node levels by
-    /// adjusted_crack_z_ratio_for_mesh_. The seed plane is active except in PlaneMode::automatic,
+    /// off_grid_ratio_. The seed plane is active except in PlaneMode::automatic,
     /// where it waits for the first strain-driven activation; its source is the one of a plane
     /// of unspecified origin in PlaneMode::single, and prescribed otherwise. Every element
     /// shares the elastic bulk and the cohesive law of the options, with β = 1 in the
@@ -593,7 +593,7 @@ public:
                     crack_ratio * patch_.length_m;
                 // In PlaneMode::automatic the seed plane stays inactive: it fixes the geometry
                 // the model is built around while the patch waits for the strain-driven onset.
-                // It cuts no element and enriches no node, so drop_inactive_seed_planes_
+                // It cuts no element and enriches no node, so drop_inactive_seeds_
                 // removes it as soon as a plane activates.
                 PlaneSpec implicit{};
                 implicit.point = {0.0, 0.0, crack_z};
@@ -705,7 +705,7 @@ public:
 
     /// Writes the affine section map of `sample` as prescribed displacements of the top face.
     ///
-    /// Every node (x, y) of the face z = L gets u_x = imposed_lateral_translation_x_(sample),
+    /// Every node (x, y) of the face z = L gets u_x = imposed_u_x_(sample),
     /// u_y = sample.top_translation.y() (0 when XfemPatchOptions::prescribe_top_y is false) and
     /// u_z = top_displacement(sample.top_translation.z(), L, κ_y, κ_z, x, y), with κ_y and κ_z
     /// from imposed_curvature_y_ and imposed_curvature_z_. The rotation fields of the sample
@@ -2187,7 +2187,7 @@ private:
     /// The active planes of `planes`, in order; applied before an automatic plane is added.
     ///
     /// It drops every inactive plane, the seed plane of PlaneMode::automatic among them. An
-    /// inactive plane cuts no element (xfem::Continuum::is_cut_by_plane_ rejects it), so it
+    /// inactive plane cuts no element (xfem::Continuum::is_cut_ rejects it), so it
     /// enriches no node. Yet every enriched node receives 3 + 3P DOFs for the total plane
     /// count P (xfem::Continuum::declare_dofs), while only the planes that enrich the node are
     /// assembled (xfem::Continuum::collect_dof_indices_). An inactive plane kept past the first
@@ -2315,7 +2315,7 @@ private:
     /// plane with the same id in the captured list. A block missing on either side is skipped,
     /// so an added plane starts with zero enriched DOFs.
     ///
-    /// \param old_state  state captured before the rebuild
+    /// \param prior_state  state captured before the rebuild
     /// \pre the rebuilt mesh has the node numbering of the captured one (not checked)
     void restore_dofs_(
         const NodalComponentState& prior_state)
@@ -2378,7 +2378,7 @@ private:
     /// xfem::Continuum::restore matches the cohesive states by plane id, so the planes kept
     /// across the rebuild keep their histories and an added plane starts without one.
     ///
-    /// \param old_state  state captured before the rebuild
+    /// \param prior_state  state captured before the rebuild
     void restore_elements_(
         const NodalComponentState& prior_state)
     {
@@ -2401,7 +2401,7 @@ private:
     /// last report and the responses, and writes the pending (else the accepted) boundary
     /// again.
     ///
-    /// \param new_planes  plane list of the rebuilt model
+    /// \param rebuilt_planes  plane list of the rebuilt model
     /// \return false when the rebuild fails, which leaves the patch without a model
     [[nodiscard]] bool rebuild_model_(
         std::vector<PlaneSpec> rebuilt_planes)
@@ -2447,7 +2447,7 @@ private:
     /// Gauss point with the largest principal strain ε₁
     /// (xfem::Continuum::max_principal_strain_plane_candidate). When ε₁ > 0, ε₁ ≥ m f_t / E with
     /// m = xfem_auto_plane_onset_multiplier floored at 0, and no active plane lies near
-    /// (is_duplicate_auto_plane_), a plane through that point normal to the principal direction
+    /// (is_duplicate_), a plane through that point normal to the principal direction
     /// is added, with the next id and sequence, automatic source, the sample index and time as
     /// activation step and time, and ε₁ as criterion. f_t / E is the strain at which the
     /// elastic bulk reaches the tensile strength of the cohesive law, where a cohesive crack
@@ -2823,7 +2823,7 @@ private:
     /// which at equilibrium are the reactions of the prescribed DOFs. With x = −z_beam this is
     /// the convention M_y = −∫ σ z_beam dA of mat::FiberSection. strain_ref = [ε₀, κ_y, κ_z]
     /// with ε₀ = SiteSample::axial_strain and the imposed curvatures. The stiffness is diagonal,
-    /// each term the secant s_i / ε̄_i (secant_or_reference_stiffness_), elastic where ε̄_i ≈ 0:
+    /// each term the secant s_i / ε̄_i (secant_stiffness_), elastic where ε̄_i ≈ 0:
     /// it is not a consistent tangent. Status ok when the step converged, solve_failed when it
     /// did not, and not_ready without a model; scheme unknown, condensation not attempted.
     ///
@@ -2914,7 +2914,7 @@ private:
     ///
     /// Stiffness diag(E A, E I_y, E I_z) and resultants = stiffness × [ε₀, κ_y, κ_z]. The
     /// solution of the patch does not enter; only the convergence data of `step` do, with the
-    /// statuses of make_reaction_section_response_.
+    /// statuses of make_reaction_.
     ///
     /// \param sample  sample of the step
     /// \param step    report of the solve

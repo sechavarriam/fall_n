@@ -1,7 +1,7 @@
 #pragma once
 
 /// \file
-/// msh::detail::MeshFormatInfo, the parser of the $MeshFormat section of a Gmsh MSH file. The section
+/// msh::detail::FormatSection, the parser of the $MeshFormat section of a Gmsh MSH file. The section
 /// opens every MSH file and gives the format version, the file type (ASCII or binary) and
 /// the data size. msh::detail::Reader requires it and stores it in Reader::format.
 

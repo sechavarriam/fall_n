@@ -216,7 +216,7 @@ private:
     }
 
     /// Symmetric stress tensor from a Voigt stress; the shear entries are copied without factors,
-    /// unlike strain_tensor_from_voigt.
+    /// unlike strain_tensor.
     [[nodiscard]] static Mat3 stress_tensor(const Vec6& s) noexcept
     {
         Mat3 sig = Mat3::Zero();

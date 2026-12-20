@@ -42,7 +42,7 @@ namespace fall_n::mat::detail {
 /// and kinematic hardening cannot be expressed. No hardening law of the library has such a
 /// state, so the shift is compiled out.
 ///
-/// \tparam StateT  the state_type of a HardeningLaw
+/// \tparam HardeningState  the state_type of a HardeningLaw
 template <typename HardeningState>
 concept HasBackstress = requires(const HardeningState& s) {
     { s.backstress } -> std::convertible_to<Eigen::VectorXd>;

@@ -102,11 +102,11 @@ inline constexpr std::size_t ref_buffer_size = 3U * sizeof(void*);
 ///
 /// MaterialConstRef calls through it. Interface extends it for Material and MaterialRef.
 /// Holder, RefHolder and ConstRefHolder implement it for one instance type and one stress
-/// update. Here σ and ε are the generalized stress and strain of MaterialPolicy (Voigt vectors
+/// update. Here σ and ε are the generalized stress and strain of Space (Voigt vectors
 /// for a continuum, section resultants and generalized strains for beams and shells), α the
 /// internal variables and D = ∂σ/∂ε the tangent.
 ///
-/// \tparam MaterialPolicy  constitutive space (ContinuumSpace, BeamSpace or ShellSpace). It
+/// \tparam Space  constitutive space (ContinuumSpace, BeamSpace or ShellSpace). It
 ///                         supplies StateVariableT (the strain type), stress_type and dim
 template<class Space>
 class ConstInterface {
@@ -169,7 +169,7 @@ concept StateSettable = requires(M& m, const typename M::state_type& a) {
    m.set_state(a);
 };
 
-/// True when M exposes law() and that law satisfies HasSetInternalState.
+/// True when M exposes law() and that law satisfies StateSettable.
 ///
 /// A mat::Instance of an injectable law models it. The holders write the state into the
 /// instance of a driven law and pass it to law() otherwise.
@@ -188,7 +188,7 @@ concept LawStateSettable = requires(M& m) {
 /// converged strain and advances the internal variables from the committed ones. revert discards
 /// what was not committed.
 ///
-/// \tparam MaterialPolicy  constitutive space, as in ConstInterface
+/// \tparam Space  constitutive space, as in ConstInterface
 template<class Space>
 class Interface : public ConstInterface<Space> {
    /// Strain type of the space, MaterialPolicy::StateVariableT.
@@ -339,12 +339,12 @@ class RefHolder;
 /// Stress at the carrier kin through integrator.
 ///
 /// Calls the integrator's kin::Measures overload when it has one (KinematicStress). Otherwise
-/// the integrator receives make_strain<StateVariableT>(kin). The three holders share this
+/// the integrator receives make_strain<StrainType>(kin). The three holders share this
 /// routing.
 ///
-/// \tparam StateVariableT  strain type of the instance
-/// \tparam IntegratorT  stress update
-/// \tparam MaterialT  instance type
+/// \tparam StrainType  strain type of the instance
+/// \tparam UpdatePolicy  stress update
+/// \tparam MaterialType  instance type
 /// \tparam Dim  spatial dimension of the carrier
 /// \param integrator  stress update
 /// \param material  instance to evaluate
@@ -367,9 +367,9 @@ auto dispatch_stress(
 
 /// Tangent at the carrier kin through integrator, routed as dispatch_stress is.
 ///
-/// \tparam StateVariableT  strain type of the instance
-/// \tparam IntegratorT  stress update
-/// \tparam MaterialT  instance type
+/// \tparam StrainType  strain type of the instance
+/// \tparam UpdatePolicy  stress update
+/// \tparam MaterialType  instance type
 /// \tparam Dim  spatial dimension of the carrier
 /// \param integrator  stress update
 /// \param material  instance to evaluate
@@ -392,9 +392,9 @@ auto dispatch_tangent(
 
 /// Commit of the carrier kin through integrator, routed as dispatch_stress is.
 ///
-/// \tparam StateVariableT  strain type of the instance
-/// \tparam IntegratorT  stress update
-/// \tparam MaterialT  instance type
+/// \tparam StrainType  strain type of the instance
+/// \tparam UpdatePolicy  stress update
+/// \tparam MaterialType  instance type
 /// \tparam Dim  spatial dimension of the carrier
 /// \param integrator  stress update
 /// \param material  instance whose internal variables and stored strain advance
@@ -421,7 +421,7 @@ void dispatch_commit(
 ///
 /// \tparam MaterialType  instance type, normally mat::Instance<Law, Storage>. It provides
 ///                       MaterialPolicy, strain(), set_strain(), initial_tangent() and law()
-/// \tparam ConstitutiveIntegratorT  stress update modeling StressUpdate for MaterialType
+/// \tparam UpdatePolicy  stress update modeling StressUpdate for MaterialType
 template <typename MaterialType, typename UpdatePolicy>
 class Holder : public Interface<typename MaterialType::MaterialPolicy> {
    /// Constitutive space of the instance.
@@ -576,7 +576,7 @@ public:
 /// MaterialConstRef.
 ///
 /// \tparam MaterialType  instance type, const-qualified when built from a const instance
-/// \tparam ConstitutiveIntegratorT  stress update type, const-qualified likewise
+/// \tparam UpdatePolicy  stress update type, const-qualified likewise
 template <typename MaterialType, typename UpdatePolicy>
 class ConstRefHolder
    : public ConstInterface<typename std::remove_cvref_t<MaterialType>::MaterialPolicy> {
@@ -669,7 +669,7 @@ public:
 /// MaterialRef.
 ///
 /// \tparam MaterialType  instance type
-/// \tparam ConstitutiveIntegratorT  stress update type
+/// \tparam UpdatePolicy  stress update type
 template <typename MaterialType, typename UpdatePolicy>
 class RefHolder
    : public Interface<typename std::remove_cvref_t<MaterialType>::MaterialPolicy> {

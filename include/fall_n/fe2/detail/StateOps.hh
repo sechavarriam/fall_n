@@ -18,7 +18,7 @@ namespace fall_n::fe2::detail {
 /// holds two non-owning handles and is cheap to build for each call. Known limitation: the
 /// PETSc return codes are not checked.
 ///
-/// \tparam ModelT  model with dm() (a DM), prescribed() and displacement() (Vec of the DM's
+/// \tparam ModelType  model with dm() (a DM), prescribed() and displacement() (Vec of the DM's
 ///                 local layout), commit(Vec) and revert(), as fall_n::Model
 template <typename ModelType>
 class StateOps {

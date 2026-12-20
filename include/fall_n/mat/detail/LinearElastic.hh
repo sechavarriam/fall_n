@@ -31,7 +31,7 @@ namespace fall_n::mat::detail {
 /// D are those of the pair (stress_type, strain_type) of the space, [F/L²] for a continuum and
 /// mixed section units for beams and shells (see the derived classes).
 ///
-/// \tparam MaterialPolicy  constitutive space (mat::ContinuumSpace, mat::BeamSpace or
+/// \tparam Space  constitutive space (mat::ContinuumSpace, mat::BeamSpace or
 ///                         mat::ShellSpace) whose strain_type and stress_type model
 ///                         mat::ConjugatePair
 template <class Space>

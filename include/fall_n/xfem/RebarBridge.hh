@@ -452,7 +452,7 @@ private:
     /// Replaces the host-slot columns of K by central differences of f in the host DOFs.
     ///
     /// A column that is not finite becomes zero. It does nothing unless
-    /// has_corotational_host_axis_tangent_ holds.
+    /// has_axis_tangent_ holds.
     ///
     /// \param K    tangent to complete [F/L]
     /// \param u_e  element DOFs in slot order [L]

@@ -421,7 +421,7 @@ make_reinforced_box(const mesh::BoxSpec& spec,
 
     // ── Bar nodes at the exact bar positions ──────────────────────
     //
-    //  Each bar at section (y, z) gets rebar_nodes_per_bar nodes along
+    //  Each bar at section (y, z) gets nodes_per_bar nodes along
     //  the box axis, with ids after the host grid nodes. Each node is
     //  located in its host cell (ix_host, iy_host, iz_elem) with the
     //  natural coordinates (ξ, η, ζ).

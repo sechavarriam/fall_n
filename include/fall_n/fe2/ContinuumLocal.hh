@@ -169,11 +169,11 @@ class ContinuumLocal {
 
     /// Context of the SNES callbacks FormResidual and FormJacobian.
     ///
-    /// SNES keeps the raw pointer it received in setup_snes(). The object is a value type that
+    /// SNES keeps the raw pointer it received in setup_solver(). The object is a value type that
     /// std::vector and std::variant relocate, so the context sits on the heap: a move hands over
     /// the unique_ptr, the address SNES holds stays valid, and the move re-points
     /// penalty_couplings to the destination. alpha_penalty and penalty_coupling_law are copies
-    /// of ContinuumLocalOptions::bond taken by setup_snes(), so a later set_options does not
+    /// of ContinuumLocalOptions::bond taken by setup_solver(), so a later set_options does not
     /// reach the SNES residual and Jacobian.
     struct Context {
         MixedModel* model;  ///< model whose residual and Jacobian SNES evaluates (not owned)
@@ -472,7 +472,7 @@ class ContinuumLocal {
     ///
     /// U_ is the guess and ends at the last iterate, converged or not, as SNESSolve leaves it; the
     /// caller decides whether to accept it. A regularized solve that does not converge, by
-    /// iteration cap, stall or domain error, sets engine_reseed_needed_.
+    /// iteration cap, stall or domain error, sets reseed_engine_.
     ///
     /// \param t_sub  global ramp fraction of the sub-increment [-], the parameter of the secant
     ///               predictor of the regularized driver
@@ -519,7 +519,7 @@ class ContinuumLocal {
         int max_per_point{0};  ///< largest number of cracks at one point, 0 to 3
     };
 
-    /// Outcome of one sub-stepped ramp (solve_ramp_adaptive_, solve_ramp_with_tail_rescue_).
+    /// Outcome of one sub-stepped ramp (solve_ramp_adaptive_, solve_rescued_ramp_).
     ///
     /// Fractions are global: a ramp over the span [b, b + w] of the macro increment reports
     /// b + w·p for its local progress p.
@@ -691,7 +691,7 @@ class ContinuumLocal {
         double progress = 0.0;
         double step_frac = initial_step;
 
-        // Rollback point of the ramp, in the member vectors allocated by setup_snes().
+        // Rollback point of the ramp, in the member vectors allocated by setup_solver().
         Vec U_saved = U_saved_;
         Vec imp_checkpoint = imp_checkpoint_;
         VecCopy(U_, U_saved);
@@ -824,13 +824,13 @@ class ContinuumLocal {
                 stats.smallest_step);
         }
 
-        // U_checkpoint_ and imp_checkpoint_ are members; nothing to destroy here.
+        // U_saved_ and imp_checkpoint_ are members; nothing to destroy here.
         return stats;
     }
 
     /// Runs solve_ramp_adaptive_ and, when it stops short, restarts it from where it stopped.
     ///
-    /// While should_attempt_tail_rescue_ holds, rescue k (1-based) ramps from the reached imposed
+    /// While can_rescue_ holds, rescue k (1-based) ramps from the reached imposed
     /// vector to the same target with the first fraction RescueOptions::first_fraction of the
     /// remaining span, max_substeps + k·extra_steps sub-steps and max_bisections + k·extra_cuts
     /// halvings. It stops at the first rescue that converges or makes no
@@ -1247,7 +1247,7 @@ public:
             condensed_workspace_ = std::make_unique<Workspace>();
         }
         //  SNES still holds ctx_.get(): only the pointer back into this object changes. The
-        //  model, f_ext and tie values stay as setup_snes() left them.
+        //  model, f_ext and tie values stay as setup_solver() left them.
         repoint_context_();
         //  The regularized driver's hooks capture the source; the destination rebuilds its own.
         o.reset_local_engine_();
@@ -1265,7 +1265,7 @@ public:
             options_ = o.options_;
             model_      = std::move(o.model_);
             model_ready_ = o.model_ready_;
-            //  This object's SNES is gone (destroy_petsc_objects above), so its Context can go
+            //  This object's SNES is gone (destroy_handles above), so its Context can go
             //  with it; take the source's together with the SNES that points at it.
             ctx_   = std::move(o.ctx_);
             snes_  = std::exchange(o.snes_, nullptr);
@@ -2086,7 +2086,7 @@ private:
     /// truss) a copy of the steel prototype and its bar area; the face values, and in layers mode
     /// the interior plane values, are prescribed before setup. Then the ties, the SNES and the
     /// optional state transfer, and the first ramp from a zero imposed vector to the target:
-    /// adaptive (solve_ramp_with_tail_rescue_) when sub-stepping is on or bisections are allowed,
+    /// adaptive (solve_rescued_ramp_) when sub-stepping is on or bisections are allowed,
     /// otherwise N fixed increments that stop at the first failure, which rolls back the material
     /// but leaves U_ and the imposed vector at the failed increment. Converged increments are
     /// committed, and the model counts as built whether or not the ramp converged.
@@ -2320,7 +2320,7 @@ private:
 
     /// Solves a later step from the current solution: every solve_step after the first.
     ///
-    /// With Substep::always or Substep::skip_full it goes to subsequent_solve_adaptive.
+    /// With Substep::always or Substep::skip_full it goes to substepped_solve.
     /// Otherwise it writes the imposed values and solves the whole increment at once from U_. A
     /// converged full step commits the material (or only synchronizes it with
     /// solve::CommitRule::manual) and clears the failure count. A failed one
@@ -2428,7 +2428,7 @@ private:
     /// Solves a later step by adaptive sub-steps of the imposed displacement.
     ///
     /// The imposed values are ramped from those of the start of the step to the target
-    /// (solve_ramp_with_tail_rescue_), starting from the first fraction the previous sub-stepped
+    /// (solve_rescued_ramp_), starting from the first fraction the previous sub-stepped
     /// solve left, with the sub-step and halving limits of SubstepOptions; no
     /// arc-length constraint is involved. Accepted sub-steps stay committed even when the ramp
     /// stops short. The failure count is cleared when the ramp converges or accepts at least one

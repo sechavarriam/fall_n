@@ -336,7 +336,7 @@ class VtkWriter {
     /// deviation below) [-] and "bar_id" [-]. Field data: the schema id. Writes nothing when the
     /// block has no bars.
     ///
-    /// \tparam ModelT  model with dm(), prescribed(), domain() and elements(), whose fields(Vec)
+    /// \tparam ModelType  model with dm(), prescribed(), domain() and elements(), whose fields(Vec)
     ///                 return stress and strain per field point
     /// \param filename      path of the .vtu file
     /// \param model         local model
@@ -505,7 +505,7 @@ class VtkWriter {
     /// s₀ ≤ 0) [-] and "bond_slip_valid" (1 or 0). Point data "displacement": the end-node
     /// displacement at each tube corner [L]. Writes nothing when the block has no bars.
     ///
-    /// \tparam ModelT  as write_rebar_vtu_
+    /// \tparam ModelType  as write_rebar_vtu_
     /// \param filename           path of the .vtu file
     /// \param model              local model
     /// \param displacement       global solver vector of the free displacements [L], not owned
@@ -1015,7 +1015,7 @@ public:
     /// adds the current-coordinate pair. Unless the level is minimal, the crack files follow the
     /// crack filter and, when the block has bars, the bar line and tube files are written.
     ///
-    /// \tparam ModelT  model accepted by io::vtk::ModelExporter and write_rebar_vtu_
+    /// \tparam ModelType  model accepted by io::vtk::ModelExporter and write_rebar_vtu_
     /// \param time               time of the snapshot in the collections, pseudo-time [-] or
     ///                           physical time [T]
     /// \param step_count         step number in the file names [-]

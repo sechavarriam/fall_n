@@ -255,8 +255,8 @@ inline auto make_conical(int n_per_dir) -> DynamicRule<Dim>
 /// the centroid. The weights exclude any element Jacobian and sum to 1/TopDim!.
 ///
 /// The weights are positive for every NPerDir. Some fixed simplex rules have a negative
-/// weight, for example the centroid weights of detail::make_simplex_rule_2d_4 and
-/// detail::make_simplex_rule_3d_5. Positive quadrature weights do not make the lumped
+/// weight, for example the centroid weights of detail::make_triangle_4 and
+/// detail::make_tetrahedron_5. Positive quadrature weights do not make the lumped
 /// projection weights of quadratic simplex elements positive. The vertex shape functions of
 /// a ten-node tetrahedron integrate to −1/120 under any rule exact to degree 2.
 ///

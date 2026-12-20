@@ -22,8 +22,8 @@ namespace fall_n::fe2::detail {
 /// (see fe2::displacement_at). The object holds non-owning pointers and is cheap to build for
 /// each call. Known limitation: the PETSc return codes are not checked.
 ///
-/// \tparam ModelT     model with prescribed() (local Vec of imposed values) and dm()
-/// \tparam SubModelT  block description with the fields of fe2::LocalDomain: domain, face_a,
+/// \tparam ModelType     model with prescribed() (local Vec of imposed values) and dm()
+/// \tparam DomainType  block description with the fields of fe2::LocalDomain: domain, face_a,
 ///                    face_b, nodes_a, nodes_b, bc_a and bc_b
 template <typename ModelType, typename DomainType>
 class FaceWriter {
@@ -102,7 +102,7 @@ public:
     ///
     /// \param kin_A  macro section kinematics at ξ = −1, imposed on face_a (z_min)
     /// \param kin_B  macro section kinematics at ξ = +1, imposed on face_b (z_max)
-    /// \throws fall_n::Error of kind usage as rebuild_face_boundary_conditions_
+    /// \throws fall_n::Error of kind usage as rebuild_face_bc_
     void update_kinematics(const SectionKinematics& kin_A,
                            const SectionKinematics& kin_B) const
     {
@@ -117,7 +117,7 @@ public:
 
     /// Recomputes the imposed displacements of the faces from the stored face kinematics.
     ///
-    /// \throws fall_n::Error of kind usage as rebuild_face_boundary_conditions_
+    /// \throws fall_n::Error of kind usage as rebuild_face_bc_
     void rebuild() const
     {
         rebuild_face_bc_();

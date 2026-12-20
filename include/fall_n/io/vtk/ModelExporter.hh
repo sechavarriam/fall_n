@@ -1454,7 +1454,7 @@ private:
         nodal_fields_.push_back(std::move(fb));
     }
 
-    /// Same average as spr_average_to_nodes, with the cells taken from domain.cells().
+    /// Same average as project_volume_average, with the cells taken from domain.cells().
     ///
     /// It serves the type-erased elements (a Model of elem::FEM_Element), which give no access
     /// to their cell. The field must follow the order of the domain cells.
@@ -1530,7 +1530,7 @@ private:
     /// node, corner or mid-edge, gets the value at its reference position of the weighted
     /// least-squares polynomial of patch_recover over its own patch. A node with an empty patch
     /// keeps 0. When an element returns a null cell, the method switches to
-    /// spr_average_to_nodes for the whole field.
+    /// project_volume_average for the whole field.
     ///
     /// \param name        nodal array name
     /// \param gauss_data  field at the integration points, ncomp values per point, in the order
@@ -1927,7 +1927,7 @@ public:
     ///   - element_type has material_points(): for each point, the stored strain, the stress
     ///     (elem::Continuum::reported_stress when the element has it, else the law at the
     ///     stored strain) and the internal fields of mat::FieldSnapshot. The projection is
-    ///     `requested_strategy` or the automatic choice (resolve_material_field_projection),
+    ///     `requested_strategy` or the automatic choice (resolve_projection),
     ///     and last_material_field_projection() records it.
     ///   - otherwise, element_type has fields(u) (type-erased elements): one record per point.
     ///     An element with no record gets zero strain and stress at its points; an element
@@ -2593,14 +2593,14 @@ public:
     ///
     /// The volume average is the most diffusive of the three methods and the only one with
     /// positive weights for every rule. The name says spr, but the method fits no polynomial
-    /// (see spr_average_to_nodes).
+    /// (see project_volume_average).
     void compute_material_fields_spr() {
         compute_material_fields(Projection::volume_average);
     }
 
     /// Projection that compute_material_fields() would choose without a request.
     ///
-    /// \return the automatic choice of resolve_material_field_projection
+    /// \return the automatic choice of resolve_projection
     [[nodiscard]] Projection
     recommended_material_field_projection() const
     {

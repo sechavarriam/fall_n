@@ -177,7 +177,7 @@ inline vtkSmartPointer<vtkPolyData> empty_block() {
 /// the bounding box of the fiber centroids, which is smaller than the section by about one
 /// fiber size. When neither gives a positive finite size, the result is fallback.
 ///
-/// \tparam BeamProfileT  outline type, a model of Outline
+/// \tparam OutlineType  outline type, a model of Outline
 /// \param snapshot  section state at the station
 /// \param fallback  outline used when no fit applies; it also fixes the sampling of the ring
 template <typename OutlineType>
@@ -356,8 +356,8 @@ inline void write_index(
 /// For the corotational policy R is the current frame, so the reference ring is also drawn
 /// in the current frame; the warped ring has the current orientation to first order in θ.
 ///
-/// \tparam BeamElementT  elem::Beam or elem::TimoshenkoBeam
-/// \tparam LocalStateT   local DOF vector of the element, Reduction<BeamElementT>::dofs_type
+/// \tparam ElementType  elem::Beam or elem::TimoshenkoBeam
+/// \tparam Dofs   local DOF vector of the element, Reduction<ElementType>::dofs_type
 /// \param element   beam element
 /// \param u_loc     local DOFs of the element [L, rad]
 /// \param xi        natural coordinate ξ ∈ [−1, 1] of the station [-]
@@ -430,11 +430,11 @@ BeamPoint reconstruct_beam_point(
 /// for a shell model the fibers block is empty_block(). Unlike the mixed-model exporter, it
 /// does not check the array sizes before writing.
 ///
-/// \tparam ModelT             model whose element_type is one beam or shell type that
+/// \tparam ModelType             model whose element_type is one beam or shell type that
 ///                            Reduction supports (checked at compile time)
-/// \tparam BeamProfileT       outline of the beam sections, a model of Outline (checked at
+/// \tparam OutlineType       outline of the beam sections, a model of Outline (checked at
 ///                            compile time)
-/// \tparam ThicknessProfileT  samples through the shell thickness, a model of Thickness with a
+/// \tparam ThicknessType  samples through the shell thickness, a model of Thickness with a
 ///                            static num_offsets() (the concept is checked at compile time)
 template <typename ModelType,
           typename OutlineType,

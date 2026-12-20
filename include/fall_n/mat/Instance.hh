@@ -29,7 +29,7 @@ namespace detail {
 /// Empty base of an Instance whose law is not driven. Such a law keeps α inside itself.
 ///
 /// \tparam Relation  law type
-/// \tparam HasExternalAlgorithmicState  true when Relation models DrivenLaw
+/// \tparam IsDriven  true when Relation models DrivenLaw
 template <typename Relation, bool IsDriven =
     DrivenLaw<Relation>>
 struct StateHolder {

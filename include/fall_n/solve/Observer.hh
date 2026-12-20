@@ -221,7 +221,7 @@ namespace fall_n::solve::detail {
 /// An empty member is skipped by the analysis. make_callbacks fills the three members from any
 /// object with the protocol.
 ///
-/// \tparam ModelT  model type of the analysis
+/// \tparam ModelType  model type of the analysis
 template <typename ModelType>
 struct Callbacks {
     /// Called before the first step.
@@ -234,7 +234,7 @@ struct Callbacks {
 
 /// Wraps an object with on_start, on_step and on_end into Callbacks that call it.
 ///
-/// \tparam ModelT  model type of the analysis, given explicitly
+/// \tparam ModelType  model type of the analysis, given explicitly
 /// \tparam Obs     any type with the three members of the protocol, such as an Observers, an
 ///                 ObserverList or an Observer subclass
 /// \param obs      the observer; the callbacks keep a reference to it

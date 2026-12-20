@@ -36,7 +36,7 @@ struct SimplexTable {
 };
 
 
-// Factories. Each returns a SimplexQuadratureRule filled at compile time.
+// Factories. Each returns a SimplexTable filled at compile time.
 
 // Rules on the segment [0, 1], length 1.
 
@@ -199,14 +199,14 @@ inline consteval auto make_tetrahedron_5() {
 ///
 /// | Dim | Order | Factory                | Points | Exact degree |
 /// |-----|-------|------------------------|--------|--------------|
-/// | 1   | 1     | make_simplex_rule_1d_1 | 1      | 1            |
-/// | 1   | 2     | make_simplex_rule_1d_2 | 2      | 3            |
-/// | 2   | 1     | make_simplex_rule_2d_3 | 3      | 2            |
-/// | 2   | 2     | make_simplex_rule_2d_7 | 7      | 5            |
-/// | 3   | 1     | make_simplex_rule_3d_4 | 4      | 2            |
-/// | 3   | 2     | make_simplex_rule_3d_4 | 4      | 2            |
+/// | 1   | 1     | make_segment_1 | 1      | 1            |
+/// | 1   | 2     | make_segment_2 | 2      | 3            |
+/// | 2   | 1     | make_triangle_3 | 3      | 2            |
+/// | 2   | 2     | make_triangle_7 | 7      | 5            |
+/// | 3   | 1     | make_tetrahedron_4 | 4      | 2            |
+/// | 3   | 2     | make_tetrahedron_4 | 4      | 2            |
 ///
-/// Every selected table has positive weights. The factories make_simplex_rule_1d_3, _2d_1,
+/// Every selected table has positive weights. The factories make_segment_3, _2d_1,
 /// _2d_4, _3d_1 and _3d_5 are not selected. For Order 2 in three dimensions the function
 /// returns the four-point rule and not the five-point rule of degree 3, whose centroid weight
 /// is −2/15.
@@ -216,7 +216,7 @@ inline consteval auto make_tetrahedron_5() {
 /// \pre    Pairs outside the table do not compile. Dim > 3 or Order > 2 fails the
 ///         static_assert. Dim = 0 or Order = 0 makes the return type void, which fails
 ///         where the result is used.
-/// \return the selected SimplexQuadratureRule
+/// \return the selected SimplexTable
 template <std::size_t Dim, std::size_t Order>
 consteval auto default_simplex() {
     if constexpr (Dim == 1 && Order == 1) {

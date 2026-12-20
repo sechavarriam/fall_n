@@ -93,7 +93,7 @@ public:
     /// \param element_id    index of the beam element
     /// \param preferred_xi  station ξ [-], in [−1, 1]; the element midpoint by default
     /// \return the site
-    /// \throws fall_n::Error of kind usage as beam_for
+    /// \throws fall_n::Error of kind usage as beam_at
     [[nodiscard]] Site find_site(
         std::size_t element_id,
         double preferred_xi = 0.0) const
@@ -128,7 +128,7 @@ public:
     ///
     /// \param element_id  index of the beam element
     /// \return the end states of the element
-    /// \throws fall_n::Error of kind usage as beam_for
+    /// \throws fall_n::Error of kind usage as beam_at
     [[nodiscard]] BeamEnds
     extract_ends(std::size_t element_id) const
     {
@@ -155,7 +155,7 @@ public:
     /// \param element_id  index of the beam element
     /// \param stations    stations ξ [-], each in [−1, 1]
     /// \return one sample_section per station, in the order of stations
-    /// \throws fall_n::Error of kind usage as beam_for
+    /// \throws fall_n::Error of kind usage as beam_at
     [[nodiscard]] std::vector<SectionKinematics>
     extract_profile(std::size_t element_id,
                                        std::span<const double> stations) const
@@ -181,7 +181,7 @@ public:
     /// \param site  coupling site (find_site)
     /// \return strain [-, 1/L] and work-conjugate resultants [F, F·L]
     /// \pre site.xi is the ξ of site.section_point, as find_site sets it (not checked)
-    /// \throws fall_n::Error of kind usage as beam_for
+    /// \throws fall_n::Error of kind usage as beam_at
     [[nodiscard]] SectionState
     extract(const Site& site) const
     {
@@ -204,7 +204,7 @@ public:
     /// response.forces + D (e − response.strain_ref) as its resultants until clear.
     ///
     /// \param response  homogenized section law of a local model
-    /// \throws fall_n::Error of kind usage as beam_for
+    /// \throws fall_n::Error of kind usage as beam_at
     /// \throws std::out_of_range   when the section point does not exist
     void inject(const SectionResponse& response)
     {
@@ -219,7 +219,7 @@ public:
     /// Restores the own law of the section of a site, removing an injected law.
     ///
     /// \param site  coupling site
-    /// \throws fall_n::Error of kind usage as beam_for
+    /// \throws fall_n::Error of kind usage as beam_at
     void clear(const Site& site)
     {
         auto& beam = beam_at(site.element_id);

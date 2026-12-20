@@ -184,7 +184,7 @@ inline vtkSmartPointer<vtkTable> curve_table(
 /// Writes each named polyline to the ASCII sidecar `<stem>_<name>.vtp` next to filename, then
 /// the multiblock index filename (.vtm) that lists the sidecars in order; stem is the file
 /// name of filename without extension, and name is sanitized as in
-/// sanitize_curve_series_name. Creates the directory.
+/// sanitize_curve_name. Creates the directory.
 ///
 /// \param filename  path of the .vtm index
 /// \param blocks    (name, polyline) pairs, in block order
@@ -422,7 +422,7 @@ public:
     }
 
     /// Writes every series as a polyline sidecar `<stem>_<name>.vtp` and the multiblock index
-    /// filename (.vtm) that lists them (detail::write_curve_multiblock_index).
+    /// filename (.vtm) that lists them (detail::write_curve_blocks).
     ///
     /// A geometric export, for drawing the curves as polylines in a 3D view; write_all writes
     /// the tables that a 2D chart reads.
@@ -448,7 +448,7 @@ public:
     /// filename_prefix.
     ///
     /// stem is the file name of filename_prefix without its extension, and name is sanitized
-    /// as in detail::sanitize_curve_series_name. A vtkTable is the data of a 2D chart, and the
+    /// as in detail::sanitize_curve_name. A vtkTable is the data of a 2D chart, and the
     /// script rebuilds the XYChartView inside ParaView.
     ///
     /// \param series           the series to write

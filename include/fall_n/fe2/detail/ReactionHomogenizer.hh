@@ -54,10 +54,10 @@ namespace fall_n::fe2::detail {
 /// (finalize_tangent_). The object is a light view: it owns none of the pointers and PETSc
 /// handles it holds, and ContinuumLocal builds one per request.
 ///
-/// \tparam ModelT     assembled local model: dm(), displacement() and prescribed() (local PETSc
+/// \tparam ModelType     assembled local model: dm(), displacement() and prescribed() (local PETSc
 ///                    vectors), elements() with gather, K_T, dofs, add_internal_force, revert,
 ///                    and is_constrained(node, dof)
-/// \tparam SubModelT  local domain (LocalDomain): face_a and face_b (SectionKinematics), the
+/// \tparam DomainType  local domain (LocalDomain): face_a and face_b (SectionKinematics), the
 ///                    face-B node list nodes_b and imposed values bc_b, domain, and grid with
 ///                    width and height
 template <typename ModelType, typename DomainType>
@@ -771,8 +771,8 @@ private:
 
     /// Condensed route: D_B = L Tᵀ (K_cc − K_cf K_ff⁻¹ K_fc) T at the current state.
     ///
-    /// Assembles K (assemble_sparse_local_tangent_), splits it into free (f) and constrained (c)
-    /// blocks, builds T (build_max_face_transfer_) and forms S T = K_cc T − K_cf K_ff⁻¹ K_fc T by
+    /// Assembles K (assemble_K_T_), splits it into free (f) and constrained (c)
+    /// blocks, builds T (build_transfer_) and forms S T = K_cc T − K_cf K_ff⁻¹ K_fc T by
     /// a sparse LU solve with K_ff (math::apply_condensed_operator, relative residual tolerance
     /// 10⁻⁸) [GolubVanLoan2013_MatrixComputations]; without free DOFs S T = K_cc T. The factor
     /// L turns the stiffness with respect to q into the derivative with respect to e_B = q / L
@@ -938,10 +938,10 @@ private:
     /// Finite-difference route: D_B by perturbed solves of the block.
     ///
     /// Reads the base resultants s_0, saves the solution and the imposed values, and for each
-    /// face-B DOF j moves face B by +h_j L and by −h_j L (h_j of adaptive_generalized_step_),
+    /// face-B DOF j moves face B by +h_j L and by −h_j L (h_j of adaptive_step_),
     /// with face A fixed. Each perturbed state is solved by the nonlinear solver from the base
     /// solution; a converged solve gives s_± = resultants(), and every solve is followed by
-    /// restore_tangent_baseline_state_(). Column j is
+    /// restore_baseline_(). Column j is
     ///
     ///     (s_+ − s_−) / (2 h_j)   when both solves converge (central),
     ///     (s_+ − s_0) / h_j       or   (s_0 − s_−) / h_j   when only one does,
@@ -950,7 +950,7 @@ private:
     /// The faces, the solution and the imposed values of the base state are written back at
     /// the end, and the tangent is finalized (finalize_tangent_).
     ///
-    /// \param h_pert  base step [-] (adaptive_generalized_step_)
+    /// \param h_pert  base step [-] (adaptive_step_)
     /// \return the report; a zero tangent with every column invalid and status missing_model
     ///         when the model, the domain, a vector or the solver is missing
     [[nodiscard]] TangentReport
@@ -1293,7 +1293,7 @@ public:
     /// Section tangent D_B by the route of the tangent mode.
     ///
     /// TangentMode::fd_only: the finite-difference route, with condensed_status forced_fd.
-    /// TangentMode::checked: compute_validated_condensed_tangent_. TangentMode::condensed: the
+    /// TangentMode::checked: compute_checked_. TangentMode::condensed: the
     /// condensed route, or the finite-difference route with the failure status of the
     /// condensed one when it fails.
     ///

@@ -141,7 +141,7 @@ inline double shear_component(const double* voigt,
 ///     A_dev:A_dev = Σ_i (A_ii − m)² + 2 Σ_{i<j} A_ij² ,
 ///
 /// where A_ij is the tensor component of the off-diagonal entries
-/// (off_diagonal_tensor_component). For dim = 1 it returns 0, the deviator of a 1 × 1 tensor.
+/// (shear_component). For dim = 1 it returns 0, the deviator of a 1 × 1 tensor.
 ///
 /// \tparam dim                dimension of the tensor, 1 to 3
 /// \param  voigt              A in Voigt order, num_components<dim>() entries (not owned; not
