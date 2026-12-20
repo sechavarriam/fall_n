@@ -585,11 +585,14 @@ public:
 
     /// Checkpoint of the wrapper: the wrapped model's checkpoint plus the dual bookkeeping and
     /// the last work sample. The driving inputs (kinematics, macro state, hold) are not in it.
-    struct checkpoint_type {
+    struct Checkpoint {
         typename Inner::checkpoint_type inner{};   ///< checkpoint of the wrapped model
         DualState dual{};                          ///< secants and accepted states of the dual map
         WorkSample work{};                         ///< what went through the last solve
     };
+
+    /// Checkpoint type that the LocalModel concept requires.
+    using checkpoint_type = Checkpoint;
 
 private:
     /// Wrapped local model.

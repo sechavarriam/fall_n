@@ -120,7 +120,7 @@ public:
 
     /// Value copy of the whole state: the checkpoint of the held model and the state that the
     /// variant keeps itself.
-    struct checkpoint_type {
+    struct Checkpoint {
         /// Checkpoint of the held model, of the alternative that matches it.
         std::variant<ManagedCheckpoint,
                      ContinuumCheckpoint,
@@ -141,6 +141,9 @@ public:
         /// sample holds a recorded sample.
         bool has_sample{false};
     };
+
+    /// Checkpoint type that the LocalModel concept requires.
+    using checkpoint_type = Checkpoint;
 
 private:
     /// The held local model.

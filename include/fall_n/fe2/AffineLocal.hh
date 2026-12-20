@@ -38,7 +38,7 @@ public:
     using response_type = SectionResponse;
 
     /// Complete state of the model for checkpoint() and restore().
-    struct checkpoint_type {
+    struct Checkpoint {
         SectionDrive applied_driving{};        ///< drive of the current trial
         SectionDrive committed_driving{};      ///< drive of the last committed state
         SectionResponse trial_response{};      ///< response of the last solve
@@ -50,6 +50,9 @@ public:
         int num_commits{0};                    ///< commit calls [-]
         int num_finishes{0};                   ///< finish_step calls [-]
     };
+
+    /// Checkpoint type that the LocalModel concept requires.
+    using checkpoint_type = Checkpoint;
 
 private:
     /// Macro element that hosts the site.

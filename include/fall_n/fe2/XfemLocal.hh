@@ -294,7 +294,7 @@ transition_control(
 class XfemLocal {
 public:
     /// Value copy of the whole state of the local model.
-    struct checkpoint_type {
+    struct Checkpoint {
         /// End-face kinematics of the last drive, at ξ = −1.
         SectionKinematics face_a{};
         /// End-face kinematics of the last drive, at ξ = +1.
@@ -345,6 +345,9 @@ public:
         /// Finished macro steps (finish_step calls) [-].
         int num_steps{0};
     };
+
+    /// Checkpoint type that the LocalModel concept requires.
+    using checkpoint_type = Checkpoint;
 
     /// Local model of the site hosted by one macro element; the patch is built at the first
     /// solve.

@@ -243,7 +243,7 @@ public:
     using analysis_type = NonlinearAnalysis<model_type>;
 
     /// Value copy of the whole state of a patch, taken by checkpoint() and put back by restore().
-    struct checkpoint_type {
+    struct Checkpoint {
         /// Specification of the patch, with its crack planes at the checkpoint.
         PatchSpec patch{};
         /// Last sample given to apply_sample.
@@ -289,6 +289,9 @@ public:
         /// checkpoint.
         std::optional<model_type::checkpoint_type> model{};
     };
+
+    /// Checkpoint type of the patch, the name under which XfemLocal stores it.
+    using checkpoint_type = Checkpoint;
 
     /// Axial strain ε_zz of the affine section map at the patch point (x, y) [-].
     ///
