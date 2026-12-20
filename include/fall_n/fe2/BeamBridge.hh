@@ -15,6 +15,7 @@
 #include <type_traits>
 #include <vector>
 
+#include <fall_n/Error.hh>
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
@@ -59,7 +60,7 @@ class BeamBridge {
     /// \param element_id  index of the element in model().elements()
     /// \return the beam element
     /// \pre element_id < number of elements (not checked)
-    /// \throws std::runtime_error  when a type-erased element does not hold a BeamElementT
+    /// \throws fall_n::Error of kind usage when a type-erased element does not hold a BeamElementT
     [[nodiscard]] BeamElementT& beam_for(std::size_t element_id) const {
         auto& element = model_->elements()[element_id];
         if constexpr (std::same_as<std::remove_cvref_t<decltype(element)>, BeamElementT>) {
@@ -67,8 +68,8 @@ class BeamBridge {
         } else {
             auto* beam = element.template as<BeamElementT>();
             if (!beam) {
-                throw std::runtime_error(
-                    "BeamMacroBridge: requested element is not a compatible beam");
+                throw Error{ErrorKind::usage,
+                    "fall_n::fe2::BeamBridge: requested element is not a compatible beam"};
             }
             return *beam;
         }
@@ -92,7 +93,7 @@ public:
     /// \param element_id    index of the beam element
     /// \param preferred_xi  station ξ [-], in [−1, 1]; the element midpoint by default
     /// \return the site
-    /// \throws std::runtime_error  as beam_for
+    /// \throws fall_n::Error of kind usage as beam_for
     [[nodiscard]] Site find_site(
         std::size_t element_id,
         double preferred_xi = 0.0) const
@@ -127,7 +128,7 @@ public:
     ///
     /// \param element_id  index of the beam element
     /// \return the end states of the element
-    /// \throws std::runtime_error  as beam_for
+    /// \throws fall_n::Error of kind usage as beam_for
     [[nodiscard]] BeamEnds
     extract_ends(std::size_t element_id) const
     {
@@ -154,7 +155,7 @@ public:
     /// \param element_id  index of the beam element
     /// \param stations    stations ξ [-], each in [−1, 1]
     /// \return one sample_section per station, in the order of stations
-    /// \throws std::runtime_error  as beam_for
+    /// \throws fall_n::Error of kind usage as beam_for
     [[nodiscard]] std::vector<SectionKinematics>
     extract_profile(std::size_t element_id,
                                        std::span<const double> stations) const
@@ -180,7 +181,7 @@ public:
     /// \param site  coupling site (find_site)
     /// \return strain [-, 1/L] and work-conjugate resultants [F, F·L]
     /// \pre site.xi is the ξ of site.section_point, as find_site sets it (not checked)
-    /// \throws std::runtime_error  as beam_for
+    /// \throws fall_n::Error of kind usage as beam_for
     [[nodiscard]] SectionState
     extract(const Site& site) const
     {
@@ -203,7 +204,7 @@ public:
     /// response.forces + D (e − response.strain_ref) as its resultants until clear.
     ///
     /// \param response  homogenized section law of a local model
-    /// \throws std::runtime_error  as beam_for
+    /// \throws fall_n::Error of kind usage as beam_for
     /// \throws std::out_of_range   when the section point does not exist
     void inject(const SectionResponse& response)
     {
@@ -218,7 +219,7 @@ public:
     /// Restores the own law of the section of a site, removing an injected law.
     ///
     /// \param site  coupling site
-    /// \throws std::runtime_error  as beam_for
+    /// \throws fall_n::Error of kind usage as beam_for
     void clear(const Site& site)
     {
         auto& beam = beam_for(site.element_id);

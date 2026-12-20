@@ -18,7 +18,6 @@
 #include <limits>
 #include <memory>
 #include <optional>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -26,6 +25,7 @@
 
 #include <Eigen/Dense>
 
+#include <fall_n/Error.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/solve/Profile.hh>
 #include <fall_n/elem/Continuum.hh>
@@ -804,8 +804,9 @@ public:
                         const auto boundary =
                             interpolate_boundary_(start, target, p);
                         if (!this->write_boundary(boundary)) {
-                            throw std::runtime_error(
-                                "managed XFEM local boundary interpolation failed");
+                            throw Error{ErrorKind::usage,
+                                "fall_n::fe2::XfemPatch::solve_sample: managed XFEM local boundary "
+                                "interpolation failed"};
                         }
                     });
                 ok = analysis.solve_incremental(

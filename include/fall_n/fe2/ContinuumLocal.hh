@@ -26,6 +26,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/fe2/ContinuumLocalOptions.hh>
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/fe2/SectionResponse.hh>
@@ -1384,15 +1385,15 @@ public:
     ///
     /// \param kins  sections in the order of stations(): nz + 1 of them in layers mode, at least
     ///              2 otherwise
-    /// \throws std::invalid_argument when kins has fewer than 2 sections, or, in layers mode, not
-    ///         one per element level
-    /// \throws std::runtime_error when a face or level node list does not match the domain
+    /// \throws fall_n::Error of kind usage when kins has fewer than 2 sections, or, in layers mode,
+    ///         not one per element level
+    /// \throws fall_n::Error of kind usage when a face or level node list does not match the domain
     void drive_profile(std::span<const SectionKinematics> kins)
     {
         if (kins.size() < 2) {
-            throw std::invalid_argument(
-                "BasicNonlinearSubModelEvolver::update_kinematics_profile "
-                "needs at least the two extreme sections.");
+            throw Error{ErrorKind::usage,
+                "fall_n::fe2::ContinuumLocal::drive_profile: "
+                "needs at least the two extreme sections."};
         }
         if (!has_layers()) {
             drive(kins.front(), kins.back());
@@ -1401,10 +1402,10 @@ public:
 
         cache_layer_nodes_();
         if (kins.size() != layer_node_ids_.size()) {
-            throw std::invalid_argument(
-                "BasicNonlinearSubModelEvolver::update_kinematics_profile: "
+            throw Error{ErrorKind::usage,
+                "fall_n::fe2::ContinuumLocal::drive_profile: "
                 "expected one SectionKinematics per element-layer level "
-                "(kinematic_sample_stations().size()).");
+                "(kinematic_sample_stations().size())."};
         }
 
         layer_kins_.assign(kins.begin(), kins.end());
@@ -1535,7 +1536,8 @@ public:
     ///
     /// \param kin_A  kinematics of face_a, the z_min end
     /// \param kin_B  kinematics of face_b, the z_max end
-    /// \throws std::runtime_error when the face node lists are empty or do not match the domain
+    /// \throws fall_n::Error of kind usage when the face node lists are empty or do not match the
+    ///         domain
     void drive(const SectionKinematics& kin_A,
                            const SectionKinematics& kin_B)
     {
@@ -1566,7 +1568,7 @@ public:
     ///
     /// \return report of the solve: route, convergence, iterations, residual, sub-steps, cuts,
     ///         rescues, reached fraction, failure data, averages and crack counts
-    /// \throws std::runtime_error from the first call when the layers mode is on and
+    /// \throws fall_n::Error of kind usage from the first call when the layers mode is on and
     ///         drive_profile was never called
     /// \throws petsc::Error when a PETSc call fails
     SolveReport solve_step(double /*time*/) {
@@ -2099,8 +2101,8 @@ private:
     /// committed, and the model counts as built whether or not the ramp converged.
     ///
     /// \return report with route first_ramp
-    /// \throws std::runtime_error when the layers mode is on with more than one element layer and
-    ///         no interior planes were given
+    /// \throws fall_n::Error of kind usage when the layers mode is on with more than one element
+    ///         layer and no interior planes were given
     SolveReport first_solve() {
         // 1. Materials, copies of the prototypes.
         Material<Policy> mat = materials_.concrete;
@@ -2154,10 +2156,10 @@ private:
         //  have filled their lists.
         if (has_layers()) {
             if (interior_layer_bcs_.empty() && sub_->grid.num_cells_z > 1) {
-                throw std::runtime_error(
-                    "BasicNonlinearSubModelEvolver: interior kinematics "
+                throw Error{ErrorKind::usage,
+                    "fall_n::fe2::ContinuumLocal: interior kinematics "
                     "enabled but update_kinematics_profile() was never "
-                    "called before the first solve.");
+                    "called before the first solve."};
             }
             for (const auto& bc_list : interior_layer_bcs_)
                 for (const auto& [nid, u] : bc_list)

@@ -13,13 +13,13 @@
 #include <concepts>
 #include <cstddef>
 #include <span>
-#include <stdexcept>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
 
+#include <fall_n/Error.hh>
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/fe2/LocalModel.hh>
@@ -637,13 +637,14 @@ private:
     }
 
     /// Span length L used by the mid-span reduction [L].
-    /// \throws std::logic_error if no drive() or drive_profile() has given a positive length
+    /// \throws fall_n::Error of kind usage if no drive() or drive_profile() has given a positive
+    ///         length
     [[nodiscard]] double station_span_() const
     {
         if (!(span_length_ > 0.0)) {
-            throw std::logic_error(
-                "ConjugateDownscalingLocalModel: the mid-span station needs "
-                "update_kinematics() before the first homogenized response.");
+            throw Error{ErrorKind::usage,
+                "fall_n::fe2::ConjugateLocal: the mid-span station needs "
+                "update_kinematics() before the first homogenized response."};
         }
         return span_length_;
     }
@@ -682,8 +683,8 @@ private:
     /// κ = κ_c + (M − M_c) / D_Δ in DualForm::incremental, κ = M / D̂ in
     /// DualForm::total_secant. A moment that is not finite, or a total secant that is not
     /// positive and finite, keeps the chord curvature of the macro faces (kinematic fallback).
-    /// \throws std::logic_error in the unheld dual operator when drive() or set_macro_state()
-    ///         has not been called since the last restore
+    /// \throws fall_n::Error of kind usage in the unheld dual operator when drive() or
+    ///         set_macro_state() has not been called since the last restore
     void begin_solve_()
     {
         ++work_.solve_serial;
@@ -741,10 +742,10 @@ private:
         }
 
         if (!has_macro_kinematics_ || !has_macro_state_) {
-            throw std::logic_error(
-                "ConjugateDownscalingLocalModel: the dual operator needs "
+            throw Error{ErrorKind::usage,
+                "fall_n::fe2::ConjugateLocal: the dual operator needs "
                 "update_kinematics() and update_macro_section_state() before "
-                "every solve_step().");
+                "every solve_step()."};
         }
 
         const double macro_moment = macro_state_.forces[1];
@@ -959,8 +960,8 @@ public:
     ///
     /// \param inner     local model to wrap, moved into the wrapper
     /// \param settings  options of the wrapper
-    /// \throws std::invalid_argument in Downscaling::dual if bending_stiffness is not positive
-    ///         and finite, and in every mode if max_solves < 1
+    /// \throws fall_n::Error of kind input in Downscaling::dual if bending_stiffness is not
+    ///         positive and finite, and in every mode if max_solves < 1
     explicit ConjugateLocal(Inner inner,
                                             options_type settings = {})
         : inner_{std::move(inner)}
@@ -970,9 +971,9 @@ public:
             && !(settings_.bending_stiffness > 0.0
                  && std::isfinite(settings_.bending_stiffness)))
         {
-            throw std::invalid_argument(
-                "ConjugateDownscalingLocalModel: the dual operator needs a "
-                "positive elastic flexural stiffness.");
+            throw Error{ErrorKind::input,
+                "fall_n::fe2::ConjugateLocal: the dual operator needs a "
+                "positive elastic flexural stiffness."};
         }
         if (dual_mode_()) {
             dual_.secant_stiffness = bounded_secant(
@@ -982,9 +983,9 @@ public:
                     0.0, 0.0, 0.0, settings_);
         }
         if (settings_.max_solves < 1) {
-            throw std::invalid_argument(
-                "ConjugateDownscalingLocalModel: incremental_max_solves must "
-                "be at least 1.");
+            throw Error{ErrorKind::input,
+                "fall_n::fe2::ConjugateLocal: incremental_max_solves must "
+                "be at least 1."};
         }
     }
 
@@ -1142,22 +1143,22 @@ public:
     /// distance as the span length, when there are at least two.
     ///
     /// \param kins  section kinematics from face A to face B
-    /// \throws std::logic_error in Downscaling::dual or at Station::midspan, both defined for
-    ///         the two-face transfer only
+    /// \throws fall_n::Error of kind unsupported in Downscaling::dual or at Station::midspan, both
+    ///         defined for the two-face transfer only
     void drive_profile(std::span<const SectionKinematics> kins)
         requires requires(Inner& m) { m.drive_profile(kins); }
     {
         if (dual_mode_()) {
-            throw std::logic_error(
-                "ConjugateDownscalingLocalModel: the dual operator is defined "
+            throw Error{ErrorKind::unsupported,
+                "fall_n::fe2::ConjugateLocal::drive_profile: the dual operator is defined "
                 "for the two-face transfer only, not for interior "
-                "element-layer kinematics.");
+                "element-layer kinematics."};
         }
         if (midspan_station_()) {
-            throw std::logic_error(
-                "ConjugateDownscalingLocalModel: the mid-span station is "
+            throw Error{ErrorKind::unsupported,
+                "fall_n::fe2::ConjugateLocal::drive_profile: the mid-span station is "
                 "defined for the two-face transfer only, not for interior "
-                "element-layer kinematics.");
+                "element-layer kinematics."};
         }
         if (kins.size() >= 2) {
             macro_kin_A_ = kins.front();
@@ -1178,7 +1179,7 @@ public:
     ///
     /// \param time  pseudo-time of the step
     /// \return the result of the (last) solve of the wrapped model
-    /// \throws std::logic_error in the unheld dual operator without drive() and
+    /// \throws fall_n::Error of kind usage in the unheld dual operator without drive() and
     ///         set_macro_state() since the last restore
     decltype(auto) solve_step(double time)
     {
@@ -1198,7 +1199,7 @@ public:
     /// \param height  section height [L]
     /// \param h_pert  finite-difference step forwarded to the wrapped model
     /// \return the tangent ([F], [F·L], [F·L²])
-    /// \throws std::logic_error at Station::midspan before the first drive()
+    /// \throws fall_n::Error of kind usage at Station::midspan before the first drive()
     [[nodiscard]] Eigen::Matrix<double, 6, 6>
     tangent(double width, double height, double h_pert = 1.0e-6)
     {
@@ -1217,7 +1218,7 @@ public:
     /// \param width   section width [L]
     /// \param height  section height [L]
     /// \return [N, M_y, M_z, V_y, V_z, M_x] ([F], [F·L])
-    /// \throws std::logic_error at Station::midspan before the first drive()
+    /// \throws fall_n::Error of kind usage at Station::midspan before the first drive()
     [[nodiscard]] Eigen::Vector<double, 6>
     resultants(double width, double height)
     {
@@ -1248,7 +1249,7 @@ public:
     /// \param height  section height [L]
     /// \param h_pert  finite-difference step forwarded to the wrapped model
     /// \return the response at the station, anchored as the options say
-    /// \throws std::logic_error at Station::midspan before the first drive()
+    /// \throws fall_n::Error of kind usage at Station::midspan before the first drive()
     [[nodiscard]] SectionResponse
     response(double width, double height, double h_pert = 1.0e-6)
     {

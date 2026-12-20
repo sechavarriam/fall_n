@@ -6,10 +6,10 @@
 /// into the vector of imposed values of the local model. The face map is fe2::boundary_values
 /// of fe2/SectionKinematics.hh, Timoshenko kinematics [Timoshenko1921].
 
-#include <stdexcept>
 
 #include <petsc.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
 
 namespace fall_n::fe2::detail {
@@ -51,20 +51,20 @@ private:
     ///
     /// Does nothing without a block.
     ///
-    /// \throws std::runtime_error  when nodes_a or nodes_b is empty, that is, the face nodes
-    ///                             were not cached (LocalDomain::cache_faces)
-    /// \throws std::runtime_error  from boundary_values, when a cached node id is outside the
-    ///                             domain
+    /// \throws fall_n::Error of kind usage when nodes_a or nodes_b is empty, that is, the face
+    ///         nodes were not cached (LocalDomain::cache_faces)
+    /// \throws fall_n::Error of kind usage from boundary_values, when a cached node id is outside
+    ///         the domain
     void rebuild_face_boundary_conditions_() const
     {
         if (!sub_) {
             return;
         }
         if (sub_->nodes_a.empty() || sub_->nodes_b.empty()) {
-            throw std::runtime_error(
-                "LocalBoundaryConditionApplicator: empty face-node cache. "
+            throw Error{ErrorKind::usage,
+                "fall_n::fe2::ContinuumLocal: empty face-node cache. "
                 "The sub-model must cache boundary face nodes before "
-                "kinematics are updated.");
+                "kinematics are updated."};
         }
 
         sub_->bc_a = boundary_values(
@@ -102,7 +102,7 @@ public:
     ///
     /// \param kin_A  macro section kinematics at ξ = −1, imposed on face_a (z_min)
     /// \param kin_B  macro section kinematics at ξ = +1, imposed on face_b (z_max)
-    /// \throws std::runtime_error  as rebuild_face_boundary_conditions_
+    /// \throws fall_n::Error of kind usage as rebuild_face_boundary_conditions_
     void update_kinematics(const SectionKinematics& kin_A,
                            const SectionKinematics& kin_B) const
     {
@@ -117,7 +117,7 @@ public:
 
     /// Recomputes the imposed displacements of the faces from the stored face kinematics.
     ///
-    /// \throws std::runtime_error  as rebuild_face_boundary_conditions_
+    /// \throws fall_n::Error of kind usage as rebuild_face_boundary_conditions_
     void rebuild() const
     {
         rebuild_face_boundary_conditions_();

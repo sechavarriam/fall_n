@@ -34,7 +34,6 @@
 #include <optional>
 #include <span>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -669,8 +668,8 @@ void test_t1_dual_misuse_is_reported()
     try {
         WrappedAffine bad{fe2::AffineLocal{0, section_stiffness(kD0)},
                           dual_settings(0.0)};
-    } catch (const std::invalid_argument&) {
-        threw = true;
+    } catch (const fall_n::Error& e) {
+        threw = e.kind() == fall_n::ErrorKind::input;
     }
     check(threw, "dual without a positive elastic stiffness: error on construction");
 
@@ -682,8 +681,8 @@ void test_t1_dual_misuse_is_reported()
         const auto faces = faces_from_strain(kLength, bending_strain(1.0e-3));
         dual.drive(faces.a, faces.b);
         [[maybe_unused]] const auto r = dual.solve_step(0.0);
-    } catch (const std::logic_error&) {
-        threw = true;
+    } catch (const fall_n::Error& e) {
+        threw = e.kind() == fall_n::ErrorKind::usage;
     }
     check(threw, "dual without the macro section state: error on solve");
 
@@ -696,8 +695,8 @@ void test_t1_dual_misuse_is_reported()
         const std::array<fe2::SectionKinematics, 2> kins{faces.a, faces.b};
         dual.drive_profile(
             std::span<const fe2::SectionKinematics>{kins});
-    } catch (const std::logic_error&) {
-        threw = true;
+    } catch (const fall_n::Error& e) {
+        threw = e.kind() == fall_n::ErrorKind::unsupported;
     }
     check(threw, "dual with layer kinematics: error");
 }
@@ -1439,8 +1438,8 @@ void test_station_wrapper()
             WrappedSegment wrapped{inner, settings};
             [[maybe_unused]] const auto r =
                 wrapped.response(kWidth, kHeight, 1.0e-6);
-        } catch (const std::logic_error&) {
-            threw = true;
+        } catch (const fall_n::Error& e) {
+            threw = e.kind() == fall_n::ErrorKind::usage;
         }
         check(threw, "mid-span without earlier kinematics: error");
 
@@ -1452,8 +1451,8 @@ void test_station_wrapper()
             const std::array<fe2::SectionKinematics, 2> kins{faces.a, faces.b};
             wrapped.drive_profile(
                 std::span<const fe2::SectionKinematics>{kins});
-        } catch (const std::logic_error&) {
-            threw = true;
+        } catch (const fall_n::Error& e) {
+            threw = e.kind() == fall_n::ErrorKind::unsupported;
         }
         check(threw, "mid-span with layer kinematics: error");
     }
@@ -1999,8 +1998,8 @@ void test_incremental_rollback_and_first_step()
         auto settings = incremental_settings(kD0);
         settings.max_solves = 0;
         WrappedBilinear bad{BilinearBendingModel{}, settings};
-    } catch (const std::invalid_argument&) {
-        threw = true;
+    } catch (const fall_n::Error& e) {
+        threw = e.kind() == fall_n::ErrorKind::input;
     }
     check(threw, "fewer than one solve per step: error on construction");
 }
@@ -2411,7 +2410,7 @@ void test_dual_hold()
     bool threw = false;
     try {
         [[maybe_unused]] const auto result = bare.solve_step(0.0);
-    } catch (const std::logic_error&) {
+    } catch (const fall_n::Error&) {
         threw = true;
     }
     check(!threw, "held, it does not require update_macro_section_state()");

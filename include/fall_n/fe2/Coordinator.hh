@@ -200,10 +200,10 @@ public:
     /// \param spec  section size [L], cell counts [-], cell kind, grading and bars (position [L],
     ///              area [L²], diameter [L]) of the boxes; its bar material fields are not read
     /// \post is_built() and domains().size() == num_critical() (not checked)
-    /// \throws std::invalid_argument from mesh::BoxSpec::along when point_a = point_b or `up` is
-    ///         parallel to the axis. With OpenMP, an exception in the parallel pass (such as the
-    ///         std::runtime_error of boundary_values for a node id outside the domain) terminates
-    ///         the program.
+    /// \throws fall_n::Error of kind input from mesh::BoxSpec::along when point_a = point_b or
+    ///         `up` is parallel to the axis. With OpenMP, an exception in the parallel pass
+    ///         (such as the fall_n::Error of boundary_values for a node id outside the domain)
+    ///         terminates the program.
     void build(const LocalSpec& spec) {
         const std::size_t n = critical_elements_.size();
         sub_models_.clear();

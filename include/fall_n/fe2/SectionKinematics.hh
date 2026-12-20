@@ -12,13 +12,13 @@
 #include <cmath>
 #include <concepts>
 #include <cstddef>
-#include <stdexcept>
 #include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/rc/reinforced_box.hh>
 #include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/Strain.hh>
@@ -367,8 +367,8 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(
 /// \param domain             continuum domain that owns the nodes
 /// \param boundary_node_ids  ids of the nodes in the domain [-]
 /// \return pairs (node id, displacement in global components [L]) in the order of the ids
-/// \throws std::runtime_error  when there are more ids than nodes in the domain, or an id is
-///                             negative or not below num_nodes()
+/// \throws fall_n::Error of kind usage when there are more ids than nodes in the domain, or an id
+///         is negative or not below num_nodes()
 template <typename DomainT>
 std::vector<std::pair<std::size_t, Eigen::Vector3d>>
 boundary_values(
@@ -378,10 +378,10 @@ boundary_values(
 {
     const std::size_t num_nodes = domain.num_nodes();
     if (boundary_node_ids.size() > num_nodes) {
-        throw std::runtime_error(
-            "compute_boundary_displacements: boundary-node cache exceeds the "
+        throw Error{ErrorKind::usage,
+            "fall_n::fe2::boundary_values: boundary-node cache exceeds the "
             "domain node count. This indicates an invalid sub-model "
-            "lifetime or a corrupted face-node cache.");
+            "lifetime or a corrupted face-node cache."};
     }
 
     std::vector<std::pair<std::size_t, Eigen::Vector3d>> result;
@@ -389,9 +389,9 @@ boundary_values(
 
     for (const auto nid : boundary_node_ids) {
         if (nid < 0 || static_cast<std::size_t>(nid) >= num_nodes) {
-            throw std::runtime_error(
-                "compute_boundary_displacements: boundary-node id is outside "
-                "the owning domain.");
+            throw Error{ErrorKind::usage,
+                "fall_n::fe2::boundary_values: boundary-node id is outside "
+                "the owning domain."};
         }
         const auto& node = domain.node(static_cast<std::size_t>(nid));
         const Eigen::Vector3d pos(node.coord(0), node.coord(1), node.coord(2));
@@ -497,8 +497,8 @@ struct LocalSpec {
 /// \param u_loc    local DOFs of the element [L, rad]
 /// \param spec     description of the block
 /// \return the block, the two section states and the face displacements
-/// \throws std::invalid_argument  from mesh::BoxSpec::along or mesh::make_box for a degenerate
-///                                axis or an invalid spec
+/// \throws fall_n::Error of kind input from mesh::BoxSpec::along or mesh::make_box for a degenerate
+///         axis or an invalid spec
 template <typename BeamElementT, typename LocalStateT>
 SubModelResult build_beam_submodel(
     const BeamElementT& element,
