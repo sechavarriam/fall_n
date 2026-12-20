@@ -145,6 +145,9 @@ snapshot are reproduced by building that tag, not this release.
   the solution process of the source model does not have.
 - The research drivers, studies and scripts, with their environment variables. They remain in
   the tag `campaigns-2026-09` and the branch `master`.
+- `tools/gen_data.py`, which wrote a synthetic accelerogram under the name of a recorded one.
+  The ground-motion tests read the synthetic records of `tests/data/records/` or generate
+  their signal at run time.
 
 ### Fixed
 
