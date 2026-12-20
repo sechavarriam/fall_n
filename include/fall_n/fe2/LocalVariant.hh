@@ -88,27 +88,6 @@ enum class SeismicFE2ContinuumKinematics {
     return "unknown";
 }
 
-/// Long label of a continuum kinematics: the name of its kin policy type.
-///
-/// \param kinematics  kinematics
-/// \return "SmallStrain", "TotalLagrangian", "UpdatedLagrangian" or "Corotational";
-///         "UnknownKinematics" for a value outside the enumeration
-[[nodiscard]] inline std::string_view continuum_kinematics_label(
-    SeismicFE2ContinuumKinematics kinematics) noexcept
-{
-    switch (kinematics) {
-        case SeismicFE2ContinuumKinematics::small_strain:
-            return "SmallStrain";
-        case SeismicFE2ContinuumKinematics::total_lagrangian:
-            return "TotalLagrangian";
-        case SeismicFE2ContinuumKinematics::updated_lagrangian:
-            return "UpdatedLagrangian";
-        case SeismicFE2ContinuumKinematics::corotational:
-            return "Corotational";
-    }
-    return "UnknownKinematics";
-}
-
 }  // namespace fall_n
 
 namespace fall_n::fe2 {

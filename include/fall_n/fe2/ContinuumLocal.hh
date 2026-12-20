@@ -1,5 +1,4 @@
-﻿#ifndef FALL_N_SRC_RECONSTRUCTION_NONLINEAR_SUB_MODEL_EVOLVER_HH
-#define FALL_N_SRC_RECONSTRUCTION_NONLINEAR_SUB_MODEL_EVOLVER_HH
+#pragma once
 
 /// \file
 /// fe2::ContinuumLocal, the persistent continuum local model of FE² [FeyelChaboche2000_FE2]: a 3D
@@ -2690,5 +2689,3 @@ static_assert(!std::is_copy_constructible_v<NonlinearSubModelEvolver>,
 
 
 }  // namespace fall_n::fe2
-
-#endif // FALL_N_SRC_RECONSTRUCTION_NONLINEAR_SUB_MODEL_EVOLVER_HH

@@ -31,15 +31,9 @@ namespace fall_n {
 /// affine section map of affine_section_dirichlet on the face z = length, with the lateral
 /// component chosen by XfemPatchOptions::PatchDownscaling.
 enum class ReducedRCManagedLocalBoundaryMode {
-    /// The loaded face takes the lateral drift and the end rotations of the macro section as
-    /// Dirichlet values, in one lateral direction.
-    top_face_dirichlet,
     /// Every node of the loaded face takes the plane-section displacement of the macro section
     /// kinematics u_z = L (ε₀ + κ_y x + κ_z y) as Dirichlet values (L the patch length).
-    affine_section_dirichlet,
-    /// Part of the loaded face is prescribed from the macro kinematics and the rest is loaded by
-    /// the macro resultants.
-    mixed_dirichlet_neumann
+    affine_section_dirichlet
 };
 
 /// End of a patch toward which the longitudinal mesh grading concentrates the elements, or where
@@ -165,12 +159,8 @@ namespace fall_n {
     ReducedRCManagedLocalBoundaryMode mode) noexcept
 {
     switch (mode) {
-        case ReducedRCManagedLocalBoundaryMode::top_face_dirichlet:
-            return "top_face_dirichlet";
         case ReducedRCManagedLocalBoundaryMode::affine_section_dirichlet:
             return "affine_section_dirichlet";
-        case ReducedRCManagedLocalBoundaryMode::mixed_dirichlet_neumann:
-            return "mixed_dirichlet_neumann";
     }
     return "unknown_reduced_rc_managed_local_boundary_mode";
 }
@@ -305,17 +295,9 @@ struct PatchSpec {
     bool mesh_refinement_location_explicit{false};
     /// The crack band position was inferred from the macro state, not given by the input.
     bool inferred_crack{false};
-    /// The macro state calls for a hinge at both ends of the member, so the inferred bias is
-    /// both_ends.
-    bool double_hinge_bias_inferred_from_macro{false};
     /// Boundary operator intended for the patch; recorded, not read by XfemPatch.
     ReducedRCManagedLocalBoundaryMode boundary_mode{
         ReducedRCManagedLocalBoundaryMode::affine_section_dirichlet};
-    /// The patch owns its own domain and mesh, independent of the macro mesh; recorded for the
-    /// adapters that check it (XfemPatch always builds its own).
-    bool independent_domain_and_mesh{true};
-    /// The site is expected to write a VTK time series; recorded, not enforced by the patch.
-    bool vtk_time_series_required{true};
     /// The site is expected to start each solve from the last accepted state; recorded, not
     /// enforced by the patch.
     bool warm_start_required{true};

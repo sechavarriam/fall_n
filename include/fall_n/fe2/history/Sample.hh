@@ -296,15 +296,6 @@ struct Sample {
                kinematic.allFinite() &&
                conjugate.allFinite();
     }
-
-    /// Product qᵀQ of the measure and its conjugate, or 0 without usable measures.
-    ///
-    /// It is a power density only when kinematic holds a rate. With a strain and a stress it is
-    /// the product εσ, twice the strain energy density of a linear law, and not a power.
-    [[nodiscard]] double instantaneous_power_density() const noexcept
-    {
-        return has_measures() ? kinematic.dot(conjugate) : 0.0;
-    }
 };
 
 /// History of material points carried from a source model to a target model.

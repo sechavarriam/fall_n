@@ -4,7 +4,7 @@
 /// Kinematic transfer from a station of a 3D Timoshenko beam to a continuum local block:
 /// fe2::SectionKinematics (state of a section at a station), fe2::sample_section, the section
 /// fields fe2::displacement_at, strain_at, stress_at and reconstruct_3d_*, the face map
-/// fe2::boundary_values, and fe2::LocalSpec with fe2::build_beam_submodel. Timoshenko kinematics
+/// fe2::boundary_values, and fe2::LocalSpec. Timoshenko kinematics
 /// [Timoshenko1921], fiber strain [Spacone1996_FibreBeamColumnModel], FE² [FeyelChaboche2000_FE2].
 
 #include <algorithm>
@@ -403,25 +403,6 @@ boundary_values(
 }
 
 
-/// Prismatic block of a beam element with the displacements of its two end faces
-/// (build_beam_submodel).
-struct SubModelResult {
-    /// Continuum domain of the block.
-    Domain<3>          domain;
-    /// Structured grid of the block, with its face node lists.
-    mesh::BoxGrid      grid{};
-    /// State of the section at ξ = −1, imposed on the face z_min (block z = 0).
-    SectionKinematics  kin_min_z;
-    /// State of the section at ξ = +1, imposed on the face z_max (block z = L).
-    SectionKinematics  kin_max_z;
-
-    /// Displacements of the nodes of face z_min: pairs (node id, u global [L]).
-    std::vector<std::pair<std::size_t, Eigen::Vector3d>> bc_min_z;
-
-    /// Displacements of the nodes of face z_max: pairs (node id, u global [L]).
-    std::vector<std::pair<std::size_t, Eigen::Vector3d>> bc_max_z;
-};
-
 
 /// Physical description of the continuum block of a two-scale site.
 ///
@@ -458,9 +439,6 @@ struct LocalSpec {
     /// Longitudinal bars of the section; empty gives a plain concrete block without bar cells.
     std::vector<Bar> bars{};
 
-    /// Young's modulus E_s of the bar steel [F/L²]; the default 2·10⁵ is in MPa.
-    double rebar_E{200000.0};
-
     /// Yield stress f_y of the bar steel [F/L²], Menegotto–Pinto law
     /// [MenegottoPinto1973_SteelHysteresis]; the default 420 is in MPa.
     double rebar_fy{420.0};
@@ -469,7 +447,7 @@ struct LocalSpec {
     double rebar_b{0.01};
 
     /// Spacing of the transverse ties along the axis [L]; 0 for none. Carried for drivers:
-    /// neither fe2::Coordinator nor build_beam_submodel reads it, and no tie cells are built.
+    /// fe2::Coordinator does not read it, and no tie cells are built.
     double tie_spacing{0.0};
 
     /// Cross-sectional area of a tie bar [L²]. Carried for drivers, not read by the builders.
@@ -482,70 +460,5 @@ struct LocalSpec {
         return !bars.empty();
     }
 };
-
-/// Prismatic hexahedral block of a beam element with the displacements of its two end faces.
-///
-/// The block lies on the axis between the reference positions of ξ = −1 and ξ = +1, placed as
-/// LocalSpec describes, with spec.width, spec.height, spec.nx, spec.ny, spec.nz, spec.bias_power
-/// and spec.bias_end. Each end face receives boundary_values of the section state at its station.
-/// The block is plain hexahedra: spec.hex_order and spec.bars are not read (fe2::Coordinator
-/// builds reinforced blocks).
-///
-/// \tparam BeamElementT  beam element, models BeamInterpolable
-/// \tparam LocalStateT   local DOF vector of the element
-/// \param element  beam element
-/// \param u_loc    local DOFs of the element [L, rad]
-/// \param spec     description of the block
-/// \return the block, the two section states and the face displacements
-/// \throws fall_n::Error of kind input from mesh::BoxSpec::along or mesh::make_box for a degenerate
-///         axis or an invalid spec
-template <typename BeamElementT, typename LocalStateT>
-SubModelResult build_beam_submodel(
-    const BeamElementT& element,
-    const LocalStateT& u_loc,
-    const LocalSpec& spec)
-{
-    SubModelResult result;
-
-    // Get beam endpoints in global coordinates
-    const auto x_A = element.geometry().position({-1.0});
-    const auto x_B = element.geometry().position({+1.0});
-
-    std::array<double, 3> A{x_A[0], x_A[1], x_A[2]};
-    std::array<double, 3> B{x_B[0], x_B[1], x_B[2]};
-
-    // Reference direction: the local y axis in global components, row 1 of R.
-    const auto& R = element.rotation();
-    std::array<double, 3> up{R(1, 0), R(1, 1), R(1, 2)};
-
-    // Build prismatic mesh
-    auto pspec = mesh::BoxSpec::along(
-        A, B, up,
-        {.width = spec.width,
-         .height = spec.height,
-         .num_cells_x = spec.nx, .num_cells_y = spec.ny, .num_cells_z = spec.nz,
-         .bias_power = spec.bias_power,
-         .bias_end = spec.bias_end});
-    auto [domain, grid] = mesh::make_box(pspec);
-
-    // Extract section kinematics at both ends
-    result.kin_min_z = sample_section(element, u_loc, -1.0);
-    result.kin_max_z = sample_section(element, u_loc, +1.0);
-
-    // Compute boundary displacements
-    auto face_min = grid.face_nodes(mesh::BoxFace::z_min);
-    auto face_max = grid.face_nodes(mesh::BoxFace::z_max);
-
-    result.bc_min_z = boundary_values(
-        result.kin_min_z, domain, face_min);
-    result.bc_max_z = boundary_values(
-        result.kin_max_z, domain, face_max);
-
-    result.domain = std::move(domain);
-    result.grid   = std::move(grid);
-
-    return result;
-}
-
 
 }  // namespace fall_n::fe2

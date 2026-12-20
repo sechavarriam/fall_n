@@ -202,7 +202,7 @@ TEST_CASE("boundary displacements map to continuum nodes") {
 //  Sub-model pipeline: prismatic mesh + boundary BCs
 // =============================================================================
 //
-//  Exercises the same composition that build_beam_submodel performs:
+//  Exercises the composition of a beam block (the deleted build_beam_submodel):
 //    BoxSpec::along → make_box → compute_boundary_displacements
 //  using manually constructed SectionKinematics (no real beam solve).
 //

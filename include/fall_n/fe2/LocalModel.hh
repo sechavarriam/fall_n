@@ -70,14 +70,6 @@ concept DrivenSubscaleModel = requires(T& t, const DrivingStateT& driving_state)
     { t.apply_driving_state(driving_state) };
 };
 
-/// A subscale model that returns its effective operator, of a type convertible to
-/// EffectiveOperatorT, through t.effective_operator().
-template <typename T, typename EffectiveOperatorT>
-concept EffectiveOperatorProvider = requires(T& t)
-{
-    { t.effective_operator() } -> std::convertible_to<EffectiveOperatorT>;
-};
-
 /// A subscale model that returns its effective operator for a request of type RequestT, through
 /// t.effective_operator(request).
 template <typename T, typename RequestT, typename EffectiveOperatorT>
@@ -86,18 +78,6 @@ concept RequestedEffectiveOperatorProvider = requires(
 {
     { t.effective_operator(request) } -> std::convertible_to<EffectiveOperatorT>;
 };
-
-/// Generic subscale model: solved by steps, checkpointable, observable, driven by DrivingStateT
-/// and returning an EffectiveOperatorT without a request.
-template <typename T,
-          typename DrivingStateT,
-          typename EffectiveOperatorT>
-concept SubscaleModel =
-    StepSolvableSubscaleModel<T> &&
-    CheckpointableSubscaleModel<T> &&
-    ObservableSubscaleModel<T> &&
-    DrivenSubscaleModel<T, DrivingStateT> &&
-    EffectiveOperatorProvider<T, EffectiveOperatorT>;
 
 /// Generic subscale model whose effective operator is returned for a request of type RequestT.
 template <typename T,

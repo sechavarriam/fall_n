@@ -1076,12 +1076,6 @@ public:
         return snapshot;
     }
 
-    /// Output folder of the VTK series of the site; empty before set_vtk_root.
-    [[nodiscard]] const std::filesystem::path& vtk_dir() const noexcept
-    {
-        return vtk_output_dir_;
-    }
-
     /// Rewrites the .pvd files of the collections; a write error is logged as a warning and not
     /// raised.
     void finalize() noexcept
