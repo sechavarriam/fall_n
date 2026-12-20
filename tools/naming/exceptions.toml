@@ -9,11 +9,6 @@ rule = "LEN?"
 reason = "Name used in the plasticity literature; any shorter form loses a word."
 
 [[exception]]
-name = "DrivenFiniteStrainLaw"
-rule = "LEN?"
-reason = "Three words that each carry meaning; shorter forms collide with FiniteStrainLaw."
-
-[[exception]]
 name = "FormResidual"
 rule = "CASE"
 reason = "PETSc callback name, kept as PETSc spells it."
@@ -24,25 +19,22 @@ rule = "CASE"
 reason = "PETSc callback name, kept as PETSc spells it."
 
 [[exception]]
-name = "LocalNewton"
-rule = "VOCAB"
-reason = "Local in the sense of the constitutive literature (one material point)."
-
-[[exception]]
-name = "LocalProblem"
-rule = "VOCAB"
-reason = "Local in the sense of the constitutive literature (one material point)."
-
-[[exception]]
-name = "LocalProblemUpdate"
-rule = "VOCAB"
-reason = "Local in the sense of the constitutive literature (one material point)."
-
-[[exception]]
-kind = "field"
+kind = "local"
 rule = "CASE"
 path = "**/msh/detail/*.hh"
-reason = "Fields named as in the MSH 4.1 file format specification."
+reason = "Locals named as the fields of the MSH 4.1 file format specification (entityDim, numElementsInBlock, elementTags, numNodesInBlock, nodeTag)."
+
+[[exception]]
+kind = "local"
+rule = "LEN"
+path = "**/msh/detail/*.hh"
+reason = "MSH 4.1 field name numElementsInBlock, kept as the specification spells it."
+
+[[exception]]
+kind = "local"
+rule = "WORDS"
+path = "**/msh/detail/*.hh"
+reason = "MSH 4.1 field names numElementsInBlock and numNodesInBlock, kept as the specification spells them."
 
 [[exception]]
 name = "DMLocalVector"
@@ -53,3 +45,145 @@ reason = "PETSc term: the ghosted local vector of a DM (DMGetLocalVector), not t
 name = "parallel_for"
 rule = "PHRASE"
 reason = "Standard name of the parallel loop idiom (TBB, Kokkos, OpenMP)."
+
+[[exception]]
+name = "I2Function"
+kind = "function"
+rule = "CASE"
+reason = "PETSc callback (TSSetI2Function), named as PETSc spells it, like FormResidual."
+
+[[exception]]
+name = "I2Jacobian"
+kind = "function"
+rule = "CASE"
+reason = "PETSc callback (TSSetI2Jacobian), named as PETSc spells it, like FormJacobian."
+
+[[exception]]
+name = "Monitor"
+kind = "function"
+rule = "CASE"
+reason = "PETSc TS monitor callback, kept in the style of I2Function and I2Jacobian."
+
+[[exception]]
+name = "snes"
+kind = "function"
+rule = "N7"
+reason = "Accessor named after the PETSc type it returns, like DynamicAnalysis::ts() and Model::dm()."
+
+[[exception]]
+name = "LagrangeInterpolator1D"
+rule = "LEN?"
+reason = "Approved in B3 next to math::LagrangeBasis1D; 1D is a kept token and a shorter form loses a word."
+
+[[exception]]
+name = "EvolutionaryProgramming"
+rule = "LEN?"
+reason = "Name of the method in the literature [ChungReynolds1998_CAEP]."
+
+[[exception]]
+name = "alpha_M"
+kind = "field"
+rule = "CASE"
+reason = "Notation symbol alpha_M of the Rayleigh damping, next to beta_K."
+
+[[exception]]
+name = "CyclicCrackBand3D"
+rule = "WORDS"
+reason = "Crack band is the name of the Bazant-Oh model [BazantOh1983_CrackBandConcrete], counted as one term."
+
+[[exception]]
+name = "FixedCrackBand3D"
+rule = "WORDS"
+reason = "Crack band is the name of the Bazant-Oh model [BazantOh1983_CrackBandConcrete], counted as one term."
+
+[[exception]]
+name = "CyclicCrackBandState"
+rule = "WORDS"
+reason = "State of CyclicCrackBand3D; crack band counted as one term, as in the law names."
+
+[[exception]]
+name = "FixedCrackBandState"
+rule = "WORDS"
+reason = "State of FixedCrackBand3D; crack band counted as one term, as in the law names."
+
+[[exception]]
+name = "KoBathe3DOptions"
+rule = "WORDS"
+reason = "KoBathe counts as one proper name (B6a, 2026-12-14); the <Class>Options pattern."
+
+[[exception]]
+name = "KoBatheState3D"
+rule = "WORDS"
+reason = "KoBathe counts as one proper name (B6a); the state of KoBathe3D."
+
+[[exception]]
+name = "KoBathePlaneStress"
+rule = "WORDS"
+reason = "KoBathe is one proper name (B6a) and plane stress is the standard name of the plane state."
+
+[[exception]]
+name = "MenegottoPintoParameters"
+rule = "LEN?"
+reason = "Menegotto-Pinto is one proper name, parallel to KentParkParameters and KoBatheParameters."
+
+[[exception]]
+name = "IsotropicHardeningState"
+rule = "LEN?"
+reason = "Literature term isotropic hardening, the state of the registered LinearIsotropicHardening."
+
+[[exception]]
+name = "EquivalentPlasticStrain"
+rule = "LEN?"
+reason = "Literature term equivalent plastic strain (eps_bar_p) [SimoHughes1998_ComputationalInelasticity]; a shorter form drops a word."
+
+[[exception]]
+name = "is_beam"
+kind = "type"
+rule = "CASE"
+reason = "Type trait in the std idiom (std::is_same); the checker reads a trait struct as a type."
+
+[[exception]]
+name = "is_shell"
+kind = "type"
+rule = "CASE"
+reason = "Type trait in the std idiom, as is_beam."
+
+[[exception]]
+name = "is_rectangle"
+kind = "type"
+rule = "CASE"
+reason = "Type trait in the std idiom, as is_beam."
+
+[[exception]]
+name = "integration_point"
+kind = "enumerator"
+rule = "LEN"
+reason = "Finite-element term; the enumerator spells its frozen label integration_point (fall_n.vtk.frame/1)."
+
+[[exception]]
+name = "eps_bar_p_buf"
+kind = "local"
+rule = "WORDS"
+reason = "eps_bar_p is the notation symbol of mat::FieldSnapshot::eps_bar_p; the checker counts its letters as words."
+
+[[exception]]
+name = "has_eps_bar_p"
+rule = "WORDS"
+reason = "The symbol eps_bar_p (equivalent plastic strain) that the checker splits into words: FieldSnapshot::has_eps_bar_p and the locals of the VTK exporter."
+
+[[exception]]
+name = "crack_z_over_l"
+kind = "field"
+rule = "WORDS"
+reason = "z_over_l is the notation z/L, one symbol that the checker counts as three words."
+
+[[exception]]
+name = "ContinuumLocalOptions"
+rule = "LEN?"
+reason = "The <Class>Options pattern (I4), one character over; ContinuumOptions is xfem::ContinuumOptions."
+
+[[exception]]
+name = "predictor_options_type"
+kind = "member_alias"
+rule = "LEN?"
+reason = "The two words of solve::PredictorOptions plus _type (22 characters), as the W13b table proposes."
