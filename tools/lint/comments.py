@@ -63,7 +63,8 @@ RULES = [
                            r"version|api)|new\s+(?:code|path|version|api)|now\s+(?:uses|"
                            r"returns|takes|is)|reboot|canonical|honest(?:ly)?|"
                            r"promoted|representative)\b", re.I)),
-    ("HISTORY", re.compile(r"(?:\b|_)v2\b")),
+    # a version suffix (name_v2, "v2 of"), not a file extension such as the COSMOS .v2
+    ("HISTORY", re.compile(r"(?:(?<![\w.])|_)v2\b")),
     ("TODO", re.compile(r"\b(?:TODO|FIXME|XXX|HACK)\b(?!\(#\d+\))")),
     ("PATH", re.compile(r"\b[A-Za-z]:[\\/][\w.-]+[\\/]|/home/\w+|/Users/\w+")),
     ("LINEREF", re.compile(r"\b\w+\.(?:hh|cpp|h|py|tex):\d+")),
