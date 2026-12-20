@@ -2,7 +2,7 @@
 
 /// \file
 /// Small-strain continuum formulation kin::SmallStrain: ε = sym(∇u) with the linear
-/// strain–displacement matrix B₀ on the reference domain Ω₀, and its KinematicFormulationTraits
+/// strain–displacement matrix B₀ on the reference domain Ω₀, and its FormulationTraits
 /// record. Strain vectors use engineering shear in the Voigt order {11, 22, 33, 23, 13, 12}
 /// [bathe2014_FiniteElementProcedures].
 
@@ -168,25 +168,25 @@ struct SmallStrain {
 
 /// Record of SmallStrain: pair (ε, σ), reference assembly and volume.
 template <>
-struct KinematicFormulationTraits<SmallStrain> {
+struct FormulationTraits<SmallStrain> {
     static constexpr FormulationKind kind = FormulationKind::small_strain;
-    static constexpr KinematicDescriptionKind description_kind = KinematicDescriptionKind::linearized;
-    static constexpr ConfigurationKind assembly_configuration = ConfigurationKind::reference;
+    static constexpr DescriptionKind description_kind = DescriptionKind::linearized;
+    static constexpr ConfigurationKind work_configuration = ConfigurationKind::reference;
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::reference;
-    static constexpr ConjugateMeasureSemantics conjugate_pair{
+    static constexpr MeasurePair conjugate_pair{
         StrainMeasure::infinitesimal,
         StressMeasure::cauchy,
         ConfigurationKind::reference,
         ConfigurationKind::current
     };
-    static constexpr VirtualWorkCompatibilityKind virtual_work_compatibility =
-        VirtualWorkCompatibilityKind::linearized_equivalent;
+    static constexpr CompatibilityKind compatibility =
+        CompatibilityKind::linear_limit;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
         kind,
         conjugate_pair,
-        assembly_configuration,
+        work_configuration,
         volume_measure,
-        virtual_work_compatibility
+        compatibility
     };
 };
 

@@ -57,14 +57,14 @@ TEST_CASE("policy traits") {
     // Additional policy slots
     static_assert(fall_n::kin::Formulation<fall_n::kin::UpdatedLagrangian>);
     static_assert(fall_n::kin::Formulation<fall_n::kin::detail::Corotational>);
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::virtual_work_compatibility ==
-                  fall_n::kin::VirtualWorkCompatibilityKind::linearized_equivalent);
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::virtual_work_compatibility ==
-                  fall_n::kin::VirtualWorkCompatibilityKind::exact);
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::virtual_work_compatibility ==
-                  fall_n::kin::VirtualWorkCompatibilityKind::exact);
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::detail::Corotational>::virtual_work_compatibility ==
-                  fall_n::kin::VirtualWorkCompatibilityKind::unaudited_placeholder);
+    static_assert(fall_n::kin::FormulationTraits<fall_n::kin::SmallStrain>::compatibility ==
+                  fall_n::kin::CompatibilityKind::linear_limit);
+    static_assert(fall_n::kin::FormulationTraits<fall_n::kin::TotalLagrangian>::compatibility ==
+                  fall_n::kin::CompatibilityKind::exact);
+    static_assert(fall_n::kin::FormulationTraits<fall_n::kin::UpdatedLagrangian>::compatibility ==
+                  fall_n::kin::CompatibilityKind::exact);
+    static_assert(fall_n::kin::FormulationTraits<fall_n::kin::detail::Corotational>::compatibility ==
+                  fall_n::kin::CompatibilityKind::unverified);
     static_assert(fall_n::kin::ReferencePlacement<3>::from_configuration == fall_n::kin::ConfigurationKind::material_body);
     static_assert(fall_n::kin::ReferencePlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::reference);
     static_assert(fall_n::kin::CurrentPlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::current);

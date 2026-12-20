@@ -298,7 +298,7 @@ struct BarPair {
 
         solver = std::make_unique<TrussSolver>(*model);
         solver->set_log(fall_n::solve::Trace::off);
-        auto profile = fall_n::make_newton_basic_profile("newton_two_iterations");
+        auto profile = fall_n::make_newton_basic("newton_two_iterations");
         profile.max_iter = newton_limit;
         solver->set_profiles({profile});
     }

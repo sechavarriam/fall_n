@@ -40,7 +40,7 @@ void set1(Vec v, double val) {
 double cubic(double u) { return (u - 1.0) * (u - 2.0) * (u - 4.0); }
 
 // Toy 1-DOF continuation backend: a fixed cubic residual (control is inert, so
-// advance_to() is a root find). Models ContinuationBackend.
+// advance() is a root find). Models ContinuationBackend.
 struct CubicBackend {
     [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const {
         Vec v = nullptr;
@@ -88,7 +88,7 @@ fall_n::solve::RegularizedOptions make_config() {
 TEST_CASE("without deflation the solver lands on the nearest stable root") {
     fall_n::solve::RegularizedNewton<CubicBackend> solver(CubicBackend{}, make_config());
     seed(solver, 3.8);
-    const auto r = solver.advance_to(0.0);
+    const auto r = solver.advance(0.0);
     const double u = get1(solver.solution());
     INFO("u = " << u << ", R = " << cubic(u) << ", converged = " << r.converged);
     // Converges to a root of the cubic, the high root u = 4 from 3.8.
@@ -110,7 +110,7 @@ TEST_CASE("deflation escapes a registered spurious root") {
     VecDestroy(&root4);
     CHECK(solver.num_roots() == 1);
 
-    const auto r = solver.advance_to(0.0);
+    const auto r = solver.advance(0.0);
     const double u = get1(solver.solution());
     INFO("u = " << u << ", R = " << cubic(u) << ", converged = " << r.converged);
     // Still converges to a root, away from the registered u = 4.
@@ -121,12 +121,12 @@ TEST_CASE("deflation escapes a registered spurious root") {
 TEST_CASE("restore_state restores the captured solution") {
     fall_n::solve::RegularizedNewton<CubicBackend> solver(CubicBackend{}, make_config());
     seed(solver, 3.8);
-    solver.advance_to(0.0);
+    solver.advance(0.0);
     const double before = get1(solver.solution());
     const auto snapshot = solver.checkpoint();
 
     seed(solver, 0.5);          // perturb away
-    solver.advance_to(0.0);
+    solver.advance(0.0);
     solver.restore(snapshot);
     const double after = get1(solver.solution());
     INFO("before = " << before << ", after = " << after);
@@ -154,7 +154,7 @@ TEST_CASE("a step that does not converge commits nothing and keeps the history")
     fall_n::solve::RegularizedOptions one_iteration = make_config();
     one_iteration.max_iter = 1;
     solver.set_options(one_iteration);
-    const auto failed = solver.advance_to(1.0);
+    const auto failed = solver.advance(1.0);
     INFO("u = " << get1(solver.solution()) << ", |R| = " << failed.residual);
     CHECK_FALSE(failed.converged);
     CHECK(failed.residual > 0.1);
@@ -171,7 +171,7 @@ TEST_CASE("a step that does not converge commits nothing and keeps the history")
     // Cutting the step and retrying with the full budget converges from the
     // same start and commits exactly once.
     solver.set_options(make_config());
-    const auto retried = solver.advance_to(0.5);
+    const auto retried = solver.advance(0.5);
     CHECK(retried.converged);
     CHECK(solver.backend().accepts == 1);
     CHECK(std::abs(get1(solver.solution()) - 4.0) < 1.0e-6);

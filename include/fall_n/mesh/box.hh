@@ -93,9 +93,9 @@ struct BoxGrid {
     double dx, dy, dz;
     double width, height, length;  ///< extents of the box along local x, y and z [L]
     Hex hex;                 ///< kind of hexahedral cell of the mesh
-    double longitudinal_bias_power{1.0};  ///< exponent p of the grading of the z levels [-]
+    double bias_power{1.0};  ///< exponent p of the grading of the z levels [-]
     /// End of the z axis toward which the z levels cluster.
-    BiasEnd longitudinal_bias_location{
+    BiasEnd bias_end{
         BiasEnd::z_min};
     /// Local x of every grid line [L], num_nodes_x() ascending values; make_box fills it. Empty
     /// makes x() use the uniform formula.
@@ -290,11 +290,11 @@ struct BoxSpec {
 
     /// Exponent p of the grading of the z levels [-], positive (checked by make_box).
     ///
-    /// 1 gives uniform levels; p > 1 clusters them toward longitudinal_bias_location and
+    /// 1 gives uniform levels; p > 1 clusters them toward bias_end and
     /// 0 < p < 1 away from it (see bias_axis). The connectivity does not change.
-    double longitudinal_bias_power = 1.0;
-    /// End of the z axis toward which the levels cluster when longitudinal_bias_power > 1.
-    BiasEnd longitudinal_bias_location =
+    double bias_power = 1.0;
+    /// End of the z axis toward which the levels cluster when bias_power > 1.
+    BiasEnd bias_end =
         BiasEnd::z_min;
 
     /// Corner levels along local x [L], the cell boundaries across the width.
@@ -405,7 +405,7 @@ bias_axis(
     }
     if (!(bias_power > 0.0)) {
         throw Error{ErrorKind::input,
-            "fall_n::mesh::bias_axis: requires longitudinal_bias_power > 0."};
+            "fall_n::mesh::bias_axis: requires bias_power > 0."};
     }
 
     std::vector<double> levels(static_cast<std::size_t>(subdivisions + 1), 0.0);
@@ -614,7 +614,7 @@ inline AxisLocation find_interval(
 /// \pre PetscInitialize has run, since Domain::build creates the DMPlex (not checked)
 /// \pre spec.e_x, spec.e_y and spec.e_z are orthonormal and right-handed (not checked)
 /// \throws fall_n::Error of kind input if num_cells_x, num_cells_y or num_cells_z is not positive,
-///         if length or longitudinal_bias_power is not positive, if width or height is not
+///         if length or bias_power is not positive, if width or height is not
 ///         positive while its levels are empty, or if x_levels or y_levels does not hold n + 1
 ///         strictly increasing values
 inline std::pair<Domain<3>, BoxGrid>
@@ -641,8 +641,8 @@ make_box(const BoxSpec& spec)
     const auto z_corner_levels = bias_axis(
         spec.length,
         spec.num_cells_z,
-        spec.longitudinal_bias_power,
-        spec.longitudinal_bias_location);
+        spec.bias_power,
+        spec.bias_end);
     const auto x_coordinates =
         refine_axis(x_corner_levels, step);
     const auto y_coordinates =
@@ -656,8 +656,8 @@ make_box(const BoxSpec& spec)
         dx, dy, dz,
         spec.width, spec.height, spec.length,
         spec.hex,
-        spec.longitudinal_bias_power,
-        spec.longitudinal_bias_location,
+        spec.bias_power,
+        spec.bias_end,
         x_coordinates,
         y_coordinates,
         z_coordinates
@@ -670,7 +670,7 @@ make_box(const BoxSpec& spec)
     // Every grid position becomes a node, also for hex20, whose face-centre and body-centre
     // nodes belong to no cell and get no degrees of freedom.
     const auto total = static_cast<std::size_t>(grid.num_nodes());
-    domain.preallocate_node_capacity(total);
+    domain.reserve_nodes(total);
 
     // Local (lx, ly, lz) to global (gx, gy, gz): origin + lx e_x + ly e_y + lz e_z.
     for (int iz = 0; iz < grid.num_nodes_z(); ++iz) {

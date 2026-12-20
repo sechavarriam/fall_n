@@ -37,7 +37,7 @@
 #include <fall_n/solve/EnergyMinimizer.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/check.hh>
-#include <fall_n/util/Log.hh>
+#include <fall_n/util/log.hh>
 
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/Material.hh>
@@ -489,7 +489,7 @@ class ContinuumLocal {
                 engine_lm_->set_options(make_engine_options_());
                 reseed_engine_ = false;
             }
-            const auto step = engine_lm_->advance_to(t_sub);
+            const auto step = engine_lm_->advance(t_sub);
             // U_ takes the iterate the solve ended at, as SNESSolve leaves it.
             VecCopy(engine_lm_->last_iterate(), U_);
 
@@ -1408,7 +1408,7 @@ public:
         make_bc_applicator_().update_kinematics(kins.front(), kins.back());
     }
 
-    /// Sets the route that forms D, LocalTangent::mode of the options (TangentSelectable).
+    /// Sets the route that forms D, TangentEvaluating::mode of the options (TangentSelectable).
     ///
     /// \param mode  condensed (the default; finite differences when the condensation fails),
     ///              checked (condensed, replaced by finite differences when they disagree) or
@@ -1727,7 +1727,7 @@ public:
     /// no_reference.
     ///
     /// Every route then records ‖D − Dᵀ‖, symmetrizes D ← ½(D + Dᵀ) and applies the correction
-    /// of LocalTangent::correction. D inherits the material tangent the elements assemble; the
+    /// of TangentEvaluating::correction. D inherits the material tangent the elements assemble; the
     /// default Ko–Bathe concrete gives the secant one. Entries pairing N or V with an axial or
     /// shear chord strain are [F], those pairing a moment with a rotation measure [F·L²], and the
     /// mixed ones [F·L].

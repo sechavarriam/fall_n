@@ -176,7 +176,7 @@ void check_arc_length_traces_through_limit_point(bool with_regularization)
                 s.atol = 1.0e-10;
                 s.constraint_atol = 1.0e-10;
                 s.line_search_enabled = true;
-                s.max_line_search_cutbacks = 20;
+                s.max_cuts = 20;
                 if (with_regularization) {
                     s.start = 1.0e-3;  // exercises the kernel's LM regularization
                     s.cap = 1.0e-1;
@@ -229,7 +229,7 @@ TEST_CASE("bordered Newton enforces a linear displacement constraint") {
     // The displacement constraint holds and the load parameter is recovered.
     CHECK_WITHIN(get_value(result.u.get(), 0), 2.0, 1.0e-12);
     CHECK_WITHIN(result.lambda, 20.0, 1.0e-12);
-    CHECK(result.augmented_system_allocations == 4);
+    CHECK(result.num_allocations == 4);
     CHECK(result.num_evals >= result.num_iter);
 }
 
@@ -245,7 +245,7 @@ TEST_CASE("fixed-control residual line search damps a bad Newton step") {
             .atol = 1.0e-12,
             .constraint_atol = 1.0e-12,
             .line_search_enabled = true,
-            .max_line_search_cutbacks = 16,
+            .max_cuts = 16,
             .merit =
                 fall_n::solve::bordered::Merit::residual});
 
@@ -253,7 +253,7 @@ TEST_CASE("fixed-control residual line search damps a bad Newton step") {
     // The line search closes the residual and keeps lambda fixed.
     CHECK_WITHIN(get_value(result.u.get(), 0), 1.0, 1.0e-10);
     CHECK_WITHIN(result.lambda, 1.0, 1.0e-12);
-    CHECK(result.augmented_system_allocations == 4);
+    CHECK(result.num_allocations == 4);
     CHECK(result.num_evals > result.num_iter);
 }
 

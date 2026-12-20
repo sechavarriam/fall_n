@@ -73,7 +73,7 @@ static void write_csv(const std::string& filename,
 
 /// Create a unit cube [0,1]³ with 1 hex8 element, 8 nodes.
 static void create_unit_cube(fall_n::Domain<DIM>& D) {
-    D.preallocate_node_capacity(8);
+    D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
     D.add_node(2, 0.0, 1.0, 0.0);

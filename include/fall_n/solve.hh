@@ -43,4 +43,4 @@
 #include <fall_n/solve/Trigger.hh>
 
 // ── 6. Failure criteria of elements and the damage tracker ──────────────
-#include <fall_n/solve/DemandCriterion.hh>
+#include <fall_n/solve/FailureCriterion.hh>

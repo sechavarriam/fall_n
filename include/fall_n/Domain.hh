@@ -487,11 +487,11 @@ public:
     ///                    the coordinates; the default 1e-6 suits meshes in meters or millimeters.
     /// \throws fall_n::Error of kind unsupported from mesh::Cell::make_face when a matching face
     ///         belongs to a one-dimensional cell (its faces are single nodes)
-    void add_faces_on_plane(const std::string& group_name,
+    void add_plane_faces(const std::string& group_name,
                                     int d, double val,
                                     double tol = 1.0e-6)
     {
-        add_faces_on_plane(
+        add_plane_faces(
             group_name, d, val, tol, 0, cells_.size());
     }
 
@@ -521,7 +521,7 @@ public:
     /// \throws fall_n::Error of kind unsupported from mesh::Cell::make_face when a matching face
     ///         belongs to a one-dimensional cell; restrict the range to cells of dimension 2 or
     ///         more
-    void add_faces_on_plane(const std::string& group_name,
+    void add_plane_faces(const std::string& group_name,
                                     int d, double val,
                                     double tol,
                                     std::size_t element_begin,
@@ -819,7 +819,7 @@ public:
     ///
     /// \param n       expected number of nodes [-]
     /// \param margin  factor on n [-], 1.20 by default
-    void preallocate_node_capacity(std::size_t n, double margin = 1.20) {
+    void reserve_nodes(std::size_t n, double margin = 1.20) {
         if (vertices_.empty()) {
             vertices_.reserve(static_cast<std::size_t>(n * margin));
         }

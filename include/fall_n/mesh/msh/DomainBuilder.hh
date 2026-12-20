@@ -1,7 +1,7 @@
 #pragma once
 
 /// \file
-/// msh::GmshDomainBuilder, which fills a Domain<3> from a Gmsh MSH 4.1 ASCII file. It reads
+/// msh::DomainBuilder, which fills a Domain<3> from a Gmsh MSH 4.1 ASCII file. It reads
 /// the file with msh::detail::Reader, adds a vertex per node of $Nodes, builds a volume cell
 /// per element of each 3-dimensional block of $Elements and a boundary cell per element of
 /// each 2-dimensional block, labels them with the names of their physical groups
@@ -50,7 +50,7 @@ namespace fall_n::mesh::msh {
 ///
 /// The domain stores nodes in direct-address tables sized by the largest id, so sparse node
 /// tags cost memory in proportion to the largest tag.
-class GmshDomainBuilder
+class DomainBuilder
 {
     /// Domain type that the builder fills: three spatial dimensions.
     using Domain3D = Domain<3>;
@@ -122,7 +122,7 @@ public:
     /// \post the domain holds numNodes more vertices.
     void add_nodes(){
         // Reserve vertex storage for all numNodes nodes before the insertion loop.
-        domain_->preallocate_node_capacity(reader_.nodes.num_nodes);
+        domain_->reserve_nodes(reader_.nodes.num_nodes);
 
         for (auto &block : reader_.nodes.blocks)
         {
@@ -130,7 +130,7 @@ public:
             {
                 if (block.tags[node] <= 0)
                     throw Error{ErrorKind::input,
-                        "fall_n::mesh::msh::GmshDomainBuilder: node tag "
+                        "fall_n::mesh::msh::DomainBuilder: node tag "
                         + std::to_string(block.tags[node]) + " is not positive"};
                 domain_->add_node(
                     block.tags[node] - 1, // MSH node tags start at 1, fall_n node ids at 0.
@@ -183,13 +183,13 @@ public:
         auto connectivity = [&](auto& tags, std::integral auto... i) {
             if (tags.size() != sizeof...(i))
                 throw Error{ErrorKind::input,
-                    "fall_n::mesh::msh::GmshDomainBuilder: element with "
+                    "fall_n::mesh::msh::DomainBuilder: element with "
                     + std::to_string(tags.size()) + " node tags where its type has "
                     + std::to_string(sizeof...(i))};
             for (auto t : tags)
                 if (t == 0)
                     throw Error{ErrorKind::input,
-                        "fall_n::mesh::msh::GmshDomainBuilder: node tag 0 in an element"};
+                        "fall_n::mesh::msh::DomainBuilder: node tag 0 in an element"};
             return std::array{static_cast<PetscInt>(tags[i] - 1)...};
         };
 
@@ -294,7 +294,7 @@ public:
                         }
                     default:
                         throw Error{ErrorKind::unsupported,
-                            "fall_n::mesh::msh::GmshDomainBuilder: volume element type "
+                            "fall_n::mesh::msh::DomainBuilder: volume element type "
                             + std::to_string(block.elementType) + " (entity "
                             + std::to_string(block.entity_tag) + ") is not supported"};
                     }
@@ -380,7 +380,7 @@ public:
                         }
                     default:
                         throw Error{ErrorKind::unsupported,
-                            "fall_n::mesh::msh::GmshDomainBuilder: boundary element type "
+                            "fall_n::mesh::msh::DomainBuilder: boundary element type "
                             + std::to_string(block.elementType) + " (entity "
                             + std::to_string(block.entity_tag) + ") is not supported"};
                     }
@@ -409,7 +409,7 @@ public:
     ///         for a node tag that is not positive, and from add_cells for a malformed element
     ///         record; of kind unsupported for an MSH version, a binary file, a parametric
     ///         block or an element type that it does not read.
-    GmshDomainBuilder(std::string_view filename, Domain3D &domain) : reader_(filename), domain_(std::addressof(domain))
+    DomainBuilder(std::string_view filename, Domain3D &domain) : reader_(filename), domain_(std::addressof(domain))
     {
         map_groups();   // entity → physical-group name
         add_nodes();

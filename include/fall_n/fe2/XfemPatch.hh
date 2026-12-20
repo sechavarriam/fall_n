@@ -43,7 +43,7 @@
 #include <fall_n/fe2/PatchSpec.hh>
 #include <fall_n/fe2/VtkOptions.hh>
 #include <fall_n/solve/Steppable.hh>
-#include <fall_n/util/Log.hh>
+#include <fall_n/util/log.hh>
 #include <fall_n/xfem/CohesiveLaw.hh>
 #include <fall_n/xfem/jump.hh>
 #include <fall_n/xfem/Continuum.hh>
@@ -563,9 +563,9 @@ public:
                 .num_cells_y = static_cast<int>(patch.ny),
                 .num_cells_z = static_cast<int>(patch.nz),
                 .hex = mesh::Hex::hex8,
-                .longitudinal_bias_power =
+                .bias_power =
                     bias_power_,
-                .longitudinal_bias_location =
+                .bias_end =
                     mesh_bias_end_(
                         refined_end_),
             });

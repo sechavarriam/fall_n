@@ -69,7 +69,7 @@ struct NewtonOptions {
     double step_atol{1.0e-12};        ///< tolerance on ‖(Δu, Δλ)‖₂ of the step test
 
     bool line_search_enabled{true};   ///< false takes every full step, α = 1
-    int max_line_search_cutbacks{10}; ///< cuts of α after the full step, at least 0
+    int max_cuts{10}; ///< cuts of α after the full step, at least 0
     double cut_factor{0.5};           ///< multiplier β of α per cut, clamped to [0.05, 0.95] [-]
     double min_alpha{1.0e-4};         ///< smallest α tried, clamped to [1e-12, 1] [-]
     /// Number k of fractions α = i/(k + 1), i = k, …, 1, tried after the cuts fail; at least 0.
@@ -79,7 +79,7 @@ struct NewtonOptions {
         Merit::full};                 ///< merit function of the line search
     /// When every trial fails, accept the trial of least merit if it is at most
     /// (1 + best_growth) times the merit at α = 0, an increase when best_growth > 0.
-    bool accept_best_line_search_trial{false};
+    bool accept_best{false};
     double best_growth{0.0};          ///< allowed relative growth of that trial, at least 0 [-]
 
     std::string ksp_type{KSPPREONLY}; ///< KSP type of the bordered solve
@@ -126,7 +126,7 @@ struct NewtonReport {
     int num_evals{0};                  ///< evaluator calls, line-search trials included
     /// PETSc objects allocated for the bordered solve: 4 (matrix, right-hand side, step and
     /// trial vector), allocated once per call; the work vector of the shift is not counted.
-    int augmented_system_allocations{0};
+    int num_allocations{0};
     std::vector<Iteration> history{};  ///< one entry per applied update
 
     /// True when status is NewtonStatus::converged.
@@ -539,7 +539,7 @@ inline void configure_linear_solver(
 /// where K_T is singular and the bordered matrix is not, and lets the KSP choose the method.
 ///
 /// Line search. With m the merit of NewtonOptions::merit, the search tries α = 1, β, β², …
-/// (β = cut_factor, at most max_line_search_cutbacks cuts, none below min_alpha), then the
+/// (β = cut_factor, at most max_cuts cuts, none below min_alpha), then the
 /// extra_trials fractions, and accepts the first α with
 ///
 ///     m(u + α Δu, λ + α Δλ) ≤ (1 − 2 c₁ α) m(u, λ),   c₁ = armijo,
@@ -548,7 +548,7 @@ inline void configure_linear_solver(
 /// K_T Δu + (∂r/∂λ) Δλ = −r and the border row gives (∂c/∂u)ᵀ Δu + (∂c/∂λ) Δλ = −c, so both
 /// merits have dm/dα = −2 m at α = 0. With c₁ = 0 the test accepts any non-increase of m. A trial
 /// outside a material's domain or with an invalid evaluation counts as rejected. When every trial
-/// fails, accept_best_line_search_trial may still accept the best one (see NewtonOptions).
+/// fails, accept_best may still accept the best one (see NewtonOptions).
 ///
 /// Known limitations. The slope −2 m holds for the exact Jacobian of (r, c). With the diagonal
 /// shift on it is the slope of the linear model of the shifted system, and with an inexact
@@ -573,11 +573,11 @@ inline void configure_linear_solver(
 /// \param settings       limits, tolerances, solver and shift, clamped as stated on their members
 /// \return the report with an owned copy of the final unknowns
 /// \throws fall_n::petsc::Error when a PETSc call fails
-template <typename EvaluatorT>
+template <typename Evaluator>
 [[nodiscard]] NewtonReport
 newton(
     State initial_state,
-    EvaluatorT&& evaluator,
+    Evaluator&& evaluator,
     NewtonOptions settings = {})
 {
     NewtonReport result{};
@@ -586,8 +586,8 @@ newton(
     }
 
     settings.max_iter = std::max(settings.max_iter, 1);
-    settings.max_line_search_cutbacks =
-        std::max(settings.max_line_search_cutbacks, 0);
+    settings.max_cuts =
+        std::max(settings.max_cuts, 0);
     settings.cut_factor =
         std::clamp(settings.cut_factor, 0.05, 0.95);
     settings.min_alpha =
@@ -616,7 +616,7 @@ newton(
     auto step = detail::create_augmented_vec(solve_comm, n);
     auto trial_unknowns = detail::duplicate(result.u.get());
     auto diag_vec = detail::duplicate(result.u.get());
-    result.augmented_system_allocations = 4;
+    result.num_allocations = 4;
 
     // Diagonal shift state: mu is the shift applied to the K_T block, raised after a failure
     // and lowered after a full step; escalations counts the raises since the last applied step
@@ -774,7 +774,7 @@ newton(
                 return false;
             };
             for (int cutback = 0;
-                 cutback <= settings.max_line_search_cutbacks;
+                 cutback <= settings.max_cuts;
                  ++cutback)
             {
                 if (try_alpha(alpha)) {
@@ -798,7 +798,7 @@ newton(
                     }
                 }
             }
-            if (!accepted && settings.accept_best_line_search_trial &&
+            if (!accepted && settings.accept_best &&
                 best_valid)
             {
                 const double allowed =

@@ -21,7 +21,7 @@
 #include <fall_n/Model.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/Error.hh>
-#include <fall_n/util/Log.hh>
+#include <fall_n/util/log.hh>
 #include <fall_n/solve/Control.hh>
 
 

@@ -5,7 +5,7 @@
 //  End-to-end tests on a real Gmsh mesh (4×4×4 = 64 hex27 Lagrangian elements,
 //  729 nodes, cube [0,10]³).  Validates the full production FEM pipeline:
 //
-//    GmshDomainBuilder → Model → ContinuumElement → KinematicPolicy
+//    DomainBuilder → Model → ContinuumElement → KinematicPolicy
 //    → Material<> (type-erasure) → NonlinearAnalysis (SNES, parallel assembly)
 //
 //  ==========================================================================
@@ -125,7 +125,7 @@ static void apply_z_traction(ModelT& M, double total_force) {
     double traction_z = total_force / FACE_AREA;   // uniform traction
     auto& D = M.domain();
     if (!D.has_faces("Load_z10")) {
-        D.add_faces_on_plane("Load_z10", 2, 10.0);
+        D.add_plane_faces("Load_z10", 2, 10.0);
     }
     M.apply_surface_traction("Load_z10", 0.0, 0.0, traction_z);
 }
@@ -164,7 +164,7 @@ static void test_1_gmsh_small_strain_linear() {
     std::cout << "\n─── Test 1: Gmsh 64×hex27 — SmallStrain + Linear Elastic ───\n";
 
     fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
@@ -202,7 +202,7 @@ static void test_2_gmsh_tl_svk() {
     std::cout << "\n─── Test 2: Gmsh 64×hex27 — TL + SVK ───\n";
 
     fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
     auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
@@ -235,7 +235,7 @@ static void test_3_gmsh_tl_svk_incremental() {
     std::cout << "\n─── Test 3: Gmsh 64×hex27 — TL + SVK incremental ───\n";
 
     fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
     auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
@@ -265,7 +265,7 @@ static void test_4_gmsh_tl_nh_incremental() {
     std::cout << "\n─── Test 4: Gmsh 64×hex27 — TL + Neo-Hookean incremental ───\n";
 
     fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
     auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_modulus, nu_poisson);
     fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
@@ -302,7 +302,7 @@ static void test_5_gmsh_ul_svk() {
     std::vector<double> tl_sol;
     {
         fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
         auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
@@ -322,7 +322,7 @@ static void test_5_gmsh_ul_svk() {
     std::vector<double> ul_sol;
     {
         fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
         auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
@@ -353,7 +353,7 @@ static void test_6_gmsh_ul_nh_incremental() {
     std::cout << "\n─── Test 6: Gmsh 64×hex27 — UL + Neo-Hookean incremental ───\n";
 
     fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
     auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_modulus, nu_poisson);
     fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
@@ -387,7 +387,7 @@ static void test_7_gmsh_j2_small_strain() {
     std::cout << "\n─── Test 7: Gmsh 64×hex27 — SmallStrain + J2 Plasticity ───\n";
 
     fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
     fall_n::mat::J2PlasticMaterial3D j2_inst{{.E = E_modulus, .nu = nu_poisson, .sigma_y = sigma_y0,
                                               .H = H_hardening}};
@@ -431,7 +431,7 @@ static void test_8_gmsh_tl_j2_incremental() {
     std::cout << "\n─── Test 8: Gmsh 64×hex27 — TL + J2 incremental ───\n";
 
     fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
     fall_n::mat::J2PlasticMaterial3D j2_inst{{.E = E_modulus, .nu = nu_poisson, .sigma_y = sigma_y0,
                                               .H = H_hardening}};
@@ -470,7 +470,7 @@ static void test_9_elastic_vs_plastic() {
     double max_uz_elastic = 0.0;
     {
         fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
         fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
         fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
@@ -489,7 +489,7 @@ static void test_9_elastic_vs_plastic() {
     double max_uz_plastic = 0.0;
     {
         fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
         fall_n::mat::J2PlasticMaterial3D j2_inst{{.E = E_modulus, .nu = nu_poisson,
                                                   .sigma_y = sigma_y0, .H = H_hardening}};

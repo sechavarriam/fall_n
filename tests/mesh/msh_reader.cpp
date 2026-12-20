@@ -88,7 +88,7 @@ TEST_CASE("the builder reads a hexahedron") {
     const auto path = write_mesh(
         "hexahedron.msh", format_section + names_and_entities + nodes_section + hexahedron);
     fall_n::Domain<3> domain;
-    fall_n::mesh::msh::GmshDomainBuilder builder(path, domain);
+    fall_n::mesh::msh::DomainBuilder builder(path, domain);
     CHECK(domain.num_cells() == 1);
     CHECK(domain.num_nodes() == 8);
 }
@@ -99,7 +99,7 @@ TEST_CASE("the builder rejects a cell type it cannot build") {
         "prism.msh", format_section + names_and_entities + nodes_section
                          + elements_section(6, "1 2 3 5 6 7"));
     fall_n::Domain<3> domain;
-    CHECK_THROWS_KIND(fall_n::mesh::msh::GmshDomainBuilder(path, domain),
+    CHECK_THROWS_KIND(fall_n::mesh::msh::DomainBuilder(path, domain),
                       fall_n::ErrorKind::unsupported);
 }
 
@@ -141,7 +141,7 @@ std::string cube20_mesh(const std::string& names) {
 TEST_CASE("the 20-node hexahedron maps the reference cube affinely onto the unit cube") {
     const auto path = write_mesh("hex20.msh", cube20_mesh("$PhysicalNames\n0\n$EndPhysicalNames\n"));
     fall_n::Domain<3> domain;
-    fall_n::mesh::msh::GmshDomainBuilder builder(path, domain);
+    fall_n::mesh::msh::DomainBuilder builder(path, domain);
     REQUIRE(domain.num_cells() == 1);
     const auto& cell = domain.cell(0);
     // With every edge node on its own edge the map is x = (ξ + 1)/2.
@@ -155,7 +155,7 @@ TEST_CASE("the 20-node hexahedron maps the reference cube affinely onto the unit
 TEST_CASE("the 4-node boundary quadrilateral keeps its corners in place") {
     const auto path = write_mesh("quad4.msh", cube20_mesh("$PhysicalNames\n0\n$EndPhysicalNames\n"));
     fall_n::Domain<3> domain;
-    fall_n::mesh::msh::GmshDomainBuilder builder(path, domain);
+    fall_n::mesh::msh::DomainBuilder builder(path, domain);
     auto faces = domain.faces("surface_2");
     REQUIRE(faces.size() == 1);
     const auto& face = faces[0];
@@ -172,7 +172,7 @@ TEST_CASE("physical groups of different dimensions may share a tag") {
         "shared_tag.msh",
         cube20_mesh("$PhysicalNames\n2\n2 7 \"base\"\n3 7 \"solid\"\n$EndPhysicalNames\n"));
     fall_n::Domain<3> domain;
-    fall_n::mesh::msh::GmshDomainBuilder builder(path, domain);
+    fall_n::mesh::msh::DomainBuilder builder(path, domain);
     CHECK(domain.has_faces("base"));
     CHECK_FALSE(domain.has_faces("solid"));
     CHECK(domain.cell(0).group() == "solid");
@@ -187,7 +187,7 @@ TEST_CASE("CRLF line ends read like LF line ends") {
     }
     const auto path = write_mesh("crlf.msh", crlf);
     fall_n::Domain<3> domain;
-    fall_n::mesh::msh::GmshDomainBuilder builder(path, domain);
+    fall_n::mesh::msh::DomainBuilder builder(path, domain);
     CHECK(domain.num_cells() == 1);
     CHECK(domain.num_nodes() == 8);
 }
@@ -211,6 +211,6 @@ TEST_CASE("files and records the reader cannot read are rejected") {
     const auto short_record = write_mesh(
         "short.msh", format_section + names_and_entities + nodes_section
                          + elements_section(5, "1 2 3 4 5 6 7"));
-    CHECK_THROWS_KIND(fall_n::mesh::msh::GmshDomainBuilder(short_record, domain),
+    CHECK_THROWS_KIND(fall_n::mesh::msh::DomainBuilder(short_record, domain),
                       fall_n::ErrorKind::input);
 }

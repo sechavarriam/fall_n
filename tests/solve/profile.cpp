@@ -6,7 +6,7 @@
 
 TEST_CASE("Newton L2 GMRES ASM profile declares the general AIJ scaling path") {
     const auto profile =
-        fall_n::make_newton_l2_gmres_asm_profile("probe_l2_asm");
+        fall_n::make_newton_asm("probe_l2_asm");
 
     CHECK(profile.label == "probe_l2_asm");
     CHECK(profile.method ==
@@ -19,7 +19,7 @@ TEST_CASE("Newton L2 GMRES ASM profile declares the general AIJ scaling path") {
     CHECK(profile.linear_tuning.dtol == PETSC_UNLIMITED);
     CHECK(profile.linear_tuning.max_iter == 1000);
     CHECK(profile.linear_tuning.overlap == 1);
-    CHECK(profile.linear_tuning.pc_asm_type_enabled);
+    CHECK(profile.linear_tuning.use_asm_type);
     CHECK(profile.linear_tuning.asm_type == PC_ASM_BASIC);
     CHECK(profile.linear_tuning.prefix == "fall_n_asm_");
     CHECK(profile.linear_tuning.pc_sub_ksp_type == KSPPREONLY);
@@ -27,9 +27,9 @@ TEST_CASE("Newton L2 GMRES ASM profile declares the general AIJ scaling path") {
 }
 
 TEST_CASE("ASM profile does not use a factor preconditioner") {
-    const auto profile = fall_n::make_newton_l2_gmres_asm_profile();
+    const auto profile = fall_n::make_newton_asm();
 
-    CHECK(!fall_n::profile_uses_factor_preconditioner(profile));
+    CHECK(!fall_n::has_factorization(profile));
     CHECK(profile.pc_type != PCLU);
     CHECK(profile.pc_type != PCCHOLESKY);
     CHECK(profile.pc_type != PCILU);

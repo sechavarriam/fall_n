@@ -73,13 +73,13 @@ template <typename S>
 concept StepCounting = requires(S& solver) { { solver.num_steps() } -> std::convertible_to<int>; };
 
 /// Macro solver whose observers can be kept silent through
-/// set_observer_notifications(solve::Notification); fe2::Analysis silences them while a coupled
+/// set_notifications(solve::Notification); fe2::Analysis silences them while a coupled
 /// step stays a trial.
 ///
 /// \tparam S  macro solver type
 template <typename S>
 concept Silenceable = requires(S& solver, solve::Notification notification) {
-    solver.set_observer_notifications(notification);
+    solver.set_notifications(notification);
 };
 
 /// What fe2::Analysis::initialize keeps of the first solve of the local models.
@@ -141,7 +141,7 @@ enum class Seed {
 ///                       analysis requires the trial-commit control that the two-way mode uses
 ///                       to leave its macro steps as trial states and commit them itself.
 ///                       time_step(), set_time_step(), converged_reason(), num_iter(),
-///                       residual_norm() and set_observer_notifications() are used when the
+///                       residual_norm() and set_notifications() are used when the
 ///                       engine has them. NonlinearAnalysis and DynamicAnalysis model it.
 /// \tparam MacroBridgeT  bridge to the macro model with the members that CoupledModel lists
 /// \tparam LocalModelT   local model; models fe2::LocalModel and has a nested checkpoint_type
@@ -890,7 +890,7 @@ private:
             enabled ? solve::CommitRule::manual : solve::CommitRule::automatic);
 
         if constexpr (Silenceable<MacroSolverT>) {
-            macro_solver_->set_observer_notifications(
+            macro_solver_->set_notifications(
                 enabled ? solve::Notification::off : solve::Notification::on);
         }
     }
@@ -1525,13 +1525,13 @@ private:
     /// k − 1. One iteration:
     /// 1. Predictor filter (filter_predictor_).
     /// 2. Macro solve from the stored checkpoint with P injected (try_macro_step). With the
-    ///    step-size interface and t₁ > t₀ it sets time_step(Δ) and calls step_to(t₁), which
+    ///    step-size interface and t₁ > t₀ it sets time_step(Δ) and calls step_until(t₁), which
     ///    succeeds when the verdict is not StepVerdict::stop and time() ≥ t₁ − 10⁻¹² (a pause
     ///    before t₁ counts as a failure); otherwise it calls step(). NonlinearAnalysis (Δ = Δp)
     ///    and DynamicAnalysis (Δ = Δt) take the same branch.
     /// 3. Macro cutback (AnalysisOptions::macro_cutback), after a failed solve:
     ///    Δ · cut_factorᵏ for k = 1, …, max_cuts, from the increment Δ of this iteration, each a
-    ///    step_to(t₁) in shorter steps to the same target. The first success keeps its
+    ///    step_until(t₁) in shorter steps to the same target. The first success keeps its
     ///    increment for the later iterations.
     /// 4. Macro backtracking (AnalysisOptions::backtrack), when the solve still fails: for
     ///    k = 1, …, max_cuts, P becomes α P₀ + (1 − α) B (detail::blend), with P₀ the
@@ -1672,7 +1672,7 @@ private:
                     active_predictor, success_baseline);
             filter_predictor_(
                 active_predictor, filter_base);
-            // One macro solve from the stored checkpoint with `candidate` injected: step_to(t₁)
+            // One macro solve from the stored checkpoint with `candidate` injected: step_until(t₁)
             // in steps of `requested_increment` with the step-size interface, else one step().
             auto try_macro_step = [&](
                                       const std::vector<SectionResponse>&
@@ -1692,7 +1692,7 @@ private:
                         && target_time > start_time)
                     {
                         const auto verdict =
-                            macro_solver_->step_to(target_time);
+                            macro_solver_->step_until(target_time);
                         ok = verdict != solve::StepVerdict::stop
                             && macro_solver_->time()
                                 >= target_time - 1.0e-12;
@@ -2163,7 +2163,7 @@ private:
                     }
                     if (target_time > start_time) {
                         const auto verdict =
-                            macro_solver_->step_to(target_time);
+                            macro_solver_->step_until(target_time);
                         ok = verdict != solve::StepVerdict::stop &&
                             macro_solver_->time()
                                 >= target_time - 1.0e-12;

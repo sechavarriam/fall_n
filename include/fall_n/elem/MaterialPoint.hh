@@ -25,7 +25,7 @@ namespace fall_n::elem {
 ///
 /// \tparam MaterialPolicy  constitutive space of the law, a mat::ContinuumSpace such as
 ///                         mat::Solid3D
-template<class MaterialPolicy>
+template<class Space>
 class MaterialPoint{
         /// Unused constant; no member reads it.
         static constexpr std::size_t counter{0};
@@ -33,18 +33,18 @@ class MaterialPoint{
     private:
         /// Material type held by the point: the owning type-erased material of the
         /// constitutive space.
-        using material_type    = fall_n::Material<MaterialPolicy>;
+        using material_type    = fall_n::Material<Space>;
         /// Strain that the law stores and reads, in Voigt notation with engineering shear.
-        using strain_type      = MaterialPolicy::StateVariableT;
+        using strain_type      = Space::StateVariableT;
         /// Stress that the law returns, the work conjugate of strain_type.
-        using stress_type             = MaterialPolicy::stress_type;
+        using stress_type             = Space::stress_type;
 
         /// Identifier of the point. No member sets or reads it, and it is not initialized.
         std::size_t id_;
 
         /// Integration point of the cell that this site samples. Non-owning; it has no default
         /// value, so it is indeterminate until bind.
-        fall_n::geom::IntegrationPoint<MaterialPolicy::dim>* point_;
+        fall_n::geom::IntegrationPoint<Space::dim>* point_;
 
         /// Owned material of the site, with its stress update and committed state.
         material_type material_;
@@ -52,9 +52,9 @@ class MaterialPoint{
     public:
 
         /// Spatial dimension of the constitutive space and of the integration point.
-        static constexpr std::size_t dim = MaterialPolicy::dim;
+        static constexpr std::size_t dim = Space::dim;
         /// Constitutive space of the law.
-        using space_type = MaterialPolicy;
+        using space_type = Space;
 
         /// Physical position x_g of the bound integration point [L]. \pre bound (not checked).
         [[nodiscard]] const std::array<double, dim>& coord() const noexcept { return point_->coord(); }
@@ -144,22 +144,22 @@ class MaterialPoint{
         }
 
         /// Non-owning read-only view of the material; the same as constitutive_cref().
-        [[nodiscard]] fall_n::MaterialConstRef<MaterialPolicy> material_cref() const {
+        [[nodiscard]] fall_n::MaterialConstRef<Space> material_cref() const {
             return constitutive_cref();
         }
 
         /// Non-owning mutable view of the material; the same as constitutive_ref().
-        [[nodiscard]] fall_n::MaterialRef<MaterialPolicy> material_ref() {
+        [[nodiscard]] fall_n::MaterialRef<Space> material_ref() {
             return constitutive_ref();
         }
 
         /// Non-owning read-only view of the material, valid while this point lives.
-        [[nodiscard]] fall_n::MaterialConstRef<MaterialPolicy> constitutive_cref() const {
+        [[nodiscard]] fall_n::MaterialConstRef<Space> constitutive_cref() const {
             return material_.cref();
         }
 
         /// Non-owning mutable view of the material, valid while this point lives.
-        [[nodiscard]] fall_n::MaterialRef<MaterialPolicy> constitutive_ref() {
+        [[nodiscard]] fall_n::MaterialRef<Space> constitutive_ref() {
             return material_.ref();
         }
 

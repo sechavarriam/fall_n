@@ -3,7 +3,7 @@
 /// \file
 /// Named solver profiles of the nonlinear analyses. solve::Profile bundles a PETSc SNES
 /// method and line search, tolerances, KSP and PC settings and a small-residual acceptance
-/// rule; fall_n::apply_nonlinear_solve_profile and fall_n::apply_linear_solver_profile write
+/// rule; fall_n::write_profile and fall_n::write_profile write
 /// one into a SNES or a KSP [PETScUsersManual2026]. solve::Profile also documents how the
 /// PETSc options of the user combine with the profiles and the options prefixes of the
 /// solvers that the library creates. Also the incremental predictors
@@ -200,7 +200,7 @@ method_type(Method kind) noexcept
 /// PETSc SNESLineSearchType name of a line search.
 ///
 /// \return a string literal; the empty string for LineSearch::none and for a value outside
-///         the enumeration, which apply_nonlinear_solve_profile reads as "set no type"
+///         the enumeration, which write_profile reads as "set no type"
 [[nodiscard]] constexpr const char*
 line_search_type(LineSearch kind) noexcept
 {
@@ -271,7 +271,7 @@ struct PredictorOptions {
     double max_scale{1.5};           ///< upper bound of the secant scale s [-]
     /// Upper bound of ‖u_pred − u_n‖ / ‖u_n − u_prior‖ [-]. That ratio equals s, so this is
     /// a second upper bound of s.
-    double max_relative_increment_norm{1.5};
+    double max_increment_ratio{1.5};
     /// Mean Newton iterations per accepted sub-increment of the previous step above which
     /// adaptive_secant does not predict.
     int hard_iter{12};
@@ -351,7 +351,7 @@ inline constexpr std::string_view local_options_prefix{"local_"};
 /// their tuning, and the small-residual acceptance rule.
 ///
 /// NonlinearAnalysis keeps a list of profiles and writes them into its SNES one after the
-/// other (apply_nonlinear_solve_profile), one per attempt, until an attempt is accepted.
+/// other (write_profile), one per attempt, until an attempt is accepted.
 /// DynamicAnalysis writes the profile it selects into the SNES of its TS. The settings
 /// travel with the profile and not through the PETSc options database. The default profile
 /// is Newton with backtracking line search and one direct LU solve per iteration (KSPPREONLY
@@ -363,7 +363,7 @@ inline constexpr std::string_view local_options_prefix{"local_"};
 /// primary. The later profiles are the fallbacks, written without the options on top: a
 /// fallback resets what it writes and keeps what it leaves alone (NonlinearAnalysis lists
 /// both). The library never writes the global options database; the ASM subdomain settings
-/// go to the subdomain solvers directly (apply_linear_solver_profile). Before PETSc 3.24 the
+/// go to the subdomain solvers directly (write_profile). Before PETSc 3.24 the
 /// subdomain solvers read the user's options with their prefix on top of those settings for
 /// every profile, fallbacks included.
 ///
@@ -435,7 +435,7 @@ struct Profile {
     /// A field at its "leave" value (empty string, -1, false, 0) writes nothing, so it keeps
     /// what an earlier profile wrote into the same KSP or SNES. The four KSP tolerances are
     /// always written.
-    struct PetscLinearSolverTuning {
+    struct LinearTuning {
         double rtol{PETSC_DETERMINE};  ///< KSP relative tolerance [-]; PETSC_DETERMINE: default
         /// KSP absolute tolerance, in the units of the right-hand side; PETSC_DETERMINE: default.
         double atol{PETSC_DETERMINE};
@@ -454,8 +454,8 @@ struct Profile {
         // ASM needs neither symmetry nor a uniform nodal block layout, so it applies to the
         // general AIJ matrices of the enriched local models.
         int overlap{-1};               ///< ASM overlap in layers of the matrix graph; -1 leaves it
-        bool pc_asm_type_enabled{false}; ///< write asm_type into the PC
-        /// ASM variant written when pc_asm_type_enabled (PC_ASM_RESTRICT, restricted ASM).
+        bool use_asm_type{false}; ///< write asm_type into the PC
+        /// ASM variant written when use_asm_type (PC_ASM_RESTRICT, restricted ASM).
         PCASMType asm_type{PC_ASM_RESTRICT};
         /// Options prefix of the KSP, after the prefix of the SNES that owns it (or of the
         /// solver, for the tangent predictor); empty for none. The user's options with this
@@ -485,7 +485,7 @@ struct Profile {
     ResidualAcceptance acceptance{};
 
     /// SNESType name of the profile: snes_type when not empty, otherwise that of method.
-    [[nodiscard]] std::string resolved_snes_type() const
+    [[nodiscard]] std::string resolved_method() const
     {
         if (!snes_type.empty()) {
             return snes_type;
@@ -511,8 +511,8 @@ namespace fall_n {
 
 /// True when the PC of the profile is a factorization: LU, Cholesky, ILU or ICC.
 ///
-/// apply_linear_solver_profile then writes the ordering, levels and reuse fields.
-[[nodiscard]] inline bool profile_uses_factor_preconditioner(
+/// write_profile then writes the ordering, levels and reuse fields.
+[[nodiscard]] inline bool has_factorization(
     const solve::Profile& profile) noexcept
 {
     return profile.pc_type == PCLU ||
@@ -525,7 +525,7 @@ namespace fall_n {
 
 namespace fall_n::solve {
 
-/// Verdict on one SNES attempt, as assess_nonlinear_solve_attempt gives it.
+/// Verdict on one SNES attempt, as assess_attempt gives it.
 struct Acceptance {
     bool accepted{false};      ///< the attempt may be committed
     /// Accepted by the ResidualAcceptance rule, with a negative SNES reason.
@@ -546,7 +546,7 @@ namespace fall_n {
 /// acceptance.atol otherwise.
 ///
 /// \return the limit, in the units of the residual; 0 when the rule is off
-[[nodiscard]] inline double resolve_small_residual_acceptance_threshold(
+[[nodiscard]] inline double acceptance_limit(
     const solve::Profile& profile) noexcept
 {
     const auto& policy = profile.acceptance;
@@ -580,7 +580,7 @@ namespace fall_n {
 /// \param function_norm  ‖R‖₂ at the end of the attempt, in the units of the residual
 /// \return the verdict; its residual_limit is 0 unless by_residual
 [[nodiscard]] inline solve::Acceptance
-assess_nonlinear_solve_attempt(
+assess_attempt(
     const solve::Profile& profile,
     SNESConvergedReason reason,
     double function_norm) noexcept
@@ -592,7 +592,7 @@ assess_nonlinear_solve_attempt(
             .residual_limit = 0.0};
     }
 
-    const auto threshold = resolve_small_residual_acceptance_threshold(profile);
+    const auto threshold = acceptance_limit(profile);
     if (!profile.acceptance.is_enabled() ||
         threshold <= 0.0 ||
         !profile.acceptance.can_accept(reason))
@@ -611,7 +611,7 @@ assess_nonlinear_solve_attempt(
 }
 
 /// Newton with backtracking line search and a direct LU solve; the default profile.
-[[nodiscard]] inline solve::Profile make_newton_backtracking_profile(
+[[nodiscard]] inline solve::Profile make_newton_backtracking(
     std::string label = "newton_backtracking")
 {
     return solve::Profile{
@@ -622,7 +622,7 @@ assess_nonlinear_solve_attempt(
 }
 
 /// Newton with full steps (basic line search) and a direct LU solve.
-[[nodiscard]] inline solve::Profile make_newton_basic_profile(
+[[nodiscard]] inline solve::Profile make_newton_basic(
     std::string label = "newton_basic")
 {
     return solve::Profile{
@@ -633,7 +633,7 @@ assess_nonlinear_solve_attempt(
 }
 
 /// Newton with the secant line search on ‖R‖₂² (LineSearch::l2) and a direct LU solve.
-[[nodiscard]] inline solve::Profile make_newton_l2_profile(
+[[nodiscard]] inline solve::Profile make_newton_l2(
     std::string label = "newton_l2")
 {
     return solve::Profile{
@@ -650,10 +650,10 @@ assess_nonlinear_solve_attempt(
 /// Settings: KSP relative tolerance 1e-8, absolute 1e-12, no divergence test
 /// (PETSC_UNLIMITED), at most 1000 iterations; ASM with one layer of overlap and the basic
 /// (symmetric) variant; options prefix "fall_n_asm_"; subdomains KSPPREONLY with PCLU.
-[[nodiscard]] inline solve::Profile make_newton_l2_gmres_asm_profile(
+[[nodiscard]] inline solve::Profile make_newton_asm(
     std::string label = "newton_l2_gmres_asm")
 {
-    auto profile = make_newton_l2_profile(std::move(label));
+    auto profile = make_newton_l2(std::move(label));
     profile.ksp_type = KSPFGMRES;
     profile.pc_type = PCASM;
     profile.linear_tuning.rtol = 1.0e-8;
@@ -661,7 +661,7 @@ assess_nonlinear_solve_attempt(
     profile.linear_tuning.dtol = PETSC_UNLIMITED;
     profile.linear_tuning.max_iter = 1000;
     profile.linear_tuning.overlap = 1;
-    profile.linear_tuning.pc_asm_type_enabled = true;
+    profile.linear_tuning.use_asm_type = true;
     profile.linear_tuning.asm_type = PC_ASM_BASIC;
     profile.linear_tuning.prefix = "fall_n_asm_";
     profile.linear_tuning.pc_sub_ksp_type = KSPPREONLY;
@@ -749,14 +749,14 @@ make_nonlinear_conjugate_gradient_profile(
     };
 }
 
-/// Default profile list: the single profile of make_newton_backtracking_profile.
+/// Default profile list: the single profile of make_newton_backtracking.
 ///
 /// \return a list built on the first call and alive until the end of the program
 inline const std::vector<solve::Profile>&
-canonical_default_nonlinear_solve_profiles()
+default_profiles()
 {
     static const std::vector<solve::Profile> defaults{
-        make_newton_backtracking_profile()};
+        make_newton_backtracking()};
     return defaults;
 }
 
@@ -771,7 +771,7 @@ inline const std::vector<Profile>&
 active_profiles(
     const std::vector<Profile>& profiles)
 {
-    return profiles.empty() ? canonical_default_nonlinear_solve_profiles()
+    return profiles.empty() ? default_profiles()
                             : profiles;
 }
 
@@ -800,7 +800,7 @@ namespace fall_n::solve::detail {
 /// From PETSc 3.24 on, stage_asm_options and restore_asm_options pass them to the subdomain
 /// solvers through the options database during the first setup; before 3.24,
 /// configure_asm_subdomains writes them into each subdomain solver that PCSetUp creates.
-struct AsmSubdomainSettings {
+struct AsmSubdomainOptions {
     /// An option that stage_asm_options wrote into the global options database, with the
     /// value it held before, if it held one.
     struct StagedOption {
@@ -808,9 +808,9 @@ struct AsmSubdomainSettings {
         std::optional<std::string> prior{};  ///< value before staging; empty if unset
     };
 
-    std::string ksp_type{};            ///< Profile::PetscLinearSolverTuning::pc_sub_ksp_type
-    std::string pc_type{};             ///< Profile::PetscLinearSolverTuning::pc_sub_pc_type
-    /// Profile::PetscLinearSolverTuning::pc_sub_factor_solver_type.
+    std::string ksp_type{};            ///< Profile::LinearTuning::pc_sub_ksp_type
+    std::string pc_type{};             ///< Profile::LinearTuning::pc_sub_pc_type
+    /// Profile::LinearTuning::pc_sub_factor_solver_type.
     std::string factor_solver_type{};
     /// The PETSc options of the subdomain solvers apply on top of the settings (the profile is
     /// the primary, see apply_user_options). Before PETSc 3.24 PCASM reads them on top of the
@@ -822,8 +822,8 @@ struct AsmSubdomainSettings {
     bool read{false};
 };
 
-/// Name under which a PC holds its AsmSubdomainSettings.
-inline constexpr const char* asm_settings_name = "fall_n_asm_subdomain_settings";
+/// Name under which a PC holds its AsmSubdomainOptions.
+inline constexpr const char* asm_options_name = "fall_n_asm_subdomain_settings";
 /// Name under which a subdomain solver records that configure_asm_subdomains has written it.
 inline constexpr const char* asm_configured_name = "fall_n_asm_subdomain_configured";
 
@@ -832,9 +832,9 @@ inline constexpr const char* asm_configured_name = "fall_n_asm_subdomain_configu
 ///
 /// \param settings  settings whose staged options are restored; staged is emptied
 /// \throws petsc::Error when a PETSc call fails
-inline void unstage_asm_options(AsmSubdomainSettings& settings)
+inline void unstage_asm_options(AsmSubdomainOptions& options)
 {
-    for (auto it = settings.staged.rbegin(); it != settings.staged.rend(); ++it) {
+    for (auto it = options.staged.rbegin(); it != options.staged.rend(); ++it) {
         if (it->prior.has_value()) {
             FALL_N_PETSC_CHECK(PetscOptionsSetValue(
                 nullptr, it->name.c_str(), it->prior->empty() ? nullptr : it->prior->c_str()));
@@ -842,7 +842,7 @@ inline void unstage_asm_options(AsmSubdomainSettings& settings)
             FALL_N_PETSC_CHECK(PetscOptionsClearValue(nullptr, it->name.c_str()));
         }
     }
-    settings.staged.clear();
+    options.staged.clear();
 }
 
 #if PETSC_VERSION_GE(3, 23, 0)
@@ -859,48 +859,48 @@ struct FirstParameter<R(A)> {
 /// declare it `void**`. From 3.25 on it is `PetscCtxRt`, a `void*` that holds the same address.
 using DestroyArgument = typename FirstParameter<PetscCtxDestroyFn>::type;
 
-/// Deletes the AsmSubdomainSettings that a container holds, when its PC is destroyed or the
+/// Deletes the AsmSubdomainOptions that a container holds, when its PC is destroyed or the
 /// settings are removed. Options still staged, after a setup that failed between the two
 /// hooks, are restored first.
 ///
 /// \param context  address of the pointer to the settings, which is set to null
-inline PetscErrorCode destroy_asm_settings(DestroyArgument context) noexcept
+inline PetscErrorCode destroy_asm_options(DestroyArgument context) noexcept
 {
     void** slot = static_cast<void**>(context);
-    auto* settings = static_cast<AsmSubdomainSettings*>(*slot);
+    auto* options = static_cast<AsmSubdomainOptions*>(*slot);
     const PetscErrorCode status =
-        settings == nullptr ? PETSC_SUCCESS : petsc::guard([&] { unstage_asm_options(*settings); });
-    delete settings;
+        options == nullptr ? PETSC_SUCCESS : petsc::guard([&] { unstage_asm_options(*options); });
+    delete options;
     *slot = nullptr;
     return status;
 }
 #else
-/// Deletes the AsmSubdomainSettings that a container holds, when its PC is destroyed or the
+/// Deletes the AsmSubdomainOptions that a container holds, when its PC is destroyed or the
 /// settings are removed.
-inline PetscErrorCode destroy_asm_settings(void* context) noexcept
+inline PetscErrorCode destroy_asm_options(void* context) noexcept
 {
-    delete static_cast<AsmSubdomainSettings*>(context);
+    delete static_cast<AsmSubdomainOptions*>(context);
     return PETSC_SUCCESS;
 }
 #endif
 
-/// AsmSubdomainSettings held by a PC, or null when it holds none.
+/// AsmSubdomainOptions held by a PC, or null when it holds none.
 ///
 /// \param pc  preconditioner; not owned
 /// \return the settings, owned by the PC
 /// \throws petsc::Error when a PETSc call fails
-[[nodiscard]] inline AsmSubdomainSettings* asm_settings(PC pc)
+[[nodiscard]] inline AsmSubdomainOptions* asm_options(PC pc)
 {
     // A void* to query into: PETSc 3.22 takes a void**, which a pointer to a typed pointer
     // does not convert to.
-    void* settings{nullptr};
+    void* options{nullptr};
     FALL_N_PETSC_CHECK(PetscObjectContainerQuery(
-        reinterpret_cast<PetscObject>(pc), asm_settings_name, &settings));
-    return static_cast<AsmSubdomainSettings*>(settings);
+        reinterpret_cast<PetscObject>(pc), asm_options_name, &options));
+    return static_cast<AsmSubdomainOptions*>(options);
 }
 
 #if !PETSC_VERSION_GE(3, 24, 0)
-/// Writes the AsmSubdomainSettings of a PCASM preconditioner into the subdomain solvers that it
+/// Writes the AsmSubdomainOptions of a PCASM preconditioner into the subdomain solvers that it
 /// has created and that this function has not written yet.
 ///
 /// Each such solver gets the KSP type, the PC type and the factorization package that are not
@@ -918,11 +918,11 @@ inline PetscErrorCode write_asm_subdomains(PC pc, bool options_read_after) noexc
     PetscFunctionBeginUser;
     void* held{nullptr};
     PetscCall(PetscObjectContainerQuery(
-        reinterpret_cast<PetscObject>(pc), asm_settings_name, &held));
-    auto* settings = static_cast<AsmSubdomainSettings*>(held);
+        reinterpret_cast<PetscObject>(pc), asm_options_name, &held));
+    auto* options = static_cast<AsmSubdomainOptions*>(held);
     PetscBool is_asm{PETSC_FALSE};
     PetscCall(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc), PCASM, &is_asm));
-    if (settings == nullptr || !is_asm) {
+    if (options == nullptr || !is_asm) {
         PetscFunctionReturn(PETSC_SUCCESS);
     }
     PetscInt num_local{0};
@@ -937,18 +937,18 @@ inline PetscErrorCode write_asm_subdomains(PC pc, bool options_read_after) noexc
         if (configured != nullptr) {
             continue;
         }
-        if (!settings->ksp_type.empty()) {
-            PetscCall(KSPSetType(sub, settings->ksp_type.c_str()));
+        if (!options->ksp_type.empty()) {
+            PetscCall(KSPSetType(sub, options->ksp_type.c_str()));
         }
         PC sub_pc{nullptr};
         PetscCall(KSPGetPC(sub, &sub_pc));
-        if (!settings->pc_type.empty()) {
-            PetscCall(PCSetType(sub_pc, settings->pc_type.c_str()));
+        if (!options->pc_type.empty()) {
+            PetscCall(PCSetType(sub_pc, options->pc_type.c_str()));
         }
-        if (!settings->factor_solver_type.empty()) {
-            PetscCall(PCFactorSetMatSolverType(sub_pc, settings->factor_solver_type.c_str()));
+        if (!options->factor_solver_type.empty()) {
+            PetscCall(PCFactorSetMatSolverType(sub_pc, options->factor_solver_type.c_str()));
         }
-        if (settings->user_options && !options_read_after) {
+        if (options->user_options && !options_read_after) {
             PetscCall(KSPSetFromOptions(sub));
         }
         // A non-null pointer without a destructor: it only marks the solver as written.
@@ -959,7 +959,7 @@ inline PetscErrorCode write_asm_subdomains(PC pc, bool options_read_after) noexc
 }
 
 /// Submatrix hook of a PCASM preconditioner (PCSetModifySubMatrices) that writes the
-/// AsmSubdomainSettings of the PC into the subdomain solvers (write_asm_subdomains); it does
+/// AsmSubdomainOptions of the PC into the subdomain solvers (write_asm_subdomains); it does
 /// not change the submatrices.
 ///
 /// PCSetUp of PCASM calls it after it has created the subdomain solvers and before it reads
@@ -975,7 +975,7 @@ inline PetscErrorCode configure_asm_subdomains(PC pc, PetscInt, const IS[], cons
 }
 #else
 /// Submatrix hook of a PCASM preconditioner (PCSetModifySubMatrices) that stages the
-/// AsmSubdomainSettings of the PC in the global options database; it does not change the
+/// AsmSubdomainOptions of the PC in the global options database; it does not change the
 /// submatrices.
 ///
 /// PCSetUp of PCASM calls it after it has created the subdomain solvers and before they read
@@ -994,20 +994,20 @@ inline PetscErrorCode stage_asm_options(PC pc, PetscInt, const IS[], const IS[],
                                         void*) noexcept
 {
     return petsc::guard([&] {
-        AsmSubdomainSettings* settings = asm_settings(pc);
+        AsmSubdomainOptions* options = asm_options(pc);
         PetscBool is_asm{PETSC_FALSE};
         FALL_N_PETSC_CHECK(
             PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc), PCASM, &is_asm));
-        if (settings == nullptr || !is_asm || settings->read || !settings->staged.empty()) {
+        if (options == nullptr || !is_asm || options->read || !options->staged.empty()) {
             return;
         }
         const char* prefix{nullptr};
         FALL_N_PETSC_CHECK(PCGetOptionsPrefix(pc, &prefix));
         const std::string head = std::string{"-"} + (prefix != nullptr ? prefix : "") + "sub_";
         const std::array<std::pair<const char*, const std::string*>, 3> entries{{
-            {"ksp_type", &settings->ksp_type},
-            {"pc_type", &settings->pc_type},
-            {"pc_factor_mat_solver_type", &settings->factor_solver_type},
+            {"ksp_type", &options->ksp_type},
+            {"pc_type", &options->pc_type},
+            {"pc_factor_mat_solver_type", &options->factor_solver_type},
         }};
         for (const auto& [suffix, value] : entries) {
             if (value->empty()) {
@@ -1018,10 +1018,10 @@ inline PetscErrorCode stage_asm_options(PC pc, PetscInt, const IS[], const IS[],
             PetscBool set{PETSC_FALSE};
             FALL_N_PETSC_CHECK(PetscOptionsGetString(
                 nullptr, nullptr, name.c_str(), prior.data(), prior.size(), &set));
-            if (set && settings->user_options) {
+            if (set && options->user_options) {
                 continue;
             }
-            settings->staged.push_back(
+            options->staged.push_back(
                 {.name = name,
                  .prior = set ? std::optional<std::string>{prior.data()} : std::nullopt});
             FALL_N_PETSC_CHECK(PetscOptionsSetValue(nullptr, name.c_str(), value->c_str()));
@@ -1040,16 +1040,16 @@ inline PetscErrorCode stage_asm_options(PC pc, PetscInt, const IS[], const IS[],
 inline PetscErrorCode restore_asm_options(PC pc) noexcept
 {
     return petsc::guard([&] {
-        AsmSubdomainSettings* settings = asm_settings(pc);
-        if (settings == nullptr) {
+        AsmSubdomainOptions* options = asm_options(pc);
+        if (options == nullptr) {
             return;
         }
-        unstage_asm_options(*settings);
+        unstage_asm_options(*options);
         PetscBool is_asm{PETSC_FALSE};
         FALL_N_PETSC_CHECK(
             PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc), PCASM, &is_asm));
         if (is_asm) {
-            settings->read = true;
+            options->read = true;
         }
     });
 }
@@ -1060,14 +1060,14 @@ inline PetscErrorCode restore_asm_options(PC pc) noexcept
 ///
 /// In order: the options prefix (cleared when both parts are empty), the KSP type, the four
 /// KSP tolerances, the PC type; for PCLU or PCCHOLESKY the factorization package when given;
-/// for a factorization PC (profile_uses_factor_preconditioner) the ordering, the fill levels
+/// for a factorization PC (has_factorization) the ordering, the fill levels
 /// and the reuse flags when set; for PCASM the overlap and the variant when set and the
 /// subdomain settings; and the reuse of the preconditioner when set. It does not set the
 /// operators and does not read the options database.
 ///
 /// The ASM subdomain settings (pc_sub_ksp_type, pc_sub_pc_type, pc_sub_factor_solver_type)
 /// reach the subdomain solvers that the next PCSetUp creates, those of the first setup after
-/// the PC becomes PCASM: the PC holds them (AsmSubdomainSettings) and hooks of the PC pass
+/// the PC becomes PCASM: the PC holds them (AsmSubdomainOptions) and hooks of the PC pass
 /// them on. From PETSc 3.24 on the submatrix hook stages them in the global options database
 /// for the subdomain solvers to read, and the post-setup hook restores the database
 /// (stage_asm_options, restore_asm_options), so it holds the settings only during that
@@ -1110,7 +1110,7 @@ inline void write_linear_solver_profile(KSP ksp,
             PCFactorSetMatSolverType(pc, profile.factor_solver_type.c_str()));
     }
 
-    if (profile_uses_factor_preconditioner(profile)) {
+    if (has_factorization(profile)) {
         if (!tuning.ordering.empty()) {
             FALL_N_PETSC_CHECK(PCFactorSetMatOrderingType(
                 pc, tuning.ordering.c_str()));
@@ -1132,29 +1132,29 @@ inline void write_linear_solver_profile(KSP ksp,
             FALL_N_PETSC_CHECK(
                 PCASMSetOverlap(pc, tuning.overlap));
         }
-        if (tuning.pc_asm_type_enabled) {
+        if (tuning.use_asm_type) {
             FALL_N_PETSC_CHECK(PCASMSetType(pc, tuning.asm_type));
         }
     }
 
-    const bool subdomain_settings =
+    const bool has_subdomain =
         profile.pc_type == PCASM &&
         (!tuning.pc_sub_ksp_type.empty() ||
          !tuning.pc_sub_pc_type.empty() ||
          !tuning.pc_sub_factor_solver_type.empty());
-    if (subdomain_settings) {
-        AsmSubdomainSettings* settings = asm_settings(pc);
-        if (settings != nullptr) {
-            unstage_asm_options(*settings);
+    if (has_subdomain) {
+        AsmSubdomainOptions* options = asm_options(pc);
+        if (options != nullptr) {
+            unstage_asm_options(*options);
         }
-        if (settings == nullptr) {
-            auto owned = std::make_unique<AsmSubdomainSettings>();
+        if (options == nullptr) {
+            auto owned = std::make_unique<AsmSubdomainOptions>();
             FALL_N_PETSC_CHECK(PetscObjectContainerCompose(
-                reinterpret_cast<PetscObject>(pc), asm_settings_name, owned.get(),
-                destroy_asm_settings));
-            settings = owned.release();
+                reinterpret_cast<PetscObject>(pc), asm_options_name, owned.get(),
+                destroy_asm_options));
+            options = owned.release();
         }
-        *settings = AsmSubdomainSettings{
+        *options = AsmSubdomainOptions{
             .ksp_type = tuning.pc_sub_ksp_type,
             .pc_type = tuning.pc_sub_pc_type,
             .factor_solver_type = tuning.pc_sub_factor_solver_type,
@@ -1165,9 +1165,9 @@ inline void write_linear_solver_profile(KSP ksp,
 #else
         FALL_N_PETSC_CHECK(PCSetModifySubMatrices(pc, configure_asm_subdomains, nullptr));
 #endif
-    } else if (asm_settings(pc) != nullptr) {
+    } else if (asm_options(pc) != nullptr) {
         FALL_N_PETSC_CHECK(PetscObjectCompose(
-            reinterpret_cast<PetscObject>(pc), asm_settings_name, nullptr));
+            reinterpret_cast<PetscObject>(pc), asm_options_name, nullptr));
 #if PETSC_VERSION_GE(3, 24, 0)
         FALL_N_PETSC_CHECK(PCSetPostSetUp(pc, nullptr));
 #endif
@@ -1188,8 +1188,8 @@ inline void apply_user_options_to_subdomains(KSP ksp)
 {
     PC pc{nullptr};
     FALL_N_PETSC_CHECK(KSPGetPC(ksp, &pc));
-    if (AsmSubdomainSettings* settings = asm_settings(pc); settings != nullptr) {
-        settings->user_options = true;
+    if (AsmSubdomainOptions* options = asm_options(pc); options != nullptr) {
+        options->user_options = true;
     }
 }
 
@@ -1238,7 +1238,7 @@ namespace fall_n {
 /// \param ksp      linear solver to configure; not owned
 /// \param profile  profile whose linear part is written
 /// \throws petsc::Error when a PETSc call fails
-inline void apply_linear_solver_profile(KSP ksp,
+inline void write_profile(KSP ksp,
                                         const solve::Profile& profile)
 {
     solve::detail::write_linear_solver_profile(ksp, profile, {});
@@ -1246,7 +1246,7 @@ inline void apply_linear_solver_profile(KSP ksp,
 
 /// Writes a whole profile into a SNES: method, tolerances, lags, linear solver, line search.
 ///
-/// In order: SNESSetType with resolved_snes_type(); SNESSetTolerances with atol, rtol,
+/// In order: SNESSetType with resolved_method(); SNESSetTolerances with atol, rtol,
 /// step_rtol, max_iter and max_evals; SNESSetDivergenceTolerance with dtol; the
 /// preconditioner and Jacobian lags when not zero; the linear part on the KSP of the SNES
 /// (solve::detail::write_linear_solver_profile), whose options prefix becomes the prefix of
@@ -1261,10 +1261,10 @@ inline void apply_linear_solver_profile(KSP ksp,
 /// \param snes     nonlinear solver to configure; not owned
 /// \param profile  profile to write
 /// \throws petsc::Error when a PETSc call fails
-inline void apply_nonlinear_solve_profile(SNES snes,
+inline void write_profile(SNES snes,
                                           const solve::Profile& profile)
 {
-    const auto snes_type = profile.resolved_snes_type();
+    const auto snes_type = profile.resolved_method();
     const auto linesearch_type = profile.resolved_line_search();
 
     FALL_N_PETSC_CHECK(SNESSetType(snes, snes_type.c_str()));

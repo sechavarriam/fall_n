@@ -117,7 +117,7 @@ struct DoubleWellBackend {
 
 TEST_CASE("quadratic SPD potential is minimised at A^-1 b") {
     fall_n::solve::EnergyMinimizer<QuadraticBackend> solver(QuadraticBackend{});
-    const auto r = solver.advance_to(0.0);
+    const auto r = solver.advance(0.0);
     const PetscScalar* a = nullptr;
     VecGetArrayRead(solver.solution(), &a);
     const double u0 = PetscRealPart(a[0]), u1 = PetscRealPart(a[1]);
@@ -138,7 +138,7 @@ TEST_CASE("double well from 0.1 reaches a minimiser and not the maximum") {
     solver.set_solution(s);
     VecDestroy(&s);
 
-    const auto r = solver.advance_to(0.0);
+    const auto r = solver.advance(0.0);
     const double u = get1(solver.solution());
     INFO("u = " << u << ", |R| = " << r.residual << ", converged = " << r.converged);
 

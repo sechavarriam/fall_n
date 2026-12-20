@@ -3,10 +3,10 @@
 /// \file
 /// Strain and stress measures of continuum mechanics and their work-conjugate pairing: the enums
 /// kin::StrainMeasure (ε, E, e), kin::StressMeasure (σ, S) and kin::FormulationKind with their
-/// labels, kin::are_work_conjugate and kin::ConjugateMeasureSemantics [BonetWood2008]
+/// labels, kin::are_work_conjugate and kin::MeasurePair [BonetWood2008]
 /// [Holzapfel2000]. Also declares descriptive types for configurations, placements and the
 /// virtual-work statement of each formulation, which kin::Measures and
-/// KinematicFormulationTraits carry [MarsdenHughes1994_MathematicalFoundationsOfElasticity].
+/// FormulationTraits carry [MarsdenHughes1994_MathematicalFoundationsOfElasticity].
 
 #include <array>
 #include <cmath>
@@ -65,7 +65,7 @@ enum class ConfigurationKind {
 };
 
 /// Description in which a formulation states its kinematics.
-enum class KinematicDescriptionKind {
+enum class DescriptionKind {
     linearized,  ///< geometrically linear, small strain ε
     material,    ///< material (Lagrangian) description in X
     spatial,     ///< spatial (Eulerian) description in x
@@ -94,10 +94,10 @@ enum class VolumeMeasureKind {
 };
 
 /// Relation of a formulation's internal virtual work to the exact virtual work of its pair.
-enum class VirtualWorkCompatibilityKind {
+enum class CompatibilityKind {
     exact,                  ///< the exact virtual work of a work-conjugate pair
-    linearized_equivalent,  ///< its geometrically linear limit
-    unaudited_placeholder   ///< not verified against the exact virtual work
+    linear_limit,  ///< its geometrically linear limit
+    unverified   ///< not verified against the exact virtual work
 };
 
 /// Empty type that names the configuration Kind at compile time.
@@ -185,9 +185,9 @@ template <std::size_t dim, ConfigurationKind From, ConfigurationKind To>
     requires fall_n::math::Embeddable<dim>
 struct PlacementMap {
     /// Type of the domain point.
-    using DomainPointT = ConfigurationPoint<dim, From>;
+    using domain_point_type = ConfigurationPoint<dim, From>;
     /// Type of the image point.
-    using ImagePointT = ConfigurationPoint<dim, To>;
+    using image_point_type = ConfigurationPoint<dim, To>;
 
     /// Spatial dimension dim.
     static constexpr std::size_t dimension = dim;
@@ -197,9 +197,9 @@ struct PlacementMap {
     static constexpr ConfigurationKind to_configuration = To;
 
     /// Point at which the map is evaluated.
-    DomainPointT domain_point{};
+    domain_point_type domain_point{};
     /// Image of domain_point.
-    ImagePointT image_point{};
+    image_point_type image_point{};
     /// Gradient of the map at domain_point [-].
     fall_n::math::Tensor2<dim> gradient = fall_n::math::Tensor2<dim>::identity();
     /// Determinant of gradient [-].
@@ -210,8 +210,8 @@ struct PlacementMap {
 
     /// Map with the given point, image and gradient. jacobian is computed as det gradient.
     constexpr PlacementMap(
-        const DomainPointT& from_point,
-        const ImagePointT& to_point,
+        const domain_point_type& from_point,
+        const image_point_type& to_point,
         const fall_n::math::Tensor2<dim>& map_gradient) noexcept
         : domain_point{from_point},
           image_point{to_point},
@@ -224,7 +224,7 @@ struct PlacementMap {
     }
 
     /// Whether jacobian > tolerance, so that the map preserves orientation.
-    [[nodiscard]] bool is_orientation_preserving(double tolerance = 0.0) const noexcept {
+    [[nodiscard]] bool has_positive_jacobian(double tolerance = 0.0) const noexcept {
         return jacobian > tolerance;
     }
 };
@@ -269,7 +269,7 @@ struct MotionSnapshot {
     }
 
     /// Whether jacobian > tolerance, so that the motion preserves orientation.
-    [[nodiscard]] bool is_orientation_preserving(double tolerance = 0.0) const noexcept {
+    [[nodiscard]] bool has_positive_jacobian(double tolerance = 0.0) const noexcept {
         return jacobian > tolerance;
     }
 };
@@ -310,13 +310,13 @@ static_assert(fall_n::util::is_complete(labels(StressMeasure{})));
     return "unknown_configuration";
 }
 
-/// Text of a KinematicDescriptionKind, "unknown_description" for a value outside the enumeration.
-[[nodiscard]] constexpr std::string_view to_string(KinematicDescriptionKind kind) noexcept {
+/// Text of a DescriptionKind, "unknown_description" for a value outside the enumeration.
+[[nodiscard]] constexpr std::string_view to_string(DescriptionKind kind) noexcept {
     switch (kind) {
-        case KinematicDescriptionKind::linearized:  return "linearized";
-        case KinematicDescriptionKind::material:    return "material";
-        case KinematicDescriptionKind::spatial:     return "spatial";
-        case KinematicDescriptionKind::corotated:   return "corotated";
+        case DescriptionKind::linearized:  return "linearized";
+        case DescriptionKind::material:    return "material";
+        case DescriptionKind::spatial:     return "spatial";
+        case DescriptionKind::corotated:   return "corotated";
     }
     return "unknown_description";
 }
@@ -351,13 +351,13 @@ static_assert(fall_n::util::is_complete(labels(FormulationKind{})));
     return "unknown_volume_measure";
 }
 
-/// Text of a VirtualWorkCompatibilityKind, "unknown_virtual_work_compatibility" for a value
+/// Text of a CompatibilityKind, "unknown_virtual_work_compatibility" for a value
 /// outside the enumeration.
-[[nodiscard]] constexpr std::string_view to_string(VirtualWorkCompatibilityKind kind) noexcept {
+[[nodiscard]] constexpr std::string_view to_string(CompatibilityKind kind) noexcept {
     switch (kind) {
-        case VirtualWorkCompatibilityKind::exact:                  return "exact";
-        case VirtualWorkCompatibilityKind::linearized_equivalent:  return "linearized_equivalent";
-        case VirtualWorkCompatibilityKind::unaudited_placeholder:  return "unaudited_placeholder";
+        case CompatibilityKind::exact:                  return "exact";
+        case CompatibilityKind::linear_limit:  return "linearized_equivalent";
+        case CompatibilityKind::unverified:  return "unaudited_placeholder";
     }
     return "unknown_virtual_work_compatibility";
 }
@@ -390,7 +390,7 @@ static_assert(fall_n::util::is_complete(labels(FormulationKind{})));
 /// The default is the small-strain pair (ε, σ), with ε on the reference and σ on the current
 /// configuration, two configurations that coincide to first order in the geometrically linear
 /// theory.
-struct ConjugateMeasureSemantics {
+struct MeasurePair {
     /// Strain measure of the pair.
     StrainMeasure strain_measure{StrainMeasure::infinitesimal};
     /// Stress measure of the pair.
@@ -417,24 +417,24 @@ struct VirtualWorkSemantics {
     /// Formulation the statement belongs to.
     FormulationKind formulation_kind{FormulationKind::small_strain};
     /// Strain and stress measures of the internal virtual work and their configurations.
-    ConjugateMeasureSemantics conjugate_pair{};
+    MeasurePair conjugate_pair{};
     /// Configuration over which the internal virtual work is integrated.
-    ConfigurationKind integration_configuration{ConfigurationKind::reference};
+    ConfigurationKind work_configuration{ConfigurationKind::reference};
     /// Volume element of the integral.
     VolumeMeasureKind volume_measure{VolumeMeasureKind::reference};
     /// Relation of the statement to the exact virtual work of the pair.
-    VirtualWorkCompatibilityKind compatibility{VirtualWorkCompatibilityKind::linearized_equivalent};
+    CompatibilityKind compatibility{CompatibilityKind::linear_limit};
 
-    /// Whether the pair is work-conjugate (see ConjugateMeasureSemantics::is_work_conjugate).
-    [[nodiscard]] constexpr bool has_work_conjugate_pair() const noexcept {
+    /// Whether the pair is work-conjugate (see MeasurePair::is_work_conjugate).
+    [[nodiscard]] constexpr bool has_conjugate_pair() const noexcept {
         return conjugate_pair.is_work_conjugate();
     }
 
     /// Whether the statement is the exact virtual work of a work-conjugate pair. True for the
     /// total and updated Lagrangian statements.
     [[nodiscard]] constexpr bool is_exact() const noexcept {
-        return compatibility == VirtualWorkCompatibilityKind::exact &&
-               has_work_conjugate_pair();
+        return compatibility == CompatibilityKind::exact &&
+               has_conjugate_pair();
     }
 };
 
@@ -448,8 +448,8 @@ struct VirtualWorkSemantics {
 /// \param strain_measure  strain measure of the pair
 /// \return                the pair, or the default small-strain pair for a value outside the
 ///                        enumeration
-[[nodiscard]] constexpr ConjugateMeasureSemantics
-canonical_conjugate_pair(StrainMeasure strain_measure) noexcept
+[[nodiscard]] constexpr MeasurePair
+make_conjugate_pair(StrainMeasure strain_measure) noexcept
 {
     switch (strain_measure) {
         case StrainMeasure::infinitesimal:
@@ -487,32 +487,32 @@ canonical_conjugate_pair(StrainMeasure strain_measure) noexcept
 /// \return                  its statement, or the default small-strain statement for a value
 ///                          outside the enumeration
 [[nodiscard]] constexpr VirtualWorkSemantics
-canonical_virtual_work_semantics(FormulationKind formulation_kind) noexcept
+make_work_semantics(FormulationKind formulation_kind) noexcept
 {
     switch (formulation_kind) {
         case FormulationKind::small_strain:
             return {
                 FormulationKind::small_strain,
-                canonical_conjugate_pair(StrainMeasure::infinitesimal),
+                make_conjugate_pair(StrainMeasure::infinitesimal),
                 ConfigurationKind::reference,
                 VolumeMeasureKind::reference,
-                VirtualWorkCompatibilityKind::linearized_equivalent
+                CompatibilityKind::linear_limit
             };
         case FormulationKind::total:
             return {
                 FormulationKind::total,
-                canonical_conjugate_pair(StrainMeasure::green_lagrange),
+                make_conjugate_pair(StrainMeasure::green_lagrange),
                 ConfigurationKind::reference,
                 VolumeMeasureKind::reference,
-                VirtualWorkCompatibilityKind::exact
+                CompatibilityKind::exact
             };
         case FormulationKind::updated:
             return {
                 FormulationKind::updated,
-                canonical_conjugate_pair(StrainMeasure::almansi),
+                make_conjugate_pair(StrainMeasure::almansi),
                 ConfigurationKind::current,
                 VolumeMeasureKind::current,
-                VirtualWorkCompatibilityKind::exact
+                CompatibilityKind::exact
             };
         case FormulationKind::corotational:
             return {
@@ -525,7 +525,7 @@ canonical_virtual_work_semantics(FormulationKind formulation_kind) noexcept
                 },
                 ConfigurationKind::corotated,
                 VolumeMeasureKind::corotated,
-                VirtualWorkCompatibilityKind::unaudited_placeholder
+                CompatibilityKind::unverified
             };
     }
     return {};

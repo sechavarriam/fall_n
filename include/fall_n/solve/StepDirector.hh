@@ -23,7 +23,7 @@ namespace fall_n::solve {
 /// order.
 enum class StepVerdict {
     proceed,   ///< keep stepping
-    pause,      ///< return control to the caller; a later step_to or step_n resumes
+    pause,      ///< return control to the caller; a later step_until or step_n resumes
     stop        ///< end the run; also the verdict of an engine whose step failed
 };
 
@@ -42,13 +42,13 @@ namespace fall_n::solve {
 
 /// Director evaluated after every converged step: director(event, model) returns a verdict.
 ///
-/// DynamicAnalysis and NonlinearAnalysis call it in step_to and step_n; any verdict other
+/// DynamicAnalysis and NonlinearAnalysis call it in step_until and step_n; any verdict other
 /// than proceed makes them return that verdict at once. A director may keep state between
 /// calls (pause_at does), and a copy of the std::function copies that state.
 ///
 /// \tparam ModelT  model type of the analysis
-template <typename ModelT>
-using StepDirector = std::function<StepVerdict(const StepEvent&, const ModelT&)>;
+template <typename ModelType>
+using StepDirector = std::function<StepVerdict(const StepEvent&, const ModelType&)>;
 
 
 /// Director that pauses when the time reaches each breakpoint, once per breakpoint.
@@ -61,11 +61,11 @@ using StepDirector = std::function<StepVerdict(const StepEvent&, const ModelT&)>
 /// \param times    breakpoints, on the time axis of the engine
 /// \param tol      tolerance below a breakpoint that still counts as reaching it
 /// \return the director; it owns the sorted breakpoints and the index of the next one
-template <typename ModelT>
-StepDirector<ModelT> pause_at(std::vector<double> times, double tol = 1e-12) {
+template <typename ModelType>
+StepDirector<ModelType> pause_at(std::vector<double> times, double tol = 1e-12) {
     std::sort(times.begin(), times.end());
     return [times = std::move(times), tol, idx = std::size_t{0}]
-           (const StepEvent& ev, [[maybe_unused]] const ModelT&) mutable
+           (const StepEvent& ev, [[maybe_unused]] const ModelType&) mutable
            -> StepVerdict
     {
         if (idx < times.size() && ev.time >= times[idx] - tol) {
@@ -82,9 +82,9 @@ StepDirector<ModelT> pause_at(std::vector<double> times, double tol = 1e-12) {
 /// \param interval  number of converged steps between pauses [-]
 /// \return the director
 /// \pre interval > 0 (not checked; zero divides by zero)
-template <typename ModelT>
-StepDirector<ModelT> pause_every(PetscInt interval) {
-    return [interval](const StepEvent& ev, [[maybe_unused]] const ModelT&)
+template <typename ModelType>
+StepDirector<ModelType> pause_every(PetscInt interval) {
+    return [interval](const StepEvent& ev, [[maybe_unused]] const ModelType&)
            -> StepVerdict
     {
         return (ev.step > 0 && ev.step % interval == 0)
@@ -136,10 +136,10 @@ auto stop_on(F&& pred) {
 /// \param directors   the directors, in evaluation order; an empty list always proceeds
 /// \return the composed director, which owns the list
 /// \pre no director of the list is empty (not checked; calling one throws std::bad_function_call)
-template <typename ModelT>
-StepDirector<ModelT> compose(std::vector<StepDirector<ModelT>> directors) {
+template <typename ModelType>
+StepDirector<ModelType> compose(std::vector<StepDirector<ModelType>> directors) {
     return [dirs = std::move(directors)]
-           (const StepEvent& ev, const ModelT& model) -> StepVerdict
+           (const StepEvent& ev, const ModelType& model) -> StepVerdict
     {
         StepVerdict result = StepVerdict::proceed;
         for (auto& d : dirs) {
@@ -155,11 +155,11 @@ StepDirector<ModelT> compose(std::vector<StepDirector<ModelT>> directors) {
 /// \tparam Dirs    callables convertible to StepDirector<ModelT>
 /// \param dirs     the directors, in evaluation order
 /// \return the composed director
-template <typename ModelT, typename... Dirs>
-StepDirector<ModelT> compose(Dirs&&... dirs) {
-    std::vector<StepDirector<ModelT>> v;
+template <typename ModelType, typename... Dirs>
+StepDirector<ModelType> compose(Dirs&&... dirs) {
+    std::vector<StepDirector<ModelType>> v;
     (v.emplace_back(std::forward<Dirs>(dirs)), ...);
-    return compose<ModelT>(std::move(v));
+    return compose<ModelType>(std::move(v));
 }
 
 

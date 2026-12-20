@@ -26,7 +26,7 @@
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
-#include <fall_n/util/Log.hh>
+#include <fall_n/util/log.hh>
 #include <fall_n/util/Timer.hh>
 #include <fall_n/util/parallel_for.hh>
 #include <fall_n/solve/Damping.hh>
@@ -75,11 +75,11 @@ namespace fall_n {
 /// (solve::detail::apply_user_options), so an option given on the command line, in
 /// PETSC_OPTIONS or in a .petscrc file (-snes_type, -snes_rtol, -ksp_type, -pc_type, ...)
 /// wins over it. The other profiles are fallbacks, written without the options on top; a
-/// fallback resets what fall_n::apply_nonlinear_solve_profile writes and leaves the rest as
+/// fallback resets what fall_n::write_profile writes and leaves the rest as
 /// the profile before left it, as NonlinearAnalysis describes.
 ///
 /// Two ways to run. The batch solve() calls TSSolve, and the TS monitor runs the post-step
-/// pipeline after each step. The single-step API (step, step_to, step_n) calls TSStep and runs
+/// pipeline after each step. The single-step API (step, step_until, step_n) calls TSStep and runs
 /// the pipeline itself. The pipeline writes u into the model, commits the material state when
 /// the commit rule is on and notifies the observer and the monitor callback.
 ///
@@ -156,7 +156,7 @@ private:
 
     solve::detail::Callbacks<ModelType> observer_;  ///< observer; empty members are skipped
 
-    solve::StepDirector<ModelType> director_;  ///< director of step_to and step_n; empty means none
+    solve::StepDirector<ModelType> director_;  ///< director of step_until and step_n; empty means none
 
     /// Step and time of the last run of the post-step pipeline. A second report of the same
     /// converged step (by the TS monitor and the single-step API) is skipped.
@@ -232,7 +232,7 @@ private:
         SNES snes{nullptr};
         FALL_N_PETSC_CHECK(TSGetSNES(ts_, &snes));
         if (snes != nullptr) {
-            fall_n::apply_nonlinear_solve_profile(
+            write_profile(
                 snes,
                 active_profile());
             if (profile_index() == 0) {
@@ -785,7 +785,7 @@ public:
 
     /// Sets the observer from its three callbacks.
     ///
-    /// on_step runs after every converged step, in step(), step_to(), step_n() and solve();
+    /// on_step runs after every converged step, in step(), step_until(), step_n() and solve();
     /// on_start and on_end run only in solve().
     void set_observer(solve::detail::Callbacks<ModelType> obs) {
         observer_ = std::move(obs);
@@ -978,9 +978,9 @@ public:
     /// Advances until time() ≥ t_target with the director of set_director, if any.
     ///
     /// \return proceed when t_target is reached, pause or stop when the director returned it,
-    ///         stop when a step failed. After pause, step_to resumes.
-    solve::StepVerdict step_to(double t_target) {
-        return step_to(t_target, director_);
+    ///         stop when a step failed. After pause, step_until resumes.
+    solve::StepVerdict step_until(double t_target) {
+        return step_until(t_target, director_);
     }
 
     /// Advances until time() ≥ t_target, evaluating director after every step.
@@ -993,7 +993,7 @@ public:
     /// \param director  director evaluated after every converged step; empty means none
     /// \return proceed when t_target is reached, the verdict of the director when it is not
     ///         proceed, stop when a step failed
-    solve::StepVerdict step_to(double t_target,
+    solve::StepVerdict step_until(double t_target,
                                 const solve::StepDirector<ModelType>& director)
     {
         setup();
@@ -1085,7 +1085,7 @@ public:
         FALL_N_PETSC_CHECK(TSSetType(ts_, type));
     }
 
-    /// Sets the director that step_to(t) and step_n(n) use.
+    /// Sets the director that step_until(t) and step_n(n) use.
     void set_director(solve::StepDirector<ModelType> dir) {
         director_ = std::move(dir);
     }
@@ -1104,7 +1104,7 @@ public:
     /// Chooses whether the post-step pipeline calls the observer's on_step and the monitor
     /// callback (solve::Notification::on, the default); on_start and on_end of solve() are not
     /// affected.
-    void set_observer_notifications(solve::Notification notification) {
+    void set_notifications(solve::Notification notification) {
         notify_ = (notification == solve::Notification::on);
     }
 

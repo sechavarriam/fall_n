@@ -285,8 +285,8 @@ make_reinforced_box(const mesh::BoxSpec& spec,
     const auto z_corner_levels = mesh::bias_axis(
         spec.length,
         spec.num_cells_z,
-        spec.longitudinal_bias_power,
-        spec.longitudinal_bias_location);
+        spec.bias_power,
+        spec.bias_end);
     const auto x_coordinates =
         mesh::refine_axis(x_corner_levels, step);
     const auto y_coordinates =
@@ -300,8 +300,8 @@ make_reinforced_box(const mesh::BoxSpec& spec,
         dx, dy, dz,
         spec.width, spec.height, spec.length,
         spec.hex,
-        spec.longitudinal_bias_power,
-        spec.longitudinal_bias_location,
+        spec.bias_power,
+        spec.bias_end,
         x_coordinates,
         y_coordinates,
         z_coordinates
@@ -322,7 +322,7 @@ make_reinforced_box(const mesh::BoxSpec& spec,
     const auto n_line_nodes =
         detail::num_bar_nodes(spec.hex, rebar_line_interpolation);
 
-    domain.preallocate_node_capacity(
+    domain.reserve_nodes(
         total_hex_nodes + n_bar_nodes + n_path_nodes);
 
     for (int iz = 0; iz < grid.num_nodes_z(); ++iz) {

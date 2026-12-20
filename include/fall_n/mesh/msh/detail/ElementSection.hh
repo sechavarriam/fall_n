@@ -4,7 +4,7 @@
 /// msh::detail::ElementSection, the parser of the $Elements section of an MSH 4.1 file, and
 /// its entity blocks msh::detail::ElementBlock. A block lists the elements of one model
 /// entity, all of one elementType (a msh::CellType code), each with its tag and node tags.
-/// msh::detail::Reader requires the section; msh::GmshDomainBuilder builds cells from it.
+/// msh::detail::Reader requires the section; msh::DomainBuilder builds cells from it.
 
 #include <string>
 #include <fstream>

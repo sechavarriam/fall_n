@@ -33,16 +33,16 @@ namespace fall_n::elem {
 ///                         as mat::Timoshenko3D, mat::Timoshenko2D or mat::Shell3D
 /// \tparam PointDim        dimension of the coordinates of the integration point, the spatial
 ///                         dimension of the element (default MaterialPolicy::dim)
-template <class MaterialPolicy, std::size_t PointDim = MaterialPolicy::dim>
+template <class Space, std::size_t PointDim = Space::dim>
 class MaterialSection {
 
     /// Material type held by the section: the owning type-erased section law of the
     /// constitutive space.
-    using material_type    = fall_n::Material<MaterialPolicy>;
+    using material_type    = fall_n::Material<Space>;
     /// Generalized strain of the section that the law stores and reads.
-    using strain_type      = typename MaterialPolicy::StateVariableT;
+    using strain_type      = typename Space::StateVariableT;
     /// Stress resultants that the law returns, the work conjugate of strain_type.
-    using stress_type             = typename MaterialPolicy::stress_type;
+    using stress_type             = typename Space::stress_type;
 
     /// Number of generalized strain components of the section.
     static constexpr std::size_t num_components =
@@ -52,7 +52,7 @@ class MaterialSection {
         num_components, num_components>;
 
     /// Spatial dimension of the constitutive space; no member reads it.
-    static constexpr std::size_t material_dim = MaterialPolicy::dim;
+    static constexpr std::size_t material_dim = Space::dim;
 
     /// Identifier of the section, set by set_id; zero by default.
     std::size_t id_{};
@@ -76,7 +76,7 @@ public:
     /// Dimension of the coordinates of the integration point.
     static constexpr std::size_t dim = PointDim;
     /// Constitutive space of the section law.
-    using space_type = MaterialPolicy;
+    using space_type = Space;
 
     // Coordinates of the bound integration point.
 
@@ -215,22 +215,22 @@ public:
     }
 
     /// Non-owning read-only view of the section law; the same as constitutive_cref().
-    [[nodiscard]] fall_n::MaterialConstRef<MaterialPolicy> material_cref() const {
+    [[nodiscard]] fall_n::MaterialConstRef<Space> material_cref() const {
         return constitutive_cref();
     }
 
     /// Non-owning mutable view of the section law; the same as constitutive_ref().
-    [[nodiscard]] fall_n::MaterialRef<MaterialPolicy> material_ref() {
+    [[nodiscard]] fall_n::MaterialRef<Space> material_ref() {
         return constitutive_ref();
     }
 
     /// Non-owning read-only view of the section law, valid while this site lives.
-    [[nodiscard]] fall_n::MaterialConstRef<MaterialPolicy> constitutive_cref() const {
+    [[nodiscard]] fall_n::MaterialConstRef<Space> constitutive_cref() const {
         return material_.cref();
     }
 
     /// Non-owning mutable view of the section law, valid while this site lives.
-    [[nodiscard]] fall_n::MaterialRef<MaterialPolicy> constitutive_ref() {
+    [[nodiscard]] fall_n::MaterialRef<Space> constitutive_ref() {
         return material_.ref();
     }
 

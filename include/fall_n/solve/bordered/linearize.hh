@@ -25,7 +25,7 @@ namespace fall_n::solve::bordered {
 struct FdOptions {
     double h{1.0e-6};                    ///< relative step [-]
     double min_h{1.0e-10};               ///< absolute floor of the step [-]
-    bool use_central_difference{true};   ///< read only when order is 2: false selects order 1
+    bool central{true};   ///< read only when order is 2: false selects order 1
     /// Order of the difference stencil: 1 forward, error O(h); 2 central, O(h²); 4 five-point
     /// central, O(h⁴). Any other value counts as 2. Order 1 evaluates the residual once besides
     /// r(p), order 2 twice and order 4 four times.
@@ -109,11 +109,11 @@ template <typename Analysis>
     const double h = choose_h(p, settings);
     auto column = analysis.make_vector();
 
-    // Effective order: order decides, except that order 2 with use_central_difference false
+    // Effective order: order decides, except that order 2 with central false
     // selects the forward difference.
     int order = settings.order;
     if (order != 1 && order != 2 && order != 4) order = 2;
-    if (order == 2 && !settings.use_central_difference) order = 1;
+    if (order == 2 && !settings.central) order = 1;
 
     auto eval_at = [&](double pp, Vec out) {
         analysis.revert();
@@ -183,10 +183,10 @@ template <typename Analysis>
 /// \post the analysis holds the control at state.lambda and no trial material state (not checked)
 /// \throws fall_n::Error of kind input from choose_h; fall_n::DomainError from the assembly
 ///         for a state outside a material's domain, which newton treats as a failed evaluation
-template <typename AnalysisT>
+template <typename Analysis>
 [[nodiscard]] System
 linearize(
-    AnalysisT& analysis,
+    Analysis& analysis,
     const State& state,
     double target_control_parameter,
     FdOptions settings = {})
@@ -249,10 +249,10 @@ linearize(
 /// \post the analysis holds the control at state.lambda and no trial material state (not checked)
 /// \throws fall_n::Error of kind input from choose_h; fall_n::DomainError from the assembly
 ///         for a state outside a material's domain, which newton treats as a failed evaluation
-template <typename AnalysisT>
+template <typename Analysis>
 [[nodiscard]] System
 linearize(
-    AnalysisT& analysis,
+    Analysis& analysis,
     const State& state,
     const ArcSphere& sphere,
     FdOptions settings = {})

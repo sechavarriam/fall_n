@@ -291,7 +291,7 @@ void build_line(Domain<3>& domain, std::size_t nodes, double length)
 
 void build_hexahedron(Domain<3>& domain)
 {
-    domain.preallocate_node_capacity(8);
+    domain.reserve_nodes(8);
     for (int node = 0; node < 8; ++node) {
         domain.add_node(node, node % 2 == 0 ? 0.0 : 1.0, (node / 2) % 2 == 0 ? 0.0 : 1.0,
                         node < 4 ? 0.0 : 1.0);

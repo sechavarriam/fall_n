@@ -30,7 +30,7 @@ constexpr double nu_poisson = 0.3;
 
 /// Create a unit cube [0,1]³ domain with 1 hex8 element (2×2×2 GP).
 void create_unit_cube(fall_n::Domain<DIM>& D) {
-    D.preallocate_node_capacity(8);
+    D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);  // x=0 face
     D.add_node(1, 1.0, 0.0, 0.0);  // x=1 face
     D.add_node(2, 0.0, 1.0, 0.0);  // x=0 face

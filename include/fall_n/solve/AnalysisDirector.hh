@@ -70,7 +70,7 @@ struct DirectorResult {
     /// a stream.
     ///
     /// \param os  stream that receives the table, std::cout by default
-    void print_summary(std::ostream& os = std::cout) const {
+    void print_table(std::ostream& os = std::cout) const {
         os << "\nAnalysisDirector — Phase Summary\n";
         os << "┌────┬────────────────────────────────┬───────────┬────────────┐\n";
         os << "│  # │ Phase                          │ Status    │ Time (s)   │\n";

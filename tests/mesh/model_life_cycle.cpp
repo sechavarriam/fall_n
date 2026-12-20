@@ -18,7 +18,7 @@
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/NonlinearAnalysis.hh>
-#include <fall_n/bc/Selector.hh>
+#include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss.hh>
 #include <fall_n/mat/LinearElastic3D.hh>

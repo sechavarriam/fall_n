@@ -18,9 +18,9 @@
 
 #include <petscvec.h>
 
-#include <fall_n/elem/Capabilities.hh>
+#include <fall_n/elem/capabilities.hh>
 #include <fall_n/solve/StepDirector.hh>
-#include <fall_n/solve/DemandCriterion.hh>
+#include <fall_n/solve/FailureCriterion.hh>
 
 
 namespace fall_n::solve {
@@ -58,7 +58,7 @@ struct Trigger {
 ///
 /// \code
 /// auto [director, trigger] = fall_n::solve::pause_on_displacement<ModelT>(0.005);
-/// analysis.step_to(10.0, director);
+/// analysis.step_until(10.0, director);
 /// if (trigger->fired) { /* trigger->time, trigger->value */ }
 /// \endcode
 ///
@@ -66,9 +66,9 @@ struct Trigger {
 /// \param u_max    threshold on ‖u‖_∞ [L]
 /// \return the director and the shared Trigger it writes, with threshold = u_max and
 ///         criterion = "displacement_threshold"
-template <typename ModelT>
+template <typename ModelType>
 auto pause_on_displacement(double u_max)
-    -> std::pair<StepDirector<ModelT>, std::shared_ptr<Trigger>>
+    -> std::pair<StepDirector<ModelType>, std::shared_ptr<Trigger>>
 {
     auto report = std::make_shared<Trigger>();
     report->threshold      = u_max;
@@ -76,7 +76,7 @@ auto pause_on_displacement(double u_max)
 
     auto director = [report, u_max]
                     (const StepEvent& ev,
-                     [[maybe_unused]] const ModelT& /*model*/) -> StepVerdict
+                     [[maybe_unused]] const ModelType& /*model*/) -> StepVerdict
     {
         if (report->fired) return StepVerdict::proceed;  // fires once
 
@@ -116,10 +116,10 @@ auto pause_on_displacement(double u_max)
 /// \param damage_limit threshold on the demand ratio [-]
 /// \return the director and the shared Trigger it writes, with threshold = damage_limit and
 ///         criterion = criterion.name()
-template <typename ModelT>
+template <typename ModelType>
 auto pause_on_damage(const FailureCriterion& criterion,
                                     double damage_limit)
-    -> std::pair<StepDirector<ModelT>, std::shared_ptr<Trigger>>
+    -> std::pair<StepDirector<ModelType>, std::shared_ptr<Trigger>>
 {
     auto report = std::make_shared<Trigger>();
     report->threshold      = damage_limit;
@@ -132,7 +132,7 @@ auto pause_on_damage(const FailureCriterion& criterion,
     auto director = [report, damage_limit,
                      crit = crit_shared]
                     (const StepEvent& ev,
-                     const ModelT& model) mutable -> StepVerdict
+                     const ModelType& model) mutable -> StepVerdict
     {
         if (report->fired) return StepVerdict::proceed;
 
@@ -200,9 +200,9 @@ struct Exceedance {
 ///                     DMCreateGlobalVector); not owned
 /// \param u_threshold  threshold on the nodal norm [L]
 /// \return the exceeding nodes and the threshold
-template <typename DomainT>
+template <typename DomainType>
 Exceedance find_exceedance(
-    const DomainT& domain, Vec u_global, double u_threshold)
+    const DomainType& domain, Vec u_global, double u_threshold)
 {
     Exceedance report;
     report.threshold = u_threshold;
@@ -264,11 +264,11 @@ Exceedance find_exceedance(
 ///
 /// \code
 /// auto [director, trigger] = fall_n::solve::pause_on_displacement<ModelA>(u_lim);
-/// coarse.step_to(t_end, director);
+/// coarse.step_until(t_end, director);
 /// if (trigger->fired) {
 ///     fall_n::solve::inject_dynamic_state(fine, coarse.solution(), coarse.velocity(),
 ///                                         trigger->time);
-///     fine.step_to(t_end);
+///     fine.step_until(t_end);
 /// }
 /// \endcode
 ///
@@ -279,8 +279,8 @@ Exceedance find_exceedance(
 /// \param v_global  global velocity vector [L/T], [rad/T] on the DM layout of the target; not owned
 /// \param t         time to start from [T]; 0 leaves the TS time of the target unchanged
 /// \pre the source and target models share the DM layout (not checked)
-template <typename DynamicAnalysisT>
-void inject_dynamic_state(DynamicAnalysisT& target,
+template <typename Analysis>
+void inject_dynamic_state(Analysis& target,
                            Vec u_global,
                            Vec v_global,
                            double t = 0.0)

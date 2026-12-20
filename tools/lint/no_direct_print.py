@@ -2,13 +2,13 @@
 """Check that the library does not print directly to the console.
 
 The headers under include/ report their diagnostics through fall_n::util::log
-(include/fall_n/util/Log.hh) and never write to the standard streams themselves. A direct
+(include/fall_n/util/log.hh) and never write to the standard streams themselves. A direct
 print is a use of std::cout, std::cerr, std::clog (and their wide forms), stdout or stderr,
 printf, puts, putchar, vprintf, the PETSc printing functions and standard-output viewers,
 or std::print / std::println whose first argument is a format string instead of a stream.
 
 Two places may print:
-- include/fall_n/util/Log.hh, whose default sink writes to std::cerr;
+- include/fall_n/util/log.hh, whose default sink writes to std::cerr;
 - the printing APIs listed in tools/lint/print_api.txt, functions whose purpose is to print
   and that take an std::ostream parameter. Inside the parameter list and the body of such a
   function the standard streams are allowed, typically as the default argument
@@ -28,7 +28,7 @@ import pathlib
 import re
 import sys
 
-ALLOWED_FILES = {"fall_n/util/Log.hh"}
+ALLOWED_FILES = {"fall_n/util/log.hh"}
 API_LIST = pathlib.PurePosixPath("tools/lint/print_api.txt")
 SUFFIXES = {".hh", ".h", ".hpp", ".hxx", ".ipp", ".tpp", ".inl"}
 

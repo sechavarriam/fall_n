@@ -112,7 +112,7 @@ public:
     /// Current solution u in the backend's global layout [L]: the last committed state or the
     /// state given to set_solution(). Owned by the solver.
     [[nodiscard]] Vec solution() const noexcept { return u_.get(); }
-    /// Iterate the last advance_to ended at: the committed solution after a converged step,
+    /// Iterate the last advance ended at: the committed solution after a converged step,
     /// the rejected iterate after a failed one [L]. Read it before any other call that changes
     /// the solver. Owned by the solver.
     [[nodiscard]] Vec last_iterate() const noexcept {
@@ -121,7 +121,7 @@ public:
     /// The backend the solver drives.
     [[nodiscard]] Backend& backend() noexcept { return backend_; }
 
-    /// Incremental energy Π(u) − Π(u_ref) of the last advance_to [F·L].
+    /// Incremental energy Π(u) − Π(u_ref) of the last advance [F·L].
     ///
     /// It is measured before the commit, with the material state still frozen, so it compares
     /// candidate branches of the same step. After a failed step it is the value at the rejected
@@ -140,7 +140,7 @@ public:
     /// \param p  control parameter of the step
     /// \return the report of the step, with shift = 0
     /// \throws petsc::Error when a PETSc call fails
-    ContinuationReport advance_to(double p)
+    ContinuationReport advance(double p)
     {
         FALL_N_PETSC_CHECK(VecCopy(u_.get(), uref_.get()));  // reference state
 
@@ -174,7 +174,7 @@ public:
     }
 
 private:
-    /// Minimizes from u_ at control p without committing anything; the body of advance_to().
+    /// Minimizes from u_ at control p without committing anything; the body of advance().
     ///
     /// A TAO object is created for the step and destroyed at its end. The step converges when
     /// ‖R(u)‖₂ ≤ accept_atol after TaoSolve, whatever TAO's stop reason (see the class
@@ -224,7 +224,7 @@ private:
     petsc::OwnedVec u_{}, uref_{}, R_{};
     petsc::OwnedMat H_{};                   ///< Hessian K_T
     double          last_energy_{0.0};      ///< see energy() [F·L]
-    bool            last_converged_{true};  // outcome of the last advance_to
+    bool            last_converged_{true};  // outcome of the last advance
 };
 
 /// Adds the incremental potential to solve::AnalysisAdapter by line quadrature of the residual.
@@ -239,13 +239,13 @@ private:
 /// without one (a nonsymmetric K_T) it is the work of R along the straight segment from u_ref
 /// to u. No material, element or Model change is needed.
 /// \tparam AnalysisT  as in AnalysisAdapter
-template <typename AnalysisT>
-class EnergyAdapter : public AnalysisAdapter<AnalysisT> {
+template <typename Analysis>
+class EnergyAdapter : public AnalysisAdapter<Analysis> {
 public:
     /// Binds the adapter to an analysis and allocates its three work vectors.
     /// \param analysis  analysis to drive; must outlive the adapter
-    explicit EnergyAdapter(AnalysisT& analysis)
-        : AnalysisAdapter<AnalysisT>(analysis)
+    explicit EnergyAdapter(Analysis& analysis)
+        : AnalysisAdapter<Analysis>(analysis)
     {
         du_ = this->make_vector();
         us_ = this->make_vector();

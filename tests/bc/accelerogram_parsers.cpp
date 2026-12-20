@@ -123,7 +123,7 @@ TEST_CASE("the K-NET reader turns gal into m/s^2 by default") {
 
 TEST_CASE("the COSMOS V2 reader returns the acceleration block") {
     REQUIRE(std::filesystem::exists(cosmos_file()));
-    const auto record = fall_n::bc::Accelerogram::from_cosmos_v2(cosmos_file(), 1.0);
+    const auto record = fall_n::bc::Accelerogram::from_cosmos(cosmos_file(), 1.0);
 
     CHECK(record.name() == "cosmos_sine");
     // The header line that counts the points without " AT dt" is passed over, and reading
@@ -139,7 +139,7 @@ TEST_CASE("the COSMOS V2 reader returns the acceleration block") {
     CHECK(record.pga_time() == doctest::Approx(0.05).epsilon(1e-15));
 
     // The default scale 0.01 turns cm/s^2 into m/s^2.
-    const auto metres = fall_n::bc::Accelerogram::from_cosmos_v2(cosmos_file());
+    const auto metres = fall_n::bc::Accelerogram::from_cosmos(cosmos_file());
     CHECK(worst_gap(metres, cosmos_sine, 0.01) <= 0.01 * cosmos_print * slack);
 }
 
@@ -154,7 +154,7 @@ TEST_CASE("from_auto picks the reader from the first line and scales by one") {
 
     // COSMOS V2 is told by "CORRECTED ACCELEROGRAM".
     const auto cosmos = fall_n::bc::Accelerogram::from_auto(cosmos_file());
-    const auto cosmos_unscaled = fall_n::bc::Accelerogram::from_cosmos_v2(cosmos_file(), 1.0);
+    const auto cosmos_unscaled = fall_n::bc::Accelerogram::from_cosmos(cosmos_file(), 1.0);
     CHECK(std::ranges::equal(cosmos.values(), cosmos_unscaled.values()));
 
     // Anything else is read as two columns.

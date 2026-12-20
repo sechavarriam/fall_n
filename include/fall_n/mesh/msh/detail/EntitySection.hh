@@ -5,7 +5,7 @@
 /// file, with its records msh::detail::EntityPoint (points) and msh::detail::BoundedEntity
 /// (curves, surfaces and volumes, which have a bounding box and bounding entities). Each record
 /// gives an entity tag and the physical tags of the physical groups that contain the entity;
-/// msh::GmshDomainBuilder uses them to name groups.
+/// msh::DomainBuilder uses them to name groups.
 
 #include <string>
 #include <fstream>
@@ -85,7 +85,7 @@ namespace fall_n::mesh::msh::detail {
         ///
         /// The bounding entities are one dimension lower than the entity: the points of a
         /// curve, the curves of a surface, the surfaces of a volume. bounds.size() ==
-        /// num_bounds. msh::GmshDomainBuilder does not read them.
+        /// num_bounds. msh::DomainBuilder does not read them.
         std::vector<int> bounds;
     };
 

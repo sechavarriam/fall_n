@@ -7,5 +7,5 @@
 #include <fall_n/bc/Pattern.hh>
 #include <fall_n/bc/Accelerogram.hh>
 #include <fall_n/bc/Cyclic.hh>
-#include <fall_n/bc/Selector.hh>
+#include <fall_n/bc/selector.hh>
 #include <fall_n/bc/traction.hh>

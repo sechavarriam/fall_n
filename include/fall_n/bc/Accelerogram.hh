@@ -38,7 +38,7 @@ namespace fall_n::bc {
 /// a record in g becomes m/s² with scale 9.81, and a record in cm/s² (gal) with scale 0.01.
 ///
 /// Every factory returns at least two samples, with one time per value. The readers that
-/// generate the times (from_single_column, from_knet, from_cosmos_v2) start at t = 0 with a
+/// generate the times (from_single_column, from_knet, from_cosmos) start at t = 0 with a
 /// constant step. from_file and from_vectors keep the given times, unchecked for order and
 /// spacing.
 ///
@@ -462,14 +462,14 @@ public:
     /// \return the record, named after the file stem, with dt = Δt
     /// \throws fall_n::Error of kind io if the file cannot be opened, and of kind input if no
     ///         line opens an acceleration block or if fewer than two samples are read
-    [[nodiscard]] static Accelerogram from_cosmos_v2(
+    [[nodiscard]] static Accelerogram from_cosmos(
         const std::filesystem::path& path,
         double scale = 0.01)          // default: cm/s² → m/s²
     {
         std::ifstream ifs(path);
         if (!ifs.is_open())
             throw Error{ErrorKind::io,
-                "fall_n::bc::Accelerogram::from_cosmos_v2: cannot open '" +
+                "fall_n::bc::Accelerogram::from_cosmos: cannot open '" +
                 path.string() + "'"};
 
         Accelerogram rec;
@@ -518,11 +518,11 @@ public:
 
         if (npts == 0)
             throw Error{ErrorKind::input,
-                "fall_n::bc::Accelerogram::from_cosmos_v2: could not find "
+                "fall_n::bc::Accelerogram::from_cosmos: could not find "
                 "accel data delimiter in '" + path.string() + "'"};
         if (dt <= 0.0)
             throw Error{ErrorKind::input,
-                "fall_n::bc::Accelerogram::from_cosmos_v2: could not parse dt "
+                "fall_n::bc::Accelerogram::from_cosmos: could not parse dt "
                 "from delimiter in '" + path.string() + "'"};
 
         rec.dt_ = dt;
@@ -548,7 +548,7 @@ public:
 
         if (rec.times_.size() < 2)
             throw Error{ErrorKind::input,
-                "fall_n::bc::Accelerogram::from_cosmos_v2: need ≥ 2 data points in '" +
+                "fall_n::bc::Accelerogram::from_cosmos: need ≥ 2 data points in '" +
                 path.string() + "'"};
 
         return rec;
@@ -558,9 +558,9 @@ public:
     /// Reads a record whose format is guessed from the first non-blank line of the file.
     ///
     /// A first line that contains "Origin Time" selects from_knet, one that contains
-    /// "CORRECTED ACCELEROGRAM" selects from_cosmos_v2, and any other line selects from_file.
+    /// "CORRECTED ACCELEROGRAM" selects from_cosmos, and any other line selects from_file.
     ///
-    /// The default scale is 1, unlike the default 0.01 of from_knet and from_cosmos_v2, so
+    /// The default scale is 1, unlike the default 0.01 of from_knet and from_cosmos, so
     /// from_auto(path) keeps K-NET values in gal and COSMOS values in the unit of the file.
     /// Pass the scale that suits the format of the file.
     ///
@@ -593,7 +593,7 @@ public:
 
         // COSMOS V2: the first header line contains "CORRECTED ACCELEROGRAM"
         if (first_line.find("CORRECTED ACCELEROGRAM") != std::string::npos)
-            return from_cosmos_v2(path, scale);
+            return from_cosmos(path, scale);
 
         // Default: two-column
         return from_file(path, scale);

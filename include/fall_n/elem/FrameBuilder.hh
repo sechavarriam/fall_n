@@ -47,8 +47,8 @@ namespace fall_n::elem {
 /// \tparam ShellMatPol  constitutive space of the shell materials, mat::Shell3D by default; it
 ///                      must be the one that ShellElemT takes
 template <
-    typename FrameElemT   = Beam<mat::Timoshenko3D, 3, kin::beam::Corotational>,
-    typename ShellElemT   = MITC4<mat::Shell3D>,
+    typename FrameElement   = Beam<mat::Timoshenko3D, 3, kin::beam::Corotational>,
+    typename ShellElement   = MITC4<mat::Shell3D>,
     typename FrameMatPol  = mat::Timoshenko3D,
     typename ShellMatPol  = mat::Shell3D>
 class FrameBuilder {
@@ -116,12 +116,12 @@ public:
             if (auto it = frame_materials_.find(group);
                 it != frame_materials_.end())
             {
-                elements.emplace_back(FrameElemT{&geom, it->second});
+                elements.emplace_back(FrameElement{&geom, it->second});
             }
             else if (auto jt = shell_materials_.find(group);
                      jt != shell_materials_.end())
             {
-                elements.emplace_back(ShellElemT{&geom, jt->second});
+                elements.emplace_back(ShellElement{&geom, jt->second});
                 if (shell_geometries)
                     shell_geometries->push_back(&geom);
             }

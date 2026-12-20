@@ -24,7 +24,7 @@ static constexpr std::size_t DIM  = 3;
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 static void create_unit_cube(fall_n::Domain<DIM>& D) {
-    D.preallocate_node_capacity(8);
+    D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
     D.add_node(2, 0.0, 1.0, 0.0);
@@ -203,7 +203,7 @@ TEST_CASE("nonlinear analysis step_n advances n increments") {
 }
 
 // =============================================================================
-//  NL step_to(p)
+//  NL step_until(p)
 // =============================================================================
 
 TEST_CASE("nonlinear analysis step_to advances to a control parameter") {
@@ -212,19 +212,19 @@ TEST_CASE("nonlinear analysis step_to advances to a control parameter") {
 
     nl.begin_incremental({.count = 10});  // dp = 0.1
 
-    auto verdict = nl.step_to(0.3);
+    auto verdict = nl.step_until(0.3);
     CHECK(verdict == fall_n::solve::StepVerdict::proceed);
     CHECK(nl.num_steps() == 3);
     CHECK(std::abs(nl.time() - 0.3) < 1e-12);
 
-    verdict = nl.step_to(1.0);
+    verdict = nl.step_until(1.0);
     CHECK(verdict == fall_n::solve::StepVerdict::proceed);
     CHECK(nl.num_steps() == 10);
     CHECK(std::abs(nl.time() - 1.0) < 1e-12);
 }
 
 // =============================================================================
-//  NL step_to + pause_at_times
+//  NL step_until + pause_at_times
 // =============================================================================
 
 TEST_CASE("nonlinear analysis pauses at requested times") {
@@ -236,23 +236,23 @@ TEST_CASE("nonlinear analysis pauses at requested times") {
     // Pause at p = 0.3 and p = 0.7
     auto dir = fall_n::solve::pause_at<ModelT>({0.3, 0.7});
 
-    auto verdict = nl.step_to(1.0, dir);
+    auto verdict = nl.step_until(1.0, dir);
     CHECK(verdict == fall_n::solve::StepVerdict::pause);
     CHECK(std::abs(nl.time() - 0.3) < 1e-12);
 
     // Resume
-    verdict = nl.step_to(1.0, dir);
+    verdict = nl.step_until(1.0, dir);
     CHECK(verdict == fall_n::solve::StepVerdict::pause);
     CHECK(std::abs(nl.time() - 0.7) < 1e-12);
 
     // Resume to completion
-    verdict = nl.step_to(1.0, dir);
+    verdict = nl.step_until(1.0, dir);
     CHECK(verdict == fall_n::solve::StepVerdict::proceed);
     CHECK(std::abs(nl.time() - 1.0) < 1e-12);
 }
 
 // =============================================================================
-//  NL step_to + pause_on (custom condition)
+//  NL step_until + pause_on (custom condition)
 // =============================================================================
 
 TEST_CASE("nonlinear analysis pauses on a custom condition") {
@@ -267,7 +267,7 @@ TEST_CASE("nonlinear analysis pauses on a custom condition") {
             return ev.step >= 4;
         });
 
-    auto verdict = nl.step_to(1.0, dir);
+    auto verdict = nl.step_until(1.0, dir);
     CHECK(verdict == fall_n::solve::StepVerdict::pause);
     CHECK(nl.num_steps() == 4);
 }
@@ -303,7 +303,7 @@ TEST_CASE("nonlinear analysis step_to clamps the target under a large increment"
     nl.begin_incremental({.count = 10});  // nominal dp = 0.1
     nl.set_time_step(0.25);
 
-    const auto verdict = nl.step_to(0.3);
+    const auto verdict = nl.step_until(0.3);
     CHECK(verdict == fall_n::solve::StepVerdict::proceed);
     // No overshoot of the requested target, in as many logical steps as needed.
     CHECK(std::abs(nl.time() - 0.3) < 1e-12);

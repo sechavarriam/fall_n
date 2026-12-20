@@ -16,12 +16,12 @@
 #include <fall_n/Element.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
-#include <fall_n/elem/Capabilities.hh>
+#include <fall_n/elem/capabilities.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mesh/box.hh>
-#include <fall_n/util/Log.hh>
+#include <fall_n/util/log.hh>
 
 namespace {
 

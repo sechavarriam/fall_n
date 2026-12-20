@@ -381,9 +381,9 @@ TEST_CASE("longitudinal bias reaches the prismatic mesh") {
     coord.build(spec);
 
     const auto& grid = coord.domains()[0].grid;
-    CHECK(grid.longitudinal_bias_location ==
+    CHECK(grid.bias_end ==
               fall_n::mesh::BiasEnd::both);
-    CHECK(std::abs(grid.longitudinal_bias_power - 2.0) < tol);
+    CHECK(std::abs(grid.bias_power - 2.0) < tol);
     // a linear 4-element mesh stores 5 longitudinal coordinates
     REQUIRE(grid.z_coordinates.size() == 5);
     // the spacing near both ends is refined relative to a uniform mesh

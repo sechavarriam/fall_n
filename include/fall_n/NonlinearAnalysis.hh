@@ -27,7 +27,7 @@
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
-#include <fall_n/util/Log.hh>
+#include <fall_n/util/log.hh>
 #include <fall_n/util/Timer.hh>
 #include <fall_n/util/parallel_for.hh>
 #include <fall_n/solve/Observer.hh>
@@ -65,7 +65,7 @@ namespace fall_n {
 /// PETSC_OPTIONS or in a .petscrc file (-snes_type, -snes_rtol, -ksp_type, -pc_type,
 /// -snes_linesearch_type, ...) wins over the primary profile. The later profiles are the
 /// fallbacks: each is written without the options on top, so a fallback attempt runs the
-/// method of its profile. A fallback resets what fall_n::apply_nonlinear_solve_profile
+/// method of its profile. A fallback resets what fall_n::write_profile
 /// writes: the SNES type, the SNES tolerances (atol, rtol, stol and the iteration cap; the
 /// evaluation cap when the profile gives one), the divergence tolerance, the KSP options
 /// prefix, type and four tolerances, the PC type, the line-search type when the profile
@@ -77,7 +77,7 @@ namespace fall_n {
 /// followed by the prefix of the profile.
 ///
 /// Use. solve() takes the whole load in one step from u = 0. The incremental path
-/// (begin_incremental, then step, step_to or step_n; or solve_incremental) advances p from 0
+/// (begin_incremental, then step, step_until or step_n; or solve_incremental) advances p from 0
 /// to 1 through a control law that models solve::Control (load control by default) and sets
 /// f_ext and the prescribed values for each p. A sub-increment whose profiles all fail is
 /// bisected up to max_bisections levels; with solve::AdaptiveSteps, a requested step is also cut
@@ -118,22 +118,22 @@ public:
     /// Element type stored by the model.
     using element_type = typename ModelType::element_type;
     /// Solver profile type, solve::Profile.
-    using NonlinearSolveProfile = solve::Profile;
+    using profile_type = solve::Profile;
     /// Predictor kind, solve::Predictor.
-    using IncrementPredictorKind = solve::Predictor;
+    using predictor_type = solve::Predictor;
     /// Predictor settings, solve::PredictorOptions.
-    using IncrementPredictorSettings = solve::PredictorOptions;
+    using predictor_options_type = solve::PredictorOptions;
 
 private:
 
     /// True when the element type offers the local kernel of the parallel assembly,
-    /// elem::LocalKernel.
+    /// elem::KernelEvaluating.
     ///
     /// The kernel is gather(u_local), which gives u_e, internal_force(u_e), which gives f_e,
     /// K_T(u_e), which gives K_e, and dofs(), the global indices. The assembly then evaluates
     /// the elements in parallel (util::parallel_for); otherwise it calls add_internal_force
     /// and add_K_T of each element, one after the other.
-    static constexpr bool has_local_kernel = elem::LocalKernel<element_type>;
+    static constexpr bool has_local_kernel = elem::KernelEvaluating<element_type>;
 
     ModelType* model_;          ///< model being solved; not owned, never null
     petsc::OwnedSNES snes_{};   ///< nonlinear solver, created by the constructor
@@ -157,7 +157,7 @@ public:
     /// It holds the interval, the work the step took, and the settings and outcome of its
     /// last attempt.
     ///
-    /// step(), step_to() and solve_incremental() reset it at the start of every requested step,
+    /// step(), step_until() and solve_incremental() reset it at the start of every requested step,
     /// solve() at its start, and accept() replaces it. After each attempt the SNES, line-search,
     /// KSP and PC types, the SNES tolerances and the KSP reason and iteration count are read
     /// back from PETSc, so they show what ran, the PETSc options included; the other
@@ -263,11 +263,11 @@ private:
     std::optional<solve::AdaptiveSteps> step_options_{};
     double        dt0_{0.0};           ///< increment set by begin_incremental, Δp₀ [-]
     int           easy_streak_{0};     ///< easy steps in a row
-    /// Persistent director of step_to and step_n; empty for none.
+    /// Persistent director of step_until and step_n; empty for none.
     solve::StepDirector<ModelType> director_{};
     /// Profiles in the order they are tried; empty selects the default list.
-    std::vector<NonlinearSolveProfile> profiles_{};
-    IncrementPredictorSettings predictor_{};  ///< predictor settings
+    std::vector<profile_type> profiles_{};
+    predictor_options_type predictor_{};  ///< predictor settings
     /// u_prior: the solution at the start of the last accepted sub-increment.
     petsc::OwnedVec u_prior_{};
     petsc::OwnedVec du_pred_{};  ///< work vector of the secant predictor, u_n − u_prior
@@ -305,7 +305,7 @@ public:
         int    max_bisections{0};  ///< bisection levels allowed per sub-increment
         bool   active{false};      ///< begin_incremental had run
         /// prior_displacement holds an accepted state.
-        bool   has_previous_converged_displacement{false};
+        bool   has_prior{false};
         StepReport prior_report{}; ///< report of the previous requested step
     };
 
@@ -447,7 +447,7 @@ private:
     ///         finite (a domain error), the KSP diverged or Δu is zero
     bool predict_tangent(
         Vec current_state,
-        const NonlinearSolveProfile& profile,
+        const profile_type& profile,
         bool primary)
     {
         if (!current_state) {
@@ -524,7 +524,7 @@ private:
     /// The guess is u_n or the prediction that predictor() selects (solve::Predictor).
     ///
     /// The secant prediction is u = u_n + s (u_n − u_prior) with
-    /// s = min(clamp((p_target − p_n)/(p_n − p_prior), 0, max_scale), max_relative_increment_norm)
+    /// s = min(clamp((p_target − p_n)/(p_n − p_prior), 0, max_scale), max_increment_ratio)
     /// [Crisfield1991_NLFEA_Vol1]. No prediction is made when the predictor is off or none;
     /// inside a bisection level with skip_bisection; for the secant kinds without secant
     /// history (secant_tangent then uses the tangent); for adaptive_secant after a step that
@@ -543,18 +543,18 @@ private:
                                     double p_current,
                                     double p_target,
                                     int bisection_level,
-                                    const NonlinearSolveProfile& profile,
+                                    const profile_type& profile,
                                     bool primary)
     {
         FALL_N_PETSC_CHECK(VecCopy(current_state, u_));
 
         if (!predictor_.enabled ||
-            predictor_.kind == IncrementPredictorKind::none) {
+            predictor_.kind == predictor_type::none) {
             return false;
         }
 
         if (predictor_.kind ==
-            IncrementPredictorKind::tangent) {
+            predictor_type::tangent) {
             if (predictor_.skip_bisection &&
                 bisection_level > 0) {
                 return false;
@@ -563,7 +563,7 @@ private:
         }
 
         if (predictor_.kind ==
-                IncrementPredictorKind::secant_tangent &&
+                predictor_type::secant_tangent &&
             !has_prior_) {
             if (predictor_.skip_bisection &&
                 bisection_level > 0) {
@@ -582,7 +582,7 @@ private:
         }
 
         if (predictor_.kind ==
-                IncrementPredictorKind::adaptive_secant &&
+                predictor_type::adaptive_secant &&
             predictor_.skip_cutback &&
             (prior_report_.num_failures > 0 ||
              prior_report_.bisection_depth > 0)) {
@@ -596,7 +596,7 @@ private:
         }
 
         if (predictor_.kind ==
-            IncrementPredictorKind::adaptive_secant)
+            predictor_type::adaptive_secant)
         {
             const auto n_substeps = std::max(
                 prior_report_.num_substeps,
@@ -617,7 +617,7 @@ private:
             scale,
             0.0,
             std::max(0.0, predictor_.max_scale));
-        scale = std::min(scale, predictor_.max_relative_increment_norm);
+        scale = std::min(scale, predictor_.max_increment_ratio);
 
         if (!(scale > 0.0)) {
             return false;
@@ -700,20 +700,20 @@ private:
     }
 
     /// Profiles to try: profiles_, or the default list when it is empty.
-    [[nodiscard]] const std::vector<NonlinearSolveProfile>&
+    [[nodiscard]] const std::vector<profile_type>&
     active_profiles() const noexcept
     {
         return solve::detail::active_profiles(profiles_);
     }
 
-    /// Writes a profile into the SNES (fall_n::apply_nonlinear_solve_profile) and, when it is
+    /// Writes a profile into the SNES (fall_n::write_profile) and, when it is
     /// the primary, the PETSc options on top of it (solve::detail::apply_user_options).
     ///
     /// \param profile  profile of the attempt
     /// \param primary  profile is the first of the list; a fallback gets no options on top
-    void apply_solve_profile_(const NonlinearSolveProfile& profile, bool primary)
+    void apply_solve_profile_(const profile_type& profile, bool primary)
     {
-        fall_n::apply_nonlinear_solve_profile(snes_.get(), profile);
+        write_profile(snes_.get(), profile);
         if (primary) {
             solve::detail::apply_user_options(snes_.get());
         }
@@ -729,9 +729,9 @@ private:
     /// \param profile     profile of the attempt
     /// \param reason      SNES reason at the end of the attempt
     /// \param norm        ‖R‖₂ at the end of the attempt, units of R
-    /// \param acceptance  verdict of assess_nonlinear_solve_attempt
+    /// \param acceptance  verdict of assess_attempt
     void record_attempt(
-        const NonlinearSolveProfile& profile,
+        const profile_type& profile,
         SNESConvergedReason reason,
         double norm,
         const solve::Acceptance& acceptance)
@@ -755,16 +755,16 @@ private:
         PetscReal snes_atol{0.0};
         PetscReal snes_rtol{0.0};
         PetscReal snes_stol{0.0};
-        PetscInt snes_max_iterations{0};
-        PetscInt snes_max_evaluations{0};
+        PetscInt snes_max_iter{0};
+        PetscInt snes_max_evals{0};
         FALL_N_PETSC_CHECK(SNESGetTolerances(snes_.get(), &snes_atol, &snes_rtol, &snes_stol,
-                                             &snes_max_iterations, &snes_max_evaluations));
+                                             &snes_max_iter, &snes_max_evals));
         diag.last_solver_snes_atol = static_cast<double>(snes_atol);
         diag.last_solver_snes_rtol = static_cast<double>(snes_rtol);
         diag.last_solver_snes_stol = static_cast<double>(snes_stol);
-        diag.last_solver_snes_max_iterations = static_cast<int>(snes_max_iterations);
+        diag.last_solver_snes_max_iterations = static_cast<int>(snes_max_iter);
         diag.last_solver_snes_max_function_evaluations =
-            static_cast<int>(snes_max_evaluations);
+            static_cast<int>(snes_max_evals);
 
         KSP ksp{nullptr};
         FALL_N_PETSC_CHECK(SNESGetKSP(snes_.get(), &ksp));
@@ -797,7 +797,7 @@ private:
         diag.last_solver_pc_asm_overlap =
             profile.linear_tuning.overlap;
         diag.last_solver_pc_asm_type =
-            profile.linear_tuning.pc_asm_type_enabled
+            profile.linear_tuning.use_asm_type
                 ? std::string{
                       solve::detail::asm_type_label(profile.linear_tuning.asm_type)}
                 : std::string{};
@@ -1138,7 +1138,7 @@ public:
         checkpoint.time_step = dt_;
         checkpoint.max_bisections = max_bisections_;
         checkpoint.active = active_;
-        checkpoint.has_previous_converged_displacement =
+        checkpoint.has_prior =
             has_prior_;
         checkpoint.prior_report =
             prior_report_;
@@ -1175,7 +1175,7 @@ public:
         max_bisections_ = checkpoint.max_bisections;
         active_ = checkpoint.active;
         has_prior_ =
-            checkpoint.has_previous_converged_displacement;
+            checkpoint.has_prior;
         prior_report_ =
             checkpoint.prior_report;
         u_prior_ = petsc::OwnedVec{};
@@ -1497,26 +1497,26 @@ public:
     /// The default is Newton with backtracking line search and a direct LU solve. The first
     /// profile is the primary, which the PETSc options override; the others are fallbacks,
     /// which they do not (see the class description).
-    void set_profiles(std::vector<NonlinearSolveProfile> profiles)
+    void set_profiles(std::vector<profile_type> profiles)
     {
         profiles_ = std::move(profiles);
     }
 
     /// Solver profiles as set; empty when the default list is in use.
-    [[nodiscard]] const std::vector<NonlinearSolveProfile>&
+    [[nodiscard]] const std::vector<profile_type>&
     profiles() const noexcept
     {
         return profiles_;
     }
 
     /// Sets the predictor of the incremental path (solve::PredictorOptions).
-    void set_predictor(IncrementPredictorSettings settings)
+    void set_predictor(predictor_options_type settings)
     {
         predictor_ = settings;
     }
 
     /// Predictor settings of the incremental path.
-    [[nodiscard]] const IncrementPredictorSettings&
+    [[nodiscard]] const predictor_options_type&
     predictor() const noexcept
     {
         return predictor_;
@@ -1563,7 +1563,7 @@ public:
             FALL_N_PETSC_CHECK(SNESGetConvergedReason(snes_, &reason));
             norm = residual_norm();
             acceptance =
-                fall_n::assess_nonlinear_solve_attempt(
+                assess_attempt(
                     profile, reason, norm);
             record_attempt(
                 profile, reason, norm, acceptance);
@@ -1689,7 +1689,7 @@ private:
     /// into the model for the failure callback; then u, the trial state and the control law
     /// return to p_current. With budget left, [p_current, p_target] is split at its midpoint
     /// and each half is advanced with one level less; a failed first half stops the recursion.
-    /// The halves already accepted stay committed; advance_to undoes them on failure.
+    /// The halves already accepted stay committed; advance undoes them on failure.
     ///
     /// \param p_current        start of the interval; the analysis is at this p [-]
     /// \param p_target         end of the interval [-]
@@ -1733,7 +1733,7 @@ private:
             FALL_N_PETSC_CHECK(SNESGetIterationNumber(snes_, &its));
             norm = residual_norm();
             const auto acceptance =
-                fall_n::assess_nonlinear_solve_attempt(
+                assess_attempt(
                     profile, reason, norm);
             record_attempt(
                 profile, reason, norm, acceptance);
@@ -2007,8 +2007,8 @@ public:
     /// \return StepVerdict::proceed when p_target was reached; the verdict of the director
     ///         when it returned pause or stop after a step; StepVerdict::stop when a step
     ///         failed, which also happens once p = 1 when p_target is above 1, or when Δp ≤ 0
-    solve::StepVerdict step_to(double p_target) {
-        return step_to(p_target, director_);
+    solve::StepVerdict step_until(double p_target) {
+        return step_until(p_target, director_);
     }
 
     /// Advances in requested steps of Δp until p reaches p_target, under the given director.
@@ -2019,12 +2019,12 @@ public:
     /// \param p_target  control parameter to reach [-]; the last step is shortened to it
     /// \param director  director evaluated after every step; empty for none
     /// \pre begin_incremental has run (checked by assert in debug builds only)
-    /// \return as step_to(double)
-    solve::StepVerdict step_to(double p_target,
+    /// \return as step_until(double)
+    solve::StepVerdict step_until(double p_target,
                                 const solve::StepDirector<ModelType>& director)
     {
         assert(active_ &&
-            "call begin_incremental() before step_to()");
+            "call begin_incremental() before step_until()");
 
         while (time_ < p_target - 1e-14) {
             const double step_target =
@@ -2110,7 +2110,7 @@ public:
     //  Runtime reconfiguration
     // =================================================================
 
-    /// Sets the persistent director of step_to(double) and step_n(int); empty for none.
+    /// Sets the persistent director of step_until(double) and step_n(int); empty for none.
     void set_director(solve::StepDirector<ModelType> dir) {
         director_ = std::move(dir);
     }

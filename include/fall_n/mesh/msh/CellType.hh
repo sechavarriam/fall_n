@@ -14,12 +14,12 @@ namespace fall_n::mesh::msh {
     /// (quadrilateral), tet (tetrahedron), hex (hexahedron), wedge (the six-node prism of the
     /// format and its second-order variants), pyramid and point. The node order of each type is
     /// the one of the MSH file format chapter of the Gmsh reference manual;
-    /// msh::GmshDomainBuilder permutes it into the node order of the fall_n cell it builds.
+    /// msh::DomainBuilder permutes it into the node order of the fall_n cell it builds.
     /// The values must stay equal to the codes of the format, so that
     /// static_cast<CellType>(block.elementType) names the cell type of an entity block.
     ///
     /// Known limitation: the codes above 19 (third- and higher-order cells) have no enumerator.
-    /// msh::GmshDomainBuilder builds only tet4, tet10, hex8, hex20 and hex27 volume cells and
+    /// msh::DomainBuilder builds only tet4, tet10, hex8, hex20 and hex27 volume cells and
     /// tri3, tri6, quad4, quad8 and quad9 boundary cells; it compares the elementType field
     /// with these integer codes directly.
     enum class CellType

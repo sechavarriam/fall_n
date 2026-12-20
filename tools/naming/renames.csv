@@ -4920,7 +4920,7 @@ rdy8:186,B8,member,physical_group,group,class:TrussElement,code,"NAME NEEDED (su
 rdy8:187,B8,member,has_physical_group,has_group,class:TrussElement,code,"NAME NEEDED (suggestion: Cell::has_group, B3 A2): TrussElement.hh:307-315; see the physical_group row",yes
 rdy8:188,B6b,member,sigma_o_max,peak_normal,class:GaussPointSnapshot,code,"author decision 2026-12-15 (naming-decisions-v8.csv, B6b: 'sigma_o_max tau_o_max in CrackRecord InternalFieldSnapshot the element snapshot and LocalCrackState -> peak_normal peak_shear'); the element snapshot is GaussPointSnapshot (FEM_Element.hh:67-68, filled at 306-307). Add only if the B6 audit did not",yes
 rdy8:189,B6b,member,tau_o_max,peak_shear,class:GaussPointSnapshot,code,"author decision 2026-12-15 (naming-decisions-v8.csv, B6b: 'sigma_o_max tau_o_max in CrackRecord InternalFieldSnapshot the element snapshot and LocalCrackState -> peak_normal peak_shear'); the element snapshot is GaussPointSnapshot (FEM_Element.hh:67-68, filled at 306-307). Add only if the B6 audit did not",yes
-rdy8:181+s,B8,member,state_vector,displacement,class:SingleBeamModel,code,"test double of the beam section displacement test; same protocol as rdy8:181 (StructuralVTMExporter calls state_vector on the model)",yes
+rdy8:181+s,B8,member,state_vector,displacement,class:SingleBeamModel,code,test double of the beam section displacement test; same protocol as rdy8:181 (StructuralVTMExporter calls state_vector on the model),yes
 xfem:163+1,B9,member,plane_id,plane,class:XFEMEnrichedCellIntegrationAudit,code,"ADD (FM3). The report's sequence_id has a row (xfem:164) and plane_id has none. It refers to a plane (not the report's own id), so 'plane' as for mat::CrackRecord (B6b mat-laws:374+1), not 'id' as in CrackPlane (xfem:18). Ask the author; 'id' also compiles.",yes
 xfem:230+1,B9,member,force_mn,force,class:BridgeResponse,code,ADD (FM3). Private struct of the bridge (Bridge:302) with the same field as BoundedSlipBridgeResponse (xfem:230); unit suffix leaves (N30).,yes
 xfem:231+1,B9,member,tangent_mn_per_m,tangent,class:BridgeResponse,code,ADD (FM3). Same field as BoundedSlipBridgeResponse (xfem:231); unit suffix leaves (N30).,yes
@@ -5702,3 +5702,124 @@ w13b-fe2b:284,W13b-fe2-p,local,target_is_concrete,concrete_target,file:include/f
 w13b-fe2b:285,W13b-fe2-p,local,audit,comparison,file:include/fall_n/fe2/history/Sample.hh,code,,yes
 w13b-fe2a:131+1,W13b-fe2-p,member,failed_step_fraction,last_step,class:AdaptiveRampSolveStats,code,"field of the same token as the local failed_step_fraction, which the file row renames",yes
 w13b-fe2a:132+1,W13b-fe2-p,member,failed_substep_index,failed_substep,class:AdaptiveRampSolveStats,code,"field of the same token as the local failed_substep_index, which the file row renames",yes
+w13b-core:5,W13b-core-1,member,add_faces_on_plane,add_plane_faces,class:Domain,comments,two overloads,yes
+w13b-core:7,W13b-core-1,member,preallocate_node_capacity,reserve_nodes,class:Domain,comments,,yes
+w13b-core:14.1,W13b-core-1,member,step_to,step_until,class:DynamicAnalysis,comments,solve::Steppable names it in its requires-expression; every class that declares it (test doubles included) is in the batch,yes
+w13b-core:14.2,W13b-core-1,member,step_to,step_until,class:NonlinearAnalysis,comments,solve::Steppable names it in its requires-expression; every class that declares it (test doubles included) is in the batch,yes
+w13b-core:14.3,W13b-core-1,member,step_to,step_until,class:FakeMixedControlSolver,comments,solve::Steppable names it in its requires-expression; every class that declares it (test doubles included) is in the batch,yes
+w13b-core:14.4,W13b-core-1,member,step_to,step_until,class:HarnessSolver,comments,solve::Steppable names it in its requires-expression; every class that declares it (test doubles included) is in the batch,yes
+w13b-core:14.5,W13b-core-1,member,step_to,step_until,class:MacroSolver,comments,solve::Steppable names it in its requires-expression; every class that declares it (test doubles included) is in the batch,yes
+w13b-core:14.6,W13b-core-1,member,step_to,step_until,class:RuntimeSolver,comments,solve::Steppable names it in its requires-expression; every class that declares it (test doubles included) is in the batch,yes
+w13b-core:14.7,W13b-core-1,member,step_to,step_until,class:Solver,comments,solve::Steppable names it in its requires-expression; every class that declares it (test doubles included) is in the batch,yes
+w13b-core:15,W13b-core-1,member,set_observer_notifications,set_notifications,class:DynamicAnalysis,comments,fe2::Analysis calls it on its macro solver,yes
+w13b-core:19,W13b-core-1,member,setup_ksp,setup_solver,class:LinearAnalysis,code,,yes
+w13b-core:20,W13b-core-1,tparam,MaterialPolicy,Space,file:include/fall_n/Material.hh,code,D24; the member alias MaterialPolicy of the instances is gone (they are read through space_type),yes
+w13b-core:30,W13b-core-1,tparam,ConstitutiveIntegratorT,UpdatePolicy,file:include/fall_n/Material.hh,code,D24 rule 1,yes
+w13b-core:35,W13b-core-1,tparam,ElementContainerT,Container,file:include/fall_n/Model.hh,code,,yes
+w13b-core:38,W13b-core-1,member,NonlinearSolveProfile,profile_type,class:NonlinearAnalysis,code,,yes
+w13b-core:39,W13b-core-1,member,IncrementPredictorKind,predictor_type,class:NonlinearAnalysis,code,,yes
+w13b-core:40,W13b-core-1,member,IncrementPredictorSettings,predictor_options_type,class:NonlinearAnalysis,code,22 characters: the two words of solve::PredictorOptions plus _type,yes
+w13b-core:67,W13b-core-1,member,has_previous_converged_displacement,has_prior,class:Checkpoint,comments,,yes
+w13b-core:77,W13b-core-1,member,from_cosmos_v2,from_cosmos,class:Accelerogram,comments,,yes
+w13b-core:79.1,W13b-core-1,tparam,NodeT,NodeType,file:include/fall_n/bc/Pattern.hh,code,root noun Node,yes
+w13b-core:79.2,W13b-core-1,tparam,NodeT,NodeType,file:include/fall_n/bc/selector.hh,code,root noun Node,yes
+w13b-core:80,W13b-core-1,tparam,ModelT,ModelType,file:include/fall_n/bc/Pattern.hh,code,root noun Model,yes
+w13b-core:82,W13b-core-1,function,select_and,fall_n::bc::select_both,fall_n::bc,comments,,yes
+w13b-core:83.1,W13b-core-1,tparam,BeamPolicy,Space,file:include/fall_n/elem/Beam.hh,code,D24 rule 6,yes
+w13b-core:83.2,W13b-core-1,tparam,BeamPolicy,Space,file:include/fall_n/elem/TimoshenkoBeam.hh,code,D24 rule 6,yes
+w13b-core:90,W13b-core-1,concept,LocalForce,fall_n::elem::ForceEvaluating,fall_n::elem,comments,local is reserved for fe2,yes
+w13b-core:91,W13b-core-1,concept,LocalTangent,fall_n::elem::TangentEvaluating,fall_n::elem,comments,local is reserved for fe2,yes
+w13b-core:92,W13b-core-1,concept,LocalKernel,fall_n::elem::KernelEvaluating,fall_n::elem,comments,local is reserved for fe2,yes
+w13b-core:96,W13b-core-1,member,get_current_state,dof_values,class:Continuum,comments,N9,yes
+w13b-core:97,W13b-core-1,tparam,FrameElemT,FrameElement,file:include/fall_n/elem/FrameBuilder.hh,code,,yes
+w13b-core:98,W13b-core-1,tparam,ShellElemT,ShellElement,file:include/fall_n/elem/FrameBuilder.hh,code,,yes
+w13b-core:100.1,W13b-core-1,tparam,MaterialPolicy,Space,file:include/fall_n/elem/MaterialPoint.hh,code,D24 rule 6,yes
+w13b-core:100.2,W13b-core-1,tparam,MaterialPolicy,Space,file:include/fall_n/elem/MaterialSection.hh,code,D24 rule 6,yes
+w13b-core:104,W13b-core-1,tparam,ShellPolicy,Space,file:include/fall_n/elem/Shell.hh,code,D24 rule 6,yes
+w13b-core:119,W13b-core-1,alias,defaultWeightContainer,fall_n::gauss::WeightStorage,fall_n::gauss,comments,,yes
+w13b-core:120,W13b-core-1,alias,defaultPointsContainer,fall_n::gauss::PointStorage,fall_n::gauss,comments,,yes
+w13b-core:139,W13b-core-1,type,KinematicFormulationTraits,fall_n::kin::FormulationTraits,fall_n::kin,comments,specializations in five headers,yes
+w13b-core:140,W13b-core-1,member,virtual_work_compatibility,compatibility,class:KinematicFormulationTraits,code,,yes
+w13b-core:142,W13b-core-1,member,assembly_configuration,work_configuration,class:Measures,code,,yes
+w13b-core:142+1,W13b-core-1,member,assembly_configuration,work_configuration,class:KinematicFormulationTraits,code,"the traits constant that Measures copies follows the field, as the row's note says; kin::Formulation names it in its requires-expression",yes
+w13b-core:143,W13b-core-1,member,strain_measure_configuration,strain_configuration,class:Measures,comments,clash checked: MeasurePair has a field strain_configuration with the same meaning,yes
+w13b-core:144,W13b-core-1,member,stress_measure_configuration,stress_configuration,class:Measures,comments,clash checked: MeasurePair has a field stress_configuration with the same meaning,yes
+w13b-core:145,W13b-core-1,member,virtual_work_compatibility,compatibility,class:Measures,code,,yes
+w13b-core:146,W13b-core-1,member,has_work_conjugate_measure_pair,has_conjugate_pair,class:Measures,comments,,yes
+w13b-core:147,W13b-core-1,member,has_exact_virtual_work_semantics,has_exact_work,class:Measures,comments,,yes
+w13b-core:148,W13b-core-1,enum,KinematicDescriptionKind,fall_n::kin::DescriptionKind,fall_n::kin,comments,,yes
+w13b-core:149,W13b-core-1,enum,VirtualWorkCompatibilityKind,fall_n::kin::CompatibilityKind,fall_n::kin,comments,,yes
+w13b-core:150,W13b-core-1,enumerator,linearized_equivalent,linear_limit,enum:VirtualWorkCompatibilityKind,code,,yes
+w13b-core:151,W13b-core-1,enumerator,unaudited_placeholder,unverified,enum:VirtualWorkCompatibilityKind,code,,yes
+w13b-core:155,W13b-core-1,member,DomainPointT,domain_point_type,class:PlacementMap,code,,yes
+w13b-core:156,W13b-core-1,member,ImagePointT,image_point_type,class:PlacementMap,code,,yes
+w13b-core:157.1,W13b-core-1,member,is_orientation_preserving,has_positive_jacobian,class:PlacementMap,comments,,yes
+w13b-core:157.2,W13b-core-1,member,is_orientation_preserving,has_positive_jacobian,class:MotionSnapshot,comments,,yes
+w13b-core:158,W13b-core-1,type,ConjugateMeasureSemantics,fall_n::kin::MeasurePair,fall_n::kin,comments,,yes
+w13b-core:159,W13b-core-1,member,integration_configuration,work_configuration,class:VirtualWorkSemantics,code,,yes
+w13b-core:160,W13b-core-1,member,has_work_conjugate_pair,has_conjugate_pair,class:VirtualWorkSemantics,comments,,yes
+w13b-core:161,W13b-core-1,function,canonical_conjugate_pair,fall_n::kin::make_conjugate_pair,fall_n::kin,comments,,yes
+w13b-core:162,W13b-core-1,function,canonical_virtual_work_semantics,fall_n::kin::make_work_semantics,fall_n::kin,comments,,yes
+w13b-core:163,W13b-core-1,member,assemble_spatial_from_gradients,assemble_spatial,class:UpdatedLagrangian,comments,,yes
+w13b-core:164.1,W13b-core-1,tparam,Vector,VectorType,file:include/fall_n/kin/beam/Corotational.hh,code,N24,yes
+w13b-core:164.2,W13b-core-1,tparam,Vector,VectorType,file:include/fall_n/kin/beam/SmallRotation.hh,code,N24,yes
+w13b-core:165.1,W13b-core-1,tparam,Matrix,MatrixType,file:include/fall_n/kin/beam/Corotational.hh,code,N24,yes
+w13b-core:165.2,W13b-core-1,tparam,Matrix,MatrixType,file:include/fall_n/kin/beam/SmallRotation.hh,code,N24,yes
+w13b-core:167,W13b-core-1,tparam,SparseMatrixT,Sparse,file:include/fall_n/math/SchurWorkspace.hh,code,,yes
+w13b-core:176.1,W13b-core-1,member,longitudinal_bias_power,bias_power,class:BoxGrid,comments,"clash checked: fe2 LocalSpec, PatchSpec and XfemPatch already call the same quantity bias_power",yes
+w13b-core:176.2,W13b-core-1,member,longitudinal_bias_power,bias_power,class:BoxSpec,comments,"clash checked: fe2 LocalSpec, PatchSpec and XfemPatch already call the same quantity bias_power",yes
+w13b-core:177.1,W13b-core-1,member,longitudinal_bias_location,bias_end,class:BoxGrid,comments,"clash checked: fe2 LocalSpec, PatchSpec and XfemPatch already call it bias_end",yes
+w13b-core:177.2,W13b-core-1,member,longitudinal_bias_location,bias_end,class:BoxSpec,comments,"clash checked: fe2 LocalSpec, PatchSpec and XfemPatch already call it bias_end",yes
+w13b-core:178,W13b-core-1,type,GmshDomainBuilder,fall_n::mesh::msh::DomainBuilder,fall_n::mesh::msh,comments,names the header msh/DomainBuilder.hh,yes
+w13b-core:191,W13b-core-1,member,print_summary,print_table,class:DirectorResult,comments,,yes
+w13b-core:268,W13b-core-1,member,print_summary,print_table,class:Timer,comments,two overloads,yes
+w13b-core:199.1,W13b-core-1,tparam,ModelT,ModelType,file:include/fall_n/solve/Control.hh,code,root noun Model,yes
+w13b-core:199.2,W13b-core-1,tparam,ModelT,ModelType,file:include/fall_n/solve/Observer.hh,code,root noun Model,yes
+w13b-core:199.3,W13b-core-1,tparam,ModelT,ModelType,file:include/fall_n/solve/StepDirector.hh,code,root noun Model,yes
+w13b-core:199.4,W13b-core-1,tparam,ModelT,ModelType,file:include/fall_n/solve/Trigger.hh,code,root noun Model,yes
+w13b-core:205,W13b-core-1,tparam,ModelT,ModelType,file:include/fall_n/solve/FailureCriterion.hh,code,root noun Model,yes
+w13b-core:200,W13b-core-1,member,f_ref_norm_sq,f_ref_sq,class:ArcLengthControl,code,,yes
+w13b-core:206.1,W13b-core-1,member,advance_to,advance,class:EnergyMinimizer,comments,fe2::ContinuumLocal calls it,yes
+w13b-core:206.2,W13b-core-1,member,advance_to,advance,class:RegularizedNewton,comments,fe2::ContinuumLocal calls it,yes
+w13b-core:207.1,W13b-core-1,tparam,AnalysisT,Analysis,file:include/fall_n/solve/EnergyMinimizer.hh,code,,yes
+w13b-core:207.2,W13b-core-1,tparam,AnalysisT,Analysis,file:include/fall_n/solve/RegularizedNewton.hh,code,,yes
+w13b-core:256,W13b-core-1,tparam,AnalysisT,Analysis,file:include/fall_n/solve/bordered/linearize.hh,code,,yes
+w13b-core:208,W13b-core-1,tparam,ObsT,Derived,file:include/fall_n/solve/Observer.hh,code,,yes
+w13b-core:211,W13b-core-1,member,max_relative_increment_norm,max_increment_ratio,class:PredictorOptions,comments,,yes
+w13b-core:215,W13b-core-1,member,PetscLinearSolverTuning,LinearTuning,class:Profile,comments,"nested type of Profile, named after its field linear_tuning",yes
+w13b-core:216,W13b-core-1,member,pc_asm_type_enabled,use_asm_type,class:PetscLinearSolverTuning,comments,,yes
+w13b-core:220,W13b-core-1,member,resolved_snes_type,resolved_method,class:Profile,comments,,yes
+w13b-core:221,W13b-core-1,function,profile_uses_factor_preconditioner,fall_n::has_factorization,fall_n,comments,,yes
+w13b-core:222,W13b-core-1,function,resolve_small_residual_acceptance_threshold,fall_n::acceptance_limit,fall_n,comments,,yes
+w13b-core:223,W13b-core-1,function,assess_nonlinear_solve_attempt,fall_n::assess_attempt,fall_n,comments,,yes
+w13b-core:224,W13b-core-1,function,make_newton_backtracking_profile,fall_n::make_newton_backtracking,fall_n,comments,,yes
+w13b-core:225,W13b-core-1,function,make_newton_basic_profile,fall_n::make_newton_basic,fall_n,comments,,yes
+w13b-core:226,W13b-core-1,function,make_newton_l2_profile,fall_n::make_newton_l2,fall_n,comments,,yes
+w13b-core:227,W13b-core-1,function,make_newton_l2_gmres_asm_profile,fall_n::make_newton_asm,fall_n,comments,,yes
+w13b-core:234,W13b-core-1,function,canonical_default_nonlinear_solve_profiles,fall_n::default_profiles,fall_n,comments,,yes
+w13b-core:235,W13b-core-1,function,apply_nonlinear_solve_profile,fall_n::write_profile,fall_n,comments,overload set with the KSP row: SNES and KSP are distinct handle types,yes
+w13b-core:236,W13b-core-1,function,apply_linear_solver_profile,fall_n::write_profile,fall_n,comments,overload of the SNES row,yes
+w13b-core:238,W13b-core-1,tparam,DomainT,DomainType,file:include/fall_n/solve/Trigger.hh,code,root noun Domain,yes
+w13b-core:239,W13b-core-1,tparam,DynamicAnalysisT,Analysis,file:include/fall_n/solve/Trigger.hh,code,,yes
+w13b-core:240,W13b-core-1,type,MixedControlArcLengthScales,fall_n::solve::ObservableScales,fall_n::solve,comments,,yes
+w13b-core:241,W13b-core-1,type,MixedControlArcLengthWeights,fall_n::solve::ObservableWeights,fall_n::solve,comments,,yes
+w13b-core:245,W13b-core-1,member,rejected_by_arc_length,norm_rejected,class:AdaptiveRecord,comments,,yes
+w13b-core:247,W13b-core-1,tparam,AcceptedStepCallbackT,Callback,file:include/fall_n/solve/adapt_steps.hh,code,,yes
+w13b-core:248,W13b-core-1,tparam,SamplerT,Sampler,file:include/fall_n/solve/adapt_steps.hh,code,,yes
+w13b-core:249,W13b-core-1,tparam,SolverT,Solver,file:include/fall_n/solve/adapt_steps.hh,code,,yes
+w13b-core:254,W13b-core-1,member,use_central_difference,central,class:FdOptions,comments,,yes
+w13b-core:257,W13b-core-1,member,max_line_search_cutbacks,max_cuts,class:NewtonOptions,comments,vocabulary max_cuts,yes
+w13b-core:258,W13b-core-1,member,accept_best_line_search_trial,accept_best,class:NewtonOptions,comments,,yes
+w13b-core:259,W13b-core-1,member,augmented_system_allocations,num_allocations,class:NewtonReport,comments,,yes
+w13b-core:262,W13b-core-1,tparam,EvaluatorT,Evaluator,file:include/fall_n/solve/bordered/newton.hh,code,,yes
+w13b-core:late-1,W13b-core-1,local,snes_max_iterations,snes_max_iter,file:include/fall_n/NonlinearAnalysis.hh,code,"step 10 local, LEN",yes
+w13b-core:late-2,W13b-core-1,local,snes_max_evaluations,snes_max_evals,file:include/fall_n/NonlinearAnalysis.hh,code,"step 10 local, LEN",yes
+w13b-core:late-3,W13b-core-1,type,AsmSubdomainSettings,fall_n::solve::detail::AsmSubdomainOptions,fall_n::solve::detail,comments,fd89b286; settings left the vocabulary (Options),yes
+w13b-core:late-4,W13b-core-1,constant,asm_settings_name,fall_n::solve::detail::asm_options_name,fall_n::solve::detail,comments,fd89b286; its string value does not change,yes
+w13b-core:late-5,W13b-core-1,function,destroy_asm_settings,fall_n::solve::detail::destroy_asm_options,fall_n::solve::detail,comments,fd89b286,yes
+w13b-core:late-6,W13b-core-1,function,asm_settings,fall_n::solve::detail::asm_options,fall_n::solve::detail,comments,fd89b286,yes
+w13b-core:late-7,W13b-core-1,local,settings,options,file:include/fall_n/solve/Profile.hh,code,fd89b286 local,yes
+w13b-core:late-8,W13b-core-1,local,subdomain_settings,has_subdomain,file:include/fall_n/solve/Profile.hh,code,"fd89b286 local, a flag",yes
+w13b-core:18.1,W13b-core-1,local,Element,SolidElement,file:tests/kin/finite_strain.cpp,code,test alias; frees Element for fall_n::Element,yes
+w13b-core:18.2,W13b-core-1,local,Element,BeamElement,file:examples/rc_column_cyclic/main.cpp,code,example alias under using namespace fall_n; frees Element for fall_n::Element,yes
+w13b-core:18.3,W13b-core-1,local,Element,Chord,file:tests/kin/beam_corotational.cpp,code,test struct; frees Element for fall_n::Element,yes

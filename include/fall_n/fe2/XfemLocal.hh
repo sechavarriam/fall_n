@@ -27,7 +27,7 @@
 #include <fall_n/fe2/SolveReport.hh>
 #include <fall_n/fe2/XfemPatch.hh>
 #include <fall_n/solve/Steppable.hh>
-#include <fall_n/util/Log.hh>
+#include <fall_n/util/log.hh>
 
 namespace fall_n::fe2 {
 

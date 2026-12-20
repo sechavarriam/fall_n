@@ -128,7 +128,7 @@ TEST_CASE("boundary from a plane uses the vertex binding") {
 
     domain.bind_points();
     CHECK(!domain.is_built());
-    domain.add_faces_on_plane("left", 0, 0.0);
+    domain.add_plane_faces("left", 0, 0.0);
     CHECK(!domain.is_built());
 
     CHECK(domain.has_faces("left"));
@@ -160,7 +160,7 @@ TEST_CASE("boundary from a plane builds the vertex index it reads") {
         fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
 
     // No geometry link before: the boundary is the first reader of the index.
-    domain.add_faces_on_plane("bottom", 1, 0.0);
+    domain.add_plane_faces("bottom", 1, 0.0);
 
     const auto edges = domain.faces("bottom");
     REQUIRE(edges.size() == 1);

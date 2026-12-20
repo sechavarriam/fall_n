@@ -24,7 +24,7 @@ analysis/ComputationalValidationReadinessCatalog.hh,-,-,leaves
 analysis/ComputationalVariationalSliceAudit.hh,-,-,leaves
 analysis/ComputationalVariationalSliceCatalog.hh,-,-,leaves
 analysis/CouplingStrategy.hh,fe2/Relaxation.hh,fe2,public
-analysis/DamageCriterion.hh,solve/DemandCriterion.hh,solve,public
+analysis/DamageCriterion.hh,solve/FailureCriterion.hh,solve,public
 analysis/Damping.hh,solve/Damping.hh,solve,public
 analysis/DynamicAnalysis.hh,DynamicAnalysis.hh,solve,public
 analysis/FiberHysteresisRecorder.hh,io/FiberRecorder.hh,io,public
@@ -89,7 +89,7 @@ elements/Node.hh,Node.hh,mesh,public
 elements/ShellElement.hh,elem/detail/ShellElement.hh,elem,detail
 elements/ShellKinematicPolicy.hh,"kin/shell/{Formulation,SmallRotation,Corotational}.hh",kin,public
 elements/StructuralElement.hh,Element.hh,elem,merge
-elements/StructuralMassPolicy.hh,elem/Mass.hh,elem,public
+elements/StructuralMassPolicy.hh,elem/Lumping.hh,elem,public
 elements/SurfaceLoad.hh,bc/traction.hh,bc,public
 elements/TimoshenkoBeamN.hh,elem/TimoshenkoBeam.hh,elem,public
 elements/TrussElement.hh,elem/Truss.hh,elem,public
@@ -198,7 +198,7 @@ model/MaterialPoint.hh,elem/MaterialPoint.hh,elem,public
 model/Model.hh,Model.hh,model,public
 model/ModelCheckpoint.hh,Model.hh,model,merge
 model/ModelState.hh,Model.hh,model,public
-model/NodeSelector.hh,bc/Selector.hh,bc,public
+model/NodeSelector.hh,bc/selector.hh,bc,public
 model/PrismaticDomainBuilder.hh,mesh/box.hh,mesh,public
 model/ReinforcedDomainBuilder.hh,rc/reinforced_box.hh,rc,public
 model/StructuralModelBuilder.hh,elem/FrameBuilder.hh,elem,public

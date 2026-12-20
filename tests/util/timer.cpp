@@ -34,7 +34,7 @@ static constexpr double rho_density = 1.0;
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 static void create_unit_cube(fall_n::Domain<DIM>& D) {
-    D.preallocate_node_capacity(8);
+    D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
     D.add_node(2, 0.0, 1.0, 0.0);
@@ -145,7 +145,7 @@ TEST_CASE("analysis timer tracks named phases") {
 
     // The summary goes to the given stream and lists every section and the total.
     std::ostringstream summary;
-    timer.print_summary(summary);
+    timer.print_table(summary);
     CHECK(summary.str().find("assembly") != std::string::npos);
     CHECK(summary.str().find("TOTAL") != std::string::npos);
 
@@ -241,7 +241,7 @@ TEST_CASE("linear analysis records its timer phases") {
     M.setup();
 
     // Apply a traction
-    D.add_faces_on_plane("LoadX1", 0, 1.0);
+    D.add_plane_faces("LoadX1", 0, 1.0);
     M.apply_surface_traction("LoadX1", 10.0, 0.0, 0.0);
 
     fall_n::LinearAnalysis lin{M};
@@ -273,7 +273,7 @@ TEST_CASE("nonlinear analysis records its timer phases") {
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
-    D.add_faces_on_plane("LoadX1", 0, 1.0);
+    D.add_plane_faces("LoadX1", 0, 1.0);
     M.apply_surface_traction("LoadX1", 10.0, 0.0, 0.0);
 
     fall_n::NonlinearAnalysis nl{M};

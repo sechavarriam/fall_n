@@ -18,8 +18,8 @@
 #include <Eigen/Core>
 
 #include <fall_n/FiniteElement.hh>
-#include <fall_n/elem/Capabilities.hh>
-#include <fall_n/elem/Mass.hh>
+#include <fall_n/elem/capabilities.hh>
+#include <fall_n/elem/Lumping.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/elem/PointRecord.hh>
 #include <typeinfo>
@@ -176,7 +176,7 @@ class FEM_Element {
     /// Implementation of Interface for one element type T: holds the element by value and
     /// forwards every call to it.
     ///
-    /// For an optional member, the concept of elem/Capabilities.hh that names it tests whether
+    /// For an optional member, the concept of elem/capabilities.hh that names it tests whether
     /// T provides it, and the default of Interface applies otherwise. field_snapshots and point_snapshots are built
     /// here from T::material_points() when T has it.
     ///
@@ -225,7 +225,7 @@ class FEM_Element {
         /// Forwards to T::internal_force when T has it; empty otherwise.
         Eigen::VectorXd
         internal_force(const Eigen::VectorXd& u_e) override {
-            if constexpr (LocalForce<T>)
+            if constexpr (ForceEvaluating<T>)
                 return element_.internal_force(u_e);
             else
                 return {};
@@ -233,7 +233,7 @@ class FEM_Element {
         /// Forwards to T::K_T when T has it; empty otherwise.
         Eigen::MatrixXd
         K_T(const Eigen::VectorXd& u_e) override {
-            if constexpr (LocalTangent<T>)
+            if constexpr (TangentEvaluating<T>)
                 return element_.K_T(u_e);
             else
                 return {};
@@ -552,8 +552,8 @@ static_assert(FiniteElement<FEM_Element>,
     "FEM_Element must satisfy the FiniteElement concept");
 
 // The handle offers every optional member it forwards, so callers never probe it.
-static_assert(LocalKernel<FEM_Element>);
-static_assert(Gathering<FEM_Element> && LocalForce<FEM_Element> && LocalTangent<FEM_Element>
+static_assert(KernelEvaluating<FEM_Element>);
+static_assert(Gathering<FEM_Element> && ForceEvaluating<FEM_Element> && TangentEvaluating<FEM_Element>
               && DofIndexed<FEM_Element>);
 static_assert(Inertial<const FEM_Element> && DensitySettable<FEM_Element>
               && MassAssembling<FEM_Element>);
@@ -708,13 +708,13 @@ class StructuralElement {
         }
         /// Forwards to T::internal_force when T has it; empty otherwise.
         Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) override {
-            if constexpr (LocalForce<T>)
+            if constexpr (ForceEvaluating<T>)
                 return element_.internal_force(u_e);
             else return {};
         }
         /// Forwards to T::K_T when T has it; empty otherwise.
         Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) override {
-            if constexpr (LocalTangent<T>)
+            if constexpr (TangentEvaluating<T>)
                 return element_.K_T(u_e);
             else return {};
         }
@@ -907,9 +907,9 @@ static_assert(FiniteElement<StructuralElement>,
     "StructuralElement must satisfy the FiniteElement concept");
 
 // The handle offers every optional member it forwards, so callers never probe it.
-static_assert(LocalKernel<StructuralElement>);
-static_assert(Gathering<const StructuralElement> && LocalForce<StructuralElement>
-              && LocalTangent<StructuralElement> && DofIndexed<StructuralElement>);
+static_assert(KernelEvaluating<StructuralElement>);
+static_assert(Gathering<const StructuralElement> && ForceEvaluating<StructuralElement>
+              && TangentEvaluating<StructuralElement> && DofIndexed<StructuralElement>);
 static_assert(Inertial<const StructuralElement> && DensitySettable<StructuralElement>
               && MassAssembling<StructuralElement>);
 static_assert(LumpingSettable<StructuralElement> && LumpingReadable<const StructuralElement>);

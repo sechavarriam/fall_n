@@ -53,11 +53,11 @@ TEST_CASE("constitutive kinematics for small strain") {
     CHECK(kin.strain_measure == fall_n::kin::StrainMeasure::infinitesimal);
     CHECK(kin.stress_measure == fall_n::kin::StressMeasure::cauchy);
     CHECK(kin.kind == fall_n::kin::FormulationKind::small_strain);
-    CHECK(kin.description_kind == fall_n::kin::KinematicDescriptionKind::linearized);
-    CHECK(kin.assembly_configuration == fall_n::kin::ConfigurationKind::reference);
-    CHECK(kin.has_work_conjugate_measure_pair());
-    CHECK(kin.virtual_work_compatibility == fall_n::kin::VirtualWorkCompatibilityKind::linearized_equivalent);
-    CHECK(!kin.has_exact_virtual_work_semantics());
+    CHECK(kin.description_kind == fall_n::kin::DescriptionKind::linearized);
+    CHECK(kin.work_configuration == fall_n::kin::ConfigurationKind::reference);
+    CHECK(kin.has_conjugate_pair());
+    CHECK(kin.compatibility == fall_n::kin::CompatibilityKind::linear_limit);
+    CHECK(!kin.has_exact_work());
     CHECK(max_abs_diff(kin.active_strain_voigt(), gp.strain) < 1e-14);
     CHECK(max_abs_diff(kin.infinitesimal.voigt_engineering(), gp.strain) < 1e-14);
     CHECK(max_abs_diff(kin.green_lagrange.voigt_engineering(), gp.strain) < 1e-14);
@@ -80,11 +80,11 @@ TEST_CASE("constitutive kinematics for total Lagrangian") {
     CHECK(kin.strain_measure == fall_n::kin::StrainMeasure::green_lagrange);
     CHECK(kin.stress_measure == fall_n::kin::StressMeasure::second_piola);
     CHECK(kin.kind == fall_n::kin::FormulationKind::total);
-    CHECK(kin.description_kind == fall_n::kin::KinematicDescriptionKind::material);
-    CHECK((kin.strain_measure_configuration == fall_n::kin::ConfigurationKind::reference &&
-        kin.stress_measure_configuration == fall_n::kin::ConfigurationKind::reference));
-    CHECK(kin.has_work_conjugate_measure_pair());
-    CHECK(kin.has_exact_virtual_work_semantics());
+    CHECK(kin.description_kind == fall_n::kin::DescriptionKind::material);
+    CHECK((kin.strain_configuration == fall_n::kin::ConfigurationKind::reference &&
+        kin.stress_configuration == fall_n::kin::ConfigurationKind::reference));
+    CHECK(kin.has_conjugate_pair());
+    CHECK(kin.has_exact_work());
     CHECK(max_abs_diff(kin.green_lagrange.voigt_engineering(), E.voigt_engineering()) < 1e-14);
     CHECK(max_abs_diff(kin.active_strain_voigt(), E.voigt_engineering()) < 1e-14);
     CHECK(approx(kin.detF, F.determinant(), 1e-14));
@@ -108,11 +108,11 @@ TEST_CASE("constitutive kinematics for updated Lagrangian") {
     CHECK(kin.strain_measure == fall_n::kin::StrainMeasure::almansi);
     CHECK(kin.stress_measure == fall_n::kin::StressMeasure::cauchy);
     CHECK(kin.kind == fall_n::kin::FormulationKind::updated);
-    CHECK(kin.description_kind == fall_n::kin::KinematicDescriptionKind::spatial);
-    CHECK((kin.strain_measure_configuration == fall_n::kin::ConfigurationKind::current &&
-        kin.stress_measure_configuration == fall_n::kin::ConfigurationKind::current));
-    CHECK(kin.has_work_conjugate_measure_pair());
-    CHECK(kin.has_exact_virtual_work_semantics());
+    CHECK(kin.description_kind == fall_n::kin::DescriptionKind::spatial);
+    CHECK((kin.strain_configuration == fall_n::kin::ConfigurationKind::current &&
+        kin.stress_configuration == fall_n::kin::ConfigurationKind::current));
+    CHECK(kin.has_conjugate_pair());
+    CHECK(kin.has_exact_work());
     CHECK(max_abs_diff(kin.almansi.voigt_engineering(), e.voigt_engineering()) < 1e-14);
     CHECK(max_abs_diff(kin.active_strain_voigt(), e.voigt_engineering()) < 1e-14);
     CHECK(max_abs_diff(kin.green_lagrange.voigt_engineering(), E.voigt_engineering()) < 1e-14);
@@ -251,21 +251,21 @@ TEST_CASE("erased material spatial overload") {
 }
 
 TEST_CASE("kinematic formulation traits") {
-    CHECK((fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::conjugate_pair.is_work_conjugate() &&
-        fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::conjugate_pair.is_work_conjugate() &&
-        fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::conjugate_pair.is_work_conjugate()));
-    CHECK((fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::virtual_work_compatibility ==
-            fall_n::kin::VirtualWorkCompatibilityKind::linearized_equivalent &&
-        fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::virtual_work_compatibility ==
-            fall_n::kin::VirtualWorkCompatibilityKind::exact &&
-        fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::virtual_work_compatibility ==
-            fall_n::kin::VirtualWorkCompatibilityKind::exact &&
-        fall_n::kin::KinematicFormulationTraits<fall_n::kin::detail::Corotational>::virtual_work_compatibility ==
-            fall_n::kin::VirtualWorkCompatibilityKind::unaudited_placeholder));
-    CHECK((fall_n::kin::canonical_virtual_work_semantics(fall_n::kin::FormulationKind::total).is_exact() &&
-        fall_n::kin::canonical_virtual_work_semantics(fall_n::kin::FormulationKind::updated).is_exact() &&
-        !fall_n::kin::canonical_virtual_work_semantics(fall_n::kin::FormulationKind::small_strain).is_exact() &&
-        !fall_n::kin::canonical_virtual_work_semantics(fall_n::kin::FormulationKind::corotational).is_exact()));
+    CHECK((fall_n::kin::FormulationTraits<fall_n::kin::SmallStrain>::conjugate_pair.is_work_conjugate() &&
+        fall_n::kin::FormulationTraits<fall_n::kin::TotalLagrangian>::conjugate_pair.is_work_conjugate() &&
+        fall_n::kin::FormulationTraits<fall_n::kin::UpdatedLagrangian>::conjugate_pair.is_work_conjugate()));
+    CHECK((fall_n::kin::FormulationTraits<fall_n::kin::SmallStrain>::compatibility ==
+            fall_n::kin::CompatibilityKind::linear_limit &&
+        fall_n::kin::FormulationTraits<fall_n::kin::TotalLagrangian>::compatibility ==
+            fall_n::kin::CompatibilityKind::exact &&
+        fall_n::kin::FormulationTraits<fall_n::kin::UpdatedLagrangian>::compatibility ==
+            fall_n::kin::CompatibilityKind::exact &&
+        fall_n::kin::FormulationTraits<fall_n::kin::detail::Corotational>::compatibility ==
+            fall_n::kin::CompatibilityKind::unverified));
+    CHECK((fall_n::kin::make_work_semantics(fall_n::kin::FormulationKind::total).is_exact() &&
+        fall_n::kin::make_work_semantics(fall_n::kin::FormulationKind::updated).is_exact() &&
+        !fall_n::kin::make_work_semantics(fall_n::kin::FormulationKind::small_strain).is_exact() &&
+        !fall_n::kin::make_work_semantics(fall_n::kin::FormulationKind::corotational).is_exact()));
 }
 
 TEST_CASE("configuration points and motion semantics") {
@@ -293,7 +293,7 @@ TEST_CASE("configuration points and motion semantics") {
     CHECK(fall_n::kin::CurrentPoint<3>::configuration_kind == fall_n::kin::ConfigurationKind::current);
     CHECK(fall_n::kin::CurrentPlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::current);
     CHECK(approx(placement.jacobian, F.determinant(), 1e-14));
-    CHECK(placement.is_orientation_preserving(1e-14));
+    CHECK(placement.has_positive_jacobian(1e-14));
     CHECK(snapshot.is_locally_invertible(1e-14));
     CHECK(approx(snapshot.time, 1.25, 1e-14));
 }

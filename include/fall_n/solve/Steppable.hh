@@ -20,14 +20,14 @@ namespace fall_n::solve {
 /// Analysis engine that advances its solution one step at a time along a time axis.
 ///
 /// The time axis is the control parameter p ∈ [0, 1] of NonlinearAnalysis [-] or the
-/// physical time t of DynamicAnalysis [T]. step, step_to and step_n only move forward along
+/// physical time t of DynamicAnalysis [T]. step, step_until and step_n only move forward along
 /// it. Between two calls the caller can read the model, change parameters of the engine, or
 /// hand its state to another engine (Handoff).
 ///
 /// Requirements, checked at compile time:
 /// - `step()` advances one step and returns a value convertible to bool, true when the step
 ///   converged;
-/// - `step_to(target)` advances until the time reaches target, or until the StepDirector of
+/// - `step_until(target)` advances until the time reaches target, or until the StepDirector of
 ///   the engine returns a verdict other than StepVerdict::proceed, and returns the verdict;
 /// - `step_n(n)` advances n steps under the same director and returns the verdict;
 /// - `time()`, on a const engine, returns the position on the time axis;
@@ -39,7 +39,7 @@ concept Steppable = requires(S& solver, const S& csolver,
                                    double target, int n)
 {
     { solver.step()          } -> std::convertible_to<bool>;
-    { solver.step_to(target) } -> std::same_as<StepVerdict>;
+    { solver.step_until(target) } -> std::same_as<StepVerdict>;
     { solver.step_n(n)       } -> std::same_as<StepVerdict>;
     { csolver.time() } -> std::convertible_to<double>;
     { csolver.num_steps() } -> std::convertible_to<PetscInt>;

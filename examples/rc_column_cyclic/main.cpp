@@ -62,8 +62,8 @@ constexpr std::size_t num_elements      = 4;
 constexpr std::size_t nodes_per_element = 4;
 constexpr std::size_t top = num_elements * (nodes_per_element - 1);  // id of the top node
 
-using Element     = elem::TimoshenkoBeam<nodes_per_element>;
-using ColumnModel = Model<Element>;
+using BeamElement     = elem::TimoshenkoBeam<nodes_per_element>;
+using ColumnModel = Model<BeamElement>;
 
 // Top displacement u_x at the end of every lateral step, from 0 at step 0 [m].
 std::vector<double> lateral_protocol() {
@@ -108,7 +108,7 @@ bool run() {
     // The fiber section of the specimen, 84 concrete fibers and 8 bars, copied to every station.
     const rc::ColumnSpec section = rc::to_rc_column_section_spec(specimen);
     const auto material = rc::make_section(section);
-    std::vector<Element> elements;
+    std::vector<BeamElement> elements;
     for (auto& cell : domain.cells()) {
         elements.emplace_back(&cell, material);
     }

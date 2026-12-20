@@ -297,7 +297,7 @@ struct ContinuationReport {
 
 /// Natural-parameter continuation that solves each step with a shifted Newton iteration.
 ///
-/// advance_to(p) applies the control p and iterates (K_T + μI) δu = −R from the warm start
+/// advance(p) applies the control p and iterates (K_T + μI) δu = −R from the warm start
 /// [Levenberg1944_LeastSquares] [Marquardt1963_Algorithm]. An iteration is accepted when ‖R‖₂
 /// decreases (the deflated residual when roots are registered); μ then relaxes by
 /// Reg::on_accept. Otherwise u is kept and μ grows by Reg::on_reject, up to
@@ -312,7 +312,7 @@ struct ContinuationReport {
 /// When a step is committed. The iteration stops when ‖R‖₂ ≤ atol or ‖R‖₂ ≤ rtol ‖R₀‖₂
 /// (converged), after more than max_stall iterations without progress, or when the budget is
 /// spent. A step that stopped for a stall or the budget is still reported converged when its
-/// final ‖R‖₂ ≤ accept_atol, and advance_to commits through Backend::commit exactly the steps
+/// final ‖R‖₂ ≤ accept_atol, and advance commits through Backend::commit exactly the steps
 /// reported converged. With the defaults (atol 1e-6, accept_atol 1e-5) a step whose residual stalls
 /// between the two bounds becomes committed history, and the report does not tell it apart
 /// from a step that met the tolerance (known limitation). Every other step is rolled back.
@@ -374,7 +374,7 @@ public:
     /// \param p  control parameter of the step
     /// \return the report of the step
     /// \throws petsc::Error when a PETSc call fails; solution() may then hold a trial iterate
-    ContinuationReport advance_to(double p)
+    ContinuationReport advance(double p)
     {
         ContinuationReport result{};
         try {
@@ -406,7 +406,7 @@ public:
     }
 
 private:
-    /// Solves the step to p without committing it; the body of advance_to().
+    /// Solves the step to p without committing it; the body of advance().
     ///
     /// The step start is copied to u_hold_ before any assembly, so a failed step can always be
     /// undone. The reported residual and the accept_atol test use the true residual R(u), also
@@ -645,7 +645,7 @@ private:
         }
         const double rfinal = norm_(R_.get());
         // Known limitation: a stalled or budget-limited step below accept_atol counts as
-        //  converged, and advance_to commits it.
+        //  converged, and advance commits it.
         if (!converged && rfinal <= cfg_.accept_atol) converged = true;
         return {converged, it, rfinal, mu};
     }
@@ -654,7 +654,7 @@ public:
     /// Current solution u in the backend's global layout [L]: the last committed state, or the
     /// state injected by set_solution() or restore(). Owned by the solver.
     [[nodiscard]] Vec solution() const noexcept { return u_.get(); }
-    /// Iterate the last advance_to ended at: the committed solution after a converged step,
+    /// Iterate the last advance ended at: the committed solution after a converged step,
     /// the rejected iterate after a failed one [L]. Read it before any other call that changes
     /// the solver. Owned by the solver.
     [[nodiscard]] Vec last_iterate() const noexcept {
@@ -682,7 +682,7 @@ public:
         return roots_.size();
     }
 
-    /// Overwrites the current solution and clears the secant history, so the next advance_to
+    /// Overwrites the current solution and clears the secant history, so the next advance
     /// warm-starts from u without extrapolation. The backend is not touched.
     /// \param u  state to start from [L]; copied
     /// \throws petsc::Error when a PETSc call fails
@@ -691,9 +691,9 @@ public:
         accepted_ = 0;
     }
 
-    /// Replaces the options; they apply from the next advance_to.
+    /// Replaces the options; they apply from the next advance.
     void set_options(const RegularizedOptions& cfg) noexcept { cfg_ = cfg; }
-    /// Replaces the shift schedule; it applies from the next advance_to.
+    /// Replaces the shift schedule; it applies from the next advance.
     void set_schedule(const Reg& reg) noexcept { reg_ = reg; }
 
     /// Copy of the solver vectors of the continuation (solution and secant history), so a
@@ -758,7 +758,7 @@ private:
     double p_curr_{0.0};   // control of the last accepted state (secant u_k)
     double p_prev_{0.0};   // control of the state before that (secant u_{k-1})
     int    accepted_{0};   // number of accepted steps (capped at 2)
-    bool   last_converged_{true};  // outcome of the last advance_to
+    bool   last_converged_{true};  // outcome of the last advance
 };
 
 /// Adapts a NonlinearAnalysis to solve::Backend, header-only and without a virtual layer.
@@ -770,13 +770,13 @@ private:
 /// observers.
 /// \tparam AnalysisT  NonlinearAnalysis instantiation, or any type with those members; it must
 ///                    outlive the adapter
-template <typename AnalysisT>
+template <typename Analysis>
 class AnalysisAdapter {
 public:
     /// Binds the adapter to an analysis, kept by pointer.
     /// \pre begin_incremental() has run on the analysis before apply_control is called
     ///      (checked by the analysis, which throws fall_n::Error of kind usage)
-    explicit AnalysisAdapter(AnalysisT& analysis) noexcept
+    explicit AnalysisAdapter(Analysis& analysis) noexcept
         : analysis_(&analysis) {}
 
     /// Global vector of the analysis's unknown layout, set to 0.
@@ -813,7 +813,7 @@ public:
     }
 
 private:
-    AnalysisT* analysis_;  ///< analysis driven; not owned
+    Analysis* analysis_;  ///< analysis driven; not owned
 };
 
 }  // namespace fall_n::solve

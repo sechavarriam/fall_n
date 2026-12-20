@@ -143,15 +143,15 @@ public:
 /// Each section name gets one `Stopwatch`, created at its first `start` and kept in the
 /// order of first use. A separate total stopwatch starts with the first `start` after
 /// construction or `reset`, and stops at the first `finish`, `total_elapsed` or
-/// `print_summary`. Linear, nonlinear and dynamic analyses hold one and expose it through
+/// `print_table`. Linear, nonlinear and dynamic analyses hold one and expose it through
 /// `timer()`. No member is synchronized, so concurrent calls need external locking.
 /// \code
 /// Timer timer;
 /// timer.start("assembly");
 /// // ...
 /// timer.stop("assembly");
-/// timer.print_summary();                  // table on stdout
-/// timer.print_summary(PETSC_COMM_WORLD);  // same table, printed by rank 0 only
+/// timer.print_table();                  // table on stdout
+/// timer.print_table(PETSC_COMM_WORLD);  // same table, printed by rank 0 only
 /// \endcode
 class Timer {
     /// Stopwatch of one named section.
@@ -219,7 +219,7 @@ public:
         return 0;
     }
 
-    /// Stops the total stopwatch if it runs. `print_summary` calls it first.
+    /// Stops the total stopwatch if it runs. `print_table` calls it first.
     ///
     /// \post The total is stopped. It starts again only after `reset`.
     void finish() {
@@ -247,7 +247,7 @@ public:
     /// followed by the total. Stops the total first (see `finish`).
     ///
     /// \param os Stream that receives the table, std::cout by default.
-    void print_summary(std::ostream& os = std::cout) {
+    void print_table(std::ostream& os = std::cout) {
         finish();
         double total = total_.elapsed();
 
@@ -282,10 +282,10 @@ public:
     ///
     /// \param comm Communicator whose rank 0 writes.
     /// \param os   Stream that receives the table on rank 0, std::cout by default.
-    void print_summary(MPI_Comm comm, std::ostream& os = std::cout) {
+    void print_table(MPI_Comm comm, std::ostream& os = std::cout) {
         PetscMPIInt rank;
         MPI_Comm_rank(comm, &rank);
-        if (rank == 0) print_summary(os);
+        if (rank == 0) print_table(os);
     }
 };
 

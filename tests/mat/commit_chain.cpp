@@ -168,7 +168,7 @@ TEST_CASE("type-erased material with plasticity commit") {
 // =============================================================================
 
 static void create_unit_cube(fall_n::Domain<DIM>& D) {
-    D.preallocate_node_capacity(8);
+    D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
     D.add_node(2, 0.0, 1.0, 0.0);

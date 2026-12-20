@@ -7,7 +7,7 @@
 
 #include <fall_n/solve/Control.hh>
 #include <fall_n/solve/Damping.hh>
-#include <fall_n/solve/DemandCriterion.hh>
+#include <fall_n/solve/FailureCriterion.hh>
 #include <fall_n/solve/Steps.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/TimeSpan.hh>

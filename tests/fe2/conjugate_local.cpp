@@ -744,7 +744,7 @@ struct HarnessSolver {
         return solve::StepVerdict::proceed;
     }
 
-    [[nodiscard]] solve::StepVerdict step_to(double target)
+    [[nodiscard]] solve::StepVerdict step_until(double target)
     {
         while (time() + 1.0e-12 < target) {
             if (!step()) {

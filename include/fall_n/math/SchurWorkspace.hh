@@ -42,13 +42,13 @@ enum class SchurStatus {
 ///
 /// \tparam SparseMatrixT  Eigen sparse matrix type accepted by Eigen::SparseLU, in
 ///                        column-major storage. Eigen::SparseMatrix<double> by default.
-template <typename SparseMatrixT = Eigen::SparseMatrix<double>>
+template <typename Sparse = Eigen::SparseMatrix<double>>
 class SchurWorkspace {
 public:
     /// Index type of the compressed storage of SparseMatrixT.
-    using index_type = typename SparseMatrixT::StorageIndex;
+    using index_type = typename Sparse::StorageIndex;
     /// Sparse LU solver type that factors K_ff.
-    using solver_type = Eigen::SparseLU<SparseMatrixT>;
+    using solver_type = Eigen::SparseLU<Sparse>;
 
     /// Forgets the cached pattern and sets the symbolic-analysis count to zero.
     ///
@@ -86,7 +86,7 @@ public:
     /// \param matrix  sparse matrix to be factored next
     /// \return        true when the cached pattern was reused, false when the analysis ran
     /// \pre           matrix is in compressed form (assumed, not checked)
-    [[nodiscard]] bool prepare_pattern(const SparseMatrixT& matrix)
+    [[nodiscard]] bool prepare_pattern(const Sparse& matrix)
     {
         const bool reuse = pattern_matches_(matrix);
         if (!reuse) {
@@ -112,7 +112,7 @@ public:
 
 private:
     /// Whether matrix has the cached dimensions and the cached outer and inner index arrays.
-    [[nodiscard]] bool pattern_matches_(const SparseMatrixT& matrix) const
+    [[nodiscard]] bool pattern_matches_(const Sparse& matrix) const
     {
         if (!pattern_ready_
             || rows_ != matrix.rows()
@@ -157,7 +157,7 @@ private:
 /// Result of apply_condensed_operator().
 ///
 /// \tparam SparseMatrixT  sparse matrix type of the call
-template <typename SparseMatrixT = Eigen::SparseMatrix<double>>
+template <typename Sparse = Eigen::SparseMatrix<double>>
 struct SparseSchurResult {
     /// Outcome of the call. invalid_input until the inputs are checked.
     SchurStatus status{SchurStatus::invalid_input};
@@ -191,17 +191,17 @@ struct SparseSchurResult {
 ///          when K_ff is not square or the other dimensions do not match. On a status other
 ///          than success, S_T must not be used.
 /// \post    Dimension and numerical failures are reported in status, not by exceptions.
-template <typename SparseMatrixT = Eigen::SparseMatrix<double>>
+template <typename Sparse = Eigen::SparseMatrix<double>>
 inline auto apply_condensed_operator(
-    const SparseMatrixT& K_ff_input,
-    const SparseMatrixT& K_cf_input,
+    const Sparse& K_ff_input,
+    const Sparse& K_cf_input,
     const Eigen::Ref<const Eigen::MatrixXd>& K_fc_times_transfer,
     const Eigen::Ref<const Eigen::MatrixXd>& K_cc_times_transfer,
     double residual_tolerance = 1.0e-8,
-    SchurWorkspace<SparseMatrixT>* workspace = nullptr)
-    -> SparseSchurResult<SparseMatrixT>
+    SchurWorkspace<Sparse>* workspace = nullptr)
+    -> SparseSchurResult<Sparse>
 {
-    SparseSchurResult<SparseMatrixT> result;
+    SparseSchurResult<Sparse> result;
 
     if (K_ff_input.rows() != K_ff_input.cols()
         || K_cf_input.cols() != K_ff_input.rows()
@@ -218,10 +218,10 @@ inline auto apply_condensed_operator(
         return result;
     }
 
-    const SparseMatrixT* K_ff_ptr = &K_ff_input;
-    const SparseMatrixT* K_cf_ptr = &K_cf_input;
-    SparseMatrixT K_ff_storage;
-    SparseMatrixT K_cf_storage;
+    const Sparse* K_ff_ptr = &K_ff_input;
+    const Sparse* K_cf_ptr = &K_cf_input;
+    Sparse K_ff_storage;
+    Sparse K_cf_storage;
 
     if (!K_ff_input.isCompressed()) {
         K_ff_storage = K_ff_input;
@@ -234,7 +234,7 @@ inline auto apply_condensed_operator(
         K_cf_ptr = &K_cf_storage;
     }
 
-    SchurWorkspace<SparseMatrixT> local_workspace;
+    SchurWorkspace<Sparse> local_workspace;
     auto& active_workspace = workspace ? *workspace : local_workspace;
 
     result.pattern_reused = active_workspace.prepare_pattern(*K_ff_ptr);

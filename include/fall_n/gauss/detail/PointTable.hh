@@ -4,7 +4,7 @@
 /// Point and weight storage with the weighted sum Σ_i w_i f(x_i), detail::PointTable.
 ///
 /// detail::PointTable is the base class of detail::CellRule. The aliases
-/// gauss::defaultPointsContainer and gauss::defaultWeightContainer give its default storage.
+/// gauss::PointStorage and gauss::WeightStorage give its default storage.
 
 #include <array>
 #include <concepts>
@@ -36,7 +36,7 @@ namespace fall_n::gauss {
 ///
 /// \tparam nPoints  number of points
 template<std::size_t nPoints> 
-using defaultWeightContainer = std::array<double, nPoints>;
+using WeightStorage = std::array<double, nPoints>;
 
 /// Default point storage of detail::PointTable, one double per point.
 ///
@@ -45,7 +45,7 @@ using defaultWeightContainer = std::array<double, nPoints>;
 ///
 /// \tparam nPoints  number of points
 template<std::size_t nPoints> 
-using defaultPointsContainer = std::array<double, nPoints>;
+using PointStorage = std::array<double, nPoints>;
 
 }  // namespace fall_n::gauss
 
@@ -58,11 +58,11 @@ namespace fall_n::gauss::detail {
 /// order and includes no element Jacobian.
 ///
 /// \tparam nPoints  number of points, at least 1 (assumed, not checked)
-/// \tparam P        point container indexed by point; defaultPointsContainer<nPoints> unless
+/// \tparam P        point container indexed by point; PointStorage<nPoints> unless
 ///                  given
-/// \tparam W        weight container indexed by point; defaultWeightContainer<nPoints> unless
+/// \tparam W        weight container indexed by point; WeightStorage<nPoints> unless
 ///                  given
-template<std::size_t nPoints, typename P=defaultPointsContainer<nPoints>, typename W=defaultWeightContainer<nPoints>>
+template<std::size_t nPoints, typename P=PointStorage<nPoints>, typename W=WeightStorage<nPoints>>
 class PointTable{
     public:
 

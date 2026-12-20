@@ -34,11 +34,11 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/bc/traction.hh>
-#include <fall_n/elem/Mass.hh>
+#include <fall_n/elem/Lumping.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/elem/MaterialPoint.hh>
-#include <fall_n/bc/Selector.hh>
-#include <fall_n/util/Log.hh>
+#include <fall_n/bc/selector.hh>
+#include <fall_n/util/log.hh>
 
 namespace fall_n {
 
@@ -52,7 +52,7 @@ namespace fall_n {
 /// \tparam dim                spatial dimension of the model; it ties the type to the model and
 ///                            does not change the layout
 /// \tparam ElementContainerT  element container of the model, Model::container_type
-template <std::size_t dim, typename ElementContainerT>
+template <std::size_t dim, typename Container>
 struct ModelCheckpoint {
     /// Copy of Model::displacement(), the local displacement vector u of the DM.
     fall_n::petsc::OwnedVec displacement{};
@@ -61,7 +61,7 @@ struct ModelCheckpoint {
     /// Copy of Model::loads(), the local vector of nodal loads.
     fall_n::petsc::OwnedVec loads{};
     /// Copy of the elements with their material state; Model::checkpoint always fills it.
-    std::optional<ElementContainerT> elements{};
+    std::optional<Container> elements{};
 
     /// True when the displacement and prescribed copies exist, that is, when the model had been
     /// set up. The loads copy is not tested.
@@ -823,7 +823,7 @@ public:
     }
 
     // Constraints on every node that a predicate accepts: any callable on const Node<dim>&
-    // that returns bool. bc/Selector.hh provides planes, boxes, spheres, id lists and their
+    // that returns bool. bc/selector.hh provides planes, boxes, spheres, id lists and their
     // combinations. Like the overloads above, they constrain degrees of freedom before
     // setup() and throw fall_n::Error of kind usage after it unless only values change; the nodes
     // before the one that throws keep their new constraints. The constraint on Predicate keeps

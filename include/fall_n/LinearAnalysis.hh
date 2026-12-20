@@ -177,13 +177,13 @@ public:
     ///
     /// Because KSPSetFromOptions comes after the profile, -ksp_type, -pc_type and the KSP
     /// tolerances of the options database replace the direct LU. The constructor calls it.
-    void setup_ksp(){
+    void setup_solver(){
         FALL_N_PETSC_CHECK(KSPSetDM(solver_.get(), model_->dm()));
         // Direct LU by default, the linear part of the default nonlinear solver profile.
         // KSPSetFromOptions comes after it, so -ksp_type, -pc_type and the tolerances in
         // the options database still win.
-        fall_n::apply_linear_solver_profile(
-            solver_.get(), fall_n::canonical_default_nonlinear_solve_profiles().front());
+        write_profile(
+            solver_.get(), default_profiles().front());
         FALL_N_PETSC_CHECK(KSPSetFromOptions(solver_.get()));
         FALL_N_PETSC_CHECK(petsc::ignore_dm(solver_.get()));
     }
@@ -246,7 +246,7 @@ public:
     ///               (Model::setup) when its caller has not.
     explicit LinearAnalysis(ModelType& model) : model_{std::addressof(model)} {
         FALL_N_PETSC_CHECK(KSPCreate(PETSC_COMM_WORLD, solver_.ptr()));
-        setup_ksp();
+        setup_solver();
     }
 
     /// An analysis needs a model.

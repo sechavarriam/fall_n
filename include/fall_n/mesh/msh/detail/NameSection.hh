@@ -3,7 +3,7 @@
 /// \file
 /// msh::detail::NameSection, the parser of the optional $PhysicalNames section of an MSH 4.1
 /// file. A physical group of Gmsh is a named set of model entities of one dimension; the
-/// section gives the dimension, tag and name of each group. msh::GmshDomainBuilder turns the
+/// section gives the dimension, tag and name of each group. msh::DomainBuilder turns the
 /// names into the group label of volume cells (mesh::Cell::group) and into face-group names.
 
 #include <string_view>
@@ -89,7 +89,7 @@ namespace fall_n::mesh::msh::detail {
                 if (open == std::string_view::npos || close == std::string_view::npos
                     || (line_limit != std::string_view::npos && close > line_limit))
                     throw Error{ErrorKind::input,
-                        "fall_n::mesh::msh::GmshDomainBuilder: a $PhysicalNames record has no "
+                        "fall_n::mesh::msh::DomainBuilder: a $PhysicalNames record has no "
                         "quoted name on its line"};
                 auto name = std::string(text.substr(open + 1, close - open - 1));
 

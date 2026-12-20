@@ -63,7 +63,7 @@ bool option_used(const char* name)
 
 void create_unit_cube(fall_n::Domain<3>& domain)
 {
-    domain.preallocate_node_capacity(8);
+    domain.reserve_nodes(8);
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
     domain.add_node(2, 0.0, 1.0, 0.0);
@@ -178,8 +178,8 @@ TEST_CASE("the step report reads the solver settings back from PETSc")
 
 TEST_CASE("a fallback profile runs with its own type and tolerances, not the user's")
 {
-    auto primary = fall_n::make_newton_backtracking_profile("primary");
-    auto fallback = fall_n::make_newton_l2_profile("fallback");
+    auto primary = fall_n::make_newton_backtracking("primary");
+    auto fallback = fall_n::make_newton_l2("fallback");
     fallback.rtol = 1.0e-9;
     fallback.max_iter = 30;
 
@@ -239,8 +239,8 @@ TEST_CASE("a user option reaches the SNES of DynamicAnalysis only under the prim
     const ScopedOptions options{{"-snes_type", "newtontr"}};
     Cube cube{0.0};
     fall_n::DynamicAnalysis dyn{*cube.model};
-    dyn.set_profiles({fall_n::make_newton_backtracking_profile("primary"),
-                      fall_n::make_newton_l2_profile("fallback")});
+    dyn.set_profiles({fall_n::make_newton_backtracking("primary"),
+                      fall_n::make_newton_l2("fallback")});
     dyn.setup();
 
     SNES snes = nullptr;
@@ -258,7 +258,7 @@ TEST_CASE("the ASM subdomain settings stay out of the global options database")
 {
     // An empty prefix: the subdomain options of the profile would read -sub_ksp_type and
     // -sub_pc_type, which every unprefixed solver reads too.
-    auto profile = fall_n::make_newton_l2_gmres_asm_profile();
+    auto profile = fall_n::make_newton_asm();
     profile.linear_tuning.prefix.clear();
 
     const std::string before = global_options();
@@ -317,7 +317,7 @@ TEST_CASE("a user option with the ASM prefix wins over the subdomain settings of
     const std::string before = global_options();
     Cube cube{0.5};
     fall_n::NonlinearAnalysis nl{*cube.model};
-    nl.set_profiles({fall_n::make_newton_l2_gmres_asm_profile()});
+    nl.set_profiles({fall_n::make_newton_asm()});
     REQUIRE(nl.solve());
 
     KSP ksp = nullptr;

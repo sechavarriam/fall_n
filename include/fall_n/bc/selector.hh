@@ -3,7 +3,7 @@
 /// \file
 /// Node selectors of namespace fall_n::bc: the concept NodeSelector, the geometric predicates
 /// OnPlane, BoxSelector and SphereSelector, the id list Ids, and the combinators
-/// SelectorAnd, SelectorOr and SelectorNot with their builders select_and, select_or and
+/// SelectorAnd, SelectorOr and SelectorNot with their builders select_both, select_or and
 /// select_not. Model::fix and Model::prescribe take any of them, or any other callable from
 /// a node to bool, and constrain the nodes it selects.
 
@@ -30,14 +30,14 @@ namespace fall_n::bc {
 /// \code
 /// model.prescribe(fall_n::bc::OnPlane{.axis = 0, .at = 0.0}, 0);    // u_x on x = 0
 /// model.fix([](const auto& n) { return n.coord(2) > 5.0; });          // nodes with z > 5
-/// model.fix(fall_n::bc::select_and(fall_n::bc::OnPlane{0, 0.0},
+/// model.fix(fall_n::bc::select_both(fall_n::bc::OnPlane{0, 0.0},
 ///                                  fall_n::bc::OnPlane{1, 0.0}));     // the z axis
 /// \endcode
 ///
 /// \tparam S      the selector type
 /// \tparam NodeT  the node type, such as fall_n::Node<dim>
-template <typename S, typename NodeT>
-concept NodeSelector = requires(const S& s, const NodeT& n) {
+template <typename S, typename NodeType>
+concept NodeSelector = requires(const S& s, const NodeType& n) {
     { s(n) } -> std::convertible_to<bool>;
 };
 
@@ -65,8 +65,8 @@ struct OnPlane {
     /// \tparam NodeT  node type with coord(i) [L], such as fall_n::Node<dim>
     /// \param node    the node; only read
     /// \return |node.coord(axis) − at| < atol
-    template <typename NodeT>
-    constexpr bool operator()(const NodeT& node) const {
+    template <typename NodeType>
+    constexpr bool operator()(const NodeType& node) const {
         return std::abs(node.coord(axis) - at) < atol;
     }
 };
@@ -92,8 +92,8 @@ struct BoxSelector {
     ///
     /// \tparam NodeT  node type with coord(i) [L], such as fall_n::Node<dim>
     /// \param node    the node; only read
-    template <typename NodeT>
-    constexpr bool operator()(const NodeT& node) const {
+    template <typename NodeType>
+    constexpr bool operator()(const NodeType& node) const {
         for (std::size_t i = 0; i < dim; ++i) {
             if (node.coord(i) < lo[i] - atol ||
                 node.coord(i) > hi[i] + atol)
@@ -118,8 +118,8 @@ struct SphereSelector {
     ///
     /// \tparam NodeT  node type with coord(i) [L], such as fall_n::Node<dim>
     /// \param node    the node; only read
-    template <typename NodeT>
-    constexpr bool operator()(const NodeT& node) const {
+    template <typename NodeType>
+    constexpr bool operator()(const NodeType& node) const {
         double r2 = 0.0;
         for (std::size_t i = 0; i < dim; ++i) {
             double d = node.coord(i) - center[i];
@@ -152,8 +152,8 @@ struct Ids {
     ///
     /// \tparam NodeT  node type with id(), such as fall_n::Node<dim>
     /// \param node    the node; only read
-    template <typename NodeT>
-    bool operator()(const NodeT& node) const {
+    template <typename NodeType>
+    bool operator()(const NodeType& node) const {
         return std::find(ids.begin(), ids.end(), node.id()) != ids.end();
     }
 };
@@ -169,8 +169,8 @@ struct SelectorAnd {
     B b;  ///< second selector, held by value
 
     /// Tells whether both selectors select the node.
-    template <typename NodeT>
-    constexpr bool operator()(const NodeT& node) const {
+    template <typename NodeType>
+    constexpr bool operator()(const NodeType& node) const {
         return a(node) && b(node);
     }
 };
@@ -184,8 +184,8 @@ struct SelectorOr {
     B b;  ///< second selector, held by value
 
     /// Tells whether at least one of the selectors selects the node.
-    template <typename NodeT>
-    constexpr bool operator()(const NodeT& node) const {
+    template <typename NodeType>
+    constexpr bool operator()(const NodeType& node) const {
         return a(node) || b(node);
     }
 };
@@ -198,8 +198,8 @@ struct SelectorNot {
     S s;  ///< the negated selector, held by value
 
     /// Tells whether the selector rejects the node.
-    template <typename NodeT>
-    constexpr bool operator()(const NodeT& node) const {
+    template <typename NodeType>
+    constexpr bool operator()(const NodeType& node) const {
         return !s(node);
     }
 };
@@ -209,7 +209,7 @@ struct SelectorNot {
 /// \param a, b  the selectors; moved into the result
 /// \return SelectorAnd<A, B>{a, b}
 template <typename A, typename B>
-constexpr auto select_and(A a, B b) {
+constexpr auto select_both(A a, B b) {
     return SelectorAnd<A, B>{std::move(a), std::move(b)};
 }
 

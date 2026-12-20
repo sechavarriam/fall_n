@@ -25,11 +25,11 @@ public:
 
     bool step()
     {
-        return step_to(std::min(p_ + increment_, 1.0)) ==
+        return step_until(std::min(p_ + increment_, 1.0)) ==
                fall_n::solve::StepVerdict::proceed;
     }
 
-    fall_n::solve::StepVerdict step_to(double target)
+    fall_n::solve::StepVerdict step_until(double target)
     {
         const double dp = target - p_;
         if (dp <= 0.0) {

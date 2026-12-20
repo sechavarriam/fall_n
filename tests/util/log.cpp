@@ -13,7 +13,7 @@
 
 #include "doctest.h"
 
-#include <fall_n/util/Log.hh>
+#include <fall_n/util/log.hh>
 
 namespace util = fall_n::util;
 

@@ -2,7 +2,7 @@
 
 /// \file
 /// Options of fe2::ContinuumLocal: fe2::ContinuumLocalOptions and its groups (NewtonLimits,
-/// SubstepOptions, RescueOptions, LocalTangent, BondOptions and the shared VtkOptions), the
+/// SubstepOptions, RescueOptions, TangentEvaluating, BondOptions and the shared VtkOptions), the
 /// driver LocalEngine, the sub-step rule Substep and the interior constraint Interior.
 /// detail::normalize brings out-of-range values into range as the local model applies them.
 
@@ -236,7 +236,7 @@ struct ContinuumLocalOptions {
     /// reason) at util::Level::info under the source "fe2::ContinuumLocal"; it changes no
     /// result. solve::Trace::off by default.
     solve::Trace trace{solve::Trace::off};
-    /// Route, check and correction of the section tangent D; LocalTangent{} by default.
+    /// Route, check and correction of the section tangent D; TangentEvaluating{} by default.
     LocalTangent tangent{};
     /// Forces of response(): Homogenization::reaction (the face_b reactions, consistent with D)
     /// by default, or Homogenization::volume_average (average_resultants, flagged not

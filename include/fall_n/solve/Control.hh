@@ -29,9 +29,9 @@ namespace fall_n::solve {
 ///
 /// \tparam S      control law type
 /// \tparam ModelT model type passed by pointer to apply
-template <typename S, typename ModelT>
+template <typename S, typename ModelType>
 concept Control = requires(
-    S& scheme, double p, Vec f_full, Vec f_ext, ModelT* model)
+    S& scheme, double p, Vec f_full, Vec f_ext, ModelType* model)
 {
     scheme.apply(p, f_full, f_ext, model);
 };
@@ -43,9 +43,9 @@ struct LoadControl {
     /// \param p       pseudo-time [-]
     /// \param f_full  reference external force [F], read only
     /// \param f_ext   external force [F], overwritten
-    template <typename ModelT>
+    template <typename ModelType>
     void apply(double p, Vec f_full, Vec f_ext,
-               [[maybe_unused]] ModelT*) const
+               [[maybe_unused]] ModelType*) const
     {
         VecCopy(f_full, f_ext);
         VecScale(f_ext, p);
@@ -109,8 +109,8 @@ struct DisplacementControl {
     /// \param model   model whose prescribed values change (borrowed)
     /// \throws fall_n::Error of kind usage from Model::queue_prescribed when a target was not
     ///         constrained before Model::setup()
-    template <typename ModelT>
-    void apply(double p, Vec f_full, Vec f_ext, ModelT* model) {
+    template <typename ModelType>
+    void apply(double p, Vec f_full, Vec f_ext, ModelType* model) {
         // Scale the external force; it is zero when load_scale is 0.
         VecCopy(f_full, f_ext);
         VecScale(f_ext, p * load_scale);
@@ -140,8 +140,8 @@ struct CustomControl {
     F function;  ///< the wrapped control law
 
     /// Calls function(p, f_full, f_ext, model).
-    template <typename ModelT>
-    void apply(double p, Vec f_full, Vec f_ext, ModelT* model) {
+    template <typename ModelType>
+    void apply(double p, Vec f_full, Vec f_ext, ModelType* model) {
         function(p, f_full, f_ext, model);
     }
 };
@@ -211,7 +211,7 @@ struct ArcLengthControl {
     double delta_lambda_prev{0.0};
 
     /// ‖f‖² of the reference load [F²], computed at the first apply.
-    double f_ref_norm_sq{0.0};
+    double f_ref_sq{0.0};
 
     /// True until the first apply has run.
     bool first_call{true};
@@ -222,12 +222,12 @@ struct ArcLengthControl {
     /// \param p       pseudo-time, taken as the load factor [-]
     /// \param f_full  reference external force f [F], read only
     /// \param f_ext   external force [F], overwritten
-    template <typename ModelT>
-    void apply(double p, Vec f_full, Vec f_ext, [[maybe_unused]] ModelT* model)
+    template <typename ModelType>
+    void apply(double p, Vec f_full, Vec f_ext, [[maybe_unused]] ModelType* model)
     {
         if (first_call) {
             // Store ||f||^2 and allocate the accumulated increment.
-            VecDot(f_full, f_full, &f_ref_norm_sq);
+            VecDot(f_full, f_full, &f_ref_sq);
 
             if (!delta_u) {
                 VecDuplicate(f_full, &delta_u);
@@ -280,7 +280,7 @@ struct ArcLengthControl {
             VecDot(delta_u_accum, delta_u_R, &dU_dot_duR);
             VecDot(delta_u_accum, delta_u_f, &dU_dot_duf);
 
-            double denom = dU_dot_duf + psi * psi * delta_lambda_accum * f_ref_norm_sq;
+            double denom = dU_dot_duf + psi * psi * delta_lambda_accum * f_ref_sq;
             if (std::abs(denom) > 1e-30)
                 dlambda_corr = -dU_dot_duR / denom;
 
@@ -302,9 +302,9 @@ struct ArcLengthControl {
 
             VecDestroy(&v);
 
-            double a = du_f_sq + psi * psi * f_ref_norm_sq;
-            double b = 2.0 * v_dot_duf + 2.0 * psi * psi * delta_lambda_accum * f_ref_norm_sq;
-            double c = v_dot_v + psi * psi * delta_lambda_accum * delta_lambda_accum * f_ref_norm_sq
+            double a = du_f_sq + psi * psi * f_ref_sq;
+            double b = 2.0 * v_dot_duf + 2.0 * psi * psi * delta_lambda_accum * f_ref_sq;
+            double c = v_dot_v + psi * psi * delta_lambda_accum * delta_lambda_accum * f_ref_sq
                        - delta_ell * delta_ell;
 
             double disc = b * b - 4.0 * a * c;
@@ -339,7 +339,7 @@ struct ArcLengthControl {
 
         // |Dl| from the constraint with Du = Dl du_f:
         //   Dl^2 (||du_f||^2 + psi^2 ||f||^2) = Dell^2
-        double denom = duf_dot_duf + psi * psi * f_ref_norm_sq;
+        double denom = duf_dot_duf + psi * psi * f_ref_sq;
         double abs_dlam = (denom > 1e-30)
                               ? delta_ell / std::sqrt(denom)
                               : delta_ell;
@@ -377,7 +377,7 @@ struct ArcLengthControl {
         : delta_ell{o.delta_ell}, psi{o.psi}, variant{o.variant}
         , lambda{o.lambda}, delta_u{std::exchange(o.delta_u, nullptr)}
         , delta_lambda_prev{o.delta_lambda_prev}
-        , f_ref_norm_sq{o.f_ref_norm_sq}, first_call{o.first_call}
+        , f_ref_sq{o.f_ref_sq}, first_call{o.first_call}
     {}
 
     /// Destroys the own delta_u and takes the one of o, which keeps a null vector.
@@ -390,7 +390,7 @@ struct ArcLengthControl {
             lambda            = o.lambda;
             delta_u           = std::exchange(o.delta_u, nullptr);
             delta_lambda_prev = o.delta_lambda_prev;
-            f_ref_norm_sq     = o.f_ref_norm_sq;
+            f_ref_sq     = o.f_ref_sq;
             first_call        = o.first_call;
         }
         return *this;

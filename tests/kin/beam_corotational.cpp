@@ -44,14 +44,14 @@ constexpr double tangent_rtol = 1.0e-8;
 constexpr double rigid_atol = 1.0e-12;
 
 template <std::size_t Dim>
-struct Element {
+struct Chord {
     static constexpr int n = (Dim == 2) ? 6 : 12;
     Eigen::Vector<double, Dim> x0, x1;
     fall_n::kin::beam::Axes<Dim> frame0;
     Corotational::State<Dim> state{};
     Eigen::Matrix<double, n, n> A;   // synthetic local tangent
 
-    Element(Eigen::Vector<double, Dim> a, Eigen::Vector<double, Dim> b) : x0{a}, x1{b}
+    Chord(Eigen::Vector<double, Dim> a, Eigen::Vector<double, Dim> b) : x0{a}, x1{b}
     {
         frame0 = Corotational::make_axes<Dim>(x0, x1);
         for (int i = 0; i < n; ++i)
@@ -122,7 +122,7 @@ Eigen::Vector<double, 12> rigid_3d(const Eigen::Vector3d& x0, const Eigen::Vecto
 
 TEST_CASE("2D corotational tangent matches the difference of the force at large rotations")
 {
-    Element<2> e({0.3, -0.2}, {2.1, 0.5});
+    Chord<2> e({0.3, -0.2}, {2.1, 0.5});
     for (double turn : {0.0, 1.0, 2.5, 4.0}) {
         // Rigid rotation by `turn` plus stretch, transverse offset and bending.
         const double c = std::cos(turn), s = std::sin(turn);
@@ -142,7 +142,7 @@ TEST_CASE("2D corotational tangent matches the difference of the force at large 
 
 TEST_CASE("2D corotational rigid rotation by 1.5 pi gives zero local DOFs")
 {
-    Element<2> e({0.0, 0.0}, {2.0, 0.0});
+    Chord<2> e({0.0, 0.0}, {2.0, 0.0});
     const double turn = 1.5 * std::numbers::pi;
     Eigen::Vector<double, 6> u;
     u << 0.0, 0.0, turn, 2.0 * std::cos(turn) - 2.0, 2.0 * std::sin(turn), turn;
@@ -153,7 +153,7 @@ TEST_CASE("2D corotational rigid rotation by 1.5 pi gives zero local DOFs")
 
 TEST_CASE("3D corotational tangent matches the difference of the force at large rotations")
 {
-    Element<3> e({0.1, 0.2, -0.3}, {1.9, 0.6, 0.4});
+    Chord<3> e({0.1, 0.2, -0.3}, {1.9, 0.6, 0.4});
     const Eigen::Vector3d axis = Eigen::Vector3d{1.0, 2.0, 3.0}.normalized();
 
     Eigen::Vector<double, 12> u = rigid_3d(e.x0, e.x1, fall_n::kin::beam::detail::exp(1.2 * axis), {0.2, -0.1, 0.3},
@@ -175,7 +175,7 @@ TEST_CASE("3D corotational tangent matches the difference of the force at large 
 
 TEST_CASE("3D corotational rigid motion gives zero local DOFs, also beyond pi")
 {
-    Element<3> e({0.0, 0.0, 0.0}, {2.0, 0.5, -0.4});
+    Chord<3> e({0.0, 0.0, 0.0}, {2.0, 0.5, -0.4});
     const Eigen::Vector3d axis = Eigen::Vector3d{-1.0, 2.0, 0.5}.normalized();
     const Eigen::Vector3d t{0.3, -0.2, 0.1};
 
@@ -199,7 +199,7 @@ TEST_CASE("3D corotational rigid motion gives zero local DOFs, also beyond pi")
 
 TEST_CASE("3D corotational commit at the current configuration keeps the force")
 {
-    Element<3> e({0.0, 0.0, 0.0}, {1.5, -0.3, 0.8});
+    Chord<3> e({0.0, 0.0, 0.0}, {1.5, -0.3, 0.8});
     Eigen::Vector<double, 12> u;
     for (int i = 0; i < 12; ++i)
         u[i] = 0.1 * std::sin(2.0 + 5.0 * i);
@@ -210,7 +210,7 @@ TEST_CASE("3D corotational commit at the current configuration keeps the force")
 
 TEST_CASE("3D corotational force rotates with a superposed rigid rotation")
 {
-    Element<3> e({0.0, 0.0, 0.0}, {1.8, 0.4, -0.2});
+    Chord<3> e({0.0, 0.0, 0.0}, {1.8, 0.4, -0.2});
     Eigen::Vector<double, 12> u;
     for (int i = 0; i < 12; ++i)
         u[i] = 0.08 * std::cos(1.0 + 4.0 * i);

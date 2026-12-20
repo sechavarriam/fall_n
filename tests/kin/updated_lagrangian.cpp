@@ -323,7 +323,7 @@ void check_UL_TL_equivalence(
     double tol = 1e-10)
 {
     auto [f_TL, K_TL] = assemble_TL<dim>(grad, ndof, u_e, model);
-    auto [f_UL, K_UL] = fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<dim>(
+    auto [f_UL, K_UL] = fall_n::kin::UpdatedLagrangian::assemble_spatial<dim>(
         grad, ndof, u_e, model);
 
     double f_err = (f_TL - f_UL).cwiseAbs().maxCoeff();
@@ -432,7 +432,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
 
         auto result = solve_newton(
             [&](const Eigen::VectorXd& u) {
-                return fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<1>(
+                return fall_n::kin::UpdatedLagrangian::assemble_spatial<1>(
                     grad, 1, u, svk);
             },
             f_ext, {1}, Eigen::VectorXd::Zero(2));
@@ -464,7 +464,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
 
         auto result = solve_newton(
             [&](const Eigen::VectorXd& u) {
-                return fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<2>(
+                return fall_n::kin::UpdatedLagrangian::assemble_spatial<2>(
                     grad, 2, u, nh);
             },
             f_ext, {2, 4, 5}, Eigen::VectorXd::Zero(6));
@@ -484,7 +484,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
 
         auto result = solve_newton(
             [&](const Eigen::VectorXd& u) {
-                return fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<3>(
+                return fall_n::kin::UpdatedLagrangian::assemble_spatial<3>(
                     grad, 3, u, nh);
             },
             f_ext, {3, 6, 7, 9, 10, 11}, Eigen::VectorXd::Zero(12));
@@ -519,7 +519,7 @@ TEST_CASE("spatial patch test with uniform deformation") {
         u(4) = dF(0, 1); u(5) = dF(1, 1);
 
         auto [f_UL, K_UL] =
-            fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<2>(
+            fall_n::kin::UpdatedLagrangian::assemble_spatial<2>(
                 grad, 2, u, svk);
 
         // Net force = 0 (uniform stress → no nodal imbalance)
@@ -552,7 +552,7 @@ TEST_CASE("spatial patch test with uniform deformation") {
         }
 
         auto [f_UL, K_UL] =
-            fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<3>(
+            fall_n::kin::UpdatedLagrangian::assemble_spatial<3>(
                 grad, 3, u, nh);
 
         double fx = 0.0, fy = 0.0, fz = 0.0;
@@ -667,7 +667,7 @@ TEST_CASE("UL and TL agree at zero displacement") {
 
     auto [f_TL, K_TL] = assemble_TL<3>(grad, 3, u, svk);
     auto [f_UL, K_UL] =
-        fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<3>(grad, 3, u, svk);
+        fall_n::kin::UpdatedLagrangian::assemble_spatial<3>(grad, 3, u, svk);
 
     CHECK(f_TL.norm() < 1e-14);
     CHECK(f_UL.norm() < 1e-14);
@@ -692,7 +692,7 @@ TEST_CASE("UL and TL agree under a large stretch") {
 
     auto [f_TL, K_TL] = assemble_TL<3>(grad, 3, u, nh);
     auto [f_UL, K_UL] =
-        fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<3>(grad, 3, u, nh);
+        fall_n::kin::UpdatedLagrangian::assemble_spatial<3>(grad, 3, u, nh);
 
     double f_err = (f_TL - f_UL).cwiseAbs().maxCoeff();
     double K_err = (K_TL - K_UL).cwiseAbs().maxCoeff();

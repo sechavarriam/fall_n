@@ -29,9 +29,9 @@
 
 namespace fall_n {
 
-template<class MaterialPolicy> class Material;
-template<class MaterialPolicy> class MaterialConstRef;
-template<class MaterialPolicy> class MaterialRef;
+template<class Space> class Material;
+template<class Space> class MaterialConstRef;
+template<class Space> class MaterialRef;
 
 namespace mat {
 
@@ -852,12 +852,12 @@ using DefaultUpdate = std::conditional_t<InelasticLaw<L>, InelasticUpdate, Elast
 /// the same objects.
 ///
 /// \tparam MaterialPolicy  constitutive space of the instance
-template<class MaterialPolicy>
+template<class Space>
 class MaterialConstRef {
    /// Strain type of the space.
-   using strain_type = typename MaterialPolicy::StateVariableT;
+   using strain_type = typename Space::StateVariableT;
    /// Stress type of the space.
-   using stress_type = typename MaterialPolicy::stress_type;
+   using stress_type = typename Space::stress_type;
    /// Square tangent matrix with one row and one column per strain component.
    using tangent_type = Eigen::Matrix<double, strain_type::num_components, strain_type::num_components>;
 
@@ -869,20 +869,20 @@ class MaterialConstRef {
 
    /// The holder living in buffer_. std::launder because an assignment ends one holder and
    /// builds another, possibly of another type, at the same address.
-   mat::detail::ConstInterface<MaterialPolicy>* pimpl() noexcept {
+   mat::detail::ConstInterface<Space>* pimpl() noexcept {
       return std::launder(
-         reinterpret_cast<mat::detail::ConstInterface<MaterialPolicy>*>(buffer_.data()));
+         reinterpret_cast<mat::detail::ConstInterface<Space>*>(buffer_.data()));
    }
 
    /// The holder living in buffer_, read-only.
-   const mat::detail::ConstInterface<MaterialPolicy>* pimpl() const noexcept {
+   const mat::detail::ConstInterface<Space>* pimpl() const noexcept {
       return std::launder(
-         reinterpret_cast<const mat::detail::ConstInterface<MaterialPolicy>*>(buffer_.data()));
+         reinterpret_cast<const mat::detail::ConstInterface<Space>*>(buffer_.data()));
    }
 
 public:
    /// Constitutive space of the handle.
-   using space_type = MaterialPolicy;
+   using space_type = Space;
 
    /// Read-only view of material and integrator.
    ///
@@ -891,19 +891,19 @@ public:
    /// \param material  instance to view, not owned
    /// \param integrator  stress update to view, not owned
    /// \pre  material and integrator outlive the handle (not checked)
-   template <typename MaterialType, typename ConstitutiveIntegratorT>
-   MaterialConstRef(MaterialType& material, ConstitutiveIntegratorT& integrator) {
-      using View = mat::detail::ConstRefHolder<const MaterialType, const ConstitutiveIntegratorT>;
+   template <typename MaterialType, typename UpdatePolicy>
+   MaterialConstRef(MaterialType& material, UpdatePolicy& integrator) {
+      using View = mat::detail::ConstRefHolder<const MaterialType, const UpdatePolicy>;
       std::construct_at(static_cast<View*>(storage()), material, integrator);
    }
 
    /// View of the instance and update that other owns.
-   MaterialConstRef(Material<MaterialPolicy>& other);
+   MaterialConstRef(Material<Space>& other);
    /// View of the instance and update that other owns.
-   MaterialConstRef(const Material<MaterialPolicy>& other);
+   MaterialConstRef(const Material<Space>& other);
    /// View of the instance and update that other refers to. A const or temporary other is enough,
    /// because the view keeps no reference to the handle itself.
-   MaterialConstRef(const MaterialRef<MaterialPolicy>& other);
+   MaterialConstRef(const MaterialRef<Space>& other);
 
    /// Copy of the view. Both handles refer to the same objects.
    MaterialConstRef(const MaterialConstRef& other) noexcept {
@@ -936,14 +936,14 @@ public:
    [[nodiscard]] stress_type stress(const strain_type& k) const { return pimpl()->stress(k); }
    /// Stress at the carrier kin of a continuum point.
    [[nodiscard]] stress_type stress(
-      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const {
+      const fall_n::kin::Measures<Space::dim>& kin) const {
       return pimpl()->stress(kin);
    }
    /// Tangent D = ∂σ/∂ε at strain k with the committed internal variables.
    [[nodiscard]] tangent_type tangent(const strain_type& k) const { return pimpl()->tangent(k); }
    /// Tangent at the carrier kin of a continuum point.
    [[nodiscard]] tangent_type tangent(
-      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const {
+      const fall_n::kin::Measures<Space::dim>& kin) const {
       return pimpl()->tangent(kin);
    }
    /// Internal fields of the instance for output.
@@ -951,8 +951,8 @@ public:
    /// Section properties and fiber samples of the instance for output.
    [[nodiscard]] mat::SectionSnapshot section_snapshot() const { return pimpl()->section_snapshot(); }
 
-   friend class Material<MaterialPolicy>;
-   friend class MaterialRef<MaterialPolicy>;
+   friend class Material<Space>;
+   friend class MaterialRef<Space>;
 };
 
 /// Non-owning mutable handle to an instance and a stress update owned elsewhere.
@@ -963,12 +963,12 @@ public:
 /// of them changes the shared instance.
 ///
 /// \tparam MaterialPolicy  constitutive space of the instance
-template<class MaterialPolicy>
+template<class Space>
 class MaterialRef {
    /// Strain type of the space.
-   using strain_type = typename MaterialPolicy::StateVariableT;
+   using strain_type = typename Space::StateVariableT;
    /// Stress type of the space.
-   using stress_type = typename MaterialPolicy::stress_type;
+   using stress_type = typename Space::stress_type;
    /// Square tangent matrix with one row and one column per strain component.
    using tangent_type = Eigen::Matrix<double, strain_type::num_components, strain_type::num_components>;
 
@@ -979,20 +979,20 @@ class MaterialRef {
    void* storage() noexcept { return buffer_.data(); }
 
    /// The holder living in buffer_, laundered as MaterialConstRef does.
-   mat::detail::Interface<MaterialPolicy>* pimpl() noexcept {
+   mat::detail::Interface<Space>* pimpl() noexcept {
       return std::launder(
-         reinterpret_cast<mat::detail::Interface<MaterialPolicy>*>(buffer_.data()));
+         reinterpret_cast<mat::detail::Interface<Space>*>(buffer_.data()));
    }
 
    /// The holder living in buffer_, read-only.
-   const mat::detail::Interface<MaterialPolicy>* pimpl() const noexcept {
+   const mat::detail::Interface<Space>* pimpl() const noexcept {
       return std::launder(
-         reinterpret_cast<const mat::detail::Interface<MaterialPolicy>*>(buffer_.data()));
+         reinterpret_cast<const mat::detail::Interface<Space>*>(buffer_.data()));
    }
 
 public:
    /// Constitutive space of the handle.
-   using space_type = MaterialPolicy;
+   using space_type = Space;
 
    /// Mutable view of material and integrator.
    ///
@@ -1001,15 +1001,15 @@ public:
    /// \param material  instance to view, not owned
    /// \param integrator  stress update to view, not owned
    /// \pre  material and integrator outlive the handle (not checked)
-   template <typename MaterialType, typename ConstitutiveIntegratorT>
-      requires mat::StressUpdate<ConstitutiveIntegratorT, MaterialType>
-   MaterialRef(MaterialType& material, ConstitutiveIntegratorT& integrator) {
-      using View = mat::detail::RefHolder<MaterialType, ConstitutiveIntegratorT>;
+   template <typename MaterialType, typename UpdatePolicy>
+      requires mat::StressUpdate<UpdatePolicy, MaterialType>
+   MaterialRef(MaterialType& material, UpdatePolicy& integrator) {
+      using View = mat::detail::RefHolder<MaterialType, UpdatePolicy>;
       std::construct_at(static_cast<View*>(storage()), material, integrator);
    }
 
    /// Mutable view of the instance and update that other owns.
-   MaterialRef(Material<MaterialPolicy>& other);
+   MaterialRef(Material<Space>& other);
 
    /// Copy of the view. Both handles refer to the same objects.
    MaterialRef(const MaterialRef& other) noexcept {
@@ -1044,20 +1044,20 @@ public:
    [[nodiscard]] stress_type stress(const strain_type& k) const { return pimpl()->stress(k); }
    /// Stress at the carrier kin of a continuum point.
    [[nodiscard]] stress_type stress(
-      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const {
+      const fall_n::kin::Measures<Space::dim>& kin) const {
       return pimpl()->stress(kin);
    }
    /// Tangent D = ∂σ/∂ε at strain k with the committed internal variables.
    [[nodiscard]] tangent_type tangent(const strain_type& k) const { return pimpl()->tangent(k); }
    /// Tangent at the carrier kin of a continuum point.
    [[nodiscard]] tangent_type tangent(
-      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const {
+      const fall_n::kin::Measures<Space::dim>& kin) const {
       return pimpl()->tangent(kin);
    }
    /// Accepts the converged strain k. The update advances α and the instance stores k.
    void commit(const strain_type& k) { pimpl()->commit(k); }
    /// Accepts the converged carrier kin of a continuum point.
-   void commit(const fall_n::kin::Measures<MaterialPolicy::dim>& kin) {
+   void commit(const fall_n::kin::Measures<Space::dim>& kin) {
       pimpl()->commit(kin);
    }
    /// Discards what was not committed, see mat::detail::Interface::revert().
@@ -1075,10 +1075,10 @@ public:
    [[nodiscard]] mat::SectionSnapshot section_snapshot() const { return pimpl()->section_snapshot(); }
    /// Read-only handle to the same instance and update. It stays valid after *this ends, for as
    /// long as the referred objects live.
-   [[nodiscard]] MaterialConstRef<MaterialPolicy> cref() const { return MaterialConstRef<MaterialPolicy>(*this); }
+   [[nodiscard]] MaterialConstRef<Space> cref() const { return MaterialConstRef<Space>(*this); }
 
-   friend class Material<MaterialPolicy>;
-   friend class MaterialConstRef<MaterialPolicy>;
+   friend class Material<Space>;
+   friend class MaterialConstRef<Space>;
 };
 
 /// Owning type-erased material, one instance and one stress update with value semantics.
@@ -1090,21 +1090,21 @@ public:
 /// D = ∂σ/∂ε the tangent.
 ///
 /// \tparam MaterialPolicy  constitutive space (ContinuumSpace, BeamSpace or ShellSpace)
-template<class MaterialPolicy>
+template<class Space>
 class Material {
    /// Strain type of the space.
-   using strain_type = typename MaterialPolicy::StateVariableT;
+   using strain_type = typename Space::StateVariableT;
    /// Stress type of the space.
-   using stress_type = typename MaterialPolicy::stress_type;
+   using stress_type = typename Space::stress_type;
    /// Square tangent matrix with one row and one column per strain component.
    using tangent_type = Eigen::Matrix<double, strain_type::num_components, strain_type::num_components>;
 
    /// The owning holder. Null only after a move.
-   std::unique_ptr<mat::detail::Interface<MaterialPolicy>> holder_;
+   std::unique_ptr<mat::detail::Interface<Space>> holder_;
 
 public:
    /// Constitutive space of the handle.
-   using space_type = MaterialPolicy;
+   using space_type = Space;
 
    /// Takes ownership of material and integrator.
    ///
@@ -1115,10 +1115,10 @@ public:
    ///                                  ElasticUpdate, InelasticUpdate or ProblemUpdate
    /// \param material  instance, moved into the holder
    /// \param integrator  stress update, moved into the holder
-   template <typename MaterialType, typename ConstitutiveIntegratorT>
-      requires mat::StressUpdate<ConstitutiveIntegratorT, MaterialType>
-   Material(MaterialType material, ConstitutiveIntegratorT integrator) {
-      using Model = mat::detail::Holder<MaterialType, ConstitutiveIntegratorT>;
+   template <typename MaterialType, typename UpdatePolicy>
+      requires mat::StressUpdate<UpdatePolicy, MaterialType>
+   Material(MaterialType material, UpdatePolicy integrator) {
+      using Model = mat::detail::Holder<MaterialType, UpdatePolicy>;
       holder_ = std::make_unique<Model>(std::move(material), std::move(integrator));
    }
 
@@ -1139,7 +1139,7 @@ public:
    /// \param law  the law, moved into the instance
    template <mat::Law L>
       requires (!mat::detail::is_instance_v<L>
-                && std::same_as<typename L::space_type, MaterialPolicy>
+                && std::same_as<typename L::space_type, Space>
                 && mat::StressUpdate<mat::detail::DefaultUpdate<L>, mat::Instance<L>>)
    explicit Material(L law)
       : Material(mat::Instance<L>{std::move(law)}, mat::detail::DefaultUpdate<L>{})
@@ -1151,12 +1151,12 @@ public:
    {}
 
    /// Deep copy of what other refers to. Not explicit, so a view converts to a copy implicitly.
-   Material(const MaterialConstRef<MaterialPolicy>& other)
+   Material(const MaterialConstRef<Space>& other)
       : holder_(other.pimpl()->clone_owned())
    {}
 
    /// Deep copy of what other refers to. Not explicit, so a view converts to a copy implicitly.
-   Material(const MaterialRef<MaterialPolicy>& other)
+   Material(const MaterialRef<Space>& other)
       : holder_(other.pimpl()->clone_owned())
    {}
 
@@ -1180,20 +1180,20 @@ public:
    [[nodiscard]] stress_type stress(const strain_type& k) const { return holder_->stress(k); }
    /// Stress at the carrier kin of a continuum point. Nothing changes.
    [[nodiscard]] stress_type stress(
-      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const {
+      const fall_n::kin::Measures<Space::dim>& kin) const {
       return holder_->stress(kin);
    }
    /// Tangent D = ∂σ/∂ε at strain k with the committed internal variables.
    [[nodiscard]] tangent_type tangent(const strain_type& k) const { return holder_->tangent(k); }
    /// Tangent at the carrier kin of a continuum point.
    [[nodiscard]] tangent_type tangent(
-      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const {
+      const fall_n::kin::Measures<Space::dim>& kin) const {
       return holder_->tangent(kin);
    }
    /// Accepts the converged strain k. The update advances α and the instance stores k.
    void commit(const strain_type& k) { holder_->commit(k); }
    /// Accepts the converged carrier kin of a continuum point.
-   void commit(const fall_n::kin::Measures<MaterialPolicy::dim>& kin) {
+   void commit(const fall_n::kin::Measures<Space::dim>& kin) {
       holder_->commit(kin);
    }
    /// Discards what was not committed, see mat::detail::Interface::revert().
@@ -1211,9 +1211,9 @@ public:
    /// Section properties and fiber samples of the instance for output.
    [[nodiscard]] mat::SectionSnapshot section_snapshot() const { return holder_->section_snapshot(); }
    /// Read-only view of the owned instance and update, valid while *this keeps its holder.
-   [[nodiscard]] MaterialConstRef<MaterialPolicy> cref() const { return MaterialConstRef<MaterialPolicy>(*this); }
+   [[nodiscard]] MaterialConstRef<Space> cref() const { return MaterialConstRef<Space>(*this); }
    /// Mutable view of the owned instance and update, valid while *this keeps its holder.
-   [[nodiscard]] MaterialRef<MaterialPolicy> ref() { return MaterialRef<MaterialPolicy>(*this); }
+   [[nodiscard]] MaterialRef<Space> ref() { return MaterialRef<Space>(*this); }
 
    /// Destroys the holder, the instance and the update.
    ~Material() = default;
@@ -1222,8 +1222,8 @@ public:
    /// Takes other's holder and destroys the previous one. other is left empty.
    Material& operator=(Material&&) = default;
 
-   friend class MaterialConstRef<MaterialPolicy>;
-   friend class MaterialRef<MaterialPolicy>;
+   friend class MaterialConstRef<Space>;
+   friend class MaterialRef<Space>;
 };
 
 /// Deduces the constitutive space of a Material built from a law: Material<L::space_type>.
@@ -1233,23 +1233,23 @@ template <mat::Law L>
    requires (!mat::detail::is_instance_v<L>)
 Material(L) -> Material<typename L::space_type>;
 
-template<class MaterialPolicy>
-MaterialConstRef<MaterialPolicy>::MaterialConstRef(Material<MaterialPolicy>& other) {
+template<class Space>
+MaterialConstRef<Space>::MaterialConstRef(Material<Space>& other) {
    other.holder_->clone_const_ref(storage());
 }
 
-template<class MaterialPolicy>
-MaterialConstRef<MaterialPolicy>::MaterialConstRef(const Material<MaterialPolicy>& other) {
+template<class Space>
+MaterialConstRef<Space>::MaterialConstRef(const Material<Space>& other) {
    other.holder_->clone_const_ref(storage());
 }
 
-template<class MaterialPolicy>
-MaterialConstRef<MaterialPolicy>::MaterialConstRef(const MaterialRef<MaterialPolicy>& other) {
+template<class Space>
+MaterialConstRef<Space>::MaterialConstRef(const MaterialRef<Space>& other) {
    other.pimpl()->clone_const_ref(storage());
 }
 
-template<class MaterialPolicy>
-MaterialRef<MaterialPolicy>::MaterialRef(Material<MaterialPolicy>& other) {
+template<class Space>
+MaterialRef<Space>::MaterialRef(Material<Space>& other) {
    other.holder_->clone_ref(storage());
 }
 

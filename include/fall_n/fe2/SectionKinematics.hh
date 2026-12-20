@@ -524,8 +524,8 @@ SubModelResult build_beam_submodel(
         {.width = spec.width,
          .height = spec.height,
          .num_cells_x = spec.nx, .num_cells_y = spec.ny, .num_cells_z = spec.nz,
-         .longitudinal_bias_power = spec.bias_power,
-         .longitudinal_bias_location = spec.bias_end});
+         .bias_power = spec.bias_power,
+         .bias_end = spec.bias_end});
     auto [domain, grid] = mesh::make_box(pspec);
 
     // Extract section kinematics at both ends

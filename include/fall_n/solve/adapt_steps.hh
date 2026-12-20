@@ -49,7 +49,7 @@ static_assert(fall_n::util::is_complete(labels(AdaptiveStatus{})));
 
 /// Values of the three observables q that the sampler of adapt_steps reads after a step.
 ///
-/// Their units are the caller's; MixedControlArcLengthScales gives the scale of each.
+/// Their units are the caller's; ObservableScales gives the scale of each.
 struct Observables {
     double control{0.0};   ///< controlled quantity, such as an imposed drift [L]
     double reaction{0.0};  ///< reaction conjugate to the control, such as a base shear [F]
@@ -59,7 +59,7 @@ struct Observables {
 /// Scales c₀, r₀, i₀ that make the observable increments dimensionless, in the observables' units.
 ///
 /// A scale that is not finite or not positive counts as 1.
-struct MixedControlArcLengthScales {
+struct ObservableScales {
     double control{1.0};   ///< scale c₀ of the control increment
     double reaction{1.0};  ///< scale r₀ of the reaction increment
     double internal{1.0};  ///< scale i₀ of the internal increment
@@ -68,7 +68,7 @@ struct MixedControlArcLengthScales {
 /// Weights w_c, w_r, w_i of the three scaled increments in the observable norm [-].
 ///
 /// A weight that is not finite or not positive leaves its observable out of the norm.
-struct MixedControlArcLengthWeights {
+struct ObservableWeights {
     double control{1.0};   ///< weight w_c of the control increment [-]
     double reaction{1.0};  ///< weight w_r of the reaction increment [-]
     double internal{0.0};  ///< weight w_i of the internal increment; 0 leaves it out [-]
@@ -97,8 +97,8 @@ struct AdaptiveOptions {
     int max_steps{10000};       ///< accepted steps allowed, at least 1
     /// Pseudo-times that steps must land on exactly; adapt_steps sorts them and drops duplicates.
     std::vector<double> breakpoints{};
-    MixedControlArcLengthScales scales{};    ///< scales c₀, r₀, i₀ of the observables
-    MixedControlArcLengthWeights weights{};  ///< weights w_c, w_r, w_i of the observables
+    ObservableScales scales{};    ///< scales c₀, r₀, i₀ of the observables
+    ObservableWeights weights{};  ///< weights w_c, w_r, w_i of the observables
 };
 
 /// One attempted step that the solver completed, accepted or redone; drivers write it as a row.
@@ -117,7 +117,7 @@ struct AdaptiveRecord {
     int num_cuts{0};                             ///< cuts within this step before this attempt
     bool accepted{false};                        ///< true when the step was kept
     /// True when ‖Δq‖ exceeded target_norm·reject_ratio and the step was redone shorter.
-    bool rejected_by_arc_length{false};
+    bool norm_rejected{false};
 };
 
 /// Result of adapt_steps: status, counters, pseudo-time reached and the attempt records.
@@ -209,7 +209,7 @@ make_record(
 }
 
 /// Sets the solver's own pseudo-time step to increment when it is StepSizeSettable, so that
-/// step_to covers the attempt in one increment; does nothing otherwise.
+/// step_until covers the attempt in one increment; does nothing otherwise.
 template <typename Solver>
 void try_set_step(Solver& solver, double increment)
 {
@@ -226,7 +226,7 @@ void try_set_step(Solver& solver, double increment)
 /// The control path stays the one the solver prescribes; only the step length adapts. Each step
 /// starts from a checkpoint, aims at p_target = min(p + dt, time_end), shortened to the first
 /// breakpoint inside the step, sets the solver's own step to max(p_target − p, min_dt) when it
-/// can, and calls step_to(p_target).
+/// can, and calls step_until(p_target).
 ///
 /// - A completed attempt (verdict proceed and p_target reached within 1e-14) is sampled and
 ///   ‖Δq‖ measured from the last accepted sample. If ‖Δq‖ > target_norm·reject_ratio and the
@@ -257,14 +257,14 @@ void try_set_step(Solver& solver, double increment)
 /// \return the result; status invalid, with the solver untouched, when the options fail their
 ///         check
 /// \pre time_end, target_norm and min_dt are finite and positive, and max_dt ≥ min_dt (checked)
-template <typename SolverT, typename SamplerT, typename AcceptedStepCallbackT>
-requires Checkpointable<SolverT>
+template <typename Solver, typename Sampler, typename Callback>
+requires Checkpointable<Solver>
 [[nodiscard]] AdaptiveResult
 adapt_steps(
-    SolverT& solver,
-    SamplerT&& sampler,
+    Solver& solver,
+    Sampler&& sampler,
     AdaptiveOptions settings,
-    AcceptedStepCallbackT&& on_accepted_step)
+    Callback&& on_accepted_step)
 {
     AdaptiveResult result{};
 
@@ -352,7 +352,7 @@ adapt_steps(
                 solver,
                 std::max(actual_increment, settings.min_dt));
 
-            const auto verdict = solver.step_to(p_target);
+            const auto verdict = solver.step_until(p_target);
             if (verdict == StepVerdict::proceed &&
                 solver.time() >= p_target - p_tol)
             {
@@ -380,7 +380,7 @@ adapt_steps(
                     ++result.num_rejected;
                     ++result.num_cuts;
                     ++cutbacks;
-                    record.rejected_by_arc_length = true;
+                    record.norm_rejected = true;
                     result.records.push_back(record);
                     if (cutbacks > settings.max_cuts) {
                         result.status = AdaptiveStatus::stopped;
@@ -468,18 +468,18 @@ adapt_steps(
 /// \param sampler   reads the observables
 /// \param settings  pseudo-time range, increment bounds and thresholds
 /// \return the result of the four-argument overload
-template <typename SolverT, typename SamplerT>
-requires Checkpointable<SolverT>
+template <typename Solver, typename Sampler>
+requires Checkpointable<Solver>
 [[nodiscard]] AdaptiveResult
 adapt_steps(
-    SolverT& solver,
-    SamplerT&& sampler,
+    Solver& solver,
+    Sampler&& sampler,
     AdaptiveOptions settings)
 {
     auto noop = [](const AdaptiveRecord&) {};
     return adapt_steps(
         solver,
-        std::forward<SamplerT>(sampler),
+        std::forward<Sampler>(sampler),
         settings,
         noop);
 }

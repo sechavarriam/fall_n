@@ -20,7 +20,7 @@
 #include <petscvec.h>
 
 #include <fall_n/petsc/dof.hh>
-#include <fall_n/util/Log.hh>
+#include <fall_n/util/log.hh>
 
 #include <fall_n/rc/reinforced_box.hh>
 

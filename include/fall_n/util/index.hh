@@ -13,7 +13,7 @@
 #include <ranges>
 #include <concepts>
 
-#include <fall_n/util/Log.hh>
+#include <fall_n/util/log.hh>
 
 namespace fall_n::util {
 

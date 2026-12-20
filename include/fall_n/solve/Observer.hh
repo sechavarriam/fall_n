@@ -46,11 +46,11 @@ struct StepEvent {
 /// An analysis calls on_step after every converged step. The batch entry points
 /// (DynamicAnalysis::solve, NonlinearAnalysis::solve_incremental) also call on_start once
 /// before the first step and on_end once when the run ends; the single-step API (step,
-/// step_to, step_n) calls only on_step. The observer reads the model through its const
+/// step_until, step_n) calls only on_step. The observer reads the model through its const
 /// accessors and changes nothing in it.
 ///
 /// \tparam ModelT  model type of the analysis, such as fall_n::Model
-template <typename ModelT>
+template <typename ModelType>
 class Observer {
 public:
     /// Virtual, so that a list deletes each observer through the base.
@@ -59,19 +59,19 @@ public:
     /// Called once before the first step; does nothing by default.
     ///
     /// \param model  the model of the analysis, read only
-    virtual void on_start([[maybe_unused]] const ModelT& model) {}
+    virtual void on_start([[maybe_unused]] const ModelType& model) {}
 
     /// Called after every converged step, once the model holds the converged state.
     ///
     /// \param event  step number, time and borrowed vectors of the step
     /// \param model  the model of the analysis, read only, at the converged state
-    virtual void on_step(const StepEvent& event, const ModelT& model) = 0;
+    virtual void on_step(const StepEvent& event, const ModelType& model) = 0;
 
     /// Called once when a batch run ends, also when it ends on a failed step and the engine
     /// returns normally; not called when the run throws. Does nothing by default.
     ///
     /// \param model  the model of the analysis, read only
-    virtual void on_end([[maybe_unused]] const ModelT& model) {}
+    virtual void on_end([[maybe_unused]] const ModelType& model) {}
 };
 
 
@@ -81,10 +81,10 @@ public:
 /// through one virtual dispatch per observer, in insertion order.
 ///
 /// \tparam ModelT  model type of the analysis
-template <typename ModelT>
+template <typename ModelType>
 class ObserverList {
     /// Owned observers, in insertion order.
-    std::vector<std::unique_ptr<Observer<ModelT>>> children_;
+    std::vector<std::unique_ptr<Observer<ModelType>>> children_;
 
 public:
     /// Constructs an observer of type ObsT in the list and returns it for further setup.
@@ -93,10 +93,10 @@ public:
     /// \param args   arguments forwarded to the constructor of ObsT
     /// \return the constructed observer; the list owns it, and the reference stays valid while the
     ///         list lives
-    template <typename ObsT, typename... Args>
-        requires std::derived_from<ObsT, Observer<ModelT>>
-    ObsT& add(Args&&... args) {
-        auto p = std::make_unique<ObsT>(std::forward<Args>(args)...);
+    template <typename Derived, typename... Args>
+        requires std::derived_from<Derived, Observer<ModelType>>
+    Derived& add(Args&&... args) {
+        auto p = std::make_unique<Derived>(std::forward<Args>(args)...);
         auto& ref = *p;
         children_.push_back(std::move(p));
         return ref;
@@ -108,26 +108,26 @@ public:
     /// \param p      the observer; the list takes ownership
     /// \return the observer, owned by the list
     /// \pre p is not null (not checked)
-    template <typename ObsT>
-        requires std::derived_from<ObsT, Observer<ModelT>>
-    ObsT& add(std::unique_ptr<ObsT> p) {
+    template <typename Derived>
+        requires std::derived_from<Derived, Observer<ModelType>>
+    Derived& add(std::unique_ptr<Derived> p) {
         auto& ref = *p;
         children_.push_back(std::move(p));
         return ref;
     }
 
     /// Calls on_start of every observer, in insertion order.
-    void on_start(const ModelT& m) {
+    void on_start(const ModelType& m) {
         for (auto& c : children_) c->on_start(m);
     }
 
     /// Calls on_step of every observer, in insertion order.
-    void on_step(const StepEvent& ev, const ModelT& m) {
+    void on_step(const StepEvent& ev, const ModelType& m) {
         for (auto& c : children_) c->on_step(ev, m);
     }
 
     /// Calls on_end of every observer, in insertion order.
-    void on_end(const ModelT& m) {
+    void on_end(const ModelType& m) {
         for (auto& c : children_) c->on_end(m);
     }
 
@@ -152,7 +152,7 @@ public:
 /// \tparam ModelT  model type of the analysis
 /// \tparam Parts   observer types, each with on_start(const ModelT&),
 ///                 on_step(const StepEvent&, const ModelT&) and on_end(const ModelT&)
-template <typename ModelT, typename... Parts>
+template <typename ModelType, typename... Parts>
 class Observers {
     std::tuple<Parts...> observers_;  ///< the parts, owned by value
 
@@ -162,21 +162,21 @@ public:
         : observers_(std::move(obs)...) {}
 
     /// Calls on_start of every part, in order.
-    void on_start(const ModelT& m) {
+    void on_start(const ModelType& m) {
         std::apply([&m](auto&... obs) {
             (obs.on_start(m), ...);
         }, observers_);
     }
 
     /// Calls on_step of every part, in order.
-    void on_step(const StepEvent& ev, const ModelT& m) {
+    void on_step(const StepEvent& ev, const ModelType& m) {
         std::apply([&ev, &m](auto&... obs) {
             (obs.on_step(ev, m), ...);
         }, observers_);
     }
 
     /// Calls on_end of every part, in order.
-    void on_end(const ModelT& m) {
+    void on_end(const ModelType& m) {
         std::apply([&m](auto&... obs) {
             (obs.on_end(m), ...);
         }, observers_);
@@ -206,9 +206,9 @@ public:
 /// \tparam Parts   deduced; the stored types are std::remove_cvref_t<Parts>
 /// \param obs      the parts, copied or moved into the composite
 /// \return the composite observer
-template <typename ModelT, typename... Parts>
+template <typename ModelType, typename... Parts>
 auto make_composite_observer(Parts&&... obs) {
-    return Observers<ModelT, std::remove_cvref_t<Parts>...>(
+    return Observers<ModelType, std::remove_cvref_t<Parts>...>(
         std::forward<Parts>(obs)...);
 }
 

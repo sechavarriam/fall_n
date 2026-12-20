@@ -200,7 +200,7 @@ TEST_CASE("ContinuumLocal runs with the normalized options and set_options seeds
     CHECK(local.is_substepping());
     CHECK(local.has_layers());
 
-    // set_tangent_mode, the TangentSelectable member, writes LocalTangent::mode
+    // set_tangent_mode, the TangentSelectable member, writes TangentEvaluating::mode
     local.set_tangent_mode(fe2::TangentMode::fd_only);
     CHECK(local.options().tangent.mode == fe2::TangentMode::fd_only);
 

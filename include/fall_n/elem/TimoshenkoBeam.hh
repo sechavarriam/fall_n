@@ -21,7 +21,7 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/elem/MaterialSection.hh>
-#include <fall_n/elem/Mass.hh>
+#include <fall_n/elem/Lumping.hh>
 #include <fall_n/FiniteElement.hh>
 
 #include <fall_n/Material.hh>
@@ -58,7 +58,7 @@ namespace fall_n::elem {
 /// \tparam BeamPolicy  section constitutive space with six generalized strains (default
 ///                     mat::Timoshenko3D)
 template <std::size_t N,
-          typename BeamPolicy  = fall_n::mat::Timoshenko3D>
+          typename Space  = fall_n::mat::Timoshenko3D>
     requires (N >= 2)
 class TimoshenkoBeam {
 
@@ -66,7 +66,7 @@ class TimoshenkoBeam {
 
 public:
     /// Constitutive space of the sections, BeamPolicy.
-    using space_type = BeamPolicy;
+    using space_type = Space;
     /// DOFs per node, 6: (u, v, w, θ_x, θ_y, θ_z).
     static constexpr std::size_t ndof = 6;
 
@@ -74,7 +74,7 @@ private:
     /// Spatial dimension, always 3.
     static constexpr std::size_t dim           = 3;
     /// Generalized strain components per section, 6.
-    static constexpr std::size_t num_components   = BeamPolicy::strain_type::num_components;
+    static constexpr std::size_t num_components   = Space::strain_type::num_components;
     /// Number of nodes N.
     static constexpr std::size_t n_nodes       = N;
     /// DOFs of the element, 6N.
@@ -83,11 +83,11 @@ private:
     static constexpr std::size_t n_gp          = N - 1;
 
     /// Generalized strain of the section, (ε, κ_y, κ_z, γ_y, γ_z, θ_x').
-    using strain_type   = typename BeamPolicy::StateVariableT;
+    using strain_type   = typename Space::StateVariableT;
     /// Owning type-erased section law.
-    using material_type        = fall_n::Material<BeamPolicy>;
+    using material_type        = fall_n::Material<Space>;
     /// Constitutive site of one station.
-    using section_type = MaterialSection<BeamPolicy, dim>;
+    using section_type = MaterialSection<Space, dim>;
 
     /// Strain–displacement matrix B, 6 × 6N.
     using strain_matrix_type = Eigen::Matrix<double, num_components, num_dofs>;

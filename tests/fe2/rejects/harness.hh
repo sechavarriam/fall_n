@@ -22,7 +22,7 @@ struct MacroSolver {
 
     bool step();
     fall_n::solve::StepVerdict step_n(int n);
-    fall_n::solve::StepVerdict step_to(double target);
+    fall_n::solve::StepVerdict step_until(double target);
     [[nodiscard]] checkpoint_type checkpoint() const;
     void restore(const checkpoint_type& checkpoint);
     [[nodiscard]] double time() const noexcept;

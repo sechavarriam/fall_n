@@ -224,8 +224,8 @@ public:
                  .height = spec.height,
                  .num_cells_x = spec.nx, .num_cells_y = spec.ny, .num_cells_z = spec.nz,
                  .hex = spec.hex_order,
-                 .longitudinal_bias_power = spec.bias_power,
-                 .longitudinal_bias_location = spec.bias_end});
+                 .bias_power = spec.bias_power,
+                 .bias_end = spec.bias_end});
 
             if (spec.has_rebar()) {
                 // The bars keep their section positions (y, z): the rebar builder creates

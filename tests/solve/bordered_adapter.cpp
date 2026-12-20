@@ -24,7 +24,7 @@ using Policy = fall_n::mat::Solid3D;
 
 void create_unit_cube(fall_n::Domain<dim>& domain)
 {
-    domain.preallocate_node_capacity(8);
+    domain.reserve_nodes(8);
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
     domain.add_node(2, 0.0, 1.0, 0.0);

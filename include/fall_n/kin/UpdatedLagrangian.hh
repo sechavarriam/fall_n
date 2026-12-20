@@ -3,7 +3,7 @@
 /// \file
 /// Updated Lagrangian continuum formulation kin::UpdatedLagrangian: Almansi strain e with the
 /// Cauchy stress σ on the current domain Ω, the spatial matrix B_x and the spatial K_σ, and its
-/// KinematicFormulationTraits record [BonetWood2008], [Belytschko2014_NonlinearFEM].
+/// FormulationTraits record [BonetWood2008], [Belytschko2014_NonlinearFEM].
 
 #include <array>
 #include <cstddef>
@@ -168,7 +168,7 @@ struct UpdatedLagrangian {
     /// \pre           det F > 0 (not checked)
     template <std::size_t dim, typename Model>
     static std::pair<Eigen::VectorXd, Eigen::MatrixXd>
-    assemble_spatial_from_gradients(
+    assemble_spatial(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad_X,
         std::size_t ndof,
         const Eigen::VectorXd& u_e,
@@ -262,25 +262,25 @@ struct UpdatedLagrangian {
 
 /// Record of UpdatedLagrangian: pair (e, σ) on the current configuration.
 template <>
-struct KinematicFormulationTraits<UpdatedLagrangian> {
+struct FormulationTraits<UpdatedLagrangian> {
     static constexpr FormulationKind kind = FormulationKind::updated;
-    static constexpr KinematicDescriptionKind description_kind = KinematicDescriptionKind::spatial;
-    static constexpr ConfigurationKind assembly_configuration = ConfigurationKind::current;
+    static constexpr DescriptionKind description_kind = DescriptionKind::spatial;
+    static constexpr ConfigurationKind work_configuration = ConfigurationKind::current;
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::current;
-    static constexpr ConjugateMeasureSemantics conjugate_pair{
+    static constexpr MeasurePair conjugate_pair{
         StrainMeasure::almansi,
         StressMeasure::cauchy,
         ConfigurationKind::current,
         ConfigurationKind::current
     };
-    static constexpr VirtualWorkCompatibilityKind virtual_work_compatibility =
-        VirtualWorkCompatibilityKind::exact;
+    static constexpr CompatibilityKind compatibility =
+        CompatibilityKind::exact;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
         kind,
         conjugate_pair,
-        assembly_configuration,
+        work_configuration,
         volume_measure,
-        virtual_work_compatibility
+        compatibility
     };
 };
 

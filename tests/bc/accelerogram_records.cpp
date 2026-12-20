@@ -120,7 +120,7 @@ TEST_CASE("COSMOS V2 parse of the Chile 2010 Angol record") {
     if (!path) return;
 
     // scale = 0.01 turns cm/s^2 into m/s^2
-    const auto record = fall_n::bc::Accelerogram::from_cosmos_v2(*path, 0.01);
+    const auto record = fall_n::bc::Accelerogram::from_cosmos(*path, 0.01);
 
     // Header: 18001 points at 0.010 s, PEAK ACCELERATION = 683.735 cm/s^2 at 50.150 s
     CHECK(record.dt() == 0.01);
@@ -137,7 +137,7 @@ TEST_CASE("from_auto detects the recorded formats") {
     CHECK(std::ranges::equal(fall_n::bc::Accelerogram::from_auto(*knet, 0.01).values(),
                              fall_n::bc::Accelerogram::from_knet(*knet, 0.01).values()));
     CHECK(std::ranges::equal(fall_n::bc::Accelerogram::from_auto(*cosmos, 0.01).values(),
-                             fall_n::bc::Accelerogram::from_cosmos_v2(*cosmos, 0.01).values()));
+                             fall_n::bc::Accelerogram::from_cosmos(*cosmos, 0.01).values()));
 }
 
 TEST_CASE("a trimmed K-NET record as a time function") {

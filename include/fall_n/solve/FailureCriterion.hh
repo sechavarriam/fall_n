@@ -21,7 +21,7 @@
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/solve/Observer.hh>
-#include <fall_n/util/Log.hh>
+#include <fall_n/util/log.hh>
 
 
 namespace fall_n::solve {
@@ -442,7 +442,7 @@ namespace fall_n::io {
 /// as u_local of the criterion.
 ///
 /// \tparam ModelT  model type whose elements() bind to const elem::StructuralElement&
-template <typename ModelT>
+template <typename ModelType>
 class DamageTracker {
 public:
     /// Tracker of a clone of criterion, evaluated every interval steps.
@@ -463,7 +463,7 @@ public:
 
     /// Logs the criterion, the interval and top_n at util::Level::info, and clears both
     /// rankings.
-    void on_start(const ModelT& /*model*/) {
+    void on_start(const ModelType& /*model*/) {
         util::info("io::DamageTracker", "Observer: DamageTracker ({}, every {} steps, top-{})",
                    criterion_->name(), interval_, top_n_);
         current_ranking_.clear();
@@ -472,7 +472,7 @@ public:
 
     /// At steps whose number is a multiple of interval, ranks the elements and updates the
     /// envelope.
-    void on_step(const solve::StepEvent& ev, const ModelT& model) {
+    void on_step(const solve::StepEvent& ev, const ModelType& model) {
         if (ev.step % interval_ != 0) return;
 
         current_ranking_.clear();
@@ -492,7 +492,7 @@ public:
 
     /// Logs the top_n elements of the envelope with their ratio, station and fiber at
     /// util::Level::info.
-    void on_end(const ModelT& /*model*/) {
+    void on_end(const ModelType& /*model*/) {
         if (!util::enabled(util::Level::info)) {
             return;
         }

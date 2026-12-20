@@ -273,7 +273,7 @@ make_building(const BuildingSpec& spec)
     const auto frame_aux_nodes = (spec.frame == FrameCell::line4)
         ? static_cast<std::size_t>(2) * (grid.num_columns() + grid.num_beams())
         : std::size_t{0};
-    domain.preallocate_node_capacity(
+    domain.reserve_nodes(
         static_cast<std::size_t>(grid.num_nodes()) + frame_aux_nodes);
 
     for (int level = 0; level < nl; ++level) {

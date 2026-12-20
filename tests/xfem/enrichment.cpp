@@ -36,7 +36,7 @@ namespace {
 
 void make_unit_hex8_domain(fall_n::Domain<3>& domain)
 {
-    domain.preallocate_node_capacity(8);
+    domain.reserve_nodes(8);
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
     domain.add_node(2, 0.0, 1.0, 0.0);

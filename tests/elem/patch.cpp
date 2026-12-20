@@ -923,7 +923,7 @@ TEST_CASE("Hex20 elements reproduce a linear field on a graded prismatic mesh") 
         .width = 0.8, .height = 0.6, .length = 1.5,
         .num_cells_x = 2, .num_cells_y = 2, .num_cells_z = 3,
         .hex = fall_n::mesh::Hex::hex20,
-        .longitudinal_bias_power = 1.6,
+        .bias_power = 1.6,
     });
     fall_n::Domain<3>& D = built.first;
 

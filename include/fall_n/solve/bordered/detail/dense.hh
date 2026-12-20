@@ -195,7 +195,7 @@ struct DenseReport {
 /// J s = −[r; c] for the Jacobian J of (r, c), so dm/dα = 2 [r; c]ᵀ J s = −2 m at α = 0. The
 /// slope is exact only when the evaluator returns the exact Jacobian. With c₁ = 0 the test
 /// accepts any non-increase of m. A trial whose evaluation is invalid counts as rejected. The
-/// search stops after max_line_search_cutbacks cuts or when α falls below min_alpha.
+/// search stops after max_cuts cuts or when α falls below min_alpha.
 ///
 /// The loop stops as converged when ‖r‖₂ ≤ atol and |c| ≤ constraint_atol at the start of an
 /// iteration, or after an update when ‖(Δu, Δλ)‖₂ ≤ step_atol, ‖r‖₂ ≤ 10 atol and

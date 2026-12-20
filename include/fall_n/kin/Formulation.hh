@@ -2,7 +2,7 @@
 
 /// \file
 /// Compile-time interface of a continuum kinematic formulation: the primary template
-/// kin::KinematicFormulationTraits that records a formulation's measure pair and
+/// kin::FormulationTraits that records a formulation's measure pair and
 /// configurations, the concept kin::Formulation of the members that elem::Continuum calls, and
 /// kin::CompatibleFormulation.
 
@@ -23,7 +23,7 @@ namespace fall_n::kin {
 /// Compile-time record of a formulation's measure pair and configurations, one specialization
 /// per formulation. make_measures copies it into kin::Measures.
 template <typename Policy>
-struct KinematicFormulationTraits;
+struct FormulationTraits;
 
 /// Continuum kinematic formulation in dim dimensions: the members that elem::Continuum calls on
 /// P, with the types it gives them.
@@ -34,7 +34,7 @@ struct KinematicFormulationTraits;
 /// - `P::evaluate<dim>(cell, n, ndof, ξ, u_e)`: the kin::Evaluation of the point.
 /// - `P::geometric_stiffness<dim>(cell, n, ndof, ξ, S)`, convertible to Eigen::MatrixXd, when
 ///   has_geometric_stiffness is true.
-/// - A KinematicFormulationTraits<P> specialization with kind, description_kind,
+/// - A FormulationTraits<P> specialization with kind, description_kind,
 ///   assembly_configuration, volume_measure, virtual_work_compatibility and conjugate_pair,
 ///   which make_measures reads.
 ///
@@ -58,16 +58,16 @@ concept Formulation =
                               Eigen::Dynamic>>;
         { P::template evaluate<dim>(cell, count, count, xi, u_e) }
             -> std::same_as<Evaluation<dim>>;
-        { KinematicFormulationTraits<P>::kind } -> std::convertible_to<FormulationKind>;
-        { KinematicFormulationTraits<P>::description_kind }
-            -> std::convertible_to<KinematicDescriptionKind>;
-        { KinematicFormulationTraits<P>::assembly_configuration }
+        { FormulationTraits<P>::kind } -> std::convertible_to<FormulationKind>;
+        { FormulationTraits<P>::description_kind }
+            -> std::convertible_to<DescriptionKind>;
+        { FormulationTraits<P>::work_configuration }
             -> std::convertible_to<ConfigurationKind>;
-        { KinematicFormulationTraits<P>::volume_measure } -> std::convertible_to<VolumeMeasureKind>;
-        { KinematicFormulationTraits<P>::virtual_work_compatibility }
-            -> std::convertible_to<VirtualWorkCompatibilityKind>;
-        { KinematicFormulationTraits<P>::conjugate_pair }
-            -> std::convertible_to<ConjugateMeasureSemantics>;
+        { FormulationTraits<P>::volume_measure } -> std::convertible_to<VolumeMeasureKind>;
+        { FormulationTraits<P>::compatibility }
+            -> std::convertible_to<CompatibilityKind>;
+        { FormulationTraits<P>::conjugate_pair }
+            -> std::convertible_to<MeasurePair>;
     } &&
     (!P::has_geometric_stiffness ||
      requires(fall_n::mesh::Cell<dim>* cell,

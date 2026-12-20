@@ -5,7 +5,7 @@
 /// the section keywords and parses $MeshFormat, $PhysicalNames, $Entities, $Nodes and
 /// $Elements into msh::detail::FormatSection, msh::detail::NameSection, msh::detail::EntitySection,
 /// msh::detail::NodeSection and msh::detail::ElementSection. It builds no Domain;
-/// msh::GmshDomainBuilder does that from its result.
+/// msh::DomainBuilder does that from its result.
 
 #include <string>
 #include <fstream>
@@ -167,7 +167,7 @@ namespace fall_n::mesh::msh::detail {
         {
             if (const auto text = section_text<N>()) return *text;
             throw Error{ErrorKind::input,
-                "fall_n::mesh::msh::GmshDomainBuilder: section " + std::string{keywords[N]}
+                "fall_n::mesh::msh::DomainBuilder: section " + std::string{keywords[N]}
                 + " missing in '" + path_ + "'"};
         }
 
@@ -189,7 +189,7 @@ namespace fall_n::mesh::msh::detail {
             std::ifstream in(path_);
             if (!in) {
                 throw Error{ErrorKind::io,
-                    "fall_n::mesh::msh::GmshDomainBuilder: cannot open file '"
+                    "fall_n::mesh::msh::DomainBuilder: cannot open file '"
                     + std::string(path_) + "'"};
             }
 

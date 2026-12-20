@@ -6,8 +6,8 @@
 
 #include <fall_n/elem/MaterialSection.hh>
 #include <fall_n/elem/Beam.hh>
-#include <fall_n/elem/Mass.hh>
-#include <fall_n/elem/Capabilities.hh>
+#include <fall_n/elem/Lumping.hh>
+#include <fall_n/elem/capabilities.hh>
 #include <fall_n/elem/MaterialPoint.hh>
 #include <fall_n/elem/PointRecord.hh>
 #include <fall_n/elem/Continuum.hh>

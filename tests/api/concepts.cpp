@@ -18,7 +18,7 @@
 #include <fall_n/Model.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/elem/Beam.hh>
-#include <fall_n/elem/Capabilities.hh>
+#include <fall_n/elem/capabilities.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
@@ -210,15 +210,15 @@ static_assert(!mat::EquivalentPlasticStrain<mat::Strain<6>>);
 static_assert(elem::Dimensional<Truss3>);
 static_assert(!elem::Dimensional<Bare>);
 
-static_assert(elem::LocalKernel<SolidElement>);
-static_assert(!elem::LocalKernel<Bare>);
+static_assert(fall_n::elem::KernelEvaluating<SolidElement>);
+static_assert(!fall_n::elem::KernelEvaluating<Bare>);
 static_assert(elem::Gathering<SolidElement>);
 static_assert(elem::Gathering<const Beam3>);
 static_assert(!elem::Gathering<Bare>);
-static_assert(elem::LocalForce<SolidElement>);
-static_assert(!elem::LocalForce<Bare>);
-static_assert(elem::LocalTangent<SolidElement>);
-static_assert(!elem::LocalTangent<Bare>);
+static_assert(fall_n::elem::ForceEvaluating<SolidElement>);
+static_assert(!fall_n::elem::ForceEvaluating<Bare>);
+static_assert(fall_n::elem::TangentEvaluating<SolidElement>);
+static_assert(!fall_n::elem::TangentEvaluating<Bare>);
 static_assert(elem::DofIndexed<SolidElement>);
 static_assert(!elem::DofIndexed<Bare>);
 
@@ -317,5 +317,5 @@ static_assert(!fe2::VtkSettable<Bare>);
 
 TEST_CASE("the capability concepts hold at compile time") {
     // The checks of this unit are the static assertions above; reaching here means they hold.
-    CHECK(elem::LocalKernel<SolidElement>);
+    CHECK(fall_n::elem::KernelEvaluating<SolidElement>);
 }

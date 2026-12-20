@@ -65,11 +65,11 @@ namespace fall_n::mesh::msh::detail {
 
             if (!(version >= 4.1 && version < 5.0))
                 throw Error{ErrorKind::unsupported,
-                    "fall_n::mesh::msh::GmshDomainBuilder: MSH format version "
+                    "fall_n::mesh::msh::DomainBuilder: MSH format version "
                     + std::to_string(version) + " is not read; save the mesh in MSH 4.1"};
             if (file_type != 0)
                 throw Error{ErrorKind::unsupported,
-                    "fall_n::mesh::msh::GmshDomainBuilder: binary MSH files are not read; "
+                    "fall_n::mesh::msh::DomainBuilder: binary MSH files are not read; "
                     "save the mesh in ASCII form"};
         }
     };

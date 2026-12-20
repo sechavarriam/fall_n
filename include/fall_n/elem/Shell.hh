@@ -56,7 +56,7 @@ namespace fall_n::elem {
 ///                          limitation T2)
 template <
     std::size_t       NNodes,
-    typename          ShellPolicy,
+    typename          Space,
     typename          MITCPolicy,
     typename          KinematicPolicy = fall_n::kin::shell::SmallRotation>
 requires fall_n::kin::shell::Formulation<KinematicPolicy, static_cast<int>(6 * NNodes)>
@@ -73,7 +73,7 @@ class Shell {
 
 public:
     /// Constitutive space of the sections, ShellPolicy.
-    using space_type = ShellPolicy;
+    using space_type = Space;
     /// DOFs per node, 6: three translations and three rotations.
     static constexpr std::size_t ndof = 6;
     /// Kinematic formulation of the element, KinematicPolicy.
@@ -83,14 +83,14 @@ private:
     /// Spatial dimension, always 3.
     static constexpr std::size_t dim         = 3;
     /// Generalized strain components per section, 8.
-    static constexpr std::size_t num_components = ShellPolicy::strain_type::num_components;
+    static constexpr std::size_t num_components = Space::strain_type::num_components;
 
     /// Generalized strain (ε₁₁, ε₂₂, γ₁₂, κ₁₁, κ₂₂, κ₁₂, γ₁₃, γ₂₃) of the section.
-    using strain_type   = typename ShellPolicy::StateVariableT;
+    using strain_type   = typename Space::StateVariableT;
     /// Owning type-erased section law.
-    using material_type        = fall_n::Material<ShellPolicy>;
+    using material_type        = fall_n::Material<Space>;
     /// Constitutive site of one integration point.
-    using section_type = MaterialSection<ShellPolicy, dim>;
+    using section_type = MaterialSection<Space, dim>;
 
     /// Number of nodes NNodes.
     static constexpr std::size_t n_nodes       = NNodes;
@@ -788,25 +788,25 @@ public:
 ///
 /// \tparam ShellPolicy  section constitutive space (default mat::Shell3D)
 /// \tparam KinPolicy    shell formulation (default kin::shell::SmallRotation)
-template <typename ShellPolicy = fall_n::mat::Shell3D,
+template <typename Space = fall_n::mat::Shell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
-using MITC4 = Shell<4, ShellPolicy, fall_n::kin::shell::MITC4Shear, KinPolicy>;
+using MITC4 = Shell<4, Space, fall_n::kin::shell::MITC4Shear, KinPolicy>;
 
 /// Nine-node biquadratic flat shell with the MITC9 assumed transverse shear.
 ///
 /// \tparam ShellPolicy  section constitutive space (default mat::Shell3D)
 /// \tparam KinPolicy    shell formulation (default kin::shell::SmallRotation)
-template <typename ShellPolicy = fall_n::mat::Shell3D,
+template <typename Space = fall_n::mat::Shell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
-using MITC9 = Shell<9, ShellPolicy, fall_n::kin::shell::MITC9Shear, KinPolicy>;
+using MITC9 = Shell<9, Space, fall_n::kin::shell::MITC9Shear, KinPolicy>;
 
 /// Sixteen-node bicubic flat shell with the MITC16 assumed transverse shear.
 ///
 /// \tparam ShellPolicy  section constitutive space (default mat::Shell3D)
 /// \tparam KinPolicy    shell formulation (default kin::shell::SmallRotation)
-template <typename ShellPolicy = fall_n::mat::Shell3D,
+template <typename Space = fall_n::mat::Shell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
-using MITC16 = Shell<16, ShellPolicy, fall_n::kin::shell::MITC16Shear, KinPolicy>;
+using MITC16 = Shell<16, Space, fall_n::kin::shell::MITC16Shear, KinPolicy>;
 
 // =============================================================================
 //  FiniteElement checks: the three aliases with their defaults, and MITC4 with the

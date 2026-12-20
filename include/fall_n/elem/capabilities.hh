@@ -19,7 +19,7 @@
 
 #include <Eigen/Core>
 
-#include <fall_n/elem/Mass.hh>
+#include <fall_n/elem/Lumping.hh>
 #include <fall_n/kin/Corotational.hh>
 
 namespace fall_n::elem {
@@ -73,7 +73,7 @@ concept Gathering = requires(E& e, Vec u_local) { e.gather(u_local); };
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>
-concept LocalForce = requires(E& e, const Eigen::VectorXd& u_e) { e.internal_force(u_e); };
+concept ForceEvaluating = requires(E& e, const Eigen::VectorXd& u_e) { e.internal_force(u_e); };
 
 /// Element that computes its tangent stiffness K_e from its displacements u_e through
 /// K_T(u_e), without writing to PETSc.
@@ -82,7 +82,7 @@ concept LocalForce = requires(E& e, const Eigen::VectorXd& u_e) { e.internal_for
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>
-concept LocalTangent = requires(E& e, const Eigen::VectorXd& u_e) { e.K_T(u_e); };
+concept TangentEvaluating = requires(E& e, const Eigen::VectorXd& u_e) { e.K_T(u_e); };
 
 /// Element that lists the local indices of its degrees of freedom, the rows of u_e, through
 /// dofs().
@@ -103,7 +103,7 @@ concept DofIndexed = requires(E& e) { e.dofs(); };
 ///
 /// \tparam E  element type
 template <typename E>
-concept LocalKernel = requires(E& e, Vec u_local, const Eigen::VectorXd& u_e) {
+concept KernelEvaluating = requires(E& e, Vec u_local, const Eigen::VectorXd& u_e) {
     { e.gather(u_local) } -> std::same_as<Eigen::VectorXd>;
     { e.internal_force(u_e) } -> std::same_as<Eigen::VectorXd>;
     { e.K_T(u_e) } -> std::same_as<Eigen::MatrixXd>;

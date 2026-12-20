@@ -30,7 +30,7 @@ static const double T_est = 2.0 * M_PI / omega_est;
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 static void create_unit_cube(fall_n::Domain<DIM>& D) {
-    D.preallocate_node_capacity(8);
+    D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
     D.add_node(2, 0.0, 1.0, 0.0);
@@ -121,7 +121,7 @@ TEST_CASE("step_to advances to the target time") {
     dyn.set_time_step(dt);
 
     double t_target = 0.5 * T_est;
-    auto verdict = dyn.step_to(t_target);
+    auto verdict = dyn.step_until(t_target);
 
     CHECK(verdict == fall_n::solve::StepVerdict::proceed);
     CHECK(dyn.time() >= t_target - 1e-10);
@@ -147,13 +147,13 @@ TEST_CASE("step_to pauses at a breakpoint time and resumes") {
         fall_n::Model<fall_n::elem::Continuum<Policy>>>({t_pause});
 
     // Pauses at t_pause, before the final target
-    auto v1 = dyn.step_to(t_final, dir);
+    auto v1 = dyn.step_until(t_final, dir);
     CHECK(v1 == fall_n::solve::StepVerdict::pause);
     CHECK(dyn.time() >= t_pause - dt);
     CHECK(dyn.time() < t_final - dt);
 
     // Resumes to the final time; the breakpoint is consumed.
-    auto v2 = dyn.step_to(t_final, dir);
+    auto v2 = dyn.step_until(t_final, dir);
     CHECK(v2 == fall_n::solve::StepVerdict::proceed);
     CHECK(dyn.time() >= t_final - 1e-10);
 }
@@ -200,7 +200,7 @@ TEST_CASE("pause_on pauses on a custom condition") {
         });
 
     fall_n::solve::StepDirector<fall_n::Model<fall_n::elem::Continuum<Policy>>> typed_dir = dir;
-    auto v = dyn.step_to(T_est, typed_dir);
+    auto v = dyn.step_until(T_est, typed_dir);
     CHECK(v == fall_n::solve::StepVerdict::pause);
 
     auto u = dyn.nodal_displacement(1);
@@ -226,7 +226,7 @@ TEST_CASE("composed directors take the most restrictive verdict") {
     auto composed = fall_n::solve::compose<M>(d1, d2);
 
     // d1 fires first, around step 12-13.
-    auto v = dyn.step_to(T_est, composed);
+    auto v = dyn.step_until(T_est, composed);
     CHECK(v == fall_n::solve::StepVerdict::pause);
     CHECK(dyn.time() >= 0.25 * T_est - dt);
 }
@@ -271,18 +271,18 @@ TEST_CASE("step-by-step and batch solve agree") {
     dyn1.solve({.end = t_final, .dt = dt});
     auto u_batch = dyn1.nodal_displacement(1);
 
-    // step_to solve
+    // step_until solve
     TestFixture fix2;
     fall_n::DynamicAnalysis dyn2(*fix2.model);
     apply_ic(dyn2);
     dyn2.set_time_step(dt);
-    dyn2.step_to(t_final);
+    dyn2.step_until(t_final);
     auto u_step = dyn2.nodal_displacement(1);
 
     INFO("batch u_x = " << u_batch[0] << ", step_to u_x = " << u_step[0]);
 
     // The batch solve runs TSSolve, which calls TSStep in a loop with the
-    // monitor registered. The step_to path calls TSStep itself with the
+    // monitor registered. The step_until path calls TSStep itself with the
     // monitor also running, so post_step_ runs twice per step (monitor and
     // step()). The commit is idempotent, but the displacements may differ
     // slightly through the TS internal state.
@@ -313,7 +313,7 @@ TEST_CASE("stop_on director returns Stop") {
         });
 
     fall_n::solve::StepDirector<fall_n::Model<fall_n::elem::Continuum<Policy>>> typed_dir = dir;
-    auto v = dyn.step_to(T_est, typed_dir);
+    auto v = dyn.step_until(T_est, typed_dir);
     CHECK(v == fall_n::solve::StepVerdict::stop);
     CHECK(dyn.num_steps() <= 3);
 }

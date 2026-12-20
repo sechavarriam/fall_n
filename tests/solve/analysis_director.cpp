@@ -23,7 +23,7 @@ static constexpr std::size_t DIM  = 3;
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 static void create_unit_cube(fall_n::Domain<DIM>& D) {
-    D.preallocate_node_capacity(8);
+    D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
     D.add_node(2, 0.0, 1.0, 0.0);
@@ -144,7 +144,7 @@ TEST_CASE("two phases thread the state") {
     director.add_phase("phase1", [&](const fall_n::solve::Handoff&) {
         NLA nl{*f.model};
         nl.begin_incremental({.count = 10});  // dp = 0.1
-        nl.step_to(0.5);
+        nl.step_until(0.5);
         auto st = nl.handoff();
         phase1_time = st.time;
         return st;
@@ -158,7 +158,7 @@ TEST_CASE("two phases thread the state") {
         NLA nl{*f.model};
         nl.begin_incremental({.count = 10});
         // Continue from where phase1 left off (model state persists)
-        nl.step_to(1.0);
+        nl.step_until(1.0);
         return nl.handoff();
     });
 
@@ -332,7 +332,7 @@ TEST_CASE("phase gate runs or skips a phase") {
     director2.add_phase("partial_load", [&](const fall_n::solve::Handoff&) {
         NLA nl{*f2.model};
         nl.begin_incremental({.count = 10});
-        nl.step_to(0.3);  // only reach p=0.3
+        nl.step_until(0.3);  // only reach p=0.3
         return nl.handoff();
     });
 

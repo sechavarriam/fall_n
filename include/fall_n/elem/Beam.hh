@@ -50,8 +50,8 @@ namespace fall_n::elem {
 /// \tparam Dim              spatial dimension, 2 or 3 (default BeamPolicy::dim)
 /// \tparam KinematicPolicy  beam formulation that models kin::beam::Formulation in Dim
 ///                          dimensions (default kin::beam::SmallRotation)
-template <typename BeamPolicy,
-          std::size_t Dim = BeamPolicy::dim,
+template <typename Space,
+          std::size_t Dim = Space::dim,
           typename KinematicPolicy = fall_n::kin::beam::SmallRotation>
     requires fall_n::kin::beam::Formulation<KinematicPolicy, Dim>
 class Beam {
@@ -60,7 +60,7 @@ class Beam {
 
 public:
     /// Constitutive space of the sections, BeamPolicy.
-    using space_type = BeamPolicy;
+    using space_type = Space;
     /// DOFs per node: 3 in 2D (u, v, θ) and 6 in 3D (u, v, w, θ_x, θ_y, θ_z).
     static constexpr std::size_t ndof = (Dim == 2) ? 3 : 6;
     /// Kinematic formulation of the element, KinematicPolicy.
@@ -70,16 +70,16 @@ private:
     /// Spatial dimension Dim.
     static constexpr auto dim          = Dim;
     /// Generalized strain components per section: 3 in 2D, 6 in 3D.
-    static constexpr auto num_components  = BeamPolicy::strain_type::num_components;
+    static constexpr auto num_components  = Space::strain_type::num_components;
     /// Topological dimension of the element, 1 (a line).
     static constexpr auto topological_dim = 1;
 
     /// Generalized strain of the section: (ε, κ, γ) in 2D, (ε, κ_y, κ_z, γ_y, γ_z, θ_x') in 3D.
-    using strain_type  = typename BeamPolicy::StateVariableT;
+    using strain_type  = typename Space::StateVariableT;
     /// Owning type-erased section law.
-    using material_type       = fall_n::Material<BeamPolicy>;
+    using material_type       = fall_n::Material<Space>;
     /// Constitutive site of one integration point.
-    using section_type = MaterialSection<BeamPolicy, Dim>;
+    using section_type = MaterialSection<Space, Dim>;
 
     /// DOFs of the element, ndof per node times 2 nodes.
     static constexpr std::size_t num_dofs    = ndof * 2;

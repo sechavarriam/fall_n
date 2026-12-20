@@ -220,7 +220,7 @@ TEST_CASE("BoxSpec::along lays the box on the beam axis") {
     const BoxSpec box = BoxSpec::along(
         a, b, up,
         {.width = 0.3, .height = 0.5, .num_cells_x = 2, .num_cells_y = 3, .num_cells_z = 4, .hex = Hex::hex27,
-         .longitudinal_bias_power = 1.5, .group = "core"});
+         .bias_power = 1.5, .group = "core"});
 
     // e_z = (b - a)/|b - a|, e_x = up x e_z, e_y = e_z x e_x
     CHECK(box.length == doctest::Approx(4.0));
@@ -235,7 +235,7 @@ TEST_CASE("BoxSpec::along lays the box on the beam axis") {
     CHECK(box.num_cells_y == 3);
     CHECK(box.num_cells_z == 4);
     CHECK(box.hex == Hex::hex27);
-    CHECK(box.longitudinal_bias_power == 1.5);
+    CHECK(box.bias_power == 1.5);
     CHECK(box.group == "core");
 
     // degenerate input throws instead of returning a frame of NaN

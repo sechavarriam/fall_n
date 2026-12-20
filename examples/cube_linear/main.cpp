@@ -16,7 +16,7 @@
 #include <fall_n/LinearAnalysis.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
-#include <fall_n/bc/Selector.hh>
+#include <fall_n/bc/selector.hh>
 #include <fall_n/io/query.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mesh/box.hh>
@@ -71,7 +71,7 @@ int run() {
     model.setup();
 
     // Uniform traction σ e_z on the face z = L, integrated into consistent nodal forces.
-    domain.add_faces_on_plane("loaded", 2, L);
+    domain.add_plane_faces("loaded", 2, L);
     model.apply_surface_traction("loaded", 0.0, 0.0, sigma);
 
     // Assembles K u = f on the free degrees of freedom and solves it (direct LU).

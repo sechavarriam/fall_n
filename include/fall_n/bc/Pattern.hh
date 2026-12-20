@@ -341,8 +341,8 @@ class Pattern {
     ///
     /// The bc records hold one value per spatial direction, so on a node that also carries
     /// rotations (a frame or shell node) they set the translations and leave the rotations.
-    template <typename NodeT>
-    static void write_translations(Vec v, const NodeT& node,
+    template <typename NodeType>
+    static void write_translations(Vec v, const NodeType& node,
                                    const std::array<double, dim>& values, InsertMode mode)
     {
         const auto n = std::min(static_cast<PetscInt>(dim),
@@ -368,8 +368,8 @@ class Pattern {
     /// \param f_local  local vector of the DM of the model, overwritten with forces [F]; not owned
     /// \param model    the model whose nodes the loads name; only read
     /// \pre every load names an existing node (not checked)
-    template <typename ModelT>
-    void evaluate_forces(double t, Vec f_local, ModelT& model) const
+    template <typename ModelType>
+    void evaluate_forces(double t, Vec f_local, ModelType& model) const
     {
         FALL_N_PETSC_CHECK(VecSet(f_local, 0.0));
 
@@ -397,8 +397,8 @@ class Pattern {
     /// \param model      the model whose nodes the values name; only read
     /// \pre every entry names an existing node, and a dof below its num_dofs() that the Model
     ///      constrains (not checked)
-    template <typename ModelT>
-    void evaluate_prescribed(double t, Vec u_imposed, ModelT& model) const
+    template <typename ModelType>
+    void evaluate_prescribed(double t, Vec u_imposed, ModelType& model) const
     {
         VecSet(u_imposed, 0.0);
 
@@ -428,8 +428,8 @@ class Pattern {
     /// \param v_local  local vector of the DM of the model [L/T]; modified, not owned
     /// \param model    the model whose nodes the conditions name; only read
     /// \pre every condition names an existing node (not checked)
-    template <typename ModelT>
-    void fill_initial(Vec u_local, Vec v_local, ModelT& model) const
+    template <typename ModelType>
+    void fill_initial(Vec u_local, Vec v_local, ModelType& model) const
     {
         for (const auto& ic : initial_conditions_)
             write_translations(u_local, model.domain().node(ic.node_id), ic.displacement,

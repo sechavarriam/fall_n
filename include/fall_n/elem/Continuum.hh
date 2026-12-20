@@ -638,7 +638,7 @@ public:
   ///
   /// \param model  object whose displacement() returns a PETSc vector in the layout that
   ///               the DOF indices address
-  auto get_current_state(const auto &model) {
+  auto dof_values(const auto &model) {
     ensure_dof_cache();
     std::vector<PetscScalar> u(dof_indices_.size());
     VecGetValues(model.displacement(), static_cast<PetscInt>(dof_indices_.size()),
@@ -656,7 +656,7 @@ public:
     typename Space::StateVariableT e_h;
     using EigenMap = Eigen::Map<Eigen::Vector<double,Eigen::Dynamic>>;
 
-    std::ranges::contiguous_range auto u = get_current_state(model);
+    std::ranges::contiguous_range auto u = dof_values(model);
     EigenMap u_h(u.data(), static_cast<Eigen::Index>(u.size()));
 
     // Kinematics of the policy, linear or nonlinear.

@@ -135,7 +135,7 @@ Deflection solve_plate(int cells, double t) {
     const auto id = [count](int i, int j) { return static_cast<std::size_t>(j * count + i); };
 
     fall_n::Domain<3> D;
-    D.preallocate_node_capacity(static_cast<std::size_t>(count * count));
+    D.reserve_nodes(static_cast<std::size_t>(count * count));
     for (int j = 0; j < count; ++j) {
         for (int i = 0; i < count; ++i) {
             D.add_node(id(i, j), i * h, j * h, 0.0);
@@ -314,7 +314,7 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
     const auto id = [](int i, int j) { return static_cast<std::size_t>(j * count + i); };
 
     fall_n::Domain<3> D;
-    D.preallocate_node_capacity(static_cast<std::size_t>(count * count));
+    D.reserve_nodes(static_cast<std::size_t>(count * count));
     for (int j = 0; j < count; ++j)
         for (int i = 0; i < count; ++i)
             D.add_node(id(i, j), i * h, j * h, 0.0);

@@ -3,7 +3,7 @@
 /// \file
 /// Experimental corotational continuum formulation: the implementation kin::detail::Corotational
 /// (ε̂ = sym(RᵀF) − I with R σ̂ Rᵀ), the deprecated public alias kin::Corotational (known
-/// limitation T3) and its KinematicFormulationTraits record [Crisfield1997_Vol2],
+/// limitation T3) and its FormulationTraits record [Crisfield1997_Vol2],
 /// [Holzapfel2000].
 
 #include <array>
@@ -339,25 +339,25 @@ using Corotational [[deprecated(
 
 /// Record of the corotational formulation: pair (ε̂, σ̂) in the corotated frame.
 template <>
-struct KinematicFormulationTraits<detail::Corotational> {
+struct FormulationTraits<detail::Corotational> {
     static constexpr FormulationKind kind = FormulationKind::corotational;
-    static constexpr KinematicDescriptionKind description_kind = KinematicDescriptionKind::corotated;
-    static constexpr ConfigurationKind assembly_configuration = ConfigurationKind::corotated;
+    static constexpr DescriptionKind description_kind = DescriptionKind::corotated;
+    static constexpr ConfigurationKind work_configuration = ConfigurationKind::corotated;
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::corotated;
-    static constexpr ConjugateMeasureSemantics conjugate_pair{
+    static constexpr MeasurePair conjugate_pair{
         StrainMeasure::infinitesimal,
         StressMeasure::cauchy,
         ConfigurationKind::corotated,
         ConfigurationKind::corotated
     };
-    static constexpr VirtualWorkCompatibilityKind virtual_work_compatibility =
-        VirtualWorkCompatibilityKind::unaudited_placeholder;
+    static constexpr CompatibilityKind compatibility =
+        CompatibilityKind::unverified;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
         kind,
         conjugate_pair,
-        assembly_configuration,
+        work_configuration,
         volume_measure,
-        virtual_work_compatibility
+        compatibility
     };
 };
 

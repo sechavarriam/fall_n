@@ -60,7 +60,7 @@ static void apply_z_traction(ModelT& M, double total_force) {
     double tz = total_force / A_face;
     auto& D = M.domain();
     if (!D.has_faces("Load_z1")) {
-        D.add_faces_on_plane("Load_z1", 2, L_cube);
+        D.add_plane_faces("Load_z1", 2, L_cube);
     }
     M.apply_surface_traction("Load_z1", 0.0, 0.0, tz);
 }
@@ -78,7 +78,7 @@ static CurveRun run_elastic_reference() {
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{E_mod, nu};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
@@ -108,7 +108,7 @@ static CurveRun run_j2_incremental() {
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
     fall_n::mat::J2PlasticMaterial3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
@@ -260,7 +260,7 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
     fall_n::mat::J2PlasticMaterial3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
@@ -311,7 +311,7 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
     fall_n::mat::J2PlasticMaterial3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
@@ -358,7 +358,7 @@ TEST_CASE("loading leaves accumulated plastic strain") {
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
-    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
     fall_n::mat::J2PlasticMaterial3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
@@ -394,7 +394,7 @@ TEST_CASE("PETSc RAII wrappers are destroyed without abort") {
     // All PETSc objects are created and destroyed within this scope.
     {
         fall_n::Domain<DIM> D;
-        fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
+        fall_n::mesh::msh::DomainBuilder builder(MESH_FILE, D);
 
         fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{E_mod, nu};
         fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};

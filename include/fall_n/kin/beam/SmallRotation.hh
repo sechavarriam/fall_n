@@ -112,11 +112,11 @@ struct SmallRotation {
     /// \param x0, x1 unused reference node positions [L].
     /// \param u global element DOFs, node by node [L, rad].
     /// \return the kinematics with frame = frame0, T = transformation(frame0.R) and local = T u.
-    template <std::size_t Dim, typename Vector>
+    template <std::size_t Dim, typename VectorType>
     static Kinematics<Dim> evaluate(
         const Axes<Dim>& frame0, const State<Dim>& /*state*/,
         const Eigen::Vector<double, Dim>& /*x0*/, const Eigen::Vector<double, Dim>& /*x1*/,
-        const Vector& u)
+        const VectorType& u)
     {
         Kinematics<Dim> k;
         k.frame = frame0;
@@ -131,8 +131,8 @@ struct SmallRotation {
     /// \param k kinematics from evaluate.
     /// \param f_local local internal force in local DOF order [F, F·L].
     /// \return the global internal force [F, F·L].
-    template <std::size_t Dim, typename Vector>
-    static auto global_force(const Kinematics<Dim>& k, const Vector& f_local)
+    template <std::size_t Dim, typename VectorType>
+    static auto global_force(const Kinematics<Dim>& k, const VectorType& f_local)
     {
         return (k.T.transpose() * f_local).eval();
     }
@@ -145,9 +145,9 @@ struct SmallRotation {
     /// \param K_local local tangent stiffness in local DOF order.
     /// \param f_local unused.
     /// \return the global tangent stiffness, n×n.
-    template <std::size_t Dim, typename Matrix, typename Vector>
-    static auto global_tangent(const Kinematics<Dim>& k, const Matrix& K_local,
-                               const Vector& /*f_local*/)
+    template <std::size_t Dim, typename MatrixType, typename VectorType>
+    static auto global_tangent(const Kinematics<Dim>& k, const MatrixType& K_local,
+                               const VectorType& /*f_local*/)
     {
         return (k.T.transpose() * K_local * k.T).eval();
     }
@@ -155,8 +155,8 @@ struct SmallRotation {
     /// No history to update.
     /// \tparam Dim space dimension, 2 or 3.
     /// \tparam Vector Eigen vector of n entries.
-    template <std::size_t Dim, typename Vector>
-    static void commit(State<Dim>& /*state*/, const Vector& /*u*/) {}
+    template <std::size_t Dim, typename VectorType>
+    static void commit(State<Dim>& /*state*/, const VectorType& /*u*/) {}
 };
 
 static_assert(Formulation<SmallRotation, 2>);

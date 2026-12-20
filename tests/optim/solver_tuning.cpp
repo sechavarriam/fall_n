@@ -75,7 +75,7 @@ double residual_from_config(const fall_n::solve::RegularizedOptions& cfg,
     fall_n::solve::RegularizedNewton<CubicBackend> solver(CubicBackend{}, cfg, lm);
     Vec s = nullptr; VecCreateSeq(PETSC_COMM_SELF, 1, &s); set1(s, 3.5);
     solver.set_solution(s); VecDestroy(&s);
-    solver.advance_to(0.0);
+    solver.advance(0.0);
     return std::abs(cubic(get1(solver.solution())));
 }
 

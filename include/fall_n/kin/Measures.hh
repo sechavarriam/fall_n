@@ -41,7 +41,7 @@ namespace fall_n::kin {
 ///
 /// The fields from kind to virtual_work_compatibility, and the queries that read them, describe
 /// the formulation rather than the deformation. make_measures copies them from
-/// KinematicFormulationTraits.
+/// FormulationTraits.
 ///
 /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3 (math::voigt_size requires math::Embeddable)
 template <std::size_t dim>
@@ -61,18 +61,18 @@ struct Measures {
     /// Formulation that filled the carrier.
     FormulationKind kind{FormulationKind::small_strain};
     /// Kinematic description of the formulation: linearized, material, spatial or corotated.
-    KinematicDescriptionKind description_kind{KinematicDescriptionKind::linearized};
+    DescriptionKind description_kind{DescriptionKind::linearized};
     /// Configuration over which the element integrates the internal virtual work.
-    ConfigurationKind assembly_configuration{ConfigurationKind::reference};
+    ConfigurationKind work_configuration{ConfigurationKind::reference};
     /// Configuration on which strain_measure is defined.
-    ConfigurationKind strain_measure_configuration{ConfigurationKind::reference};
+    ConfigurationKind strain_configuration{ConfigurationKind::reference};
     /// Configuration on which stress_measure is defined.
-    ConfigurationKind stress_measure_configuration{ConfigurationKind::current};
+    ConfigurationKind stress_configuration{ConfigurationKind::current};
     /// Volume element of the internal virtual work: dV of Ω₀, dv of Ω or of the corotated frame.
     VolumeMeasureKind volume_measure{VolumeMeasureKind::reference};
     /// How the formulation's virtual work relates to the exact one: exact, linearized, unverified.
-    VirtualWorkCompatibilityKind virtual_work_compatibility{
-        VirtualWorkCompatibilityKind::linearized_equivalent};
+    CompatibilityKind compatibility{
+        CompatibilityKind::linear_limit};
 
     /// Active strain measure in engineering Voigt form, shear γ_ij = 2ε_ij [-].
     ///
@@ -128,19 +128,19 @@ struct Measures {
     }
 
     /// The pair (strain_measure, stress_measure) with the configurations of both measures.
-    [[nodiscard]] ConjugateMeasureSemantics measure_semantics() const noexcept {
+    [[nodiscard]] MeasurePair measure_semantics() const noexcept {
         return {
             strain_measure,
             stress_measure,
-            strain_measure_configuration,
-            stress_measure_configuration
+            strain_configuration,
+            stress_configuration
         };
     }
 
     /// Whether (strain_measure, stress_measure) is one of the pairs (ε, σ), (E, S) or (e, σ).
     ///
     /// The configurations are not compared (see are_work_conjugate).
-    [[nodiscard]] bool has_work_conjugate_measure_pair() const noexcept {
+    [[nodiscard]] bool has_conjugate_pair() const noexcept {
         return measure_semantics().is_work_conjugate();
     }
 
@@ -149,14 +149,14 @@ struct Measures {
         return {
             kind,
             measure_semantics(),
-            assembly_configuration,
+            work_configuration,
             volume_measure,
-            virtual_work_compatibility
+            compatibility
         };
     }
 
     /// Whether the formulation integrates the exact virtual work of a conjugate pair (TL and UL).
-    [[nodiscard]] bool has_exact_virtual_work_semantics() const noexcept {
+    [[nodiscard]] bool has_exact_work() const noexcept {
         return virtual_work_semantics().is_exact();
     }
 };
@@ -190,7 +190,7 @@ namespace fall_n::kin {
 ///
 /// strain_measure, stress_measure and the descriptive fields (kind, description_kind, the three
 /// configurations, volume_measure, virtual_work_compatibility) are copied from
-/// KinematicFormulationTraits<Policy>. strain, F, rotation and detF are copied from gp. The
+/// FormulationTraits<Policy>. strain, F, rotation and detF are copied from gp. The
 /// strain tensors depend on the formulation [BonetWood2008]:
 ///
 ///  - SmallStrain, pair (ε, σ): infinitesimal is ε, built from gp.strain = B u_e, and
@@ -213,7 +213,7 @@ namespace fall_n::kin {
 /// strain U − I, whose work conjugate is the symmetric part of RᵀP. The corotational formulation
 /// pairs ê with the rotated Cauchy stress RᵀσR, which equals it only to first order in the strain.
 ///
-/// \tparam Policy  kinematic formulation with a KinematicFormulationTraits specialization:
+/// \tparam Policy  kinematic formulation with a FormulationTraits specialization:
 ///                 SmallStrain, TotalLagrangian, UpdatedLagrangian or detail::Corotational
 /// \tparam dim     spatial dimension, 1 ≤ dim ≤ 3 (models math::Embeddable)
 /// \param gp       kinematics of the point, as Policy::evaluate returns them
@@ -228,15 +228,15 @@ template <typename Policy, std::size_t dim>
     const Evaluation<dim>& gp)
 {
     Measures<dim> kin;
-    using Traits = KinematicFormulationTraits<Policy>;
+    using Traits = FormulationTraits<Policy>;
 
     kin.kind = Traits::kind;
     kin.description_kind = Traits::description_kind;
-    kin.assembly_configuration = Traits::assembly_configuration;
-    kin.strain_measure_configuration = Traits::conjugate_pair.strain_configuration;
-    kin.stress_measure_configuration = Traits::conjugate_pair.stress_configuration;
+    kin.work_configuration = Traits::work_configuration;
+    kin.strain_configuration = Traits::conjugate_pair.strain_configuration;
+    kin.stress_configuration = Traits::conjugate_pair.stress_configuration;
     kin.volume_measure = Traits::volume_measure;
-    kin.virtual_work_compatibility = Traits::virtual_work_compatibility;
+    kin.compatibility = Traits::compatibility;
     kin.strain_measure = Traits::conjugate_pair.strain_measure;
     kin.stress_measure = Traits::conjugate_pair.stress_measure;
     kin.strain = gp.strain;

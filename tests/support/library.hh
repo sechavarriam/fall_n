@@ -126,7 +126,7 @@
 #include <fall_n/mat/FiniteStrainDamage.hh>
 
 #include <fall_n/mesh/DofStorage.hh>
-#include <fall_n/bc/Selector.hh>
+#include <fall_n/bc/selector.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/bc/Pattern.hh>
 

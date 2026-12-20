@@ -19,10 +19,10 @@
 #include <memory>
 
 #include <fall_n/solve/Observer.hh>
-#include <fall_n/solve/DemandCriterion.hh>
+#include <fall_n/solve/FailureCriterion.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/util/Label.hh>
-#include <fall_n/util/Log.hh>
+#include <fall_n/util/log.hh>
 
 namespace fall_n::io {
 

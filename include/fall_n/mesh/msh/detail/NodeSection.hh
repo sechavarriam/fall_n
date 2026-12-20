@@ -4,7 +4,7 @@
 /// msh::detail::NodeSection, the parser of the $Nodes section of an MSH 4.1 file, and its
 /// entity blocks msh::detail::NodeBlock. A block gives the tags and the Cartesian coordinates
 /// of the nodes classified on one model entity. msh::detail::Reader requires the section;
-/// msh::GmshDomainBuilder adds one domain vertex per node.
+/// msh::DomainBuilder adds one domain vertex per node.
 
 #include <string>
 #include <fstream>
@@ -134,7 +134,7 @@ namespace fall_n::mesh::msh::detail {
                 get_number(numNodesInBlock);
                 if (parametric != 0)
                     throw Error{ErrorKind::unsupported,
-                        "fall_n::mesh::msh::GmshDomainBuilder: $Nodes block of entity "
+                        "fall_n::mesh::msh::DomainBuilder: $Nodes block of entity "
                         + std::to_string(entityTag)
                         + " has parametric coordinates, which are not read"};
 

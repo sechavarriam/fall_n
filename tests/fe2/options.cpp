@@ -29,7 +29,7 @@ struct Solver {
 
     bool step() { return true; }
     fall_n::solve::StepVerdict step_n(int) { return fall_n::solve::StepVerdict::proceed; }
-    fall_n::solve::StepVerdict step_to(double) { return fall_n::solve::StepVerdict::proceed; }
+    fall_n::solve::StepVerdict step_until(double) { return fall_n::solve::StepVerdict::proceed; }
     [[nodiscard]] checkpoint_type checkpoint() const { return {}; }
     void restore(const checkpoint_type&) {}
     [[nodiscard]] double time() const noexcept { return 0.0; }

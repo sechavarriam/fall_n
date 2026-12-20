@@ -57,7 +57,7 @@ Number read_number(std::string_view text, std::size_t& at, Number& number,
     const auto [ptr, ec] = std::from_chars(first, last, number);
     if (ec != std::errc{} || (ptr != last && !(ptr + 1 == last && *ptr == '\r'))) {
         throw Error{ErrorKind::input,
-            "fall_n::mesh::msh::GmshDomainBuilder: malformed number '" +
+            "fall_n::mesh::msh::DomainBuilder: malformed number '" +
             std::string(first, last) + "' in " + std::string(section)};
     }
     at = end + 1;

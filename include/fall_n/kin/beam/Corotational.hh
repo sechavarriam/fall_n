@@ -95,12 +95,12 @@ struct Corotational {
     ///         r, z and l.
     /// \pre l > 0, and the deformational rotations θ̄_I are far below π, which the choice of the
     ///      branch of α relies on (not checked).
-    template <std::size_t Dim, typename Vector>
+    template <std::size_t Dim, typename VectorType>
         requires (Dim == 2)
     static Kinematics<Dim> evaluate(
         const Axes<Dim>& frame0, const State<Dim>& /*state*/,
         const Eigen::Vector<double, Dim>& x0, const Eigen::Vector<double, Dim>& x1,
-        const Vector& u)
+        const VectorType& u)
     {
         Kinematics<Dim> k;
         const Eigen::Vector2d dx = (x1 + Eigen::Vector2d{u[3], u[4]})
@@ -155,12 +155,12 @@ struct Corotational {
     ///         entries 3–5, ū at 6, θ̄₂ at 9–11, counted from 0) and the data of global_tangent.
     /// \pre l > 0; q̄₂ = |r₁ × q| > 0, that is q is not parallel to the chord; |θ̄_I| < π; all
     ///      not checked.
-    template <std::size_t Dim, typename Vector>
+    template <std::size_t Dim, typename VectorType>
         requires (Dim == 3)
     static Kinematics<Dim> evaluate(
         const Axes<Dim>& frame0, const State<Dim>& state,
         const Eigen::Vector<double, Dim>& x0, const Eigen::Vector<double, Dim>& x1,
-        const Vector& u)
+        const VectorType& u)
     {
         Kinematics<Dim> k;
 
@@ -255,8 +255,8 @@ struct Corotational {
     /// \param f_local internal force of the local element in local DOF order [F, F·L]; only the
     ///        entries at ū, θ̄₁ and θ̄₂ are used.
     /// \return the global internal force [F, F·L].
-    template <std::size_t Dim, typename Vector>
-    static auto global_force(const Kinematics<Dim>& k, const Vector& f_local)
+    template <std::size_t Dim, typename VectorType>
+    static auto global_force(const Kinematics<Dim>& k, const VectorType& f_local)
     {
         return (k.B.transpose() * reduce<Dim>(f_local)).eval();
     }
@@ -278,9 +278,9 @@ struct Corotational {
     /// \param K_local tangent stiffness of the local element in local DOF order.
     /// \param f_local internal force of the local element at the same state [F, F·L].
     /// \return the global tangent stiffness K_T, n×n.
-    template <std::size_t Dim, typename Matrix, typename Vector>
-    static auto global_tangent(const Kinematics<Dim>& k, const Matrix& K_local,
-                               const Vector& f_local)
+    template <std::size_t Dim, typename MatrixType, typename VectorType>
+    static auto global_tangent(const Kinematics<Dim>& k, const MatrixType& K_local,
+                               const VectorType& f_local)
     {
         constexpr int n = Kinematics<Dim>::n;
         constexpr int m = Kinematics<Dim>::m;
@@ -382,8 +382,8 @@ struct Corotational {
     /// \param state history to update.
     /// \param u converged global element DOFs [L, rad].
     /// \pre u is the converged configuration of the current step (not checked).
-    template <std::size_t Dim, typename Vector>
-    static void commit(State<Dim>& state, const Vector& u)
+    template <std::size_t Dim, typename VectorType>
+    static void commit(State<Dim>& state, const VectorType& u)
     {
         if constexpr (Dim == 3) {
             for (int I = 0; I < 2; ++I) {
@@ -420,8 +420,8 @@ private:
     }
 
     /// Reduced local force f_l = Sᵀ f_local: (N, M₁, M₂) in 2D or (N, m̄₁, m̄₂) in 3D [F, F·L].
-    template <std::size_t Dim, typename Vector>
-    static Eigen::Vector<double, Kinematics<Dim>::m> reduce(const Vector& f_local)
+    template <std::size_t Dim, typename VectorType>
+    static Eigen::Vector<double, Kinematics<Dim>::m> reduce(const VectorType& f_local)
     {
         return selector<Dim>().transpose() * f_local;
     }

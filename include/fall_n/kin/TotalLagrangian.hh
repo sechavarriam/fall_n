@@ -3,7 +3,7 @@
 /// \file
 /// Total Lagrangian continuum formulation kin::TotalLagrangian: Green–Lagrange strain E with the
 /// second Piola–Kirchhoff stress S on Ω₀, the matrix B(F) and the initial-stress stiffness K_σ,
-/// and its KinematicFormulationTraits record [bathe2014_FiniteElementProcedures],
+/// and its FormulationTraits record [bathe2014_FiniteElementProcedures],
 /// [BonetWood2008].
 
 #include <array>
@@ -359,25 +359,25 @@ struct TotalLagrangian {
 
 /// Record of TotalLagrangian: pair (E, S) on the reference configuration.
 template <>
-struct KinematicFormulationTraits<TotalLagrangian> {
+struct FormulationTraits<TotalLagrangian> {
     static constexpr FormulationKind kind = FormulationKind::total;
-    static constexpr KinematicDescriptionKind description_kind = KinematicDescriptionKind::material;
-    static constexpr ConfigurationKind assembly_configuration = ConfigurationKind::reference;
+    static constexpr DescriptionKind description_kind = DescriptionKind::material;
+    static constexpr ConfigurationKind work_configuration = ConfigurationKind::reference;
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::reference;
-    static constexpr ConjugateMeasureSemantics conjugate_pair{
+    static constexpr MeasurePair conjugate_pair{
         StrainMeasure::green_lagrange,
         StressMeasure::second_piola,
         ConfigurationKind::reference,
         ConfigurationKind::reference
     };
-    static constexpr VirtualWorkCompatibilityKind virtual_work_compatibility =
-        VirtualWorkCompatibilityKind::exact;
+    static constexpr CompatibilityKind compatibility =
+        CompatibilityKind::exact;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
         kind,
         conjugate_pair,
-        assembly_configuration,
+        work_configuration,
         volume_measure,
-        virtual_work_compatibility
+        compatibility
     };
 };
 
