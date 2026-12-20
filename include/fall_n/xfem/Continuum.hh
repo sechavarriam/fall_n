@@ -444,32 +444,6 @@ private:
             xi);
     }
 
-    /// Small-strain operator B₀ of the enriched field at ξ, from ∂N/∂X [1/L]. No member calls it.
-    [[nodiscard]] Eigen::Matrix<double, 6, Eigen::Dynamic>
-    shifted_heaviside_B_(const std::array<double, 3>& xi) const
-    {
-        const auto grad = physical_gradients_(xi);
-        const auto x = mapped_point_(xi);
-        auto slot_at = [&](std::size_t local_col) {
-            const auto& slot = dof_slots_[local_col];
-            double scale = 1.0;
-            if (slot.enriched && slot.plane < cracks_.size()) {
-                const double h_x = heaviside(
-                    cracks_[slot.plane].signed_distance(x),
-                    options_.cut_atol);
-                scale = h_x - slot.node_heaviside;
-            }
-            return xfem::DofSlot{
-                .node = slot.node,
-                .component = slot.component,
-                .scale = scale};
-        };
-        return detail::strain_operator<dim>(
-            grad,
-            dof_slots_.size(),
-            slot_at);
-    }
-
     /// Kinematic state of the enriched field at ξ for the element DOFs u_e, under KinematicPolicy.
     [[nodiscard]] kin::Evaluation<dim> kinematics_(
         const std::array<double, 3>& xi,
