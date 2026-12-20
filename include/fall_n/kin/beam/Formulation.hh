@@ -32,8 +32,8 @@ namespace fall_n::kin::beam {
 ///   force.
 /// - `P::commit<Dim>(state, u)`: update of `State<Dim>` at a converged configuration.
 ///
-/// The global DOFs of a node are (u_x, u_y, θ_z) in 2D and (u_x, u_y, u_z, θ_x, θ_y, θ_z) in 3D;
-/// the local DOFs have the same order, in the local axes. kin::beam::SmallRotation and
+/// The global DOFs of a node are (u_x, u_y, θ_z) in 2D and (u_x, u_y, u_z, θ_x, θ_y, θ_z) in 3D.
+/// The local DOFs have the same order, in the local axes. kin::beam::SmallRotation and
 /// kin::beam::Corotational model it in 2D and 3D. A continuum or shell formulation does not.
 ///
 /// \tparam P    candidate formulation type

@@ -36,9 +36,8 @@ struct FormulationTraits;
 /// - `P::evaluate<dim>(cell, n, ndof, ξ, u_e)`: the kin::Evaluation of the point.
 /// - `P::geometric_stiffness<dim>(cell, n, ndof, ξ, S)`, convertible to Eigen::MatrixXd, when
 ///   has_geometric_stiffness is true.
-/// - A FormulationTraits<P> specialization with kind, description_kind,
-///   assembly_configuration, volume_measure, virtual_work_compatibility and conjugate_pair,
-///   which make_measures reads.
+/// - A FormulationTraits<P> specialization with kind, description_kind, work_configuration,
+///   volume_measure, compatibility and conjugate_pair, which make_measures reads.
 ///
 /// kin::SmallStrain, kin::TotalLagrangian, kin::UpdatedLagrangian and kin::detail::Corotational
 /// model it in 1, 2 and 3 dimensions. A beam or shell formulation does not.

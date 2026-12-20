@@ -259,14 +259,21 @@ struct UpdatedLagrangian {
 /// Record of UpdatedLagrangian: pair (e, σ) on the current configuration.
 template <>
 struct FormulationTraits<UpdatedLagrangian> {
+    /// The formulation recorded: updated Lagrangian.
     static constexpr FormulationKind kind = FormulationKind::updated;
+    /// Kinematics stated in the spatial description, in the current coordinates x.
     static constexpr DescriptionKind description_kind = DescriptionKind::spatial;
+    /// The internal virtual work is integrated over the current configuration Ω.
     static constexpr ConfigurationKind work_configuration = ConfigurationKind::current;
+    /// Volume element dv = det F dV of Ω.
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::current;
+    /// Pair (e, σ), both on the current configuration.
     static constexpr MeasurePair conjugate_pair{StrainMeasure::almansi, StressMeasure::cauchy,
                                                 ConfigurationKind::current,
                                                 ConfigurationKind::current};
+    /// The internal virtual work ∫_Ω σ : δd dv is the exact one of the pair.
     static constexpr CompatibilityKind compatibility = CompatibilityKind::exact;
+    /// The members above gathered in one kin::VirtualWorkSemantics.
     static constexpr VirtualWorkSemantics virtual_work_semantics{
         kind, conjugate_pair, work_configuration, volume_measure, compatibility};
 };

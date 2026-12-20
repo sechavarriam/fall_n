@@ -89,8 +89,8 @@ struct Corotational {
     /// the mean nodal rotation (θ₁ + θ₂)/2, so it stays continuous past ±π.
     /// \tparam Dim space dimension, 2.
     /// \tparam VectorType Eigen vector of 6 entries.
+    /// The committed state, the second argument, is not read: the 2D beam keeps no history.
     /// \param frame0 reference frame from make_axes; it gives β₀ and L₀.
-    /// \param state unused (no history in 2D).
     /// \param x0, x1 reference positions of the two nodes [L].
     /// \param u global element DOFs (u_x, u_y, θ_z) per node, total from the reference [L, rad].
     /// \return the kinematics: current frame (rows (c, s) and (−s, c), length l), local DOFs, B,
@@ -446,8 +446,11 @@ struct Corotational::Kinematics<2> {
     Axes<2> frame;                  ///< current frame: rows (c, s) and (−s, c); length l
     Eigen::Vector<double, 6> local; ///< local DOFs: θ̄₁ at 2, ū at 3, θ̄₂ at 5, else 0 [L, rad]
     Eigen::Matrix<double, 3, 6> B;  ///< B = ∂(ū, θ̄₁, θ̄₂)/∂u
-    Eigen::Vector<double, 6> r, z;  ///< r = ∂l/∂u and z = l ∂β/∂u, β the chord angle [-]
-    double l{0.0};                  ///< current chord length l [L]
+    ///@{
+    /// r = ∂l/∂u and z = l ∂β/∂u, β the chord angle [-].
+    Eigen::Vector<double, 6> r, z;
+    ///@}
+    double l{0.0}; ///< current chord length l [L]
 };
 
 /// Kinematics of the 3D corotational beam, with the data that global_tangent needs.

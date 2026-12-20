@@ -56,7 +56,7 @@ constexpr double lam_ref = E_ref * nu_ref / ((1.0 + nu_ref) * (1.0 - 2.0 * nu_re
 constexpr double mu_ref = E_ref / (2.0 * (1.0 + nu_ref));
 
 // =============================================================================
-//  Gradient helpers — manufacture dN/dx for canonical elements
+//  Gradient helpers: manufactured dN/dx of reference elements
 // =============================================================================
 
 /// 2-node bar of length L.  grad = [-1/L; 1/L].

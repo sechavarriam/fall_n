@@ -43,6 +43,10 @@ assembly_stress_voigt(const Eigen::MatrixBase<Derived>& stress_voigt, const Eval
     }
 }
 
+// Doxygen 1.9 reads the two casts in the template arguments of the return type as an
+// initializer and reports the function as undeclared, so the reference leaves it out.
+/// \cond
+
 /// Tangent that the element places between Bᵀ and B: T_σ D̂ T_ε for the corotational formulation.
 ///
 /// For the other formulations the material tangent is returned unchanged: D for SmallStrain,
@@ -50,10 +54,10 @@ assembly_stress_voigt(const Eigen::MatrixBase<Derived>& stress_voigt, const Eval
 ///
 /// \tparam Policy   continuum formulation (not constrained)
 /// \tparam dim      spatial dimension, 1 ≤ dim ≤ 3 (models Embeddable)
-/// \tparam Derived  Eigen expression type of an N × N matrix
+/// \tparam Derived  Eigen expression type of an N × N matrix, N = voigt_size<dim>()
 /// \param tangent_matrix  material tangent, engineering strain to tensor stress [F/L²]
 /// \param gp              point evaluation; only gp.rotation is read
-/// \return                the assembly-frame tangent [F/L²]
+/// \return                the assembly-frame tangent, N × N [F/L²]
 template <typename Policy, std::size_t dim, typename Derived>
     requires fall_n::math::Embeddable<dim>
 [[nodiscard]] inline Eigen::Matrix<double,
@@ -67,5 +71,7 @@ assembly_tangent_matrix(const Eigen::MatrixBase<Derived>& tangent_matrix, const 
         return tangent_matrix;
     }
 }
+
+/// \endcond
 
 } // namespace fall_n::kin

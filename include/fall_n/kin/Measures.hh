@@ -34,7 +34,7 @@ namespace fall_n::kin {
 /// (ε, σ) [BonetWood2008]. F and det F let a law work in another measure and convert its result.
 /// A hyperelastic law, for instance, evaluates S(E) and returns σ = (det F)⁻¹ F S Fᵀ when σ is
 /// requested. A law without a Measures overload receives active_strain_voigt() through
-/// continuum::make_kinematic_measure.
+/// mat::make_strain.
 ///
 /// The tensors infinitesimal, green_lagrange and almansi are filled under every formulation, and
 /// each holds the strain its name says only where the formulation computes that strain:
@@ -186,7 +186,7 @@ namespace fall_n::kin {
 /// Fills a Measures from the kinematics of one integration point under the formulation Policy.
 ///
 /// strain_measure, stress_measure and the descriptive fields (kind, description_kind, the three
-/// configurations, volume_measure, virtual_work_compatibility) are copied from
+/// configurations, volume_measure, compatibility) are copied from
 /// FormulationTraits<Policy>. strain, F, rotation and detF are copied from gp. The
 /// strain tensors depend on the formulation [BonetWood2008]:
 ///

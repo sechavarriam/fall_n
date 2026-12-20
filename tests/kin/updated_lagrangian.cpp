@@ -61,7 +61,7 @@ constexpr double lam_ref = E_ref * nu_ref / ((1.0 + nu_ref) * (1.0 - 2.0 * nu_re
 constexpr double mu_ref = E_ref / (2.0 * (1.0 + nu_ref));
 
 // =============================================================================
-//  Gradient helpers (canonical elements)
+//  Gradient helpers (reference elements)
 // =============================================================================
 
 Eigen::MatrixXd grad_bar_1d(double L = 2.0)
@@ -632,7 +632,7 @@ TEST_CASE("Almansi strain is the push-forward of Green-Lagrange")
     //
     // They are related by:  e = F⁻ᵀ · E · F⁻¹  (push-forward by F⁻¹)
     //
-    // In index notation:  e_{ij} = (F⁻¹)_{Ii} E_{IJ} (F⁻¹)_{Jj}
+    // In index notation:  e_{ij} = (F⁻¹)_{Ii} E_{IJ} (F⁻¹)_{Jj}.
     //
     // Verify this identity.
 

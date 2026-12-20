@@ -321,14 +321,21 @@ using Corotational [[deprecated(
 /// Record of the corotational formulation: pair (ε̂, σ̂) in the corotated frame.
 template <>
 struct FormulationTraits<detail::Corotational> {
+    /// The formulation recorded: corotational.
     static constexpr FormulationKind kind = FormulationKind::corotational;
+    /// Kinematics stated with a small strain in the frame that rotates with the point.
     static constexpr DescriptionKind description_kind = DescriptionKind::corotated;
+    /// The internal virtual work is integrated in the corotated frame.
     static constexpr ConfigurationKind work_configuration = ConfigurationKind::corotated;
+    /// Volume element of the corotated frame, integrated as dV.
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::corotated;
+    /// Pair (ε̂, σ̂), both in the corotated frame.
     static constexpr MeasurePair conjugate_pair{StrainMeasure::infinitesimal, StressMeasure::cauchy,
                                                 ConfigurationKind::corotated,
                                                 ConfigurationKind::corotated};
+    /// The internal virtual work is not verified against the exact one.
     static constexpr CompatibilityKind compatibility = CompatibilityKind::unverified;
+    /// The members above gathered in one kin::VirtualWorkSemantics.
     static constexpr VirtualWorkSemantics virtual_work_semantics{
         kind, conjugate_pair, work_configuration, volume_measure, compatibility};
 };

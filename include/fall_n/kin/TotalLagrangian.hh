@@ -354,14 +354,21 @@ struct TotalLagrangian {
 /// Record of TotalLagrangian: pair (E, S) on the reference configuration.
 template <>
 struct FormulationTraits<TotalLagrangian> {
+    /// The formulation recorded: total Lagrangian.
     static constexpr FormulationKind kind = FormulationKind::total;
+    /// Kinematics stated in the material description, in the reference coordinates X.
     static constexpr DescriptionKind description_kind = DescriptionKind::material;
+    /// The internal virtual work is integrated over the reference configuration Ω₀.
     static constexpr ConfigurationKind work_configuration = ConfigurationKind::reference;
+    /// Volume element dV of Ω₀.
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::reference;
+    /// Pair (E, S), both on the reference configuration.
     static constexpr MeasurePair conjugate_pair{
         StrainMeasure::green_lagrange, StressMeasure::second_piola, ConfigurationKind::reference,
         ConfigurationKind::reference};
+    /// The internal virtual work ∫_Ω₀ S : δE dV is the exact one of the pair.
     static constexpr CompatibilityKind compatibility = CompatibilityKind::exact;
+    /// The members above gathered in one kin::VirtualWorkSemantics.
     static constexpr VirtualWorkSemantics virtual_work_semantics{
         kind, conjugate_pair, work_configuration, volume_measure, compatibility};
 };

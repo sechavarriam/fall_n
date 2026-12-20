@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Homogeneous finite-strain states through the continuum element with the total and the
-// updated Lagrangian kinematic policies and the two hyperelastic laws of src/continuum
+// updated Lagrangian kinematic policies and the two hyperelastic laws of mat
 // (Saint Venant-Kirchhoff and the compressible neo-Hookean law).
 //
 // A homogeneous motion x = F X + c lies in the trilinear space of a Hex8 element even when
@@ -11,12 +11,12 @@
 //   (a) uniaxial stress and simple shear: the second Piola-Kirchhoff stress returned at each
 //       integration point under the total Lagrangian policy, and the Cauchy stress under the
 //       updated Lagrangian policy, match the analytical state, also with a rigid rotation
-//       superposed on the deformation (S is unchanged, sigma rotates);
+//       superposed on the deformation (S is unchanged, sigma rotates).
 //   (b) the two policies assemble the same element internal force vector and tangent for
 //       the same motion, and on an axis-aligned box element the force equals the analytical
-//       nodal reaction P a_I with P = F S and a_I the integral of grad N_I;
+//       nodal reaction P a_I with P = F S and a_I the integral of grad N_I.
 //   (c) rigid rotations of 30 and 90 degrees about a skew axis give zero stress and zero
-//       internal force;
+//       internal force.
 //   (d) on a 2 x 2 x 2 block with the boundary nodes prescribed, the nonlinear solver puts
 //       the interior node on the homogeneous motion, and the model state reports the strain
 //       measure of each policy (Green-Lagrange, Almansi) and the stress that pairs with

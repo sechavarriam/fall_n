@@ -44,9 +44,11 @@ struct MITC16Shear {
     /// Number of element nodes.
     static constexpr std::size_t n_nodes = 16;
 
+    ///@{
     /// 4-point Gauss–Legendre positions g₁ < g₂ on (0, 1): the cross-direction tying points ±g₁, ±g₂.
     static constexpr double g1 = 0.33998104358485626; // √((3 − 2√(6/5))/7)
     static constexpr double g2 = 0.86113631159405258; // √((3 + 2√(6/5))/7)
+    ///@}
 
     /// Cubic Lagrange basis function of the point s = −g₂ on {−g₂, −g₁, +g₁, +g₂} [-].
     static constexpr double C0(double s)

@@ -60,7 +60,7 @@ constexpr double lam_ref = E_ref * nu_ref / ((1.0 + nu_ref) * (1.0 - 2.0 * nu_re
 constexpr double mu_ref = E_ref / (2.0 * (1.0 + nu_ref));
 
 // =============================================================================
-//  Gradient helpers — canonical element shape-function gradients ∂N/∂X
+//  Gradient helpers: shape-function gradients ∂N/∂X of reference elements
 // =============================================================================
 
 Eigen::MatrixXd grad_bar_1d(double L = 2.0)

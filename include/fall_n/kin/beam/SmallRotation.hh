@@ -107,11 +107,12 @@ struct SmallRotation {
     };
 
     /// Local DOFs u_local = T u in the reference frame.
+    ///
+    /// The committed state and the reference node positions, the second to fourth arguments, are
+    /// not read: the beam keeps no history and frame0 already holds the reference geometry.
     /// \tparam Dim space dimension, 2 or 3.
     /// \tparam VectorType Eigen vector of n = 6 (2D) or 12 (3D) entries.
     /// \param frame0 reference frame from make_axes.
-    /// \param state unused (no history).
-    /// \param x0, x1 unused reference node positions [L].
     /// \param u global element DOFs, node by node [L, rad].
     /// \return the kinematics with frame = frame0, T = transformation(frame0.R) and local = T u.
     template <std::size_t Dim, typename VectorType>
@@ -140,13 +141,12 @@ struct SmallRotation {
         return (k.T.transpose() * f_local).eval();
     }
 
-    /// Global tangent Tᵀ K_local T; the local internal force is not used.
+    /// Global tangent Tᵀ K_local T; the local internal force, the third argument, is not read.
     /// \tparam Dim space dimension, 2 or 3.
     /// \tparam MatrixType Eigen matrix of n×n entries.
     /// \tparam VectorType Eigen vector of n entries.
     /// \param k kinematics from evaluate.
     /// \param K_local local tangent stiffness in local DOF order.
-    /// \param f_local unused.
     /// \return the global tangent stiffness, n×n.
     template <std::size_t Dim, typename MatrixType, typename VectorType>
     static auto global_tangent(const Kinematics<Dim>& k,

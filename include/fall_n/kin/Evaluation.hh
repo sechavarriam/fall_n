@@ -6,7 +6,7 @@
 /// \file
 /// Kinematic state of a continuum formulation at one integration point, kin::Evaluation, the
 /// result of evaluate(): the strain–displacement matrix B, the point strain, F, det F and R.
-/// Strain vectors use engineering shear in the Voigt order {11, 22, 33, 23, 13, 12}
+/// Strain vectors use engineering shear in the Voigt order (11, 22, 33, 23, 13, 12)
 /// [bathe2014_FiniteElementProcedures].
 
 #include <cstddef>

@@ -167,14 +167,21 @@ struct SmallStrain {
 /// Record of SmallStrain: pair (ε, σ), reference assembly and volume.
 template <>
 struct FormulationTraits<SmallStrain> {
+    /// The formulation recorded: geometrically linear.
     static constexpr FormulationKind kind = FormulationKind::small_strain;
+    /// Kinematics stated with the small strain ε.
     static constexpr DescriptionKind description_kind = DescriptionKind::linearized;
+    /// The internal virtual work is integrated over the reference configuration Ω₀.
     static constexpr ConfigurationKind work_configuration = ConfigurationKind::reference;
+    /// Volume element dV of Ω₀.
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::reference;
+    /// Pair (ε, σ): ε on the reference and σ on the current configuration, equal to first order.
     static constexpr MeasurePair conjugate_pair{StrainMeasure::infinitesimal, StressMeasure::cauchy,
                                                 ConfigurationKind::reference,
                                                 ConfigurationKind::current};
+    /// The internal virtual work is the geometrically linear limit of the exact one.
     static constexpr CompatibilityKind compatibility = CompatibilityKind::linear_limit;
+    /// The members above gathered in one kin::VirtualWorkSemantics.
     static constexpr VirtualWorkSemantics virtual_work_semantics{
         kind, conjugate_pair, work_configuration, volume_measure, compatibility};
 };

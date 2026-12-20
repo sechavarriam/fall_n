@@ -42,12 +42,16 @@ struct MITC4Shear {
 
     /// Shape functions, natural derivatives and in-plane Jacobian of the 4-node element at a point.
     struct Sample {
+        ///@{
         /// Natural coordinates ξ, η of the point [-].
         double xi, eta;
+        ///@}
         /// Bilinear shape functions N_I at the point, tensor-product node order [-].
         std::array<double, 4> N;
+        ///@{
         /// Natural derivatives ∂N_I/∂ξ and ∂N_I/∂η at the point [-].
         std::array<double, 4> dN_dxi, dN_deta;
+        ///@}
         /// In-plane Jacobian j at the point (see in_plane_jacobian) [L].
         Eigen::Matrix2d j;
     };
