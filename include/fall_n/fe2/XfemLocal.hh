@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <optional>
@@ -26,6 +27,7 @@
 #include <fall_n/fe2/SolveReport.hh>
 #include <fall_n/fe2/XfemPatch.hh>
 #include <fall_n/solve/Steppable.hh>
+#include <fall_n/util/Log.hh>
 
 namespace fall_n::fe2 {
 
@@ -1080,7 +1082,8 @@ public:
         return vtk_output_dir_;
     }
 
-    /// Rewrites the .pvd files of the collections; write errors are swallowed.
+    /// Rewrites the .pvd files of the collections; a write error is logged as a warning and not
+    /// raised.
     void finalize() noexcept
     {
         write_vtk_collections_();
@@ -1102,7 +1105,8 @@ private:
         return initialized_;
     }
 
-    /// Rewrites the .pvd files of the open collections, swallowing any exception.
+    /// Rewrites the .pvd files of the open collections. A failed output write must not
+    /// invalidate a converged FE² state, so an exception is logged as a warning and not raised.
     void write_vtk_collections_() noexcept
     {
         try {
@@ -1118,8 +1122,21 @@ private:
             if (pvd_rebar_) {
                 pvd_rebar_->write();
             }
+        } catch (const std::exception& e) {
+            warn_unwritten_collections_(e.what());
         } catch (...) {
-            // A failed output write must not invalidate a converged FE² state.
+            warn_unwritten_collections_("an exception that is not a std::exception");
+        }
+    }
+
+    /// Logs that the .pvd collections were not rewritten. It runs in a noexcept writer, so a
+    /// failure of the message log itself is dropped.
+    static void warn_unwritten_collections_(const char* reason) noexcept
+    {
+        try {
+            util::warning("fe2::XfemLocal", "the .pvd collections were not rewritten: {}",
+                          reason);
+        } catch (...) {
         }
     }
 

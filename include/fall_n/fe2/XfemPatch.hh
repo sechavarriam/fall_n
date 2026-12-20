@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -42,6 +43,7 @@
 #include <fall_n/fe2/PatchSpec.hh>
 #include <fall_n/fe2/VtkOptions.hh>
 #include <fall_n/solve/Steppable.hh>
+#include <fall_n/util/Log.hh>
 #include <fall_n/xfem/CohesiveLaw.hh>
 #include <fall_n/xfem/jump.hh>
 #include <fall_n/xfem/Continuum.hh>
@@ -518,8 +520,8 @@ public:
     /// \param patch                         specification of the patch
     /// \param reset_plane_sequence_records  when true, clears the plane records first
     /// \return true when the model is built; false when a dimension or a cell count is not
-    ///         positive (the patch is then left unchanged) or when the build throws (the model
-    ///         is then dropped)
+    ///         positive (the patch is then left unchanged) or when the build throws a
+    ///         std::exception (the model is then dropped and the reason is logged as a warning)
     [[nodiscard]] bool initialize_managed_local_model(
         const PatchSpec& patch,
         bool reset_plane_sequence_records = true)
@@ -669,7 +671,9 @@ public:
             has_accepted_boundary_ = false;
             record_initial_crack_planes_();
             return true;
-        } catch (...) {
+        } catch (const std::exception& e) {
+            // The protocol of the patch reports a build that fails as false; the reason goes to
+            // the message log, since the caller only sees the flag.
             initialized_ = false;
             model_.reset();
             domain_.reset();
@@ -677,6 +681,7 @@ public:
             top_face_nodes_.clear();
             effective_crack_z_over_l_ =
                 std::numeric_limits<double>::quiet_NaN();
+            util::warning("fe2::XfemPatch", "the patch model was not built: {}", e.what());
             return false;
         }
     }
