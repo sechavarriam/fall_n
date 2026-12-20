@@ -93,7 +93,10 @@ snapshot are reproduced by building that tag, not this release.
   accepts beam spaces only. Other compositions fail to compile.
 - An inelastic law is shared between instances only when no commit can change it. A shared
   law whose internal variables live in the law fails to compile.
-- `bc::Accelerogram::from_knet` requires the scale factor.
+- `bc::Accelerogram::from_knet` takes its options in `bc::KnetOptions`. The scale keeps the
+  default of the snapshot, 0.01, which turns the gal of a K-NET file into m/s², and
+  `from_knet(path, scale)` takes the scale alone. A header value that is not a number throws
+  a `fall_n::Error` of kind `input` instead of the exception of `std::stod`.
 - `Domain::build()` throws when `PETSC_COMM_WORLD` has more than one rank. The snapshot
   assembled the whole model on every rank.
 - The consistency Newton solve of the plastic return converges relative to the yield stress,
@@ -224,8 +227,9 @@ snapshot are reproduced by building that tag, not this release.
 - **Changes results.** A damage driver that receives a strain object sees the deformation
   gradient F = (I + 2E)^(1/2) instead of F = I.
 - The damage problem records the history of a step in which the damage does not grow.
-- `mat::Plasticity` and the hyperelastic laws reject elastic constants and hardening moduli
-  that give no response (ν outside (−1, 1/2), E ≤ 0, 3G + H ≤ 0) when they are built.
+- `mat::Plasticity` and the hyperelastic models built with `from_E_nu` reject elastic
+  constants and hardening moduli that give no response (ν outside (−1, 1/2), E ≤ 0,
+  3G + H ≤ 0) when they are built.
 - **Changes results.** `math::Tensor4::contract` takes the engineering shear of the strain.
   It returned every shear stress halved.
 - Two instances built from one shared inelastic law no longer share its history.

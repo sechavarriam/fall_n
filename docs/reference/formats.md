@@ -94,8 +94,8 @@ factories read four layouts.
 |---|---|---|
 | `from_file(path, scale)` | two columns `t a` per line, skipping empty lines, lines that start with `#` and lines whose first two fields do not parse | 1 |
 | `from_single_column(path, dt, scale)` | one acceleration per line at the interval `dt` | 1 |
-| `from_knet(path, options)` | a K-NET or KiK-net ASCII file {cite:p}`NIED_KNET_KIKNET`, with a header of 17 lines and then integer counts | 0.01 |
-| `from_cosmos(path, scale)` | the acceleration block of a COSMOS Volume 2 record, read as fields 10 characters wide | 0.01 |
+| `from_knet(path, options)` | a K-NET or KiK-net ASCII file {cite:p}`NIED_KNET_KIKNET`, with a header of 17 lines and then integer counts | 0.01, gal to m/s² |
+| `from_cosmos(path, scale)` | the acceleration block of a COSMOS Volume 2 record, read as fields 10 characters wide | 0.01, gal to m/s² |
 | `from_auto(path, scale)` | the layout guessed from the first non-blank line | 1 |
 | `from_vectors(times, accels, name)` | times and accelerations given in memory, without scaling | none |
 
@@ -108,8 +108,10 @@ for one that contains `CORRECTED ACCELEROGRAM`, and `from_file` otherwise. Its s
 keeps K-NET values in gal.
 
 `from_knet` reads two header keys. `Sampling Freq(Hz)` gives Δt = 1/f_s, and `Scale Factor`,
-written as a numerator in gal over a denominator, gives the acceleration of one count. The
-counts carry a constant offset, which `bc::KnetOptions::baseline` handles.
+written as a numerator in gal over a denominator, gives the acceleration of one count. A value
+of either key that does not start with a number throws a `fall_n::Error` of kind `input`. The
+default `bc::KnetOptions::scale` of 0.01 writes the record in m/s². The counts carry a constant
+offset, which `bc::KnetOptions::baseline` handles.
 
 | `bc::KnetBaseline` | Effect |
 |---|---|

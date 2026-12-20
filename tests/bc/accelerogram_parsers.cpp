@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
+#include <fstream>
 #include <numbers>
 #include <vector>
 
@@ -124,6 +125,35 @@ TEST_CASE("the K-NET baselines remove the offset of the counts")
         static_cast<void>(fall_n::bc::Accelerogram::from_knet(
             knet_file(), {.baseline = fall_n::bc::KnetBaseline::pre_event, .pre_event = 0.0})),
         fall_n::ErrorKind::input);
+}
+
+TEST_CASE("the K-NET reader rejects a header value that is not a number")
+{
+    // The header of knet_sine.EW with one value replaced: a sampling frequency or a scale
+    // factor that std::stod cannot read is an input error, not a std::invalid_argument.
+    const auto write_header = [](const char* name, const char* freq, const char* scale) {
+        const auto path = fall_n::test::out_dir("bc.accelerogram_parsers") / name;
+        std::ofstream out{path};
+        out << "Origin Time       2000/01/01 00:00:00\n"
+            << "Lat.              0.0\nLong.             0.0\nDepth. (km)       0\n"
+            << "Mag.              0.0\nStation Code      SYN000\nStation Lat.      0.0000\n"
+            << "Station Long.     0.0000\nStation Height(m) 0\n"
+            << "Record Time       2000/01/01 00:00:00\n"
+            << "Sampling Freq(Hz) " << freq << "\nDuration Time(s)  1\nDir.              E-W\n"
+            << "Scale Factor      " << scale << "\nMax. Acc. (gal)   100.000\n"
+            << "Last Correction   2000/01/01 00:00:00\nMemo.             \n"
+            << "   -2000    58358   109527   143718   155723   143718   109527    58358\n";
+        return path;
+    };
+    CHECK_THROWS_KIND(static_cast<void>(fall_n::bc::Accelerogram::from_knet(
+                          write_header("bad_freq.EW", "fastHz", "3920(gal)/6182761"))),
+                      fall_n::ErrorKind::input);
+    CHECK_THROWS_KIND(static_cast<void>(fall_n::bc::Accelerogram::from_knet(
+                          write_header("bad_scale.EW", "100Hz", "3920(gal)/x6182761"))),
+                      fall_n::ErrorKind::input);
+    CHECK_THROWS_KIND(static_cast<void>(fall_n::bc::Accelerogram::from_knet(
+                          write_header("huge_scale.EW", "100Hz", "1e999(gal)/6182761"))),
+                      fall_n::ErrorKind::input);
 }
 
 TEST_CASE("the K-NET reader turns gal into m/s^2 by default")

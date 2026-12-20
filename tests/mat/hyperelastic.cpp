@@ -718,3 +718,12 @@ TEST_CASE("a Poisson ratio outside (-1, 1/2) is rejected")
     }
     CHECK_NOTHROW((void)NeoHookean<3>::from_E_nu(E_ref, 0.499));
 }
+
+TEST_CASE("a Young's modulus that is not positive is rejected")
+{
+    for (const double E : {0.0, -1.0, std::numeric_limits<double>::quiet_NaN()}) {
+        CHECK_THROWS_KIND((void)SaintVenantKirchhoff<3>::from_E_nu(E, 0.3),
+                          fall_n::ErrorKind::input);
+        CHECK_THROWS_KIND((void)NeoHookean<3>::from_E_nu(E, 0.3), fall_n::ErrorKind::input);
+    }
+}

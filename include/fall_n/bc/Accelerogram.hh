@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <optional>
 #include <regex>
@@ -323,9 +324,8 @@ public:
     ///         positive sampling frequency is found, if no "Scale Factor" line with a nonzero
     ///         numerator and denominator is found, or if fewer than two samples are read
     /// \throws fall_n::Error of kind input if options.pre_event is not positive with
-    ///         KnetBaseline::pre_event
-    /// \throws std::invalid_argument or std::out_of_range from std::stod if a header value
-    ///         read does not parse as a number
+    ///         KnetBaseline::pre_event, or if the value of "Sampling Freq(Hz)" or "Scale Factor"
+    ///         does not start with a number in the range of double
     [[nodiscard]] static Accelerogram from_knet(const std::filesystem::path& path,
                                                 KnetOptions options = {})
     {
@@ -358,7 +358,7 @@ public:
                     auto hz_pos = val.find("Hz");
                     if (hz_pos != std::string::npos)
                         val = val.substr(0, hz_pos);
-                    sampling_hz = std::stod(val);
+                    sampling_hz = knet_number(val, "Sampling Freq(Hz)", path);
                 }
             } else if (line.find("Scale Factor") != std::string::npos) {
                 // Format: "Scale Factor      3920(gal)/6182761"
@@ -369,8 +369,8 @@ public:
                     auto paren = val.find('(');
                     auto slash = val.find('/');
                     if (paren != std::string::npos && slash != std::string::npos) {
-                        scale_num = std::stod(val.substr(0, paren));
-                        scale_den = std::stod(val.substr(slash + 1));
+                        scale_num = knet_number(val.substr(0, paren), "Scale Factor", path);
+                        scale_den = knet_number(val.substr(slash + 1), "Scale Factor", path);
                     }
                 }
             }
@@ -645,6 +645,28 @@ private:
             return {};
         const auto end = sv.find_last_not_of(" \t\r\n");
         return sv.substr(start, end - start + 1);
+    }
+
+    /// The number at the start of a value of a K-NET header line, as std::stod reads it.
+    ///
+    /// \param text  the value, after the key
+    /// \param key   the header key, for the message
+    /// \param path  the file, for the message
+    /// \return the number
+    /// \throws fall_n::Error of kind input when text does not start with a number in the range
+    ///         of double
+    static double
+    knet_number(const std::string& text, std::string_view key, const std::filesystem::path& path)
+    {
+        try {
+            return std::stod(text);
+        } catch (const std::logic_error&) {
+            // std::stod throws std::invalid_argument or std::out_of_range, both logic errors.
+            throw Error{ErrorKind::input,
+                        std::format("fall_n::bc::Accelerogram::from_knet: the {} value '{}' in "
+                                    "'{}' is not a number",
+                                    key, text, path.string())};
+        }
     }
 
     /// Parses the first two whitespace-separated numbers of a line, the time and the

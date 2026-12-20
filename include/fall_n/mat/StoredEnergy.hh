@@ -96,9 +96,10 @@ public:
     /// \param E   Young's modulus (not the Green–Lagrange strain) [F/L²]
     /// \param nu  Poisson's ratio ν [-]
     /// \return    the model with these λ and μ
-    /// \throws fall_n::Error of kind input unless −1 < ν < ½
+    /// \throws fall_n::Error of kind input unless E > 0 and −1 < ν < ½
     static constexpr SaintVenantKirchhoff from_E_nu(double E, double nu)
     {
+        detail::require_young_modulus("fall_n::mat::SaintVenantKirchhoff", E);
         detail::require_poisson_ratio("fall_n::mat::SaintVenantKirchhoff", nu);
         double lam = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
         double mu = E / (2.0 * (1.0 + nu));
@@ -214,9 +215,10 @@ public:
     /// \param E   Young's modulus (not the Green–Lagrange strain) [F/L²]
     /// \param nu  Poisson's ratio ν [-]
     /// \return    the model with these λ and μ
-    /// \throws fall_n::Error of kind input unless −1 < ν < ½
+    /// \throws fall_n::Error of kind input unless E > 0 and −1 < ν < ½
     static constexpr NeoHookean from_E_nu(double E, double nu)
     {
+        detail::require_young_modulus("fall_n::mat::NeoHookean", E);
         detail::require_poisson_ratio("fall_n::mat::NeoHookean", nu);
         double lam = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
         double mu = E / (2.0 * (1.0 + nu));

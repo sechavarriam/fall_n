@@ -4,8 +4,9 @@
 #pragma once
 
 /// \file
-/// mat::detail::require_poisson_ratio, the check of Poisson's ratio that isotropic laws run
-/// before they compute the Lamé parameters from E and ν.
+/// mat::detail::require_poisson_ratio and mat::detail::require_young_modulus, the checks of
+/// Poisson's ratio and Young's modulus that isotropic laws run before they compute the Lamé
+/// parameters from E and ν.
 
 #include <format>
 #include <string_view>
@@ -32,6 +33,20 @@ constexpr void require_poisson_ratio(std::string_view where, double nu)
                 "{}: Poisson's ratio is {} and must lie between -1 and 0.5, both excluded; for a "
                 "nearly incompressible material use a value such as 0.499",
                 where, nu)};
+    }
+}
+
+/// Requires E > 0, without which the isotropic elastic tangent has no stiffness or a negative
+/// one.
+///
+/// \param where  name of the law, first in the message
+/// \param E      Young's modulus [F/L²]
+/// \throws fall_n::Error of kind input when E is not positive or is not a number
+constexpr void require_young_modulus(std::string_view where, double E)
+{
+    if (!(E > 0.0)) {
+        throw Error{ErrorKind::input,
+                    std::format("{}: Young's modulus is {} and must be positive", where, E)};
     }
 }
 
