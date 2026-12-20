@@ -1,5 +1,6 @@
-// Numeric checks for doctest test cases: scalar and matrix closeness that print both values,
-// the tolerance and the worst entry, and the observed order of convergence.
+// Checks for doctest test cases: scalar and matrix closeness that print both values, the
+// tolerance and the worst entry, the observed order of convergence, and the kind of the
+// fall_n::Error that a call throws.
 #pragma once
 
 #include "doctest.h"
@@ -7,9 +8,14 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <exception>
 #include <limits>
+#include <optional>
 #include <sstream>
 #include <string>
+#include <utility>
+
+#include <fall_n/Error.hh>
 
 namespace fall_n::test {
 
@@ -61,6 +67,33 @@ inline std::string describe(const Worst& w, double rtol) {
     return os.str();
 }
 
+/// What a call threw: the kind and message of a fall_n::Error, or a description of anything
+/// else (no kind).
+struct Thrown {
+    std::optional<ErrorKind> kind;  ///< kind of the fall_n::Error; empty for anything else
+    std::string what;               ///< what() of the exception, or a description
+};
+
+/// Calls f once and reports what it threw.
+template <class F>
+Thrown thrown_by(F&& f) {
+    try {
+        std::forward<F>(f)();
+    } catch (const Error& e) {
+        return {e.kind(), e.what()};
+    } catch (const std::exception& e) {
+        return {std::nullopt, std::string{"an exception that is not a fall_n::Error: "} + e.what()};
+    } catch (...) {
+        return {std::nullopt, "an exception that is not a std::exception"};
+    }
+    return {std::nullopt, "no exception"};
+}
+
+inline std::string describe(const Thrown& t) {
+    if (!t.kind) return t.what;
+    return "fall_n::Error of kind " + std::string{util::to_string(*t.kind)} + ": " + t.what;
+}
+
 }  // namespace fall_n::test
 
 /// Check that two scalars agree to a relative tolerance; prints both values on failure.
@@ -90,4 +123,22 @@ inline std::string describe(const Worst& w, double rtol) {
         const auto fall_n_w_ = ::fall_n::test::worst_entry((A), (B));                         \
         INFO(::fall_n::test::describe(fall_n_w_, (rtol)));                                    \
         CHECK(fall_n_w_.err <= (rtol));                                                       \
+    } while (false)
+
+/// Check that an expression throws a fall_n::Error of the given kind; prints what it threw
+/// otherwise. The expression is evaluated once.
+#define CHECK_THROWS_KIND(expr, expected_kind)                                                \
+    do {                                                                                      \
+        const auto fall_n_t_ = ::fall_n::test::thrown_by([&] { static_cast<void>(expr); });   \
+        INFO(#expr " threw " << ::fall_n::test::describe(fall_n_t_));                         \
+        CHECK((fall_n_t_.kind == std::optional<::fall_n::ErrorKind>{expected_kind}));         \
+    } while (false)
+
+/// Same as CHECK_THROWS_KIND, and what() must equal message.
+#define CHECK_THROWS_WITH_KIND(expr, message, expected_kind)                                  \
+    do {                                                                                      \
+        const auto fall_n_t_ = ::fall_n::test::thrown_by([&] { static_cast<void>(expr); });   \
+        INFO(#expr " threw " << ::fall_n::test::describe(fall_n_t_));                         \
+        CHECK((fall_n_t_.kind == std::optional<::fall_n::ErrorKind>{expected_kind}));         \
+        CHECK(fall_n_t_.what == std::string{message});                                        \
     } while (false)

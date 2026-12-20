@@ -331,6 +331,9 @@ fall_n_test(util index
 fall_n_test(util log
     LIBS NONE  LABEL unit)
 
+fall_n_test(util error
+    LIBS CORE  LABEL unit)
+
 fall_n_test(geom lagrange_basis
     LIBS NONE  LABEL unit)
 
