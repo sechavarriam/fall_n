@@ -390,24 +390,24 @@ class Element {
                         if (!opt) return Eigen::Vector3d::Zero();
                         return Eigen::Vector3d{(*opt)[0], (*opt)[1], (*opt)[2]};
                     };
-                    snap.crack_normals[0] = to_vec(ifs.crack_normal_1);
-                    snap.crack_normals[1] = to_vec(ifs.crack_normal_2);
-                    snap.crack_normals[2] = to_vec(ifs.crack_normal_3);
-                    snap.crack_openings[0] = ifs.crack_strain_1.value_or(0.0);
-                    snap.crack_openings[1] = ifs.crack_strain_2.value_or(0.0);
-                    snap.crack_openings[2] = ifs.crack_strain_3.value_or(0.0);
+                    snap.crack_normals[0] = to_vec(ifs.cracks[0].normal);
+                    snap.crack_normals[1] = to_vec(ifs.cracks[1].normal);
+                    snap.crack_normals[2] = to_vec(ifs.cracks[2].normal);
+                    snap.crack_openings[0] = ifs.cracks[0].strain.value_or(0.0);
+                    snap.crack_openings[1] = ifs.cracks[1].strain.value_or(0.0);
+                    snap.crack_openings[2] = ifs.cracks[2].strain.value_or(0.0);
                     snap.crack_opening_max[0] =
-                        ifs.crack_strain_max_1.value_or(
+                        ifs.cracks[0].max_strain.value_or(
                             snap.crack_openings[0]);
                     snap.crack_opening_max[1] =
-                        ifs.crack_strain_max_2.value_or(
+                        ifs.cracks[1].max_strain.value_or(
                             snap.crack_openings[1]);
                     snap.crack_opening_max[2] =
-                        ifs.crack_strain_max_3.value_or(
+                        ifs.cracks[2].max_strain.value_or(
                             snap.crack_openings[2]);
-                    snap.crack_closed[0] = ifs.crack_closed_1.value_or(1.0) > 0.5;
-                    snap.crack_closed[1] = ifs.crack_closed_2.value_or(1.0) > 0.5;
-                    snap.crack_closed[2] = ifs.crack_closed_3.value_or(1.0) > 0.5;
+                    snap.crack_closed[0] = ifs.cracks[0].closed.value_or(1.0) > 0.5;
+                    snap.crack_closed[1] = ifs.cracks[1].closed.value_or(1.0) > 0.5;
+                    snap.crack_closed[2] = ifs.cracks[2].closed.value_or(1.0) > 0.5;
 
                     out.push_back(snap);
                     ++gp_idx;

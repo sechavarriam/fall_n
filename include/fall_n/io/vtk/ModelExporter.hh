@@ -2048,8 +2048,8 @@ public:
                         const int nc = snap.num_cracks.value();
                         num_cracks_buf.push_back(static_cast<double>(nc));
 
-                        if (snap.crack_normal_1) {
-                            const auto& n1 = snap.crack_normal_1.value();
+                        if (snap.cracks[0].normal) {
+                            const auto& n1 = snap.cracks[0].normal.value();
                             normal_1_buf.push_back(n1[0]);
                             normal_1_buf.push_back(n1[1]);
                             normal_1_buf.push_back(n1[2]);
@@ -2059,8 +2059,8 @@ public:
                             normal_1_buf.push_back(0.0);
                         }
 
-                        if (snap.crack_normal_2) {
-                            const auto& n2 = snap.crack_normal_2.value();
+                        if (snap.cracks[1].normal) {
+                            const auto& n2 = snap.cracks[1].normal.value();
                             normal_2_buf.push_back(n2[0]);
                             normal_2_buf.push_back(n2[1]);
                             normal_2_buf.push_back(n2[2]);
@@ -2070,8 +2070,8 @@ public:
                             normal_2_buf.push_back(0.0);
                         }
 
-                        if (snap.crack_normal_3) {
-                            const auto& n3 = snap.crack_normal_3.value();
+                        if (snap.cracks[2].normal) {
+                            const auto& n3 = snap.cracks[2].normal.value();
                             normal_3_buf.push_back(n3[0]);
                             normal_3_buf.push_back(n3[1]);
                             normal_3_buf.push_back(n3[2]);
@@ -2082,17 +2082,17 @@ public:
                         }
 
                         opening_1_buf.push_back(
-                            snap.crack_strain_1.value_or(0.0));
+                            snap.cracks[0].strain.value_or(0.0));
                         opening_2_buf.push_back(
-                            snap.crack_strain_2.value_or(0.0));
+                            snap.cracks[1].strain.value_or(0.0));
                         opening_3_buf.push_back(
-                            snap.crack_strain_3.value_or(0.0));
+                            snap.cracks[2].strain.value_or(0.0));
                         closed_1_buf.push_back(
-                            snap.crack_closed_1.value_or(1.0));
+                            snap.cracks[0].closed.value_or(1.0));
                         closed_2_buf.push_back(
-                            snap.crack_closed_2.value_or(1.0));
+                            snap.cracks[1].closed.value_or(1.0));
                         closed_3_buf.push_back(
-                            snap.crack_closed_3.value_or(1.0));
+                            snap.cracks[2].closed.value_or(1.0));
                     }
 
                     // ── Fracturing history invariants ────────────────────
@@ -2361,8 +2361,8 @@ public:
                         num_cracks_buf.push_back(
                             static_cast<double>(snap.num_cracks.value()));
 
-                        if (snap.crack_normal_1) {
-                            const auto& n1 = snap.crack_normal_1.value();
+                        if (snap.cracks[0].normal) {
+                            const auto& n1 = snap.cracks[0].normal.value();
                             normal_1_buf.push_back(n1[0]);
                             normal_1_buf.push_back(n1[1]);
                             normal_1_buf.push_back(n1[2]);
@@ -2370,8 +2370,8 @@ public:
                             normal_1_buf.insert(
                                 normal_1_buf.end(), 3, 0.0);
                         }
-                        if (snap.crack_normal_2) {
-                            const auto& n2 = snap.crack_normal_2.value();
+                        if (snap.cracks[1].normal) {
+                            const auto& n2 = snap.cracks[1].normal.value();
                             normal_2_buf.push_back(n2[0]);
                             normal_2_buf.push_back(n2[1]);
                             normal_2_buf.push_back(n2[2]);
@@ -2379,8 +2379,8 @@ public:
                             normal_2_buf.insert(
                                 normal_2_buf.end(), 3, 0.0);
                         }
-                        if (snap.crack_normal_3) {
-                            const auto& n3 = snap.crack_normal_3.value();
+                        if (snap.cracks[2].normal) {
+                            const auto& n3 = snap.cracks[2].normal.value();
                             normal_3_buf.push_back(n3[0]);
                             normal_3_buf.push_back(n3[1]);
                             normal_3_buf.push_back(n3[2]);
@@ -2389,17 +2389,17 @@ public:
                                 normal_3_buf.end(), 3, 0.0);
                         }
                         opening_1_buf.push_back(
-                            snap.crack_strain_1.value_or(0.0));
+                            snap.cracks[0].strain.value_or(0.0));
                         opening_2_buf.push_back(
-                            snap.crack_strain_2.value_or(0.0));
+                            snap.cracks[1].strain.value_or(0.0));
                         opening_3_buf.push_back(
-                            snap.crack_strain_3.value_or(0.0));
+                            snap.cracks[2].strain.value_or(0.0));
                         closed_1_buf.push_back(
-                            snap.crack_closed_1.value_or(1.0));
+                            snap.cracks[0].closed.value_or(1.0));
                         closed_2_buf.push_back(
-                            snap.crack_closed_2.value_or(1.0));
+                            snap.cracks[1].closed.value_or(1.0));
                         closed_3_buf.push_back(
-                            snap.crack_closed_3.value_or(1.0));
+                            snap.cracks[2].closed.value_or(1.0));
                     }
                     if (snap.has_fracture_history()) {
                         fracture_history.push(snap);

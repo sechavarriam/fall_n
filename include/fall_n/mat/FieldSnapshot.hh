@@ -45,36 +45,20 @@ struct FieldSnapshot {
     /// Number of smeared cracks at the point, 0 to 3.
     std::optional<int> num_cracks{};
 
-    /// Unit normal of crack 1 as (x, y, z) in the frame of the strain components; z = 0 for a
-    /// plane state.
-    std::optional<std::array<double, 3>> crack_normal_1{};
-    /// Unit normal of crack 2 as (x, y, z); z = 0 for a plane state.
-    std::optional<std::array<double, 3>> crack_normal_2{};
-    /// Unit normal of crack 3 as (x, y, z); present only for a three-dimensional law.
-    std::optional<std::array<double, 3>> crack_normal_3{};
-
-    /// Opening strain of crack 1, normal to its faces [-].
-    std::optional<double> crack_strain_1{};
-    /// Opening strain of crack 2, normal to its faces [-].
-    std::optional<double> crack_strain_2{};
-    /// Opening strain of crack 3, normal to its faces [-].
-    std::optional<double> crack_strain_3{};
-
-    /// Largest opening strain that crack 1 has reached [-]. Exported for inspection only; the
-    /// current opening crack_strain_1 is the value used for coloring and for the work-conjugate
-    /// reading of the crack.
-    std::optional<double> crack_strain_max_1{};
-    /// Largest opening strain that crack 2 has reached [-].
-    std::optional<double> crack_strain_max_2{};
-    /// Largest opening strain that crack 3 has reached [-].
-    std::optional<double> crack_strain_max_3{};
-
-    /// Closure flag of crack 1: 1.0 closed, 0.0 open.
-    std::optional<double> crack_closed_1{};
-    /// Closure flag of crack 2: 1.0 closed, 0.0 open.
-    std::optional<double> crack_closed_2{};
-    /// Closure flag of crack 3: 1.0 closed, 0.0 open.
-    std::optional<double> crack_closed_3{};
+    /// Fields of one smeared crack; a field is empty when the law does not write it.
+    struct CrackFields {
+        /// Unit normal as (x, y, z) in the frame of the strain components; z = 0 for a plane
+        /// state.
+        std::optional<std::array<double, 3>> normal{};
+        std::optional<double> strain{};  ///< opening strain, normal to the faces [-]
+        /// Largest opening strain reached [-]. Exported for inspection only; the current
+        /// opening strain is the value used for coloring and for the work-conjugate reading of
+        /// the crack.
+        std::optional<double> max_strain{};
+        std::optional<double> closed{};  ///< closure flag: 1.0 closed, 0.0 open
+    };
+    /// Cracks 1 to 3; the third is present only for a three-dimensional law.
+    std::array<CrackFields, 3> cracks{};
 
     /// First fracturing history invariant [F/L²]; peak_measure says which one.
     ///
@@ -101,23 +85,23 @@ struct FieldSnapshot {
     /// Branch of the Kent–Park uniaxial concrete law after the last commit
     /// [KentPark1971_FlexuralMembersConfinedConcrete].
     std::optional<KentParkBranch> kent_park_branch{};
-    /// Most compressive strain reached, ε_min ≤ 0 [-].
-    std::optional<double> history_min_strain{};
-    /// Envelope stress at ε_min [F/L²].
-    std::optional<double> history_min_stress{};
-    /// Closure strain ε_min − σ(ε_min)/E_c: where the unloading line from ε_min with the
-    /// initial modulus E_c reaches zero stress [-].
-    std::optional<double> history_closure_strain{};
-    /// Largest tensile strain reached [-].
-    std::optional<double> history_max_tensile_strain{};
-    /// Tension envelope stress at the largest tensile strain reached [F/L²].
-    std::optional<double> history_max_tensile_stress{};
-    /// Strain at the last commit [-].
-    std::optional<double> history_committed_strain{};
-    /// Stress at the last commit [F/L²].
-    std::optional<double> history_committed_stress{};
-    /// True once the tensile strain has reached the cracking strain of the law.
-    std::optional<bool> history_cracked{};
+    /// History of a uniaxial concrete law; a field is empty when the law does not write it.
+    struct UniaxialHistory {
+        std::optional<double> min_strain{};  ///< most compressive strain reached, ε_min ≤ 0 [-]
+        std::optional<double> min_stress{};  ///< envelope stress at ε_min [F/L²]
+        /// Closure strain ε_min − σ(ε_min)/E_c: where the unloading line from ε_min with the
+        /// initial modulus E_c reaches zero stress [-].
+        std::optional<double> closure_strain{};
+        std::optional<double> max_tensile_strain{};  ///< largest tensile strain reached [-]
+        /// Tension envelope stress at the largest tensile strain reached [F/L²].
+        std::optional<double> max_tensile_stress{};
+        std::optional<double> committed_strain{};  ///< strain at the last commit [-]
+        std::optional<double> committed_stress{};  ///< stress at the last commit [F/L²]
+        /// True once the tensile strain has reached the cracking strain of the law.
+        std::optional<bool> cracked{};
+    };
+    /// History of the Kent–Park uniaxial concrete law.
+    UniaxialHistory uniaxial{};
 
     /// True if plastic_strain is present.
     [[nodiscard]] bool has_plastic_strain()            const noexcept { return plastic_strain.has_value(); }
@@ -132,8 +116,8 @@ struct FieldSnapshot {
     /// True if any field of the uniaxial concrete history is present.
     [[nodiscard]] bool has_uniaxial()    const noexcept {
         return kent_park_branch.has_value()
-            || history_closure_strain.has_value()
-            || history_max_tensile_strain.has_value();
+            || uniaxial.closure_strain.has_value()
+            || uniaxial.max_tensile_strain.has_value();
     }
 };
 
@@ -186,23 +170,23 @@ void set_cracks(FieldSnapshot& out, const State& s)
         }
     };
     if (s.num_cracks >= 1) {
-        out.crack_normal_1 = normal(0);
-        out.crack_strain_1 = s.crack_strain[0];
-        out.crack_strain_max_1 = s.crack_strain_max[0];
-        out.crack_closed_1 = s.crack_closed[0] ? 1.0 : 0.0;
+        out.cracks[0].normal = normal(0);
+        out.cracks[0].strain = s.crack_strain[0];
+        out.cracks[0].max_strain = s.crack_strain_max[0];
+        out.cracks[0].closed = s.crack_closed[0] ? 1.0 : 0.0;
     }
     if (s.num_cracks >= 2) {
-        out.crack_normal_2 = normal(1);
-        out.crack_strain_2 = s.crack_strain[1];
-        out.crack_strain_max_2 = s.crack_strain_max[1];
-        out.crack_closed_2 = s.crack_closed[1] ? 1.0 : 0.0;
+        out.cracks[1].normal = normal(1);
+        out.cracks[1].strain = s.crack_strain[1];
+        out.cracks[1].max_strain = s.crack_strain_max[1];
+        out.cracks[1].closed = s.crack_closed[1] ? 1.0 : 0.0;
     }
     if constexpr (std::tuple_size_v<std::remove_cvref_t<decltype(s.crack_normals)>> >= 3) {
         if (s.num_cracks >= 3) {
-            out.crack_normal_3 = normal(2);
-            out.crack_strain_3 = s.crack_strain[2];
-            out.crack_strain_max_3 = s.crack_strain_max[2];
-            out.crack_closed_3 = s.crack_closed[2] ? 1.0 : 0.0;
+            out.cracks[2].normal = normal(2);
+            out.cracks[2].strain = s.crack_strain[2];
+            out.cracks[2].max_strain = s.crack_strain_max[2];
+            out.cracks[2].closed = s.crack_closed[2] ? 1.0 : 0.0;
         }
     }
 }

@@ -58,18 +58,18 @@ struct KentParkState {
 /// Writes the branch and the history points of a KentParkState into an output snapshot.
 ///
 /// \param s    committed state of one material point
-/// \param out  snapshot that receives kent_park_branch and the history_* fields
+/// \param out  snapshot that receives kent_park_branch and uniaxial
 inline void fields(const KentParkState& s, FieldSnapshot& out)
 {
     out.kent_park_branch = s.branch;
-    out.history_min_strain = s.eps_min;
-    out.history_min_stress = s.sigma_at_min;
-    out.history_closure_strain = s.eps_pl;
-    out.history_max_tensile_strain = s.eps_t_max;
-    out.history_max_tensile_stress = s.sigma_t_max;
-    out.history_committed_strain = s.eps_committed;
-    out.history_committed_stress = s.sigma_committed;
-    out.history_cracked = s.cracked;
+    out.uniaxial.min_strain = s.eps_min;
+    out.uniaxial.min_stress = s.sigma_at_min;
+    out.uniaxial.closure_strain = s.eps_pl;
+    out.uniaxial.max_tensile_strain = s.eps_t_max;
+    out.uniaxial.max_tensile_stress = s.sigma_t_max;
+    out.uniaxial.committed_strain = s.eps_committed;
+    out.uniaxial.committed_stress = s.sigma_committed;
+    out.uniaxial.cracked = s.cracked;
 }
 static_assert(FieldSource<KentParkState>);
 

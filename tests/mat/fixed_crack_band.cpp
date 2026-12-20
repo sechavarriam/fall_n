@@ -134,12 +134,12 @@ TEST_CASE("exported crack k carries the opening along its own normal") {
     fall_n::mat::FieldSnapshot out;
     fields(alpha, out);
     REQUIRE(out.num_cracks == 2);
-    CHECK(std::abs((*out.crack_normal_1)[2]) == doctest::Approx(1.0));
-    CHECK(*out.crack_strain_1 / eps_cr == doctest::Approx(3.0));
-    CHECK(*out.crack_strain_max_1 / eps_cr == doctest::Approx(5.0));
-    CHECK(std::abs((*out.crack_normal_2)[0]) == doctest::Approx(1.0));
-    CHECK(*out.crack_strain_2 / eps_cr == doctest::Approx(2.0));
-    CHECK(*out.crack_strain_max_2 / eps_cr == doctest::Approx(2.0));
+    CHECK(std::abs((*out.cracks[0].normal)[2]) == doctest::Approx(1.0));
+    CHECK(*out.cracks[0].strain / eps_cr == doctest::Approx(3.0));
+    CHECK(*out.cracks[0].max_strain / eps_cr == doctest::Approx(5.0));
+    CHECK(std::abs((*out.cracks[1].normal)[0]) == doctest::Approx(1.0));
+    CHECK(*out.cracks[1].strain / eps_cr == doctest::Approx(2.0));
+    CHECK(*out.cracks[1].max_strain / eps_cr == doctest::Approx(2.0));
 }
 
 TEST_CASE("a second crack in an unstrained direction starts from the tensile strength") {
