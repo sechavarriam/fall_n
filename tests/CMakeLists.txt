@@ -475,7 +475,7 @@ fall_n_test(bc constraints
 fall_n_test(mat serialize
     LIBS NONE  LABEL unit)
 
-fall_n_test(fe2 upscaling_report
+fall_n_test(fe2 homogenized_response
     LIBS EIGEN  LABEL unit)
 
 fall_n_test(fe2 activation

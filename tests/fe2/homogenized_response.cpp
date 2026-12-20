@@ -1,4 +1,4 @@
-// Tests for UpscalingResult: well-formedness and the guarded smoke gate.
+// Tests for HomogenizedResponse: well-formedness and the guarded smoke gate.
 
 #include "doctest.h"
 
