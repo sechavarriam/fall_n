@@ -66,7 +66,7 @@ struct TangentPair {
     coord.add(make_ek(length, curvature));
     coord.build(fe2::LocalSpec{width, height, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(
+    fe2::ContinuumLocal<> ev(
         coord.domains()[0], 30.0, ".",
         {.tangent = {.correction = fe2::Correction::none, .floor = 0.0},
          .vtk = {.interval = 9999}});

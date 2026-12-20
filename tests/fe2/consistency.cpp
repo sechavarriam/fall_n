@@ -164,9 +164,9 @@ struct SectionProperties {
 
 // Local model with the elastic material, one load increment, tight local
 // tolerances, no tangent regularization and the condensed tangent.
-[[nodiscard]] fe2::NonlinearSubModelEvolver make_elastic_evolver(fe2::LocalDomain& sub)
+[[nodiscard]] fe2::ContinuumLocal<> make_elastic_evolver(fe2::LocalDomain& sub)
 {
-    fe2::NonlinearSubModelEvolver evolver{
+    fe2::ContinuumLocal<> evolver{
         sub,
         fe2::Materials{.concrete = elastic_continuum(kYoung, kPoisson)},
         ".",
@@ -269,7 +269,7 @@ using BeamElemT = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using MacroSolver = NonlinearAnalysis<StructModel>;
 using MacroBridge = fe2::BeamBridge<StructModel, BeamElemT>;
 using TwoScaleAnalysis =
-    fe2::Analysis<MacroSolver, MacroBridge, fe2::NonlinearSubModelEvolver, fe2::SerialExecutor>;
+    fe2::Analysis<MacroSolver, MacroBridge, fe2::ContinuumLocal<>, fe2::SerialExecutor>;
 
 // Cantilever along the global x axis: two-node beams with one-point integration,
 // which give the exact nodal solution under end moments and axial force.
@@ -506,7 +506,7 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
         MacroBridge{model}.extract_ends(kCoupledElement));
     coordinator.build(prism_spec());
 
-    fe2::CoupledModel<MacroBridge, fe2::NonlinearSubModelEvolver> two_scale_model{
+    fe2::CoupledModel<MacroBridge, fe2::ContinuumLocal<>> two_scale_model{
         MacroBridge{model}};
     two_scale_model.add(
         two_scale_model.bridge().find_site(kCoupledElement),

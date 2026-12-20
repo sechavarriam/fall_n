@@ -1,4 +1,4 @@
-// Tests for NonlinearSubModelEvolver: reinforcement, adaptive sub-stepping and first-solve
+// Tests for ContinuumLocal<>: reinforcement, adaptive sub-stepping and first-solve
 // ramps, homogenized responses per load mode, linearization and energy consistency,
 // crack summaries, checkpoints, the Ko-Bathe concrete parameters, and the condensed tangent
 // operator with its finite-difference validation and norm family.
@@ -100,7 +100,7 @@ struct SolvedCase {
     coord.add(make_ek(0, u_B, theta_B));
     coord.build(fe2::LocalSpec{width, height, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
 
     SolvedCase solved;
     solved.result = ev.solve_step(0.0);
@@ -127,7 +127,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "reinforced evolver is stiffer than plain concre
     coord_plain.add(fe2::BeamEnds{ek});
     coord_plain.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver plain_ev(coord_plain.domains()[0], fc, ".", plain_options());
+    fe2::ContinuumLocal<> plain_ev(coord_plain.domains()[0], fc, ".", plain_options());
     const auto r_plain = plain_ev.solve_step(0.0);
     // plain evolver converges
     CHECK(r_plain.converged);
@@ -144,7 +144,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "reinforced evolver is stiffer than plain concre
     };
     coord_rebar.build(spec);
 
-    fe2::NonlinearSubModelEvolver rebar_ev(coord_rebar.domains()[0], fc, ".", plain_options());
+    fe2::ContinuumLocal<> rebar_ev(coord_rebar.domains()[0], fc, ".", plain_options());
     const auto r_rebar = rebar_ev.solve_step(0.0);
 
     // reinforced evolver converges
@@ -167,7 +167,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "adaptive sub-stepping converges for larger incr
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
     const auto r0 = ev.solve_step(0.0);
     // initial solve converges
     REQUIRE(r0.converged);
@@ -210,7 +210,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "adaptive sub-stepping accepts completion exactl
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
     const auto r0 = ev.solve_step(0.0);
     // initial solve converges
     REQUIRE(r0.converged);
@@ -253,7 +253,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "first solve honours the initial bisection contr
 
     auto options = plain_options();
     options.first = {.count = 4, .max_bisections = 3};
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", options);
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", options);
 
     const auto solve = ev.solve_step(0.0);
     // first solve converges under the configured ramp contract
@@ -283,7 +283,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "first solve can start in arc-length mode")
     auto options = plain_options();
     options.first = {.count = 2, .max_bisections = 2};
     options.substep.when = fe2::Substep::always;
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", options);
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", options);
 
     const auto solve = ev.solve_step(0.0);
     // first solve converges when adaptive mode is enabled from the start
@@ -311,7 +311,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "tail rescue policy stays dormant on an easy fir
     options.substep.when = fe2::Substep::always;
     options.rescue = {.max_tries = 2, .min_progress = 0.75, .extra_steps = 8,
                       .extra_cuts = 2, .first_fraction = 0.5};
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", options);
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", options);
 
     const auto solve = ev.solve_step(0.0);
     // easy first ramp still converges when tail rescue policy is enabled
@@ -489,7 +489,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "crack summary reports a missing damage scalar a
 
     auto options = plain_options();
     options.min_opening = 0.0;
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", options);
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", options);
 
     const auto solve = ev.solve_step(0.0);
     const auto attempted = ev.trial_cracks();
@@ -530,7 +530,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "local solver unloads from a cracked state")
 
     auto options = plain_options();
     options.min_opening = 0.0;
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", options);
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", options);
 
     const auto cracked = ev.solve_step(0.0);
     // cracked axial-tension reference step converges
@@ -563,7 +563,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "local checkpoint restores the path-dependent st
 
     auto options = plain_options();
     options.min_opening = 0.0;
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", options);
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", options);
 
     const auto elastic = ev.solve_step(0.0);
     const auto elastic_response = ev.response(W, H, 1.0e-6);
@@ -609,7 +609,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "trial-mode adaptive checkpoint restores the com
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
 
     const auto base = ev.solve_step(0.0);
     const auto base_response = ev.response(W, H, 1.0e-6);
@@ -665,7 +665,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "uninitialized checkpoint resets the persistent 
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
 
     const auto virgin_checkpoint = ev.checkpoint();
     const auto first = ev.solve_step(0.0);
@@ -743,7 +743,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe concrete maps fracture energy and leng
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
     const double lb_local =
-        fe2::NonlinearSubModelEvolver::band_length_mm(
+        fe2::ContinuumLocal<>::band_length_mm(
             coord.domains()[0]);
     // default local crack-band length follows Ko-Bathe's max-side interpretation
     CHECK(std::abs(lb_local - 250.0) < 1.0e-12);
@@ -766,7 +766,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator matches forced finite differ
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
 
     const auto solve = ev.solve_step(0.0);
     // mixed elastic reference case converges before operator comparison
@@ -826,7 +826,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator accepts the elasti
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
 
     const auto solve = ev.solve_step(0.0);
     // mixed elastic reference case converges before validated acceptance
@@ -887,7 +887,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator rejects with a str
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
 
     const auto solve = ev.solve_step(0.0);
     // mixed elastic reference case converges before validated rejection
@@ -947,7 +947,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "every validation norm sees agreement in an elas
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
 
     const auto solve = ev.solve_step(0.0);
     // mixed elastic reference case converges before norm comparison
@@ -1037,7 +1037,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator reuses the symbolic pattern"
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
 
     const auto solve = ev.solve_step(0.0);
     // mixed elastic reference case converges before pattern reuse audit
@@ -1090,7 +1090,7 @@ void build_reinforced_site(fe2::Coordinator& coord)
 
 // Subsequent macro step in the elastic range (cracking starts near 1e-4).
 [[nodiscard]] fe2::SolveReport solve_axial_step(
-    fe2::NonlinearSubModelEvolver& ev,
+    fe2::ContinuumLocal<>& ev,
     fe2::Coordinator& coord,
     double axial_u,
     double time)
@@ -1101,9 +1101,9 @@ void build_reinforced_site(fe2::Coordinator& coord)
     return ev.solve_step(time);
 }
 
-void check_same_response(fe2::NonlinearSubModelEvolver& moved,
+void check_same_response(fe2::ContinuumLocal<>& moved,
                          const fe2::SolveReport& r_moved,
-                         fe2::NonlinearSubModelEvolver& twin,
+                         fe2::ContinuumLocal<>& twin,
                          const fe2::SolveReport& r_twin)
 {
     // the unmoved twin converges
@@ -1131,9 +1131,9 @@ TEST_CASE_FIXTURE(QuietSolvers, "evolver relocated by vector growth after its fi
     build_reinforced_site(coord_moved);
     build_reinforced_site(coord_filler);
 
-    fe2::NonlinearSubModelEvolver twin(coord_twin.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> twin(coord_twin.domains()[0], 30.0, ".", plain_options());
 
-    std::vector<fe2::NonlinearSubModelEvolver> pool;
+    std::vector<fe2::ContinuumLocal<>> pool;
     pool.reserve(1);
     pool.emplace_back(coord_moved.domains()[0], 30.0, ".", plain_options());
 
@@ -1164,8 +1164,8 @@ TEST_CASE_FIXTURE(QuietSolvers, "move-constructed and move-assigned evolvers sol
     build_reinforced_site(coord_moved);
     build_reinforced_site(coord_spare);
 
-    fe2::NonlinearSubModelEvolver twin(coord_twin.domains()[0], 30.0, ".", plain_options());
-    fe2::NonlinearSubModelEvolver source(
+    fe2::ContinuumLocal<> twin(coord_twin.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> source(
         coord_moved.domains()[0], 30.0, ".", plain_options());
 
     // both first solves converge
@@ -1174,14 +1174,14 @@ TEST_CASE_FIXTURE(QuietSolvers, "move-constructed and move-assigned evolvers sol
 
     // The source stays alive, so a context left at its address would still
     // be readable; its coupling list, however, has been moved out.
-    fe2::NonlinearSubModelEvolver moved{std::move(source)};
+    fe2::ContinuumLocal<> moved{std::move(source)};
     const auto r_twin_1 = solve_axial_step(twin, coord_twin, 8.0e-5, 0.01);
     const auto r_moved_1 =
         solve_axial_step(moved, coord_moved, 8.0e-5, 0.01);
     check_same_response(moved, r_moved_1, twin, r_twin_1);
 
     // Move assignment over an evolver that owns a live SNES of its own.
-    fe2::NonlinearSubModelEvolver target(
+    fe2::ContinuumLocal<> target(
         coord_spare.domains()[0], 30.0, ".", plain_options());
     // the overwritten evolver had solved before
     REQUIRE(target.solve_step(0.0).converged);

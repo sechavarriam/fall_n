@@ -111,7 +111,7 @@ template <typename Fn>
         0, load_case.u_B, load_case.theta_B));
     coord.build(fe2::LocalSpec{width, height, 2, 2, 4});
 
-    fe2::NonlinearSubModelEvolver ev(
+    fe2::ContinuumLocal<> ev(
         coord.domains()[0], 30.0, ".",
         {.tangent = {.correction = fe2::Correction::none, .floor = 0.0},
          .vtk = {.interval = 9999}});
@@ -198,7 +198,7 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
     // the coupling gaps, so every coupling sits on the softened branch, where the
     // tangent of the law is zero.
     auto tangent = [&](bool bond_slip, fe2::TangentMode mode) {
-        fe2::NonlinearSubModelEvolver ev(coord.domains()[0],
+        fe2::ContinuumLocal<> ev(coord.domains()[0],
                                     fe2::Materials{.concrete = elastic_concrete(25742.96, 0.2)},
                                     ".",
                                     {.bond = {.penalty = 1.0e3,

@@ -97,25 +97,25 @@ TEST_CASE("continuum kinematics command-line labels") {
 }
 
 TEST_CASE("small-strain variant") {
-    check_variant<fe2::NonlinearSubModelEvolver,
+    check_variant<fe2::ContinuumLocal<>,
                   fe2::CellKinematics::small_strain>(
         "SmallStrain");
 }
 
 TEST_CASE("total Lagrangian variant") {
-    check_variant<fe2::TotalLagrangianNonlinearSubModelEvolver,
+    check_variant<fe2::ContinuumLocal<fall_n::kin::TotalLagrangian>,
                   fe2::CellKinematics::total_lagrangian>(
         "TotalLagrangian");
 }
 
 TEST_CASE("updated Lagrangian variant") {
-    check_variant<fe2::UpdatedLagrangianNonlinearSubModelEvolver,
+    check_variant<fe2::ContinuumLocal<fall_n::kin::UpdatedLagrangian>,
                   fe2::CellKinematics::updated>(
         "UpdatedLagrangian");
 }
 
 TEST_CASE("corotational variant") {
-    check_variant<fe2::CorotationalNonlinearSubModelEvolver,
+    check_variant<fe2::ContinuumLocal<fall_n::kin::detail::Corotational>,
                   fe2::CellKinematics::corotational>(
         "Corotational");
 }

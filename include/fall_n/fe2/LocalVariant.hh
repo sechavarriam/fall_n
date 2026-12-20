@@ -107,16 +107,16 @@ public:
     /// Checkpoint of the XFEM patch alternative.
     using ManagedCheckpoint = XfemLocal::checkpoint_type;
     /// Checkpoint of the small-strain continuum alternative.
-    using ContinuumCheckpoint = NonlinearSubModelEvolver::checkpoint_type;
+    using ContinuumCheckpoint = ContinuumLocal<>::checkpoint_type;
     /// Checkpoint of the total Lagrangian continuum alternative.
     using TotalCheckpoint =
-        TotalLagrangianNonlinearSubModelEvolver::checkpoint_type;
+        ContinuumLocal<kin::TotalLagrangian>::checkpoint_type;
     /// Checkpoint of the updated Lagrangian continuum alternative.
     using UpdatedCheckpoint =
-        UpdatedLagrangianNonlinearSubModelEvolver::checkpoint_type;
+        ContinuumLocal<kin::UpdatedLagrangian>::checkpoint_type;
     /// Checkpoint of the corotational continuum alternative.
     using CorotatedCheckpoint =
-        CorotationalNonlinearSubModelEvolver::checkpoint_type;
+        ContinuumLocal<kin::detail::Corotational>::checkpoint_type;
 
     /// Value copy of the whole state: the checkpoint of the held model and the state that the
     /// variant keeps itself.
@@ -148,10 +148,10 @@ public:
 private:
     /// The held local model.
     std::variant<XfemLocal,
-                 NonlinearSubModelEvolver,
-                 TotalLagrangianNonlinearSubModelEvolver,
-                 UpdatedLagrangianNonlinearSubModelEvolver,
-                 CorotationalNonlinearSubModelEvolver> model_;
+                 ContinuumLocal<>,
+                 ContinuumLocal<kin::TotalLagrangian>,
+                 ContinuumLocal<kin::UpdatedLagrangian>,
+                 ContinuumLocal<kin::detail::Corotational>> model_;
     /// Family label given at construction.
     LocalFamily family_{LocalFamily::managed_xfem};
     /// Cell kinematics of the held model, set by the constructor overload.
@@ -192,7 +192,7 @@ public:
     /// \param model   local model, moved in
     /// \param family  family label, continuum_kobathe_hex20 or continuum_kobathe_hex27 after the
     ///                cells of the model (not checked)
-    LocalVariant(NonlinearSubModelEvolver model,
+    LocalVariant(ContinuumLocal<> model,
                          LocalFamily family)
         : model_{std::move(model)}
         , family_{family}
@@ -203,7 +203,7 @@ public:
     ///
     /// \param model   local model, moved in
     /// \param family  family label after the cells of the model (not checked)
-    LocalVariant(TotalLagrangianNonlinearSubModelEvolver model,
+    LocalVariant(ContinuumLocal<kin::TotalLagrangian> model,
                          LocalFamily family)
         : model_{std::move(model)}
         , family_{family}
@@ -215,7 +215,7 @@ public:
     ///
     /// \param model   local model, moved in
     /// \param family  family label after the cells of the model (not checked)
-    LocalVariant(UpdatedLagrangianNonlinearSubModelEvolver model,
+    LocalVariant(ContinuumLocal<kin::UpdatedLagrangian> model,
                          LocalFamily family)
         : model_{std::move(model)}
         , family_{family}
@@ -227,7 +227,7 @@ public:
     ///
     /// \param model   local model, moved in
     /// \param family  family label after the cells of the model (not checked)
-    LocalVariant(CorotationalNonlinearSubModelEvolver model,
+    LocalVariant(ContinuumLocal<kin::detail::Corotational> model,
                          LocalFamily family)
         : model_{std::move(model)}
         , family_{family}

@@ -55,7 +55,7 @@ constexpr double kWidth = 0.20;
 constexpr double kHeight = 0.20;
 constexpr double kCurvature = 1.0e-4;
 
-using WrappedEvolver = fe2::ConjugateLocal<fe2::NonlinearSubModelEvolver>;
+using WrappedEvolver = fe2::ConjugateLocal<fe2::ContinuumLocal<>>;
 
 // Pure bending about y with face A clamped: face B rotates by kappa L and
 // moves down by kappa L^2 / 2 in z, so there is no distortion.
@@ -104,7 +104,7 @@ struct LocalRun {
     // Tight local tolerances. With the default ones (rtol 1e-2) the residual
     // shear of pure bending sits at the level of the admitted imbalance, near
     // 1 % of M_y / L, and hides what the test wants to read.
-    fe2::NonlinearSubModelEvolver ev(
+    fe2::ContinuumLocal<> ev(
         coord.domains()[0], 30.0, ".",
         {.newton = {.max_iter = 50, .atol = 1.0e-12, .rtol = 1.0e-10},
          .tangent = {.correction = fe2::Correction::none, .floor = 0.0},

@@ -145,7 +145,7 @@ struct RescueOptions {
 
 /// How ContinuumLocal forms, checks and corrects its section tangent D.
 ///
-/// mode selects the route (ContinuumLocal::compute_homogenized_tangent). In
+/// mode selects the route (ContinuumLocal::tangent). In
 /// TangentMode::checked the condensed D is kept when its gaps to the finite-difference D, scaled
 /// as norm says, are at most rtol (relative, Frobenius) and col_rtol (largest column). Every D is
 /// then symmetrized and corrected as correction says, with the floor `floor`. The fields follow

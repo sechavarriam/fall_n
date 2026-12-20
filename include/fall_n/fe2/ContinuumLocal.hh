@@ -109,7 +109,7 @@ struct Materials {
 ///
 /// Response. s = [N, M_y, M_z, V_y, V_z, M_t] are the face_b reactions in the beam frame and D =
 /// ∂s/∂e their tangent with respect to the chord measures e = q/L of the block
-/// (compute_homogenized_tangent states how D is formed).
+/// (tangent() states how D is formed).
 ///
 /// Units. The defaults assume lengths in m and stresses in MPa, so forces are in MN: f'c and the
 /// Ko–Bathe fits take MPa and band_length_mm converts the grid size to mm. With the default
@@ -1734,9 +1734,9 @@ public:
     /// \param h_pert  relative perturbation h [-]; the face motion is about h·L (default 10⁻⁶)
     /// \return D; zero before the first solve_step and in invalid columns
     [[nodiscard]] Eigen::Matrix<double, 6, 6>
-    compute_homogenized_tangent([[maybe_unused]] double width,
-                                [[maybe_unused]] double height,
-                                double h_pert = 1.0e-6)
+    tangent([[maybe_unused]] double width,
+            [[maybe_unused]] double height,
+            double h_pert = 1.0e-6)
     {
         return make_local_homogenizer_(width, height)
             .compute_tangent(h_pert)
@@ -1756,8 +1756,8 @@ public:
     /// \param height  not used by the reaction operator [L]
     /// \return s, forces [F] and moments [F·L]; zero before the first solve_step
     [[nodiscard]] Eigen::Vector<double, 6>
-    compute_homogenized_forces([[maybe_unused]] double width,
-                               [[maybe_unused]] double height) {
+    resultants([[maybe_unused]] double width,
+               [[maybe_unused]] double height) {
         if (!model_ready_) return Eigen::Vector<double, 6>::Zero();
         return make_local_homogenizer_(width, height)
             .resultants();
@@ -1787,31 +1787,10 @@ public:
     }
 
 
-    /// Section tangent D, as the LocalModel concept names it; see compute_homogenized_tangent.
-    ///
-    /// \param width   section width b [L]
-    /// \param height  section height h [L]
-    /// \param h_pert  relative perturbation h [-]
-    /// \return D
-    [[nodiscard]] Eigen::Matrix<double, 6, 6>
-    tangent(double width, double height, double h_pert = 1.0e-6) {
-        return compute_homogenized_tangent(width, height, h_pert);
-    }
-
-    /// Section forces s, as the LocalModel concept names them; see compute_homogenized_forces.
-    ///
-    /// \param width   section width b [L]
-    /// \param height  section height h [L]
-    /// \return s
-    [[nodiscard]] Eigen::Vector<double, 6>
-    resultants(double width, double height) {
-        return compute_homogenized_forces(width, height);
-    }
-
     /// Section forces s, tangent D and their diagnostics, the effective operator of the
     /// LocalModel concept.
     ///
-    /// s and D are formed as compute_homogenized_forces and compute_homogenized_tangent state.
+    /// s and D are formed as resultants() and tangent() state.
     /// The status is not_ready before the first solve_step, solve_failed when s and D are both
     /// zero, invalid_operator when a column of D is invalid, ok for an uncorrected condensed D,
     /// and degraded otherwise (finite-difference or corrected D, or no validation reference). With
@@ -2654,36 +2633,23 @@ public:
     }
 };
 
-/// Continuum local model with small-strain concrete cells.
-using NonlinearSubModelEvolver =
-    ContinuumLocal<kin::SmallStrain>;
-/// Continuum local model with total Lagrangian concrete cells.
-using TotalLagrangianNonlinearSubModelEvolver =
-    ContinuumLocal<kin::TotalLagrangian>;
-/// Continuum local model with updated Lagrangian concrete cells.
-using UpdatedLagrangianNonlinearSubModelEvolver =
-    ContinuumLocal<kin::UpdatedLagrangian>;
-/// Continuum local model with corotational concrete cells.
-using CorotationalNonlinearSubModelEvolver =
-    ContinuumLocal<kin::detail::Corotational>;
-
-static_assert(LocalModel<NonlinearSubModelEvolver>,
-    "NonlinearSubModelEvolver must satisfy the LocalModelAdapter concept");
-static_assert(LocalModel<TotalLagrangianNonlinearSubModelEvolver>,
-    "TotalLagrangianNonlinearSubModelEvolver must satisfy the LocalModelAdapter concept");
-static_assert(LocalModel<UpdatedLagrangianNonlinearSubModelEvolver>,
-    "UpdatedLagrangianNonlinearSubModelEvolver must satisfy the LocalModelAdapter concept");
-static_assert(LocalModel<CorotationalNonlinearSubModelEvolver>,
-    "CorotationalNonlinearSubModelEvolver must satisfy the LocalModelAdapter concept");
+static_assert(LocalModel<ContinuumLocal<>>,
+    "ContinuumLocal<> must satisfy the LocalModel concept");
+static_assert(LocalModel<ContinuumLocal<kin::TotalLagrangian>>,
+    "ContinuumLocal<kin::TotalLagrangian> must satisfy the LocalModel concept");
+static_assert(LocalModel<ContinuumLocal<kin::UpdatedLagrangian>>,
+    "ContinuumLocal<kin::UpdatedLagrangian> must satisfy the LocalModel concept");
+static_assert(LocalModel<ContinuumLocal<kin::detail::Corotational>>,
+    "ContinuumLocal<kin::detail::Corotational> must satisfy the LocalModel concept");
 
 //  Value semantics: the local models live in std::vector and std::variant, whose growth
 //  relocates them. The SNES context sits behind ctx_ (unique_ptr), so relocation is safe;
 //  nothrow keeps std::vector on the move path.
-static_assert(std::is_nothrow_move_constructible_v<NonlinearSubModelEvolver>
-              && std::is_nothrow_move_assignable_v<NonlinearSubModelEvolver>,
-    "NonlinearSubModelEvolver must stay nothrow-movable");
-static_assert(!std::is_copy_constructible_v<NonlinearSubModelEvolver>,
-    "NonlinearSubModelEvolver owns PETSc objects and must not be copied");
+static_assert(std::is_nothrow_move_constructible_v<ContinuumLocal<>>
+              && std::is_nothrow_move_assignable_v<ContinuumLocal<>>,
+    "ContinuumLocal must stay nothrow-movable");
+static_assert(!std::is_copy_constructible_v<ContinuumLocal<>>,
+    "ContinuumLocal owns PETSc objects and must not be copied");
 
 
 }  // namespace fall_n::fe2
