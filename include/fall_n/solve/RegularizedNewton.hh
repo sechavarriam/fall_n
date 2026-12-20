@@ -775,7 +775,7 @@ class AnalysisAdapter {
 public:
     /// Binds the adapter to an analysis, kept by pointer.
     /// \pre begin_incremental() has run on the analysis before apply_control is called
-    ///      (checked by the analysis, which throws std::logic_error)
+    ///      (checked by the analysis, which throws fall_n::Error of kind usage)
     explicit AnalysisAdapter(AnalysisT& analysis) noexcept
         : analysis_(&analysis) {}
 

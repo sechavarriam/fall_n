@@ -107,8 +107,8 @@ struct DisplacementControl {
     /// \param f_full  reference external force [F], read only
     /// \param f_ext   external force [F], overwritten
     /// \param model   model whose prescribed values change (borrowed)
-    /// \throws std::logic_error from Model::queue_prescribed when a target was not constrained
-    ///         before Model::setup()
+    /// \throws fall_n::Error of kind usage from Model::queue_prescribed when a target was not
+    ///         constrained before Model::setup()
     template <typename ModelT>
     void apply(double p, Vec f_full, Vec f_ext, ModelT* model) {
         // Scale the external force; it is zero when load_scale is 0.

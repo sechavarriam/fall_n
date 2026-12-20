@@ -11,8 +11,8 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <stdexcept>
 
+#include <fall_n/Error.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/solve/bordered/newton.hh>
 
@@ -58,7 +58,7 @@ namespace detail {
 /// \param p         control parameter about which the column is taken [-]
 /// \param settings  relative step and floor
 /// \return h_fd = max(|h|·max(1, |p|, h), |min_h|) [-]
-/// \throws std::invalid_argument when h_fd is not finite or not positive
+/// \throws fall_n::Error of kind input when h_fd is not finite or not positive
 [[nodiscard]] inline double choose_h(
     double p,
     FdOptions settings)
@@ -68,8 +68,9 @@ namespace detail {
         std::abs(settings.h) * scale,
         std::abs(settings.min_h));
     if (!std::isfinite(h) || h <= 0.0) {
-        throw std::invalid_argument(
-            "Invalid finite-difference control perturbation for bordered adapter");
+        throw Error{ErrorKind::input,
+            "fall_n::solve::bordered::estimate_column: Invalid finite-difference control "
+            "perturbation for bordered adapter"};
     }
     return h;
 }
@@ -96,7 +97,7 @@ namespace detail {
 /// \param settings       step and stencil order
 /// \return owned vector ∂r/∂λ [F]
 /// \pre the control law accepts p − 2h (not checked)
-/// \throws std::invalid_argument from choose_h; exceptions of the residual assembly propagate
+/// \throws fall_n::Error of kind input from choose_h; exceptions of the residual assembly propagate
 template <typename AnalysisT>
 [[nodiscard]] petsc::OwnedVec estimate_column(
     AnalysisT& analysis,
@@ -178,9 +179,9 @@ template <typename AnalysisT>
 /// \param settings                  finite-difference options of ∂r/∂λ
 /// \return the owned blocks of the bordered system at the state
 /// \pre begin_incremental has run on the analysis (checked: apply_control throws
-///      std::logic_error otherwise)
+///      fall_n::Error of kind usage otherwise)
 /// \post the analysis holds the control at state.lambda and no trial material state (not checked)
-/// \throws std::invalid_argument from choose_h; fall_n::DomainError from the assembly
+/// \throws fall_n::Error of kind input from choose_h; fall_n::DomainError from the assembly
 ///         for a state outside a material's domain, which newton treats as a failed evaluation
 template <typename AnalysisT>
 [[nodiscard]] System
@@ -244,9 +245,9 @@ linearize(
 /// \pre (u, λ) differs from (u₀, λ₀) (not checked): at the center the border row vanishes and
 ///      the bordered matrix is singular
 /// \pre begin_incremental has run on the analysis (checked: apply_control throws
-///      std::logic_error otherwise)
+///      fall_n::Error of kind usage otherwise)
 /// \post the analysis holds the control at state.lambda and no trial material state (not checked)
-/// \throws std::invalid_argument from choose_h; fall_n::DomainError from the assembly
+/// \throws fall_n::Error of kind input from choose_h; fall_n::DomainError from the assembly
 ///         for a state outside a material's domain, which newton treats as a failed evaluation
 template <typename AnalysisT>
 [[nodiscard]] System
