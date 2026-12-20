@@ -39,12 +39,12 @@
 #include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/mat/CrackRecord.hh>
 #include <fall_n/fe2/VtkReport.hh>
-#include <fall_n/io/vtk/OutputOptions.hh>
+#include <fall_n/io/vtk/output_options.hh>
 #include <fall_n/fe2/PatchSpec.hh>
 #include <fall_n/fe2/VtkOptions.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/util/log.hh>
-#include <fall_n/xfem/CohesiveLaw.hh>
+#include <fall_n/xfem/cohesive_law.hh>
 #include <fall_n/xfem/jump.hh>
 #include <fall_n/xfem/Continuum.hh>
 
@@ -1155,7 +1155,7 @@ public:
 
             io::vtk::ModelExporter exporter{*model_};
             exporter.set_point_fields(options_.vtk.point_fields);
-            exporter.set_current_point_coordinates(
+            exporter.set_current_points(
                 options_.vtk.placement == io::vtk::Placement::current);
             if (patch_.vtk_global_placement) {
                 Eigen::Matrix3d basis = Eigen::Matrix3d::Identity();
@@ -1200,7 +1200,7 @@ public:
                 io::vtk::ModelExporter current_exporter{*model_};
                 current_exporter.set_point_fields(
                     options_.vtk.point_fields);
-                current_exporter.set_current_point_coordinates(true);
+                current_exporter.set_current_points(true);
                 if (patch_.vtk_global_placement) {
                     Eigen::Matrix3d basis = Eigen::Matrix3d::Identity();
                     for (int r = 0; r < 3; ++r) {
@@ -2445,7 +2445,7 @@ private:
     /// It runs only in PlaneMode::automatic or hybrid, while the patch has fewer than
     /// PatchSpec::xfem_auto_plane_max_count automatic planes. Over all elements it takes the
     /// Gauss point with the largest principal strain ε₁
-    /// (xfem::Continuum::max_principal_strain_plane_candidate). When ε₁ > 0, ε₁ ≥ m f_t / E with
+    /// (xfem::Continuum::propose_crack). When ε₁ > 0, ε₁ ≥ m f_t / E with
     /// m = xfem_auto_plane_onset_multiplier floored at 0, and no active plane lies near
     /// (is_duplicate_), a plane through that point normal to the principal direction
     /// is added, with the next id and sequence, automatic source, the sample index and time as
@@ -2470,7 +2470,7 @@ private:
         xfem::CrackCandidate best{};
         for (auto& element : model_->elements()) {
             const auto candidate =
-                element.max_principal_strain_plane_candidate(
+                element.propose_crack(
                     model_->displacement());
             if (candidate.valid &&
                 (!best.valid ||

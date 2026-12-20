@@ -42,7 +42,7 @@ struct DofLayout {
 /// \param displacement_component  c, 0 ≤ c < Dim (not checked)
 template <std::size_t Dim>
 [[nodiscard]] constexpr std::size_t
-shifted_heaviside_enriched_component(std::size_t displacement_component)
+enriched_component(std::size_t displacement_component)
 {
     return DofLayout<Dim>::enriched_offset +
            displacement_component;
@@ -53,7 +53,7 @@ shifted_heaviside_enriched_component(std::size_t displacement_component)
 /// \param plane_index             p, position of the plane in its element
 /// \param displacement_component  c, 0 ≤ c < Dim (not checked)
 template <std::size_t Dim>
-[[nodiscard]] constexpr std::size_t shifted_heaviside_enriched_component(
+[[nodiscard]] constexpr std::size_t enriched_component(
     std::size_t plane_index,
     std::size_t displacement_component)
 {
@@ -65,7 +65,7 @@ template <std::size_t Dim>
 /// DOFs Dim·(1 + plane_count) of a node enriched for `plane_count` planes.
 template <std::size_t Dim>
 [[nodiscard]] constexpr std::size_t
-shifted_heaviside_total_dofs(std::size_t plane_count)
+num_node_dofs(std::size_t plane_count)
 {
     return DofLayout<Dim>::ndof +
            plane_count * DofLayout<Dim>::enriched_dofs;

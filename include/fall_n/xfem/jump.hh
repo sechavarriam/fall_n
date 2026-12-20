@@ -3,7 +3,7 @@
 /// \file
 /// Kinematics of a crack surface point: xfem::Jump splits a displacement jump ⟦u⟧ into the
 /// normal opening δ_n and the slip δ_t, effective_separation gives the mixed-mode separation
-/// that drives the cohesive law, and crack_band_opening_mm turns a crack-band strain into an
+/// that drives the cohesive law, and band_opening turns a crack-band strain into an
 /// opening in millimetres [BazantOh1983_CrackBandConcrete].
 
 #include <Eigen/Dense>
@@ -96,7 +96,7 @@ namespace fall_n::xfem {
 /// \param equivalent_crack_strain    ε_cr, crack strain of the band [-]
 /// \param characteristic_length_mm   h, band width [mm]
 /// \return w [mm]
-[[nodiscard]] inline double crack_band_opening_mm(
+[[nodiscard]] inline double band_opening(
     double equivalent_crack_strain,
     double characteristic_length_mm) noexcept
 {

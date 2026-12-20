@@ -34,10 +34,10 @@
 namespace fall_n::xfem {
 
 /// Law that gives the force of a RebarBridge.
-enum class CrackCrossingRebarBridgeLawKind {
+enum class BridgeLaw {
     /// A uniaxial material on the strain ε = s/l_g, with the force N = A σ(ε).
     material_strain,
-    /// evaluate_bounded_slip_bridge_law on the slip s.
+    /// evaluate_slip_law on the slip s.
     bounded_slip
 };
 
@@ -50,7 +50,7 @@ enum class AxisFrame {
 };
 
 /// History of the bounded slip law.
-struct BoundedSlipBridgeState {
+struct SlipState {
     /// s_p, plastic slip [L].
     double plastic_slip{0.0};
     /// q, back force of the kinematic hardening [F].
@@ -70,13 +70,13 @@ struct SlipParameters {
 };
 
 /// Response of the bounded slip law at one slip.
-struct BoundedSlipBridgeResponse {
+struct SlipResponse {
     /// N, bridge force [F].
     double force{0.0};
     /// dN/ds, consistent tangent [F/L].
     double tangent{0.0};
     /// History after the evaluation, stored when the step commits.
-    BoundedSlipBridgeState state{};
+    SlipState state{};
 };
 
 /// One-dimensional elastoplastic slip law with linear kinematic hardening and a force cap.
@@ -93,9 +93,9 @@ struct BoundedSlipBridgeResponse {
 /// \param p       parameters of the law
 /// \param state   committed history
 /// \param slip_m  s, slip along the bridge axis [L] (metres in the RC models)
-[[nodiscard]] inline BoundedSlipBridgeResponse evaluate_bounded_slip_bridge_law(
+[[nodiscard]] inline SlipResponse evaluate_slip_law(
     const SlipParameters& p,
-    const BoundedSlipBridgeState& state,
+    const SlipState& state,
     double slip_m)
 {
     const double k0 = std::max(p.stiffness, 1.0e-18);
@@ -105,7 +105,7 @@ struct BoundedSlipBridgeResponse {
         ? hardening_ratio * k0 / (1.0 - hardening_ratio)
         : 0.0;
 
-    BoundedSlipBridgeResponse response;
+    SlipResponse response;
     response.state = state;
 
     const double trial_force = k0 * (slip_m - state.plastic_slip);
@@ -192,12 +192,12 @@ private:
     /// Uniaxial material of the material_strain law; empty for bounded_slip.
     std::optional<Material<mat::Uniaxial>> material_{};
     /// Law of the bridge force.
-    CrackCrossingRebarBridgeLawKind law_kind_{
-        CrackCrossingRebarBridgeLawKind::material_strain};
+    BridgeLaw law_kind_{
+        BridgeLaw::material_strain};
     /// Parameters of the bounded slip law.
     SlipParameters slip_parameters_{};
     /// Committed state of the bounded slip law.
-    BoundedSlipBridgeState bounded_slip_state_{};
+    SlipState bounded_slip_state_{};
     /// ξ_c, natural coordinates of the crossing point in the host cell [-].
     std::array<double, dim> local_coordinates_{};
     /// e_s0, unit bridge axis in the reference frame [-].
@@ -295,7 +295,7 @@ private:
                     .kind = DofSlotKind::enriched_jump});
                 dof_indices_.push_back(
                     node_dofs[
-                        shifted_heaviside_enriched_component<dim>(
+                        enriched_component<dim>(
                             component)]);
             }
         }
@@ -387,7 +387,7 @@ private:
         /// σ(ε) for material_strain, N/A for bounded_slip [F/L²].
         double stress{0.0};
         /// Updated state for bounded_slip, the committed one for material_strain.
-        BoundedSlipBridgeState bounded_state{};
+        SlipState bounded_state{};
     };
 
     /// Response of the bridge law at u_e. The committed state does not change.
@@ -400,8 +400,8 @@ private:
     {
         auto& self =
             const_cast<RebarBridge&>(*this);
-        if (law_kind_ == CrackCrossingRebarBridgeLawKind::bounded_slip) {
-            const auto response = evaluate_bounded_slip_bridge_law(
+        if (law_kind_ == BridgeLaw::bounded_slip) {
+            const auto response = evaluate_slip_law(
                 slip_parameters_,
                 bounded_slip_state_,
                 self.slip_(u_e));
@@ -518,7 +518,7 @@ public:
         BridgeOptions options)
         : geometry_{geometry},
           material_{std::move(material)},
-          law_kind_{CrackCrossingRebarBridgeLawKind::material_strain},
+          law_kind_{BridgeLaw::material_strain},
           local_coordinates_{local_coordinates},
           axis_{std::move(axis)},
           area_{area},
@@ -590,7 +590,7 @@ public:
         SlipParameters bounded_slip_parameters,
         BridgeOptions options)
         : geometry_{geometry},
-          law_kind_{CrackCrossingRebarBridgeLawKind::bounded_slip},
+          law_kind_{BridgeLaw::bounded_slip},
           slip_parameters_{bounded_slip_parameters},
           local_coordinates_{local_coordinates},
           axis_{std::move(axis)},
@@ -747,9 +747,9 @@ public:
     {
         ensure_dof_cache_();
         const double stiffness_mn_per_m =
-            law_kind_ == CrackCrossingRebarBridgeLawKind::bounded_slip
-                ? evaluate_bounded_slip_bridge_law(
-                      slip_parameters_, BoundedSlipBridgeState{}, 0.0)
+            law_kind_ == BridgeLaw::bounded_slip
+                ? evaluate_slip_law(
+                      slip_parameters_, SlipState{}, 0.0)
                       .tangent
                 : area_ * material_.value().tangent()(0, 0) / gauge_length_;
         const Eigen::VectorXd u_zero = Eigen::VectorXd::Zero(
@@ -820,7 +820,7 @@ public:
     void commit(Vec u_local)
     {
         const auto u_e = gather(u_local);
-        if (law_kind_ == CrackCrossingRebarBridgeLawKind::bounded_slip) {
+        if (law_kind_ == BridgeLaw::bounded_slip) {
             bounded_slip_state_ = bridge_response_(u_e).bounded_state;
             return;
         }

@@ -42,12 +42,12 @@ namespace fall_n::io::vtk {
 /// `<output_dir>/<base_name>.pvd`. Known limitation: the final snapshot is not listed in the
 /// collection.
 ///
-/// \tparam ModelT           model type of the analysis
-/// \tparam ExporterFactory  callable with factory(const ModelT&) returning an exporter that has
+/// \tparam ModelType           model type of the analysis
+/// \tparam ExporterFactory  callable with factory(const ModelType&) returning an exporter that has
 ///                          write(const std::string&), such as a lambda that returns an
 ///                          io::vtk::FrameExporter
-template <typename ModelT, typename ExporterFactory>
-class Recorder : public solve::Observer<ModelT> {
+template <typename ModelType, typename ExporterFactory>
+class Recorder : public solve::Observer<ModelType> {
     std::string output_dir_;     ///< directory of the snapshots and of the collection
     std::string base_name_;      ///< prefix of the snapshot files and name of the collection
     int         interval_;       ///< writing period in steps [-]
@@ -77,7 +77,7 @@ public:
     /// entry points of the analyses call it once before the first step.
     ///
     /// \throws std::filesystem::filesystem_error when the directory cannot be created
-    void on_start([[maybe_unused]] const ModelT& model) override {
+    void on_start([[maybe_unused]] const ModelType& model) override {
         std::filesystem::create_directories(output_dir_);
         util::info("io::vtk::Recorder", "Observer: VTKSnapshot → {} (every {} steps)",
                    output_dir_, interval_);
@@ -91,7 +91,7 @@ public:
     ///               DynamicAnalysis and the load parameter [-] under NonlinearAnalysis
     /// \param model  the model at the converged state, read only
     void on_step(const solve::StepEvent& ev,
-                 const ModelT& model) override
+                 const ModelType& model) override
     {
         if (ev.step % interval_ != 0) return;
 
@@ -109,7 +109,7 @@ public:
     /// run ends.
     ///
     /// \param model  the model at the final state, read only
-    void on_end(const ModelT& model) override {
+    void on_end(const ModelType& model) override {
         // Final snapshot, then the collection of the step snapshots
         auto filename = std::format("{}/{}_final.vtm",
                                     output_dir_, base_name_);
@@ -137,19 +137,19 @@ namespace fall_n::io {
 /// `[](const Model& m) { return fall_n::io::vtk::FrameExporter(m); }`; it may also pass the
 /// beam outline and the shell thickness samples to the exporter.
 ///
-/// \tparam ModelT           model type of the analysis, given explicitly
+/// \tparam ModelType           model type of the analysis, given explicitly
 /// \tparam ExporterFactory  deduced; see io::vtk::Recorder
 /// \param output_dir        directory of the snapshots and of the collection
 /// \param base_name         prefix of the snapshot files and name of the collection
 /// \param interval          writing period in steps [-]
 /// \param factory           callable factory(model) returning an exporter with write(filename)
 /// \return the recorder, by value
-template <typename ModelT, typename ExporterFactory>
+template <typename ModelType, typename ExporterFactory>
 auto make_vtk_observer(std::string output_dir,
                        std::string base_name,
                        int interval,
                        ExporterFactory factory) {
-    return vtk::Recorder<ModelT, ExporterFactory>(
+    return vtk::Recorder<ModelType, ExporterFactory>(
         std::move(output_dir),
         std::move(base_name),
         interval,

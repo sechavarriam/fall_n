@@ -4,7 +4,7 @@
 /// io::vtk::CurveWriter, which writes sampled constitutive curves (io::vtk::Curve, a named
 /// series of mat::CurveSample) as VTK tables (.vtt), VTK polylines (.vtp), a multiblock of
 /// polylines (.vtm) or CSV, and as a chart bundle of tables with a CSV index and a ParaView
-/// script; and curve_csv_schema_id, the layout id of its CSV files. VTK data model of
+/// script; and curve_csv_schema, the layout id of its CSV files. VTK data model of
 /// [vtkBook].
 
 #include <cstddef>
@@ -29,7 +29,7 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/mat/sample_curve.hh>
-#include <fall_n/io/vtk/Legend.hh>
+#include <fall_n/io/vtk/legend.hh>
 
 namespace fall_n::io::vtk {
 
@@ -37,7 +37,7 @@ namespace fall_n::io::vtk {
 /// x_name, y_name, step and path_parameter, and the index of a bundle, with the columns name,
 /// file, abscissa, ordinate and num_samples. The number after the slash grows when a column
 /// name or meaning changes. The files do not carry the id; tests/data/schema.txt lists it.
-inline constexpr std::string_view curve_csv_schema_id{"fall_n.csv.curve/1"};
+inline constexpr std::string_view curve_csv_schema{"fall_n.csv.curve/1"};
 
 /// A named series of samples of a constitutive curve, with the names of its two axes.
 ///

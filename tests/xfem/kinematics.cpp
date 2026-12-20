@@ -1,7 +1,7 @@
 // Unit tests for the shifted-Heaviside kinematic policies and the cohesive surface kinematics.
 
 #include <fall_n/xfem/Formulation.hh>
-#include <fall_n/xfem/Surface.hh>
+#include <fall_n/xfem/surface.hh>
 
 #include <Eigen/Dense>
 
@@ -107,7 +107,7 @@ auto evaluate(const Eigen::VectorXd& u)
     const std::span<const fall_n::xfem::DofSlot> slot_span{
         slots.data(),
         slots.size()};
-    return fall_n::xfem::evaluate_shifted_heaviside_kinematics_from_gradients<
+    return fall_n::xfem::evaluate_kinematics<
         Kinematics,
         3>(affine_tetra_gradients(), slot_span, u);
 }
@@ -233,7 +233,7 @@ TEST_CASE("corotational cohesive surface rotates the crack normal without area s
         surface<fall_n::kin::detail::Corotational>(Eigen::Vector3d::UnitX(), R);
     CHECK(corot_surface.normal.isApprox(R * Eigen::Vector3d::UnitX()));
     CHECK(approx(corot_surface.area_ratio, 1.0));
-    CHECK(!corot_surface.geometric_tangent_is_complete);
+    CHECK(!corot_surface.is_constant);
 }
 
 TEST_CASE("finite-strain cohesive surfaces use Nanson area scaling") {
@@ -245,8 +245,8 @@ TEST_CASE("finite-strain cohesive surfaces use Nanson area scaling") {
     CHECK(ul_surface.normal.isApprox(Eigen::Vector3d::UnitZ()));
     CHECK(approx(tl_surface.area_ratio, 1.20 * 0.85));
     CHECK(approx(ul_surface.area_ratio, 1.20 * 0.85));
-    CHECK(tl_surface.finite_measure_guard_required);
-    CHECK(ul_surface.finite_measure_guard_required);
+    CHECK(tl_surface.needs_positive_det);
+    CHECK(ul_surface.needs_positive_det);
 }
 
 TEST_CASE("cohesive traction measure distinguishes nominal and spatial work carriers") {
@@ -255,7 +255,7 @@ TEST_CASE("cohesive traction measure distinguishes nominal and spatial work carr
     const auto nominal_measure =
         fall_n::xfem::select_frame(
             fall_n::xfem::TractionMeasure::
-                reference_nominal,
+                nominal,
             tl_surface);
     const auto spatial_measure =
         fall_n::xfem::select_frame(
@@ -265,11 +265,11 @@ TEST_CASE("cohesive traction measure distinguishes nominal and spatial work carr
     const auto dual_measure =
         fall_n::xfem::select_frame(
             fall_n::xfem::TractionMeasure::
-                audit_dual,
+                dual_work,
             tl_surface);
-    CHECK(nominal_measure.uses_reference_surface);
+    CHECK(nominal_measure.is_reference);
     CHECK(approx(nominal_measure.area_ratio, 1.0));
-    CHECK(!spatial_measure.uses_reference_surface);
+    CHECK(!spatial_measure.is_reference);
     CHECK(approx(spatial_measure.area_ratio, tl_surface.area_ratio));
     CHECK(dual_measure.audits_dual_work);
 }
@@ -281,8 +281,7 @@ TEST_CASE("cohesive dual work audit closes equivalent nominal and spatial tracti
     const Eigen::Vector3d spatial_traction =
         nominal_traction / tl_surface.area_ratio;
     const auto work_audit =
-        fall_n::xfem::
-            evaluate_shifted_heaviside_cohesive_surface_work_audit(
+        fall_n::xfem::compare_work(
                 nominal_traction,
                 spatial_traction,
                 Eigen::Vector3d{0.0, 0.0, 0.003},

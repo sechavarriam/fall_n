@@ -7,8 +7,8 @@
 /// plane proposed by the largest principal strain. Experimental with nonlinear kinematics.
 
 #include <fall_n/Error.hh>
-#include <fall_n/xfem/CohesiveLaw.hh>
-#include <fall_n/xfem/Surface.hh>
+#include <fall_n/xfem/cohesive_law.hh>
+#include <fall_n/xfem/surface.hh>
 #include <fall_n/xfem/Formulation.hh>
 #include <fall_n/xfem/DofLayout.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
@@ -160,24 +160,24 @@ struct CutCellReport {
 /// total and updated Lagrangian formulations, and the frozen cohesive tangent omits the
 /// variation of the crack frame.
 ///
-/// \tparam MaterialPolicy   continuum constitutive space of the bulk points, with
-///                          MaterialPolicy::dim = 3 (checked by the constructor at run time)
+/// \tparam Space   continuum constitutive space of the bulk points, with
+///                          Space::dim = 3 (checked by the constructor at run time)
 /// \tparam KinematicPolicy  model of xfem::Formulation (default kin::SmallStrain)
-template <typename MaterialPolicy,
+template <typename Space,
           typename KinematicPolicy = kin::SmallStrain>
     requires Formulation<KinematicPolicy>
 class Continuum {
 public:
-    /// Constitutive space of the bulk points, MaterialPolicy.
-    using space_type = MaterialPolicy;
+    /// Constitutive space of the bulk points, Space.
+    using space_type = Space;
     /// Kinematic formulation of the element, KinematicPolicy.
     using kinematics_type = KinematicPolicy;
-    /// Material of the bulk points, Material<MaterialPolicy>.
-    using material_type = Material<MaterialPolicy>;
-    /// Bulk material point, elem::MaterialPoint<MaterialPolicy>.
-    using point_type = elem::MaterialPoint<MaterialPolicy>;
+    /// Material of the bulk points, Material<Space>.
+    using material_type = Material<Space>;
+    /// Bulk material point, elem::MaterialPoint<Space>.
+    using point_type = elem::MaterialPoint<Space>;
     /// Strain type of the constitutive space.
-    using strain_type = typename MaterialPolicy::strain_type;
+    using strain_type = typename Space::strain_type;
 
     /// Restorable state of the element: bulk points, cohesive states and planes.
     struct Checkpoint {
@@ -403,7 +403,7 @@ private:
                 continue;
             }
             if (node_dofs.size() <
-                shifted_heaviside_total_dofs<dim>(cracks_.size())) {
+                num_node_dofs<dim>(cracks_.size())) {
                 throw Error{ErrorKind::usage,
                     "fall_n::xfem::Continuum: enriched node does not expose enriched PETSc DOFs."};
             }
@@ -417,7 +417,7 @@ private:
                 for (std::size_t c = 0; c < dim; ++c) {
                     dof_slots_.push_back({node, c, true, plane, h_node});
                     dof_indices_.push_back(
-                        node_dofs[shifted_heaviside_enriched_component<dim>(
+                        node_dofs[enriched_component<dim>(
                             plane,
                             c)]);
                 }
@@ -886,7 +886,7 @@ private:
 
                 const auto split =
                     split_jump(traction_measure.normal, jump);
-                const auto response = evaluate_bilinear_cohesive_law(
+                const auto response = evaluate_cohesive_law(
                     cohesive_,
                     cohesive_state[qp],
                     traction_measure.normal,
@@ -895,7 +895,7 @@ private:
 
                 if (advance_state) {
                     cohesive_state[qp] =
-                        advance_bilinear_cohesive_state(response);
+                        advance_cohesive_state(response);
                 }
 
                 if (f_e != nullptr) {
@@ -984,12 +984,12 @@ private:
             direction[column] = 1.0;
 
             const Eigen::Vector3d n_plus =
-                normalized_cohesive_normal(normal + h * direction);
+                unit_normal(normal + h * direction);
             const Eigen::Vector3d n_minus =
-                normalized_cohesive_normal(normal - h * direction);
+                unit_normal(normal - h * direction);
 
             const auto split_plus = split_jump(n_plus, jump);
-            const auto response_plus = evaluate_bilinear_cohesive_law(
+            const auto response_plus = evaluate_cohesive_law(
                 cohesive_,
                 state,
                 n_plus,
@@ -997,7 +997,7 @@ private:
                 split_plus.slip);
 
             const auto split_minus = split_jump(n_minus, jump);
-            const auto response_minus = evaluate_bilinear_cohesive_law(
+            const auto response_minus = evaluate_cohesive_law(
                 cohesive_,
                 state,
                 n_minus,
@@ -1114,7 +1114,7 @@ private:
                         area_map);
                 const auto split =
                     split_jump(traction_measure.normal, jump);
-                const auto response = evaluate_bilinear_cohesive_law(
+                const auto response = evaluate_cohesive_law(
                     cohesive_,
                     cohesive_state[qp],
                     traction_measure.normal,
@@ -1127,11 +1127,11 @@ private:
                         cohesive_state[qp]);
 
                 for (std::size_t b = 0; b < dof_slots_.size(); ++b) {
-                    if (traction_measure.uses_reference_surface) {
+                    if (traction_measure.is_reference) {
                         continue;
                     }
                     const auto differential =
-                        evaluate_shifted_heaviside_cohesive_surface_differential<
+                        area_derivative<
                             KinematicPolicy>(
                             cracks_[plane].normal,
                             gp,
@@ -1139,7 +1139,7 @@ private:
                                 sp.xi,
                                 b));
                     if (!differential
-                             .includes_surface_measure_derivative) {
+                             .has_derivative) {
                         continue;
                     }
                     const Eigen::Vector3d dtraction =
@@ -1573,7 +1573,7 @@ public:
     /// \param cohesive      parameters of the cohesive law, shared by every plane
     /// \param options       tolerances and tangent choices
     /// \throws fall_n::Error of kind usage when geometry is null or crack_planes is empty, and
-    ///         of kind unsupported when MaterialPolicy::dim ≠ 3
+    ///         of kind unsupported when Space::dim ≠ 3
     Continuum(
         mesh::Cell<dim>* geometry,
         material_type material,
@@ -1589,7 +1589,7 @@ public:
             throw Error{ErrorKind::usage,
                 "fall_n::xfem::Continuum: requires a geometry."};
         }
-        if constexpr (MaterialPolicy::dim != dim) {
+        if constexpr (Space::dim != dim) {
             throw Error{ErrorKind::unsupported,
                 "fall_n::xfem::Continuum: currently supports 3D materials."};
         }
@@ -1755,17 +1755,17 @@ public:
 
         std::vector<std::vector<CohesiveCrackState>> restored(
             crack_planes_.size());
-        for (std::size_t new_plane = 0;
-             new_plane < crack_planes_.size();
-             ++new_plane) {
-            for (std::size_t old_plane = 0;
-                 old_plane < state.planes.size();
-                 ++old_plane) {
-                if (state.planes[old_plane].id ==
-                    crack_planes_[new_plane].id) {
-                    if (old_plane < state.cohesive.size()) {
-                        restored[new_plane] =
-                            state.cohesive[old_plane];
+        for (std::size_t target_plane = 0;
+             target_plane < crack_planes_.size();
+             ++target_plane) {
+            for (std::size_t prior_plane = 0;
+                 prior_plane < state.planes.size();
+                 ++prior_plane) {
+                if (state.planes[prior_plane].id ==
+                    crack_planes_[target_plane].id) {
+                    if (prior_plane < state.cohesive.size()) {
+                        restored[target_plane] =
+                            state.cohesive[prior_plane];
                     }
                     break;
                 }
@@ -1889,7 +1889,7 @@ public:
                         area_map);
                 const auto split =
                     split_jump(traction_measure.normal, jump);
-                const auto response = evaluate_bilinear_cohesive_law(
+                const auto response = evaluate_cohesive_law(
                     cohesive_,
                     cohesive_state[qp],
                     traction_measure.normal,
@@ -1942,7 +1942,7 @@ public:
             auto& node = geometry_->node(i);
             const std::size_t required =
                 is_enriched_(i)
-                    ? shifted_heaviside_total_dofs<dim>(cracks_.size())
+                    ? num_node_dofs<dim>(cracks_.size())
                     : DofLayout<dim>::ndof;
             if (node.num_dofs() < required) {
                 node.set_num_dof(required);
@@ -2241,7 +2241,7 @@ public:
     /// plane passes through the Gauss point with the largest eigenvalue, normal to its
     /// eigenvector.
     [[nodiscard]] CrackCandidate
-    max_principal_strain_plane_candidate(Vec u_local)
+    propose_crack(Vec u_local)
     {
         CrackCandidate best{};
         const auto u_e = gather(u_local);

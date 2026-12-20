@@ -43,10 +43,10 @@ namespace fall_n::io {
 /// section (for a fiber section E is the area-weighted mean of the initial fiber moduli),
 /// and not the section resultants N, V_y, V_z, M_x, M_y, M_z; the recorded history is flat.
 ///
-/// \tparam ModelT  model type of the analysis whose elements() have section_snapshots(), such
+/// \tparam ModelType  model type of the analysis whose elements() have section_snapshots(), such
 ///                 as a model of elem::StructuralElement
-template <typename ModelT>
-class ElementRecorder : public solve::Observer<ModelT> {
+template <typename ModelType>
+class ElementRecorder : public solve::Observer<ModelType> {
 public:
     /// Elastic properties of the first section station of one element at one sample, copied
     /// from mat::BeamSnapshot; all zero when the element has no beam snapshot.
@@ -80,7 +80,7 @@ public:
 
     /// Logs a header line with the number of elements and the interval at util::Level::info.
     /// The batch entry points of the analyses call it once before the first step.
-    void on_start([[maybe_unused]] const ModelT& model) override {
+    void on_start([[maybe_unused]] const ModelType& model) override {
         util::info("io::ElementRecorder",
                    "Observer: ElementRecorder ({} elements, every {} steps)",
                    element_indices_.size(), interval_);
@@ -93,7 +93,7 @@ public:
     /// \param ev     step number and time of the step
     /// \param model  the model at the converged state, read only
     void on_step(const solve::StepEvent& ev,
-                 const ModelT& model) override
+                 const ModelType& model) override
     {
         if (ev.step % interval_ != 0) return;
 
@@ -126,7 +126,7 @@ public:
 
     /// Logs the number of samples and elements at util::Level::info. The batch entry points of
     /// the analyses call it once when the run ends.
-    void on_end([[maybe_unused]] const ModelT& model) override {
+    void on_end([[maybe_unused]] const ModelType& model) override {
         util::info("io::ElementRecorder", "ElementRecorder: {} samples × {} elements",
                    times_.size(), element_indices_.size());
     }

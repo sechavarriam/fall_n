@@ -37,9 +37,9 @@
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/branches.hh>
-#include <fall_n/io/vtk/Legend.hh>
+#include <fall_n/io/vtk/legend.hh>
 #include <fall_n/io/vtk/detail/invariants.hh>
-#include <fall_n/io/vtk/OutputOptions.hh>
+#include <fall_n/io/vtk/output_options.hh>
 #include <fall_n/util/Label.hh>
 
 namespace fall_n::io::vtk::detail {
@@ -469,14 +469,14 @@ bool patch_recover(
 ///
 /// Placement. set_transform maps every point X to x₀ + Q X and rotates the displacement by Q;
 /// set_offset adds a uniform translation to the displacement after that rotation. With
-/// set_current_point_coordinates(true) the points are written at x₀ + Q X + u, with u the
+/// set_current_points(true) the points are written at x₀ + Q X + u, with u the
 /// displacement so exported, and the written "displacement" arrays are zero, so a Warp By
 /// Vector filter does not move them a second time. Strain, stress, crack normals and local
 /// axes stay in the model frame.
 ///
 /// Known limitations. The mesh and the cloud are built once, by the first call that needs
 /// them (write_mesh, set_local_axes, write_gauss_points), and keep their point positions
-/// afterwards: a later set_transform, set_current_point_coordinates or set_displacement does
+/// afterwards: a later set_transform, set_current_points or set_displacement does
 /// not move them, so with current coordinates an exporter serves one state only. The
 /// displacement is rotated only when set_transform precedes set_displacement. An optional
 /// field (plastic strain, damage, cracks, fracture history) present at some points only is
@@ -487,23 +487,23 @@ bool patch_recover(
 /// must have as many material points as its cell has integration points (not checked): the
 /// flat buffers rely on that layout.
 ///
-/// \tparam ModelT  a Model: it provides element_type, dim, domain(), elements() and
+/// \tparam ModelType  a Model: it provides element_type, dim, domain(), elements() and
 ///                 displacement(); its elements provide material_points() with cell(),
 ///                 num_nodes() and num_points(), or the type-erased fields(u)
-template <typename ModelT>
+template <typename ModelType>
 class ModelExporter {
 public:
     /// Element type stored by the model.
-    using element_type = typename ModelT::element_type;
+    using element_type = typename ModelType::element_type;
     /// Spatial dimension of the model, 1 to 3.
-    static constexpr std::size_t dim = ModelT::dim;
+    static constexpr std::size_t dim = ModelType::dim;
 
     /// Number of Voigt components of a symmetric tensor in dim dimensions: 1, 3 or 6.
     static constexpr int num_components = static_cast<int>(dim * (dim + 1) / 2);
 
 private:
     /// Model to export (not owned).
-    ModelT* model_;
+    ModelType* model_;
 
     /// Points of the mesh grid, one per domain vertex, indexed by vertex id.
     vtkNew<vtkPoints>           mesh_points_;
@@ -1657,7 +1657,7 @@ public:
     /// Exporter of `model`, with no field, no transform and the full selection of cloud arrays.
     ///
     /// \param model  model to export (not owned); it must outlive the exporter (not checked)
-    explicit ModelExporter(ModelT& model)
+    explicit ModelExporter(ModelType& model)
         : model_(std::addressof(model)) {}
 
     /// Places the model in an export frame: points X go to x₀ + Q X, displacements u to Q u.
@@ -1709,7 +1709,7 @@ public:
     /// mesh or the cloud is built, and needs the displacement set before that.
     ///
     /// \param enabled  true for current positions, false for reference positions (default)
-    void set_current_point_coordinates(bool enabled) noexcept
+    void set_current_points(bool enabled) noexcept
     {
         current_points_ = enabled;
     }

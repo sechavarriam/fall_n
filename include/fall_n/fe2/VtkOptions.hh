@@ -7,7 +7,7 @@
 
 #include <array>
 
-#include <fall_n/io/vtk/OutputOptions.hh>
+#include <fall_n/io/vtk/output_options.hh>
 
 namespace fall_n::fe2 {
 

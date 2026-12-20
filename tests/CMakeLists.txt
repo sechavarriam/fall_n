@@ -559,15 +559,15 @@ fall_n_compile_pass(gauss ok)
 fall_n_compile_fail(io vtm_element
     MATCH "static assertion failed: StructuralVTMExporter supports 3D beam and shell elements only")
 fall_n_compile_fail(io vtm_outline
-    MATCH "static assertion failed: BeamProfileT must satisfy BeamSectionProfileLike")
+    MATCH "static assertion failed: OutlineType must satisfy BeamSectionProfileLike")
 fall_n_compile_fail(io vtm_thickness
-    MATCH "static assertion failed: ThicknessProfileT must satisfy ShellThicknessProfileLike")
+    MATCH "static assertion failed: ThicknessType must satisfy ShellThicknessProfileLike")
 fall_n_compile_fail(io thickness_samples
     MATCH "static assertion failed: ShellThicknessProfile needs at least two samples")
 fall_n_compile_fail(io mixed_outline
-    MATCH "static assertion failed: BeamProfileT must satisfy BeamSectionProfileLike")
+    MATCH "static assertion failed: OutlineType must satisfy BeamSectionProfileLike")
 fall_n_compile_fail(io mixed_thickness
-    MATCH "static assertion failed: ThicknessProfileT must satisfy ShellThicknessProfileLike")
+    MATCH "static assertion failed: ThicknessType must satisfy ShellThicknessProfileLike")
 fall_n_compile_pass(io ok)
 
 # Control laws of the nonlinear analysis.

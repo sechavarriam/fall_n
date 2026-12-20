@@ -25,7 +25,7 @@
 #include <fall_n/io/NodeRecorder.hh>
 #include <fall_n/io/PeakTracker.hh>
 #include <fall_n/io/Progress.hh>
-#include <fall_n/io/vtk/Recovery.hh>
+#include <fall_n/io/vtk/Reduction.hh>
 #include <fall_n/fe2/AffineLocal.hh>
 #include <fall_n/fe2/Analysis.hh>
 #include <fall_n/fe2/BeamBridge.hh>

@@ -407,7 +407,7 @@ namespace fall_n::xfem {
 template <typename KinematicPolicy, std::size_t dim>
     requires Formulation<KinematicPolicy>
 [[nodiscard]] inline kin::Evaluation<dim>
-evaluate_shifted_heaviside_kinematics_from_gradients(
+evaluate_kinematics(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
     std::span<const DofSlot> slots,
     const Eigen::VectorXd& u_e)

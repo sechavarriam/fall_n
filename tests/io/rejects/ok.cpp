@@ -45,5 +45,5 @@ static_assert(sizeof(exporter::FrameExporter<CorotationalBeamModel>) > 0);
 static_assert(sizeof(exporter::FrameExporter<MixedModel>) > 0);
 static_assert(sizeof(exporter::FrameExporter<TimoshenkoModel>) > 0);
 static_assert(sizeof(exporter::FrameExporter<ShellModel>) > 0);
-static_assert(sizeof(exporter::FrameExporter<BeamModel, exporter::CircularSectionProfile<>,
+static_assert(sizeof(exporter::FrameExporter<BeamModel, exporter::CircleOutline<>,
                                              exporter::ThicknessSamples<5>>) > 0);

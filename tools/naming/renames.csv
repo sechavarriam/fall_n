@@ -5934,3 +5934,67 @@ w13b-mat:247,W13b-mat-2,function,to_rc_column_section_spec,fall_n::rc::column_sp
 w13b-mat:259,W13b-mat-2,function,make_steel_fiber_material,fall_n::rc::make_steel,fall_n::rc,comments,"clash checked: rc::detail::make_steel is the default steel of the local models in a nested namespace, and no code of rc::detail calls the rc factory",yes
 w13b-mat:259+1,W13b-mat-2,local,make_steel,steel_factory,file:include/fall_n/rc/sections.hh,code,the parameter of make_fibers frees the name for the factory,yes
 w13b-mat:260,W13b-mat-2,function,make_elastic_uniaxial_material,fall_n::rc::make_elastic,fall_n::rc,comments,parallel to make_concrete and make_steel,yes
+w13b-ioxfem:2.1,W13b-ioxfem-1,tparam,ModelT,ModelType,file:include/fall_n/io/ElementRecorder.hh,code,root noun Model,yes
+w13b-ioxfem:2.2,W13b-ioxfem-1,tparam,ModelT,ModelType,file:include/fall_n/io/EnergyRecorder.hh,code,root noun Model,yes
+w13b-ioxfem:2.3,W13b-ioxfem-1,tparam,ModelT,ModelType,file:include/fall_n/io/FiberRecorder.hh,code,root noun Model,yes
+w13b-ioxfem:2.4,W13b-ioxfem-1,tparam,ModelT,ModelType,file:include/fall_n/io/NodeRecorder.hh,code,root noun Model,yes
+w13b-ioxfem:2.5,W13b-ioxfem-1,tparam,ModelT,ModelType,file:include/fall_n/io/PeakTracker.hh,code,root noun Model,yes
+w13b-ioxfem:2.6,W13b-ioxfem-1,tparam,ModelT,ModelType,file:include/fall_n/io/Progress.hh,code,root noun Model,yes
+w13b-ioxfem:2.7,W13b-ioxfem-1,tparam,ModelT,ModelType,file:include/fall_n/io/query.hh,code,root noun Model,yes
+w13b-ioxfem:2.8,W13b-ioxfem-1,tparam,ModelT,ModelType,file:include/fall_n/io/vtk/Recorder.hh,code,root noun Model,yes
+w13b-ioxfem:35.1,W13b-ioxfem-1,tparam,ModelT,ModelType,file:include/fall_n/io/vtk/FrameExporter.hh,code,root noun Model,yes
+w13b-ioxfem:35.2,W13b-ioxfem-1,tparam,ModelT,ModelType,file:include/fall_n/io/vtk/ModelExporter.hh,code,root noun Model,yes
+w13b-ioxfem:35.3,W13b-ioxfem-1,tparam,ModelT,ModelType,file:include/fall_n/io/vtk/point_fields.hh,code,root noun Model,yes
+w13b-ioxfem:3,W13b-ioxfem-1,enumerator,Concrete,concrete,enum:FiberMaterialClass,code,"the label ""concrete"" does not change",yes
+w13b-ioxfem:4,W13b-ioxfem-1,enumerator,Steel,steel,enum:FiberMaterialClass,code,"the label ""steel"" does not change",yes
+w13b-ioxfem:5,W13b-ioxfem-1,enumerator,Unknown,unknown,enum:FiberMaterialClass,code,"the label ""unknown"" does not change",yes
+w13b-ioxfem:3+1,W13b-ioxfem-1,local,concrete,top_concrete,file:include/fall_n/io/FiberRecorder.hh,code,frees concrete for the enumerator,yes
+w13b-ioxfem:4+1,W13b-ioxfem-1,local,steel,top_steel,file:include/fall_n/io/FiberRecorder.hh,code,frees steel for the enumerator,yes
+w13b-ioxfem:7,W13b-ioxfem-1,member,time_of_max_ux,ux_time,class:Peaks,comments,,yes
+w13b-ioxfem:8,W13b-ioxfem-1,member,time_of_max_uz,uz_time,class:Peaks,comments,,yes
+w13b-ioxfem:9,W13b-ioxfem-1,constant,curve_csv_schema_id,fall_n::io::vtk::curve_csv_schema,fall_n::io::vtk,comments,the string value does not change,yes
+w13b-ioxfem:36,W13b-ioxfem-1,tparam,BeamProfileT,OutlineType,file:include/fall_n/io/vtk/FrameExporter.hh,code,Outline is the concept; the static_assert texts and the MATCH of tests/CMakeLists.txt follow,yes
+w13b-ioxfem:37,W13b-ioxfem-1,tparam,ThicknessProfileT,ThicknessType,file:include/fall_n/io/vtk/FrameExporter.hh,code,Thickness is the concept; the static_assert texts and the MATCH of tests/CMakeLists.txt follow,yes
+w13b-ioxfem:78,W13b-ioxfem-1,member,set_current_point_coordinates,set_current_points,class:ModelExporter,comments,,yes
+w13b-ioxfem:100,W13b-ioxfem-1,constant,is_rectangular_section_profile_v,fall_n::io::vtk::is_rectangle_v,fall_n::io::vtk,comments,std _v idiom over detail::is_rectangle,yes
+w13b-ioxfem:101,W13b-ioxfem-1,type,CircularSectionProfile,fall_n::io::vtk::CircleOutline,fall_n::io::vtk,comments,pairs with RectangleOutline,yes
+w13b-ioxfem:103,W13b-ioxfem-1,function,parse_local_vtk_output_profile,fall_n::io::vtk::parse_output_level,fall_n::io::vtk,comments,the option name in its message stays,yes
+w13b-ioxfem:109,W13b-ioxfem-1,tparam,ResultantT,Resultant,file:include/fall_n/io/vtk/Reduction.hh,code,,yes
+w13b-ioxfem:110,W13b-ioxfem-1,tparam,StateT,Strain,file:include/fall_n/io/vtk/Reduction.hh,code,,yes
+w13b-ioxfem:111,W13b-ioxfem-1,tparam,ElementT,ElementType,file:include/fall_n/io/vtk/Reduction.hh,code,,yes
+w13b-ioxfem:112,W13b-ioxfem-1,tparam,BeamPolicy,Space,file:include/fall_n/io/vtk/Reduction.hh,code,D24 rule 6,yes
+w13b-ioxfem:113,W13b-ioxfem-1,tparam,ShellPolicy,Space,file:include/fall_n/io/vtk/Reduction.hh,code,D24 rule 6,yes
+w13b-ioxfem:114,W13b-ioxfem-1,member,reconstruct_thickness_point_at_material_site,sample_thickness,class:Reduction,comments,,yes
+w13b-ioxfem:116,W13b-ioxfem-1,constant,gauss_state_schema_id,fall_n::io::vtk::point_schema_id,fall_n::io::vtk,comments,the string value does not change,yes
+w13b-ioxfem:118,W13b-ioxfem-1,type,CohesiveSofteningEnvelope,fall_n::xfem::CohesiveEnvelope,fall_n::xfem,comments,,yes
+w13b-ioxfem:119,W13b-ioxfem-1,function,cohesive_softening_envelope,fall_n::xfem::cohesive_envelope,fall_n::xfem,comments,,yes
+w13b-ioxfem:120,W13b-ioxfem-1,type,CohesiveCrackResponse,fall_n::xfem::CohesiveResponse,fall_n::xfem,comments,,yes
+w13b-ioxfem:121,W13b-ioxfem-1,function,validate_bilinear_cohesive_law,fall_n::xfem::validate_cohesive_law,fall_n::xfem,comments,the law is linear or two-line,yes
+w13b-ioxfem:122,W13b-ioxfem-1,function,cohesive_damage_from_history,fall_n::xfem::cohesive_damage,fall_n::xfem,comments,,yes
+w13b-ioxfem:123,W13b-ioxfem-1,function,cohesive_damage_history_derivative,fall_n::xfem::cohesive_damage_slope,fall_n::xfem,comments,slope as in detail::ShearSlope,yes
+w13b-ioxfem:124,W13b-ioxfem-1,function,make_crack_band_consistent_cohesive_law,fall_n::xfem::make_crack_band,fall_n::xfem,comments,,yes
+w13b-ioxfem:133,W13b-ioxfem-1,function,evaluate_bilinear_cohesive_law,fall_n::xfem::evaluate_cohesive_law,fall_n::xfem,comments,,yes
+w13b-ioxfem:138,W13b-ioxfem-1,function,advance_bilinear_cohesive_state,fall_n::xfem::advance_cohesive_state,fall_n::xfem,comments,,yes
+w13b-ioxfem:146,W13b-ioxfem-1,tparam,MaterialPolicy,Space,file:include/fall_n/xfem/Continuum.hh,code,D24 rule 6,yes
+w13b-ioxfem:181,W13b-ioxfem-1,member,max_principal_strain_plane_candidate,propose_crack,class:Continuum,comments,,yes
+w13b-ioxfem:182,W13b-ioxfem-1,function,shifted_heaviside_enriched_component,fall_n::xfem::enriched_component,fall_n::xfem,comments,two overloads,yes
+w13b-ioxfem:183,W13b-ioxfem-1,function,shifted_heaviside_total_dofs,fall_n::xfem::num_node_dofs,fall_n::xfem,comments,total_dofs is the static member of DofLayout,yes
+w13b-ioxfem:189,W13b-ioxfem-1,function,evaluate_shifted_heaviside_kinematics_from_gradients,fall_n::xfem::evaluate_kinematics,fall_n::xfem,comments,detail::kinematics keeps its name,yes
+w13b-ioxfem:191,W13b-ioxfem-1,enum,CrackCrossingRebarBridgeLawKind,fall_n::xfem::BridgeLaw,fall_n::xfem,comments,,yes
+w13b-ioxfem:192,W13b-ioxfem-1,type,BoundedSlipBridgeState,fall_n::xfem::SlipState,fall_n::xfem,comments,pairs with SlipParameters,yes
+w13b-ioxfem:193,W13b-ioxfem-1,type,BoundedSlipBridgeResponse,fall_n::xfem::SlipResponse,fall_n::xfem,comments,,yes
+w13b-ioxfem:194,W13b-ioxfem-1,function,evaluate_bounded_slip_bridge_law,fall_n::xfem::evaluate_slip_law,fall_n::xfem,comments,pairs with evaluate_cohesive_law,yes
+w13b-ioxfem:204,W13b-ioxfem-1,enumerator,reference_nominal,nominal,enum:TractionMeasure,code,"its label changes with decision 1, in its own commit",yes
+w13b-ioxfem:205,W13b-ioxfem-1,enumerator,audit_dual,dual_work,enum:TractionMeasure,code,"its label changes with decision 1, in its own commit",yes
+w13b-ioxfem:206,W13b-ioxfem-1,member,geometric_tangent_is_complete,is_constant,class:AreaMap,comments,,yes
+w13b-ioxfem:207,W13b-ioxfem-1,member,finite_measure_guard_required,needs_positive_det,class:AreaMap,comments,,yes
+w13b-ioxfem:208,W13b-ioxfem-1,member,includes_surface_measure_derivative,has_derivative,class:AreaMapDerivative,comments,,yes
+w13b-ioxfem:209,W13b-ioxfem-1,member,uses_reference_surface,is_reference,class:TractionFrame,comments,,yes
+w13b-ioxfem:210,W13b-ioxfem-1,type,ShiftedHeavisideCohesiveSurfaceWorkAudit,fall_n::xfem::DualWork,fall_n::xfem,comments,pairs with TractionMeasure::dual_work,yes
+w13b-ioxfem:211,W13b-ioxfem-1,member,reference_work_density,nominal_work,class:ShiftedHeavisideCohesiveSurfaceWorkAudit,comments,,yes
+w13b-ioxfem:212,W13b-ioxfem-1,function,normalized_cohesive_normal,fall_n::xfem::unit_normal,fall_n::xfem,comments,"clash checked: xfem::detail::unit_normal, which rejects ",yes
+w13b-ioxfem:214,W13b-ioxfem-1,function,evaluate_shifted_heaviside_cohesive_surface_work_audit,fall_n::xfem::compare_work,fall_n::xfem,comments,returns DualWork,yes
+w13b-ioxfem:215,W13b-ioxfem-1,function,evaluate_shifted_heaviside_cohesive_surface_differential,fall_n::xfem::area_derivative,fall_n::xfem,comments,pairs with map_area,yes
+w13b-ioxfem:216,W13b-ioxfem-1,function,crack_band_opening_mm,fall_n::xfem::band_opening,fall_n::xfem,comments,the product is in the unit of h,yes
+w13b-ioxfem:late-1,W13b-ioxfem-1,local,new_plane,target_plane,file:include/fall_n/xfem/Continuum.hh,code,for-init local; new is a forbidden word,yes
+w13b-ioxfem:late-2,W13b-ioxfem-1,local,old_plane,prior_plane,file:include/fall_n/xfem/Continuum.hh,code,for-init local; old is a forbidden word,yes

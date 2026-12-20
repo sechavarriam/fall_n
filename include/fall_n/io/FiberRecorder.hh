@@ -30,9 +30,9 @@ namespace fall_n::io {
 /// Material class of a fiber, as a FiberClassifier assigns it; it selects the CSV file of the
 /// fiber.
 enum class FiberMaterialClass {
-    Concrete,  ///< concrete fiber, written to `<basename>_concrete.csv`
-    Steel,     ///< reinforcing steel fiber, written to `<basename>_steel.csv`
-    Unknown    ///< unclassified fiber; recorded but never written
+    concrete,  ///< concrete fiber, written to `<basename>_concrete.csv`
+    steel,     ///< reinforcing steel fiber, written to `<basename>_steel.csv`
+    unknown    ///< unclassified fiber; recorded but never written
 };
 
 /// Label table of FiberMaterialClass: "concrete", "steel" and "unknown", the values of the
@@ -40,9 +40,9 @@ enum class FiberMaterialClass {
 [[nodiscard]] constexpr std::array<util::Label<FiberMaterialClass>, 3> labels(FiberMaterialClass) noexcept
 {
     using enum FiberMaterialClass;
-    return {{{Concrete, "concrete"},
-             {Steel, "steel"},
-             {Unknown, "unknown"}}};
+    return {{{concrete, "concrete"},
+             {steel, "steel"},
+             {unknown, "unknown"}}};
 }
 static_assert(util::is_complete(labels(FiberMaterialClass{})));
 
@@ -102,9 +102,9 @@ using FiberClassifier = std::function<FiberMaterialClass(
 /// protocol, so it can be a part of solve::Observers or be wrapped by
 /// solve::detail::make_callbacks, but solve::ObserverList does not accept it.
 ///
-/// \tparam ModelT  model type of the analysis whose elements() are elem::StructuralElement,
+/// \tparam ModelType  model type of the analysis whose elements() are elem::StructuralElement,
 ///                 with section_snapshots() and accepted by FailureCriterion::evaluate_fibers
-template <typename ModelT>
+template <typename ModelType>
 class FiberRecorder {
 
     // ── Per-fiber history ────────────────────────────────────────
@@ -115,7 +115,7 @@ class FiberRecorder {
         std::size_t       point_id{0};  ///< index of the section station in the element
         std::size_t       fiber{0};     ///< index of the fiber in the station
         double            y{0.0}, z{0.0}, area{0.0};  ///< centroid y, z [L] and area [L²] at discovery
-        FiberMaterialClass role{FiberMaterialClass::Unknown};  ///< class from the classifier
+        FiberMaterialClass role{FiberMaterialClass::unknown};  ///< class from the classifier
         double            peak{0.0};  ///< demand ratio at the final state [-], set by on_end
         std::vector<double> times{};     ///< time of each recorded step, [T] or [-]
         std::vector<double> strains{};   ///< axial strain ε at each recorded step [-]
@@ -165,7 +165,7 @@ public:
     /// persists for later runs. The batch entry points of the analyses call it once before the first step.
     ///
     /// \param model  the model of the analysis, read only
-    void on_start(const ModelT& model) {
+    void on_start(const ModelType& model) {
         util::info("io::FiberRecorder",
                    "Observer: FiberHysteresisRecorder (top-{}/material, every {} steps)",
                    top_n_, interval_);
@@ -188,7 +188,7 @@ public:
     ///
     /// \param ev     step number and time of the step
     /// \param model  the model at the converged state, read only
-    void on_step(const solve::StepEvent& ev, const ModelT& model) {
+    void on_step(const solve::StepEvent& ev, const ModelType& model) {
         if (ev.step % interval_ != 0) return;
 
         const auto& elements = model.elements();
@@ -208,17 +208,17 @@ public:
     /// run ends.
     ///
     /// \param model  the model at the final state, read only
-    void on_end(const ModelT& model) {
+    void on_end(const ModelType& model) {
         // Ratio of each fiber at the final state
         update_peak_damage(model.elements());
 
-        auto concrete = top(FiberMaterialClass::Concrete);
-        auto steel    = top(FiberMaterialClass::Steel);
+        auto top_concrete = top(FiberMaterialClass::concrete);
+        auto top_steel    = top(FiberMaterialClass::steel);
 
         util::info("io::FiberRecorder", "FiberHysteresisRecorder: final report");
         util::info("io::FiberRecorder", "Tracked {} fibers total", all_tracks_.size());
-        log_top_fibers("Concrete", concrete);
-        log_top_fibers("Steel",    steel);
+        log_top_fibers("Concrete", top_concrete);
+        log_top_fibers("Steel",    top_steel);
     }
 
     // ── Query API ────────────────────────────────────────────────
@@ -264,8 +264,8 @@ public:
     ///
     /// \param basename  path prefix of the two files; its directory must exist
     void write_hysteresis_csv(const std::string& basename) const {
-        write_material_csv(basename + "_concrete.csv", FiberMaterialClass::Concrete);
-        write_material_csv(basename + "_steel.csv",    FiberMaterialClass::Steel);
+        write_material_csv(basename + "_concrete.csv", FiberMaterialClass::concrete);
+        write_material_csv(basename + "_steel.csv",    FiberMaterialClass::steel);
     }
 
 private:

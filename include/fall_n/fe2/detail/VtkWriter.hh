@@ -25,12 +25,12 @@
 #include <fall_n/rc/BondSlip.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/io/vtk/cells.hh>
-#include <fall_n/io/vtk/Legend.hh>
+#include <fall_n/io/vtk/legend.hh>
 #include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 #include <fall_n/mat/CrackRecord.hh>
 #include <fall_n/fe2/VtkOptions.hh>
-#include <fall_n/io/vtk/OutputOptions.hh>
+#include <fall_n/io/vtk/output_options.hh>
 
 namespace fall_n::fe2::detail {
 
@@ -1054,7 +1054,7 @@ public:
 
         io::vtk::ModelExporter exporter{model};
         exporter.set_point_fields(gauss_field_profile_);
-        exporter.set_current_point_coordinates(
+        exporter.set_current_points(
             placement_frame_ == io::vtk::Placement::current);
         exporter.set_displacement();
         if (emits_volume_fields_()) {
@@ -1076,7 +1076,7 @@ public:
         if (placement_frame_ == io::vtk::Placement::both) {
             io::vtk::ModelExporter current_exporter{model};
             current_exporter.set_point_fields(gauss_field_profile_);
-            current_exporter.set_current_point_coordinates(true);
+            current_exporter.set_current_points(true);
             current_exporter.set_displacement();
             if (emits_volume_fields_()) {
                 current_exporter.compute_material_fields();

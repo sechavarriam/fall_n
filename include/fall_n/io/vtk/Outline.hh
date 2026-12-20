@@ -2,7 +2,7 @@
 
 /// \file
 /// Cross-section outlines that FrameExporter sweeps along a beam axis to draw the beam as a
-/// solid (the concept Outline, RectangleOutline and CircularSectionProfile), and the samples
+/// solid (the concept Outline, RectangleOutline and CircleOutline), and the samples
 /// through a shell thickness that it draws as lines (the concept Thickness and
 /// ThicknessSamples). Outline points are coordinates (y, z) in the local section axes of the
 /// element frame; thickness samples are fractions of the shell thickness.
@@ -46,7 +46,7 @@ concept Outline = requires(const P& p, std::size_t i) {
 ///  - p.num_offsets(): number of samples;
 ///  - p.offset(i), for i < num_offsets(): fraction ζ_i of the thickness [-].
 ///
-/// FrameExporter calls num_offsets() through the type, ThicknessProfileT::num_offsets(), so a
+/// FrameExporter calls num_offsets() through the type, ThicknessType::num_offsets(), so a
 /// model used with it declares that function static; the concept does not require it.
 template <typename P>
 concept Thickness = requires(const P& p, std::size_t i) {
@@ -141,7 +141,7 @@ public:
 
 namespace fall_n::io::vtk::detail {
 
-/// True when T is a RectangleOutline; read by is_rectangular_section_profile_v.
+/// True when T is a RectangleOutline; read by is_rectangle_v.
 template <typename T>
 struct is_rectangle : std::false_type {};
 
@@ -157,7 +157,7 @@ namespace fall_n::io::vtk {
 /// True when T is a RectangleOutline. detail::fit_outline resizes only such outlines to the
 /// section of each station; any other outline is drawn as given.
 template <typename T>
-inline constexpr bool is_rectangular_section_profile_v =
+inline constexpr bool is_rectangle_v =
     detail::is_rectangle<T>::value;
 
 /// Circle of radius r centered at the origin of the section axes, sampled as a regular
@@ -172,7 +172,7 @@ inline constexpr bool is_rectangular_section_profile_v =
 ///
 /// \tparam Segments  number of points of the ring
 template <std::size_t Segments = 24>
-class CircularSectionProfile {
+class CircleOutline {
     double radius_{0.5};  ///< radius r [L]
 
     /// Ring of the unit circle, (cos a_i, sin a_i) with a_i = 2π i / Segments [-].
@@ -194,12 +194,12 @@ public:
     static constexpr std::size_t local_dim = 2;
 
     /// Circle of radius 0.5, diameter 1 [L].
-    constexpr CircularSectionProfile() = default;
+    constexpr CircleOutline() = default;
     /// Circle of the given radius.
     ///
     /// \param radius  radius r [L]
     /// \pre radius > 0 (not checked)
-    constexpr explicit CircularSectionProfile(double radius) : radius_{radius} {}
+    constexpr explicit CircleOutline(double radius) : radius_{radius} {}
 
     /// Radius r [L].
     [[nodiscard]] constexpr double radius() const noexcept { return radius_; }

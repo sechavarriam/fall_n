@@ -5,7 +5,7 @@
 /// five polydata blocks axis, surface, sections, material_sites and fibers, each written as a
 /// .vtp file next to it [vtkBook]. One class serves models of one element type, a partial
 /// specialization serves mixed models of elem::StructuralElement. The point fields come from
-/// Recovery.hh and the beam solids from the outlines of Outline.hh.
+/// Reduction.hh and the beam solids from the outlines of Outline.hh.
 
 #include <array>
 #include <cstddef>
@@ -43,9 +43,9 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/io/vtk/Outline.hh>
-#include <fall_n/io/vtk/Recovery.hh>
+#include <fall_n/io/vtk/Reduction.hh>
 #include <fall_n/Element.hh>
-#include <fall_n/io/vtk/Legend.hh>
+#include <fall_n/io/vtk/legend.hh>
 
 namespace fall_n::io::vtk {
 
@@ -183,7 +183,7 @@ inline vtkSmartPointer<vtkPolyData> empty_block() {
 template <typename OutlineType>
 OutlineType fit_outline(const mat::SectionSnapshot& snapshot,
                                    const OutlineType& fallback) {
-    if constexpr (is_rectangular_section_profile_v<OutlineType>) {
+    if constexpr (is_rectangle_v<OutlineType>) {
         if (snapshot.has_beam()) {
             const auto& sec = *snapshot.beam;
             if (sec.area > 0.0 && sec.inertia_y > 0.0 && sec.inertia_z > 0.0) {
@@ -274,7 +274,7 @@ inline std::string escape_xml(std::string_view value) {
 /// directory of filename, with stem the file name of filename without its extension, and the
 /// index refers to it by that relative file name, with index k and name n.
 /// Before writing, each block loses the information keys of its point and cell arrays and
-/// gains the field-data string "schema" = frame_schema_id (Legend.hh), so the blocks are
+/// gains the field-data string "schema" = frame_schema_id (legend.hh), so the blocks are
 /// modified in place. The parent directory is created when missing. The VTK writer reports a
 /// failed .vtp through its own error output; this function does not detect it.
 ///
@@ -461,9 +461,9 @@ class FrameExporterBase {
     static_assert(is_beam_model || is_shell_model,
                   "StructuralVTMExporter supports 3D beam and shell elements only.");
     static_assert(Outline<OutlineType>,
-                  "BeamProfileT must satisfy BeamSectionProfileLike.");
+                  "OutlineType must satisfy BeamSectionProfileLike.");
     static_assert(Thickness<ThicknessType>,
-                  "ThicknessProfileT must satisfy ShellThicknessProfileLike.");
+                  "ThicknessType must satisfy ShellThicknessProfileLike.");
 
 public:
     /// Exporter of model that reads the displacement vector of the model.
@@ -1255,7 +1255,7 @@ protected:
                 ids.reserve(ThicknessType::num_offsets());
 
                 for (std::size_t k = 0; k < ThicknessType::num_offsets(); ++k) {
-                    const auto field = ReductionPolicy::reconstruct_thickness_point_at_material_site(
+                    const auto field = ReductionPolicy::sample_thickness(
                         element, u_loc, ReductionPolicy::sample(element, u_loc, gp),
                         thickness_profile_.offset(k));
                     const vtkIdType id = points->InsertNextPoint(
@@ -1415,7 +1415,7 @@ void dispatch(const elem::StructuralElement& element, F&& visitor) {
 ///    torque T [F·L]: the beam resultants, at integration points only;
 ///  - membrane_11, membrane_22, membrane_12 [-], curvature_11, curvature_22, curvature_12
 ///    [1/L], shear_13, shear_23 [-]: the shell generalized strain;
-///  - strain_xx, strain_yy, gamma_xy, gamma_xz [-]: the point strains of Recovery.hh (γ
+///  - strain_xx, strain_yy, gamma_xy, gamma_xz [-]: the point strains of Reduction.hh (γ
 ///    engineering); elastic_stress_xx, elastic_stress_yy, elastic_stress_xy and
 ///    elastic_stress_xz [F/L²]: their elastic estimates, not the stresses of the section laws;
 ///  - fiber_y, fiber_z [L], fiber_area [L²], fiber_strain_xx [-], fiber_stress_xx [F/L²]: the
@@ -1432,17 +1432,17 @@ void dispatch(const elem::StructuralElement& element, F&& visitor) {
 /// holds only the arrays of that family. The specialization for models of
 /// elem::StructuralElement writes every array in every block.
 ///
-/// \tparam ModelT             model whose element_type is one type that Reduction supports
-/// \tparam BeamProfileT       outline of the beam sections, a model of Outline
-/// \tparam ThicknessProfileT  samples through the shell thickness, a model of Thickness with a
+/// \tparam ModelType             model whose element_type is one type that Reduction supports
+/// \tparam OutlineType       outline of the beam sections, a model of Outline
+/// \tparam ThicknessType  samples through the shell thickness, a model of Thickness with a
 ///                            static num_offsets()
-template <typename ModelT,
-          typename BeamProfileT = RectangleOutline<1>,
-          typename ThicknessProfileT = ThicknessSamples<3>>
+template <typename ModelType,
+          typename OutlineType = RectangleOutline<1>,
+          typename ThicknessType = ThicknessSamples<3>>
 class FrameExporter
-    : public detail::FrameExporterBase<ModelT, BeamProfileT, ThicknessProfileT> {
+    : public detail::FrameExporterBase<ModelType, OutlineType, ThicknessType> {
     /// Implementation that holds the state and writes the blocks.
-    using Base = detail::FrameExporterBase<ModelT, BeamProfileT, ThicknessProfileT>;
+    using Base = detail::FrameExporterBase<ModelType, OutlineType, ThicknessType>;
 
 public:
     /// Exporter of model that reads the displacement vector of the model.
@@ -1453,9 +1453,9 @@ public:
     /// \param thickness_profile  samples through the shell thickness; by default the two
     ///                           faces and the mid-surface
     explicit FrameExporter(
-        const ModelT& model,
-        BeamProfileT beam_profile = {},
-        ThicknessProfileT thickness_profile = {})
+        const ModelType& model,
+        OutlineType beam_profile = {},
+        ThicknessType thickness_profile = {})
         : Base(model, std::move(beam_profile), std::move(thickness_profile))
     {}
 };
@@ -1471,28 +1471,28 @@ public:
 /// measures. The fibers block is detail::empty_block() when no element has fibers. write()
 /// checks that every point array has one tuple per point before writing.
 ///
-/// \tparam ModelT             model whose element_type is elem::StructuralElement
-/// \tparam BeamProfileT       outline of the beam sections, a model of Outline (checked at
+/// \tparam ModelType             model whose element_type is elem::StructuralElement
+/// \tparam OutlineType       outline of the beam sections, a model of Outline (checked at
 ///                            compile time)
-/// \tparam ThicknessProfileT  samples through the shell thickness, a model of Thickness with a
+/// \tparam ThicknessType  samples through the shell thickness, a model of Thickness with a
 ///                            static num_offsets() (the concept is checked at compile time)
-template <typename ModelT,
-          typename BeamProfileT,
-          typename ThicknessProfileT>
-    requires std::same_as<typename ModelT::element_type, elem::StructuralElement>
-class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
-    const ModelT* model_{nullptr};            ///< exported model; not owned
-    BeamProfileT beam_profile_{};             ///< outline drawn when no fit applies
-    ThicknessProfileT thickness_profile_{};   ///< samples of the shell sections
+template <typename ModelType,
+          typename OutlineType,
+          typename ThicknessType>
+    requires std::same_as<typename ModelType::element_type, elem::StructuralElement>
+class FrameExporter<ModelType, OutlineType, ThicknessType> {
+    const ModelType* model_{nullptr};            ///< exported model; not owned
+    OutlineType beam_profile_{};             ///< outline drawn when no fit applies
+    ThicknessType thickness_profile_{};   ///< samples of the shell sections
     /// Local PETSc vector of the model DOFs that write() reads; not owned.
     Vec displacement_{nullptr};
     /// Yield strain ε_y of the yield measures [-]; 0 omits them.
     double yield_strain_{0.0};
 
-    static_assert(Outline<BeamProfileT>,
-                  "BeamProfileT must satisfy BeamSectionProfileLike.");
-    static_assert(Thickness<ThicknessProfileT>,
-                  "ThicknessProfileT must satisfy ShellThicknessProfileLike.");
+    static_assert(Outline<OutlineType>,
+                  "OutlineType must satisfy BeamSectionProfileLike.");
+    static_assert(Thickness<ThicknessType>,
+                  "ThicknessType must satisfy ShellThicknessProfileLike.");
 
     /// Checks that every numeric point array of poly has one tuple per point.
     ///
@@ -1925,15 +1925,15 @@ class FrameExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                 } else {
                     for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                         std::vector<vtkIdType> ids;
-                        ids.reserve(ThicknessProfileT::num_offsets());
+                        ids.reserve(ThicknessType::num_offsets());
                         const auto site =
                             Reduction<ElementT>::sample(
                                 element, u_loc, gp);
 
-                        for (std::size_t k = 0; k < ThicknessProfileT::num_offsets(); ++k) {
+                        for (std::size_t k = 0; k < ThicknessType::num_offsets(); ++k) {
                             const auto field =
                                 Reduction<ElementT>
-                                    ::reconstruct_thickness_point_at_material_site(
+                                    ::sample_thickness(
                                         element, u_loc, site, thickness_profile_.offset(k));
                             const vtkIdType id = points->InsertNextPoint(
                                 field.reference_position[0],
@@ -2267,9 +2267,9 @@ public:
     ///                           sampling of a fitted rectangle (detail::fit_outline)
     /// \param thickness_profile  samples through the shell thickness for the sections block
     explicit FrameExporter(
-        const ModelT& model,
-        BeamProfileT beam_profile = {},
-        ThicknessProfileT thickness_profile = {})
+        const ModelType& model,
+        OutlineType beam_profile = {},
+        ThicknessType thickness_profile = {})
         : model_{std::addressof(model)},
           beam_profile_{std::move(beam_profile)},
           thickness_profile_{std::move(thickness_profile)},

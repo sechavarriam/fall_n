@@ -6,11 +6,11 @@
 /// declares nothing itself.
 
 #include <fall_n/xfem/jump.hh>
-#include <fall_n/xfem/CohesiveLaw.hh>
+#include <fall_n/xfem/cohesive_law.hh>
 #include <fall_n/xfem/DofLayout.hh>
 #include <fall_n/xfem/Formulation.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
-#include <fall_n/xfem/Surface.hh>
+#include <fall_n/xfem/surface.hh>
 #include <fall_n/xfem/Continuum.hh>
 #include <fall_n/xfem/RebarBridge.hh>
 #include <fall_n/xfem/RebarTie.hh>

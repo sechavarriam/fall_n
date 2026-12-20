@@ -35,12 +35,12 @@ enum class SurfaceMeasure {
 /// Measure in which the cohesive law evaluates the traction and the element integrates it.
 enum class TractionMeasure {
     /// Reference normal and area: a nominal traction per unit reference area.
-    reference_nominal,
+    nominal,
     /// Normal and area ratio of the SurfaceMeasure of the formulation: a spatial traction.
     current_spatial,
     /// Reference normal and area, as reference_nominal, with the dual-work flag of TractionFrame
     /// set for a comparison of reference and spatial virtual work.
-    audit_dual
+    dual_work
 };
 
 /// Crack normal and area ratio at a surface point, as map_area computes them.
@@ -57,9 +57,9 @@ struct AreaMap {
             reference};
     /// True when n and γ do not depend on u, so a tangent with a frozen frame is complete.
     /// Only the reference measure sets it.
-    bool geometric_tangent_is_complete{true};
+    bool is_constant{true};
     /// True when the measure needs det F > 0 (`current`), which map_area checks.
-    bool finite_measure_guard_required{false};
+    bool needs_positive_det{false};
 };
 
 /// Derivative of the crack normal and area ratio along one direction dF of F.
@@ -71,7 +71,7 @@ struct AreaMapDerivative {
     double d_area_ratio{0.0};
     /// False when the formulation has no surface derivative (small strain, corotational), and
     /// the derivatives are then zero.
-    bool includes_surface_measure_derivative{true};
+    bool has_derivative{true};
 };
 
 /// Normal and area ratio with which the cohesive law evaluates and integrates the traction.
@@ -84,15 +84,15 @@ struct TractionFrame {
     TractionMeasure measure{
         TractionMeasure::current_spatial};
     /// True when the frame is the reference normal and area.
-    bool uses_reference_surface{false};
+    bool is_reference{false};
     /// True when the caller is asked to compare reference and spatial virtual work.
     bool audits_dual_work{false};
 };
 
 /// Cohesive virtual work per unit reference area in the reference and spatial measures.
-struct ShiftedHeavisideCohesiveSurfaceWorkAudit {
+struct DualWork {
     /// W₀ = t₀ · δ⟦u⟧, with the nominal traction t₀ [F/L].
-    double reference_work_density{0.0};
+    double nominal_work{0.0};
     /// W = γ t · δ⟦u⟧, with the spatial traction t and the area ratio γ [F/L].
     double spatial_work_density{0.0};
     /// |W − W₀| [F/L].
@@ -121,9 +121,9 @@ static_assert(util::is_complete(labels(SurfaceMeasure{})));
 [[nodiscard]] constexpr std::array<util::Label<TractionMeasure>, 3> labels(TractionMeasure) noexcept
 {
     using enum TractionMeasure;
-    return {{{reference_nominal, "reference_nominal"},
+    return {{{nominal, "reference_nominal"},
              {current_spatial, "current_spatial"},
-             {audit_dual, "audit_dual"}}};
+             {dual_work, "audit_dual"}}};
 }
 static_assert(util::is_complete(labels(TractionMeasure{})));
 
@@ -138,13 +138,13 @@ static_assert(util::is_complete(labels(TractionMeasure{})));
 /// It accepts any |n| > 0, whereas detail::unit_normal rejects |n| ≤ 10⁻¹⁴.
 ///
 /// \throws fall_n::Error of kind input when |n| is zero or not a number
-[[nodiscard]] inline Eigen::Vector3d normalized_cohesive_normal(
+[[nodiscard]] inline Eigen::Vector3d unit_normal(
     const Eigen::Vector3d& raw_normal)
 {
     const double norm = raw_normal.norm();
     if (!(norm > 0.0)) {
         throw Error{ErrorKind::input,
-            "fall_n::xfem::normalized_cohesive_normal: Shifted-Heaviside cohesive surface needs a "
+            "fall_n::xfem::unit_normal: Shifted-Heaviside cohesive surface needs a "
             "non-zero normal."};
     }
     return raw_normal / norm;
@@ -164,30 +164,30 @@ select_frame(
     const AreaMap& surface)
 {
     const auto N_hat =
-        normalized_cohesive_normal(surface.reference_normal);
+        unit_normal(surface.reference_normal);
 
     if (kind ==
-        TractionMeasure::reference_nominal) {
+        TractionMeasure::nominal) {
         return {
             .normal = N_hat,
             .area_ratio = 1.0,
             .measure = kind,
-            .uses_reference_surface = true,
+            .is_reference = true,
             .audits_dual_work = false};
     }
-    if (kind == TractionMeasure::audit_dual) {
+    if (kind == TractionMeasure::dual_work) {
         return {
             .normal = N_hat,
             .area_ratio = 1.0,
             .measure = kind,
-            .uses_reference_surface = true,
+            .is_reference = true,
             .audits_dual_work = true};
     }
     return {
-        .normal = normalized_cohesive_normal(surface.normal),
+        .normal = unit_normal(surface.normal),
         .area_ratio = surface.area_ratio,
         .measure = kind,
-        .uses_reference_surface = false,
+        .is_reference = false,
         .audits_dual_work = false};
 }
 
@@ -200,8 +200,8 @@ select_frame(
 /// \param spatial_traction    t, spatial traction [F/L²]
 /// \param virtual_jump        δ⟦u⟧ [L]
 /// \param spatial_area_scale  γ = da/dA [-], a negative value counting as 0
-[[nodiscard]] inline ShiftedHeavisideCohesiveSurfaceWorkAudit
-evaluate_shifted_heaviside_cohesive_surface_work_audit(
+[[nodiscard]] inline DualWork
+compare_work(
     const Eigen::Vector3d& reference_traction,
     const Eigen::Vector3d& spatial_traction,
     const Eigen::Vector3d& virtual_jump,
@@ -215,7 +215,7 @@ evaluate_shifted_heaviside_cohesive_surface_work_audit(
     const double scale =
         std::max({1.0, std::abs(reference_work), std::abs(spatial_work)});
     return {
-        .reference_work_density = reference_work,
+        .nominal_work = reference_work,
         .spatial_work_density = spatial_work,
         .absolute_gap = std::abs(gap),
         .relative_gap = std::abs(gap) / scale};
@@ -238,7 +238,7 @@ nanson_derivative(
     const kin::Evaluation<3>& gp,
     const Eigen::Matrix3d& dF)
 {
-    const Eigen::Vector3d n0 = normalized_cohesive_normal(reference_normal);
+    const Eigen::Vector3d n0 = unit_normal(reference_normal);
     if (!(gp.detF > 0.0)) {
         throw DomainError{
             "fall_n::xfem::nanson_derivative: Shifted-Heaviside Nanson differential received "
@@ -268,13 +268,13 @@ nanson_derivative(
     return {
         .d_normal = d_normal,
         .d_area_ratio = d_area_scale,
-        .includes_surface_measure_derivative = true};
+        .has_derivative = true};
 }
 
 /// Derivative of the surface measure along dF for KinematicPolicy.
 ///
 /// The total and updated Lagrangian formulations return nanson_derivative. Small strain and the
-/// corotational formulation return zero derivatives with includes_surface_measure_derivative
+/// corotational formulation return zero derivatives with has_derivative
 /// false. The rotation of the corotated normal R N is therefore not differentiated.
 ///
 /// \tparam KinematicPolicy  model of xfem::Formulation
@@ -284,7 +284,7 @@ nanson_derivative(
 template <typename KinematicPolicy>
     requires Formulation<KinematicPolicy>
 [[nodiscard]] inline AreaMapDerivative
-evaluate_shifted_heaviside_cohesive_surface_differential(
+area_derivative(
     const Eigen::Vector3d& reference_normal,
     const kin::Evaluation<3>& gp,
     const Eigen::Matrix3d& dF)
@@ -304,7 +304,7 @@ evaluate_shifted_heaviside_cohesive_surface_differential(
         return {
             .d_normal = Eigen::Vector3d::Zero(),
             .d_area_ratio = 0.0,
-            .includes_surface_measure_derivative = false};
+            .has_derivative = false};
     }
 }
 
@@ -327,19 +327,19 @@ map_area(
     const Eigen::Vector3d& reference_normal,
     const kin::Evaluation<3>& gp)
 {
-    const Eigen::Vector3d n0 = normalized_cohesive_normal(reference_normal);
+    const Eigen::Vector3d n0 = unit_normal(reference_normal);
 
     if constexpr (std::same_as<KinematicPolicy, kin::detail::Corotational>) {
         const Eigen::Vector3d n =
             gp.rotation.matrix() * n0;
         return {
             .reference_normal = n0,
-            .normal = normalized_cohesive_normal(n),
+            .normal = unit_normal(n),
             .area_ratio = 1.0,
             .measure = SurfaceMeasure::
                 corotated,
-            .geometric_tangent_is_complete = false,
-            .finite_measure_guard_required = false};
+            .is_constant = false,
+            .needs_positive_det = false};
     } else if constexpr (std::same_as<KinematicPolicy,
                                       kin::TotalLagrangian> ||
                          std::same_as<KinematicPolicy,
@@ -363,8 +363,8 @@ map_area(
             .area_ratio = area_scale,
             .measure = SurfaceMeasure::
                 current,
-            .geometric_tangent_is_complete = false,
-            .finite_measure_guard_required = true};
+            .is_constant = false,
+            .needs_positive_det = true};
     } else {
         return {
             .reference_normal = n0,
@@ -372,8 +372,8 @@ map_area(
             .area_ratio = 1.0,
             .measure = SurfaceMeasure::
                 reference,
-            .geometric_tangent_is_complete = true,
-            .finite_measure_guard_required = false};
+            .is_constant = true,
+            .needs_positive_det = false};
     }
 }
 

@@ -88,7 +88,7 @@ private:
                     displacement_at_(section, u, host.plex_id, d);
 
                 const int enriched_dof =
-                    static_cast<int>(shifted_heaviside_enriched_component<3>(
+                    static_cast<int>(enriched_component<3>(
                         static_cast<std::size_t>(d)));
                 gap[static_cast<std::size_t>(d)] -=
                     host.enriched *
@@ -256,7 +256,7 @@ public:
                         ltog,
                         host.plex_id,
                         static_cast<int>(
-                            shifted_heaviside_enriched_component<3>(
+                            enriched_component<3>(
                                 static_cast<std::size_t>(d))));
                     if (a_global >= 0) {
                         VecSetValues(
@@ -315,7 +315,7 @@ public:
                         ltog,
                         host.plex_id,
                         static_cast<int>(
-                            shifted_heaviside_enriched_component<3>(
+                            enriched_component<3>(
                                 static_cast<std::size_t>(d))));
                     if (a_global >= 0 && std::abs(host.enriched) > 1.0e-15) {
                         participants.emplace_back(a_global, -host.enriched);

@@ -19,10 +19,10 @@
 
 namespace fall_n::xfem {
 
-/// Tangent that evaluate_bilinear_cohesive_law returns in CohesiveCrackResponse::tangent.
+/// Tangent that evaluate_cohesive_law returns in CohesiveResponse::tangent.
 enum class CohesiveTangent {
     /// The secant matrix k_n n nᵀ + k_t (I − n nᵀ), with k_n and k_t as in
-    /// evaluate_bilinear_cohesive_law.
+    /// evaluate_cohesive_law.
     secant,
     /// The closed-form derivative ∂t/∂⟦u⟧, with the derivatives of the damage on loading, of
     /// the retained shear ratio and of the shear cap.
@@ -50,7 +50,7 @@ enum class CohesiveSoftening {
 /// Parameters of the cohesive law, in consistent units (MN and m in the RC models).
 ///
 /// The softening is linear or two-line, and the functions named bilinear accept both shapes.
-/// validate_bilinear_cohesive_law checks the parameters at every evaluation.
+/// validate_cohesive_law checks the parameters at every evaluation.
 struct CohesiveParameters {
     /// K_n, initial normal stiffness [F/L³]. The separation at peak traction is δ₀ = f_t/K_n.
     double normal_stiffness{1.0};
@@ -98,7 +98,7 @@ struct CohesiveParameters {
 
 /// Corners of the traction–separation envelope: the peak f_t at δ₀, the kink ψ f_t at δ_k and
 /// zero traction from δ_f on. For linear softening δ_k = δ_f and ψ = 0.
-struct CohesiveSofteningEnvelope {
+struct CohesiveEnvelope {
     /// δ₀ = f_t/K_n, separation at the peak traction [L].
     double delta_0{0.0};
     /// δ_k, separation at the kink [L].
@@ -116,8 +116,8 @@ struct CohesiveSofteningEnvelope {
 ///     G_f = f_t/2 · (δ_k − ψ δ₀ + ψ δ_f).
 ///
 /// \pre K_n > 0, f_t > 0 and, for two_line, ψ > 0 (not checked here,
-///      validate_bilinear_cohesive_law checks them)
-[[nodiscard]] inline CohesiveSofteningEnvelope cohesive_softening_envelope(
+///      validate_cohesive_law checks them)
+[[nodiscard]] inline CohesiveEnvelope cohesive_envelope(
     const CohesiveParameters& p) noexcept
 {
     const double delta0 = p.tensile_strength / p.normal_stiffness;
@@ -152,7 +152,7 @@ struct CohesiveCrackState {
 };
 
 /// Response of the cohesive law at one point: traction, secant, tangent, history and damage.
-struct CohesiveCrackResponse {
+struct CohesiveResponse {
     /// t, cohesive traction in the global frame [F/L²].
     Eigen::Vector3d traction = Eigen::Vector3d::Zero();
     /// Secant matrix with t = secant · ⟦u⟧ [F/L³].
@@ -172,7 +172,7 @@ struct CohesiveCrackResponse {
 /// \throws fall_n::Error of kind input when K_n, K_s, f_t, G_f or K_c is not positive, β < 0,
 ///         residual_shear is outside [0, 1] or shear_cap is not positive; for linear softening
 ///         when δ₀ ≥ δ_f; for two_line when ψ is outside (0, 1) or δ₀ < δ_k < δ_f fails
-inline void validate_bilinear_cohesive_law(
+inline void validate_cohesive_law(
     const CohesiveParameters& p)
 {
     if (p.normal_stiffness <= 0.0 || p.shear_stiffness <= 0.0 ||
@@ -182,7 +182,7 @@ inline void validate_bilinear_cohesive_law(
         p.residual_shear > 1.0 ||
         !(p.shear_cap > 0.0)) {
         throw Error{ErrorKind::input,
-            "fall_n::xfem::validate_bilinear_cohesive_law: requires positive stiffness, "
+            "fall_n::xfem::validate_cohesive_law: requires positive stiffness, "
             "positive strength/energy, non-negative mode mixity, and a "
             "residual shear fraction in [0,1]."};
     }
@@ -192,7 +192,7 @@ inline void validate_bilinear_cohesive_law(
         const double deltaf = 2.0 * p.fracture_energy / p.tensile_strength;
         if (!(delta0 < deltaf)) {
             throw Error{ErrorKind::input,
-                "fall_n::xfem::validate_bilinear_cohesive_law: Bilinear cohesive law needs "
+                "fall_n::xfem::validate_cohesive_law: Bilinear cohesive law needs "
                 "delta0 < deltaf. Increase fracture energy or reduce initial "
                 "stiffness/strength."};
         }
@@ -202,14 +202,14 @@ inline void validate_bilinear_cohesive_law(
     if (!(p.kink_ratio > 0.0 &&
           p.kink_ratio < 1.0)) {
         throw Error{ErrorKind::input,
-            "fall_n::xfem::validate_bilinear_cohesive_law: Two-line cohesive softening needs a "
+            "fall_n::xfem::validate_cohesive_law: Two-line cohesive softening needs a "
             "kink stress ratio strictly between 0 and 1."};
     }
-    const auto envelope = cohesive_softening_envelope(p);
+    const auto envelope = cohesive_envelope(p);
     if (!(envelope.delta_0 < envelope.delta_k &&
           envelope.delta_k < envelope.delta_f)) {
         throw Error{ErrorKind::input,
-            "fall_n::xfem::validate_bilinear_cohesive_law: Two-line cohesive softening needs "
+            "fall_n::xfem::validate_cohesive_law: Two-line cohesive softening needs "
             "delta0 < delta_kink < deltaf. Increase the initial stiffness or revise the kink "
             "opening factor."};
     }
@@ -224,14 +224,14 @@ inline void validate_bilinear_cohesive_law(
 ///
 /// \param p      parameters of the law
 /// \param kappa  κ, the largest effective separation [L]
-/// \throws fall_n::Error of kind input for invalid parameters (validate_bilinear_cohesive_law)
-[[nodiscard]] inline double cohesive_damage_from_history(
+/// \throws fall_n::Error of kind input for invalid parameters (validate_cohesive_law)
+[[nodiscard]] inline double cohesive_damage(
     const CohesiveParameters& p,
     double kappa)
 {
-    validate_bilinear_cohesive_law(p);
+    validate_cohesive_law(p);
 
-    const auto envelope = cohesive_softening_envelope(p);
+    const auto envelope = cohesive_envelope(p);
     const double delta0 = envelope.delta_0;
     const double deltaf = envelope.delta_f;
     if (kappa <= delta0) {
@@ -258,16 +258,16 @@ inline void validate_bilinear_cohesive_law(
     return 1.0 - traction_ratio * delta0 / kappa;
 }
 
-/// Derivative dd/dκ of cohesive_damage_from_history [1/L], zero outside (δ₀, δ_f).
+/// Derivative dd/dκ of cohesive_damage [1/L], zero outside (δ₀, δ_f).
 ///
-/// \throws fall_n::Error of kind input for invalid parameters (validate_bilinear_cohesive_law)
-[[nodiscard]] inline double cohesive_damage_history_derivative(
+/// \throws fall_n::Error of kind input for invalid parameters (validate_cohesive_law)
+[[nodiscard]] inline double cohesive_damage_slope(
     const CohesiveParameters& p,
     double kappa)
 {
-    validate_bilinear_cohesive_law(p);
+    validate_cohesive_law(p);
 
-    const auto envelope = cohesive_softening_envelope(p);
+    const auto envelope = cohesive_envelope(p);
     const double delta0 = envelope.delta_0;
     const double deltaf = envelope.delta_f;
     if (kappa <= delta0 || kappa >= deltaf) {
@@ -304,7 +304,7 @@ inline void validate_bilinear_cohesive_law(
 /// \param compression_stiffness_scale  s_c, factor of the contact stiffness [-]
 /// \param residual_shear_fraction      floor of the retained shear ratio [-]
 [[nodiscard]] inline CohesiveParameters
-make_crack_band_consistent_cohesive_law(
+make_crack_band(
     double elastic_modulus,
     double shear_modulus,
     double tensile_strength,
@@ -337,7 +337,7 @@ make_crack_band_consistent_cohesive_law(
     return 1.0e-3 * value;
 }
 
-/// make_crack_band_consistent_cohesive_law for moduli and strength in MPa, G_f in N/mm and h in m.
+/// make_crack_band for moduli and strength in MPa, G_f in N/mm and h in m.
 ///
 /// The solid models of fall_n take lengths and jumps in metres and stresses in MPa = MN/m², so
 /// G_f is turned from the N/mm of the concrete literature into MN/m. The separations δ₀ and
@@ -354,7 +354,7 @@ make_metre_jump_crack_band_consistent_cohesive_law_from_mpa_n_per_mm(
     double compression_stiffness_scale = 1.0,
     double residual_shear_fraction = 0.0)
 {
-    return make_crack_band_consistent_cohesive_law(
+    return make_crack_band(
         elastic_modulus_mpa,
         shear_modulus_mpa,
         tensile_strength_mpa,
@@ -531,21 +531,21 @@ namespace fall_n::xfem {
 /// \param normal_opening   δ_n [L]
 /// \param tangential_jump  δ_t [L]. A component along n adds to the opening.
 /// \throws fall_n::Error of kind input for invalid parameters or a normal of length ≤ 10⁻¹⁴
-[[nodiscard]] inline CohesiveCrackResponse evaluate_bilinear_cohesive_law(
+[[nodiscard]] inline CohesiveResponse evaluate_cohesive_law(
     const CohesiveParameters& p,
     const CohesiveCrackState& state,
     const Eigen::Vector3d& crack_normal,
     double normal_opening,
     const Eigen::Vector3d& tangential_jump)
 {
-    validate_bilinear_cohesive_law(p);
+    validate_cohesive_law(p);
     const auto split = split_jump(
         crack_normal,
         normal_opening * detail::unit_normal(crack_normal) +
             tangential_jump);
     const Eigen::Vector3d& n = split.normal;
 
-    CohesiveCrackResponse out{};
+    CohesiveResponse out{};
     out.separation = effective_separation(
         split.opening,
         split.slip,
@@ -553,7 +553,7 @@ namespace fall_n::xfem {
     out.state.max_separation = std::max(
         state.max_separation,
         out.separation);
-    out.damage = cohesive_damage_from_history(
+    out.damage = cohesive_damage(
         p,
         out.state.max_separation);
 
@@ -610,7 +610,7 @@ namespace fall_n::xfem {
                  out.separation) *
                     split.slip;
             damage_gradient =
-                cohesive_damage_history_derivative(
+                cohesive_damage_slope(
                     p,
                     out.state.max_separation) *
                 separation_grad;
@@ -674,13 +674,13 @@ namespace fall_n::xfem {
                 split_jump(crack_normal, jump + perturb);
             const auto minus_split =
                 split_jump(crack_normal, jump - perturb);
-            const auto plus = evaluate_bilinear_cohesive_law(
+            const auto plus = evaluate_cohesive_law(
                 p_secant,
                 state,
                 crack_normal,
                 plus_split.opening,
                 plus_split.slip);
-            const auto minus = evaluate_bilinear_cohesive_law(
+            const auto minus = evaluate_cohesive_law(
                 p_secant,
                 state,
                 crack_normal,
@@ -702,8 +702,8 @@ namespace fall_n::xfem {
 }
 
 /// History to store when the step commits, the state of `response`.
-[[nodiscard]] inline CohesiveCrackState advance_bilinear_cohesive_state(
-    const CohesiveCrackResponse& response) noexcept
+[[nodiscard]] inline CohesiveCrackState advance_cohesive_state(
+    const CohesiveResponse& response) noexcept
 {
     return response.state;
 }

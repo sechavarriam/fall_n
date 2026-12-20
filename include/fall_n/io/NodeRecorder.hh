@@ -84,10 +84,10 @@ static_assert(util::is_complete(labels(NodalComponent{})));
 /// channels `{{42, 0}, {42, 2}, {99, 0}}` with interval 1 record u_x and u_z of node 42 and
 /// u_x of node 99 at every step.
 ///
-/// \tparam ModelT  model type of the analysis with domain().node(id) and displacement(), as
+/// \tparam ModelType  model type of the analysis with domain().node(id) and displacement(), as
 ///                 fall_n::Model
-template <typename ModelT>
-class NodeRecorder : public solve::Observer<ModelT> {
+template <typename ModelType>
+class NodeRecorder : public solve::Observer<ModelType> {
 public:
     /// One recorded quantity: a degree of freedom of a node.
     struct Channel {
@@ -128,7 +128,7 @@ public:
     /// Logs a header line with the number of channels and the interval at util::Level::info;
     /// earlier samples are kept. The batch entry points of the analyses call it once before the
     /// first step.
-    void on_start([[maybe_unused]] const ModelT& model) override {
+    void on_start([[maybe_unused]] const ModelType& model) override {
         util::info("io::NodeRecorder",
                    "Observer: NodeRecorder ({} channels, every {} steps)",
                    channels_.size(), interval_);
@@ -142,7 +142,7 @@ public:
     /// \param model  the model at the converged state, read only
     /// \pre the node of every channel exists in the domain (not checked)
     void on_step(const solve::StepEvent& ev,
-                 const ModelT& model) override
+                 const ModelType& model) override
     {
         if (ev.step % interval_ != 0) return;
 
@@ -171,7 +171,7 @@ public:
 
     /// Logs the number of samples and channels at util::Level::info. The batch entry points of
     /// the analyses call it once when the run ends.
-    void on_end([[maybe_unused]] const ModelT& model) override {
+    void on_end([[maybe_unused]] const ModelType& model) override {
         util::info("io::NodeRecorder", "NodeRecorder: {} samples × {} channels",
                    times_.size(), channels_.size());
     }

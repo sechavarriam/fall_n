@@ -12,12 +12,12 @@
 #include <fall_n/io/NodeRecorder.hh>
 #include <fall_n/io/PeakTracker.hh>
 #include <fall_n/io/Progress.hh>
-#include <fall_n/io/vtk/Legend.hh>
+#include <fall_n/io/vtk/legend.hh>
 #include <fall_n/io/vtk/CurveWriter.hh>
 #include <fall_n/io/vtk/Outline.hh>
-#include <fall_n/io/vtk/Recovery.hh>
+#include <fall_n/io/vtk/Reduction.hh>
 #include <fall_n/io/vtk/FrameExporter.hh>
-#include <fall_n/io/vtk/OutputOptions.hh>
+#include <fall_n/io/vtk/output_options.hh>
 #include <fall_n/io/vtk/cells.hh>
 #include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/io/vtk/Recorder.hh>

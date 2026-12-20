@@ -46,9 +46,9 @@ namespace fall_n::io {
 /// Known limitation: external_work is always 0, because nothing adds to the accumulated work
 /// f_extᵀ Δu that it is meant to hold, and no strain energy is recorded.
 ///
-/// \tparam ModelT  model type of the analysis; the recorder does not read the model
-template <typename ModelT>
-class EnergyRecorder : public solve::Observer<ModelT> {
+/// \tparam ModelType  model type of the analysis; the recorder does not read the model
+template <typename ModelType>
+class EnergyRecorder : public solve::Observer<ModelType> {
 public:
     /// Energies of one recorded step.
     struct EnergySample {
@@ -74,7 +74,7 @@ public:
 
     /// Logs a header line with the interval at util::Level::info. The batch entry points of
     /// the analyses call it once before the first step.
-    void on_start([[maybe_unused]] const ModelT& model) override {
+    void on_start([[maybe_unused]] const ModelType& model) override {
         util::info("io::EnergyRecorder", "Observer: EnergyRecorder (every {} steps)",
                    interval_);
     }
@@ -92,7 +92,7 @@ public:
     /// \param ev     step number, time and borrowed velocity of the step
     /// \param model  the model at the converged state; not read
     void on_step(const solve::StepEvent& ev,
-                 [[maybe_unused]] const ModelT& model) override
+                 [[maybe_unused]] const ModelType& model) override
     {
         if (ev.step % interval_ != 0) return;
 
@@ -116,7 +116,7 @@ public:
 
     /// Logs the number of samples and the kinetic energy of the last one at util::Level::info.
     /// The batch entry points of the analyses call it once when the run ends.
-    void on_end([[maybe_unused]] const ModelT& model) override {
+    void on_end([[maybe_unused]] const ModelType& model) override {
         util::info("io::EnergyRecorder", "EnergyRecorder: {} samples", samples_.size());
         if (!samples_.empty()) {
             util::info("io::EnergyRecorder", "Final Ek = {:.6e}", samples_.back().kinetic);

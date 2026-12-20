@@ -45,10 +45,10 @@ namespace fall_n::io {
 /// not printed. Known limitation: the units "s" and "m" are fixed text. The values are in the
 /// units of the model, and under NonlinearAnalysis the time is the load parameter [-].
 ///
-/// \tparam ModelT  model type of the analysis with domain().nodes(), domain().node(id) and
+/// \tparam ModelType  model type of the analysis with domain().nodes(), domain().node(id) and
 ///                 displacement(), as fall_n::Model (the requirements of max_component)
-template <typename ModelT>
-class Progress : public solve::Observer<ModelT> {
+template <typename ModelType>
+class Progress : public solve::Observer<ModelType> {
     int           interval_;  ///< print period in steps [-]
     std::ostream* os_;        ///< stream that receives the lines; not owned
 
@@ -64,7 +64,7 @@ public:
 
     /// Prints a header line with the interval. The batch entry points of the analyses call it
     /// once before the first step.
-    void on_start([[maybe_unused]] const ModelT& model) override {
+    void on_start([[maybe_unused]] const ModelType& model) override {
         std::println(*os_, "  ── Observer: ConsoleProgress (every {} steps) ──",
                      interval_);
     }
@@ -75,7 +75,7 @@ public:
     /// \param ev     step number and time of the step
     /// \param model  the model at the converged state, read only
     void on_step(const solve::StepEvent& ev,
-                 const ModelT& model) override
+                 const ModelType& model) override
     {
         if (ev.step % interval_ != 0) return;
 
@@ -89,7 +89,7 @@ public:
 
     /// Prints a closing line. The batch entry points of the analyses call it once when the run
     /// ends.
-    void on_end([[maybe_unused]] const ModelT& model) override {
+    void on_end([[maybe_unused]] const ModelType& model) override {
         std::println(*os_, "  ── ConsoleProgress: analysis finished ──");
     }
 };

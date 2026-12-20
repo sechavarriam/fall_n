@@ -44,10 +44,10 @@ namespace fall_n::io {
 /// the default of solve::Observer and does nothing, so a tracker reused for a second run keeps
 /// the peaks of the first.
 ///
-/// \tparam ModelT  model type of the analysis with domain().nodes(), domain().node(id) and
+/// \tparam ModelType  model type of the analysis with domain().nodes(), domain().node(id) and
 ///                 displacement(), as fall_n::Model (the requirements of max_component)
-template <typename ModelT>
-class PeakTracker : public solve::Observer<ModelT> {
+template <typename ModelType>
+class PeakTracker : public solve::Observer<ModelType> {
 public:
     /// Envelope of the nodal translations over the recorded steps; every member starts at 0.
     struct Peaks {
@@ -55,8 +55,8 @@ public:
         double ux{0.0};              ///< largest |u_x| over nodes and steps [L]
         double uy{0.0};              ///< largest |u_y| over nodes and steps [L]; its time is not kept
         double uz{0.0};              ///< largest |u_z| over nodes and steps [L]
-        double time_of_max_ux{0.0};  ///< time of the first step that reached ux, [T] or [-]
-        double time_of_max_uz{0.0};  ///< time of the first step that reached uz, [T] or [-]
+        double ux_time{0.0};  ///< time of the first step that reached ux, [T] or [-]
+        double uz_time{0.0};  ///< time of the first step that reached uz, [T] or [-]
     };
 
 private:
@@ -78,7 +78,7 @@ public:
     ///               DynamicAnalysis and the load parameter [-] under NonlinearAnalysis
     /// \param model  the model at the converged state, read only
     void on_step(const solve::StepEvent& ev,
-                 const ModelT& model) override
+                 const ModelType& model) override
     {
         if (ev.step % interval_ != 0) return;
 
@@ -92,7 +92,7 @@ public:
 
         if (ux > peak_.ux) {
             peak_.ux = ux;
-            peak_.time_of_max_ux = ev.time;
+            peak_.ux_time = ev.time;
         }
 
         if (uy > peak_.uy)
@@ -100,20 +100,20 @@ public:
 
         if (uz > peak_.uz) {
             peak_.uz = uz;
-            peak_.time_of_max_uz = ev.time;
+            peak_.uz_time = ev.time;
         }
     }
 
     /// Logs the peaks of norm, ux and uz, with the times of the last two, at util::Level::info;
     /// uy is not logged.
     /// The batch entry points of the analyses call it once when the run ends.
-    void on_end([[maybe_unused]] const ModelT& model) override {
+    void on_end([[maybe_unused]] const ModelType& model) override {
         util::info("io::PeakTracker", "MaxResponseTracker");
         util::info("io::PeakTracker", "Peak |u|  = {:.6e} m", peak_.norm);
         util::info("io::PeakTracker", "Peak |ux| = {:.6e} m  (at t = {:.4f} s)",
-                   peak_.ux, peak_.time_of_max_ux);
+                   peak_.ux, peak_.ux_time);
         util::info("io::PeakTracker", "Peak |uz| = {:.6e} m  (at t = {:.4f} s)",
-                   peak_.uz, peak_.time_of_max_uz);
+                   peak_.uz, peak_.uz_time);
     }
 
     /// The envelope recorded so far.

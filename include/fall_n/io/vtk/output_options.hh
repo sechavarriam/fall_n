@@ -62,7 +62,7 @@ enum class Placement {
 };
 
 /// Label table of OutputLevel: "minimal", "padded" and "full", the values accepted by
-/// parse_local_vtk_output_profile.
+/// parse_output_level.
 [[nodiscard]] constexpr std::array<util::Label<OutputLevel>, 3> labels(OutputLevel) noexcept
 {
     using enum OutputLevel;
@@ -174,10 +174,10 @@ template <class E>
 /// \return the OutputLevel whose label matches
 /// \throws fall_n::Error of kind input when the value is not a label of OutputLevel
 [[nodiscard]] inline OutputLevel
-parse_local_vtk_output_profile(std::string_view raw)
+parse_output_level(std::string_view raw)
 {
     return detail::parse_label<OutputLevel>(
-        raw, "--local-vtk-profile", "fall_n::io::vtk::parse_local_vtk_output_profile");
+        raw, "--local-vtk-profile", "fall_n::io::vtk::parse_output_level");
 }
 
 /// Reads the value of the option --local-vtk-crack-filter-mode as a CrackFilter (see

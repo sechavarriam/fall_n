@@ -3,7 +3,7 @@
 /// \file
 /// io::vtk::write_point_fields, which writes the constitutive state of every integration point
 /// of a model (stress, strain, principal values, damage and first smeared crack) to an ASCII
-/// VTK XML unstructured grid of vertex cells [vtkBook]; and gauss_state_schema_id, the schema
+/// VTK XML unstructured grid of vertex cells [vtkBook]; and point_schema_id, the schema
 /// id of that file. The writer does not use the VTK library.
 
 #include <Eigen/Dense>
@@ -19,10 +19,10 @@
 namespace fall_n::io::vtk {
 
 /// Schema id of the file of write_point_fields. It equals model_schema_id of
-/// fall_n/io/vtk/Legend.hh because the array names follow the quadrature-point cloud of
+/// fall_n/io/vtk/legend.hh because the array names follow the quadrature-point cloud of
 /// io::vtk::ModelExporter; it is spelled here so that this header does not need the VTK
 /// library.
-inline constexpr std::string_view gauss_state_schema_id{"fall_n.vtk.model/1"};
+inline constexpr std::string_view point_schema_id{"fall_n.vtk.model/1"};
 
 /// Writes one vertex per integration point of the model, with its constitutive state, to an
 /// ASCII .vtu file.
@@ -44,17 +44,17 @@ inline constexpr std::string_view gauss_state_schema_id{"fall_n.vtk.model/1"};
 /// - qp_stress_voigt: σ in the Voigt order (σ_xx, σ_yy, σ_zz, σ_yz, σ_xz, σ_xy) [F/L²];
 /// - qp_strain_voigt: ε in the same order, with engineering shear [-].
 ///
-/// The field data holds the string "schema" with gauss_state_schema_id. Only the first of the
+/// The field data holds the string "schema" with point_schema_id. Only the first of the
 /// three crack slots of a point is written. The model is not modified. Known limitation:
 /// point_snapshots assumes three-dimensional points.
 ///
-/// \tparam ModelT  model type with elements() whose entries have point_snapshots(Vec), and
+/// \tparam ModelType  model type with elements() whose entries have point_snapshots(Vec), and
 ///                 with displacement(), as fall_n::Model
 /// \param path     path of the .vtu file; its directory must exist
 /// \param model    the model, read only
 /// \return true when the file was opened and every write succeeded, false otherwise
-template <typename ModelT>
-bool write_point_fields(const std::string& path, const ModelT& model)
+template <typename ModelType>
+bool write_point_fields(const std::string& path, const ModelType& model)
 {
     /// State of one integration point, as written.
     struct Row {
@@ -157,7 +157,7 @@ bool write_point_fields(const std::string& path, const ModelT& model)
     // VTK XML ASCII string array: the bytes of each string as integers, each
     // string closed by 0.
     std::string schema_bytes;
-    for (const char c : gauss_state_schema_id) {
+    for (const char c : point_schema_id) {
         schema_bytes += std::to_string(static_cast<int>(
                             static_cast<unsigned char>(c))) + ' ';
     }

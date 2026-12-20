@@ -28,14 +28,14 @@ namespace fall_n::io {
 /// vector of the DM, so the local indices of the node apply whatever the layout of the global
 /// vector. A node with fewer than three degrees of freedom has zeros in the missing components.
 ///
-/// \tparam ModelT   model type with domain().node(id) and displacement(), as fall_n::Model
+/// \tparam ModelType   model type with domain().node(id) and displacement(), as fall_n::Model
 /// \param model     the model, read only
 /// \param node_id   user id of the node, the key of Domain::node(id)
 /// \return the translation of the node [L]
 /// \pre the node exists and displacement() is not null, that is, the model is set up
 ///      (not checked)
-template <typename ModelT>
-Eigen::Vector3d translation(const ModelT& model, std::size_t node_id) {
+template <typename ModelType>
+Eigen::Vector3d translation(const ModelType& model, std::size_t node_id) {
     const auto& node = model.domain().node(node_id);
     const auto  dofs = node.dofs();
 
@@ -54,7 +54,7 @@ Eigen::Vector3d translation(const ModelT& model, std::size_t node_id) {
 ///
 /// Reads the entry with VecGetValues at the local index of the degree of freedom.
 ///
-/// \tparam ModelT   model type with domain().node(id), as fall_n::Model
+/// \tparam ModelType   model type with domain().node(id), as fall_n::Model
 /// \param model     the model, read only; only its domain is used
 /// \param vec       vector indexed by the local indices of the DM, such as
 ///                  Model::displacement(); borrowed
@@ -65,8 +65,8 @@ Eigen::Vector3d translation(const ModelT& model, std::size_t node_id) {
 /// \pre the node exists, and vec has the layout of the local vector of the DM with the entry
 ///      held by this process (not checked); a global vector of an analysis, such as
 ///      StepEvent::velocity, has another layout
-template <typename ModelT>
-double nodal_dof_value(const ModelT& model, Vec vec, std::size_t node_id, std::size_t dof) {
+template <typename ModelType>
+double nodal_dof_value(const ModelType& model, Vec vec, std::size_t node_id, std::size_t dof) {
     const auto& node = model.domain().node(node_id);
     const auto  dofs = node.dofs();
     if (dof >= dofs.size()) return 0.0;
@@ -86,13 +86,13 @@ double nodal_dof_value(const ModelT& model, Vec vec, std::size_t node_id, std::s
 ///
 ///     max over nodes n of ‖u_n‖,  u_n = translation(model, n)
 ///
-/// \tparam ModelT  model type with domain().nodes(), domain().node(id) and displacement(), as
+/// \tparam ModelType  model type with domain().nodes(), domain().node(id) and displacement(), as
 ///                 fall_n::Model
 /// \param model    the model, read only
 /// \return the largest norm, ≥ 0; 0 for a model without nodes
 /// \pre the model is set up (not checked)
-template <typename ModelT>
-double max_translation(const ModelT& model) {
+template <typename ModelType>
+double max_translation(const ModelType& model) {
     double max_u = 0.0;
     for (const auto& node : model.domain().nodes())
         max_u = std::max(max_u, translation(model, node.id()).norm());
@@ -104,14 +104,14 @@ double max_translation(const ModelT& model) {
 ///
 ///     max over nodes n of |u_n[comp]|,  u_n = translation(model, n)
 ///
-/// \tparam ModelT  model type with domain().nodes(), domain().node(id) and displacement(), as
+/// \tparam ModelType  model type with domain().nodes(), domain().node(id) and displacement(), as
 ///                 fall_n::Model
 /// \param model    the model, read only
 /// \param comp     component: 0 for x, 1 for y, 2 for z
 /// \return the largest magnitude, ≥ 0; 0 for a model without nodes
 /// \pre comp < 3 and the model is set up (not checked)
-template <typename ModelT>
-double max_component(const ModelT& model, std::size_t comp) {
+template <typename ModelType>
+double max_component(const ModelType& model, std::size_t comp) {
     double max_u = 0.0;
     for (const auto& node : model.domain().nodes()) {
         max_u = std::max(

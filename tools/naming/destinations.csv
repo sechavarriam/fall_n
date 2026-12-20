@@ -241,7 +241,7 @@ post-processing/VTK/PVDWriter.hh,io/vtk/PvdWriter.hh,io,public
 post-processing/VTK/StructuralVTMExporter.hh,io/vtk/FrameExporter.hh,io,public
 post-processing/VTK/VTKCellTraits.hh,io/vtk/cells.hh,io,public
 post-processing/VTK/VTKConstitutiveCurveWriter.hh,io/vtk/CurveWriter.hh,io,public
-post-processing/VTK/VTKLabelArrays.hh,io/vtk/Legend.hh,io,public
+post-processing/VTK/VTKLabelArrays.hh,io/vtk/legend.hh,io,public
 post-processing/VTK/VTKModelExporter.hh,io/vtk/ModelExporter.hh,io,public
 post-processing/VTK/VTKTensorFieldDerivatives.hh,io/vtk/detail/invariants.hh,io,detail
 reconstruction/AffineSectionSubscaleModel.hh,fe2/AffineLocal.hh,fe2,public
@@ -257,14 +257,14 @@ reconstruction/LocalCrackDiagnostics.hh,fe2/detail/cracks.hh,fe2,detail
 reconstruction/LocalModelAdapter.hh,fe2/LocalModel.hh,fe2,public
 reconstruction/LocalModelKind.hh,fe2/LocalKind.hh,fe2,public
 reconstruction/LocalModelVTKSnapshot.hh,fe2/VtkReport.hh,fe2,public
-reconstruction/LocalVTKOutputProfile.hh,io/vtk/OutputOptions.hh,io,public
+reconstruction/LocalVTKOutputProfile.hh,io/vtk/output_options.hh,io,public
 reconstruction/LocalVTKOutputWriter.hh,fe2/detail/VtkWriter.hh,fe2,detail
 reconstruction/MaterialFactory.hh,-,-,leaves
 reconstruction/NonlinearSubModelEvolver.hh,fe2/ContinuumLocal.hh,fe2,public
 reconstruction/PersistentLocalStateOps.hh,fe2/detail/StateOps.hh,fe2,detail
 reconstruction/SectionOperatorValidationNorm.hh,fe2/GapScales.hh,fe2,public
 reconstruction/SectionProfile.hh,io/vtk/Outline.hh,io,public
-reconstruction/StructuralFieldReconstruction.hh,io/vtk/Recovery.hh,io,public
+reconstruction/StructuralFieldReconstruction.hh,io/vtk/Reduction.hh,io,public
 reconstruction/SubModelEvolver.hh,-,-,delete
 reconstruction/SubModelSolver.hh,fe2/SolveReport.hh,fe2,public
 utils/Benchmark.hh,util/Timer.hh,util,public
@@ -283,9 +283,9 @@ validation/ReducedRCColumnReferenceSpec.hh,rc/ColumnSpec.hh,rc,merge
 validation/ReducedRCManagedLocalModelReplay.hh,-,-,leaves
 validation/ReducedRCManagedXfemLocalModelAdapter.hh,fe2/XfemPatch.hh,fe2,public
 validation/SeismicFE2LocalModelVariant.hh,fe2/LocalVariant.hh,fe2,public
-xfem/CohesiveCrackLaw.hh,xfem/CohesiveLaw.hh,xfem,public
+xfem/CohesiveCrackLaw.hh,xfem/cohesive_law.hh,xfem,public
 xfem/CrackKinematics.hh,xfem/jump.hh,xfem,public
-xfem/ShiftedHeavisideCohesiveKinematics.hh,xfem/Surface.hh,xfem,public
+xfem/ShiftedHeavisideCohesiveKinematics.hh,xfem/surface.hh,xfem,public
 xfem/ShiftedHeavisideCrackCrossingRebarElement.hh,xfem/RebarBridge.hh,xfem,public
 xfem/ShiftedHeavisideKinematicPolicy.hh,xfem/Formulation.hh,xfem,public
 xfem/ShiftedHeavisideRebarCoupling.hh,xfem/RebarTie.hh,xfem,public

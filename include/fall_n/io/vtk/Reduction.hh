@@ -39,11 +39,11 @@ namespace fall_n::io::vtk {
 /// resultants are in the local axes of the element frame; positions and displacement are in
 /// global components.
 ///
-/// \tparam StateT      generalized strain type of the section law (mat::BeamStrain or
+/// \tparam Strain      generalized strain type of the section law (mat::BeamStrain or
 ///                     mat::ShellStrain)
-/// \tparam ResultantT  resultant type of the section law (mat::BeamResultants or
+/// \tparam Resultant  resultant type of the section law (mat::BeamResultants or
 ///                     mat::ShellResultants)
-template <typename StateT, typename ResultantT>
+template <typename Strain, typename Resultant>
 struct SectionSample {
     /// Position x₀ of the integration point on the reference axis or mid-surface, global
     /// components [L].
@@ -56,10 +56,10 @@ struct SectionSample {
     Eigen::Matrix3d frame              = Eigen::Matrix3d::Identity();
     /// Generalized strain B(ξ_g) u_loc of the section in the local axes, in section order
     /// [-, 1/L].
-    StateT          strain{};
+    Strain          strain{};
     /// Resultants of the section law at that strain with its committed internal variables, in
     /// the local axes and in section order: [F, F·L] for a beam, per unit length for a shell.
-    ResultantT      resultants{};
+    Resultant      resultants{};
     /// Elastic properties of the section and the state of its fibers.
     mat::SectionSnapshot section{};
     /// Index g of the integration point in the integration rule of the element.
@@ -148,32 +148,32 @@ struct ShellPoint {
     double          stress_yz{detail::missing()};  ///< shear stress τ_yz = G γ_yz [F/L²]
 };
 
-/// Recovery of the point fields of element type ElementT for export.
+/// Recovery of the point fields of element type ElementType for export.
 ///
 /// Declared only: the specializations below cover elem::Beam in 3D, elem::TimoshenkoBeam and
 /// elem::Shell, and an element type without one cannot be exported. Each
 /// provides the aliases element_type, strain_type, resultants_type, dofs_type and sample_type
 /// and the static functions to_global, local_state and sample; the beams add section_point
 /// (elem::TimoshenkoBeam also fiber_point) and the shells thickness_point and
-/// reconstruct_thickness_point_at_material_site.
+/// sample_thickness.
 ///
-/// \tparam ElementT  element type
-template <typename ElementT>
+/// \tparam ElementType  element type
+template <typename ElementType>
 struct Reduction;
 
 /// Recovery for the two-node 3D beam elem::Beam.
 ///
-/// \tparam BeamPolicy  section law space of the beam (a mat::BeamSpace)
+/// \tparam Space  section law space of the beam (a mat::BeamSpace)
 /// \tparam KinematicPolicy  kinematic policy of the beam (kin::beam::SmallRotation or
 ///                          kin::beam::Corotational)
-template <typename BeamPolicy, typename KinematicPolicy>
-struct Reduction<elem::Beam<BeamPolicy, 3, KinematicPolicy>> {
+template <typename Space, typename KinematicPolicy>
+struct Reduction<elem::Beam<Space, 3, KinematicPolicy>> {
     /// Element type.
-    using element_type      = elem::Beam<BeamPolicy, 3, KinematicPolicy>;
+    using element_type      = elem::Beam<Space, 3, KinematicPolicy>;
     /// Generalized strain of the section, (ε, κ_y, κ_z, γ_y, γ_z, θ').
-    using strain_type        = typename BeamPolicy::strain_type;
+    using strain_type        = typename Space::strain_type;
     /// Section resultants, (N, M_y, M_z, V_y, V_z, T).
-    using resultants_type    = typename BeamPolicy::stress_type;
+    using resultants_type    = typename Space::stress_type;
     /// Local DOFs u_loc of the element, (u_x, u_y, u_z, θ_x, θ_y, θ_z) per node [L, rad].
     using dofs_type   = Eigen::Vector<double, 12>;
     /// State of one integration point.
@@ -295,15 +295,15 @@ struct Reduction<elem::Beam<BeamPolicy, 3, KinematicPolicy>> {
 /// its N − 1 stations.
 ///
 /// \tparam N           number of nodes
-/// \tparam BeamPolicy  section law space of the beam (a mat::BeamSpace)
-template <std::size_t N, typename BeamPolicy>
-struct Reduction<elem::TimoshenkoBeam<N, BeamPolicy>> {
+/// \tparam Space  section law space of the beam (a mat::BeamSpace)
+template <std::size_t N, typename Space>
+struct Reduction<elem::TimoshenkoBeam<N, Space>> {
     /// Element type.
-    using element_type      = elem::TimoshenkoBeam<N, BeamPolicy>;
+    using element_type      = elem::TimoshenkoBeam<N, Space>;
     /// Generalized strain of the section, (ε, κ_y, κ_z, γ_y, γ_z, θ').
-    using strain_type        = typename BeamPolicy::strain_type;
+    using strain_type        = typename Space::strain_type;
     /// Section resultants, (N, M_y, M_z, V_y, V_z, T).
-    using resultants_type    = typename BeamPolicy::stress_type;
+    using resultants_type    = typename Space::stress_type;
     /// Local DOFs u_loc of the element, (u_x, u_y, u_z, θ_x, θ_y, θ_z) per node [L, rad].
     using dofs_type   = Eigen::Vector<double, 6 * N>;
     /// State of one station.
@@ -443,20 +443,20 @@ struct Reduction<elem::TimoshenkoBeam<N, BeamPolicy>> {
 /// corotational.
 ///
 /// \tparam NNodes           number of nodes (4, 9 or 16)
-/// \tparam ShellPolicy      section law space of the shell (a mat::ShellSpace)
+/// \tparam Space      section law space of the shell (a mat::ShellSpace)
 /// \tparam MITCPolicy       assumed-strain interpolation of the transverse shear
 /// \tparam KinematicPolicy  kinematic policy of the shell
-template <std::size_t NNodes, typename ShellPolicy, typename MITCPolicy,
+template <std::size_t NNodes, typename Space, typename MITCPolicy,
           typename KinematicPolicy>
 struct Reduction<
-    elem::Shell<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy>>
+    elem::Shell<NNodes, Space, MITCPolicy, KinematicPolicy>>
 {
     /// Element type.
-    using element_type      = elem::Shell<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy>;
+    using element_type      = elem::Shell<NNodes, Space, MITCPolicy, KinematicPolicy>;
     /// Generalized strain of the shell, (ε₁₁, ε₂₂, γ₁₂, κ₁₁, κ₂₂, κ₁₂, γ₁₃, γ₂₃).
-    using strain_type        = typename ShellPolicy::strain_type;
+    using strain_type        = typename Space::strain_type;
     /// Shell resultants per unit length, (N₁₁, N₂₂, N₁₂, M₁₁, M₂₂, M₁₂, Q₁, Q₂).
-    using resultants_type    = typename ShellPolicy::stress_type;
+    using resultants_type    = typename Space::stress_type;
     /// Local DOFs u_loc of the element, (u_x, u_y, u_z, θ_x, θ_y, θ_z) per node [L, rad].
     using dofs_type   = Eigen::Vector<double, 6 * NNodes>;
     /// State of one integration point.
@@ -576,7 +576,7 @@ struct Reduction<
     /// thickness_point at the natural coordinates of the integration point of site.
     ///
     /// \param thickness_factor  fraction ζ of the thickness, −½ bottom face, ½ top face [-]
-    static ShellPoint reconstruct_thickness_point_at_material_site(
+    static ShellPoint sample_thickness(
         const element_type& element,
         const dofs_type& u_loc,
         const sample_type& site,

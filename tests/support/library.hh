@@ -138,7 +138,7 @@
 #include <fall_n/bc/Accelerogram.hh>
 
 #include <fall_n/io/vtk/Outline.hh>
-#include <fall_n/io/vtk/Recovery.hh>
+#include <fall_n/io/vtk/Reduction.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/fe2/SolveReport.hh>
 #include <fall_n/fe2/ContinuumLocal.hh>

@@ -44,12 +44,12 @@
 #include <fall_n/rc/reinforced_box.hh>
 #include <fall_n/gauss/Family.hh>
 #include <fall_n/io/vtk/CurveWriter.hh>
-#include <fall_n/io/vtk/Legend.hh>
+#include <fall_n/io/vtk/legend.hh>
 #include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/fe2/LocalKind.hh>
-#include <fall_n/io/vtk/OutputOptions.hh>
+#include <fall_n/io/vtk/output_options.hh>
 #include <fall_n/fe2/SolveReport.hh>
-#include <fall_n/xfem/Surface.hh>
+#include <fall_n/xfem/surface.hh>
 #include <fall_n/xfem/Continuum.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 
@@ -177,7 +177,7 @@ std::vector<Line> schema_lines()
     out.push_back({"option_prefix", "fe2.local",
                    std::string(fall_n::solve::local_options_prefix)});
 
-    out.push_back({"schema", "csv.curve", std::string(fall_n::io::vtk::curve_csv_schema_id)});
+    out.push_back({"schema", "csv.curve", std::string(fall_n::io::vtk::curve_csv_schema)});
     out.push_back({"schema", "csv.fiber", std::string(fall_n::io::fiber_schema)});
     out.push_back({"schema", "csv.recorder", std::string(fall_n::io::recorder_schema)});
     out.push_back({"schema", "vtk.curve", std::string(fall_n::io::vtk::curve_schema_id)});
@@ -254,9 +254,9 @@ TEST_CASE("every label table converts both ways without aliases")
     CHECK(util::to_string(static_cast<fall_n::fe2::StopReason>(99)) == "unknown");
     CHECK(util::code_of(static_cast<fall_n::fe2::StopReason>(99)) == -1);
     // Parsers accept the labels and nothing else.
-    CHECK(fall_n::io::vtk::parse_local_vtk_output_profile("padded") ==
+    CHECK(fall_n::io::vtk::parse_output_level("padded") ==
           fall_n::io::vtk::OutputLevel::padded);
-    CHECK_THROWS_KIND(static_cast<void>(fall_n::io::vtk::parse_local_vtk_output_profile("publication")),
+    CHECK_THROWS_KIND(static_cast<void>(fall_n::io::vtk::parse_output_level("publication")),
                       fall_n::ErrorKind::input);
 }
 
