@@ -337,7 +337,7 @@ TEST_CASE("repeated parent elements keep distinct local site ids") {
         Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero(),
         Eigen::Vector3d(0.0, 0.002, 0.0), Eigen::Vector3d::Zero());
     fixed_site.local_site_index = 7;
-    fixed_site.site_z_over_l = 0.05;
+    fixed_site.z_over_l = 0.05;
     coord.add(std::move(fixed_site));
 
     auto loaded_site = make_beam_kinematics(
@@ -345,7 +345,7 @@ TEST_CASE("repeated parent elements keep distinct local site ids") {
         Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero(),
         Eigen::Vector3d(0.0, 0.002, 0.0), Eigen::Vector3d::Zero());
     loaded_site.local_site_index = 8;
-    loaded_site.site_z_over_l = 0.95;
+    loaded_site.z_over_l = 0.95;
     coord.add(std::move(loaded_site));
 
     fall_n::fe2::LocalSpec spec{0.3, 0.3, 1, 1, 2};
@@ -357,8 +357,8 @@ TEST_CASE("repeated parent elements keep distinct local site ids") {
     CHECK(coord.domains()[1].element_id == 42);
     CHECK(coord.domains()[0].output_id() == 7);
     CHECK(coord.domains()[1].output_id() == 8);
-    CHECK(std::abs(coord.domains()[0].site_z_over_l - 0.05) < tol);
-    CHECK(std::abs(coord.domains()[1].site_z_over_l - 0.95) < tol);
+    CHECK(std::abs(coord.domains()[0].z_over_l - 0.05) < tol);
+    CHECK(std::abs(coord.domains()[1].z_over_l - 0.95) < tol);
 }
 
 

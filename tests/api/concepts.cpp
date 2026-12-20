@@ -310,10 +310,10 @@ static_assert(!fe2::PlaneCounting<const ContinuumLocal>);
 static_assert(!fe2::PlaneTracking<const ContinuumLocal>);
 static_assert(fe2::TrialCrackReporting<const ContinuumLocal>);
 static_assert(!fe2::TrialCrackReporting<const fe2::XfemLocal>);
-static_assert(!fe2::VtkRootSettable<ContinuumLocal>);
-static_assert(fe2::VtkSettable<ContinuumLocal>);
-static_assert(fe2::VtkSettable<fe2::XfemLocal>);
-static_assert(!fe2::VtkSettable<Bare>);
+static_assert(!fall_n::fe2::OutputRootSettable<ContinuumLocal>);
+static_assert(fall_n::fe2::OutputSettable<ContinuumLocal>);
+static_assert(fall_n::fe2::OutputSettable<fe2::XfemLocal>);
+static_assert(!fall_n::fe2::OutputSettable<Bare>);
 
 TEST_CASE("the capability concepts hold at compile time") {
     // The checks of this unit are the static assertions above; reaching here means they hold.

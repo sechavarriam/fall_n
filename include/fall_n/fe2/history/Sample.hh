@@ -362,19 +362,19 @@ struct Comparison {
 
 /// Serializes the internal state of a law with a type tag.
 ///
-/// \tparam StateT  internal-variable type, models mat::Serializable
+/// \tparam State  internal-variable type, models mat::Serializable
 /// \param state  state to serialize
 /// \param tag    type tag stored with the bytes
 /// \return the tagged bytes; the bytes are empty when mat::serialize writes nothing
-template <typename StateT>
+template <typename State>
 [[nodiscard]] StateBytes pack(
-    const StateT& state,
+    const State& state,
     std::string_view tag)
-requires mat::Serializable<StateT>
+requires mat::Serializable<State>
 {
     StateBytes blob;
     blob.tag = std::string(tag);
-    blob.bytes.resize(mat::serialized_size<StateT>());
+    blob.bytes.resize(mat::serialized_size<State>());
     const auto written = mat::serialize(
         state, std::span<std::byte>(blob.bytes.data(), blob.bytes.size()), tag);
     if (written == 0) {
@@ -385,18 +385,18 @@ requires mat::Serializable<StateT>
 
 /// Restores an internal state from tagged bytes.
 ///
-/// \tparam StateT  internal-variable type, models mat::Serializable
+/// \tparam State  internal-variable type, models mat::Serializable
 /// \param blob          tagged bytes from pack
 /// \param state         state to overwrite; unchanged on failure
 /// \param expected_tag  tag that the bytes must carry
 /// \return true on success; false when the tag differs, the bytes are empty or
 ///         mat::deserialize rejects them
-template <typename StateT>
+template <typename State>
 [[nodiscard]] bool restore(
     const StateBytes& blob,
-    StateT& state,
+    State& state,
     std::string_view expected_tag)
-requires mat::Serializable<StateT>
+requires mat::Serializable<State>
 {
     if (blob.tag != expected_tag || blob.bytes.empty()) {
         return false;
@@ -487,7 +487,7 @@ make_section(
 
 /// Sample of a uniaxial law, (ε, σ), with its serialized internal state.
 ///
-/// \tparam StateT  internal-variable type, models mat::Serializable
+/// \tparam State  internal-variable type, models mat::Serializable
 /// \param key            location of the point
 /// \param strain         strain ε [-]
 /// \param stress         stress σ [F/L²]
@@ -496,16 +496,16 @@ make_section(
 /// \param pseudo_time    pseudo-time of the analysis [-]
 /// \param physical_time  physical time [T]
 /// \return a committed sample with Measure::uniaxial and the packed state
-template <typename StateT>
+template <typename State>
 [[nodiscard]] Sample make_uniaxial(
     Key key,
     double strain,
     double stress,
-    const StateT& state,
+    const State& state,
     std::string_view state_tag,
     double pseudo_time = 0.0,
     double physical_time = 0.0)
-requires mat::Serializable<StateT>
+requires mat::Serializable<State>
 {
     auto sample = make_uniaxial(
         key, strain, stress, pseudo_time, physical_time);

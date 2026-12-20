@@ -35,7 +35,7 @@ struct BeamEnds {
     std::size_t local_site_index{std::numeric_limits<std::size_t>::max()};
     /// Position of the site along the beam as the fraction z/L of its length [-]; NaN when not
     /// set. The coordinator copies it to LocalDomain and does not read it.
-    double site_z_over_l{std::numeric_limits<double>::quiet_NaN()};
+    double z_over_l{std::numeric_limits<double>::quiet_NaN()};
 
     SectionKinematics face_a;   ///< kinematics of end section A, at ξ = −1 of the beam
     SectionKinematics face_b;   ///< kinematics of end section B, at ξ = +1 of the beam
@@ -57,8 +57,8 @@ struct LocalDomain {
     std::size_t element_id{0};  ///< index of the macro beam element [-]
     /// Index of the coupling site [-], copied from BeamEnds::local_site_index.
     std::size_t local_site_index{std::numeric_limits<std::size_t>::max()};
-    /// Position of the site along the beam, z/L [-], copied from BeamEnds::site_z_over_l.
-    double site_z_over_l{std::numeric_limits<double>::quiet_NaN()};
+    /// Position of the site along the beam, z/L [-], copied from BeamEnds::z_over_l.
+    double z_over_l{std::numeric_limits<double>::quiet_NaN()};
     /// Domain of the box: the host hexahedra, then the bar cells when bars were requested.
     Domain<3>     domain;
     mesh::BoxGrid grid{};  ///< grid of the host box
@@ -214,7 +214,7 @@ public:
             LocalDomain sub;
             sub.element_id = ek.element_id;
             sub.local_site_index = ek.local_site_index;
-            sub.site_z_over_l = ek.site_z_over_l;
+            sub.z_over_l = ek.z_over_l;
             sub.face_a = ek.face_a;
             sub.face_b = ek.face_b;
 

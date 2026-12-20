@@ -55,7 +55,7 @@ TEST_CASE("VTK output directories are named by site and parent element")
     const auto vtk_root = fall_n::test::out_dir("fe2.xfem_local");
 
     fall_n::fe2::XfemLocal indexed{42, patch, options};
-    indexed.set_vtk_root(vtk_root);
+    indexed.set_output_root(vtk_root);
     CHECK(std::filesystem::exists(
         vtk_root / "site_00004_element_00042"));
 
@@ -65,7 +65,7 @@ TEST_CASE("VTK output directories are named by site and parent element")
     zero_site_patch.inferred_crack = true;
     fall_n::fe2::XfemLocal zero_site{
         42, zero_site_patch, options};
-    zero_site.set_vtk_root(vtk_root);
+    zero_site.set_output_root(vtk_root);
     CHECK(std::filesystem::exists(
         vtk_root / "site_00000_element_00042"));
 }
@@ -136,10 +136,10 @@ TEST_CASE("evolver solves, reports a section response and restores checkpoints")
 
     fall_n::fe2::SectionKinematics kin_a{};
     fall_n::fe2::SectionKinematics kin_b{};
-    kin_a.E = kin_b.E = options.concrete_elastic_modulus_mpa;
+    kin_a.E = kin_b.E = options.elastic_modulus;
     kin_a.nu = kin_b.nu = options.nu;
     kin_a.G = kin_b.G =
-        options.concrete_elastic_modulus_mpa /
+        options.elastic_modulus /
         (2.0 * (1.0 + options.nu));
     kin_a.kappa_y = 0.0010;
     kin_b.kappa_y = 0.0040;

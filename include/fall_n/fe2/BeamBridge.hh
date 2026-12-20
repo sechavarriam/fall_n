@@ -40,33 +40,33 @@ namespace fall_n::fe2 {
 /// fe2::BeamBridge<FrameModel, elem::Beam<mat::Timoshenko3D, 3>> frame_bridge{frame};
 /// \endcode
 ///
-/// \tparam MacroModelT   model with elements() and displacement() (Vec of the model DOFs):
-///                       a Model of BeamElementT, built from (domain, material) like any
+/// \tparam ModelType   model with elements() and displacement() (Vec of the model DOFs):
+///                       a Model of Beam, built from (domain, material) like any
 ///                       other model, or a model of type-erased elements with as<T>(), such
 ///                       as FrameModel
-/// \tparam BeamElementT  beam element that models BeamInterpolable and provides num_points(),
+/// \tparam Beam  beam element that models BeamInterpolable and provides num_points(),
 ///                       xi(gp), local_dofs(Vec), point_resultants, override_tangent,
-///                       override_forces and clear_overrides; MacroModelT::element_type by
+///                       override_forces and clear_overrides; ModelType::element_type by
 ///                       default, which fits a model that stores its beams by value
-template <typename MacroModelT,
-          typename BeamElementT = typename MacroModelT::element_type>
+template <typename ModelType,
+          typename Beam = typename ModelType::element_type>
 class BeamBridge {
     /// Macro model; not owned, never null.
-    MacroModelT* model_{nullptr};
+    ModelType* model_{nullptr};
 
-    /// Element element_id of the model as a BeamElementT: the element itself when the model
-    /// stores BeamElementT, its downcast through as<BeamElementT>() otherwise.
+    /// Element element_id of the model as a Beam: the element itself when the model
+    /// stores Beam, its downcast through as<Beam>() otherwise.
     ///
     /// \param element_id  index of the element in model().elements()
     /// \return the beam element
     /// \pre element_id < number of elements (not checked)
-    /// \throws fall_n::Error of kind usage when a type-erased element does not hold a BeamElementT
-    [[nodiscard]] BeamElementT& beam_at(std::size_t element_id) const {
+    /// \throws fall_n::Error of kind usage when a type-erased element does not hold a Beam
+    [[nodiscard]] Beam& beam_at(std::size_t element_id) const {
         auto& element = model_->elements()[element_id];
-        if constexpr (std::same_as<std::remove_cvref_t<decltype(element)>, BeamElementT>) {
+        if constexpr (std::same_as<std::remove_cvref_t<decltype(element)>, Beam>) {
             return element;
         } else {
-            auto* beam = element.template as<BeamElementT>();
+            auto* beam = element.template as<Beam>();
             if (!beam) {
                 throw Error{ErrorKind::usage,
                     "fall_n::fe2::BeamBridge: requested element is not a compatible beam"};
@@ -79,10 +79,10 @@ public:
     /// Bridge on a macro model.
     ///
     /// \param model  macro model, not owned; must outlive the bridge
-    explicit BeamBridge(MacroModelT& model) : model_{&model} {}
+    explicit BeamBridge(ModelType& model) : model_{&model} {}
 
     /// Macro model of the bridge.
-    [[nodiscard]] MacroModelT& model() const noexcept { return *model_; }
+    [[nodiscard]] ModelType& model() const noexcept { return *model_; }
 
     /// Coupling site at the section point of an element nearest to a station.
     ///
@@ -124,7 +124,7 @@ public:
     /// face_a is the state at ξ = −1 and face_b at ξ = +1 (sample_section); point_a and point_b
     /// are the reference positions of the ends [L]; up is the local y axis in global components,
     /// row 1 of R, the reference direction with which mesh::BoxSpec::along places the block.
-    /// local_site_index and site_z_over_l keep their defaults.
+    /// local_site_index and z_over_l keep their defaults.
     ///
     /// \param element_id  index of the beam element
     /// \return the end states of the element

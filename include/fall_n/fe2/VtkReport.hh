@@ -1,7 +1,7 @@
 #pragma once
 
 /// \file
-/// fall_n::fe2::VtkReport, the value that the write_vtk member of every FE² local model returns
+/// fall_n::fe2::VtkReport, the value that the write_output member of every FE² local model returns
 /// (ContinuumLocal, XfemPatch, XfemLocal and LocalVariant): whether one VTK snapshot of the local
 /// model was written, the paths of its files and the crack counts at that snapshot. It lives in
 /// its own header so that every local model can name it without including the others.
@@ -38,7 +38,7 @@ struct VtkReport {
     std::string rebar_tubes_path{};
     /// Reinforcing bars as tube surfaces at the current coordinates (.vtu); written only when the
     /// placement asks for both configurations.
-    std::string current_rebar_tubes_path{};
+    std::string current_tubes_path{};
     /// Number of crack records of the local model at the snapshot, one per cracked point [-].
     std::size_t num_cracks{0};
     /// Number of visible crack records [-]. No local model sets it, so it stays 0.

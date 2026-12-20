@@ -167,10 +167,10 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     CHECK(rc_result.E_eff < unr_result.E_eff * 2.0);
 
     fe2::SubModelSolver explicit_alpha_solver(30.0);
-    fe2::EmbeddedLinePenaltyCouplingConfig explicit_alpha_cfg;
-    explicit_alpha_cfg.mode = fe2::EmbeddedLinePenaltyMode::ExplicitAlpha;
+    fe2::PenaltyOptions explicit_alpha_cfg;
+    explicit_alpha_cfg.mode = fe2::PenaltyMode::explicit_alpha;
     explicit_alpha_cfg.alpha_penalty = 1.0e4 * 4700.0 * std::sqrt(30.0);
-    explicit_alpha_solver.set_embedded_line_coupling_config(explicit_alpha_cfg);
+    explicit_alpha_solver.set_penalty(explicit_alpha_cfg);
 
     auto rc_result_explicit_alpha = explicit_alpha_solver.solve_reinforced(
         rc_sub, steel, reinforced.bar_range, rebar_areas, spec.num_cells_z);

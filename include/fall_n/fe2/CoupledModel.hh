@@ -43,22 +43,22 @@ concept ProfileBridge = requires(B& bridge, std::span<const double> stations) {
 /// extract_profile(element_id, stations) is used when the bridge has it (ProfileBridge).
 /// fe2::BeamBridge provides all five.
 ///
-/// \tparam MacroBridgeT  bridge to the macro model with the members above; held by value
-/// \tparam LocalModelT   local model type; models fe2::LocalModel
-template <typename MacroBridgeT, LocalModel LocalModelT>
+/// \tparam Bridge  bridge to the macro model with the members above; held by value
+/// \tparam Local   local model type; models fe2::LocalModel
+template <typename Bridge, LocalModel Local>
 class CoupledModel {
-    MacroBridgeT macro_bridge_;                 ///< bridge to the macro model, owned
+    Bridge macro_bridge_;                 ///< bridge to the macro model, owned
     std::vector<Site> sites_{};                 ///< coupling site of every local model
-    std::vector<LocalModelT>  local_models_{};  ///< local models, owned, in site order
+    std::vector<Local>  local_models_{};  ///< local models, owned, in site order
 
 public:
-    using bridge_type = MacroBridgeT;  ///< type of the bridge to the macro model
-    using local_type  = LocalModelT;   ///< type of the local models
+    using bridge_type = Bridge;  ///< type of the bridge to the macro model
+    using local_type  = Local;   ///< type of the local models
 
     /// Coupled model with no site.
     ///
     /// \param macro_bridge  bridge to the macro model, moved in
-    explicit CoupledModel(MacroBridgeT macro_bridge)
+    explicit CoupledModel(Bridge macro_bridge)
         : macro_bridge_{std::move(macro_bridge)} {}
 
     /// Coupled model with one site per entry of locals, in the order of locals.
@@ -74,8 +74,8 @@ public:
     ///
     /// \param macro_bridge  bridge to the macro model, moved in
     /// \param locals        site and local model of every coupling site, moved in
-    CoupledModel(MacroBridgeT macro_bridge,
-                 std::vector<std::pair<Site, LocalModelT>> locals)
+    CoupledModel(Bridge macro_bridge,
+                 std::vector<std::pair<Site, Local>> locals)
         : macro_bridge_{std::move(macro_bridge)}
     {
         sites_.reserve(locals.size());
@@ -90,7 +90,7 @@ public:
     /// \param site   section integration point of the macro beam, moved in
     /// \param model  local model of the site, moved in
     /// \post num_sites() is one larger (not checked)
-    void add(Site site, LocalModelT model)
+    void add(Site site, Local model)
     {
         sites_.push_back(std::move(site));
         local_models_.push_back(std::move(model));

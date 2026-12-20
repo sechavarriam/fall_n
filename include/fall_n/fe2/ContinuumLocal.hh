@@ -122,17 +122,15 @@ struct Materials {
 /// options() and replaced through set_options. The object is movable (nothrow) and not copyable;
 /// it owns its PETSc objects.
 ///
-/// \tparam KinematicPolicyT  kinematic formulation of the concrete cells, a model of
+/// \tparam KinematicPolicy  kinematic formulation of the concrete cells, a model of
 ///                           kin::Formulation (kin::SmallStrain, kin::TotalLagrangian,
 ///                           kin::UpdatedLagrangian or kin::detail::Corotational); not checked
 ///                           here, elem::Continuum uses it
-template <typename KinematicPolicyT = kin::SmallStrain>
+template <typename KinematicPolicy = kin::SmallStrain>
 class ContinuumLocal {
 
     /// Material policy of the concrete cells: 3D solid, six Voigt components.
     using Policy = mat::Solid3D;
-    /// Kinematic formulation of the concrete cells.
-    using KinematicPolicy = KinematicPolicyT;
     /// Displacement DOFs per node.
     static constexpr std::size_t ndof = 3;
     /// Concrete cell element type.
@@ -209,9 +207,9 @@ class ContinuumLocal {
     /// synchronizes it.
     solve::CommitRule commit_rule_{solve::CommitRule::automatic};
 
-    /// Crack records of the last detailed collection (finish_step with VTK, or write_vtk).
+    /// Crack records of the last detailed collection (finish_step with VTK, or write_output).
     std::vector<mat::CrackRecord> latest_cracks_;
-    /// Crack summary of the last finish_step or write_vtk.
+    /// Crack summary of the last finish_step or write_output.
     mat::CrackReport crack_report_{};
     /// Crack summary after the last solve_step, converged or not.
     mat::CrackReport trial_cracks_{};
@@ -1188,10 +1186,10 @@ public:
         configure_writer_();
     }
 
-    /// Replaces the VTK options, ContinuumLocalOptions::vtk (VtkSettable).
+    /// Replaces the VTK options, ContinuumLocalOptions::vtk (OutputSettable).
     ///
     /// \param vtk  VTK output from the next write on
-    void set_vtk(const VtkOptions& vtk) noexcept
+    void set_output(const VtkOptions& vtk) noexcept
     {
         options_.vtk = vtk;
         configure_writer_();
@@ -1420,14 +1418,14 @@ public:
 
     /// Callback that receives the element container of the model, concrete cells first and then
     /// the truss bars, to inject macro material history (for example inject_material_state).
-    using StateTransferCallback =
+    using callback_type =
         std::function<void(typename MixedModel::container_type&)>;
 
     /// Registers the callback that the first solve_step calls once, after the model and the
     /// solver are built and before the first ramp.
     ///
     /// \param cb  callback; an empty one disables the transfer
-    void set_state_transfer(StateTransferCallback cb) {
+    void set_state_transfer(callback_type cb) {
         state_transfer_callback_ = std::move(cb);
     }
 
@@ -1612,7 +1610,7 @@ public:
     /// \param step  index that names the files
     /// \return status "written" with the paths of the files and the number of crack records, or
     ///         status "not_initialized" before the first solve_step
-    [[nodiscard]] fe2::VtkReport write_vtk(
+    [[nodiscard]] fe2::VtkReport write_output(
         double time,
         int step,
         double /*visual_scale*/ = 0.0)
@@ -1668,7 +1666,7 @@ public:
     /// Local domain of the block, mutable.
     [[nodiscard]] LocalDomain& domain() noexcept { return *sub_; }
     /// Crack records of the last detailed collection (a finish_step that wrote VTK, or
-    /// write_vtk), not filtered by opening; empty after a finish_step without VTK.
+    /// write_output), not filtered by opening; empty after a finish_step without VTK.
     [[nodiscard]] const std::vector<mat::CrackRecord>& cracks() const noexcept {
         return latest_cracks_;
     }
@@ -1677,8 +1675,8 @@ public:
         return last_solve_result_;
     }
 
-    /// Crack summary of the last finish_step or write_vtk, counting openings above the threshold.
-    [[nodiscard]] mat::CrackReport crack_summary() const noexcept {
+    /// Crack summary of the last finish_step or write_output, counting openings above the threshold.
+    [[nodiscard]] mat::CrackReport crack_report() const noexcept {
         return crack_report_;
     }
 
@@ -2301,7 +2299,7 @@ private:
                        ? static_cast<double>(substeps_done)
                              / static_cast<double>(N)
                        : 0.0);
-        result.rescue_from =
+        result.rescue_progress =
             adaptive_stats.rescue_start;
         result.substepped = substep_ == Substep::always;
         result.failed_index =
@@ -2486,7 +2484,7 @@ private:
         result.num_rescues =
             stats.total_rescues;
         result.progress = stats.achieved_fraction;
-        result.rescue_from =
+        result.rescue_progress =
             stats.rescue_start;
         result.substepped = true;
         result.failed_target = stats.last_target;

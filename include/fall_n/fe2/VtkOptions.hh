@@ -16,10 +16,10 @@ namespace fall_n::fe2 {
 /// The fields follow the order of use of a snapshot: whether one is written at the end of a
 /// step, which files it holds, which crack and quadrature-point arrays, in which configuration
 /// and with which axes. interval and axes are read by ContinuumLocal only; the XFEM patch writes
-/// on demand (write_vtk) and places its output through PatchSpec.
+/// on demand (write_output) and places its output through PatchSpec.
 struct VtkOptions {
     /// ContinuumLocal::finish_step writes a snapshot when its call count is a multiple of
-    /// interval [-]; a value ≤ 0 writes none, while write_vtk still writes on demand. 1 by
+    /// interval [-]; a value ≤ 0 writes none, while write_output still writes on demand. 1 by
     /// default.
     int interval{1};
     /// Files and arrays of a snapshot; io::vtk::OutputLevel::full by default.

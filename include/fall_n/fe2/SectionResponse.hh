@@ -4,7 +4,7 @@
 /// Data exchanged at an FE² coupling site and the reports of one coupled step: Site, SectionState
 /// (macro generalized strain and resultants), SectionResponse (the affine section law returned
 /// by a local model, with its diagnostics), SiteRecord and CouplingReport (staggered iteration),
-/// UpscalingReport, the enums that classify them with their label tables, and refresh_spectrum
+/// HomogenizedResponse, the enums that classify them with their label tables, and refresh_spectrum
 /// [FeyelChaboche2000_FE2, Geers2010_ComputationalHomogenizationTrends].
 
 #include <array>
@@ -1061,7 +1061,7 @@ static_assert(util::is_complete(labels(Regularizer{})));
 /// the resultants, and the strain at which they were sampled. The tangent is whatever the producer
 /// reports, which may be a diagonal secant s_i / ε̄_i or an elastic section stiffness rather than
 /// a consistent tangent; consistent tangents of the coupling travel in SectionResponse.
-struct UpscalingReport {
+struct HomogenizedResponse {
     /// Reference strain at which the response was sampled; may be empty.
     Eigen::VectorXd strain_ref{};
     /// Homogenized section resultants.

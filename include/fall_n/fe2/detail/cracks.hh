@@ -22,10 +22,10 @@ namespace fall_n::fe2 {
 /// An opening of these records is a crack strain [-], the unit of the material point snapshots,
 /// not a displacement jump.
 ///
-/// \tparam ModelT  model with dm(), prescribed(), domain() (cells(), node(id), num_cells()) and
+/// \tparam ModelType  model with dm(), prescribed(), domain() (cells(), node(id), num_cells()) and
 ///                 elements(), whose point_snapshots(Vec) return the material points in the
 ///                 order of the integration points of their cells
-template <typename ModelT>
+template <typename ModelType>
 class CrackReport {
     /// Position and displacement of one integration point of a continuum cell.
     struct GaussInfo {
@@ -57,7 +57,7 @@ public:
     /// \pre the elements of the model follow the order of domain().cells() and each returns
     ///      one snapshot per integration point (not checked)
     [[nodiscard]] static fe2::CrackSnapshot collect(
-        ModelT& model,
+        ModelType& model,
         const LocalDomain& sub,
         Vec displacement,
         double min_crack_opening,

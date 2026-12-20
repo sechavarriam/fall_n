@@ -314,7 +314,7 @@ public:
         /// Report of the last solve_step.
         SolveReport last_report{};
         /// Crack summary of the last solve.
-        mat::CrackReport last_crack_summary{};
+        mat::CrackReport last_crack_report{};
         /// Material-history ledger including the last solve.
         history::Ledger trial_history{};
         /// Material-history ledger at the last commit.
@@ -339,7 +339,7 @@ public:
         /// committed_history holds the last commit.
         bool has_commit_history{false};
         /// committed_control holds a control vector.
-        bool has_committed_control{false};
+        bool has_commit_control{false};
         /// Who commits the trial state of a converged solve_step.
         solve::CommitRule commit_rule{solve::CommitRule::automatic};
         /// Finished macro steps (finish_step calls) [-].
@@ -455,19 +455,19 @@ public:
         return last_transition_;
     }
 
-    /// Replaces the VTK options of the patch, XfemPatchOptions::vtk (VtkSettable); they are kept
+    /// Replaces the VTK options of the patch, XfemPatchOptions::vtk (OutputSettable); they are kept
     /// for a patch built later.
     ///
     /// \param vtk  files and arrays of the next writes; interval and axes are not read
-    void set_vtk(const VtkOptions& vtk) noexcept
+    void set_output(const VtkOptions& vtk) noexcept
     {
         options_.vtk = vtk;
         if (adapter_) {
-            adapter_->set_vtk(vtk);
+            adapter_->set_output(vtk);
         }
     }
 
-    /// Options of the patch, given to the constructor, with the VTK options of the last set_vtk.
+    /// Options of the patch, given to the constructor, with the VTK options of the last set_output.
     [[nodiscard]] const XfemPatchOptions& options() const noexcept
     {
         return options_;
@@ -654,7 +654,7 @@ public:
         if (response.status == ResponseStatus::not_ready) {
             response = make_response_(
                 adapter_ ? adapter_->response()
-                         : UpscalingReport{});
+                         : HomogenizedResponse{});
         }
         response.requested = tangent_mode_;
 
@@ -784,7 +784,7 @@ public:
             .committed_response = committed_response_,
             .last_step = last_step_,
             .last_report = last_result_,
-            .last_crack_summary = last_crack_report_,
+            .last_crack_report = last_crack_report_,
             .trial_history = trial_history_,
             .committed_history = committed_history_,
             .adapter =
@@ -801,7 +801,7 @@ public:
             .has_trial_history = has_trial_history_,
             .has_commit_history =
                 has_commit_history_,
-            .has_committed_control = has_commit_control_,
+            .has_commit_control = has_commit_control_,
             .commit_rule = commit_rule_,
             .num_steps = step_count_};
     }
@@ -826,7 +826,7 @@ public:
         last_response_ = checkpoint.last_response;
         last_step_ = checkpoint.last_step;
         last_result_ = checkpoint.last_report;
-        last_crack_report_ = checkpoint.last_crack_summary;
+        last_crack_report_ = checkpoint.last_crack_report;
         trial_history_ = checkpoint.trial_history;
         committed_history_ = checkpoint.committed_history;
         committed_control_ = checkpoint.committed_control;
@@ -837,14 +837,14 @@ public:
         has_trial_history_ = checkpoint.has_trial_history;
         has_commit_history_ =
             checkpoint.has_commit_history;
-        has_commit_control_ = checkpoint.has_committed_control;
+        has_commit_control_ = checkpoint.has_commit_control;
         commit_rule_ = checkpoint.commit_rule;
         step_count_ = checkpoint.num_steps;
         if (checkpoint.adapter.has_value()) {
             if (!adapter_) {
                 adapter_.emplace(options_);
             }
-            adapter_->set_vtk(options_.vtk);
+            adapter_->set_output(options_.vtk);
             adapter_->set_plane_activation(PlaneActivation::on_demand);
             adapter_->restore(*checkpoint.adapter);
             adapter_->set_plane_activation(PlaneActivation::on_demand);
@@ -875,7 +875,7 @@ public:
 
     /// Crack summary of the last solve (see solve_step for the summary built when the patch
     /// reports no crack).
-    [[nodiscard]] mat::CrackReport crack_summary() const noexcept
+    [[nodiscard]] mat::CrackReport crack_report() const noexcept
     {
         return last_crack_report_;
     }
@@ -993,7 +993,7 @@ public:
     ///
     /// \param output_root  output root directory
     /// \throws std::filesystem::filesystem_error when the folder cannot be created
-    void set_vtk_root(const std::filesystem::path& output_root)
+    void set_output_root(const std::filesystem::path& output_root)
     {
         vtk_output_dir_ =
             output_root /
@@ -1015,7 +1015,7 @@ public:
     /// Writes one VTK snapshot of the patch, registers its files in the collections and
     /// rewrites the .pvd files.
     ///
-    /// Builds the patch if needed. Before set_vtk_root the status is
+    /// Builds the patch if needed. Before set_output_root the status is
     /// "managed_xfem_vtk_output_not_configured"; when the patch cannot be built it is
     /// "managed_xfem_model_not_initialized". The step count does not change.
     ///
@@ -1024,7 +1024,7 @@ public:
     /// \param min_abs_crack_opening  a crack record is visible when its opening exceeds this
     ///                               value [L]
     /// \return the report of the snapshot (ReducedRCManagedXfemLocalVTKSnapshot is VtkReport)
-    [[nodiscard]] ReducedRCManagedXfemLocalVTKSnapshot write_vtk(
+    [[nodiscard]] ReducedRCManagedXfemLocalVTKSnapshot write_output(
         double time,
         int step_count,
         double min_abs_crack_opening = 0.0)
@@ -1039,7 +1039,7 @@ public:
             return snapshot;
         }
 
-        snapshot = adapter_->write_vtk(
+        snapshot = adapter_->write_output(
             vtk_output_dir_,
             time,
             step_count,
@@ -1064,10 +1064,10 @@ public:
             if (pvd_rebar_ && !snapshot.rebar_path.empty()) {
                 pvd_rebar_->add(time, snapshot.rebar_path);
             }
-            if (pvd_rebar_ && !snapshot.current_rebar_tubes_path.empty()) {
+            if (pvd_rebar_ && !snapshot.current_tubes_path.empty()) {
                 pvd_rebar_->add(
                     time,
-                    snapshot.current_rebar_tubes_path);
+                    snapshot.current_tubes_path);
             }
             if (pvd_rebar_ && !snapshot.current_rebar_path.empty()) {
                 pvd_rebar_->add(
@@ -1426,7 +1426,7 @@ private:
     ///
     /// \param up  response of the patch
     [[nodiscard]] SectionResponse
-    make_response_(const UpscalingReport& up) const
+    make_response_(const HomogenizedResponse& up) const
     {
         SectionResponse response{};
         response.site.element_id = parent_element_id_;
@@ -1538,7 +1538,7 @@ private:
                                          double width,
                                          double height) const
     {
-        const double E = options_.concrete_elastic_modulus_mpa;
+        const double E = options_.elastic_modulus;
         const double nu = options_.nu;
         const double G = E / (2.0 * (1.0 + nu));
         const double area = width * height;
@@ -1601,7 +1601,7 @@ private:
     Transition last_transition_{};  ///< sub-step plan of the last solve
     int step_count_{0};                 ///< finished macro steps (finish_step calls) [-]
     bool has_commit_control_{false};  ///< committed_control_ holds a control vector
-    bool output_configured_{false};  ///< set_vtk_root has opened the collections
+    bool output_configured_{false};  ///< set_output_root has opened the collections
     std::filesystem::path vtk_output_dir_{};  ///< output folder of the site
     std::optional<io::vtk::PvdWriter> pvd_mesh_{};    ///< collection of the mesh files
     std::optional<io::vtk::PvdWriter> pvd_gauss_{};   ///< collection of the point files
@@ -1619,6 +1619,6 @@ static_assert(Sampling<const XfemLocal> && SampleCommitting<const XfemLocal>
               && Patched<const XfemLocal> && TransitionReporting<const XfemLocal>);
 static_assert(PlaneRecording<const XfemLocal> && VolumeWriting<const XfemLocal>
               && PlaneCounting<const XfemLocal> && PlaneTracking<const XfemLocal>);
-static_assert(VtkRootSettable<XfemLocal> && VtkSettable<XfemLocal>);
+static_assert(OutputRootSettable<XfemLocal> && OutputSettable<XfemLocal>);
 
 }  // namespace fall_n::fe2

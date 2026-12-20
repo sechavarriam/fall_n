@@ -108,18 +108,18 @@ struct SectionKinematics {
 /// whatever ξ, when its snapshot has beam data, and ν = E/(2G) − 1 when the section is not a
 /// fiber section and E, G > 0; otherwise they stay zero.
 ///
-/// \tparam BeamElementT  beam element, models BeamInterpolable
-/// \tparam LocalStateT   local DOF vector of the element
+/// \tparam Beam  beam element, models BeamInterpolable
+/// \tparam Dofs   local DOF vector of the element
 /// \param element  beam element
 /// \param u_loc    local DOFs of the element [L, rad]
 /// \param xi       natural coordinate ξ of the station [-], in [−1, 1]
 /// \return the state of the section at ξ
 /// \pre the generalized strain of the element has six components (3D) (not checked)
-template <typename BeamElementT, typename LocalStateT>
-    requires BeamInterpolable<BeamElementT, LocalStateT>
+template <typename Beam, typename Dofs>
+    requires BeamInterpolable<Beam, Dofs>
 SectionKinematics sample_section(
-    const BeamElementT& element,
-    const LocalStateT& u_loc,
+    const Beam& element,
+    const Dofs& u_loc,
     double xi)
 {
     SectionKinematics kin;
@@ -289,22 +289,22 @@ inline Eigen::Vector<double, 6> reconstruct_3d_strain(
 /// Known limitation: a two-dimensional section receives κ = κ_y while the point strain uses
 /// y κ_z.
 ///
-/// \tparam BeamPolicy  beam policy of the fiber section, with 6 or 3 strain components
+/// \tparam Space  beam policy of the fiber section, with 6 or 3 strain components
 /// \param kin      state of the section, with E and G
 /// \param section  fiber section of the station; its fiber histories do not change
 /// \param y        local y coordinate of the point [L]
 /// \param z        local z coordinate of the point [L]
 /// \return the stress [F/L²]
-template <typename BeamPolicy>
+template <typename Space>
 Eigen::Vector<double, 6> reconstruct_3d_stress(
     const SectionKinematics& kin,
-    const mat::FiberSection<BeamPolicy>& section,
+    const mat::FiberSection<Space>& section,
     double y, double z)
 {
     Eigen::Vector<double, 6> sig = Eigen::Vector<double, 6>::Zero();
 
     // Build the beam generalized strain vector for the FiberSection
-    using StrainT = typename mat::FiberSection<BeamPolicy>::strain_type;
+    using StrainT = typename mat::FiberSection<Space>::strain_type;
     StrainT beam_strain{};
 
     if constexpr (StrainT::num_components == 6) {
@@ -362,18 +362,18 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(
 /// of the downscaling: FaceWriter calls it with face_a and face_b and their cached face nodes,
 /// and interior planes use it with the kinematics of interior stations.
 ///
-/// \tparam DomainT  domain with num_nodes() and node(id).coord(d)
+/// \tparam DomainType  domain with num_nodes() and node(id).coord(d)
 /// \param kin                state of the section
 /// \param domain             continuum domain that owns the nodes
 /// \param boundary_node_ids  ids of the nodes in the domain [-]
 /// \return pairs (node id, displacement in global components [L]) in the order of the ids
 /// \throws fall_n::Error of kind usage when there are more ids than nodes in the domain, or an id
 ///         is negative or not below num_nodes()
-template <typename DomainT>
+template <typename DomainType>
 std::vector<std::pair<std::size_t, Eigen::Vector3d>>
 boundary_values(
     const SectionKinematics& kin,
-    const DomainT& domain,
+    const DomainType& domain,
     const std::vector<PetscInt>& boundary_node_ids)
 {
     const std::size_t num_nodes = domain.num_nodes();

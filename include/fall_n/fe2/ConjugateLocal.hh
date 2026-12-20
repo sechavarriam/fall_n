@@ -547,9 +547,9 @@ struct DualState {
     //  Incremental form.
     double committed_curvature{0.0};            ///< κ_c, last accepted curvature [1/L]
     double committed_moment{0.0};               ///< M_c, last accepted local moment [F·L]
-    double previous_committed_curvature{0.0};   ///< κ_cc, accepted curvature before κ_c [1/L]
+    double prior_curvature{0.0};   ///< κ_cc, accepted curvature before κ_c [1/L]
     int    num_commits{0};                 ///< accepted solves, counted up to 2
-    double incremental_stiffness{0.0}; ///< D_Δ in force, promoted on commit [F·L²]
+    double delta_stiffness{0.0}; ///< D_Δ in force, promoted on commit [F·L²]
     double moment_scale{0.0};          ///< largest |M_macro| handed down so far [F·L]
 };
 
@@ -799,10 +799,10 @@ private:
     [[nodiscard]] double
     predictor_stiffness_(double moment_increment) const noexcept
     {
-        double stiffness = dual_.incremental_stiffness;
+        double stiffness = dual_.delta_stiffness;
         if (dual_.num_commits >= 2) {
             const double last_increment = dual_.committed_curvature
-                - dual_.previous_committed_curvature;
+                - dual_.prior_curvature;
             if (moment_increment * last_increment < 0.0) {
                 stiffness = std::max(
                     stiffness, options_.bending_stiffness);
@@ -935,12 +935,12 @@ private:
             dual_.trial_curvature, moment, options_);
         //  Incremental bookkeeping, kept in both forms so the recorder can
         //  report it; only the incremental form reads it.
-        dual_.incremental_stiffness = bounded_increment(
+        dual_.delta_stiffness = bounded_increment(
             dual_.trial_curvature - dual_.committed_curvature,
             moment - dual_.committed_moment,
-            dual_.incremental_stiffness,
+            dual_.delta_stiffness,
             options_);
-        dual_.previous_committed_curvature = dual_.committed_curvature;
+        dual_.prior_curvature = dual_.committed_curvature;
         dual_.committed_curvature = dual_.trial_curvature;
         dual_.committed_moment = moment;
         dual_.num_commits = std::min(dual_.num_commits + 1, 2);
@@ -981,7 +981,7 @@ public:
         if (dual_mode_()) {
             dual_.secant_stiffness = bounded_secant(
                 0.0, 0.0, options_);
-            dual_.incremental_stiffness =
+            dual_.delta_stiffness =
                 bounded_increment(
                     0.0, 0.0, 0.0, options_);
         }
@@ -1022,7 +1022,7 @@ public:
     /// predictor). In Downscaling::kinematic the stored D̂, which stays 0.
     [[nodiscard]] double secant_stiffness() const noexcept
     {
-        return incremental_form_() ? dual_.incremental_stiffness
+        return incremental_form_() ? dual_.delta_stiffness
                                    : dual_.secant_stiffness;
     }
 
@@ -1113,12 +1113,12 @@ public:
     /// Forwards the finite-difference tangent options to the wrapped model. Present only if the
     /// wrapped model has set_fd_tangent.
     ///
-    /// \tparam SettingsT  options type accepted by the wrapped model's set_fd_tangent
+    /// \tparam Options  options type accepted by the wrapped model's set_fd_tangent
     ///                    (FdTangentOptions in the library's local models)
     /// \param settings    options, moved to the wrapped model
-    template <typename SettingsT>
-        requires FdTangentSettable<Inner, SettingsT>
-    void set_fd_tangent(SettingsT settings)
+    template <typename Options>
+        requires FdTangentSettable<Inner, Options>
+    void set_fd_tangent(Options settings)
     {
         inner_.set_fd_tangent(std::move(settings));
     }

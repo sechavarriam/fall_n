@@ -321,7 +321,7 @@ inline constexpr bool thread_safe_local<AffineLocal> = true;
 // AffineLocal models the generic requested-subscale protocol and the section local-model
 // protocol that fe2::Analysis drives.
 static_assert(
-    RequestedSubscaleModel<
+    GenericLocal<
         AffineLocal,
         SectionDrive,
         SectionRequest,

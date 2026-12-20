@@ -289,7 +289,7 @@ TEST_CASE("adaptive activation skips low-demand sites")
         {.coupling = fe2::Coupling::lagged,
          .relaxation = fe2::NoRelaxation{},
          .start_step = 1,
-         .runtime = {.adaptive_activation_enabled = true,
+         .runtime = {.adaptive_activation = true,
                      .activation_generalized_strain_norm = 0.50}});
 
     const bool ok = analysis.step();
@@ -322,8 +322,8 @@ TEST_CASE("seed reuse restores the last accepted local checkpoint")
         {.coupling = fe2::Coupling::lagged,
          .relaxation = fe2::NoRelaxation{},
          .start_step = 1,
-         .runtime = {.seed_state_reuse_enabled = true,
-                     .restore_seed_before_solve = true}});
+         .runtime = {.reuse_seeds = true,
+                     .restore_seeds = true}});
 
     // The first step saves one accepted local checkpoint.
     CHECK(analysis.step());
@@ -343,9 +343,9 @@ TEST_CASE("seed cache budget evicts the oldest inactive seed")
     runtime.resize(3);
     runtime.set_options(
         fall_n::fe2::RuntimeOptions{
-            .seed_state_reuse_enabled = true,
-            .restore_seed_before_solve = true,
-            .max_cached_seed_states = 2});
+            .reuse_seeds = true,
+            .restore_seeds = true,
+            .max_seeds = 2});
 
     std::array<RuntimeLocalModel, 3> locals{};
     for (std::size_t i = 0; i < locals.size(); ++i) {
@@ -389,9 +389,9 @@ TEST_CASE("adaptive activation uses deactivation hysteresis")
     runtime.resize(1);
     runtime.set_options(
         fall_n::fe2::RuntimeOptions{
-            .adaptive_activation_enabled = true,
-            .keep_active_once_triggered = false,
-            .deactivation_metric_threshold = 0.40,
+            .adaptive_activation = true,
+            .keep_active = false,
+            .deactivation_level = 0.40,
             .activation_generalized_strain_norm = 1.0});
 
     // Activates above the upper gate.

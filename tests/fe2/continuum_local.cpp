@@ -319,7 +319,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "tail rescue policy stays dormant on an easy fir
     // tail rescue metadata stays dormant when the base adaptive ramp already converges
     CHECK(solve.num_rescues == 0);
     // no tail rescue trigger fraction is reported on an easy ramp
-    CHECK(solve.rescue_from == 0.0);
+    CHECK(solve.rescue_progress == 0.0);
 }
 
 TEST_CASE_FIXTURE(QuietSolvers, "mode-specific homogenized responses")
@@ -494,7 +494,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "crack summary reports a missing damage scalar a
     const auto solve = ev.solve_step(0.0);
     const auto attempted = ev.trial_cracks();
     ev.finish_step(0.0);
-    const auto summary = ev.crack_summary();
+    const auto summary = ev.crack_report();
 
     // cracking reference case converges
     CHECK(solve.converged);

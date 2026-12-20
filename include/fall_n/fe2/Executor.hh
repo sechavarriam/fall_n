@@ -4,7 +4,7 @@
 /// Executors of the per-site work of a two-scale FE² step: SerialExecutor, which runs the sites
 /// in index order on the calling thread, and OpenMPExecutor, which runs them across an OpenMP
 /// team. Also thread_safe_local, the opt-in trait that fe2::Analysis requires before it runs
-/// local models with OpenMPExecutor, and CouplingCommunicators, the MPI communicators of the
+/// local models with OpenMPExecutor, and Communicators, the MPI communicators of the
 /// two scales.
 
 #include <cstddef>
@@ -17,11 +17,11 @@ namespace fall_n::fe2 {
 ///
 /// Plain data. fe2::Analysis and the executors of this file do not read it: every local model
 /// runs on the process that holds the macro model.
-struct CouplingCommunicators {
+struct Communicators {
     MPI_Comm macro_comm{MPI_COMM_WORLD};  ///< communicator of the macro model
     MPI_Comm micro_comm{MPI_COMM_WORLD};  ///< communicator of the local models
     /// True when the local models run in the memory of the process of the macro model.
-    bool     shared_memory_execution{true};
+    bool     shared_memory{true};
 };
 
 /// Opt-in trait: true when several instances of local model type L may solve concurrently.

@@ -122,8 +122,8 @@ enum class Seed {
 /// One-way and lagged steps test no exchange tolerance: converged means that the macro step and
 /// every local solve succeeded.
 ///
-/// Threads: the local solves of one pass run through ExecutorT. OpenMPExecutor is rejected at
-/// compile time unless thread_safe_local<LocalModelT> is true, because PETSc is not thread safe;
+/// Threads: the local solves of one pass run through ExecutionPolicy. OpenMPExecutor is rejected at
+/// compile time unless thread_safe_local<Local> is true, because PETSc is not thread safe;
 /// local models that build PETSc objects run with SerialExecutor. Another executor type is not
 /// checked.
 ///
@@ -136,35 +136,35 @@ enum class Seed {
 /// point, and the two scales are coupled by a staggered fixed point over whole macro steps, not
 /// by a local solve inside every macro Newton iteration.
 ///
-/// \tparam MacroSolverT  macro analysis engine; models solve::Checkpointable and
+/// \tparam Solver  macro analysis engine; models solve::Checkpointable and
 ///                       solve::TrialControllable. The mode is chosen at run time, so every
 ///                       analysis requires the trial-commit control that the two-way mode uses
 ///                       to leave its macro steps as trial states and commit them itself.
 ///                       time_step(), set_time_step(), converged_reason(), num_iter(),
 ///                       residual_norm() and set_notifications() are used when the
 ///                       engine has them. NonlinearAnalysis and DynamicAnalysis model it.
-/// \tparam MacroBridgeT  bridge to the macro model with the members that CoupledModel lists
-/// \tparam LocalModelT   local model; models fe2::LocalModel and has a nested checkpoint_type
-/// \tparam ExecutorT     executor whose for_each(count, fn) calls fn(i) once for every i in
+/// \tparam Bridge  bridge to the macro model with the members that CoupledModel lists
+/// \tparam Local   local model; models fe2::LocalModel and has a nested checkpoint_type
+/// \tparam ExecutionPolicy     executor whose for_each(count, fn) calls fn(i) once for every i in
 ///                       [0, count); SerialExecutor by default
-template <solve::Checkpointable MacroSolverT,
-          typename MacroBridgeT,
-          LocalModel LocalModelT,
-          typename ExecutorT = SerialExecutor>
-    requires solve::TrialControllable<MacroSolverT>
+template <solve::Checkpointable Solver,
+          typename Bridge,
+          LocalModel Local,
+          typename ExecutionPolicy = SerialExecutor>
+    requires solve::TrialControllable<Solver>
 class Analysis {
     // OpenMPExecutor only with local models declared thread safe (thread_safe_local).
-    static_assert(!std::is_same_v<std::remove_cvref_t<ExecutorT>, OpenMPExecutor>
-                      || thread_safe_local<std::remove_cvref_t<LocalModelT>>,
+    static_assert(!std::is_same_v<std::remove_cvref_t<ExecutionPolicy>, OpenMPExecutor>
+                      || thread_safe_local<std::remove_cvref_t<Local>>,
                   "OpenMPExecutor runs local models concurrently and PETSc is not thread "
                   "safe: use SerialExecutor, or set thread_safe_local<L> = true for a local "
                   "model that makes no PETSc calls");
 
-    using model_type = CoupledModel<MacroBridgeT, LocalModelT>;  ///< bridge, sites and local models
+    using model_type = CoupledModel<Bridge, Local>;  ///< bridge, sites and local models
     /// Checkpoint of the macro solver.
-    using MacroCheckpoint = typename std::remove_cvref_t<MacroSolverT>::checkpoint_type;
+    using MacroCheckpoint = typename std::remove_cvref_t<Solver>::checkpoint_type;
     /// Checkpoint of one local model.
-    using LocalCheckpoint = typename std::remove_cvref_t<LocalModelT>::checkpoint_type;
+    using LocalCheckpoint = typename std::remove_cvref_t<Local>::checkpoint_type;
 
 public:
     /// Options of the analysis.
@@ -188,8 +188,8 @@ public:
 
 private:
     model_type model_;                          ///< bridge, sites and local models, owned
-    MacroSolverT* macro_solver_{nullptr};   ///< macro solver, not owned; outlives the analysis
-    ExecutorT executor_{};                  ///< executor of the per-site local solves
+    Solver* macro_solver_{nullptr};   ///< macro solver, not owned; outlives the analysis
+    ExecutionPolicy executor_{};                  ///< executor of the per-site local solves
 
     /// Options in force, normalized at construction (detail::normalize).
     AnalysisOptions options_{};
@@ -236,7 +236,7 @@ private:
     /// of the unit system. Kept across restores of the same analysis object.
     std::vector<std::optional<StrainScale>> tangent_scales_{};
     /// Per-site runtime services: adaptive activation, seed checkpoints, solve counts and timings.
-    detail::Runtime<LocalModelT> local_runtime_{};
+    detail::Runtime<Local> local_runtime_{};
 
     /// Relative force jump between two responses, ‖f_a − f_b‖ / max(1, ‖f_a‖, ‖f_b‖) [-].
     ///
@@ -606,15 +606,15 @@ private:
     /// solve into the report, each one when the macro solver has it.
     void record_macro_solve_()
     {
-        if constexpr (ReasonReporting<MacroSolverT>) {
+        if constexpr (ReasonReporting<Solver>) {
             last_report_.macro_solver_reason =
                 static_cast<int>(macro_solver_->converged_reason());
         }
-        if constexpr (IterationReporting<MacroSolverT>) {
+        if constexpr (IterationReporting<Solver>) {
             last_report_.macro_solver_iterations =
                 static_cast<int>(macro_solver_->num_iter());
         }
-        if constexpr (ResidualReporting<MacroSolverT>) {
+        if constexpr (ResidualReporting<Solver>) {
             last_report_.macro_solver_function_norm =
                 macro_solver_->residual_norm();
         }
@@ -626,7 +626,7 @@ private:
     {
         last_report_.attempted_state_valid = true;
         last_report_.attempted_macro_time = macro_solver_->time();
-        if constexpr (StepCounting<MacroSolverT>) {
+        if constexpr (StepCounting<Solver>) {
             last_report_.attempted_macro_step = macro_solver_->num_steps();
         }
     }
@@ -889,7 +889,7 @@ private:
         macro_solver_->set_commit_rule(
             enabled ? solve::CommitRule::manual : solve::CommitRule::automatic);
 
-        if constexpr (Silenceable<MacroSolverT>) {
+        if constexpr (Silenceable<Solver>) {
             macro_solver_->set_notifications(
                 enabled ? solve::Notification::off : solve::Notification::on);
         }
@@ -976,13 +976,13 @@ private:
 
     /// Passes the tangent mode and the finite-difference settings to a local model, each one
     /// when the local model has set_tangent_mode or set_fd_tangent.
-    void configure_tangent_(LocalModelT& local_model) const
+    void configure_tangent_(Local& local_model) const
     {
-        if constexpr (TangentSelectable<LocalModelT>) {
+        if constexpr (TangentSelectable<Local>) {
             local_model.set_tangent_mode(
                 options_.tangent.mode);
         }
-        if constexpr (FdTangentSettable<LocalModelT>) {
+        if constexpr (FdTangentSettable<Local>) {
             local_model.set_fd_tangent(
                 options_.tangent.fd);
         }
@@ -999,12 +999,12 @@ private:
     ///
     /// \param local_model  local model of the site
     /// \param site_index   index of the site [-]
-    void drive_local_(LocalModelT& local_model,
+    void drive_local_(Local& local_model,
                                         std::size_t site_index)
     {
         const auto element_id = model_.site(site_index).element_id;
 
-        if constexpr (LayerDriven<LocalModelT> && ProfileBridge<MacroBridgeT>)
+        if constexpr (LayerDriven<Local> && ProfileBridge<Bridge>)
         {
             if (local_model.has_layers()) {
                 const auto stations = local_model.stations();
@@ -1028,7 +1028,7 @@ private:
     /// step Δt [T].
     [[nodiscard]] bool has_step_control_() const
     {
-        if constexpr (solve::StepSizeControllable<MacroSolverT>) {
+        if constexpr (solve::StepSizeControllable<Solver>) {
             return true;
         } else {
             return false;
@@ -1039,7 +1039,7 @@ private:
     /// solve::StepSizeReadable.
     [[nodiscard]] double macro_increment_() const
     {
-        if constexpr (solve::StepSizeReadable<MacroSolverT>) {
+        if constexpr (solve::StepSizeReadable<Solver>) {
             return macro_solver_->time_step();
         } else {
             return 0.0;
@@ -1056,7 +1056,7 @@ private:
         if (!(increment > 0.0)) {
             return;
         }
-        if constexpr (solve::StepSizeSettable<MacroSolverT>) {
+        if constexpr (solve::StepSizeSettable<Solver>) {
             macro_solver_->set_time_step(increment);
         }
     }
@@ -1122,7 +1122,7 @@ private:
                 configure_tangent_(local_model);
 
                 drive_local_(local_model, i);
-                if constexpr (MacroAware<LocalModelT>) {
+                if constexpr (MacroAware<Local>) {
                     local_model.set_macro_state(macro_state);
                 }
 
@@ -1632,7 +1632,7 @@ private:
         const double start_time = macro_solver_->time();
         double trial_increment = 0.0;
         bool has_increment = false;
-        if constexpr (solve::StepSizeReadable<MacroSolverT>) {
+        if constexpr (solve::StepSizeReadable<Solver>) {
             trial_increment = macro_solver_->time_step();
             has_increment = trial_increment > 0.0;
         }
@@ -1679,7 +1679,7 @@ private:
                                           candidate,
                                       double cut_increment) -> bool {
                 macro_solver_->restore(macro_checkpoint);
-                if constexpr (solve::StepSizeSettable<MacroSolverT>) {
+                if constexpr (solve::StepSizeSettable<Solver>) {
                     if (cut_increment > 0.0) {
                         macro_solver_->set_time_step(cut_increment);
                     }
@@ -1687,7 +1687,7 @@ private:
                 inject_or_clear_(candidate);
                 const auto macro_t0 = std::chrono::steady_clock::now();
                 bool ok = false;
-                if constexpr (solve::StepSizeControllable<MacroSolverT>) {
+                if constexpr (solve::StepSizeControllable<Solver>) {
                     if (cut_increment > 0.0
                         && target_time > start_time)
                     {
@@ -1830,7 +1830,7 @@ private:
                     configure_tangent_(local_model);
 
                     drive_local_(local_model, i);
-                    if constexpr (MacroAware<LocalModelT>) {
+                    if constexpr (MacroAware<Local>) {
                         local_model.set_macro_state(macro_state);
                     }
 
@@ -2156,7 +2156,7 @@ private:
             const auto attempt_hybrid_macro = [&]() -> bool {
                 const auto macro_t0 = std::chrono::steady_clock::now();
                 bool ok = false;
-                if constexpr (solve::StepSizeControllable<MacroSolverT>) {
+                if constexpr (solve::StepSizeControllable<Solver>) {
                     if (trial_increment > 0.0) {
                         macro_solver_->set_time_step(
                             trial_increment);
@@ -2425,10 +2425,10 @@ public:
     /// \param options       options of the coupling; AnalysisOptions{} by default
     /// \param executor      executor of the local solves
     Analysis(
-        MacroSolverT& macro_solver,
+        Solver& macro_solver,
         model_type model,
         const AnalysisOptions& options = {},
-        ExecutorT executor = {})
+        ExecutionPolicy executor = {})
         : model_{std::move(model)}
         , macro_solver_{&macro_solver}
         , executor_{std::move(executor)}
@@ -2494,14 +2494,14 @@ public:
 
     /// Per-site runtime services, read-only: activation, seed checkpoints, solve counts and
     /// timings.
-    [[nodiscard]] const detail::Runtime<LocalModelT>&
+    [[nodiscard]] const detail::Runtime<Local>&
     local_subproblem_runtime() const noexcept
     {
         return local_runtime_;
     }
 
     /// Per-site runtime services: activation, seed checkpoints, solve counts and timings.
-    [[nodiscard]] detail::Runtime<LocalModelT>&
+    [[nodiscard]] detail::Runtime<Local>&
     local_subproblem_runtime() noexcept
     {
         return local_runtime_;
@@ -2652,19 +2652,19 @@ public:
 
 /// Deduces the macro solver, the bridge and the local model of an Analysis from its macro solver
 /// and its coupled model; the executor is SerialExecutor.
-template <class MacroSolverT, class MacroBridgeT, class LocalModelT>
-Analysis(MacroSolverT&, CoupledModel<MacroBridgeT, LocalModelT>)
-    -> Analysis<MacroSolverT, MacroBridgeT, LocalModelT>;
+template <class Solver, class Bridge, class Local>
+Analysis(Solver&, CoupledModel<Bridge, Local>)
+    -> Analysis<Solver, Bridge, Local>;
 
 /// Deduces the macro solver, the bridge and the local model of an Analysis built with options;
 /// the executor is SerialExecutor.
-template <class MacroSolverT, class MacroBridgeT, class LocalModelT>
-Analysis(MacroSolverT&, CoupledModel<MacroBridgeT, LocalModelT>, AnalysisOptions)
-    -> Analysis<MacroSolverT, MacroBridgeT, LocalModelT>;
+template <class Solver, class Bridge, class Local>
+Analysis(Solver&, CoupledModel<Bridge, Local>, AnalysisOptions)
+    -> Analysis<Solver, Bridge, Local>;
 
 /// Deduces the four parameters of an Analysis built with options and an executor.
-template <class MacroSolverT, class MacroBridgeT, class LocalModelT, class ExecutorT>
-Analysis(MacroSolverT&, CoupledModel<MacroBridgeT, LocalModelT>, AnalysisOptions, ExecutorT)
-    -> Analysis<MacroSolverT, MacroBridgeT, LocalModelT, ExecutorT>;
+template <class Solver, class Bridge, class Local, class ExecutionPolicy>
+Analysis(Solver&, CoupledModel<Bridge, Local>, AnalysisOptions, ExecutionPolicy)
+    -> Analysis<Solver, Bridge, Local, ExecutionPolicy>;
 
 }  // namespace fall_n::fe2

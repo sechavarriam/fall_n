@@ -57,7 +57,7 @@ namespace fall_n::fe2 {
 /// cracks. The observation_rebar_* members describe bars that only the VTK output draws: the
 /// patch mechanics carry no reinforcement.
 struct XfemPatchOptions {
-    /// How the patch turns its solution into a section response (UpscalingReport).
+    /// How the patch turns its solution into a section response (HomogenizedResponse).
     enum class PatchHomogenization {
         /// N, M_y and M_z from the internal forces at the top-face nodes, with diagonal secant
         /// stiffnesses s_i / ε̄_i, elastic where ε̄_i ≈ 0 (make_reaction_).
@@ -91,7 +91,7 @@ struct XfemPatchOptions {
 
     /// E, Young's modulus of the bulk concrete [F/L²]. It also sets the onset strain f_t / E of
     /// automatic crack planes and the elastic section stiffnesses.
-    double concrete_elastic_modulus_mpa{30000.0};
+    double elastic_modulus{30000.0};
     /// ν, Poisson's ratio of the bulk concrete [-].
     double nu{0.20};
     /// K_n, initial normal stiffness of the cohesive law [F/L³].
@@ -150,7 +150,7 @@ struct XfemPatchOptions {
     /// f_y, yield strength of the observation bars [F/L²], floored at 1; it only scales the
     /// yield_ratio array of the VTK output.
     double observation_rebar_yield_strength_mpa{420.0};
-    /// Files and arrays of write_vtk; VtkOptions{} by default. interval and axes are not read.
+    /// Files and arrays of write_output; VtkOptions{} by default. interval and axes are not read.
     VtkOptions vtk{};
 };
 
@@ -166,7 +166,7 @@ enum class PlaneActivation {
 
 namespace fall_n {
 
-/// Name in namespace fall_n of fe2::VtkReport, the report of XfemPatch::write_vtk.
+/// Name in namespace fall_n of fe2::VtkReport, the report of XfemPatch::write_output.
 using ReducedRCManagedXfemLocalVTKSnapshot = fe2::VtkReport;
 
 }  // namespace fall_n
@@ -255,9 +255,9 @@ public:
         /// Report of the last solve.
         PatchReport last_step{};
         /// Response of the last solve, without the peak-envelope filter.
-        UpscalingReport current_response{};
+        HomogenizedResponse current_response{};
         /// Response returned by response().
-        UpscalingReport last_response{};
+        HomogenizedResponse last_response{};
         /// Height of the first crack plane as a ratio z/L [-]; NaN before a build.
         double adjusted_crack_z{
             std::numeric_limits<double>::quiet_NaN()};
@@ -279,7 +279,7 @@ public:
         /// Whether apply_sample has set a pending boundary.
         bool has_pending_boundary{false};
         /// Whether a solve has converged since the last build.
-        bool has_accepted_boundary{false};
+        bool has_accepted{false};
         /// When automatic crack planes are activated.
         PlaneActivation plane_activation{PlaneActivation::after_solve};
         /// Whether the model was built.
@@ -374,7 +374,7 @@ public:
         checkpoint.num_initializations = num_initializations_;
         checkpoint.plane_records = plane_records_;
         checkpoint.has_pending_boundary = has_pending_;
-        checkpoint.has_accepted_boundary = has_accepted_;
+        checkpoint.has_accepted = has_accepted_;
         checkpoint.plane_activation =
             plane_activation_;
         checkpoint.initialized = initialized_;
@@ -414,7 +414,7 @@ public:
             // topology is rebuilt and the boundary written again; the element copies are not
             // used.
             (void)initialize(checkpoint.patch);
-            if (model_ && checkpoint.has_accepted_boundary) {
+            if (model_ && checkpoint.has_accepted) {
                 (void)apply_sample(
                     checkpoint.accepted_boundary);
             } else if (model_ && checkpoint.has_pending_boundary) {
@@ -450,7 +450,7 @@ public:
         num_initializations_ = checkpoint.num_initializations;
         plane_records_ = checkpoint.plane_records;
         has_pending_ = checkpoint.has_pending_boundary;
-        has_accepted_ = checkpoint.has_accepted_boundary;
+        has_accepted_ = checkpoint.has_accepted;
         plane_activation_ =
             checkpoint.plane_activation;
         initialized_ = checkpoint.initialized && model_ != nullptr;
@@ -468,10 +468,10 @@ public:
         options_.max_cuts = std::max(0, max_bisections);
     }
 
-    /// Replaces the VTK options of write_vtk, XfemPatchOptions::vtk.
+    /// Replaces the VTK options of write_output, XfemPatchOptions::vtk.
     ///
     /// \param vtk  files and arrays of the next writes
-    void set_vtk(const VtkOptions& vtk) noexcept
+    void set_output(const VtkOptions& vtk) noexcept
     {
         options_.vtk = vtk;
     }
@@ -552,8 +552,8 @@ public:
             patch.mesh_refinement_location_explicit
                 ? patch.mesh_refinement_location
                 : patch.bias_end;
-        current_response_ = UpscalingReport{};
-        last_response_ = UpscalingReport{};
+        current_response_ = HomogenizedResponse{};
+        last_response_ = HomogenizedResponse{};
         last_step_ = PatchReport{};
         num_initializations_ += 1;
 
@@ -577,7 +577,7 @@ public:
             grid_ = std::move(grid);
 
             mat::ElasticMaterial3D mat_site{
-                options_.concrete_elastic_modulus_mpa,
+                options_.elastic_modulus,
                 options_.nu};
             Material<mat::Solid3D> material{
                 mat_site,
@@ -837,13 +837,13 @@ public:
             step.elapsed_seconds =
                 std::chrono::duration<double>(t1 - t0).count();
             step.macro_work =
-                std::isfinite(sample.macro_work_increment_mn_mm)
-                    ? sample.macro_work_increment_mn_mm
+                std::isfinite(sample.work_increment)
+                    ? sample.work_increment
                     : 0.0;
             step.macro_damage =
-                std::clamp(sample.macro_damage_indicator, 0.0, 1.0);
+                std::clamp(sample.damage_indicator, 0.0, 1.0);
             step.macro_steel =
-                std::abs(sample.macro_steel_stress_mpa);
+                std::abs(sample.steel_stress);
 
             last_step_ = step;
             if (ok) {
@@ -892,7 +892,7 @@ public:
     /// \return the response of the last solve, or the one with the largest |M_y| so far when
     ///         XfemPatchOptions::peak_envelope is on: resultants [N, M_y, M_z] [F, F·L, F·L]
     ///         and a diagonal 3 × 3 stiffness ordered like them; empty before the first solve
-    [[nodiscard]] UpscalingReport response() const
+    [[nodiscard]] HomogenizedResponse response() const
     {
         return last_response_;
     }
@@ -901,7 +901,7 @@ public:
     /// response().
     ///
     /// Callers that trace the returned moment sample by sample read this one.
-    [[nodiscard]] const UpscalingReport&
+    [[nodiscard]] const HomogenizedResponse&
     sample_response() const noexcept
     {
         return current_response_;
@@ -1126,7 +1126,7 @@ public:
     /// \return the report: written = true with status "written"; otherwise written = false
     ///         and the status "managed_xfem_model_not_initialized" or the message of the caught
     ///         exception
-    [[nodiscard]] ReducedRCManagedXfemLocalVTKSnapshot write_vtk(
+    [[nodiscard]] ReducedRCManagedXfemLocalVTKSnapshot write_output(
         const std::filesystem::path& site_output_dir,
         double /*time*/,
         int step_count,
@@ -1153,7 +1153,7 @@ public:
                 prefix.string() + "_current_rebar.vtu";
             snapshot.rebar_tubes_path =
                 prefix.string() + "_rebar_tubes.vtu";
-            snapshot.current_rebar_tubes_path =
+            snapshot.current_tubes_path =
                 prefix.string() + "_current_rebar_tubes.vtu";
 
             io::vtk::ModelExporter exporter{*model_};
@@ -1251,7 +1251,7 @@ public:
                 }
             } else {
                 snapshot.current_rebar_path.clear();
-                snapshot.current_rebar_tubes_path.clear();
+                snapshot.current_tubes_path.clear();
             }
 
             write_bars_(
@@ -1268,7 +1268,7 @@ public:
                     true,
                     false);
                 write_bars_(
-                    snapshot.current_rebar_tubes_path,
+                    snapshot.current_tubes_path,
                     true,
                     true);
             }
@@ -2342,11 +2342,11 @@ private:
                 indices.push_back(dofs[c]);
                 values.push_back(static_cast<PetscScalar>(prior_values[c]));
             }
-            for (std::size_t new_plane = 0;
-                 new_plane < patch_.crack_planes.size();
-                 ++new_plane) {
+            for (std::size_t target_plane = 0;
+                 target_plane < patch_.crack_planes.size();
+                 ++target_plane) {
                 const auto prior_plane = plane_index_(
-                    prior_state.planes, patch_.crack_planes[new_plane].id);
+                    prior_state.planes, patch_.crack_planes[target_plane].id);
                 if (!prior_plane) {
                     continue;
                 }
@@ -2354,7 +2354,7 @@ private:
                     const std::size_t prior_component =
                         3 + (*prior_plane) * 3 + c;
                     const std::size_t target_component =
-                        3 + new_plane * 3 + c;
+                        3 + target_plane * 3 + c;
                     if (prior_component >= prior_values.size() ||
                         target_component >= dofs.size()) {
                         continue;
@@ -2488,7 +2488,7 @@ private:
         const double threshold =
             std::max(0.0, patch_.xfem_auto_plane_onset_multiplier) *
             options_.cohesive_tensile_strength_mpa /
-            std::max(options_.concrete_elastic_modulus_mpa, 1.0e-12);
+            std::max(options_.elastic_modulus, 1.0e-12);
         if (best.principal_strain < threshold) {
             return;
         }
@@ -2592,15 +2592,15 @@ private:
         target.tip_drift = 0.0;
         target.curvature_y = 0.0;
         target.curvature_z = 0.0;
-        target.imposed_rotation_y_rad = 0.0;
-        target.imposed_rotation_z_rad = 0.0;
+        target.rotation_y = 0.0;
+        target.rotation_z = 0.0;
         target.axial_strain = 0.0;
-        target.macro_moment_y_mn_m = 0.0;
-        target.macro_moment_z_mn_m = 0.0;
-        target.macro_base_shear_mn = 0.0;
-        target.macro_work_increment_mn_mm = 0.0;
+        target.moment_y = 0.0;
+        target.moment_z = 0.0;
+        target.base_shear = 0.0;
+        target.work_increment = 0.0;
         target.top_translation.setZero();
-        target.imposed_top_rotation_rad.setZero();
+        target.top_rotation.setZero();
         return target;
     }
 
@@ -2627,29 +2627,29 @@ private:
         out.tip_drift = lerp(a.tip_drift, b.tip_drift);
         out.curvature_y = lerp(a.curvature_y, b.curvature_y);
         out.curvature_z = lerp(a.curvature_z, b.curvature_z);
-        out.imposed_rotation_y_rad =
-            lerp(a.imposed_rotation_y_rad, b.imposed_rotation_y_rad);
-        out.imposed_rotation_z_rad =
-            lerp(a.imposed_rotation_z_rad, b.imposed_rotation_z_rad);
+        out.rotation_y =
+            lerp(a.rotation_y, b.rotation_y);
+        out.rotation_z =
+            lerp(a.rotation_z, b.rotation_z);
         out.axial_strain = lerp(a.axial_strain, b.axial_strain);
-        out.macro_moment_y_mn_m =
-            lerp(a.macro_moment_y_mn_m, b.macro_moment_y_mn_m);
-        out.macro_moment_z_mn_m =
-            lerp(a.macro_moment_z_mn_m, b.macro_moment_z_mn_m);
-        out.macro_base_shear_mn =
-            lerp(a.macro_base_shear_mn, b.macro_base_shear_mn);
-        out.macro_steel_stress_mpa =
-            lerp(a.macro_steel_stress_mpa, b.macro_steel_stress_mpa);
-        out.macro_damage_indicator =
-            lerp(a.macro_damage_indicator, b.macro_damage_indicator);
-        out.macro_work_increment_mn_mm =
-            lerp(a.macro_work_increment_mn_mm, b.macro_work_increment_mn_mm);
+        out.moment_y =
+            lerp(a.moment_y, b.moment_y);
+        out.moment_z =
+            lerp(a.moment_z, b.moment_z);
+        out.base_shear =
+            lerp(a.base_shear, b.base_shear);
+        out.steel_stress =
+            lerp(a.steel_stress, b.steel_stress);
+        out.damage_indicator =
+            lerp(a.damage_indicator, b.damage_indicator);
+        out.work_increment =
+            lerp(a.work_increment, b.work_increment);
         out.top_translation =
             (1.0 - q) * a.top_translation +
             q * b.top_translation;
-        out.imposed_top_rotation_rad =
-            (1.0 - q) * a.imposed_top_rotation_rad +
-            q * b.imposed_top_rotation_rad;
+        out.top_rotation =
+            (1.0 - q) * a.top_rotation +
+            q * b.top_rotation;
         return out;
     }
 
@@ -2659,7 +2659,7 @@ private:
     /// resultant_dual: the shear deformation of the patch under the macro shear V,
     ///     ū_x = V L / (k G A),   G = E / (2 (1 + ν)),   A = b h,   k = 5/6,
     /// with the shear correction factor k of a rectangular section [Timoshenko1921]; 0 when
-    /// k G A is not positive or not finite. V is SiteSample::macro_base_shear_mn, and its sign
+    /// k G A is not positive or not finite. V is SiteSample::base_shear, and its sign
     /// sets the direction of ū_x. A uniform curvature over the clamped patch would also
     /// translate the top face by κ L²/2; no mode adds that translation.
     ///
@@ -2681,7 +2681,7 @@ private:
                 const double b = patch_.width_m;
                 const double h = patch_.depth_m;
                 const double area = b * h;
-                const double E = options_.concrete_elastic_modulus_mpa;
+                const double E = options_.elastic_modulus;
                 const double nu = options_.nu;
                 const double G = E / (2.0 * (1.0 + nu));
                 constexpr double kappa_shear = 5.0 / 6.0;
@@ -2689,7 +2689,7 @@ private:
                 if (denom <= 0.0 || !std::isfinite(denom)) {
                     return 0.0;
                 }
-                return sample.macro_base_shear_mn *
+                return sample.base_shear *
                        patch_.length_m / denom;
             }
         }
@@ -2699,7 +2699,7 @@ private:
     /// Curvature κ_y imposed on the patch [1/L].
     ///
     /// sample.curvature_y, except in resultant_dual and bending_dual, where the macro moment
-    /// controls it: κ_y = M_y / K_y with M_y = SiteSample::macro_moment_y_mn_m. K_y is the
+    /// controls it: κ_y = M_y / K_y with M_y = SiteSample::moment_y. K_y is the
     /// absolute value of tangent(1, 1) of the last response (a secant M_y / κ_y for the
     /// reaction homogenization) clamped to [0.02, 25] E I_y, so that κ_y stays within 1/25 to
     /// 50 times the elastic curvature; E I_y when there is no valid response. It falls back to
@@ -2737,16 +2737,16 @@ private:
         }
 
         if (!(EI > 0.0) ||
-            !std::isfinite(sample.macro_moment_y_mn_m)) {
+            !std::isfinite(sample.moment_y)) {
             return sample.curvature_y;
         }
-        return sample.macro_moment_y_mn_m / EI;
+        return sample.moment_y / EI;
     }
 
     /// Curvature κ_z imposed on the patch [1/L].
     ///
     /// sample.curvature_z, except in resultant_dual, where κ_z = M_z / (E I_z) with
-    /// M_z = SiteSample::macro_moment_z_mn_m and the elastic stiffness, not a secant as for κ_y;
+    /// M_z = SiteSample::moment_z and the elastic stiffness, not a secant as for κ_y;
     /// it falls back to sample.curvature_z when E I_z is not positive or M_z is not finite.
     ///
     /// \param sample  sample of the boundary
@@ -2764,16 +2764,16 @@ private:
         const double EI =
             elastic_flexural_z_();
         if (!(EI > 0.0) ||
-            !std::isfinite(sample.macro_moment_z_mn_m)) {
+            !std::isfinite(sample.moment_z)) {
             return sample.curvature_z;
         }
-        return sample.macro_moment_z_mn_m / EI;
+        return sample.moment_z / EI;
     }
 
     /// Axial stiffness E A = E b h of the gross concrete section [F].
     [[nodiscard]] double elastic_axial_() const noexcept
     {
-        return options_.concrete_elastic_modulus_mpa *
+        return options_.elastic_modulus *
                patch_.width_m * patch_.depth_m;
     }
 
@@ -2784,7 +2784,7 @@ private:
     {
         const double b = patch_.width_m;
         const double h = patch_.depth_m;
-        return options_.concrete_elastic_modulus_mpa * h * b * b * b / 12.0;
+        return options_.elastic_modulus * h * b * b * b / 12.0;
     }
 
     /// Flexural stiffness E I_z = E b h³ / 12 of the gross section for κ_z, the curvature
@@ -2794,7 +2794,7 @@ private:
     {
         const double b = patch_.width_m;
         const double h = patch_.depth_m;
-        return options_.concrete_elastic_modulus_mpa * b * h * h * h / 12.0;
+        return options_.elastic_modulus * b * h * h * h / 12.0;
     }
 
     /// Secant stiffness s / ε̄ when |ε̄| > 10⁻¹⁴ and s is finite, else `reference_stiffness`.
@@ -2833,11 +2833,11 @@ private:
     /// \param sample  sample of the step
     /// \param step    report of the solve
     /// \return the response, resultants in [F, F·L, F·L]
-    [[nodiscard]] UpscalingReport make_reaction_(
+    [[nodiscard]] HomogenizedResponse make_reaction_(
         const SiteSample& sample,
         const PatchReport& step) const
     {
-        UpscalingReport out{};
+        HomogenizedResponse out{};
         out.strain_ref = Eigen::VectorXd::Zero(3);
         out.strain_ref[0] = sample.axial_strain;
         out.strain_ref[1] = imposed_curvature_y_(sample);
@@ -2922,11 +2922,11 @@ private:
     /// \param sample  sample of the step
     /// \param step    report of the solve
     /// \return the response, resultants in [F, F·L, F·L]
-    [[nodiscard]] UpscalingReport make_linearized_(
+    [[nodiscard]] HomogenizedResponse make_linearized_(
         const SiteSample& sample,
         const PatchReport& step) const
     {
-        UpscalingReport out{};
+        HomogenizedResponse out{};
         out.strain_ref = Eigen::VectorXd::Zero(3);
         out.strain_ref[0] = sample.axial_strain;
         out.strain_ref[1] = imposed_curvature_y_(sample);
@@ -2974,9 +2974,9 @@ private:
     /// Report of the last solve.
     PatchReport last_step_{};
     /// Response of the last solve; its stiffness sets the moment-controlled curvature.
-    UpscalingReport current_response_{};
+    HomogenizedResponse current_response_{};
     /// Response returned by response().
-    UpscalingReport last_response_{};
+    HomogenizedResponse last_response_{};
     /// Height of the first crack plane as a ratio z/L [-]; NaN before a build.
     double adjusted_crack_z_{
         std::numeric_limits<double>::quiet_NaN()};

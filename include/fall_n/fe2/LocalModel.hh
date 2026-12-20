@@ -22,7 +22,7 @@ namespace fall_n::fe2 {
 /// t.solve_step(time) solves at the macro pseudo-time `time`; the result type is free, and the
 /// coupling analysis reads a member `converged` when the result has one.
 template <typename T>
-concept StepSolvableSubscaleModel = requires(T& t, double pseudo_time)
+concept StepSolvable = requires(T& t, double pseudo_time)
 {
     { t.solve_step(pseudo_time) };
 };
@@ -39,7 +39,7 @@ concept StepSolvableSubscaleModel = requires(T& t, double pseudo_time)
 /// - checkpoint(): value copy of the whole state, of the nested type checkpoint_type.
 /// - restore(checkpoint): puts such a copy back.
 template <typename T>
-concept CheckpointableSubscaleModel = requires(
+concept Transactional = requires(
     T& t,
     solve::CommitRule commit_rule,
     double pseudo_time,
@@ -57,39 +57,39 @@ concept CheckpointableSubscaleModel = requires(
 /// A subscale model that names its host: t.element_id() is the index of the macro element that
 /// hosts its site.
 template <typename T>
-concept ObservableSubscaleModel = requires(const T& t)
+concept Hosted = requires(const T& t)
 {
     { t.element_id() } -> std::convertible_to<std::size_t>;
 };
 
-/// A subscale model that accepts driving data of type DrivingStateT through
+/// A subscale model that accepts driving data of type Drive through
 /// t.apply_driving_state(state), to be used by the next solve_step.
-template <typename T, typename DrivingStateT>
-concept DrivenSubscaleModel = requires(T& t, const DrivingStateT& driving_state)
+template <typename T, typename Drive>
+concept Driven = requires(T& t, const Drive& driving_state)
 {
     { t.apply_driving_state(driving_state) };
 };
 
-/// A subscale model that returns its effective operator for a request of type RequestT, through
+/// A subscale model that returns its effective operator for a request of type Request, through
 /// t.effective_operator(request).
-template <typename T, typename RequestT, typename EffectiveOperatorT>
-concept RequestedEffectiveOperatorProvider = requires(
-    T& t, const RequestT& request)
+template <typename T, typename Request, typename Operator>
+concept OperatorProvider = requires(
+    T& t, const Request& request)
 {
-    { t.effective_operator(request) } -> std::convertible_to<EffectiveOperatorT>;
+    { t.effective_operator(request) } -> std::convertible_to<Operator>;
 };
 
-/// Generic subscale model whose effective operator is returned for a request of type RequestT.
+/// Generic subscale model whose effective operator is returned for a request of type Request.
 template <typename T,
-          typename DrivingStateT,
-          typename RequestT,
-          typename EffectiveOperatorT>
-concept RequestedSubscaleModel =
-    StepSolvableSubscaleModel<T> &&
-    CheckpointableSubscaleModel<T> &&
-    ObservableSubscaleModel<T> &&
-    DrivenSubscaleModel<T, DrivingStateT> &&
-    RequestedEffectiveOperatorProvider<T, RequestT, EffectiveOperatorT>;
+          typename Drive,
+          typename Request,
+          typename Operator>
+concept GenericLocal =
+    StepSolvable<T> &&
+    Transactional<T> &&
+    Hosted<T> &&
+    Driven<T, Drive> &&
+    OperatorProvider<T, Request, Operator>;
 
 }  // namespace fall_n::fe2
 
@@ -130,7 +130,7 @@ struct SectionRequest {
 /// A section local model driven by the end-face kinematics: t.drive(face_a, face_b) stores them
 /// for the next solve_step.
 template <typename T>
-concept SectionDrivenSubscaleModel = requires(
+concept SectionDriven = requires(
     T& t,
     const SectionDrive& driving)
 {
@@ -143,7 +143,7 @@ concept SectionDrivenSubscaleModel = requires(
 /// the section resultants s, and t.response(width, height, h) both with their diagnostics as a
 /// SectionResponse, in the component order of SectionState.
 template <typename T>
-concept SectionEffectiveOperatorProvider = requires(
+concept ResponseProvider = requires(
     T& t,
     const SectionRequest& request)
 {
@@ -165,32 +165,32 @@ concept SectionEffectiveOperatorProvider = requires(
 /// through this concept.
 template <typename T>
 concept LocalModel =
-    StepSolvableSubscaleModel<T> &&
-    CheckpointableSubscaleModel<T> &&
-    ObservableSubscaleModel<T> &&
-    SectionDrivenSubscaleModel<T> &&
-    SectionEffectiveOperatorProvider<T>;
+    StepSolvable<T> &&
+    Transactional<T> &&
+    Hosted<T> &&
+    SectionDriven<T> &&
+    ResponseProvider<T>;
 
-/// Imposes `driving` on a section local model, as DrivenSubscaleModel does for generic models.
+/// Imposes `driving` on a section local model, as Driven does for generic models.
 ///
-/// \tparam T  model of SectionDrivenSubscaleModel
+/// \tparam T  model of SectionDriven
 /// \param model    local model to drive
 /// \param driving  end-face kinematics
-template <SectionDrivenSubscaleModel T>
+template <SectionDriven T>
 inline void apply_driving_state(
     T& model, const SectionDrive& driving)
 {
     model.drive(driving.face_a, driving.face_b);
 }
 
-/// Section response of a local model for `request`, as RequestedEffectiveOperatorProvider does
+/// Section response of a local model for `request`, as OperatorProvider does
 /// for generic models.
 ///
-/// \tparam T  model of SectionEffectiveOperatorProvider
+/// \tparam T  model of ResponseProvider
 /// \param model    local model to query
 /// \param request  section width, height and finite-difference step
 /// \return model.response(request.width, request.height, request.h)
-template <SectionEffectiveOperatorProvider T>
+template <ResponseProvider T>
 [[nodiscard]] inline SectionResponse
 effective_operator(
     T& model, const SectionRequest& request)
@@ -322,7 +322,7 @@ concept PlaneTracking = requires(L& model) { model.last_plane_id(); };
 
 /// Local model that summarizes the cracks of its current trial state through trial_cracks().
 ///
-/// fe2::LocalVariant forwards it, and the committed crack_summary() otherwise. ContinuumLocal
+/// fe2::LocalVariant forwards it, and the committed crack_report() otherwise. ContinuumLocal
 /// models it.
 ///
 /// \tparam L  local model type, const-qualified for a const model
@@ -330,24 +330,24 @@ template <typename L>
 concept TrialCrackReporting = requires(L& model) { model.trial_cracks(); };
 
 /// Local model whose VTK series is written under a root directory set through
-/// set_vtk_root(root).
+/// set_output_root(root).
 ///
 /// fe2::LocalVariant forwards it. XfemLocal models it.
 ///
 /// \tparam L  local model type
 template <typename L>
-concept VtkRootSettable = requires(L& model, const std::filesystem::path& root) {
-    model.set_vtk_root(root);
+concept OutputRootSettable = requires(L& model, const std::filesystem::path& root) {
+    model.set_output_root(root);
 };
 
-/// Local model whose VTK output follows a VtkOptions given through set_vtk(options).
+/// Local model whose VTK output follows a VtkOptions given through set_output(options).
 ///
 /// fe2::LocalVariant forwards it. ContinuumLocal and XfemLocal model it.
 ///
 /// \tparam L  local model type
 template <typename L>
-concept VtkSettable = requires(L& model, const VtkOptions& options) {
-    model.set_vtk(options);
+concept OutputSettable = requires(L& model, const VtkOptions& options) {
+    model.set_output(options);
 };
 
 }  // namespace fall_n::fe2

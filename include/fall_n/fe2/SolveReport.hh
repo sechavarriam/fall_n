@@ -144,7 +144,7 @@ struct SolveReport {
     /// Fraction of the step reached, in [0, 1] [-].
     double progress{0.0};
     /// Fraction of the step at which the tail rescue was triggered [-].
-    double rescue_from{0.0};
+    double rescue_progress{0.0};
     /// Adaptive substepping was active.
     bool substepped{false};
     /// Target fraction of the substep that failed; equals progress when the solve converged [-].
@@ -186,22 +186,22 @@ struct SolveReport {
 };
 
 /// How SubModelSolver chooses the penalty stiffness α that ties embedded bars to the concrete.
-enum class EmbeddedLinePenaltyMode {
+enum class PenaltyMode {
     /// α = stiffness_factor · E_c, with E_c = 4700 √f'c the secant modulus of normal-weight
     /// concrete of ACI 318 (f'c and E_c in MPa).
-    ReferenceConcreteHeuristic,
+    concrete_scaled,
     /// α = alpha_penalty.
-    ExplicitAlpha
+    explicit_alpha
 };
 
 /// Penalty tie between embedded bar nodes and their host concrete cells.
-struct EmbeddedLinePenaltyCouplingConfig {
+struct PenaltyOptions {
     /// How α is chosen.
-    EmbeddedLinePenaltyMode mode{
-        EmbeddedLinePenaltyMode::ReferenceConcreteHeuristic};
-    /// α for ExplicitAlpha: penalty stiffness per tied node [F/L].
+    PenaltyMode mode{
+        PenaltyMode::concrete_scaled};
+    /// α for explicit_alpha: penalty stiffness per tied node [F/L].
     double alpha_penalty{0.0};
-    /// Multiplier of E_c for ReferenceConcreteHeuristic; α takes the numerical value
+    /// Multiplier of E_c for concrete_scaled; α takes the numerical value
     /// stiffness_factor · E_c in the force and length units of the model [-].
     double stiffness_factor{1.0e4};
 };
@@ -240,7 +240,7 @@ class SubModelSolver {
     /// Prototype of the bar law; empty selects Menegotto–Pinto steel from RebarSteelConfig.
     std::optional<Material<mat::Uniaxial>> steel_{};
     /// Penalty tie of the embedded bars.
-    EmbeddedLinePenaltyCouplingConfig penalty_{};
+    PenaltyOptions penalty_{};
 
     /// Copy of the steel prototype, or Menegotto–Pinto steel built from `steel` without one.
     [[nodiscard]] Material<mat::Uniaxial>
@@ -253,11 +253,11 @@ class SubModelSolver {
                                        .R0 = steel.R0, .cR1 = steel.cR1, .cR2 = steel.cR2});
     }
 
-    /// Penalty stiffness α of the bar tie (EmbeddedLinePenaltyMode).
+    /// Penalty stiffness α of the bar tie (PenaltyMode).
     [[nodiscard]] double penalty_alpha_() const noexcept
     {
         if (penalty_.mode
-            == EmbeddedLinePenaltyMode::ExplicitAlpha)
+            == PenaltyMode::explicit_alpha)
         {
             return penalty_.alpha_penalty;
         }
@@ -290,8 +290,8 @@ public:
     {}
 
     /// Sets how the penalty tie of the embedded bars chooses α.
-    void set_embedded_line_coupling_config(
-        const EmbeddedLinePenaltyCouplingConfig& config) noexcept
+    void set_penalty(
+        const PenaltyOptions& config) noexcept
     {
         penalty_ = config;
     }
@@ -432,7 +432,7 @@ public:
     ///
     /// Host cells use the concrete law; bar cells become two-node trusses with the bar law and
     /// the area of their bar. When sub.rebar_embeddings is not empty the bar nodes are tied to
-    /// their host cells by a penalty of stiffness α (EmbeddedLinePenaltyCouplingConfig), except
+    /// their host cells by a penalty of stiffness α (PenaltyOptions), except
     /// the end nodes of every bar. After the solve the element internal forces (without the tie
     /// forces) are summed over the nodes of face B into the reaction R, and ū is the mean
     /// prescribed displacement of face B. With A = width · height and L the length of the grid,

@@ -244,7 +244,7 @@ TEST_CASE("a VTK group reaches the continuum local model as one value")
                                  .point_fields = fall_n::io::vtk::FieldSet::damage,
                                  .placement = fall_n::io::vtk::Placement::current,
                                  .volume_fields = false};
-    local.set_vtk(sparse);
+    local.set_output(sparse);
     CHECK(local.options().vtk == sparse);
 }
 

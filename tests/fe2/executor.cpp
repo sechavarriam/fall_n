@@ -52,8 +52,8 @@ TEST_CASE("OpenMP executor matches the serial schedule") {
 }
 
 TEST_CASE("coupling communicators have explicit defaults") {
-    fe2::CouplingCommunicators comms;
+    fall_n::fe2::Communicators comms;
     CHECK(comms.macro_comm == MPI_COMM_WORLD);
     CHECK(comms.micro_comm == MPI_COMM_WORLD);
-    CHECK(comms.shared_memory_execution);
+    CHECK(comms.shared_memory);
 }

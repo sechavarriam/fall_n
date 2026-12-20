@@ -351,30 +351,30 @@ struct SiteSample {
     double curvature_z{0.0};
     /// Rotation of the loaded face about the section y axis relative to the clamped face,
     /// θ_y = κ_y L [rad]. LocalVariant stores curvatures [1/L] here instead.
-    double imposed_rotation_y_rad{0.0};
+    double rotation_y{0.0};
     /// Rotation of the loaded face about the section z axis, θ_z = κ_z L [rad]. LocalVariant
     /// stores curvatures [1/L] here instead.
-    double imposed_rotation_z_rad{0.0};
+    double rotation_z{0.0};
     /// Axial strain ε₀ of the section [-].
     double axial_strain{0.0};
     /// Macro bending moment M_y at the site [F·L].
-    double macro_moment_y_mn_m{0.0};
+    double moment_y{0.0};
     /// Macro bending moment M_z at the site [F·L].
-    double macro_moment_z_mn_m{0.0};
+    double moment_z{0.0};
     /// Magnitude √(V_y² + V_z²) of the macro shear force at the site [F].
-    double macro_base_shear_mn{0.0};
+    double base_shear{0.0};
     /// Stress of the macro reinforcing steel at the site [F/L²].
-    double macro_steel_stress_mpa{0.0};
+    double steel_stress{0.0};
     /// Macro damage indicator of the site [-] in [0, 1].
-    double macro_damage_indicator{0.0};
+    double damage_indicator{0.0};
     /// Increment of macro work at the site in the step [F·L], in MN·mm as the name says.
-    double macro_work_increment_mn_mm{0.0};
+    double work_increment{0.0};
     /// Translation of the loaded face relative to the clamped face, patch frame [L]: x and y
     /// lateral, z axial.
     Eigen::Vector3d top_translation{Eigen::Vector3d::Zero()};
     /// Rotation vector of the loaded face relative to the clamped face, (0, θ_y, θ_z) in the
     /// patch frame [rad].
-    Eigen::Vector3d imposed_top_rotation_rad{Eigen::Vector3d::Zero()};
+    Eigen::Vector3d top_rotation{Eigen::Vector3d::Zero()};
 };
 
 /// Report of one solve of a patch for one boundary sample.
@@ -390,7 +390,7 @@ struct PatchReport {
     double elapsed_seconds{0.0};
     /// Norm of the final residual of the local solve, in the residual units of the patch model.
     double residual_norm{0.0};
-    /// Macro work increment of the sample [F·L] (SiteSample::macro_work_increment_mn_mm, 0 when
+    /// Macro work increment of the sample [F·L] (SiteSample::work_increment, 0 when
     /// not finite); NaN before the first solve.
     double macro_work{
         std::numeric_limits<double>::quiet_NaN()};
@@ -458,14 +458,14 @@ concept PatchModel =
         { adapter.solve_sample(sample) } ->
             std::same_as<fe2::PatchReport>;
         { adapter.response() } ->
-            std::same_as<fe2::UpscalingReport>;
+            std::same_as<HomogenizedResponse>;
     };
 
 /// Boundary sample of a patch from a macro sample of its site.
 ///
 /// Copies the site, the times, the station, the curvatures and the macro resultants, and sets
 ///   tip_drift = drift_mm / 1000, θ_y = κ_y L, θ_z = κ_z L,
-///   top_translation = (tip_drift, 0, ε₀ L), imposed_top_rotation_rad = (0, θ_y, θ_z),
+///   top_translation = (tip_drift, 0, ε₀ L), top_rotation = (0, θ_y, θ_z),
 /// with L = max(patch.length_m, 0). The loaded face moves in the patch x direction only and stays
 /// plane. The factor 1/1000 turns millimetres into metres, so the map assumes that the length
 /// unit of the patch is the metre.
@@ -491,27 +491,27 @@ make_site_sample(
     out.tip_drift = sample.drift_mm / 1000.0;
     out.curvature_y = sample.curvature_y;
     out.curvature_z = sample.curvature_z;
-    out.imposed_rotation_y_rad = sample.curvature_y *
+    out.rotation_y = sample.curvature_y *
         std::max(patch.length_m, 0.0);
-    out.imposed_rotation_z_rad = sample.curvature_z *
+    out.rotation_z = sample.curvature_z *
         std::max(patch.length_m, 0.0);
     out.axial_strain = axial_strain;
-    out.macro_moment_y_mn_m = sample.moment_y;
-    out.macro_moment_z_mn_m = sample.moment_z;
-    out.macro_base_shear_mn = sample.base_shear_mn;
-    out.macro_steel_stress_mpa = sample.steel_stress_mpa;
-    out.macro_damage_indicator = sample.damage_indicator;
-    out.macro_work_increment_mn_mm = sample.work_increment;
+    out.moment_y = sample.moment_y;
+    out.moment_z = sample.moment_z;
+    out.base_shear = sample.base_shear_mn;
+    out.steel_stress = sample.steel_stress_mpa;
+    out.damage_indicator = sample.damage_indicator;
+    out.work_increment = sample.work_increment;
 
     // One lateral direction and a plane loaded face. An adapter may read the same generalized
     // fields as an affine map over every boundary node instead.
     out.top_translation =
         Eigen::Vector3d{out.tip_drift, 0.0,
                         axial_strain * patch.length_m};
-    out.imposed_top_rotation_rad =
+    out.top_rotation =
         Eigen::Vector3d{0.0,
-                        out.imposed_rotation_y_rad,
-                        out.imposed_rotation_z_rad};
+                        out.rotation_y,
+                        out.rotation_z};
     return out;
 }
 

@@ -6015,3 +6015,85 @@ w13b-fe2a:204,W13b-fe2-1,member,work_increment_mn_mm,work_increment,class:Reduce
 w13b-fe2a:205,W13b-fe2-1,concept,ReducedRCManagedLocalModelAdapter,fall_n::fe2::PatchModel,fall_n,comments,"its requires-expression names initialize, which changes in this batch",yes
 w13b-fe2a:206,W13b-fe2-1,function,make_reduced_rc_managed_local_boundary_sample,fall_n::fe2::make_site_sample,fall_n,comments,,yes
 w13b-fe2b:112,W13b-fe2-1,member,initialize_managed_local_model,initialize,class:XfemPatch,comments,the requires-expression of fe2::PatchModel names it,yes
+w13b-fe2a:4,W13b-fe2-2,tparam,MacroSolverT,Solver,file:include/fall_n/fe2/Analysis.hh,code,matches the member macro_solver_; the MATCH of tests/CMakeLists.txt follows,yes
+w13b-fe2a:5.1,W13b-fe2-2,tparam,MacroBridgeT,Bridge,file:include/fall_n/fe2/Analysis.hh,code,CoupledModel names its member alias bridge_type,yes
+w13b-fe2a:5.2,W13b-fe2-2,tparam,MacroBridgeT,Bridge,file:include/fall_n/fe2/CoupledModel.hh,code,CoupledModel names its member alias bridge_type,yes
+w13b-fe2a:6.1,W13b-fe2-2,tparam,LocalModelT,Local,file:include/fall_n/fe2/Analysis.hh,code,the concept takes the name LocalModel,yes
+w13b-fe2a:6.2,W13b-fe2-2,tparam,LocalModelT,Local,file:include/fall_n/fe2/CoupledModel.hh,code,the concept takes the name LocalModel,yes
+w13b-fe2a:7,W13b-fe2-2,tparam,ExecutorT,ExecutionPolicy,file:include/fall_n/fe2/Analysis.hh,code,D24: the executor is a static strategy,yes
+w13b-fe2a:66,W13b-fe2-2,tparam,MacroModelT,ModelType,file:include/fall_n/fe2/BeamBridge.hh,code,root noun Model,yes
+w13b-fe2a:67.1,W13b-fe2-2,tparam,BeamElementT,Beam,file:include/fall_n/fe2/BeamBridge.hh,code,one role word,yes
+w13b-fe2a:67.2,W13b-fe2-2,tparam,BeamElementT,Beam,file:include/fall_n/fe2/SectionKinematics.hh,code,one role word,yes
+w13b-fe2a:69,W13b-fe2-2,member,previous_committed_curvature,prior_curvature,class:DualState,comments,vocabulary prior_x,yes
+w13b-fe2a:70,W13b-fe2-2,member,incremental_stiffness,delta_stiffness,class:DualState,comments,the doc writes it D_delta,yes
+w13b-fe2a:78,W13b-fe2-2,tparam,SettingsT,Options,file:include/fall_n/fe2/ConjugateLocal.hh,code,FdTangentSettable already calls its parameter Options,yes
+w13b-fe2a:80,W13b-fe2-2,tparam,KinematicPolicyT,KinematicPolicy,file:include/fall_n/fe2/ContinuumLocal.hh,code,D24; the private alias of the same name went first,yes
+w13b-fe2a:117.1,W13b-fe2-2,member,set_vtk,set_output,class:ContinuumLocal,comments,"the concept VtkSettable, now OutputSettable, names it",yes
+w13b-fe2a:117.2,W13b-fe2-2,member,set_vtk,set_output,class:LocalVariant,comments,"the concept VtkSettable, now OutputSettable, names it",yes
+w13b-fe2a:117.3,W13b-fe2-2,member,set_vtk,set_output,class:XfemLocal,comments,"the concept VtkSettable, now OutputSettable, names it",yes
+w13b-fe2a:117.4,W13b-fe2-2,member,set_vtk,set_output,class:XfemPatch,comments,"the concept VtkSettable, now OutputSettable, names it",yes
+w13b-fe2a:117+1,W13b-fe2-2,concept,VtkSettable,fall_n::fe2::OutputSettable,fall_n::fe2,comments,names set_output in its requires-expression; LocalVariant forwards through it,yes
+w13b-fe2a:118,W13b-fe2-2,member,StateTransferCallback,callback_type,class:ContinuumLocal,code,,yes
+w13b-fe2a:119.1,W13b-fe2-2,member,write_vtk,write_output,class:ContinuumLocal,comments,LocalVariant visits every alternative,yes
+w13b-fe2a:119.2,W13b-fe2-2,member,write_vtk,write_output,class:LocalVariant,comments,LocalVariant visits every alternative,yes
+w13b-fe2a:119.3,W13b-fe2-2,member,write_vtk,write_output,class:XfemLocal,comments,LocalVariant visits every alternative,yes
+w13b-fe2a:119.4,W13b-fe2-2,member,write_vtk,write_output,class:XfemPatch,comments,LocalVariant visits every alternative,yes
+w13b-fe2a:120.1,W13b-fe2-2,member,crack_summary,crack_report,class:ContinuumLocal,comments,summary left the vocabulary,yes
+w13b-fe2a:120.2,W13b-fe2-2,member,crack_summary,crack_report,class:LocalVariant,comments,summary left the vocabulary,yes
+w13b-fe2a:120.3,W13b-fe2-2,member,crack_summary,crack_report,class:XfemLocal,comments,summary left the vocabulary,yes
+w13b-fe2a:141.1,W13b-fe2-2,member,site_z_over_l,z_over_l,class:BeamEnds,comments,PatchSpec::z_over_l and SiteSample::z_over_l name the same quantity,yes
+w13b-fe2a:141.2,W13b-fe2-2,member,site_z_over_l,z_over_l,class:LocalDomain,comments,PatchSpec::z_over_l and SiteSample::z_over_l name the same quantity,yes
+w13b-fe2a:143,W13b-fe2-2,type,CouplingCommunicators,fall_n::fe2::Communicators,fall_n::fe2,comments,,yes
+w13b-fe2a:144,W13b-fe2-2,member,shared_memory_execution,shared_memory,class:CouplingCommunicators,comments,,yes
+w13b-fe2a:145,W13b-fe2-2,concept,StepSolvableSubscaleModel,fall_n::fe2::StepSolvable,fall_n::fe2,comments,,yes
+w13b-fe2a:146,W13b-fe2-2,concept,CheckpointableSubscaleModel,fall_n::fe2::Transactional,fall_n::fe2,comments,,yes
+w13b-fe2a:147,W13b-fe2-2,concept,ObservableSubscaleModel,fall_n::fe2::Hosted,fall_n::fe2,comments,it only names its host,yes
+w13b-fe2a:148,W13b-fe2-2,tparam,DrivingStateT,Drive,file:include/fall_n/fe2/LocalModel.hh,code,as drive_type and SectionDrive,yes
+w13b-fe2a:149,W13b-fe2-2,concept,DrivenSubscaleModel,fall_n::fe2::Driven,fall_n::fe2,comments,,yes
+w13b-fe2a:150,W13b-fe2-2,tparam,EffectiveOperatorT,Operator,file:include/fall_n/fe2/LocalModel.hh,code,,yes
+w13b-fe2a:152,W13b-fe2-2,tparam,RequestT,Request,file:include/fall_n/fe2/LocalModel.hh,code,as SectionRequest,yes
+w13b-fe2a:153,W13b-fe2-2,concept,RequestedEffectiveOperatorProvider,fall_n::fe2::OperatorProvider,fall_n::fe2,comments,,yes
+w13b-fe2a:155,W13b-fe2-2,concept,RequestedSubscaleModel,fall_n::fe2::GenericLocal,fall_n::fe2,comments,,yes
+w13b-fe2a:156,W13b-fe2-2,concept,SectionDrivenSubscaleModel,fall_n::fe2::SectionDriven,fall_n::fe2,comments,like LayerDriven,yes
+w13b-fe2a:157,W13b-fe2-2,concept,SectionEffectiveOperatorProvider,fall_n::fe2::ResponseProvider,fall_n::fe2,comments,,yes
+w13b-fe2a:164,W13b-fe2-2,member,ContinuumTLCheckpoint,TotalCheckpoint,class:LocalVariant,code,,yes
+w13b-fe2a:165,W13b-fe2-2,member,ContinuumULCheckpoint,UpdatedCheckpoint,class:LocalVariant,code,,yes
+w13b-fe2a:166,W13b-fe2-2,member,ContinuumCRCheckpoint,CorotatedCheckpoint,class:LocalVariant,code,,yes
+w13b-fe2a:172.1,W13b-fe2-2,member,set_vtk_root,set_output_root,class:LocalVariant,comments,"the concept VtkRootSettable, now OutputRootSettable, names it",yes
+w13b-fe2a:172.2,W13b-fe2-2,member,set_vtk_root,set_output_root,class:XfemLocal,comments,"the concept VtkRootSettable, now OutputRootSettable, names it",yes
+w13b-fe2a:172+1,W13b-fe2-2,concept,VtkRootSettable,fall_n::fe2::OutputRootSettable,fall_n::fe2,comments,names set_output_root in its requires-expression,yes
+w13b-fe2a:192,W13b-fe2-2,member,imposed_rotation_y_rad,rotation_y,class:SiteSample,comments,units go to the doc,yes
+w13b-fe2a:193,W13b-fe2-2,member,imposed_rotation_z_rad,rotation_z,class:SiteSample,comments,,yes
+w13b-fe2a:194,W13b-fe2-2,member,macro_moment_y_mn_m,moment_y,class:SiteSample,comments,,yes
+w13b-fe2a:195,W13b-fe2-2,member,macro_moment_z_mn_m,moment_z,class:SiteSample,comments,,yes
+w13b-fe2a:196,W13b-fe2-2,member,macro_base_shear_mn,base_shear,class:SiteSample,comments,,yes
+w13b-fe2a:197,W13b-fe2-2,member,macro_steel_stress_mpa,steel_stress,class:SiteSample,comments,,yes
+w13b-fe2a:198,W13b-fe2-2,member,macro_damage_indicator,damage_indicator,class:SiteSample,comments,clash checked: MacroSample::damage_indicator is the same quantity of the parallel struct,yes
+w13b-fe2a:199,W13b-fe2-2,member,macro_work_increment_mn_mm,work_increment,class:SiteSample,comments,the doc keeps MN*mm,yes
+w13b-fe2a:200,W13b-fe2-2,member,imposed_top_rotation_rad,top_rotation,class:SiteSample,comments,pairs with top_translation,yes
+w13b-fe2a:210,W13b-fe2-2,member,seed_state_reuse_enabled,reuse_seeds,class:RuntimeOptions,comments,,yes
+w13b-fe2a:211,W13b-fe2-2,member,restore_seed_before_solve,restore_seeds,class:RuntimeOptions,comments,,yes
+w13b-fe2a:212,W13b-fe2-2,member,max_cached_seed_states,max_seeds,class:RuntimeOptions,comments,,yes
+w13b-fe2a:213,W13b-fe2-2,member,adaptive_activation_enabled,adaptive_activation,class:RuntimeOptions,comments,,yes
+w13b-fe2a:214,W13b-fe2-2,member,keep_active_once_triggered,keep_active,class:RuntimeOptions,comments,,yes
+w13b-fe2a:215,W13b-fe2-2,member,deactivation_metric_threshold,deactivation_level,class:RuntimeOptions,comments,,yes
+w13b-fe2a:216,W13b-fe2-2,member,prefer_active_seed_retention,keep_active_seeds,class:RuntimeOptions,comments,,yes
+w13b-fe2a:217,W13b-fe2-2,member,inactive_response_kind,skipped_response,class:RuntimeOptions,comments,,yes
+w13b-fe2a:233,W13b-fe2-2,tparam,LocalStateT,Dofs,file:include/fall_n/fe2/SectionKinematics.hh,code,BeamInterpolable calls it U,yes
+w13b-fe2a:234,W13b-fe2-2,tparam,BeamPolicy,Space,file:include/fall_n/fe2/SectionKinematics.hh,code,D24 rule 6,yes
+w13b-fe2a:235,W13b-fe2-2,tparam,DomainT,DomainType,file:include/fall_n/fe2/SectionKinematics.hh,code,root noun Domain,yes
+w13b-fe2b:84,W13b-fe2-2,type,UpscalingReport,fall_n::fe2::HomogenizedResponse,fall_n::fe2,comments,upscaling left the vocabulary; the test and its CTest follow in their own commit,yes
+w13b-fe2b:85,W13b-fe2-2,member,rescue_from,rescue_progress,class:SolveReport,comments,pairs with SolveReport::progress,yes
+w13b-fe2b:86,W13b-fe2-2,enum,EmbeddedLinePenaltyMode,fall_n::fe2::PenaltyMode,fall_n::fe2,comments,,yes
+w13b-fe2b:87,W13b-fe2-2,enumerator,ReferenceConcreteHeuristic,concrete_scaled,enum:EmbeddedLinePenaltyMode,comments,,yes
+w13b-fe2b:88,W13b-fe2-2,enumerator,ExplicitAlpha,explicit_alpha,enum:EmbeddedLinePenaltyMode,comments,,yes
+w13b-fe2b:89,W13b-fe2-2,type,EmbeddedLinePenaltyCouplingConfig,fall_n::fe2::PenaltyOptions,fall_n::fe2,comments,Config left the vocabulary,yes
+w13b-fe2b:91,W13b-fe2-2,member,set_embedded_line_coupling_config,set_penalty,class:SubModelSolver,comments,,yes
+w13b-fe2b:92,W13b-fe2-2,member,current_rebar_tubes_path,current_tubes_path,class:VtkReport,comments,,yes
+w13b-fe2b:93,W13b-fe2-2,member,last_crack_summary,last_crack_report,class:Checkpoint,comments,XfemLocal::Checkpoint; matches crack_report(),yes
+w13b-fe2b:94,W13b-fe2-2,member,has_committed_control,has_commit_control,class:Checkpoint,comments,XfemLocal::Checkpoint,yes
+w13b-fe2b:99,W13b-fe2-2,member,concrete_elastic_modulus_mpa,elastic_modulus,class:XfemPatchOptions,comments,the doc states MPa,yes
+w13b-fe2b:111,W13b-fe2-2,member,has_accepted_boundary,has_accepted,class:Checkpoint,comments,XfemPatch::Checkpoint,yes
+w13b-fe2b:113,W13b-fe2-2,tparam,ModelT,ModelType,file:include/fall_n/fe2/detail/cracks.hh,code,,yes
+w13b-fe2b:114,W13b-fe2-2,tparam,StateT,State,file:include/fall_n/fe2/history/Sample.hh,code,,yes
+w13b-fe2b:late-1,W13b-fe2-2,local,new_plane,target_plane,file:include/fall_n/fe2/XfemPatch.hh,code,for-init local; new is a forbidden word,yes

@@ -109,13 +109,13 @@ public:
     /// Checkpoint of the small-strain continuum alternative.
     using ContinuumCheckpoint = NonlinearSubModelEvolver::checkpoint_type;
     /// Checkpoint of the total Lagrangian continuum alternative.
-    using ContinuumTLCheckpoint =
+    using TotalCheckpoint =
         TotalLagrangianNonlinearSubModelEvolver::checkpoint_type;
     /// Checkpoint of the updated Lagrangian continuum alternative.
-    using ContinuumULCheckpoint =
+    using UpdatedCheckpoint =
         UpdatedLagrangianNonlinearSubModelEvolver::checkpoint_type;
     /// Checkpoint of the corotational continuum alternative.
-    using ContinuumCRCheckpoint =
+    using CorotatedCheckpoint =
         CorotationalNonlinearSubModelEvolver::checkpoint_type;
 
     /// Value copy of the whole state: the checkpoint of the held model and the state that the
@@ -124,9 +124,9 @@ public:
         /// Checkpoint of the held model, of the alternative that matches it.
         std::variant<ManagedCheckpoint,
                      ContinuumCheckpoint,
-                     ContinuumTLCheckpoint,
-                     ContinuumULCheckpoint,
-                     ContinuumCRCheckpoint> local{};
+                     TotalCheckpoint,
+                     UpdatedCheckpoint,
+                     CorotatedCheckpoint> local{};
         /// Last response returned by response().
         SectionResponse last_response{};
         /// Boundary sample recorded by the variant.
@@ -275,9 +275,9 @@ public:
             0.5 * (kin_A.kappa_z + kin_B.kappa_z);
         sample_.axial_strain =
             0.5 * (kin_A.eps_0 + kin_B.eps_0);
-        sample_.imposed_rotation_y_rad =
+        sample_.rotation_y =
             kin_B.kappa_y - kin_A.kappa_y;
-        sample_.imposed_rotation_z_rad =
+        sample_.rotation_z =
             kin_B.kappa_z - kin_A.kappa_z;
         has_sample_ = true;
         std::visit([&](auto& model) {
@@ -301,11 +301,11 @@ public:
         sample_.axial_strain = state.strain[0];
         sample_.curvature_y = state.strain[1];
         sample_.curvature_z = state.strain[2];
-        sample_.imposed_rotation_y_rad = state.strain[1];
-        sample_.imposed_rotation_z_rad = state.strain[2];
-        sample_.macro_moment_y_mn_m = state.forces[1];
-        sample_.macro_moment_z_mn_m = state.forces[2];
-        sample_.macro_base_shear_mn =
+        sample_.rotation_y = state.strain[1];
+        sample_.rotation_z = state.strain[2];
+        sample_.moment_y = state.forces[1];
+        sample_.moment_z = state.forces[2];
+        sample_.base_shear =
             std::hypot(state.forces[3], state.forces[4]);
         has_sample_ = true;
         std::visit([&](auto& model) {
@@ -558,10 +558,10 @@ public:
     }
 
     /// Crack summary of the held model at its last step.
-    [[nodiscard]] mat::CrackReport crack_summary() const noexcept
+    [[nodiscard]] mat::CrackReport crack_report() const noexcept
     {
         return std::visit([](const auto& model) {
-            return model.crack_summary();
+            return model.crack_report();
         }, model_);
     }
 
@@ -625,14 +625,14 @@ public:
     }
 
     /// Crack summary of the current trial state when the held model has one (ContinuumLocal),
-    /// otherwise crack_summary().
+    /// otherwise crack_report().
     [[nodiscard]] mat::CrackReport trial_cracks() const noexcept
     {
         return std::visit([](const auto& model) {
             if constexpr (TrialCrackReporting<decltype(model)>) {
                 return model.trial_cracks();
             } else {
-                return model.crack_summary();
+                return model.crack_report();
             }
         }, model_);
     }
@@ -641,23 +641,23 @@ public:
     /// creates its folder there); the continuum alternatives ignore the call.
     ///
     /// \param root  output root directory
-    void set_vtk_root(const std::filesystem::path& root)
+    void set_output_root(const std::filesystem::path& root)
     {
         std::visit([&](auto& model) {
-            if constexpr (VtkRootSettable<decltype(model)>) {
-                model.set_vtk_root(root);
+            if constexpr (OutputRootSettable<decltype(model)>) {
+                model.set_output_root(root);
             }
         }, model_);
     }
 
-    /// Replaces the VTK options of the held model, every alternative through its set_vtk.
+    /// Replaces the VTK options of the held model, every alternative through its set_output.
     ///
     /// \param vtk  VTK output from the next write on
-    void set_vtk(const VtkOptions& vtk) noexcept
+    void set_output(const VtkOptions& vtk) noexcept
     {
         std::visit([&](auto& model) {
-            if constexpr (VtkSettable<decltype(model)>) {
-                model.set_vtk(vtk);
+            if constexpr (OutputSettable<decltype(model)>) {
+                model.set_output(vtk);
             }
         }, model_);
     }
@@ -670,13 +670,13 @@ public:
     ///                      smallest crack opening that counts as visible [L]; the continuum
     ///                      alternatives ignore it
     /// \return the report of the snapshot (ReducedRCManagedXfemLocalVTKSnapshot is VtkReport)
-    [[nodiscard]] ReducedRCManagedXfemLocalVTKSnapshot write_vtk(
+    [[nodiscard]] ReducedRCManagedXfemLocalVTKSnapshot write_output(
         double time,
         int step,
         double visual_scale = 0.0)
     {
         return std::visit([&](auto& model) {
-            return model.write_vtk(time, step, visual_scale);
+            return model.write_output(time, step, visual_scale);
         }, model_);
     }
 
