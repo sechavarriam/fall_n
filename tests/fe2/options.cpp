@@ -98,10 +98,8 @@ TEST_CASE("the option groups default to the values the analysis used") {
                                  .deactivation_level = 0.75,
                                  .keep_active_seeds = true,
                                  .skipped_response = fe2::InactiveResponse::last_accepted,
-                                 .activation_generalized_strain_norm = 0.0,
-                                 .activation_strain_increment_norm = 0.0,
-                                 .activation_generalized_force_norm = 0.0,
-                                 .activation_operator_degradation = 0.0});
+                                 .triggers = {.strain = 0.0, .increment = 0.0,
+                                              .force = 0.0, .degradation = 0.0}});
 }
 
 TEST_CASE("AnalysisOptions defaults are a two-way coupling of four iterations without safeguards") {

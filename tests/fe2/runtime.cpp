@@ -290,7 +290,7 @@ TEST_CASE("adaptive activation skips low-demand sites")
          .relaxation = fe2::NoRelaxation{},
          .start_step = 1,
          .runtime = {.adaptive_activation = true,
-                     .activation_generalized_strain_norm = 0.50}});
+                     .triggers = {.strain = 0.50}}});
 
     const bool ok = analysis.step();
 
@@ -392,7 +392,7 @@ TEST_CASE("adaptive activation uses deactivation hysteresis")
             .adaptive_activation = true,
             .keep_active = false,
             .deactivation_level = 0.40,
-            .activation_generalized_strain_norm = 1.0});
+            .triggers = {.strain = 1.0}});
 
     // Activates above the upper gate.
     fall_n::fe2::SectionState macro_state;

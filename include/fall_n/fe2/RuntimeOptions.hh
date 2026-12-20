@@ -66,19 +66,23 @@ struct RuntimeOptions {
     InactiveResponse skipped_response{
         InactiveResponse::last_accepted};
 
-    // A threshold ≤ 0 disables its trigger. With adaptive activation on and every trigger
-    // disabled, the runtime solves every site.
+    /// Thresholds of the activation metric. A threshold ≤ 0 disables its trigger. With adaptive
+    /// activation on and every trigger disabled, the runtime solves every site.
+    struct Triggers {
+        /// Threshold t_ε on the norm of the macro generalized strain.
+        double strain{0.0};
+        /// Threshold t_Δ on the strain change since the last accepted state, relative to
+        /// max(1, ‖ε̄_acc‖) [-]; inactive until the site has an accepted state.
+        double increment{0.0};
+        /// Threshold t_s on the norm of the macro section resultants.
+        double force{0.0};
+        /// Threshold t_d on the degradation of the last accepted response [-]; inactive until
+        /// the site has an accepted response.
+        double degradation{0.0};
 
-    /// Threshold t_ε on the norm of the macro generalized strain.
-    double activation_generalized_strain_norm{0.0};
-    /// Threshold t_Δ on the strain change since the last accepted state, relative to
-    /// max(1, ‖ε̄_acc‖) [-]; inactive until the site has an accepted state.
-    double activation_strain_increment_norm{0.0};
-    /// Threshold t_s on the norm of the macro section resultants.
-    double activation_generalized_force_norm{0.0};
-    /// Threshold t_d on the degradation of the last accepted response [-]; inactive until the
-    /// site has an accepted response.
-    double activation_operator_degradation{0.0};
+        /// Memberwise equality.
+        [[nodiscard]] bool operator==(const Triggers&) const = default;
+    } triggers{};
 
     /// Memberwise equality.
     [[nodiscard]] bool operator==(const RuntimeOptions&) const = default;
@@ -204,10 +208,10 @@ private:
     /// Some activation threshold is positive.
     [[nodiscard]] bool has_trigger_() const noexcept
     {
-        return options_.activation_generalized_strain_norm > 0.0 ||
-               options_.activation_strain_increment_norm > 0.0 ||
-               options_.activation_generalized_force_norm > 0.0 ||
-               options_.activation_operator_degradation > 0.0;
+        return options_.triggers.strain > 0.0 ||
+               options_.triggers.increment > 0.0 ||
+               options_.triggers.force > 0.0 ||
+               options_.triggers.degradation > 0.0;
     }
 
     /// Activation metric m of site i under macro_state (RuntimeOptions); 0 with no trigger.
@@ -218,21 +222,21 @@ private:
         const auto& site = cache_.at(i);
         double metric = 0.0;
 
-        if (options_.activation_generalized_strain_norm > 0.0) {
+        if (options_.triggers.strain > 0.0) {
             metric = std::max(
                 metric,
                 safe_norm(macro_state.strain) /
-                    options_.activation_generalized_strain_norm);
+                    options_.triggers.strain);
         }
 
-        if (options_.activation_generalized_force_norm > 0.0) {
+        if (options_.triggers.force > 0.0) {
             metric = std::max(
                 metric,
                 safe_norm(macro_state.forces) /
-                    options_.activation_generalized_force_norm);
+                    options_.triggers.force);
         }
 
-        if (options_.activation_strain_increment_norm > 0.0 &&
+        if (options_.triggers.increment > 0.0 &&
             site.has_accepted_strain)
         {
             const double denom = std::max(
@@ -241,16 +245,16 @@ private:
             metric = std::max(
                 metric,
                 safe_norm(macro_state.strain - site.accepted_strain) /
-                    (options_.activation_strain_increment_norm * denom));
+                    (options_.triggers.increment * denom));
         }
 
-        if (options_.activation_operator_degradation > 0.0 &&
+        if (options_.triggers.degradation > 0.0 &&
             site.has_response)
         {
             metric = std::max(
                 metric,
                 degradation(site.accepted_response) /
-                    options_.activation_operator_degradation);
+                    options_.triggers.degradation);
         }
 
         return metric;
