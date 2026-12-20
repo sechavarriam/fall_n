@@ -173,7 +173,7 @@ TEST_CASE("evolver solves, reports a section response and restores checkpoints")
         patch.width_m, patch.depth_m, 1.0e-7);
     CHECK(fd_response.scheme ==
           fall_n::fe2::TangentScheme::adaptive_fd);
-    CHECK(fd_response.condensed_tangent_status ==
+    CHECK(fd_response.condensation.status ==
           fall_n::fe2::CondensationStatus::forced_fd);
     CHECK(fd_response.tangent_column_valid[0]);
     CHECK(fd_response.tangent_column_valid[1]);

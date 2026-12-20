@@ -171,17 +171,17 @@ select_fd_step(
 
 /// Compares response.tangent with a reference tangent and records the verdict in `response`.
 ///
-/// Sets tangent_validation_status to CheckStatus::rejected when
+/// Sets check.status to CheckStatus::rejected when
 /// relative_gap(D, D_ref) > check_rtol or max_column_gap(D, D_ref) > column_rtol, and to
 /// CheckStatus::accepted otherwise. Writes both gaps, the six column gaps and the two
 /// tolerances. The gaps are the unweighted gaps of relative_gap and max_column_gap whatever
-/// `norm` says: `norm` is only copied into tangent_validation_norm. The tangent and the forces
+/// `norm` says: `norm` is only copied into check.norm. The tangent and the forces
 /// of `response` are not changed.
 ///
 /// \param response   section response whose tangent D is checked; its check fields are written
 /// \param reference  reference tangent D_ref, in the units of D
 /// \param settings   tolerances check_rtol and column_rtol
-/// \param norm       label recorded in tangent_validation_norm; it does not change the gaps
+/// \param norm       label recorded in check.norm; it does not change the gaps
 inline void check_tangent(
     SectionResponse& response,
     const Eigen::Matrix<double, 6, 6>& reference,
@@ -189,23 +189,23 @@ inline void check_tangent(
     Norm norm =
         Norm::state_weighted)
 {
-    response.tangent_validation_status = CheckStatus::accepted;
-    response.tangent_validation_norm = norm;
-    response.tangent_validation_relative_tolerance =
+    response.check.status = CheckStatus::accepted;
+    response.check.norm = norm;
+    response.check.rtol =
         settings.check_rtol;
-    response.tangent_validation_max_column_tolerance =
+    response.check.column_rtol =
         settings.column_rtol;
-    response.tangent_validation_relative_gap =
+    response.check.relative_gap =
         relative_gap(response.tangent, reference);
-    response.tangent_validation_max_column_gap =
+    response.check.max_column_gap =
         max_column_gap(response.tangent,
                                 reference,
-                                &response.tangent_validation_column_gaps);
-    if (response.tangent_validation_relative_gap >
+                                &response.check.column_gaps);
+    if (response.check.relative_gap >
             settings.check_rtol ||
-        response.tangent_validation_max_column_gap >
+        response.check.max_column_gap >
             settings.column_rtol) {
-        response.tangent_validation_status = CheckStatus::rejected;
+        response.check.status = CheckStatus::rejected;
     }
 }
 

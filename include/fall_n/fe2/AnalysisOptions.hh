@@ -28,8 +28,8 @@ namespace fall_n::fe2 {
 /// after relaxation, adaptive relaxation, two-way regularization and limiters. An iterate in
 /// which no site failed is accepted when the largest value over the sites of each residual is at
 /// most its tolerance:
-///   max_force_residual_rel ≤ force, max_force_component_residual_rel ≤ component,
-///   max_tangent_residual_rel ≤ tangent, max_tangent_column_residual_rel ≤ column
+///   worst.force ≤ force, worst.component ≤ component,
+///   worst.tangent ≤ tangent, worst.column ≤ column
 /// (detail::is_converged). Acceptance ends the step with StopReason::converged. It is not the
 /// only way to accept a step: the hybrid regime of Recovery accepts one that never passed it.
 /// Known limitations:
@@ -211,14 +211,14 @@ struct Recovery {
     std::optional<int> max_hybrid_steps{};
     /// After the first hybrid step, number of consecutive strict steps that must pass the
     /// return gate before CouplingReport::return_ready is set [-]; 5 by default, raised to at
-    /// least 1. The gate asks max_force_residual_rel ≤ residual_rtol, J ≤ jump_rtol and a finite
+    /// least 1. The gate asks worst.force ≤ residual_rtol, J ≤ jump_rtol and a finite
     /// tangent at every site. The flag is informational: the analysis tries the strict iteration
     /// at every step.
     int return_steps{5};
     /// Tolerance on the force jump J for the return gate and for the strict gate [-]; 0.05 by
     /// default, raised to at least 0.
     double jump_rtol{0.05};
-    /// Tolerance on CouplingReport::max_force_residual_rel for the return gate [-]; 0.05 by
+    /// Tolerance on CouplingReport::worst.force for the return gate [-]; 0.05 by
     /// default, raised to at least 0.
     double residual_rtol{0.05};
     /// In the strict mode (Regime::strict), rejects a converged step whose force jump J exceeds jump_rtol or is
@@ -418,10 +418,10 @@ namespace fall_n::fe2::detail {
 /// \param report  report of the iteration, with its residual maxima
 [[nodiscard]] inline bool is_converged(const Tolerances& rtol, const CouplingReport& report)
 {
-    return report.max_force_residual_rel <= rtol.force
-        && report.max_force_component_residual_rel <= rtol.component.value_or(rtol.force)
-        && report.max_tangent_residual_rel <= rtol.tangent
-        && report.max_tangent_column_residual_rel <= rtol.column.value_or(rtol.tangent);
+    return report.worst.force <= rtol.force
+        && report.worst.component <= rtol.component.value_or(rtol.force)
+        && report.worst.tangent <= rtol.tangent
+        && report.worst.column <= rtol.column.value_or(rtol.tangent);
 }
 
 }  // namespace fall_n::fe2::detail

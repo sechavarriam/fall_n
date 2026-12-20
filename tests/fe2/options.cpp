@@ -247,10 +247,10 @@ TEST_CASE("the groups that a value turns off come back empty") {
 
 TEST_CASE("the acceptance test reads the component and column tolerances or their fallbacks") {
     fe2::CouplingReport report{};
-    report.max_force_residual_rel = 0.04;
-    report.max_force_component_residual_rel = 0.06;
-    report.max_tangent_residual_rel = 0.01;
-    report.max_tangent_column_residual_rel = 0.02;
+    report.worst.force = 0.04;
+    report.worst.component = 0.06;
+    report.worst.tangent = 0.01;
+    report.worst.column = 0.02;
 
     // an empty component tolerance takes the force tolerance, which the component gap exceeds
     CHECK(!fe2::detail::is_converged(fe2::Tolerances{}, report));

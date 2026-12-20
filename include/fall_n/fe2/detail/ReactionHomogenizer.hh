@@ -117,30 +117,8 @@ public:
         /// Condensed: same as column_valid. Finite differences: column j used central
         /// differences.
         std::array<bool, 6> column_central{};
-        /// Column gaps between the condensed and the finite-difference tangent [-].
-        std::array<double, 6> validation_column_gaps{};
-        /// Row weights of the gap norm (GapScales).
-        std::array<double, 6> validation_row_scales{
-            {1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
-        /// Column weights of the gap norm (GapScales).
-        std::array<double, 6> validation_column_scales{
-            {1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
         /// ‖D − Dᵀ‖_F before symmetrization, in the units of D.
         double asymmetry{0.0};
-        /// Relative residual of the K_ff solve of the condensed route [-].
-        double condensed_solve_residual{0.0};
-        /// The symbolic factorization of K_ff was reused from the workspace.
-        bool condensed_pattern_reused{false};
-        /// Symbolic factorizations counted by the workspace.
-        std::size_t condensed_symbolic_factorizations{0};
-        /// Tolerance of the relative gap applied by the check [-].
-        double validation_relative_tolerance{0.0};
-        /// Tolerance of the largest column gap applied by the check [-].
-        double validation_max_column_tolerance{0.0};
-        /// Relative gap between the condensed and the finite-difference tangent [-].
-        double validation_relative_gap{0.0};
-        /// Largest column gap between the condensed and the finite-difference tangent [-].
-        double validation_max_column_gap{0.0};
         /// Perturbed solves that did not converge.
         int num_failed{0};
         /// The correction changed the symmetric tangent by more than 10⁻¹² in Frobenius norm.
@@ -152,15 +130,11 @@ public:
         TangentMode mode{
             TangentMode::condensed};
         /// Outcome of the condensed route (forced_fd when it was skipped, rejected when the
-        /// check replaced it).
-        CondensationStatus condensed_status{
-            CondensationStatus::not_attempted};
-        /// Outcome of the check (TangentMode::checked only).
-        CheckStatus validation_status{
-            CheckStatus::not_requested};
-        /// Norm of the check.
-        Norm validation_norm{
-            Norm::state_weighted};
+        /// check replaced it), with the residual and the reuse of its K_ff solve.
+        Condensation condensation{};
+        /// The check of the condensed tangent (TangentMode::checked only), with the gaps, the
+        /// tolerances and the weights of its norm (GapScales).
+        TangentCheck check{};
     };
 
 private:
@@ -886,30 +860,30 @@ private:
             reactions = std::move(condensed.S_T);
             attempt.solve_residual = condensed.solve_residual;
             attempt.report.emplace();
-            attempt.report->condensed_pattern_reused =
+            attempt.report->condensation.pattern_reused =
                 condensed.pattern_reused;
-            attempt.report->condensed_symbolic_factorizations =
+            attempt.report->condensation.num_symbolic =
                 condensed.num_symbolic;
         }
 
         TangentReport report;
         if (attempt.report) {
-            report.condensed_pattern_reused =
-                attempt.report->condensed_pattern_reused;
-            report.condensed_symbolic_factorizations =
-                attempt.report->condensed_symbolic_factorizations;
+            report.condensation.pattern_reused =
+                attempt.report->condensation.pattern_reused;
+            report.condensation.num_symbolic =
+                attempt.report->condensation.num_symbolic;
         } else if (condensed_workspace_) {
-            report.condensed_symbolic_factorizations =
+            report.condensation.num_symbolic =
                 condensed_workspace_->num_symbolic();
         }
         report.scheme =
             TangentScheme::condensed;
         report.mode = tangent_mode_;
-        report.validation_norm = check_norm_;
-        report.validation_max_column_tolerance =
+        report.check.norm = check_norm_;
+        report.check.column_rtol =
             column_rtol_;
-        report.condensed_status = CondensationStatus::success;
-        report.condensed_solve_residual = attempt.solve_residual;
+        report.condensation.status = CondensationStatus::success;
+        report.condensation.solve_residual = attempt.solve_residual;
         // Tᵀ S T is the stiffness with respect to the face DOFs q (unit displacement and unit
         // rotation). The section tangent is the derivative with respect to the generalized
         // strain e = q / L, as in the finite-difference route, which perturbs q by h L and
@@ -960,12 +934,12 @@ private:
         report.scheme =
             TangentScheme::adaptive_fd;
         report.mode = tangent_mode_;
-        report.validation_norm = check_norm_;
+        report.check.norm = check_norm_;
 
         if (!model_ || !sub_ || !displacement_ || !displacement_work_
             || !imposed_work_ || !snes_)
         {
-            report.condensed_status =
+            report.condensation.status =
                 CondensationStatus::missing_model;
             return report;
         }
@@ -1072,7 +1046,7 @@ private:
     /// column gap are within their tolerances, and CheckStatus::no_reference again when the
     /// resultants after the perturbed solves differ from the base ones by more than 10⁻¹⁰
     /// (relative_vector_gap_). In the remaining case it returns the finite-difference report
-    /// with CheckStatus::rejected, condensed_status rejected and the gaps of the check.
+    /// with CheckStatus::rejected, condensation.status rejected and the gaps of the check.
     ///
     /// \param h_pert  base step of the finite-difference route [-]
     /// \return the report chosen by the check
@@ -1093,87 +1067,87 @@ private:
         const auto condensed = compute_condensed_();
         if (!condensed.report) {
             auto report = compute_fd_tangent_(h_pert);
-            report.condensed_status = condensed.status;
-            report.condensed_solve_residual = condensed.solve_residual;
-            report.validation_relative_tolerance =
+            report.condensation.status = condensed.status;
+            report.condensation.solve_residual = condensed.solve_residual;
+            report.check.rtol =
                 check_rtol_;
-            report.validation_max_column_tolerance =
+            report.check.column_rtol =
                 column_rtol_;
-            report.validation_norm = check_norm_;
+            report.check.norm = check_norm_;
             const auto scales =
                 validation_scales_(
                     q_ref, base_forces);
-            report.validation_row_scales = scales.row;
-            report.validation_column_scales = scales.column;
+            report.check.row_scales = scales.row;
+            report.check.column_scales = scales.column;
             return report;
         }
 
         TangentReport accepted = *condensed.report;
-        accepted.validation_relative_tolerance =
+        accepted.check.rtol =
             check_rtol_;
-        accepted.validation_max_column_tolerance =
+        accepted.check.column_rtol =
             column_rtol_;
-        accepted.validation_norm = check_norm_;
+        accepted.check.norm = check_norm_;
 
         const auto scales = validation_scales_(
             q_ref, base_forces);
-        accepted.validation_row_scales = scales.row;
-        accepted.validation_column_scales = scales.column;
+        accepted.check.row_scales = scales.row;
+        accepted.check.column_scales = scales.column;
 
         const auto fd_reference = compute_fd_tangent_(h_pert);
         const auto metrics = measure_gap(
             accepted.tangent,
             fd_reference.tangent,
             scales);
-        accepted.validation_column_gaps = metrics.column_gaps;
-        accepted.validation_relative_gap = metrics.gap;
-        accepted.validation_max_column_gap = metrics.max_gap;
+        accepted.check.column_gaps = metrics.column_gaps;
+        accepted.check.relative_gap = metrics.gap;
+        accepted.check.max_column_gap = metrics.max_gap;
 
         if (!is_valid_reference_(fd_reference)) {
-            accepted.validation_status =
+            accepted.check.status =
                 CheckStatus::no_reference;
             return accepted;
         }
 
         const bool within_rtol =
-            accepted.validation_relative_gap
+            accepted.check.relative_gap
                 <= check_rtol_
-            && accepted.validation_max_column_gap
+            && accepted.check.max_column_gap
                 <= column_rtol_;
         if (within_rtol) {
-            accepted.validation_status = CheckStatus::accepted;
+            accepted.check.status = CheckStatus::accepted;
             return accepted;
         }
 
         const Eigen::Vector<double, 6> restored_forces =
             resultants();
         if (relative_vector_gap_(base_forces, restored_forces) > 1.0e-10) {
-            accepted.validation_status =
+            accepted.check.status =
                 CheckStatus::no_reference;
             return accepted;
         }
 
         auto rejected = fd_reference;
         rejected.mode = tangent_mode_;
-        rejected.condensed_status = CondensationStatus::rejected;
-        rejected.condensed_solve_residual = condensed.solve_residual;
-        rejected.condensed_pattern_reused =
-            accepted.condensed_pattern_reused;
-        rejected.condensed_symbolic_factorizations =
-            accepted.condensed_symbolic_factorizations;
-        rejected.validation_status = CheckStatus::rejected;
-        rejected.validation_relative_tolerance =
+        rejected.condensation.status = CondensationStatus::rejected;
+        rejected.condensation.solve_residual = condensed.solve_residual;
+        rejected.condensation.pattern_reused =
+            accepted.condensation.pattern_reused;
+        rejected.condensation.num_symbolic =
+            accepted.condensation.num_symbolic;
+        rejected.check.status = CheckStatus::rejected;
+        rejected.check.rtol =
             check_rtol_;
-        rejected.validation_max_column_tolerance =
+        rejected.check.column_rtol =
             column_rtol_;
-        rejected.validation_norm = check_norm_;
-        rejected.validation_relative_gap = accepted.validation_relative_gap;
-        rejected.validation_max_column_gap =
-            accepted.validation_max_column_gap;
-        rejected.validation_column_gaps = accepted.validation_column_gaps;
-        rejected.validation_row_scales = accepted.validation_row_scales;
-        rejected.validation_column_scales =
-            accepted.validation_column_scales;
+        rejected.check.norm = check_norm_;
+        rejected.check.relative_gap = accepted.check.relative_gap;
+        rejected.check.max_column_gap =
+            accepted.check.max_column_gap;
+        rejected.check.column_gaps = accepted.check.column_gaps;
+        rejected.check.row_scales = accepted.check.row_scales;
+        rejected.check.column_scales =
+            accepted.check.column_scales;
         return rejected;
     }
 
@@ -1292,7 +1266,7 @@ public:
 
     /// Section tangent D_B by the route of the tangent mode.
     ///
-    /// TangentMode::fd_only: the finite-difference route, with condensed_status forced_fd.
+    /// TangentMode::fd_only: the finite-difference route, with condensation.status forced_fd.
     /// TangentMode::checked: compute_checked_. TangentMode::condensed: the
     /// condensed route, or the finite-difference route with the failure status of the
     /// condensed one when it fails.
@@ -1305,7 +1279,7 @@ public:
             == TangentMode::fd_only)
         {
             auto report = compute_fd_tangent_(h_pert);
-            report.condensed_status =
+            report.condensation.status =
                 CondensationStatus::forced_fd;
             return report;
         }
@@ -1323,11 +1297,11 @@ public:
         }
 
         auto report = compute_fd_tangent_(h_pert);
-        report.condensed_status = condensed.status;
-        report.condensed_solve_residual = condensed.solve_residual;
-        report.validation_relative_tolerance =
+        report.condensation.status = condensed.status;
+        report.condensation.solve_residual = condensed.solve_residual;
+        report.check.rtol =
             check_rtol_;
-        report.validation_max_column_tolerance =
+        report.check.column_rtol =
             column_rtol_;
         return report;
     }
@@ -1364,34 +1338,34 @@ public:
         response.regularized = report.regularized;
         response.scheme = report.scheme;
         response.requested = report.mode;
-        response.condensed_tangent_status = report.condensed_status;
-        response.condensed_solve_residual =
-            report.condensed_solve_residual;
-        response.condensed_pattern_reused =
-            report.condensed_pattern_reused;
-        response.condensed_symbolic_factorizations =
-            report.condensed_symbolic_factorizations;
-        response.tangent_validation_status =
-            report.validation_status;
-        response.tangent_validation_norm =
-            report.validation_norm;
-        response.tangent_validation_relative_tolerance =
-            report.validation_relative_tolerance;
-        response.tangent_validation_max_column_tolerance =
-            report.validation_max_column_tolerance;
-        response.tangent_validation_relative_gap =
-            report.validation_relative_gap;
-        response.tangent_validation_max_column_gap =
-            report.validation_max_column_gap;
-        response.tangent_validation_column_gaps =
-            report.validation_column_gaps;
-        response.tangent_validation_row_scales =
-            report.validation_row_scales;
-        response.tangent_validation_column_scales =
-            report.validation_column_scales;
+        response.condensation.status = report.condensation.status;
+        response.condensation.solve_residual =
+            report.condensation.solve_residual;
+        response.condensation.pattern_reused =
+            report.condensation.pattern_reused;
+        response.condensation.num_symbolic =
+            report.condensation.num_symbolic;
+        response.check.status =
+            report.check.status;
+        response.check.norm =
+            report.check.norm;
+        response.check.rtol =
+            report.check.rtol;
+        response.check.column_rtol =
+            report.check.column_rtol;
+        response.check.relative_gap =
+            report.check.relative_gap;
+        response.check.max_column_gap =
+            report.check.max_column_gap;
+        response.check.column_gaps =
+            report.check.column_gaps;
+        response.check.row_scales =
+            report.check.row_scales;
+        response.check.column_scales =
+            report.check.column_scales;
         response.perturbation_sizes = report.perturbation_sizes;
         response.tangent_column_valid = report.column_valid;
-        response.tangent_column_central = report.column_central;
+        response.column_central = report.column_central;
         response.failed_perturbations = report.num_failed;
 
         const bool all_columns_valid = std::all_of(
@@ -1414,7 +1388,7 @@ public:
             response.status = ResponseStatus::solve_failed;
         } else if (!all_columns_valid) {
             response.status = ResponseStatus::invalid_operator;
-        } else if (report.validation_status
+        } else if (report.check.status
                        == CheckStatus::no_reference)
         {
             response.status = ResponseStatus::degraded;

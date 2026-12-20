@@ -297,10 +297,10 @@ TEST_CASE("adaptive activation skips low-demand sites")
     // The lagged FE2 step tolerates adaptive local activation.
     CHECK(ok);
     // Only the high-demand site runs the local solve; the other is counted as skipped.
-    CHECK(analysis.report().local_runtime_solve_attempts == 1);
-    CHECK(analysis.report().local_runtime_skipped_by_activation == 1);
-    CHECK(analysis.report().local_runtime_active_sites == 1);
-    CHECK(analysis.report().local_runtime_inactive_sites == 1);
+    CHECK(analysis.report().runtime.num_solves == 1);
+    CHECK(analysis.report().runtime.num_skipped == 1);
+    CHECK(analysis.report().runtime.num_active == 1);
+    CHECK(analysis.report().runtime.num_inactive == 1);
     // The inactive site still receives a fallback operator, marked degraded
     // rather than exact.
     REQUIRE(analysis.model().bridge().injected[0].has_value());
@@ -327,13 +327,13 @@ TEST_CASE("seed reuse restores the last accepted local checkpoint")
 
     // The first step saves one accepted local checkpoint.
     CHECK(analysis.step());
-    CHECK(analysis.report().local_runtime_checkpoint_saves == 1);
+    CHECK(analysis.report().runtime.num_saves == 1);
 
     // Pollute the trial state; restoring the seed must keep it out of the next solve.
     analysis.model().locals()[0].solve_calls = 123;
     CHECK(analysis.step());
 
-    CHECK(analysis.report().local_runtime_seed_restores == 1);
+    CHECK(analysis.report().runtime.num_restores == 1);
     CHECK(analysis.model().locals()[0].solve_calls == 2);
 }
 
@@ -372,7 +372,7 @@ TEST_CASE("seed cache budget evicts the oldest inactive seed")
     const auto summary = runtime.report();
     CHECK(summary.num_seeds == 2);
     CHECK(summary.num_evictions == 1);
-    CHECK(summary.seed_cache_capacity_limited);
+    CHECK(summary.capacity > 0);
 
     // The oldest seed is gone; the two newer seeds can warm-start their sites.
     RuntimeLocalModel restored0;

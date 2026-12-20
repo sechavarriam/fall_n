@@ -1280,12 +1280,12 @@ public:
             response.tangent_column_valid[2] =
                 response.tangent_column_valid[2]
                 && response.tangent_column_valid[3];
-            response.tangent_column_central[1] =
-                response.tangent_column_central[1]
-                && response.tangent_column_central[4];
-            response.tangent_column_central[2] =
-                response.tangent_column_central[2]
-                && response.tangent_column_central[3];
+            response.column_central[1] =
+                response.column_central[1]
+                && response.column_central[4];
+            response.column_central[2] =
+                response.column_central[2]
+                && response.column_central[3];
             refresh_spectrum(response);
         }
         const Eigen::Vector<double, 6> station_forces = response.forces;

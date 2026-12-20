@@ -378,7 +378,7 @@ private:
                 tangent(j, j) = floor_value;
                 response.tangent_column_valid[static_cast<std::size_t>(j)] =
                     true;
-                response.tangent_column_central[static_cast<std::size_t>(j)] =
+                response.column_central[static_cast<std::size_t>(j)] =
                     false;
             }
         }
@@ -414,18 +414,18 @@ private:
             case Regularizer::none:
                 break;
         }
-        response.tangent_regularization_pre_min_symmetric_eigenvalue =
+        response.change.before.lowest =
             pre_bounds.first;
-        response.tangent_regularization_pre_max_symmetric_eigenvalue =
+        response.change.before.highest =
             pre_bounds.second;
-        response.tangent_regularization_relative_change = delta / denom;
-        response.tangent_regularization_force_delta_norm =
+        response.change.relative = delta / denom;
+        response.change.force_norm =
             (response.forces - forces_before).norm();
         refresh_spectrum(response);
-        response.tangent_regularization_post_min_symmetric_eigenvalue =
-            response.tangent_min_symmetric_eigenvalue;
-        response.tangent_regularization_post_max_symmetric_eigenvalue =
-            response.tangent_max_symmetric_eigenvalue;
+        response.change.after.lowest =
+            response.spectrum.lowest;
+        response.change.after.highest =
+            response.spectrum.highest;
     }
 
     /// Jump limiter: pulls a two-way iterate R toward the last accepted feedback A of its site
@@ -541,7 +541,7 @@ private:
             Correction::gap_limiter;
         response.regularized = true;
         response.consistent = false;
-        response.tangent_regularization_force_delta_norm =
+        response.change.force_norm =
             (response.forces - forces_before).norm();
         refresh_spectrum(response);
     }
@@ -569,36 +569,34 @@ private:
     {
         report.force_norm = force_norm;
         report.tangent_norm = tangent_norm;
-        report.attempted_state_valid = false;
-        report.attempted_macro_step = 0;
-        report.attempted_macro_time = 0.0;
-        report.adaptive_relaxation_applied = false;
-        report.adaptive_relaxation_attempts = 0;
-        report.adaptive_relaxation_min_alpha = 1.0;
-        report.predictor_admissibility_filter_applied = false;
-        report.predictor_admissibility_satisfied = true;
-        report.predictor_admissibility_attempts = 0;
-        report.predictor_admissibility_last_alpha = 1.0;
+        report.attempted.reset();
+        report.adaptive.applied = false;
+        report.adaptive.num_cuts = 0;
+        report.adaptive.alpha = 1.0;
+        report.predictor.applied = false;
+        report.predictor.satisfied = true;
+        report.predictor.num_cuts = 0;
+        report.predictor.last_alpha = 1.0;
         report.regime = Regime::strict;
         report.feedback = Feedback::none;
-        report.hybrid_active = false;
-        report.hybrid_reason.clear();
-        report.hybrid_retried_with_cleared_feedback = false;
+        report.hybrid.active = false;
+        report.hybrid.reason.clear();
+        report.hybrid.retried = false;
         report.replay_status.clear();
         report.force_jump = 0.0;
         report.return_ready = false;
-        report.macro_step_cutback_attempts = 0;
-        report.macro_step_cutback_succeeded = false;
-        report.macro_step_cutback_last_factor = 1.0;
-        report.macro_step_cutback_initial_increment = 0.0;
-        report.macro_step_cutback_last_increment = 0.0;
-        report.one_way_micro_cutback_attempts = 0;
-        report.one_way_micro_cutback_succeeded = false;
-        report.one_way_micro_cutback_last_factor = 1.0;
-        report.one_way_micro_cutback_initial_increment = 0.0;
-        report.one_way_micro_cutback_last_increment = 0.0;
-        report.one_way_micro_cutback_failed_submodels = 0;
-        report.predictor_inadmissible_sites.clear();
+        report.macro_cutback.num_cuts = 0;
+        report.macro_cutback.succeeded = false;
+        report.macro_cutback.last_factor = 1.0;
+        report.macro_cutback.initial_increment = 0.0;
+        report.macro_cutback.last_increment = 0.0;
+        report.local_cutback.num_cuts = 0;
+        report.local_cutback.succeeded = false;
+        report.local_cutback.last_factor = 1.0;
+        report.local_cutback.initial_increment = 0.0;
+        report.local_cutback.last_increment = 0.0;
+        report.local_cutback.num_failed = 0;
+        report.predictor.inadmissible.clear();
         report.records.clear();
     }
 
@@ -607,15 +605,15 @@ private:
     void record_macro_solve_()
     {
         if constexpr (ReasonReporting<Solver>) {
-            last_report_.macro_solver_reason =
+            last_report_.macro.reason =
                 static_cast<int>(macro_solver_->converged_reason());
         }
         if constexpr (IterationReporting<Solver>) {
-            last_report_.macro_solver_iterations =
+            last_report_.macro.num_iter =
                 static_cast<int>(macro_solver_->num_iter());
         }
         if constexpr (ResidualReporting<Solver>) {
-            last_report_.macro_solver_function_norm =
+            last_report_.macro.residual_norm =
                 macro_solver_->residual_norm();
         }
     }
@@ -624,11 +622,11 @@ private:
     /// step being attempted; they stay in the report when the step is later undone.
     void record_attempt_()
     {
-        last_report_.attempted_state_valid = true;
-        last_report_.attempted_macro_time = macro_solver_->time();
+        Attempt attempt{.time = macro_solver_->time()};
         if constexpr (StepCounting<Solver>) {
-            last_report_.attempted_macro_step = macro_solver_->num_steps();
+            attempt.step = macro_solver_->num_steps();
         }
+        last_report_.attempted = attempt;
     }
 
     /// Force residual between the macro section forces f_mac and the local resultants f,
@@ -746,7 +744,7 @@ private:
         const SectionResponse& response,
         double min_eigen)
     {
-        return response.tangent_min_symmetric_eigenvalue >= min_eigen;
+        return response.spectrum.lowest >= min_eigen;
     }
 
     /// True when every predicted response is admissible (is_admissible_).
@@ -825,8 +823,8 @@ private:
         std::vector<SectionResponse>& predictor,
         const std::vector<SectionResponse>& baseline)
     {
-        last_report_.predictor_inadmissible_sites.clear();
-        last_report_.predictor_admissibility_satisfied = true;
+        last_report_.predictor.inadmissible.clear();
+        last_report_.predictor.satisfied = true;
 
         if (!options_.predictor
             || predictor.size() != model_.num_sites())
@@ -836,16 +834,16 @@ private:
         const PredictorFilter& filter = *options_.predictor;
 
         if (predictor_is_admissible_(
-                predictor, filter.min_eigen, &last_report_.predictor_inadmissible_sites))
+                predictor, filter.min_eigen, &last_report_.predictor.inadmissible))
         {
             return;
         }
 
         const auto inadmissible =
-            last_report_.predictor_inadmissible_sites;
+            last_report_.predictor.inadmissible;
 
-        last_report_.predictor_admissibility_filter_applied = true;
-        last_report_.predictor_admissibility_satisfied = false;
+        last_report_.predictor.applied = true;
+        last_report_.predictor.satisfied = false;
 
         if (baseline.size() != model_.num_sites()) {
             return;
@@ -862,22 +860,22 @@ private:
             for (std::size_t i = 0; i < filtered.size(); ++i) {
                 detail::blend(filtered[i], baseline[i], alpha);
             }
-            last_report_.predictor_admissibility_attempts = attempt;
-            last_report_.predictor_admissibility_last_alpha = alpha;
+            last_report_.predictor.num_cuts = attempt;
+            last_report_.predictor.last_alpha = alpha;
 
             if (predictor_is_admissible_(
-                    filtered, filter.min_eigen, &last_report_.predictor_inadmissible_sites))
+                    filtered, filter.min_eigen, &last_report_.predictor.inadmissible))
             {
                 predictor = std::move(filtered);
-                last_report_.predictor_inadmissible_sites =
+                last_report_.predictor.inadmissible =
                     inadmissible;
-                last_report_.predictor_admissibility_satisfied = true;
+                last_report_.predictor.satisfied = true;
                 return;
             }
         }
 
         predictor = std::move(filtered);
-        last_report_.predictor_inadmissible_sites = inadmissible;
+        last_report_.predictor.inadmissible = inadmissible;
     }
 
     /// Trial mode of the macro solver. With `enabled`, accepted macro steps stay trial states
@@ -1303,16 +1301,16 @@ private:
                     break;
                 }
                 set_macro_increment_(cut_increment);
-                last_report_.one_way_micro_cutback_attempts = attempt;
-                last_report_.one_way_micro_cutback_last_factor = factor;
-                last_report_.one_way_micro_cutback_last_increment =
+                last_report_.local_cutback.num_cuts = attempt;
+                last_report_.local_cutback.last_factor = factor;
+                last_report_.local_cutback.last_increment =
                     cut_increment;
             } else {
                 inject_or_clear_({});
                 if (can_cut) {
-                    last_report_.one_way_micro_cutback_initial_increment =
+                    last_report_.local_cutback.initial_increment =
                         base_increment;
-                    last_report_.one_way_micro_cutback_last_increment =
+                    last_report_.local_cutback.last_increment =
                         base_increment;
                 }
             }
@@ -1348,8 +1346,8 @@ private:
                 last_report_.stop_reason =
                     StopReason::one_way;
                 if (had_failure) {
-                    last_report_.one_way_micro_cutback_succeeded = true;
-                    last_report_.one_way_micro_cutback_failed_submodels =
+                    last_report_.local_cutback.succeeded = true;
+                    last_report_.local_cutback.num_failed =
                         failed_locals;
                     last_report_.replay_status =
                         "one_way_micro_cutback_recovered";
@@ -1385,7 +1383,7 @@ private:
         last_report_.converged = false;
         last_report_.stop_reason =
             StopReason::local_failed;
-        last_report_.one_way_micro_cutback_failed_submodels =
+        last_report_.local_cutback.num_failed =
             failed_locals;
         if (had_failure && cut_limit > 0) {
             last_report_.replay_status =
@@ -1441,20 +1439,8 @@ private:
                            last_report_.num_failed);
         last_responses_ = responses;
 
-        last_report_.force_residuals_rel.assign(model_.num_sites(), 0.0);
-        last_report_.force_component_residuals_rel.assign(
-            model_.num_sites(), 0.0);
-        last_report_.tangent_residuals_rel.assign(model_.num_sites(), 0.0);
-        last_report_.tangent_column_residuals_rel.assign(
-            model_.num_sites(), 0.0);
-        last_report_.tangent_min_symmetric_eigenvalues.assign(
-            model_.num_sites(), 0.0);
-        last_report_.tangent_max_symmetric_eigenvalues.assign(
-            model_.num_sites(), 0.0);
-        last_report_.tangent_traces.assign(
-            model_.num_sites(), 0.0);
-        last_report_.tangent_nonpositive_diagonal_counts.assign(
-            model_.num_sites(), 0);
+        last_report_.residuals.assign(model_.num_sites(), Residuals{});
+        last_report_.spectra.assign(model_.num_sites(), Spectrum{});
         last_report_.force_scales.assign(
             model_.num_sites(),
             std::array<double, 6>{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}});
@@ -1470,25 +1456,25 @@ private:
                 model_.bridge().extract(model_.site(i));
             responses[i].strain_ref = macro_state.strain;
             model_.bridge().inject(responses[i]);
-            last_report_.force_residuals_rel[i] = force_residual_metric_(
+            last_report_.residuals[i].force = force_residual_metric_(
                 macro_state,
                 responses[i],
                 &last_report_.force_scales[i],
-                &last_report_.force_component_residuals_rel[i]);
-            last_report_.tangent_min_symmetric_eigenvalues[i] =
-                responses[i].tangent_min_symmetric_eigenvalue;
-            last_report_.tangent_max_symmetric_eigenvalues[i] =
-                responses[i].tangent_max_symmetric_eigenvalue;
-            last_report_.tangent_traces[i] =
-                responses[i].tangent_trace;
-            last_report_.tangent_nonpositive_diagonal_counts[i] =
-                responses[i].tangent_nonpositive_diagonal_entries;
-            last_report_.max_force_residual_rel =
-                std::max(last_report_.max_force_residual_rel,
-                         last_report_.force_residuals_rel[i]);
-            last_report_.max_force_component_residual_rel =
-                std::max(last_report_.max_force_component_residual_rel,
-                         last_report_.force_component_residuals_rel[i]);
+                &last_report_.residuals[i].component);
+            last_report_.spectra[i].lowest =
+                responses[i].spectrum.lowest;
+            last_report_.spectra[i].highest =
+                responses[i].spectrum.highest;
+            last_report_.spectra[i].trace =
+                responses[i].spectrum.trace;
+            last_report_.spectra[i].num_nonpositive =
+                responses[i].spectrum.num_nonpositive;
+            last_report_.worst.force =
+                std::max(last_report_.worst.force,
+                         last_report_.residuals[i].force);
+            last_report_.worst.component =
+                std::max(last_report_.worst.component,
+                         last_report_.residuals[i].component);
         }
 
         finalize_local_models_(macro_solver_->time(), &responses);
@@ -1564,14 +1550,14 @@ private:
     /// Strict regime. With Recovery mode Regime::strict and strict_jump set, an accepted iterate
     /// whose largest relative force jump from the last accepted feedback (max_force_gap_) exceeds
     /// jump_rtol is rejected: both scales are restored and the report has converged = false,
-    /// rolled_back = true, stop_reason max_iter and hybrid_reason
+    /// rolled_back = true, stop_reason max_iter and hybrid.reason
     /// "strict_two_way_force_jump_rejected". Otherwise R is injected for the next step, the macro
     /// solver commits the state it solved with P, the local models close their step, R becomes
     /// the accepted feedback, and the report has converged = true, regime strict, stop_reason
     /// converged, feedback current, replay_status "not_needed" and
     /// force_jump = max_force_gap_(R, previous feedback). return_ready is true before any hybrid
     /// step; after one, it is true once return_steps consecutive strict steps had
-    /// max_force_residual_rel ≤ residual_rtol, force_jump ≤ jump_rtol and finite tangents.
+    /// worst.force ≤ residual_rtol, force_jump ≤ jump_rtol and finite tangents.
     /// Nothing in this class acts on it.
     ///
     /// Hybrid regime, when no iterate was accepted, with Recovery mode Regime::hybrid and
@@ -1586,13 +1572,13 @@ private:
     /// evolve_locals the local models keep their state of the step start. The step is accepted
     /// with converged = true, rolled_back = true, regime hybrid, stop_reason hybrid_done and
     /// replay_status "deferred_after_two_way_failure", although no iterate met the exchange
-    /// tolerance. hybrid_reason is "micro_solve_failed_advanced_with_last_feedback" when
+    /// tolerance. hybrid.reason is "micro_solve_failed_advanced_with_last_feedback" when
     /// CouplingReport::num_failed > 0 (the count of the evolve_locals solve when it ran, of the
     /// last iteration otherwise), else "staggered_macro_failed_advanced_with_last_feedback" after
     /// a staggered macro failure, else "max_iterations_advanced_with_last_feedback". The labels
     /// say last_feedback also when the laws were cleared. feedback is last_accepted or cleared
     /// for the law of the macro step, or current once evolve_locals refreshed the feedback;
-    /// hybrid_retried_with_cleared_feedback records the retry. force_jump =
+    /// hybrid.retried records the retry. force_jump =
     /// max_force_gap_(last iterate, accepted feedback), +∞ without feedback.
     ///
     /// Rejection, when neither regime accepts: both scales are restored, the last accepted
@@ -1610,7 +1596,7 @@ private:
             const bool ok = step_one_way_();
             last_report_.regime = Regime::one_way;
             last_report_.feedback = Feedback::cleared;
-            last_report_.hybrid_active = false;
+            last_report_.hybrid.active = false;
             last_report_.replay_status =
                 ok ? "one_way_only_completed" : "one_way_only_failed";
             return ok;
@@ -1623,8 +1609,8 @@ private:
         last_report_.coupling = Coupling::two_way;
         last_report_.regime = Regime::strict;
         last_report_.feedback = Feedback::current;
-        last_report_.hybrid_window_steps = hybrid_window_steps_;
-        last_report_.hybrid_success_steps = strict_streak_;
+        last_report_.hybrid.window_steps = hybrid_window_steps_;
+        last_report_.hybrid.success_steps = strict_streak_;
         last_report_.num_iter = 0;
         last_report_.stop_reason = StopReason::not_run;
 
@@ -1715,9 +1701,9 @@ private:
                     -> bool {
                 const double first_increment = trial_increment;
                 if (has_increment) {
-                    last_report_.macro_step_cutback_initial_increment =
+                    last_report_.macro_cutback.initial_increment =
                         base_increment;
-                    last_report_.macro_step_cutback_last_increment =
+                    last_report_.macro_cutback.last_increment =
                         first_increment;
                 }
 
@@ -1740,14 +1726,14 @@ private:
                         std::pow(options_.macro_cutback.cut_factor, attempt);
                     const double cut_increment =
                         first_increment * factor;
-                    last_report_.macro_step_cutback_attempts = attempt;
-                    last_report_.macro_step_cutback_last_factor = factor;
-                    last_report_.macro_step_cutback_last_increment =
+                    last_report_.macro_cutback.num_cuts = attempt;
+                    last_report_.macro_cutback.last_factor = factor;
+                    last_report_.macro_cutback.last_increment =
                         cut_increment;
                     ok = try_macro_step(candidate, cut_increment);
                     if (ok) {
                         trial_increment = cut_increment;
-                        last_report_.macro_step_cutback_succeeded = true;
+                        last_report_.macro_cutback.succeeded = true;
                         return true;
                     }
                 }
@@ -1779,19 +1765,19 @@ private:
                      attempt <= options_.backtrack.max_cuts;
                      ++attempt)
                 {
-                    last_report_.macro_backtracking_attempts = attempt;
-                    last_report_.macro_backtracking_last_alpha =
+                    last_report_.backtrack.num_cuts = attempt;
+                    last_report_.backtrack.last_factor =
                         std::pow(options_.backtrack.cut_factor, attempt);
                     active_predictor = predictor;
                     for (std::size_t i = 0; i < active_predictor.size(); ++i) {
                         detail::blend(
                             active_predictor[i],
                             backtrack_base[i],
-                            last_report_.macro_backtracking_last_alpha);
+                            last_report_.backtrack.last_factor);
                     }
                     macro_ok = try_macro_with_cutback(active_predictor);
                     if (macro_ok) {
-                        last_report_.macro_backtracking_succeeded = true;
+                        last_report_.backtrack.succeeded = true;
                         break;
                     }
                 }
@@ -1870,20 +1856,8 @@ private:
             last_report_.num_regularized = 0;
             last_report_.regularized = false;
             last_report_.failed_sites.clear();
-            last_report_.force_residuals_rel.assign(model_.num_sites(), 0.0);
-            last_report_.force_component_residuals_rel.assign(
-                model_.num_sites(), 0.0);
-            last_report_.tangent_residuals_rel.assign(model_.num_sites(), 0.0);
-            last_report_.tangent_column_residuals_rel.assign(
-                model_.num_sites(), 0.0);
-            last_report_.tangent_min_symmetric_eigenvalues.assign(
-                model_.num_sites(), 0.0);
-            last_report_.tangent_max_symmetric_eigenvalues.assign(
-                model_.num_sites(), 0.0);
-            last_report_.tangent_traces.assign(
-                model_.num_sites(), 0.0);
-            last_report_.tangent_nonpositive_diagonal_counts.assign(
-                model_.num_sites(), 0);
+            last_report_.residuals.assign(model_.num_sites(), Residuals{});
+            last_report_.spectra.assign(model_.num_sites(), Spectrum{});
             last_report_.force_scales.assign(
                 model_.num_sites(),
                 std::array<double, 6>{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}});
@@ -1893,10 +1867,10 @@ private:
             last_report_.column_scales.assign(
                 model_.num_sites(),
                 std::array<double, 6>{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}});
-            last_report_.max_force_residual_rel = 0.0;
-            last_report_.max_force_component_residual_rel = 0.0;
-            last_report_.max_tangent_residual_rel = 0.0;
-            last_report_.max_tangent_column_residual_rel = 0.0;
+            last_report_.worst.force = 0.0;
+            last_report_.worst.component = 0.0;
+            last_report_.worst.tangent = 0.0;
+            last_report_.worst.column = 0.0;
             std::vector<double> next_iteration_force_residuals(
                 model_.num_sites(),
                 std::numeric_limits<double>::quiet_NaN());
@@ -1912,23 +1886,23 @@ private:
 
                 auto update_tangent_metrics = [&]() {
                     if (active_predictor.size() == model_.num_sites()) {
-                        last_report_.tangent_residuals_rel[i] =
+                        last_report_.residuals[i].tangent =
                             tangent_residual_metric_(
                                 macro_state,
                                 current[i],
                                 active_predictor[i],
                                 &last_report_.row_scales[i],
                                 &last_report_.column_scales[i],
-                                &last_report_.tangent_column_residuals_rel[i]);
+                                &last_report_.residuals[i].column);
                     }
                 };
                 auto update_force_metrics = [&]() {
-                    last_report_.force_residuals_rel[i] =
+                    last_report_.residuals[i].force =
                         force_residual_metric_(
                             macro_state,
                             current[i],
                             &last_report_.force_scales[i],
-                            &last_report_.force_component_residuals_rel[i]);
+                            &last_report_.residuals[i].component);
                 };
 
                 // Relaxation R ← relax(R, P). The Relaxer receives the 0-based iteration index;
@@ -1976,14 +1950,14 @@ private:
                     && iter > 0
                     && std::isfinite(prior_residual)
                     && prior_residual > 0.0
-                    && last_report_.force_residuals_rel[i]
+                    && last_report_.residuals[i].force
                         > options_.adaptive->growth_limit
                         * prior_residual)
                 {
                     const AdaptiveRelaxation& adaptive = *options_.adaptive;
                     SectionResponse best = current[i];
                     double best_residual =
-                        last_report_.force_residuals_rel[i];
+                        last_report_.residuals[i].force;
                     const auto once_relaxed = current[i];
                     const auto growth_cap =
                         adaptive.growth_limit
@@ -2022,12 +1996,12 @@ private:
                         current[i] = best;
                         update_tangent_metrics();
                         update_force_metrics();
-                        last_report_.adaptive_relaxation_applied = true;
-                        last_report_.adaptive_relaxation_attempts +=
+                        last_report_.adaptive.applied = true;
+                        last_report_.adaptive.num_cuts +=
                             adaptive_tries;
-                        last_report_.adaptive_relaxation_min_alpha =
+                        last_report_.adaptive.alpha =
                             std::min(
-                                last_report_.adaptive_relaxation_min_alpha,
+                                last_report_.adaptive.alpha,
                                 adaptive_alpha);
                     }
                 }
@@ -2053,29 +2027,29 @@ private:
                 update_tangent_metrics();
                 update_force_metrics();
 
-                last_report_.tangent_min_symmetric_eigenvalues[i] =
-                    current[i].tangent_min_symmetric_eigenvalue;
-                last_report_.tangent_max_symmetric_eigenvalues[i] =
-                    current[i].tangent_max_symmetric_eigenvalue;
-                last_report_.tangent_traces[i] =
-                    current[i].tangent_trace;
-                last_report_.tangent_nonpositive_diagonal_counts[i] =
-                    current[i].tangent_nonpositive_diagonal_entries;
+                last_report_.spectra[i].lowest =
+                    current[i].spectrum.lowest;
+                last_report_.spectra[i].highest =
+                    current[i].spectrum.highest;
+                last_report_.spectra[i].trace =
+                    current[i].spectrum.trace;
+                last_report_.spectra[i].num_nonpositive =
+                    current[i].spectrum.num_nonpositive;
 
                 count_response_(last_report_, current[i]);
 
-                last_report_.max_force_residual_rel =
-                    std::max(last_report_.max_force_residual_rel,
-                             last_report_.force_residuals_rel[i]);
-                last_report_.max_force_component_residual_rel =
-                    std::max(last_report_.max_force_component_residual_rel,
-                             last_report_.force_component_residuals_rel[i]);
-                last_report_.max_tangent_residual_rel =
-                    std::max(last_report_.max_tangent_residual_rel,
-                             last_report_.tangent_residuals_rel[i]);
-                last_report_.max_tangent_column_residual_rel =
-                    std::max(last_report_.max_tangent_column_residual_rel,
-                             last_report_.tangent_column_residuals_rel[i]);
+                last_report_.worst.force =
+                    std::max(last_report_.worst.force,
+                             last_report_.residuals[i].force);
+                last_report_.worst.component =
+                    std::max(last_report_.worst.component,
+                             last_report_.residuals[i].component);
+                last_report_.worst.tangent =
+                    std::max(last_report_.worst.tangent,
+                             last_report_.residuals[i].tangent);
+                last_report_.worst.column =
+                    std::max(last_report_.worst.column,
+                             last_report_.residuals[i].column);
 
                 detail::append_record(
                     last_report_,
@@ -2089,7 +2063,7 @@ private:
                     adaptive_alpha,
                     site_relaxation_(i).omega());
                 next_iteration_force_residuals[i] =
-                    last_report_.force_residuals_rel[i];
+                    last_report_.residuals[i].force;
             }
 
             previous_iteration_force_residuals =
@@ -2127,7 +2101,7 @@ private:
                 hybrid_window_steps_ >=
                     *options_.recovery.max_hybrid_steps)
             {
-                last_report_.hybrid_reason =
+                last_report_.hybrid.reason =
                     "hybrid_max_steps_exhausted";
                 return false;
             }
@@ -2198,9 +2172,9 @@ private:
                 inject_or_clear_({});
                 last_report_.feedback =
                     Feedback::cleared;
-                last_report_.hybrid_reason =
+                last_report_.hybrid.reason =
                     "hybrid_macro_failed_retried_with_cleared_feedback";
-                last_report_.hybrid_retried_with_cleared_feedback = true;
+                last_report_.hybrid.retried = true;
                 macro_ok = attempt_hybrid_macro();
             }
 
@@ -2263,7 +2237,7 @@ private:
 
             last_report_.converged = true;
             last_report_.rolled_back = true;
-            last_report_.hybrid_active = true;
+            last_report_.hybrid.active = true;
             last_report_.regime =
                 Regime::hybrid;
             last_report_.stop_reason =
@@ -2277,10 +2251,10 @@ private:
                                  "last_feedback"
                                : "max_iterations_advanced_with_last_feedback");
                 // One label per field: the retry with cleared feedback is kept in
-                // hybrid_retried_with_cleared_feedback. num_failed counts the evolve_locals
+                // hybrid.retried. num_failed counts the evolve_locals
                 // solve when it ran, else the last iteration.
-                last_report_.hybrid_reason = base_reason;
-                last_report_.hybrid_retried_with_cleared_feedback =
+                last_report_.hybrid.reason = base_reason;
+                last_report_.hybrid.retried =
                     used_cleared;
             }
             last_report_.replay_status =
@@ -2290,8 +2264,8 @@ private:
                 : std::numeric_limits<double>::infinity();
             ++hybrid_window_steps_;
             strict_streak_ = 0;
-            last_report_.hybrid_window_steps = hybrid_window_steps_;
-            last_report_.hybrid_success_steps = strict_streak_;
+            last_report_.hybrid.window_steps = hybrid_window_steps_;
+            last_report_.hybrid.success_steps = strict_streak_;
             last_report_.return_ready = false;
             sync_runtime_();
             ++analysis_steps_;
@@ -2353,7 +2327,7 @@ private:
             last_report_.rolled_back = true;
             last_report_.stop_reason =
                 StopReason::max_iter;
-            last_report_.hybrid_reason =
+            last_report_.hybrid.reason =
                 "strict_two_way_force_jump_rejected";
             last_report_.force_jump = work_gap;
             last_report_.return_ready = false;
@@ -2377,14 +2351,14 @@ private:
         last_report_.stop_reason = StopReason::converged;
         last_report_.regime = Regime::strict;
         last_report_.feedback = Feedback::current;
-        last_report_.hybrid_active = false;
+        last_report_.hybrid.active = false;
         last_report_.replay_status = "not_needed";
         last_report_.force_jump = work_gap;
         // Return test after hybrid steps. return_ready is reported only; this class does not
         // change regime on it.
         if (hybrid_window_steps_ > 0) {
             const bool stable_force =
-                last_report_.max_force_residual_rel <=
+                last_report_.worst.force <=
                 options_.recovery.residual_rtol;
             const bool stable_work =
                 last_report_.force_jump <=
@@ -2406,8 +2380,8 @@ private:
             strict_streak_ = 0;
             last_report_.return_ready = true;
         }
-        last_report_.hybrid_window_steps = hybrid_window_steps_;
-        last_report_.hybrid_success_steps = strict_streak_;
+        last_report_.hybrid.window_steps = hybrid_window_steps_;
+        last_report_.hybrid.success_steps = strict_streak_;
         ++analysis_steps_;
         return true;
     }

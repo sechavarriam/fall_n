@@ -93,9 +93,9 @@ template <typename Fn>
 {
     return response.scheme
                == fe2::TangentScheme::condensed
-        && response.condensed_tangent_status
+        && response.condensation.status
                == fe2::CondensationStatus::success
-        && response.tangent_validation_status
+        && response.check.status
                == fe2::CheckStatus::accepted;
 }
 
@@ -156,9 +156,9 @@ template <typename Fn>
     result.name = load_case.name;
     result.condensed_time_s = condensed_time;
     result.fd_time_s = fd_time;
-    result.frobenius_gap = frobenius.tangent_validation_relative_gap;
-    result.state_weighted_gap = state_weighted.tangent_validation_relative_gap;
-    result.dual_energy_gap = dual_energy.tangent_validation_relative_gap;
+    result.frobenius_gap = frobenius.check.relative_gap;
+    result.state_weighted_gap = state_weighted.check.relative_gap;
+    result.dual_energy_gap = dual_energy.check.relative_gap;
     result.frobenius_accepted = accepted_condensed_response(frobenius);
     result.state_weighted_accepted = accepted_condensed_response(state_weighted);
     result.dual_energy_accepted = accepted_condensed_response(dual_energy);

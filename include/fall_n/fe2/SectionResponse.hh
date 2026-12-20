@@ -9,6 +9,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -278,6 +279,179 @@ struct SectionState {
     Eigen::Vector<double, 6> forces{Eigen::Vector<double, 6>::Zero()};
 };
 
+/// Outcome of the static condensation of the section tangent of a local model, with the field
+/// names of math::SparseSchurResult.
+struct Condensation {
+    /// Outcome of the condensation attempt.
+    CondensationStatus status{CondensationStatus::not_attempted};
+    /// Relative residual ‖K_ff X − K_fc T‖ / max(1, ‖K_fc T‖) of the condensation solve [-].
+    double solve_residual{0.0};
+    /// The symbolic factorization of K_ff was reused from an earlier call.
+    bool pattern_reused{false};
+    /// Symbolic factorizations of K_ff performed so far by the condensation workspace [-].
+    std::size_t num_symbolic{0};
+};
+
+/// Finite-difference check of a condensed section tangent.
+struct TangentCheck {
+    /// Outcome of the check.
+    CheckStatus status{CheckStatus::not_requested};
+    /// Norm of the check.
+    Norm norm{Norm::state_weighted};
+    /// Tolerance of the check on the relative gap [-].
+    double rtol{0.0};
+    /// Tolerance of the check on the largest column gap [-].
+    double column_rtol{0.0};
+    /// Relative gap between the condensed and the finite-difference tangent [-].
+    double relative_gap{0.0};
+    /// Largest column gap between them [-].
+    double max_column_gap{0.0};
+    /// Gap of each column j between them [-].
+    std::array<double, 6> column_gaps{};
+    /// Row weights W of the check, one per resultant component.
+    std::array<double, 6> row_scales{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
+    /// Column weights of the check, one per strain component [-].
+    std::array<double, 6> column_scales{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
+};
+
+/// Spectral diagnostics of a section tangent D, in the mixed units of D (refresh_spectrum).
+struct Spectrum {
+    double lowest{0.0};      ///< smallest eigenvalue of (D + Dᵀ)/2
+    double highest{0.0};     ///< largest eigenvalue of (D + Dᵀ)/2
+    double trace{0.0};       ///< trace of D
+    int num_nonpositive{0};  ///< number of diagonal entries D_ii ≤ 0 [-]
+};
+
+/// Change of a section tangent made by the two-way regularization.
+struct TangentChange {
+    /// Smallest and largest eigenvalues of the symmetric tangent before the regularization
+    /// (trace and num_nonpositive stay zero).
+    Spectrum before{};
+    /// The same after the regularization.
+    Spectrum after{};
+    /// ‖D_after − D_before‖ / max(1, ‖D_before‖) (Frobenius) [-].
+    double relative{0.0};
+    /// Euclidean norm of the force change made by the force gap limiter; zero after the
+    /// tangent-only regularization, which keeps the forces.
+    double force_norm{0.0};
+};
+
+/// Residuals of a site against the tolerances of the exchange (Tolerances) [-].
+struct Residuals {
+    double force{0.0};      ///< force residual
+    double component{0.0};  ///< largest component force residual
+    double tangent{0.0};    ///< tangent residual; zero when the iteration had no predictor
+    double column{0.0};     ///< largest column tangent residual
+};
+
+/// Site adaptive relaxation (AdaptiveRelaxation): whether it acted, its blend attempts and the
+/// blend weight it kept.
+struct Blend {
+    bool applied{false};  ///< it replaced the response
+    int num_cuts{0};      ///< blend attempts [-]
+    double alpha{1.0};    ///< blend weight it kept; 1 when it did not act [-]
+};
+
+/// Last macro solve of a step, as the macro solver reports it.
+struct MacroSolve {
+    /// Converged reason (for a PETSc solver the SNES reason: positive converged, negative
+    /// diverged) [-].
+    int reason{0};
+    int num_iter{0};            ///< nonlinear iterations [-]
+    double residual_norm{0.0};  ///< residual norm
+};
+
+/// Predictor admissibility filter (PredictorFilter) of a step.
+struct Admissibility {
+    /// The filter found an inadmissible predictor and acted.
+    bool applied{false};
+    /// The filtered predictor is admissible (smallest symmetric eigenvalue above the threshold).
+    bool satisfied{true};
+    /// Backtracking attempts of the filter [-].
+    int num_cuts{0};
+    /// Blend weight of its last attempt [-].
+    double last_alpha{1.0};
+    /// Sites of the predictor that the filter found inadmissible.
+    std::vector<Site> inadmissible{};
+};
+
+/// Increment cutbacks of a step.
+struct CutbackReport {
+    int num_cuts{0};          ///< cutbacks tried [-]
+    bool succeeded{false};    ///< a cutback made the solve converge
+    /// Factor of the last cutback relative to the initial increment [-].
+    double last_factor{1.0};
+    /// Macro increment at the start, in the units of the macro control parameter.
+    double initial_increment{0.0};
+    double last_increment{0.0};  ///< macro increment of the last attempt
+    /// Largest number of failed local models over the attempts [-].
+    int num_failed{0};
+};
+
+/// Hybrid observation window of the recovery from a failed two-way step (Recovery).
+struct Hybrid {
+    /// The step advanced in the hybrid observation window.
+    bool active{false};
+    /// Why the window was entered or refused, written as a label: one of
+    /// "micro_solve_failed_advanced_with_last_feedback",
+    /// "staggered_macro_failed_advanced_with_last_feedback",
+    /// "max_iterations_advanced_with_last_feedback", "hybrid_max_steps_exhausted",
+    /// "hybrid_macro_failed_retried_with_cleared_feedback" (the retry failed too) and
+    /// "strict_two_way_force_jump_rejected"; empty otherwise.
+    std::string reason{};
+    /// Hybrid steps taken since the analysis started [-].
+    int window_steps{0};
+    /// Consecutive strict steps passing the return gate since the last hybrid step [-].
+    int success_steps{0};
+    /// The macro step of the window failed with the last accepted feedback and was retried with
+    /// the feedback cleared (Recovery::clear_on_failure); reason keeps the label of the outcome.
+    bool retried{false};
+};
+
+/// State of the macro solver after the last successful macro solve of a step, captured before
+/// commit or rollback.
+struct Attempt {
+    int step{0};        ///< step counter of the macro solver [-]
+    double time{0.0};   ///< control parameter (pseudo-time) of the macro solver
+};
+
+/// Summary of the local-model runtime over all sites (detail::Runtime::report()).
+struct RuntimeReport {
+    /// Number of sites [-].
+    std::size_t num_sites{0};
+    /// Sites whose last decision was to solve [-].
+    int num_active{0};
+    /// The other sites, including those not decided yet [-].
+    int num_inactive{0};
+    /// Sum of SiteCounters::num_solves [-].
+    int num_solves{0};
+    /// Sum of SiteCounters::num_failed [-].
+    int num_failed{0};
+    /// Sum of SiteCounters::num_skipped [-].
+    int num_skipped{0};
+    /// Sum of SiteCounters::num_restores [-].
+    int num_restores{0};
+    /// Sum of SiteCounters::num_evictions [-].
+    int num_evictions{0};
+    /// Sum of SiteCounters::num_saves [-].
+    int num_saves{0};
+    /// Seeds cached at the time of the report [-].
+    std::size_t num_seeds{0};
+    /// RuntimeOptions::max_seeds; 0 for no limit [-].
+    std::size_t capacity{0};
+    /// RuntimeOptions::adaptive_activation.
+    bool adaptive_activation{false};
+    /// RuntimeOptions::reuse_seeds.
+    bool reuse_seeds{false};
+    /// Sum of the per-site solve times [s].
+    double total_seconds{0.0};
+    /// total_seconds over the number of sites with at least one solve: the mean per-site time,
+    /// not the mean time of one solve [s].
+    double mean_seconds{0.0};
+    /// Largest per-site summed solve time, not the longest single solve [s].
+    double max_seconds{0.0};
+};
+
 /// Section response of a local model: an affine section law plus the diagnostics of its operator.
 ///
 /// The triple (strain_ref, forces, tangent) defines s(ε̄) = s₀ + D (ε̄ − ε̄₀), with
@@ -324,37 +498,10 @@ struct SectionResponse {
     /// How D was requested.
     TangentMode requested{
         TangentMode::condensed};
-    /// Outcome of the condensation attempt.
-    CondensationStatus condensed_tangent_status{
-        CondensationStatus::not_attempted};
-    /// Outcome of the finite-difference check of the condensed tangent.
-    CheckStatus tangent_validation_status{
-        CheckStatus::not_requested};
-    /// Norm of that check.
-    Norm tangent_validation_norm{
-        Norm::state_weighted};
-    /// Relative residual ‖K_ff X − K_fc T‖ / max(1, ‖K_fc T‖) of the condensation solve [-].
-    double condensed_solve_residual{0.0};
-    /// The symbolic factorization of K_ff was reused from an earlier call.
-    bool condensed_pattern_reused{false};
-    /// Symbolic factorizations of K_ff performed so far by the condensation workspace [-].
-    std::size_t condensed_symbolic_factorizations{0};
-    /// Tolerance of the check on the relative gap [-].
-    double tangent_validation_relative_tolerance{0.0};
-    /// Tolerance of the check on the largest column gap [-].
-    double tangent_validation_max_column_tolerance{0.0};
-    /// Relative gap between the condensed and the finite-difference tangent [-].
-    double tangent_validation_relative_gap{0.0};
-    /// Largest column gap between them [-].
-    double tangent_validation_max_column_gap{0.0};
-    /// Gap of each column j between them [-].
-    std::array<double, 6> tangent_validation_column_gaps{};
-    /// Row weights W of the check, one per resultant component.
-    std::array<double, 6> tangent_validation_row_scales{
-        {1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
-    /// Column weights of the check, one per strain component [-].
-    std::array<double, 6> tangent_validation_column_scales{
-        {1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
+    /// Outcome of the condensation and its solve.
+    Condensation condensation{};
+    /// Finite-difference check of the condensed tangent.
+    TangentCheck check{};
     /// Finite-difference step h_j of each generalized strain component, in the units of ε̄_j (the
     /// face DOF moves by h_j times the characteristic length of the local model); zero for a
     /// condensed tangent.
@@ -362,30 +509,13 @@ struct SectionResponse {
     /// Column j of D could be computed.
     std::array<bool, 6> tangent_column_valid{};
     /// Column j of D is a central difference (both perturbations converged).
-    std::array<bool, 6> tangent_column_central{};
+    std::array<bool, 6> column_central{};
     /// Number of perturbed local solves that failed [-].
     int failed_perturbations{0};
-    /// Smallest eigenvalue of (D + Dᵀ)/2, mixed units (refresh_spectrum).
-    double tangent_min_symmetric_eigenvalue{0.0};
-    /// Largest eigenvalue of (D + Dᵀ)/2, mixed units (refresh_spectrum).
-    double tangent_max_symmetric_eigenvalue{0.0};
-    /// Trace of D, mixed units (refresh_spectrum).
-    double tangent_trace{0.0};
-    /// Number of diagonal entries D_ii ≤ 0 (refresh_spectrum) [-].
-    int tangent_nonpositive_diagonal_entries{0};
-    /// Smallest eigenvalue of the symmetric tangent before the two-way regularization.
-    double tangent_regularization_pre_min_symmetric_eigenvalue{0.0};
-    /// Largest eigenvalue of the symmetric tangent before the two-way regularization.
-    double tangent_regularization_pre_max_symmetric_eigenvalue{0.0};
-    /// Smallest eigenvalue of the symmetric tangent after the two-way regularization.
-    double tangent_regularization_post_min_symmetric_eigenvalue{0.0};
-    /// Largest eigenvalue of the symmetric tangent after the two-way regularization.
-    double tangent_regularization_post_max_symmetric_eigenvalue{0.0};
-    /// ‖D_after − D_before‖ / max(1, ‖D_before‖) of the two-way regularization (Frobenius) [-].
-    double tangent_regularization_relative_change{0.0};
-    /// Euclidean norm of the force change made by the force gap limiter; zero after the
-    /// tangent-only regularization, which keeps the forces.
-    double tangent_regularization_force_delta_norm{0.0};
+    /// Spectral diagnostics of D (refresh_spectrum).
+    Spectrum spectrum{};
+    /// Change of D made by the two-way regularization.
+    TangentChange change{};
 };
 
 /// Record of one site in one staggered iteration of a two-way step (one row of the site log).
@@ -415,40 +545,14 @@ struct SiteRecord {
         Correction::none};
     /// A correction changed the operator.
     bool regularized{false};
-    /// Force residual of the site (CouplingReport::force_residuals_rel) [-].
-    double force_residual_rel{0.0};
-    /// Largest component force residual of the site [-].
-    double force_component_residual_rel{0.0};
-    /// Tangent residual of the site [-].
-    double tangent_residual_rel{0.0};
-    /// Largest column tangent residual of the site [-].
-    double tangent_column_residual_rel{0.0};
-    /// Smallest eigenvalue of the symmetric tangent.
-    double tangent_min_symmetric_eigenvalue{0.0};
-    /// Largest eigenvalue of the symmetric tangent.
-    double tangent_max_symmetric_eigenvalue{0.0};
-    /// Trace of the tangent.
-    double tangent_trace{0.0};
-    /// Number of diagonal entries D_ii ≤ 0 [-].
-    int tangent_nonpositive_diagonal_entries{0};
-    /// Smallest eigenvalue of the symmetric tangent before the two-way regularization.
-    double tangent_regularization_pre_min_symmetric_eigenvalue{0.0};
-    /// Largest eigenvalue of the symmetric tangent before the two-way regularization.
-    double tangent_regularization_pre_max_symmetric_eigenvalue{0.0};
-    /// Smallest eigenvalue of the symmetric tangent after the two-way regularization.
-    double tangent_regularization_post_min_symmetric_eigenvalue{0.0};
-    /// Largest eigenvalue of the symmetric tangent after the two-way regularization.
-    double tangent_regularization_post_max_symmetric_eigenvalue{0.0};
-    /// Relative change of the tangent made by the two-way regularization [-].
-    double tangent_regularization_relative_change{0.0};
-    /// Norm of the force change made by the last correction.
-    double tangent_regularization_force_delta_norm{0.0};
-    /// The site adaptive relaxation (AdaptiveRelaxation) replaced the response.
-    bool adaptive_relaxation_applied{false};
-    /// Blend attempts of that adaptive relaxation [-].
-    int adaptive_relaxation_attempts{0};
-    /// Blend weight it kept [-]; 1 when it did not act.
-    double adaptive_relaxation_alpha{1.0};
+    /// Residuals of the site (CouplingReport::residuals).
+    Residuals residual{};
+    /// Spectral diagnostics of the tangent of the site.
+    Spectrum spectrum{};
+    /// Change of the tangent made by the two-way regularization.
+    TangentChange change{};
+    /// The site adaptive relaxation of the iteration.
+    Blend adaptive{};
     /// Relaxation factor ω that the site's relaxation policy applied in this iteration: the fixed
     /// value for constant policies, the computed one for dynamic ones [-].
     double omega{0.0};
@@ -480,19 +584,8 @@ struct CouplingReport {
     Regime regime{Regime::strict};
     /// Source of the feedback the step leaves injected.
     Feedback feedback{Feedback::none};
-    /// The step advanced in the hybrid observation window.
-    bool hybrid_active{false};
-    /// Why the hybrid window was entered or refused, written as a label: one of
-    /// "micro_solve_failed_advanced_with_last_feedback",
-    /// "staggered_macro_failed_advanced_with_last_feedback",
-    /// "max_iterations_advanced_with_last_feedback", "hybrid_max_steps_exhausted",
-    /// "hybrid_macro_failed_retried_with_cleared_feedback" (the retry failed too) and
-    /// "strict_two_way_force_jump_rejected"; empty otherwise.
-    std::string hybrid_reason{};
-    /// The macro step of the hybrid window failed with the last accepted feedback and was retried
-    /// with the feedback cleared (Recovery::clear_on_failure). hybrid_reason keeps the label of
-    /// the outcome; this flag records the retry.
-    bool hybrid_retried_with_cleared_feedback{false};
+    /// Hybrid observation window of the step.
+    Hybrid hybrid{};
     /// State of the one-way replay, written as a label: "active", "not_needed",
     /// "deferred_after_two_way_failure", "one_way_only_completed", "one_way_only_failed",
     /// "one_way_micro_cutback_recovered" or "one_way_micro_cutback_failed"; empty otherwise.
@@ -503,10 +596,6 @@ struct CouplingReport {
     /// Set by an accepted strict step: the return gate of Recovery has been passed return_steps
     /// times in a row, or no hybrid step has occurred yet. False in every other step.
     bool return_ready{false};
-    /// Hybrid steps taken since the analysis started [-].
-    int hybrid_window_steps{0};
-    /// Consecutive strict steps passing the return gate since the last hybrid step [-].
-    int hybrid_success_steps{0};
     /// The analysis accepted the step and advanced. True also for hybrid steps that did not meet
     /// the convergence test; see stop_reason and regime.
     bool converged{true};
@@ -523,143 +612,56 @@ struct CouplingReport {
     Norm tangent_norm{
         Norm::state_weighted};
 
-    /// Largest force residual over the sites (Tolerances) [-].
-    double max_force_residual_rel{0.0};
-    /// Largest component force residual over the sites [-].
-    double max_force_component_residual_rel{0.0};
-    /// Largest tangent residual over the sites [-].
-    double max_tangent_residual_rel{0.0};
-    /// Largest column tangent residual over the sites [-].
-    double max_tangent_column_residual_rel{0.0};
+    /// Largest residuals over the sites (Tolerances).
+    Residuals worst{};
     /// Wall-clock time of the macro solves of the step [s].
     double macro_seconds{0.0};
     /// Wall-clock time of the local solves of the step [s].
     double local_seconds{0.0};
-    /// Adaptive activation of the local runtime is on (RuntimeOptions).
-    bool local_runtime_adaptive_activation_enabled{false};
-    /// Seed reuse of the local runtime is on (RuntimeOptions).
-    bool local_runtime_seed_reuse_enabled{false};
-    /// RuntimeReport::num_active [-].
-    int local_runtime_active_sites{0};
-    /// RuntimeReport::num_inactive [-].
-    int local_runtime_inactive_sites{0};
-    /// RuntimeReport::num_solves [-].
-    int local_runtime_solve_attempts{0};
-    /// RuntimeReport::num_failed [-].
-    int local_runtime_failed_solve_attempts{0};
-    /// RuntimeReport::num_skipped [-].
-    int local_runtime_skipped_by_activation{0};
-    /// RuntimeReport::num_restores [-].
-    int local_runtime_seed_restores{0};
-    /// RuntimeReport::num_evictions [-].
-    int local_runtime_seed_evictions{0};
-    /// RuntimeReport::num_saves [-].
-    int local_runtime_checkpoint_saves{0};
-    /// RuntimeReport::num_seeds [-].
-    int local_runtime_cached_seed_states{0};
-    /// RuntimeReport::capacity [-]; 0 for no limit.
-    int local_runtime_max_cached_seed_states{0};
-    /// RuntimeReport::seed_cache_capacity_limited.
-    bool local_runtime_seed_cache_capacity_limited{false};
-    /// RuntimeReport::total_seconds [s].
-    double local_runtime_total_solve_seconds{0.0};
-    /// RuntimeReport::mean_seconds [s].
-    double local_runtime_mean_site_solve_seconds{0.0};
-    /// RuntimeReport::max_seconds [s].
-    double local_runtime_max_site_solve_seconds{0.0};
-    /// Converged reason of the last macro solve as the macro solver reports it (for a PETSc
-    /// solver the SNES reason: positive converged, negative diverged) [-].
-    int macro_solver_reason{0};
-    /// Nonlinear iterations of the last macro solve [-].
-    int macro_solver_iterations{0};
-    /// Residual norm of the last macro solve.
-    double macro_solver_function_norm{0.0};
+    /// Summary of the local-model runtime, with its two switches.
+    RuntimeReport runtime{};
+    /// Last macro solve.
+    MacroSolve macro{};
     /// The macro and local states were restored to the step start (rejected step, or hybrid step
     /// restarted from the step start).
     bool rolled_back{false};
     /// The relaxation changed some response in some iteration.
     bool relaxed{false};
-    /// The site adaptive relaxation acted at some site.
-    bool adaptive_relaxation_applied{false};
-    /// Blend attempts of the site adaptive relaxation, summed over sites and iterations [-].
-    int adaptive_relaxation_attempts{0};
-    /// Smallest blend weight it kept [-].
-    double adaptive_relaxation_min_alpha{1.0};
-    /// The predictor admissibility filter found an inadmissible predictor and acted.
-    bool predictor_admissibility_filter_applied{false};
-    /// The filtered predictor is admissible (smallest symmetric eigenvalue above the threshold).
-    bool predictor_admissibility_satisfied{true};
-    /// Backtracking attempts of the filter [-].
-    int predictor_admissibility_attempts{0};
-    /// Blend weight of its last attempt [-].
-    double predictor_admissibility_last_alpha{1.0};
-    /// Macro increment cutbacks tried in the two-way iteration [-].
-    int macro_step_cutback_attempts{0};
-    /// A cutback made the macro solve converge.
-    bool macro_step_cutback_succeeded{false};
-    /// Factor of the last cutback relative to the initial increment [-].
-    double macro_step_cutback_last_factor{1.0};
-    /// Macro increment at the step start, in the units of the macro control parameter.
-    double macro_step_cutback_initial_increment{0.0};
-    /// Macro increment of the last attempt.
-    double macro_step_cutback_last_increment{0.0};
-    /// Macro increment cutbacks tried in a one-way step after a local failure [-].
-    int one_way_micro_cutback_attempts{0};
-    /// A cutback let every local solve converge.
-    bool one_way_micro_cutback_succeeded{false};
-    /// Factor of the last one-way cutback [-].
-    double one_way_micro_cutback_last_factor{1.0};
-    /// Macro increment at the start of the one-way step.
-    double one_way_micro_cutback_initial_increment{0.0};
-    /// Macro increment of the last one-way attempt.
-    double one_way_micro_cutback_last_increment{0.0};
-    /// Largest number of failed local models over the one-way attempts [-].
-    int one_way_micro_cutback_failed_submodels{0};
-    /// Attempts that blended the predictor toward the baseline after a macro failure [-].
-    int macro_backtracking_attempts{0};
-    /// One of them made the macro solve converge.
-    bool macro_backtracking_succeeded{false};
-    /// Blend weight of the last such attempt [-].
-    double macro_backtracking_last_alpha{1.0};
+    /// Site adaptive relaxation over the step: whether it acted at some site, its attempts
+    /// summed over sites and iterations, and the smallest blend weight it kept.
+    Blend adaptive{};
+    /// Predictor admissibility filter.
+    Admissibility predictor{};
+    /// Macro increment cutbacks of the two-way iteration (AnalysisOptions::macro_cutback).
+    CutbackReport macro_cutback{};
+    /// Macro increment cutbacks of a one-way step after a local failure
+    /// (AnalysisOptions::local_cutback).
+    CutbackReport local_cutback{};
+    /// Attempts that blended the predictor toward the baseline after a macro failure
+    /// (AnalysisOptions::backtrack); the blend weight of attempt k is cut_factor^k, so
+    /// last_factor is the weight of the last one. The increments stay zero.
+    CutbackReport backtrack{};
     /// Some site response was changed by a correction.
     bool regularized{false};
-    /// attempted_macro_step and attempted_macro_time hold the state of the last successful macro
-    /// solve of the step, captured before commit or rollback.
-    bool attempted_state_valid{false};
-    /// Step counter of the macro solver after that solve [-].
-    int attempted_macro_step{0};
-    /// Control parameter (pseudo-time) of the macro solver after that solve.
-    double attempted_macro_time{0.0};
+    /// State of the macro solver after the last successful macro solve of the step; empty
+    /// before one.
+    std::optional<Attempt> attempted{};
 
-    /// Force residual of each site [-].
-    std::vector<double> force_residuals_rel{};
-    /// Largest component force residual of each site [-].
-    std::vector<double> force_component_residuals_rel{};
-    /// Tangent residual of each site [-]; zero when the iteration had no predictor.
-    std::vector<double> tangent_residuals_rel{};
-    /// Largest column tangent residual of each site [-].
-    std::vector<double> tangent_column_residuals_rel{};
+    /// Residuals of each site.
+    std::vector<Residuals> residuals{};
     /// Weights of the force components in the force residual of each site.
     std::vector<std::array<double, 6>> force_scales{};
     /// Row weights of the tangent residual of each site.
     std::vector<std::array<double, 6>> row_scales{};
     /// Column weights of the tangent residual of each site [-].
     std::vector<std::array<double, 6>> column_scales{};
-    /// Smallest symmetric eigenvalue of the tangent of each site.
-    std::vector<double> tangent_min_symmetric_eigenvalues{};
-    /// Largest symmetric eigenvalue of the tangent of each site.
-    std::vector<double> tangent_max_symmetric_eigenvalues{};
-    /// Trace of the tangent of each site.
-    std::vector<double> tangent_traces{};
-    /// Diagonal entries D_ii ≤ 0 of the tangent of each site [-].
-    std::vector<int> tangent_nonpositive_diagonal_counts{};
+    /// Spectral diagnostics of the tangent of each site.
+    std::vector<Spectrum> spectra{};
     /// Sites whose response counted as failed.
     std::vector<Site> failed_sites{};
     /// Message of the exception thrown by each site's local solve in a single local pass
     /// (one-way, lagged, hybrid and initialization); empty when none.
     std::vector<std::string> failure_messages{};
-    /// Sites of the predictor that the admissibility filter found inadmissible.
-    std::vector<Site> predictor_inadmissible_sites{};
     /// One record per site and staggered iteration.
     std::vector<SiteRecord> records{};
 };
@@ -670,7 +672,7 @@ namespace fall_n::fe2::detail {
 
 /// Appends to report.records the SiteRecord of site local_site_index at one staggered iteration.
 ///
-/// The residuals come from the per-site vectors of the report; an index beyond a vector reads 0.
+/// The residuals come from report.residuals; an index beyond it reads zeros.
 ///
 /// \param report                        report that receives the record
 /// \param iteration                     staggered iteration, counted from 1 [-]
@@ -694,21 +696,9 @@ inline void append_record(
     double adaptive_relaxation_alpha = 1.0,
     double relaxation_omega = 0.0)
 {
-    auto force_residual = local_site_index < report.force_residuals_rel.size()
-        ? report.force_residuals_rel[local_site_index]
-        : 0.0;
-    auto component_rel =
-        local_site_index < report.force_component_residuals_rel.size()
-            ? report.force_component_residuals_rel[local_site_index]
-            : 0.0;
-    auto tangent_residual =
-        local_site_index < report.tangent_residuals_rel.size()
-            ? report.tangent_residuals_rel[local_site_index]
-            : 0.0;
-    auto column_rel =
-        local_site_index < report.tangent_column_residuals_rel.size()
-            ? report.tangent_column_residuals_rel[local_site_index]
-            : 0.0;
+    const Residuals residual = local_site_index < report.residuals.size()
+        ? report.residuals[local_site_index]
+        : Residuals{};
 
     report.records.push_back(SiteRecord{
         .iteration = iteration,
@@ -717,35 +707,15 @@ inline void append_record(
         .status = response.status,
         .homogenization = response.homogenization,
         .scheme = response.scheme,
-        .condensation = response.condensed_tangent_status,
+        .condensation = response.condensation.status,
         .correction = response.correction,
         .regularized = response.regularized,
-        .force_residual_rel = force_residual,
-        .force_component_residual_rel = component_rel,
-        .tangent_residual_rel = tangent_residual,
-        .tangent_column_residual_rel = column_rel,
-        .tangent_min_symmetric_eigenvalue =
-            response.tangent_min_symmetric_eigenvalue,
-        .tangent_max_symmetric_eigenvalue =
-            response.tangent_max_symmetric_eigenvalue,
-        .tangent_trace = response.tangent_trace,
-        .tangent_nonpositive_diagonal_entries =
-            response.tangent_nonpositive_diagonal_entries,
-        .tangent_regularization_pre_min_symmetric_eigenvalue =
-            response.tangent_regularization_pre_min_symmetric_eigenvalue,
-        .tangent_regularization_pre_max_symmetric_eigenvalue =
-            response.tangent_regularization_pre_max_symmetric_eigenvalue,
-        .tangent_regularization_post_min_symmetric_eigenvalue =
-            response.tangent_regularization_post_min_symmetric_eigenvalue,
-        .tangent_regularization_post_max_symmetric_eigenvalue =
-            response.tangent_regularization_post_max_symmetric_eigenvalue,
-        .tangent_regularization_relative_change =
-            response.tangent_regularization_relative_change,
-        .tangent_regularization_force_delta_norm =
-            response.tangent_regularization_force_delta_norm,
-        .adaptive_relaxation_applied = adaptive_relaxation_applied,
-        .adaptive_relaxation_attempts = adaptive_relaxation_attempts,
-        .adaptive_relaxation_alpha = adaptive_relaxation_alpha,
+        .residual = residual,
+        .spectrum = response.spectrum,
+        .change = response.change,
+        .adaptive = {.applied = adaptive_relaxation_applied,
+                     .num_cuts = adaptive_relaxation_attempts,
+                     .alpha = adaptive_relaxation_alpha},
         .omega = relaxation_omega,
         .prior_force = previous_force_residual_rel,
         .macro_strain = macro_state.strain,
@@ -770,20 +740,20 @@ inline void refresh_spectrum(
     const auto sym = 0.5 * (response.tangent + response.tangent.transpose());
     Eigen::SelfAdjointEigenSolver<Eigen::Matrix<double, 6, 6>> eig(sym);
     if (eig.info() == Eigen::Success) {
-        response.tangent_min_symmetric_eigenvalue = eig.eigenvalues()[0];
-        response.tangent_max_symmetric_eigenvalue = eig.eigenvalues()[5];
+        response.spectrum.lowest = eig.eigenvalues()[0];
+        response.spectrum.highest = eig.eigenvalues()[5];
     } else {
-        response.tangent_min_symmetric_eigenvalue = 0.0;
-        response.tangent_max_symmetric_eigenvalue = 0.0;
+        response.spectrum.lowest = 0.0;
+        response.spectrum.highest = 0.0;
     }
-    response.tangent_trace = response.tangent.trace();
+    response.spectrum.trace = response.tangent.trace();
     int nonpositive = 0;
     for (int i = 0; i < 6; ++i) {
         if (response.tangent(i, i) <= 0.0) {
             ++nonpositive;
         }
     }
-    response.tangent_nonpositive_diagonal_entries = nonpositive;
+    response.spectrum.num_nonpositive = nonpositive;
 }
 
 // Label tables: one per enum written to reports and CSV files. Each table feeds to_string,

@@ -294,7 +294,7 @@ struct ElasticSegmentModel {
         response.tangent = reported_tangent();
         response.status = fe2::ResponseStatus::ok;
         response.tangent_column_valid = {true, true, true, true, true, true};
-        response.tangent_column_central = {true, true, true, true, true, true};
+        response.column_central = {true, true, true, true, true, true};
         fe2::refresh_spectrum(response);
         return response;
     }
@@ -890,7 +890,7 @@ template <typename LocalModelT>
         const auto& report = analysis.report();
         out.regimes.push_back(report.regime);
         out.iterations.push_back(report.num_iter);
-        out.force_residuals.push_back(report.max_force_residual_rel);
+        out.force_residuals.push_back(report.worst.force);
         const auto& injected = analysis.model().bridge().injected;
         out.injected_forces.push_back(
             injected ? injected->forces : Vec6::Constant(-1.0));
@@ -1655,7 +1655,7 @@ struct BilinearBendingModel {
         response.tangent = tangent(width, height, h_pert);
         response.status = fe2::ResponseStatus::ok;
         response.tangent_column_valid = {true, true, true, true, true, true};
-        response.tangent_column_central = {true, true, true, true, true, true};
+        response.column_central = {true, true, true, true, true, true};
         fe2::refresh_spectrum(response);
         return response;
     }

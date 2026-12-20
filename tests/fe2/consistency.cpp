@@ -371,7 +371,7 @@ TEST_CASE("an elastic local prism returns EA, EI_y and EI_z as its section stiff
     // the tangent is the condensed local stiffness, not regularized
     CHECK(response.status == fe2::ResponseStatus::ok);
     CHECK(response.scheme == fe2::TangentScheme::condensed);
-    CHECK(response.condensed_tangent_status == fe2::CondensationStatus::success);
+    CHECK(response.condensation.status == fe2::CondensationStatus::success);
     CHECK_FALSE(response.regularized);
     const Matrix6 tangent = response.tangent;
     CHECK(response.asymmetry <= kTolerance * tangent.norm());

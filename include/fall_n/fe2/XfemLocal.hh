@@ -679,24 +679,24 @@ public:
                 response.tangent = fd.tangent;
                 response.scheme =
                     TangentScheme::adaptive_fd;
-                response.condensed_tangent_status =
+                response.condensation.status =
                     CondensationStatus::forced_fd;
-                response.tangent_validation_status =
-                    fd.tangent_validation_status;
-                response.tangent_validation_relative_gap =
-                    fd.tangent_validation_relative_gap;
-                response.tangent_validation_max_column_gap =
-                    fd.tangent_validation_max_column_gap;
-                response.tangent_validation_column_gaps =
-                    fd.tangent_validation_column_gaps;
+                response.check.status =
+                    fd.check.status;
+                response.check.relative_gap =
+                    fd.check.relative_gap;
+                response.check.max_column_gap =
+                    fd.check.max_column_gap;
+                response.check.column_gaps =
+                    fd.check.column_gaps;
             } else {
                 check_tangent(
                     response,
                     fd.tangent,
                     raised_fd_options_(h_pert));
-                if (response.tangent_validation_status ==
+                if (response.check.status ==
                     CheckStatus::rejected) {
-                    response.condensed_tangent_status =
+                    response.condensation.status =
                         CondensationStatus::rejected;
                     response.tangent = fd.tangent;
                     response.scheme =
@@ -705,7 +705,7 @@ public:
             }
             response.perturbation_sizes = fd.perturbation_sizes;
             response.tangent_column_valid = fd.tangent_column_valid;
-            response.tangent_column_central = fd.tangent_column_central;
+            response.column_central = fd.column_central;
             response.failed_perturbations = fd.failed_perturbations;
         }
         complete_tangent_(response, width, height);
@@ -1360,9 +1360,9 @@ private:
         fd.tangent.setZero();
         fd.scheme = TangentScheme::adaptive_fd;
         fd.requested = tangent_mode_;
-        fd.condensed_tangent_status =
+        fd.condensation.status =
             CondensationStatus::forced_fd;
-        fd.tangent_validation_status = CheckStatus::accepted;
+        fd.check.status = CheckStatus::accepted;
 
         const auto fd_options = raised_fd_options_(h_pert);
         const auto perturbations =
@@ -1407,7 +1407,7 @@ private:
 
             fd.tangent.col(j) = column;
             fd.tangent_column_valid[static_cast<std::size_t>(j)] = true;
-            fd.tangent_column_central[static_cast<std::size_t>(j)] =
+            fd.column_central[static_cast<std::size_t>(j)] =
                 used_central;
         }
 
@@ -1435,7 +1435,7 @@ private:
                                        : ResponseStatus::not_ready;
         response.homogenization = Homogenization::reaction;
         response.scheme = TangentScheme::unknown;
-        response.condensed_tangent_status =
+        response.condensation.status =
             CondensationStatus::not_attempted;
         response.consistent = true;
 

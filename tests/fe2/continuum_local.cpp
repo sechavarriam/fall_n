@@ -367,8 +367,8 @@ TEST_CASE_FIXTURE(QuietSolvers, "mode-specific homogenized responses")
                           solved.response.tangent_column_valid.end(),
                           [](bool valid) { return valid; }));
         // condensed tangent marks every generalized direction as directly resolved
-        CHECK(std::all_of(solved.response.tangent_column_central.begin(),
-                          solved.response.tangent_column_central.end(),
+        CHECK(std::all_of(solved.response.column_central.begin(),
+                          solved.response.column_central.end(),
                           [](bool central) { return central; }));
         // condensed linearisation requires no perturbation solves
         CHECK(solved.response.failed_perturbations == 0);
@@ -780,7 +780,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator matches forced finite differ
     CHECK(condensed.requested
               == fe2::TangentMode::condensed);
     // production path reports a successful condensed operator
-    CHECK(condensed.condensed_tangent_status
+    CHECK(condensed.condensation.status
               == fe2::CondensationStatus::success);
 
     ev.set_tangent_mode(
@@ -794,7 +794,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator matches forced finite differ
     CHECK(forced_fd.requested
               == fe2::TangentMode::fd_only);
     // forced validation path records that condensation was intentionally skipped
-    CHECK(forced_fd.condensed_tangent_status
+    CHECK(forced_fd.condensation.status
               == fe2::CondensationStatus::forced_fd);
     // forced FD comparison case resolves all perturbations
     CHECK(forced_fd.failed_perturbations == 0);
@@ -839,40 +839,40 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator accepts the elasti
     ev.set_options(checked);
     const auto validated = ev.response(W, H, 1.0e-6);
 
-    INFO("validation_norm = " << to_string(validated.tangent_validation_norm)
+    INFO("validation_norm = " << to_string(validated.check.norm)
          << ", validation_relative_gap = "
-         << validated.tangent_validation_relative_gap
+         << validated.check.relative_gap
          << ", validation_max_column_gap = "
-         << validated.tangent_validation_max_column_gap);
+         << validated.check.max_column_gap);
 
     // validated path reports the requested runtime audit mode
     CHECK(validated.requested
               == fe2::TangentMode::
                   checked);
     // validated path reports the state-weighted norm
-    CHECK(validated.tangent_validation_norm
+    CHECK(validated.check.norm
               == fe2::Norm::state_weighted);
     // accepted runtime audit keeps the condensed tangent in production
     CHECK(validated.scheme
               == fe2::TangentScheme::condensed);
     // accepted runtime audit preserves the condensed success status
-    CHECK(validated.condensed_tangent_status
+    CHECK(validated.condensation.status
               == fe2::CondensationStatus::success);
     // accepted runtime audit reports a successful FD validation
-    CHECK(validated.tangent_validation_status
+    CHECK(validated.check.status
               == fe2::CheckStatus::accepted);
     // accepted runtime audit remains a production-quality response
     CHECK(validated.status == fe2::ResponseStatus::ok);
     // validated condensed operator satisfies the matrix-gap tolerance
-    CHECK(validated.tangent_validation_relative_gap
-              <= validated.tangent_validation_relative_tolerance);
+    CHECK(validated.check.relative_gap
+              <= validated.check.rtol);
     // validated runtime audit exposes the worst per-column gap as a diagnostic
-    CHECK(validated.tangent_validation_max_column_gap
-              >= validated.tangent_validation_relative_gap);
+    CHECK(validated.check.max_column_gap
+              >= validated.check.relative_gap);
     // state-weighted norm keeps identity output scaling
-    CHECK(validated.tangent_validation_row_scales[1] == 1.0);
+    CHECK(validated.check.row_scales[1] == 1.0);
     // state-weighted norm downweights less active generalized directions
-    CHECK(validated.tangent_validation_column_scales[1] < 1.0);
+    CHECK(validated.check.column_scales[1] < 1.0);
 }
 
 TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator rejects with a strict tolerance")
@@ -908,27 +908,27 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator rejects with a str
         relative_norm(validated.tangent, forced_fd.tangent);
 
     INFO("rejected validation_relative_gap = "
-         << validated.tangent_validation_relative_gap
+         << validated.check.relative_gap
          << ", validation_max_column_gap = "
-         << validated.tangent_validation_max_column_gap);
+         << validated.check.max_column_gap);
 
     // rejected runtime audit falls back to adaptive finite differences
     CHECK(validated.scheme
               == fe2::TangentScheme::adaptive_fd);
     // the strict rejection case keeps the relative Frobenius norm available
-    CHECK(validated.tangent_validation_norm
+    CHECK(validated.check.norm
               == fe2::Norm::relative);
     // rejected runtime audit exposes validation rejection explicitly
-    CHECK(validated.condensed_tangent_status
+    CHECK(validated.condensation.status
               == fe2::CondensationStatus::rejected);
     // rejected runtime audit reports the failed validation
-    CHECK(validated.tangent_validation_status
+    CHECK(validated.check.status
               == fe2::CheckStatus::rejected);
     // rejected runtime audit degrades the response instead of hiding the fallback
     CHECK(validated.status == fe2::ResponseStatus::degraded);
     // strict runtime audit rejects because the measured gap exceeds tolerance
-    CHECK(validated.tangent_validation_relative_gap
-              > validated.tangent_validation_relative_tolerance);
+    CHECK(validated.check.relative_gap
+              > validated.check.rtol);
     // rejected runtime audit returns the same tangent as the forced FD reference
     CHECK(tangent_gap < 1.0e-12);
 }
@@ -975,53 +975,53 @@ TEST_CASE_FIXTURE(QuietSolvers, "every validation norm sees agreement in an elas
     const auto dual_energy = ev.response(W, H, 1.0e-6);
 
     INFO("relative gaps: frobenius = "
-         << frobenius.tangent_validation_relative_gap
+         << frobenius.check.relative_gap
          << ", state_weighted = "
-         << state_weighted.tangent_validation_relative_gap
+         << state_weighted.check.relative_gap
          << ", section_power = "
-         << section_power.tangent_validation_relative_gap
+         << section_power.check.relative_gap
          << ", dual_energy = "
-         << dual_energy.tangent_validation_relative_gap);
+         << dual_energy.check.relative_gap);
     INFO("max column gaps: frobenius = "
-         << frobenius.tangent_validation_max_column_gap
+         << frobenius.check.max_column_gap
          << ", state_weighted = "
-         << state_weighted.tangent_validation_max_column_gap
+         << state_weighted.check.max_column_gap
          << ", section_power = "
-         << section_power.tangent_validation_max_column_gap
+         << section_power.check.max_column_gap
          << ", dual_energy = "
-         << dual_energy.tangent_validation_max_column_gap);
+         << dual_energy.check.max_column_gap);
 
     // the relative Frobenius path reports its norm kind
-    CHECK(frobenius.tangent_validation_norm
+    CHECK(frobenius.check.norm
               == fe2::Norm::relative);
     // state-weighted path reports its norm kind
-    CHECK(state_weighted.tangent_validation_norm
+    CHECK(state_weighted.check.norm
               == fe2::Norm::state_weighted);
     // section-power path reports its norm kind
-    CHECK(section_power.tangent_validation_norm
+    CHECK(section_power.check.norm
               == fe2::Norm::power_scaled);
     // dual-energy path reports its norm kind
-    CHECK(dual_energy.tangent_validation_norm
+    CHECK(dual_energy.check.norm
               == fe2::Norm::dual_energy);
     // the relative Frobenius norm keeps identity row scaling
-    CHECK(std::all_of(frobenius.tangent_validation_row_scales.begin(),
-                      frobenius.tangent_validation_row_scales.end(),
+    CHECK(std::all_of(frobenius.check.row_scales.begin(),
+                      frobenius.check.row_scales.end(),
                       [](double x) { return std::abs(x - 1.0) < 1.0e-14; }));
     // in an elastic state both tangents agree in every norm
     for (const auto& response : {frobenius, state_weighted, section_power, dual_energy}) {
-        CHECK(response.tangent_validation_relative_gap > 0.0);
-        CHECK(response.tangent_validation_relative_gap < 0.05);
-        CHECK(response.tangent_validation_max_column_gap < 0.20);
+        CHECK(response.check.relative_gap > 0.0);
+        CHECK(response.check.relative_gap < 0.05);
+        CHECK(response.check.max_column_gap < 0.20);
     }
     // section-power audit exposes force-equivalent scaling on bending resultants
-    CHECK(section_power.tangent_validation_row_scales[1] > 1.0);
+    CHECK(section_power.check.row_scales[1] > 1.0);
     // dual-energy norm keeps positive finite row scales
-    CHECK((std::all_of(dual_energy.tangent_validation_row_scales.begin(),
-                      dual_energy.tangent_validation_row_scales.end(),
+    CHECK((std::all_of(dual_energy.check.row_scales.begin(),
+                      dual_energy.check.row_scales.end(),
                       [](double x) { return std::isfinite(x) && x > 0.0; })));
     // dual-energy norm redistributes row weights according to conjugate force-state activity
-    CHECK(std::any_of(dual_energy.tangent_validation_row_scales.begin(),
-                      dual_energy.tangent_validation_row_scales.end(),
+    CHECK(std::any_of(dual_energy.check.row_scales.begin(),
+                      dual_energy.check.row_scales.end(),
                       [](double x) { return std::abs(x - 1.0) > 1.0e-6; }));
 }
 
@@ -1047,17 +1047,17 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator reuses the symbolic pattern"
     const auto second = ev.response(W, H, 1.0e-6);
 
     // first condensed response is available
-    CHECK(first.condensed_tangent_status == fe2::CondensationStatus::success);
+    CHECK(first.condensation.status == fe2::CondensationStatus::success);
     // second condensed response is available
-    CHECK(second.condensed_tangent_status == fe2::CondensationStatus::success);
+    CHECK(second.condensation.status == fe2::CondensationStatus::success);
     // first condensed call performs the initial symbolic analysis
-    CHECK(!first.condensed_pattern_reused);
+    CHECK(!first.condensation.pattern_reused);
     // second condensed call reuses the symbolic factorization pattern
-    CHECK(second.condensed_pattern_reused);
+    CHECK(second.condensation.pattern_reused);
     // first condensed call reports one symbolic factorization
-    CHECK(first.condensed_symbolic_factorizations == 1);
+    CHECK(first.condensation.num_symbolic == 1);
     // second condensed call does not trigger a second symbolic factorization
-    CHECK(second.condensed_symbolic_factorizations == 1);
+    CHECK(second.condensation.num_symbolic == 1);
     // pattern reuse leaves the condensed tangent unchanged
     CHECK((first.tangent - second.tangent).norm()
               / std::max({1.0, first.tangent.norm(), second.tangent.norm()})

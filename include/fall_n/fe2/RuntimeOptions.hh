@@ -115,41 +115,6 @@ struct SiteCounters {
     double last_seconds{0.0};
 };
 
-/// Summary of the runtime over all sites (detail::Runtime::report()).
-struct RuntimeReport {
-    /// Number of sites [-].
-    std::size_t num_sites{0};
-    /// Sites whose last decision was to solve [-].
-    int num_active{0};
-    /// The other sites, including those not decided yet [-].
-    int num_inactive{0};
-    /// Sum of SiteCounters::num_solves [-].
-    int num_solves{0};
-    /// Sum of SiteCounters::num_failed [-].
-    int num_failed{0};
-    /// Sum of SiteCounters::num_skipped [-].
-    int num_skipped{0};
-    /// Sum of SiteCounters::num_restores [-].
-    int num_restores{0};
-    /// Sum of SiteCounters::num_evictions [-].
-    int num_evictions{0};
-    /// Sum of SiteCounters::num_saves [-].
-    int num_saves{0};
-    /// Seeds cached at the time of the report [-].
-    std::size_t num_seeds{0};
-    /// RuntimeOptions::max_seeds; 0 for no limit [-].
-    std::size_t capacity{0};
-    /// The seed cache has a limit (capacity > 0).
-    bool seed_cache_capacity_limited{false};
-    /// Sum of the per-site solve times [s].
-    double total_seconds{0.0};
-    /// total_seconds over the number of sites with at least one solve: the mean per-site time,
-    /// not the mean time of one solve [s].
-    double mean_seconds{0.0};
-    /// Largest per-site summed solve time, not the longest single solve [s].
-    double max_seconds{0.0};
-};
-
 namespace detail {
 
 /// Euclidean norm of `value`, or +∞ when it is not finite.
@@ -178,7 +143,7 @@ namespace detail {
         metric = std::max(metric, 1.0);
     }
     if (response.regularized ||
-        response.condensed_tangent_status ==
+        response.condensation.status ==
             CondensationStatus::rejected)
     {
         metric = std::max(metric, 1.0);
@@ -544,7 +509,7 @@ public:
             response.scheme = TangentScheme::unknown;
             response.requested =
                 TangentMode::condensed;
-            response.condensed_tangent_status =
+            response.condensation.status =
                 CondensationStatus::not_attempted;
             response.forces.setZero();
             response.tangent.setZero();
@@ -652,8 +617,8 @@ public:
         RuntimeReport out;
         out.num_sites = records_.size();
         out.capacity = options_.max_seeds;
-        out.seed_cache_capacity_limited =
-            options_.max_seeds > 0;
+        out.adaptive_activation = options_.adaptive_activation;
+        out.reuse_seeds = options_.reuse_seeds;
         out.num_seeds = cached_seed_count_;
         for (const auto& record : records_) {
             out.num_active += record.active ? 1 : 0;
@@ -681,35 +646,12 @@ public:
         return out;
     }
 
-    /// Copies the settings flags and report() into the local_runtime_* fields of `report`.
+    /// Copies report() into report.runtime.
     ///
     /// \param report  coupling report to fill
     void populate_report(CouplingReport& report) const
     {
-        const auto s = this->report();
-        report.local_runtime_adaptive_activation_enabled =
-            options_.adaptive_activation;
-        report.local_runtime_seed_reuse_enabled =
-            options_.reuse_seeds;
-        report.local_runtime_active_sites = s.num_active;
-        report.local_runtime_inactive_sites = s.num_inactive;
-        report.local_runtime_solve_attempts = s.num_solves;
-        report.local_runtime_failed_solve_attempts = s.num_failed;
-        report.local_runtime_skipped_by_activation = s.num_skipped;
-        report.local_runtime_seed_restores = s.num_restores;
-        report.local_runtime_seed_evictions = s.num_evictions;
-        report.local_runtime_checkpoint_saves = s.num_saves;
-        report.local_runtime_cached_seed_states =
-            static_cast<int>(s.num_seeds);
-        report.local_runtime_max_cached_seed_states =
-            static_cast<int>(s.capacity);
-        report.local_runtime_seed_cache_capacity_limited =
-            s.seed_cache_capacity_limited;
-        report.local_runtime_total_solve_seconds = s.total_seconds;
-        report.local_runtime_mean_site_solve_seconds =
-            s.mean_seconds;
-        report.local_runtime_max_site_solve_seconds =
-            s.max_seconds;
+        report.runtime = this->report();
     }
 };
 

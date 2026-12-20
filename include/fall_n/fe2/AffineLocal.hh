@@ -124,14 +124,14 @@ private:
         response.scheme = TangentScheme::unknown;
         response.requested =
             TangentMode::condensed;
-        response.condensed_tangent_status =
+        response.condensation.status =
             CondensationStatus::not_attempted;
-        response.tangent_validation_status =
+        response.check.status =
             CheckStatus::not_requested;
-        response.tangent_validation_norm =
+        response.check.norm =
             Norm::state_weighted;
         response.tangent_column_valid = {true, true, true, true, true, true};
-        response.tangent_column_central = {true, true, true, true, true, true};
+        response.column_central = {true, true, true, true, true, true};
         refresh_spectrum(response);
         return response;
     }
